@@ -18,7 +18,7 @@ test('a production entry omits unrelated message copy', () => {
 }, 60_000);
 
 const fixture = String.raw`
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -48,9 +48,22 @@ try {
     other_domain: 'SENTINEL_OTHER_DOMAIN_DE',
   }));
   const { compile } = await import('@inlang/paraglide-js');
+  const { paraglideFileSystem } = await import('../../scripts/paraglide-filesystem.ts');
+  const cache = join(project, 'cache/paraglide-js');
+  mkdirSync(cache, { recursive: true });
+  writeFileSync(join(cache, 'previous-build.json'), '{}');
+  const linkedProject = join(root, 'release-project.inlang');
+  symlinkSync(project, linkedProject, 'dir');
+  const projectFs = paraglideFileSystem(linkedProject);
+  if (projectFs.readdirSync(cache, { withFileTypes: true }).length ||
+      projectFs.readdirSync(join(linkedProject, 'cache/paraglide-js')).length ||
+      (await projectFs.promises.readFile(join(cache, 'previous-build.json'), 'utf8')) !== '{}') {
+    throw new Error('Compiler cache must be directly accessible and excluded from project import');
+  }
   const outdir = join(root, 'src/paraglide');
   await compile({
     project,
+    fs: projectFs,
     outdir,
     outputStructure: 'message-modules',
     strategy: ['cookie', 'baseLocale'],

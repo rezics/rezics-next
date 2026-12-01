@@ -1,0 +1,34 @@
+{
+  "name": "@rezics/local-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:ui": "vite",
+    "build": "tauri build --no-bundle",
+    "build:ui": "vite build",
+    "check": "oxfmt --check . && bun run typecheck && bun test",
+    "check:native": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@rezics/document": "workspace:*",
+    "@rezics/editor": "workspace:*",
+    "@tauri-apps/api": "2.13.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/bun": "1.4.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "7.1.0-beta",
+    "vite": "8.3.5"
+  }
+}

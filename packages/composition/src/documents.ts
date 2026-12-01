@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { pickLanguage } from './strings.ts';
+import { pickLanguage } from './language.ts';
 
 export type PageDocumentRead = { kind: 'documents'; id: string; context?: string; properties: string[] };
 export type PageDocumentReference = { candidate: string; document: string; digest: string; language: string };

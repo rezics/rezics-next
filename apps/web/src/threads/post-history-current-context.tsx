@@ -92,42 +92,46 @@ export function HistoryNativeProvenance({ native, review }: { native: HistoryRev
         native.reviewState === 'unavailable' ? (
           <p>{m.post_history_score_failed()}</p>
         ) : score?.state === 'available' ? (
-          <dl className="space-y-2">
-            <div>
-              <dt>{m.thread_provenance_rating()}</dt>
-              <dd>{format(score.citation.units)}</dd>
-            </div>
-            <div>
-              <dt>{m.post_history_question()}</dt>
-              <dd>{score.question.label}</dd>
-            </div>
-            <div>
-              <dt>{m.post_history_scale()}</dt>
-              <dd>
-                {m.post_history_scale_value({
-                  min: format(score.question.scale.min),
-                  max: format(score.question.scale.max),
-                  step: format(score.question.scale.displayStep),
-                })}
-              </dd>
-            </div>
-            <div>
-              <dt>{m.post_history_citation_identity()}</dt>
-              <dd dir="ltr">
-                {score.citation.questionId} / {format(score.citation.revision)}
-              </dd>
-            </div>
-            <div>
-              <dt>{m.post_history_question_presentation()}</dt>
-              <dd>{format(score.question.revision)}</dd>
-            </div>
-            {score.question.lifecycle?.state === 'retired' ? (
-              <div>
-                <dt>{m.post_history_question_retired()}</dt>
-                <dd>{format(score.question.lifecycle.revision)}</dd>
-              </div>
-            ) : null}
-          </dl>
+          <div className="space-y-4">
+            {(score.citations ?? [score]).map((score) => (
+              <dl key={score.citation.questionId} className="space-y-2">
+                <div>
+                  <dt>{m.thread_provenance_rating()}</dt>
+                  <dd>{format(score.citation.units)}</dd>
+                </div>
+                <div>
+                  <dt>{m.post_history_question()}</dt>
+                  <dd>{score.question.label}</dd>
+                </div>
+                <div>
+                  <dt>{m.post_history_scale()}</dt>
+                  <dd>
+                    {m.post_history_scale_value({
+                      min: format(score.question.scale.min),
+                      max: format(score.question.scale.max),
+                      step: format(score.question.scale.displayStep),
+                    })}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{m.post_history_citation_identity()}</dt>
+                  <dd dir="ltr">
+                    {score.citation.questionId} / {format(score.citation.revision)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{m.post_history_question_presentation()}</dt>
+                  <dd>{format(score.question.revision)}</dd>
+                </div>
+                {score.question.lifecycle?.state === 'retired' ? (
+                  <div>
+                    <dt>{m.post_history_question_retired()}</dt>
+                    <dd>{format(score.question.lifecycle.revision)}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            ))}
+          </div>
         ) : (
           <p>{m.post_history_score_concealed()}</p>
         )

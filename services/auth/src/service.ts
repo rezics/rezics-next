@@ -82,6 +82,8 @@ import { createKindConsentParticipant } from './kind-consent.ts';
 import { createBarrierProofVerifier, type BarrierProof } from './barrier-proofs.ts';
 import { createRecoveryEstablishmentVerifier } from './recovery-establishment.ts';
 import { recoveryDelivery } from './recovery-delivery.ts';
+import { createEmailChangeStore, lockEmailChangeOwner, normalizeEmailChangeAddress } from './email-change.ts';
+import { emailChangeCommand, emailChangeReply } from './email-change-command.ts';
 import { withCredentialRequestDeadline } from '@rezics/auth-contract';
 import type { PoolClient } from 'pg';
 import {
@@ -137,6 +139,7 @@ interface Binding {
   method?: 'pwd' | 'pop' | 'private_key_jwt' | 'operator';
   subjectId?: string;
   epoch?: number;
+  emailAdmission?: boolean;
   opening?: EffectAuthorization;
   authTime?: number;
   refusal?: SuspendedSignIn;
@@ -167,6 +170,21 @@ function text(value: unknown): string {
   return value;
 }
 const recoveryEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emailChangeOperation = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const emailChangeProof = /^[A-Za-z0-9_-]{43}$/;
+const emailChangeFields = {
+  '/email-change/status': [],
+  '/email-change/start': ['new_email', 'operation_id'],
+  '/email-change/prove': ['operation_id', 'purpose', 'proof'],
+  '/email-change/apply': ['operation_id'],
+} as const;
+
+const securityFreshAuthenticationSeconds = 600;
+
+function isEmailChangePath(value: string): value is keyof typeof emailChangeFields {
+  return Object.hasOwn(emailChangeFields, value);
+}
+
 function recoveryAddress(body: Record<string, unknown>) {
   fields(body, ['email']);
   const email = text(body.email).toLowerCase();
@@ -256,7 +274,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     });
     if (fenced.status !== 'applied') throw new AuthRestoreAdmissionError('source-consumer-pending');
   }
-  await requireRestoredAuthAdmission(options.database, options.restoredGeneration);
+  await requireRestoredAuthAdmission(options.database, options.restoredGeneration, options.emailChangeDelivery);
   installNativeRoleProducer(options.database);
   await installNativeRoleCoverage(options.database);
   const { trustedAccess } = options;
@@ -302,7 +320,32 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   const proofSources = new WeakMap<SessionProof, { id: string; expiresAt: number }>();
   const proofScope = new AsyncLocalStorage<{ proof: SessionProof; live: boolean }>();
   const binding = new AsyncLocalStorage<Binding>();
-  const recoveryBinding = recoveryDelivery(database, options.recoveryDelivery, options.issuer);
+  const emailChanges = createEmailChangeStore(database, options.secret);
+  const emailChange =
+    trustedAccess.authorizeEmailChange && trustedAccess.confirmEmailChange && trustedAccess.completeEmailChange
+      ? emailChangeCommand(
+          emailChanges,
+          {
+            authorizeEmailChange: trustedAccess.authorizeEmailChange.bind(trustedAccess),
+            confirmEmailChange: trustedAccess.confirmEmailChange.bind(trustedAccess),
+            completeEmailChange: trustedAccess.completeEmailChange.bind(trustedAccess),
+          },
+          options.emailChangeDelivery,
+          options.issuer,
+        )
+      : undefined;
+  let emailChangeAfterAccountId = '';
+  const recoveryBinding = recoveryDelivery(
+    database,
+    options.recoveryDelivery,
+    options.issuer,
+    async (connection, reset) => {
+      const owner = await lockEmailChangeOwner(connection, reset.accountId);
+      if (!owner || owner.email !== reset.email || owner.emailChangeApplying) throw new Denied();
+      const current = await recoveryAccount(reset.accountId);
+      if (current.authnEpoch !== reset.epoch) throw new Denied();
+    },
+  );
   // Native router admission runs before this private alias dispatch hook. A
   // request cannot install it through a header, body or native endpoint name.
   const attemptDispatch = new AsyncLocalStorage<() => Promise<Response>>();
@@ -623,6 +666,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 const account = await activeActor(session.userId, false, !selected.opening);
                 await allowed(account.accountId, selected);
                 if (
+                  (selected.emailAdmission && (!selected.subjectId || selected.epoch === undefined)) ||
                   (selected.subjectId && selected.subjectId !== session.userId) ||
                   (selected.epoch !== undefined && selected.epoch !== account.authnEpoch)
                 )
@@ -826,11 +870,192 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return opening.receipt_id;
   }
   function freshAuthentication(human: SessionProof) {
-    if (trustedNowSeconds() - human.auth_time > 600) throw new StepUpRequired();
+    if (trustedNowSeconds() - human.auth_time > securityFreshAuthenticationSeconds) throw new StepUpRequired();
+  }
+  function interactiveSecuritySession(human: SessionProof) {
+    return (
+      (human.amr[0] === 'pwd' || human.amr[0] === 'pop') && human.scope.includes(AUTH_MANAGEMENT_SCOPES.security[0])
+    );
+  }
+  async function revokeOtherSessions(headers: Headers, reviewedSessionId: string): Promise<number> {
+    const initial = await humanProof(headers);
+    if (proofSources.get(initial)!.id !== reviewedSessionId) throw new Denied(409);
+    if (!interactiveSecuritySession(initial)) throw new StepUpRequired();
+    freshAuthentication(initial);
+    return withIssuance(initial.client_id, () =>
+      withConsent(initial.account_id, initial.client_id, async (connection) => {
+        // Session establishment takes this same owner lock. Use a subsequent
+        // statement snapshot to include any establishment that won the lock.
+        await connection.query('SELECT auth_assert_session_capacity($1,true)', [initial.account_id]);
+        const current = await connection.query(
+          `SELECT id FROM session
+           WHERE id=$1 AND "userId"=$2 AND "expiresAt">clock_timestamp() FOR SHARE`,
+          [reviewedSessionId, initial.account_id],
+        );
+        if (!current.rowCount) throw new Denied(409);
+        const human = await humanProof(headers);
+        if (
+          proofSources.get(human)!.id !== reviewedSessionId ||
+          human.account_id !== initial.account_id ||
+          human.client_id !== initial.client_id
+        )
+          throw new Denied(409);
+        if (!interactiveSecuritySession(human)) throw new StepUpRequired();
+        freshAuthentication(human);
+        // Do not advance the account epoch. The current session and its
+        // Website families retain authority. Deleted sessions cannot refresh.
+        const result = await connection.query<{ revoked: number }>(
+          `WITH removed AS (
+             DELETE FROM session
+             WHERE id=ANY(ARRAY(
+               SELECT id FROM session WHERE "userId"=$1 AND id<>$2 ORDER BY id LIMIT 63
+             )) AND "userId"=$1 AND id<>$2
+             RETURNING "expiresAt"
+           )
+           SELECT count(*)::int AS revoked FROM removed WHERE "expiresAt">statement_timestamp()`,
+          [human.account_id, reviewedSessionId],
+        );
+        return result.rows[0]!.revoked;
+      }),
+    );
   }
   function freshCredentialProof(human: SessionProof, subjectId: string) {
     if (human.account_id === subjectId) freshAuthentication(human);
   }
+  async function withEmailChangeReview<T>(
+    headers: Headers,
+    reviewed: { accountId: string; sessionId: string },
+    action: (human: SessionProof, connection: PoolClient) => Promise<T>,
+  ): Promise<T> {
+    const initial = await humanProof(headers);
+    if (initial.account_id !== reviewed.accountId || proofSources.get(initial)?.id !== reviewed.sessionId)
+      throw new Denied(409);
+    if (!interactiveSecuritySession(initial)) throw new StepUpRequired();
+    freshAuthentication(initial);
+    return withIssuance(initial.client_id, () =>
+      withConsent(initial.account_id, initial.client_id, async (connection) => {
+        const owner = await lockEmailChangeOwner(connection, initial.account_id);
+        if (!owner?.email) throw new Denied(403);
+        const held = await connection.query(
+          `SELECT id FROM session
+           WHERE id=$1 AND "userId"=$2 AND "expiresAt">clock_timestamp() FOR SHARE`,
+          [reviewed.sessionId, reviewed.accountId],
+        );
+        const current = await humanProof(headers);
+        if (
+          !held.rowCount ||
+          current.account_id !== reviewed.accountId ||
+          proofSources.get(current)?.id !== reviewed.sessionId ||
+          current.client_id !== initial.client_id ||
+          current.authn_epoch !== initial.authn_epoch
+        )
+          throw new Denied(409);
+        if (!interactiveSecuritySession(current)) throw new StepUpRequired();
+        freshAuthentication(current);
+        return action(current, connection);
+      }),
+    );
+  }
+
+  async function handleEmailChange(
+    path: keyof typeof emailChangeFields,
+    headers: Headers,
+    body: Record<string, unknown>,
+  ): Promise<Response> {
+    if (headers.has('authorization')) throw new Denied(403);
+    if (!emailChange) throw new Denied(503);
+    fields(body, ['reviewed_account_id', 'reviewed_session_id', ...emailChangeFields[path]]);
+    const accountId = text(body.reviewed_account_id);
+    const sessionId = text(body.reviewed_session_id);
+    const reviewed = { accountId, sessionId };
+    const operationId = body.operation_id === undefined ? undefined : text(body.operation_id);
+    if (operationId !== undefined && !emailChangeOperation.test(operationId)) throw new Denied(400);
+    const cookie = await presentedSession(headers);
+    if (!cookie) throw new Denied();
+    if (cookie.session.id !== sessionId || cookie.session.userId !== accountId) throw new Denied(409);
+
+    // The original signed session can resume its exact committed admission after
+    // the epoch moves, without gaining authority to start or approve a new change.
+    const selectedOperation = operationId === undefined ? { accountId } : { accountId, operationId };
+    const exact = await emailChanges.read(selectedOperation);
+    const continuation =
+      exact?.sourceSessionId === sessionId &&
+      exact.fromEpoch === cookie.session.authnEpoch &&
+      (exact.state === 'applying' || exact.state === 'applied' || exact.state === 'complete')
+        ? exact
+        : null;
+    if (path === '/email-change/status') {
+      if (continuation) return json(emailChangeReply(continuation));
+      if (!options.emailChangeDelivery) throw new Denied(503);
+      return withEmailChangeReview(headers, reviewed, async (_human, connection) =>
+        json(emailChangeReply(await emailChanges.read({ accountId }, connection))),
+      );
+    }
+    if (path === '/email-change/start') {
+      if (!options.emailChangeDelivery) throw new Denied(503);
+      const newEmail = normalizeEmailChangeAddress(text(body.new_email).trim());
+      if (!newEmail) throw new Denied(400);
+      const started = await withEmailChangeReview(headers, reviewed, (human, connection) =>
+        emailChanges.start({ ...selectedOperation, fromEpoch: human.authn_epoch, newEmail }, connection),
+      );
+      if (!started) throw new Denied(409);
+      if (!(await emailChange.sendChallenges(started.attempt, started.challenges))) throw new Denied(503);
+      return json(emailChangeReply(started.attempt));
+    }
+    if (!operationId) throw new Denied(400);
+    if (path === '/email-change/prove') {
+      if (!options.emailChangeDelivery) throw new Denied(503);
+      const { purpose } = body;
+      const token = text(body.proof);
+      if ((purpose !== 'current' && purpose !== 'new') || !emailChangeProof.test(token)) throw new Denied(400);
+      const confirmed = await withEmailChangeReview(headers, reviewed, (human, connection) =>
+        emailChanges.confirm({ accountId, operationId, fromEpoch: human.authn_epoch, purpose, token }, connection),
+      );
+      if (!confirmed) throw new Denied(400);
+      return json(emailChangeReply(confirmed));
+    }
+
+    if (!options.emailChangeDelivery && !continuation && exact?.state !== 'complete') throw new Denied(503);
+    const prepared =
+      continuation ??
+      (await withEmailChangeReview(headers, reviewed, (human, connection) =>
+        exact?.state === 'complete' && exact.appliedEpoch === human.authn_epoch
+          ? Promise.resolve(exact)
+          : emailChanges.prepareApply(
+              {
+                accountId,
+                operationId,
+                fromEpoch: human.authn_epoch,
+                sourceSessionId: sessionId,
+                admissionExpiresAt: new Date(
+                  Math.min(
+                    proofSources.get(human)!.expiresAt,
+                    (human.auth_time + securityFreshAuthenticationSeconds) * 1000,
+                  ),
+                ),
+                principal: {
+                  accountId: human.account_id,
+                  clientId: human.client_id,
+                  scopes: human.scope,
+                  requestedBy: null,
+                  authnEpoch: human.authn_epoch,
+                },
+              },
+              connection,
+            ),
+      ));
+    if (!prepared) throw new Denied(409);
+    const finished = await emailChange.finish(prepared);
+    if (!finished) throw new Denied(409);
+    const cookies: string[] = [];
+    if (prepared.sourceSessionId === sessionId) {
+      const { authCookies } = await getContext();
+      for (const cookie of [authCookies.sessionToken, authCookies.sessionData, authCookies.dontRememberToken])
+        cookies.push(serializeCookie(cookie.name, '', { ...cookie.attributes, maxAge: 0 }));
+    }
+    return json(emailChangeReply(finished), 200, cookies);
+  }
+
   async function withCredentialProof<T>(
     human: SessionProof,
     callback: () => Promise<T>,
@@ -1013,7 +1238,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     const outcome = { failed: false };
     try {
       await recoveryBinding.run(
-        { accountId, epoch: account.authnEpoch },
+        { accountId, epoch: account.authnEpoch, email },
         () => getAuth().api.requestPasswordReset({ body: { email } }),
         outcome,
       );
@@ -1023,6 +1248,55 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       throw error;
     }
   }
+  async function signInEmail(email: string, password: string, selected: Binding, headers: Headers) {
+    await clientFor(selected.clientId);
+    return withIssuance(selected.clientId, async () => {
+      // The installed adapter and its hooks share this issuance connection.
+      // Keep the native owner lock through password validation, session insertion
+      // and its capacity guard. A paused old-address login cannot evict anything.
+      const connection = await database.connect();
+      try {
+        await connection.query('BEGIN');
+        const address = email.toLowerCase();
+        const identified = (await connection.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [address]))
+          .rows[0];
+        const known = identified ? await trustedAccess.readAccount(identified.id, 'signin') : null;
+        const owner =
+          known && known.accountId === identified?.id ? await lockEmailChangeOwner(connection, known.accountId) : null;
+        const account = owner?.email === address && !owner.emailChangeApplying ? known : null;
+        const signed = await sessionBinding(
+          {
+            ...selected,
+            emailAdmission: true,
+            ...(account ? { subjectId: account.accountId, epoch: account.authnEpoch } : {}),
+          },
+          () => getAuth().api.signInEmail({ headers, body: { email, password }, asResponse: true }),
+        );
+        if (!signed.ok) {
+          await connection.query('ROLLBACK');
+          return json({ error: 'authentication_denied' }, signed.status >= 400 ? signed.status : 401);
+        }
+        const cookies = signed.headers.getSetCookie();
+        const nativeHeaders = new Headers({ cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; ') });
+        const proof = await sessionProof(nativeHeaders);
+        await connection.query('COMMIT');
+        return json(proof, 200, cookies);
+      } catch (error) {
+        await connection.query('ROLLBACK');
+        if (
+          error instanceof Error &&
+          'code' in error &&
+          error.code === '55000' &&
+          error.message === 'Auth erasure fence'
+        )
+          throw new Denied();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    });
+  }
+
   async function presentedSession(headers: Headers) {
     return await getAuth().api.getSession({
       headers,
@@ -1271,7 +1545,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       return { minLength: config.minPasswordLength, maxLength: config.maxPasswordLength };
     },
     internal: {
-      receivingClosure: createAuthReceivingClosureProducer(database, trustedAccess, fenceKindConsentErasure),
+      receivingClosure: createAuthReceivingClosureProducer(
+        options.database,
+        trustedAccess,
+        fenceKindConsentErasure,
+        options.emailChangeDelivery,
+      ),
       kindConsentParticipant: kindConsent.participant,
       continueKindConsentInvalidations: () => kindConsent.writer.continuePending(),
       resolveRecoveryEstablishment: recoveryEstablishment.resolve,
@@ -1364,6 +1643,27 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         );
       },
       pruneExpiredVerifications: () => pruneExpiredVerifications(database),
+      ...(emailChange
+        ? {
+            async redriveEmailChanges() {
+              const page = await emailChanges.pendingPage(emailChangeAfterAccountId);
+              emailChangeAfterAccountId = page.at(-1)?.accountId ?? '';
+              let progressed = 0;
+              for (const key of page) {
+                const current = await emailChanges.read(key);
+                if (!current) continue;
+                try {
+                  const result = await emailChange.finish(current);
+                  if (!result || result.state !== current.state || result.noticeStatus !== current.noticeStatus)
+                    progressed++;
+                } catch {
+                  // The native stage retains the original effect for exact redrive.
+                }
+              }
+              return progressed;
+            },
+          }
+        : {}),
       pruneExpiredSessions: (batch) => pruneExpiredSessions(database, batch),
       async eraseDueConsents(batch) {
         await fenceKindConsentErasure('consent-erasure-maintenance');
@@ -1532,8 +1832,17 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         workflowRetention.batch(retentionDays, invocation),
       retireWorkflowCopy,
       fenceKindConsentErasure,
-      nativeErasurePage: (id) => nativeErasurePage(database, id, undefined, undefined, fenceKindConsentErasure),
-      redriveNativeErasure: () => redriveNativeErasure(database, undefined, fenceKindConsentErasure),
+      nativeErasurePage: (id) =>
+        nativeErasurePage(
+          options.database,
+          id,
+          undefined,
+          undefined,
+          fenceKindConsentErasure,
+          options.emailChangeDelivery,
+        ),
+      redriveNativeErasure: (runtime) =>
+        redriveNativeErasure(options.database, runtime, fenceKindConsentErasure, options.emailChangeDelivery),
       async eraseAccount(accountId) {
         const account = trustedAccess.readErasureAccount
           ? await trustedAccess.readErasureAccount(accountId)
@@ -1544,7 +1853,14 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         // Direct native callers share the exact obligation with host recovery.
         // Every page commits/releases before continuing; no owner/client list is retained.
         for (;;) {
-          const page = await nativeErasurePage(database, id, undefined, undefined, fenceKindConsentErasure);
+          const page = await nativeErasurePage(
+            options.database,
+            id,
+            undefined,
+            undefined,
+            fenceKindConsentErasure,
+            options.emailChangeDelivery,
+          );
           // Pending work and the user-deletion checkpoint both leave cleanup to native redrive.
           if (page.state !== 'more') return;
         }
@@ -2230,6 +2546,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 now: trustedNowSeconds(),
                 fresh: trustedNowSeconds() - human.auth_time <= 600,
                 credentialScope: human.scope.includes(AUTH_MANAGEMENT_SCOPES.security[0]),
+                sessionRevokeScope: interactiveSecuritySession(human),
                 passwordCommands: !!(
                   trustedAccess.approveCredentialEffect &&
                   trustedAccess.revalidateCredentialEffect &&
@@ -2353,22 +2670,24 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return json({ sessions: sessions.rows });
         }
         if (
-          ![
-            '/signin',
-            '/signin/key',
-            '/signin/passkey/options',
-            '/signin/passkey',
-            '/passkeys/register/options',
-            '/passkeys/register',
-            '/passkeys/remove',
-            '/passkeys/rename',
-            '/recovery/start',
-            '/recovery/complete',
-            '/token',
-            '/consent',
-            '/signout',
-            '/sessions/revoke',
-          ].includes(url.pathname) ||
+          (!isEmailChangePath(url.pathname) &&
+            ![
+              '/signin',
+              '/signin/key',
+              '/signin/passkey/options',
+              '/signin/passkey',
+              '/passkeys/register/options',
+              '/passkeys/register',
+              '/passkeys/remove',
+              '/passkeys/rename',
+              '/recovery/start',
+              '/recovery/complete',
+              '/token',
+              '/consent',
+              '/signout',
+              '/sessions/revoke',
+              '/sessions/revoke-others',
+            ].includes(url.pathname)) ||
           request.method !== 'POST'
         )
           throw new Denied(404);
@@ -2412,6 +2731,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return response;
         }
         const body = await bodyOf(request);
+        if (isEmailChangePath(url.pathname)) return await handleEmailChange(url.pathname, request.headers, body);
+        if (url.pathname === '/sessions/revoke-others') {
+          if (request.headers.has('authorization')) throw new Denied(403);
+          fields(body, ['current_session_id']);
+          const revoked = await revokeOtherSessions(request.headers, text(body.current_session_id));
+          return json({ revoked_count: revoked });
+        }
         if (url.pathname === '/sessions/revoke') {
           fields(body, ['session_id']);
           const sessionId = text(body.session_id);
@@ -2494,6 +2820,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           let proof;
           try {
             await connection.query('BEGIN');
+            const owner = await lockEmailChangeOwner(connection, accountId);
+            if (!owner) throw new Denied();
             const source = (
               await connection.query<{
                 authn_epoch: number;
@@ -2510,7 +2838,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             let verificationId = source.consumed_verification_id;
             let sourceExpiry = source.expires_at;
             if (!source.consumed_operation) {
-              if (source.authn_epoch !== account.authnEpoch) throw new Denied();
+              if (owner.emailChangeApplying || source.authn_epoch !== account.authnEpoch) throw new Denied();
               // Delete the exact installed native verification and consume its
               // Auth source in the same transaction as the immutable proof.
               if (!nativeProof || nativeProof.value !== accountId || nativeProof.expiresAt.getTime() <= Date.now())
@@ -2581,6 +2909,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           const mutation = await database.connect();
           try {
             await mutation.query('BEGIN');
+            // An earlier exact recovery receipt may settle under the same owner lock as email apply.
+            if (!(await lockEmailChangeOwner(mutation, accountId))) throw new Denied();
             const current = (
               await mutation.query(
                 'SELECT password,"updatedAt","userId","accountId","providerId" FROM account WHERE id=$1 FOR UPDATE',
@@ -2806,30 +3136,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               request.headers,
             );
           } else {
-            const selected = { clientId: text(body.client_id), scopes: scopes(body.scope) };
-            await clientFor(selected.clientId);
-            response = await withIssuance(selected.clientId, async () => {
-              const signed = await sessionBinding(selected, () =>
-                getAuth().api.signInEmail({
-                  headers: request.headers,
-                  body: { email: text(body.email), password: text(body.password) },
-                  asResponse: true,
-                }),
-              );
-              if (!signed.ok)
-                return json({ error: 'authentication_denied' }, signed.status >= 400 ? signed.status : 401);
-              const setCookies = signed.headers.getSetCookie();
-              const headers = new Headers({ cookie: setCookies.map((cookie) => cookie.split(';')[0]).join('; ') });
-              try {
-                const proof = await sessionProof(headers);
-                return json(proof, 200, setCookies);
-              } catch (error) {
-                // A state/consent change during establishment must not release its cookie.
-                const created = await getAuth().api.getSession({ headers });
-                if (created) await (await getContext()).internalAdapter.deleteSession(created.session.token);
-                throw error;
-              }
-            });
+            response = await signInEmail(
+              text(body.email),
+              text(body.password),
+              { clientId: text(body.client_id), scopes: scopes(body.scope) },
+              request.headers,
+            );
           }
           return await replacePreviousSession(previous, response);
         }

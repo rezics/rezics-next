@@ -35,6 +35,7 @@ import readVisibility from './read-visibility.sql';
 import { recordPrivacyReduction } from './public-filter-source.ts';
 import { expandSlot, slotView } from './slots.ts';
 import { readContextDefaults, type ContextRecord } from './context.ts';
+import { reserveSelectedFollowsCandidateRestore } from './selected-follows-adoption-reservation.ts';
 
 export type SubjectVisibility = 'visible' | 'hidden' | 'taken_down';
 export type SubjectVisibilityState = { visibility: SubjectVisibility; securityRevision: string };
@@ -376,6 +377,16 @@ export async function moderateStatement(
       const nextVisibility = nextStatementVisibility(options.action);
       const publicationRelease = await readRelease(tx, current.release);
       if (!publicationRelease) throw new Error('Subject release is missing');
+      const finishFollowsReservation =
+        options.action === 'restore'
+          ? await reserveSelectedFollowsCandidateRestore(
+              tx,
+              property,
+              { subject: options.subject, id: slot },
+              options.candidate,
+              () => new ModerationConflictError(),
+            )
+          : undefined;
       const publicationBefore =
         current.visibility === 'visible'
           ? await subjectPageSlot(tx, options.subject, property, slot, publicationRelease, options.routeKey)
@@ -437,6 +448,7 @@ export async function moderateStatement(
           impacts: [{ kind: 'keys', route, subject: options.subject, keys: [{ kind: 'property', property }] }],
         });
       }
+      await finishFollowsReservation?.();
       const securityRevision = Number(revision);
       const after = current.visibility === 'visible' ? await shownFacts(tx, options.subject, property, slot) : [];
       for (const [context, facts] of contexts)

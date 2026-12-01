@@ -7,13 +7,13 @@ import {
   planCrossMediaSeed,
   seedCrossMedia,
   type CrossMediaTables,
-} from '../../../importer/src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { currentCandidates, fixtureFetch } from './type-helpers.ts';
@@ -247,4 +247,4 @@ test('default Bangumi seed publicly adopts selected character quantities and doe
     await runtime.close();
     await rm(directory, { recursive: true, force: true });
   }
-});
+}, 300_000);

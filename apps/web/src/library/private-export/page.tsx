@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
+import { PassageNotebookDownload } from '../passage-notebook/controls';
 import { createExportJourney, type ExportJourney, type ExportJourneySnapshot } from './controller';
 import type { ExportFileDelivery } from './contract';
 import { ExportAction } from './controls';
@@ -11,6 +12,7 @@ import { ArchiveRecoveryDestinations } from './destinations';
 import { ExportDeparture } from './departure';
 import { exportFailureLabel, exportTerminalLabel } from './meaning';
 import { useLibraryExportPort } from './port';
+import type { ExportNoteSelection } from './preview';
 import { ExportProgress } from './progress';
 import { ExportReady } from './ready';
 import { ExportSignedOut, ExportTerminal, ExportUnavailable, LibraryReturnLink } from './states';
@@ -99,11 +101,16 @@ function useExportTransitionFocus() {
 type ExportRuntime = { now?: () => number; deliver?: ExportFileDelivery };
 
 export function PrivateLibraryExportPage({ visit, ...runtime }: { visit?: ExportVisit | null } & ExportRuntime) {
-  const observed = useExportVisit();
-  const current = visit === undefined ? observed : visit;
   useOperation('library_entry.list');
-  if (!current) return <ExportSignedOut />;
-  return <ExportSession key={`${current.subject}:${current.csrfToken}`} visit={current} {...runtime} />;
+  if (visit === undefined) return <CurrentExportSession {...runtime} />;
+  if (!visit) return <ExportSignedOut />;
+  return <ExportSession key={`${visit.subject}:${visit.csrfToken}`} visit={visit} {...runtime} />;
+}
+
+function CurrentExportSession(runtime: ExportRuntime) {
+  const visit = useExportVisit();
+  if (!visit) return <ExportSignedOut />;
+  return <ExportSession key={visit.key} visit={visit} {...runtime} />;
 }
 
 function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRuntime) {
@@ -124,6 +131,13 @@ function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRun
   const [snap, setSnap] = useState<ExportJourneySnapshot>(() => journey.current!.snapshot());
   publish.current = setSnap;
   useEffect(() => () => journey.current?.retire(), [visit]);
+  useEffect(() => {
+    if (!snap.hasArtifact || !snap.expiresAt) return;
+    const current = journey.current!;
+    const delay = Date.parse(snap.expiresAt) - (runtime.now ?? Date.now)();
+    const timer = window.setTimeout(current.expire, Math.max(0, delay));
+    return () => window.clearTimeout(timer);
+  }, [snap.hasArtifact, snap.expiresAt, runtime.now]);
 
   async function act(
     event: MouseEvent<HTMLButtonElement>,
@@ -137,9 +151,12 @@ function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRun
   return (
     <ExportVisitView
       snapshot={snap}
+      previewRecord={journey.current.previewRecord}
+      noteSelection={{ owner: visit.subject, download: journey.current.downloadNotes }}
       headingRef={focus.heading}
       onAction={(event, action) => void act(event, (current) => current[action]())}
       onLeave={() => journey.current?.retire()}
+      passageNotebook={<PassageNotebookDownload visit={visit} />}
     />
   );
 }
@@ -150,13 +167,19 @@ export type ExportVisitAction = 'capture' | 'cancel' | 'retryUnknown' | 'downloa
 export function ExportVisitView({
   snapshot: snap,
   headingRef,
+  previewRecord,
+  noteSelection,
   onAction,
   onLeave,
+  passageNotebook,
 }: {
   snapshot: ExportJourneySnapshot;
   headingRef?: Ref<HTMLHeadingElement>;
+  previewRecord?: ExportJourney['previewRecord'] | undefined;
+  noteSelection?: ExportNoteSelection | undefined;
   onAction: (event: MouseEvent<HTMLButtonElement>, action: ExportVisitAction) => void;
   onLeave: () => void;
+  passageNotebook?: ReactNode;
 }) {
   const headingId = useId();
   const locked = snap.notice?.kind === 'unknown';
@@ -225,6 +248,8 @@ export function ExportVisitView({
               bytesLost={snap.notice?.kind === 'bytes-lost'}
               saved={snap.notice?.kind === 'saved'}
               manifest={snap.manifest}
+              previewRecord={snap.hasArtifact ? previewRecord : undefined}
+              noteSelection={noteSelection}
               busy={snap.busy}
               onDownload={(event) => onAction(event, 'download')}
               onReplay={(event) => onAction(event, 'replay')}
@@ -241,6 +266,7 @@ export function ExportVisitView({
           />
         ) : null}
       </section>
+      {passageNotebook}
       <ArchiveRecoveryDestinations current="export" />
       {!terminal ? <LibraryReturnLink /> : null}
       <ExportDeparture

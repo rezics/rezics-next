@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ImportSourceStatistic } from '../services/importer/src/import-contract.ts';
+import type { ImportSourceStatistic } from '../services/importer/src/api/import-contract.ts';
 import type { ImportCredential, ImportIdentity } from '../services/kernel/test/imports/identity-fixture.ts';
 
 /**

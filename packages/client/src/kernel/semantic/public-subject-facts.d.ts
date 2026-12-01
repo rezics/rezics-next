@@ -1,3 +1,4 @@
+import type { Partition } from '../partition/partition.ts';
 /** Public visible-subject type and label reads for Access identity presentation. */
 import type { Pool, PoolClient } from 'pg';
 type Queryable = Pick<Pool | PoolClient, 'query'>;
@@ -21,7 +22,7 @@ export type SubjectPageState = {
 };
 /** Current native identity and revision fences for one display-home batch. */
 export declare function readSubjectPageStates(client: Queryable, home: number, ids: readonly string[]): Promise<SubjectPageState[]>;
-export declare function readLabels(pool: Queryable, ids: readonly string[]): Promise<Map<string, Record<string, string>>>;
+export declare function readLabels(pool: Queryable, ids: readonly string[], currentHomes?: ReadonlyMap<number, Partition>): Promise<Map<string, Record<string, string>>>;
 export declare function readPublicSubject(client: Queryable, subjectId: string, unverifiedOwnerId?: string): Promise<{
     id: string;
     label: string;

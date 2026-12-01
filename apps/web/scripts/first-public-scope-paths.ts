@@ -15,11 +15,13 @@ export const FIRST_PUBLIC_SCOPE_PATHS = [
     id: 'W12',
     job: 'Signed-in Home → Following or Continue item → act → return after session replacement',
     auth: 'signed-in',
+    nativeHost: 'tests/native/first-public-home-account-actions.host.test.ts',
   },
   {
     id: 'W13',
     job: 'Home → kind, exact Space and question Context selection → next or retry',
     auth: 'signed-in',
+    nativeHost: 'tests/native/first-public-home-filters.host.test.ts',
   },
   {
     id: 'W14',
@@ -159,3 +161,19 @@ export const FIRST_PUBLIC_SCOPE_PATHS = [
 export type PathId = (typeof FIRST_PUBLIC_SCOPE_PATHS)[number]['id'];
 export type PathAuth = (typeof FIRST_PUBLIC_SCOPE_PATHS)[number]['auth'];
 export type PathStatus = 'PASS' | 'FAIL' | 'FAIL-unreached';
+
+export function firstPublicAcceptanceCommand(path: { id: PathId; nativeHost: string }): string[] {
+  const command = ['bun', 'apps/web/scripts/check.ts', '--host'];
+  if (path.id === 'W13') return ['env', 'NATIVE_WEB_HOME_FILTERS_ONLY=1', ...command, path.nativeHost];
+  if (path.id === 'W17')
+    return [
+      'env',
+      'NATIVE_WEB_COLLECTION_FILTERS=1',
+      'NATIVE_WEB_BUNDLED_CLIENT=prebuild',
+      ...command,
+      '--test-name-pattern',
+      '^W17',
+      path.nativeHost,
+    ];
+  return [...command, path.nativeHost];
+}

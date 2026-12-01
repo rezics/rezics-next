@@ -1,12 +1,12 @@
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { subjectViewHref } from '../../subject/subject-href';
 import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
 import { sessionQuery } from '../../session/query';
@@ -23,6 +23,8 @@ import {
 import { admitRelationRetryAt, relationRetryAfterFromCause, relationRetryBlocks } from './relation-retry-admission';
 import { loadRelationGroup, relationGroupKey, type RelationGroupRequest } from './relation-stream-query';
 import { admitRelationPage } from './relation-page-admission';
+import { RelationEvidenceLink } from './relation-evidence';
+import { RelationHistorySlot } from './subject-history-view';
 import { sameRelationStream } from './relation-stream-descriptor';
 import {
   advanceRelationProgress,
@@ -291,6 +293,8 @@ function StreamState({
 }) {
   const queryClient = useQueryClient();
   const router = useRouter({ warn: false });
+  const evidenceHref = useContext(RelationEvidenceLink);
+  const relationHistory = useContext(RelationHistorySlot);
   type State = {
     page: Section | undefined;
     progress: RelationProgress;
@@ -407,7 +411,7 @@ function StreamState({
   const visiblePending = currentSession && pending;
   const visibleError = currentSession ? (error ?? (malformedPage ? {} : undefined)) : undefined;
   const visibleCompletion = currentSession ? completion : undefined;
-  const retryWait = useSearchRetryWait(currentSession ? error?.retryAt : undefined);
+  const retryWait = useRetryWait(currentSession ? error?.retryAt : undefined);
   const currentCreditVisit = visiblePage ? creditVisit(value, node, visiblePage, view) : undefined;
   const castWindowReady =
     workCast &&
@@ -502,7 +506,8 @@ function StreamState({
   const base = value.subject
     ? subjectViewHref({ id: value.subject, label: value.subjectLabel ?? '' }, value.locale, currentView)
     : undefined;
-  let returnTo = subjectVisitReturn(value.currentHref, value.locale);
+  const relationHref = evidenceHref && value.currentHref ? evidenceHref(value.currentHref) : value.currentHref;
+  let returnTo = subjectVisitReturn(relationHref, value.locale);
   if (returnTo && pageCursor !== null && pageCursor !== currentCursor(section, routeHref)) {
     // In-place pagination changes the stream window without changing the browser address.
     const source = new URL(returnTo, 'https://rezics.invalid');
@@ -540,6 +545,26 @@ function StreamState({
       }
     : undefined;
   const options = { locale: value.locale as never };
+  const evidenceVisit =
+    evidenceHref && visiblePage?.ok && visiblePage.read.kind === 'relations'
+      ? (item: Item) => {
+          if (item.gated || !item.evidenceSlot) return;
+          const href = evidenceHref(returnTo ?? routeHref, item.evidenceSlot);
+          return href
+            ? {
+                details: (
+                  <a
+                    data-slot="relation-evidence-link"
+                    href={href}
+                    className={cn(buttonVariants({ variant: 'link' }), actionClass)}
+                  >
+                    {m.relation_evidence_link({}, options)}
+                  </a>
+                ),
+              }
+            : undefined;
+        }
+      : undefined;
   async function more(event: MouseEvent<HTMLAnchorElement>) {
     if (
       event.button !== 0 ||
@@ -718,9 +743,17 @@ function StreamState({
           label={title}
           creditVisit={currentCreditVisit}
           navigation={castNavigation}
+          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
         />
       ) : items.length ? (
-        <CoverList items={items} value={value} label={title} creditVisit={currentCreditVisit} returnTo={returnTo} />
+        <CoverList
+          items={items}
+          value={value}
+          label={title}
+          creditVisit={currentCreditVisit}
+          returnTo={returnTo}
+          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
+        />
       ) : !visibleError ? (
         section.ok ? (
           <p role="status">{cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}</p>
@@ -801,6 +834,22 @@ function StreamState({
           )}
         </div>
       )}
+      {relationHistory &&
+        !malformedPage &&
+        visiblePage?.ok &&
+        visiblePage.read.kind === 'relations' &&
+        value.subject &&
+        visiblePage.read.id === value.subject &&
+        relationHistory({
+          subject: value.subject,
+          label: value.subjectLabel ?? '',
+          locale: value.locale,
+          view: 'relations',
+          node,
+          property: visiblePage.read.property,
+          direction: 'forward',
+          cursor: pageCursor,
+        })}
     </section>
   );
 }

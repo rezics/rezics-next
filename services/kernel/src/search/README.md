@@ -348,9 +348,8 @@ The native [consumer factory](public-filter-consumer.ts) now consumes the same c
 result decoder. Its full operations view adds `captureDiscovery`/`queryDiscovery` on the existing consumer; legacy
 Subject callers retain their original operations view. Mixed capture requires the fixed registry, a complete native
 generation with exactly its configured kinds, the immutable mixed mapping/comparator and the current physical UUID.
-The actual [Source binding](../semantic/public-filter-source-binding.ts) remains a provisional typed-unavailable
-adapter. Current returned-row checks and Account witnesses cannot substitute for its immutable whole-query
-observation, including excluded rows, order and counts. Missing owner composition returns readiness.
+The native [Source binding](../semantic/public-filter-source-binding.ts) checks the original population and current
+whole-query disclosure, including excluded rows, order and counts. Missing owner composition returns readiness.
 
 [discovery-documents.ts](discovery-documents.ts) constructs bounded actions from an already authorized source
 snapshot, without additional source enumeration or profile reads. Ordinary projection may request a Subject's
@@ -1994,16 +1993,13 @@ while preserving two-argument Subject calls. Root AST/text/meaning/principal/sou
 every derived batch retains its own execution/start/own rows under the root allowance. The native factory fixes
 its registry at construction and must reject incomplete mixed generations, never fall back to Subjects.
 
-The mixed-public-v1 successor is [discovery-mixed-v1.json](../../db/search/indices/discovery-mixed-v1.json),
-`document_format: 2`. Both owners carry the actual tagged `identity`, shared names/descriptions/name_sort and
-native id/kind/identity comparator ties. Accounts use only eligible displayName and active handle, with empty
-descriptions. Both owners use the existing native ICU normalized512/missing-last preparation. Format-1 documents,
-mapping and helpers keep their meaning; mixed execution requires a complete rebuild into format 2 before activation.
+Mixed-public-v1 uses the canonical Discovery mapping and comparator described in the
+[mixed-kind foundation](#mixed-kind-foundation).
 
-Production provider assembly still requires native implementations behind `semantic/public-filter-source.ts` and
-`search/public-filter-consumer.ts`; their current modules are explicitly provisional unavailable adapters. Kernel's optional `discovery` dependency
-accepts the completed consumer adapter; without it the opt-in operation returns `index_not_ready`. No Subject-only
-capture, callback ACK, Account census or returned-row check substitutes for those exact integration boundaries.
+The [native runtime](public-runtime.ts) composes the Search consumer with Semantic's Source binding. The opt-in
+operation returns `index_not_ready` while its configured registry, physical allocation or Source proof is unavailable.
+The [terminal lexical path](public-filter-consumer-contract.md#terminal-lexical-discovery-reads) uses the same
+native ownership and disclosure boundaries.
 
 The prior identity-home certificate/coverage storage, coordinator and no-write settlement exports are superseded
 scaffolding, not the authority for the adopted indexed/prepared/identity-epoch lifecycle. Existing code and frozen
@@ -2226,6 +2222,58 @@ PIT, fence or alias intent, the worker can settle its scheduler after confirming
 active publication, the predecessor's unfenced writer gate and its retained prepared build. The publication
 and observation continue to identify that physical copy for erasure and retirement. Other unfinished
 predecessors retain their scheduling revision for recovery.
+
+An ordinary Discovery replacement with a verified predecessor alias retains one attempt per prefix. It pins both
+physical UUIDs and allocations. When the current default Home Source proof is available, the same transaction
+retains its original bootstrap, registration, Terms head, enrollment root and receiving generation. The alias
+operation requires the predecessor binding to exist. Recovery consumes the exact attempt only after the
+candidate alias is observed and the native predecessor and candidate changes commit together. The bounded
+publication route and ordinary Discovery publisher share alias custody.
+
+Semantic Terms activation takes exclusive custody of the global release head. A Coverage-bound replacement
+keeps shared custody while issuing and confirming the alias request and while committing native activation.
+After an uncertain alias outcome, a newer Terms head keeps the same physical pair reserved until the current
+default Home Source proves a fresh cut. The current observed alias then determines whether the worker retries
+that pair or commits native activation directly. Recovery preserves the observed binding while it renews custody.
+First install and replacements without a retained Coverage cut use existing readiness.
+
+Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
+Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and
+then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can
+continue independently. If Privacy changes during the request or after a lost reply, native activation waits for
+a fresh Home cut under the same locks and the same physical attempt. The old alias or the candidate alias can
+then be reconciled exactly.
+
+Replacement also reopens the exact named original bootstrap and its physical settlement. A receipt digest
+binds the observation, execution, acknowledgement and terminal Source root. Before native settlement, Search
+tries the registration’s receiver lock after Terms and Privacy. Dirty-home updates, baseline changes, receiver
+acknowledgements, preparation/bootstrap changes and observation or registration retirement participate in that
+registration's lock. The original Home baseline must also match the active owner epoch for each of the 4096
+homes. The receipt binds the current Core topology generation, native Source configuration and the target’s
+retained-copy revision. After the receiver lock, publication takes the target’s native copy-admission lock
+and short row-share locks on the topology, definition, Source and target records. A changed receipt must qualify
+the same physical attempt again.
+
+A managed replacement uses the candidate’s native physical-generation writer lock during alias transport
+and settlement. Native copy intents and identity receiving reservations must settle first. The retained
+receipt binds the target’s writer revisions, so a later write must qualify the same attempt again. Native
+settlement takes predecessor custody before candidate custody. The first install still uses its original
+activation path.
+
+Native Discovery repair also retains the exact shard-checkpoint digest it verified with its final refresh.
+`KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT=1` enables the staged check for Coverage-bound replacements.
+The publisher reads current shard history under physical custody before switching the alias and again before
+native settlement. It observes the Engine before taking the short Privacy and receiver locks. A stale or
+older unstamped cut can resume only the same original bootstrap through the existing repair scheduler after
+publisher locks release. An unavailable shard observation keeps the attempt pending.
+
+The installed mixed Home preparation uses the original per-home acknowledgements. Subject's compact
+receiver manifest is a separate authority. Discovery checks all 4096 receiver rows against their original
+baseline, Semantic enrollment, creation checkpoint and current owner. Each acknowledgement names the
+same observation, execution and settlement. The retained repair evidence revision also contributes to the
+receipt. In the staged check, a replaced page or effect requires the original repair to verify again, even
+if the shard checkpoint is unchanged. First install and the optional Coverage gate keep their current
+rollout behavior.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;
@@ -2596,6 +2644,7 @@ Every item retains `statementId`, `sourceId`, `direction: outgoing`, `property: 
 statement, with independent empty/unsupported/unavailable states. Values distinguish `somevalue`, `novalue`,
 `unsupported`, and `value`. Actual values are `item` (asserted `originalId`, current terminal `id`, Type identity and labels), `text`, exact
 signed-decimal `quantity` (string `amount` and `unit`), or Gregorian `time` (`year`, optional `month`, optional `day`).
+Quantity bounds must denote the same point as the stored amount. A range is unsupported in this wire projection.
 Missing calendar components are precision; unsupported calendars are explicitly unsupported. No credited name or
 role is borrowed from another credit. The property's identity is the role: contributor stays contributor.
 Associations are only the stored forward statement, with the actual target Type; inverse links are never inferred.

@@ -375,6 +375,120 @@ test('Actual repeated SubjectFacts workspaces stage and include only their own f
   });
 });
 
+test('the Edition date author repairs a rejected draft and explicitly reviews a refreshed current version', async () => {
+  await mounted(async ({ host, render, enter }) => {
+    const [{ SubjectFacts }, { subjectFactsFixture }, { candidateContext }, { PageVisitBinding }, { m }] =
+      await Promise.all([
+        import('../src/features/catalogue/subject-facts-view'),
+        import('../src/kernel/fake/subject-facts'),
+        import('../src/subject/candidates'),
+        import('../src/subject/page-visit-binding'),
+        import('../src/paraglide/messages.js'),
+      ]);
+    const fixture = subjectFactsFixture();
+    const property = 'schema:datePublished';
+    const source = 'https://archive.example/edition?leaf=24#date';
+    const { candidate, publicRead } = fixture.date;
+    publicRead.subject.type = 'bf:Instance';
+    publicRead.subject.context = candidateContext;
+    candidate.source = null;
+    candidate.decision = 'rejected';
+    candidate.head = 4;
+    candidate.statement.value = {
+      type: 'value',
+      content: {
+        time: '+1945-04-06T00:00:00Z',
+        precision: 11,
+        calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+      },
+    };
+    candidate.statement.references[0]!.parts[0]!.value = { type: 'value', content: source };
+    const initial = await fixture.transport.read();
+    if (!initial.ok) throw new Error('Expected current Edition facts');
+    let read = initial;
+    let owner = false;
+    let authorityReads = 0;
+    const commands: FactCommand[] = [];
+    const transport = {
+      read: async () => read,
+      propose: async (command: FactCommand) => {
+        commands.push(command);
+        return {
+          ok: true,
+          kind: 'proposed-awaiting-review',
+          candidate: '00000000-0000-4000-8000-000000009991',
+          revision: read.public.subject.revision + 1,
+        } as const;
+      },
+    };
+    const view = () => (
+      <PageVisitBinding>
+        <SubjectFacts
+          initial={read}
+          locale="en"
+          review={fixture.review}
+          initialReview={{ property, candidate: candidate.id, context: candidateContext }}
+          transport={transport}
+          readRepairAuthority={async (address, work) => {
+            expect(address).toMatchObject({ id: fixture.date.id, candidate: candidate.id, property });
+            expect(work.live()).toBe(true);
+            authorityReads++;
+            return {
+              subject: 'available',
+              candidate: 'available',
+              selected: false,
+              actions: { state: 'available', operations: owner ? ['delete'] : [] },
+            };
+          }}
+        />
+      </PageVisitBinding>
+    );
+    await render(view());
+    const click = (label: string) => act(async () => button(host, label).click());
+    const year = () => host.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`);
+    const sourceInDraft = () =>
+      [...host.querySelectorAll<HTMLInputElement>('input')].some((input) => input.value === source);
+    expect(host.textContent).toContain(m.candidate_rejected_state());
+    await click(m.correction_title());
+    expect(authorityReads).toBe(1);
+    expect(year()).toBeNull();
+    expect(commands).toEqual([]);
+
+    owner = true;
+    await click(m.correction_title());
+    expect(authorityReads).toBe(2);
+    expect(year()?.value).toBe('+1945');
+    expect(sourceInDraft()).toBe(true);
+    expect(button(host, m.facts_submit()).disabled).toBe(true);
+    await enter(year()!, '1946');
+    await click(m.facts_review());
+    expect(button(host, m.facts_submit()).disabled).toBe(false);
+
+    read = structuredClone(read);
+    read.public.subject.revision++;
+    await render(view(), true);
+    await click(m.facts_submit());
+    expect(commands).toEqual([]);
+    expect(host.textContent).toContain(m.facts_review_stale());
+    expect(year()?.value).toBe('+1946');
+    expect(sourceInDraft()).toBe(true);
+
+    await click(m.facts_review());
+    await click(m.facts_submit());
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({
+      id: fixture.date.id,
+      statement: {
+        property: { id: property },
+        value: { type: 'value', content: { time: '+1946-04-06T00:00:00Z' } },
+        references: [{ parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: source } }] }],
+      },
+    });
+    expect(candidate.decision).toBe('rejected');
+    expect(host.textContent).toContain(m.candidate_rejected_state());
+  });
+}, 15_000);
+
 test('Selected evidence keeps special assertions, ordered qualifiers and every reference part visible', async () => {
   await mounted(async ({ host, render }) => {
     const { SelectedFacts } = await import('../src/features/catalogue/subject-facts-view');

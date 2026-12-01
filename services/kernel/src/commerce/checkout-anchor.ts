@@ -42,7 +42,7 @@ export function createCheckoutAnchorResolver(config: CheckoutAnchorConfig): Chec
     const route = routeOf(orderId);
     if (route === null) return { kind: 'mismatch' };
     const order = await withConnection(pool, (client) => readOrder(client, route, orderId));
-    if (!order) return { kind: 'not-ours' };
+    if (!order || order.workBuyout) return { kind: 'not-ours' };
     if (!order.checkoutSessionId) return { kind: 'mismatch' };
     return { kind: 'anchor', anchor: { orderId: order.id, sessionId: order.checkoutSessionId } };
   }

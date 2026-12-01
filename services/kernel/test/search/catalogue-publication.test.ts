@@ -12,6 +12,7 @@ import { bulkLines, documentActions } from '../../src/search/document.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch, SearchRequestOptions, SearchRequestWork } from '../../src/search/opensearch.ts';
 import { createOpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
+import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 import { installTemplates, SEARCH_TEMPLATE, SUGGEST_TEMPLATE } from '../../src/search/query.ts';
 import type { SearchPlan } from '../../src/search/query.ts';
 import { zeroScopeWork } from '../../src/search/scope-work.ts';
@@ -86,8 +87,16 @@ function catalogueClient(options: {
           } as T,
         };
       }
-      if (path.endsWith('/_settings')) {
-        return { status: 200, body: { [index]: { settings: { index: { uuid: uuidOf() } } } } as T };
+      if (path === '/' + index) {
+        return {
+          status: 200,
+          body: {
+            [index]: {
+              settings: { index: { uuid: uuidOf() } },
+              mappings: { _meta: { calendar_range_format: CALENDAR_INDEX_FORMAT } },
+            },
+          } as T,
+        };
       }
       const params = (_body as SubjectSearchTemplateRequest | undefined)?.params;
       const after = params?.after?.[0];

@@ -1,5 +1,7 @@
 import { WatchesSection } from './watches';
 import type { WatchManagementIO } from './watch-native';
+import { MutedDiscussionsSection } from './muted-discussions';
+import type { MutedDiscussionsIO } from './muted-discussions-native';
 import {
   productionSettingsShellPort,
   useSettingsOperation,
@@ -30,6 +32,7 @@ import {
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { ProfileSection } from './profile';
 import { ReadingCard } from './reading-card';
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from './adapters/library-view.tsx';
@@ -39,12 +42,15 @@ import { SearchPreferences } from './search-preferences';
 import { EditorPreferencesCard } from './editor-preferences-card';
 import { confirmAccountPreferenceVersion } from '../editor/preference-version';
 import { NotificationsCard } from './notifications';
+import { notificationPreferenceTarget } from './notification-target';
 import { PublicViewsSection } from './public-views';
 import type { NativePreferenceFailure, SettingsPage } from './preferences';
 import { usePreferenceRetry } from './preferences';
 import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
+import { ContributionProgressSettings } from '../features/engagement/progression-settings';
+import { ProposalRecoverySettings } from '../features/catalogue/proposal-recovery-view';
 import { ManagedAccountsSection } from './managed-accounts';
 import type { ManagedAccountsIO } from './managed-accounts-read';
 import { SectionsNavigation, settingsSections, type SettingsSection } from './sections-navigation';
@@ -287,9 +293,11 @@ function RetainedSettingsPanel({
 /** The Settings route owns the one-shot browser-history locator for a disclosed watch visit. */
 export function SettingsWatchesOwner({
   io,
+  mutedDiscussionsIO,
   initialReturn,
 }: {
   io?: WatchManagementIO | undefined;
+  mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   initialReturn?: WatchReturnReceipt | null;
 }) {
   const location = useLocation();
@@ -330,7 +338,12 @@ export function SettingsWatchesOwner({
     },
     [location.pathname, navigation, profileReturn],
   );
-  return <WatchesSection io={io} initialReturn={localReturn.receipt} onVisitTarget={visitWatchTarget} />;
+  return (
+    <div className="space-y-6">
+      <WatchesSection io={io} initialReturn={localReturn.receipt} onVisitTarget={visitWatchTarget} />
+      <MutedDiscussionsSection io={mutedDiscussionsIO} />
+    </div>
+  );
 }
 
 function SettingsSections({
@@ -338,6 +351,7 @@ function SettingsSections({
   csrfToken,
   managedAccountsIO,
   watchesIO,
+  mutedDiscussionsIO,
   preferenceIO,
   content,
   watchReturn = null,
@@ -349,6 +363,7 @@ function SettingsSections({
   csrfToken: string | null;
   managedAccountsIO?: ManagedAccountsIO | undefined;
   watchesIO?: WatchManagementIO | undefined;
+  mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   preferenceIO: PreferenceIO;
   content: SettingsContentPort;
   watchReturn?: WatchReturnReceipt | null;
@@ -412,6 +427,7 @@ function SettingsSections({
     readingState: 'preferences' in page ? undefined : page.state,
   });
   const hash = new URL(location.publicHref, 'https://rezics.local').hash.slice(1);
+  const notificationTarget = notificationPreferenceTarget(location.publicHref);
   // Query-only managed links are also destinations; an explicit category still permits navigating away.
   const selected =
     sections.find((section) => section.id === hash)?.id ??
@@ -471,6 +487,7 @@ function SettingsSections({
               io={io.notifications}
               action={location.publicHref.split(/[?#]/, 1)[0]!}
               initialFailed={notificationError}
+              focusKind={notificationTarget}
               onVersionChange={io.notifications.confirmed}
             />
           ) : (
@@ -500,7 +517,9 @@ function SettingsSections({
           )}
         </section>
       ) : null,
-    watches: <SettingsWatchesOwner io={watchesIO} initialReturn={watchReturn} />,
+    watches: (
+      <SettingsWatchesOwner io={watchesIO} mutedDiscussionsIO={mutedDiscussionsIO} initialReturn={watchReturn} />
+    ),
     privacy: <PrivacySection />,
     verification: (
       <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-6" tabIndex={-1}>
@@ -539,6 +558,12 @@ function SettingsSections({
               csrfToken={csrfToken}
               onReload={() => window.location.reload()}
             />
+            {selected === 'account' && (
+              <>
+                <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
+                <ProposalRecoverySettings accountId={page.accountId} csrfToken={csrfToken} locale={getLocale()} />
+              </>
+            )}
           </>
         )}
         <ManagedAccountsSection io={managedAccountsIO} initials={content.initials} />
@@ -670,6 +695,7 @@ function OwnedSettingsPage({
   preferenceIO,
   managedAccountsIO,
   watchesIO,
+  mutedDiscussionsIO,
   content,
   onRetry,
   ShelfCard = BoundShelfPreferencesCard,
@@ -680,6 +706,7 @@ function OwnedSettingsPage({
   preferenceIO: PreferenceIO;
   managedAccountsIO?: ManagedAccountsIO | undefined;
   watchesIO?: WatchManagementIO | undefined;
+  mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   content: SettingsContentPort;
   onRetry: () => void;
   ShelfCard?: typeof BoundShelfPreferencesCard;
@@ -706,6 +733,7 @@ function OwnedSettingsPage({
           preferenceIO={preferenceIO}
           managedAccountsIO={managedAccountsIO}
           watchesIO={watchesIO}
+          mutedDiscussionsIO={mutedDiscussionsIO}
           content={content}
           watchReturn={returnEntry.receipt}
           profileReturn={returnEntry.profile}
@@ -722,6 +750,7 @@ export function SettingsPageView({
   requestSession,
   managedAccountsIO,
   watchesIO,
+  mutedDiscussionsIO,
   preferenceIO = nativePreferences,
   content,
   ShelfCard = BoundShelfPreferencesCard,
@@ -733,6 +762,7 @@ export function SettingsPageView({
   requestSession?: SettingsSessionObservation | null;
   managedAccountsIO?: ManagedAccountsIO | undefined;
   watchesIO?: WatchManagementIO | undefined;
+  mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   preferenceIO?: PreferenceIO;
   content: SettingsContentPort;
   ShelfCard?: typeof BoundShelfPreferencesCard;
@@ -792,6 +822,7 @@ export function SettingsPageView({
           preferenceIO={preferenceIO}
           managedAccountsIO={managedAccountsIO}
           watchesIO={watchesIO}
+          mutedDiscussionsIO={mutedDiscussionsIO}
           content={content}
           onRetry={retry}
           ShelfCard={ShelfCard}

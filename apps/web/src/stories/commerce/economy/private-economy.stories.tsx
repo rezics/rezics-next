@@ -1,0 +1,532 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useId, useRef, useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import type { EconomyAdmission, ItemViewData, PredictionViewData, SpotViewData } from '../../../economy/native';
+import { EconomyFrame, EconomyNotice } from '../../../economy/frame';
+import { SpotView } from '../../../economy/spot';
+import { SpotOrderForm } from '../../../economy/spot-order-form';
+import type { EconomyCommand } from '../../../economy/commands';
+import { PredictionView } from '../../../economy/prediction';
+import { ItemView } from '../../../economy/items';
+import { formatEconomyAmount } from '../../../economy/amount';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import {
+  prepareWalletFixture,
+  walletFixtureLongAsset,
+  walletFixtureLongOperation,
+} from '../../../kernel/fake/economy-wallet';
+import { PageStory } from '../../page';
+
+const meta = {
+  title: 'Commerce/Economy/Private Economy',
+  id: 'pages-economy-private',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Synthetic assets, orders and statements. Wallet mounts the private route with 241 assets and 257 entries in the large case, one asset and three entries in the sparse case, and an empty wallet.',
+      },
+    },
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const admission: EconomyAdmission = {
+  wallet: true,
+  spot: true,
+  items: false,
+  buyItem: false,
+  readOwnedItem: false,
+  listItem: false,
+  cancelListing: false,
+  prediction: false,
+  place: true,
+  cancel: true,
+};
+const posted = '2026-11-22T07:24:10Z';
+const walletPath = '/economy/wallet?asset=TEST-CREDIT';
+const largeWallet = prepareWalletFixture('large');
+const sparseWallet = prepareWalletFixture('sparse');
+const emptyWallet = prepareWalletFixture('empty');
+
+const instrument = {
+  instrumentId: 'fixture-spot',
+  baseAssetId: 'TEST-TOKEN',
+  quoteAssetId: 'TEST-CREDIT',
+  policyVersion: '1',
+  baseUnitsPerLot: '100',
+  quoteUnitsPerPriceTick: '5',
+  makerFeeBps: '0',
+  takerFeeBps: '0',
+  revision: '7',
+};
+const order = {
+  instrumentId: instrument.instrumentId,
+  policyVersion: instrument.policyVersion,
+  orderId: 'fixture-order',
+  sequence: '12',
+  side: 'buy',
+  price: '575',
+  lots: '5',
+  remainingLots: '3',
+  status: 'resting',
+} as const;
+const trade = { price: '575', lots: '2', baseUnits: '200', quoteUnits: '1150', settledAt: posted };
+const spot = {
+  directory: { instruments: [instrument], next: null },
+  selected: {
+    instrument,
+    quote: {
+      revision: '7',
+      bestBid: '575',
+      bestAsk: null,
+      bids: [{ price: '575', remainingLots: '3' }],
+      asks: [],
+      latestTrade: trade,
+    },
+    orders: { orders: [order], next: null },
+    trades: { trades: [trade], next: null },
+    order,
+    fills: {
+      fills: [
+        {
+          ...trade,
+          quoteFeeUnits: '0',
+          status: 'settled',
+          statementOperations: {
+            base: '5e67d0b6-590f-4f9e-b7c7-9d5aa154b8ba',
+            quote: '5446187a-6c17-426a-8e8f-4b9b2dd49411',
+          },
+        },
+      ],
+      next: null,
+    },
+  },
+} satisfies SpotViewData;
+
+export const Wallet: Story = {
+  name: 'Wallet with a large history',
+  render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={largeWallet} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(walletFixtureLongOperation)).toBeVisible();
+    await expect(canvas.getByRole('link', { name: walletFixtureLongAsset })).toBeVisible();
+    for (const title of [m.economy_balances(), m.economy_statement_asset({ asset: 'TEST-CREDIT' })]) {
+      await expect(within(canvas.getByRole('region', { name: title })).getAllByRole('listitem')).toHaveLength(12);
+    }
+  },
+};
+
+export const WalletSparse: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" path={`${walletPath}&operation=example-fill-quote`} prepareFixture={sparseWallet} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(formatEconomyAmount(getLocale(), '7125', 2))).toBeVisible();
+    await expect(canvas.getByText(formatEconomyAmount(getLocale(), '1725', 2))).toBeVisible();
+    await expect(canvas.getByText('example-fill-quote')).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.economy_next_page() })).toBeNull();
+  },
+};
+
+export const WalletEmpty: Story = {
+  render: () => <PageStory visitor="Signed In" path="/economy/wallet" prepareFixture={emptyWallet} />,
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByText(m.economy_no_balances())).toBeVisible();
+  },
+};
+
+export const WalletLastPages: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" path={`${walletPath}&after=TEST-CREDIT-238&before=6`} prepareFixture={largeWallet} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-239' })).toBeVisible();
+    await expect(canvas.getByText('fixture-operation-1')).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.economy_next_page() })).toBeNull();
+  },
+};
+
+export const WalletPagination: Story = {
+  tags: ['!dev'],
+  render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={largeWallet} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const statementTitle = m.economy_statement_asset({ asset: 'TEST-CREDIT' });
+    const balancesTitle = m.economy_balances();
+    const move = (section: string, direction: string) =>
+      userEvent.click(within(canvas.getByRole('navigation', { name: section })).getByRole('link', { name: direction }));
+    await canvas.findByText(walletFixtureLongOperation);
+    await move(statementTitle, m.economy_next_page());
+    await expect(await canvas.findByText('fixture-operation-245')).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: statementTitle })).toHaveFocus();
+    await expect(canvas.queryByText(walletFixtureLongOperation)).toBeNull();
+    await move(balancesTitle, m.economy_next_page());
+    await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
+    await expect(canvas.getByText('fixture-operation-245')).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: balancesTitle })).toHaveFocus();
+    await move(statementTitle, m.economy_first_page());
+    await expect(await canvas.findByText(walletFixtureLongOperation)).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
+  },
+};
+
+export const PartialFill: Story = {
+  render: () => (
+    <EconomyFrame current="spot" locale={getLocale()} admission={admission}>
+      <SpotView
+        data={spot}
+        search={{ instrument: instrument.instrumentId, order: order.orderId }}
+        locale={getLocale()}
+        subject="economy-story-spot"
+        admission={{ ...admission, place: false }}
+        submit={async () => ({ kind: 'uncertain' })}
+        refresh={() => undefined}
+        readAccepted={() => undefined}
+      />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const depth = within(canvas.getByRole('region', { name: m.economy_spot_depth_heading() }));
+    await expect(
+      within(depth.getByRole('table', { name: m.economy_spot_depth_asks() })).getByText(m.economy_empty_ask()),
+    ).toBeVisible();
+    await expect(canvas.getByText(m.economy_partially_filled(), { exact: true })).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: m.economy_statement_asset({ asset: 'TEST-CREDIT' }) }),
+    ).toHaveAttribute(
+      'href',
+      `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&transaction=5446187a-6c17-426a-8e8f-4b9b2dd49411#wallet-statement`,
+    );
+  },
+};
+
+const populatedDepth = {
+  revision: '8',
+  bestBid: '9007199254740995',
+  bestAsk: '9007199254741000',
+  bids: [
+    { price: '9007199254740995', remainingLots: '18446744073709551614' },
+    { price: '9007199254740990', remainingLots: '15' },
+    { price: '9007199254740985', remainingLots: '23' },
+    { price: '9007199254740980', remainingLots: '4' },
+    { price: '9007199254740975', remainingLots: '2' },
+  ],
+  asks: [
+    { price: '9007199254741000', remainingLots: '9' },
+    { price: '9007199254741005', remainingLots: '15' },
+    { price: '9007199254741010', remainingLots: '24' },
+    { price: '9007199254741015', remainingLots: '13' },
+    { price: '9007199254741020', remainingLots: '1' },
+  ],
+  latestTrade: trade,
+} satisfies NonNullable<SpotViewData['selected']>['quote'];
+
+export const SpotDepth: Story = {
+  render: () => (
+    <EconomyFrame current="spot" locale={getLocale()} admission={admission}>
+      <SpotView
+        data={{ ...spot, selected: { ...spot.selected, quote: populatedDepth, order: null, fills: null } }}
+        search={{ instrument: instrument.instrumentId }}
+        locale={getLocale()}
+        subject="economy-story-depth"
+        admission={{ ...admission, place: false }}
+        submit={async () => ({ kind: 'uncertain' })}
+        refresh={() => undefined}
+        readAccepted={() => undefined}
+      />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const book = within(canvasElement).getByRole('region', { name: m.economy_spot_depth_heading() });
+    const depth = within(book);
+    const units = (amount: string) => formatEconomyAmount(getLocale(), amount);
+    await expect(depth.getByText(m.economy_spot_depth_revision({ revision: units('8') }))).toBeVisible();
+    for (const [label, levels] of [
+      [m.economy_spot_depth_bids(), populatedDepth.bids],
+      [m.economy_spot_depth_asks(), populatedDepth.asks],
+    ] as const) {
+      const table = depth.getByRole('table', { name: label });
+      await expect(table).toHaveAccessibleDescription(m.economy_price_units({ asset: instrument.quoteAssetId }));
+      const rows = within(table).getAllByRole('row').slice(1);
+      const cells = rows.map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      );
+      await expect(cells).toEqual(levels.map(({ price, remainingLots }) => [units(price), units(remainingLots)]));
+    }
+    await expect(book.scrollWidth).toBeLessThanOrEqual(book.clientWidth + 1);
+  },
+};
+
+export const InterruptedOrder: Story = {
+  render: () => {
+    const subject = 'economy-story-retry';
+    window.sessionStorage.removeItem(`rezics:economy:place:${subject}`);
+    const received: EconomyCommand[] = [];
+    return (
+      <SpotOrderForm
+        instrument={{ ...instrument, makerFeeBps: '25', takerFeeBps: '50' }}
+        subject={subject}
+        locale={getLocale()}
+        submit={async (command) => {
+          received.push(command);
+          if (received.length === 1) return { kind: 'uncertain' };
+          await expect(command).toEqual(received[0]);
+          return { kind: 'accepted', id: order.orderId };
+        }}
+        readAccepted={() => undefined}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByLabelText(m.economy_lots()), '5');
+    const price = canvas.getByLabelText(new RegExp(m.economy_limit_price()));
+    await userEvent.type(price, '574');
+    const reviewButton = () => canvas.getByRole('button', { name: m.economy_spot_review_order() });
+    await expect(reviewButton()).toBeDisabled();
+    await userEvent.clear(price);
+    await userEvent.type(price, '575');
+    await userEvent.click(reviewButton());
+    const review = within(canvas.getByRole('region', { name: m.economy_spot_review_order() }));
+    await expect(review.getByRole('heading')).toHaveFocus();
+    await expect(
+      review.getByText(
+        m.economy_amount_and_asset({ amount: formatEconomyAmount(getLocale(), '2890'), asset: 'TEST-CREDIT' }),
+      ),
+    ).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.economy_spot_edit_order() }));
+    await expect(canvas.getByLabelText(m.economy_side())).toHaveFocus();
+    await userEvent.click(reviewButton());
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_place_order() }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.economy_command_uncertain());
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_retry_order() }));
+    await expect(await canvas.findByRole('status')).toHaveTextContent(m.economy_command_accepted());
+  },
+};
+
+export const Denied: Story = {
+  render: () => (
+    <EconomyFrame current="wallet" locale={getLocale()}>
+      <EconomyNotice kind="denied" />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(canvas.queryByRole('navigation')).toBeNull();
+    await expect(canvas.queryByText('TEST-CREDIT')).toBeNull();
+  },
+};
+
+const predictionPosition = {
+  side: 'yes',
+  stake: '100',
+  allocationTransactionId: '80000000-0000-4000-8000-000000000001',
+  result: null,
+} as const;
+const prediction: PredictionViewData = {
+  marketId: 'fixture-release',
+  assetId: 'TEST-CREDIT',
+  question: 'Will the example release be published by the cutoff?',
+  resolutionRule: 'Resolve Yes if the named release appears in the source by the close. Otherwise resolve No.',
+  sourceUrl: 'https://release.example.test/fixture',
+  closeZone: 'UTC',
+  closesAt: '2026-11-22T06:00:00Z',
+  challengeSeconds: 3600,
+  challengeEndsAt: '2026-11-22T07:00:00Z',
+  collateralCap: '200',
+  state: 'resolved',
+  acceptingOrders: false,
+  order: null,
+  offer: null,
+  observations: [
+    {
+      observationId: 'fixture-observation',
+      sourceReference: 'fixture-release-log',
+      sourceSha256: 'a'.repeat(64),
+      observedOutcome: 'yes',
+      observedAt: '2026-11-22T06:44:00Z',
+    },
+  ],
+  resolution: { id: 'fixture-decision', outcome: 'yes', reason: 'source_confirmed', resolvedAt: posted },
+  position: predictionPosition,
+};
+
+export const DecisionBeforeSettlement: Story = {
+  render: () => (
+    <EconomyFrame current="prediction" locale={getLocale()} admission={{ ...admission, prediction: true }}>
+      <PredictionView market={prediction} locale={getLocale()} />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(m.economy_source_confirmed())).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'release.example.test' })).toHaveAttribute('rel', 'noreferrer');
+    await expect(canvas.getByText(m.economy_settlement_pending())).toBeVisible();
+  },
+};
+
+function PredictionOrderFixture() {
+  const locale = getLocale();
+  const subject = useId();
+  const [market, setMarket] = useState<PredictionViewData>(() => ({
+    ...prediction,
+    state: 'open',
+    acceptingOrders: true,
+    closesAt: new Date(Date.now() + 86_400_000).toISOString(),
+    challengeEndsAt: new Date(Date.now() + 90_000_000).toISOString(),
+    offer: { side: 'yes', stake: '70', expectedOpposingStake: '100' },
+    observations: [],
+    resolution: null,
+    position: null,
+  }));
+  const previous = useRef<EconomyCommand | null>(null);
+  const [visit, setVisit] = useState(0);
+
+  return (
+    <EconomyFrame current="prediction" locale={locale} admission={{ ...admission, prediction: true }}>
+      <Button size="sm" variant="outline" onClick={() => setVisit((current) => current + 1)}>
+        {m.economy_refresh()}
+      </Button>
+      <PredictionView
+        key={visit}
+        market={market}
+        locale={locale}
+        subject={subject}
+        submit={async (command) => {
+          await expect(command).toEqual({
+            kind: 'place-prediction',
+            market: prediction.marketId,
+            side: 'no',
+            stake: '100',
+            expectedOpposingStake: '70',
+          });
+          const prior = previous.current;
+          previous.current = command;
+          if (!prior) return { kind: 'uncertain' };
+          await expect(command).toEqual(prior);
+          return { kind: 'accepted', id: prediction.marketId };
+        }}
+        refresh={() =>
+          setMarket((current) => ({
+            ...current,
+            acceptingOrders: false,
+            order: { side: 'no', stake: '100', expectedOpposingStake: '70', status: 'matched' },
+            offer: null,
+            position: { ...predictionPosition, side: 'no' },
+          }))
+        }
+      />
+    </EconomyFrame>
+  );
+}
+
+export const PredictionOrderSubmission: Story = {
+  render: () => <PredictionOrderFixture />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const review = within(canvas.getByRole('region', { name: m.economy_prediction_order_preview() }));
+    const returns = review.getByText(m.economy_prediction_preview_no()).parentElement!;
+    const value = m.economy_amount_and_asset({
+      amount: formatEconomyAmount(getLocale(), '170'),
+      asset: prediction.assetId,
+    });
+    await expect(within(returns).getByText(value)).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.economy_place_order() }));
+    await expect(await review.findByRole('alert')).toHaveTextContent(m.economy_command_uncertain());
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
+    const resumed = within(canvas.getByRole('region', { name: m.economy_prediction_order_preview() }));
+    await userEvent.click(resumed.getByRole('button', { name: m.economy_retry_order() }));
+    const order = within(await canvas.findByRole('region', { name: m.economy_prediction_your_order() }));
+    await expect(order.getByRole('status')).toHaveTextContent(m.economy_prediction_order_matched());
+    await expect(canvas.getByText(m.economy_prediction_stake_held())).toBeVisible();
+  },
+};
+
+export const PredictionSettledReceipt: Story = {
+  render: () => (
+    <EconomyFrame current="prediction" locale={getLocale()} admission={{ ...admission, prediction: true }}>
+      <PredictionView
+        locale={getLocale()}
+        canReadWallet
+        market={{
+          ...prediction,
+          order: { side: 'yes', stake: '100', expectedOpposingStake: '70', status: 'matched' },
+          position: {
+            ...predictionPosition,
+            result: {
+              receiptId: 'fixture-decision/yes',
+              returnedUnits: '100',
+              paidUnits: '70',
+              terminalTransactionId: '80000000-0000-4000-8000-000000000002',
+              payoutTransactionId: '80000000-0000-4000-8000-000000000003',
+            },
+          },
+        }}
+      />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const receipt = within(canvas.getByRole('region', { name: m.economy_prediction_your_position() }));
+    await expect(receipt.getByText('fixture-decision/yes')).toBeVisible();
+    const payout = '80000000-0000-4000-8000-000000000003';
+    await expect(receipt.getByRole('link', { name: payout })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&transaction=${payout}#wallet-statement`,
+    );
+    await expect(canvas.getByText(m.economy_source_confirmed())).toBeVisible();
+  },
+};
+
+const itemMarket: ItemViewData = {
+  listings: {
+    listings: [
+      {
+        listingId: 'a'.repeat(64),
+        itemId: 'fixture-item',
+        generation: '1',
+        assetId: 'TEST-CREDIT',
+        amount: '500',
+        expiresAt: '1795937460000',
+        revision: '1',
+        status: 'open',
+      },
+    ],
+    next: null,
+  },
+  trades: { trades: [], next: null },
+  selected: null,
+};
+
+export const ItemPurchaseReview: Story = {
+  render: () => (
+    <EconomyFrame current="items" locale={getLocale()} admission={{ ...admission, items: true, buyItem: true }}>
+      <ItemView
+        data={itemMarket}
+        search={{ panel: 'items' }}
+        locale={getLocale()}
+        subject="economy-item-story"
+        canBuy
+        submit={async () => ({ kind: 'accepted', id: 'b'.repeat(64) })}
+        readAccepted={() => undefined}
+      />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_review_purchase() }));
+    await expect(canvas.getByText(m.economy_purchase_terms({ amount: '500', asset: 'TEST-CREDIT' }))).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.economy_confirm_purchase() })).toBeVisible();
+  },
+};

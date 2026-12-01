@@ -1,5 +1,6 @@
 import type { IndexedSubject } from './source.ts';
 import type { TextLeaf } from './text.ts';
+import { type MatchAtom } from './match-atoms.ts';
 export type MatchEvidenceField = 'title' | 'alias' | 'description';
 export type MatchEvidenceReason = {
     field: MatchEvidenceField;
@@ -46,12 +47,28 @@ type CompiledText = {
 };
 /** Add zero-score named field probes while retaining the installed text query as the sole required clause. */
 export declare function compileMatchEvidence(compiled: CompiledText): MatchEvidenceQuery;
+type MatchedAtom = {
+    atom: MatchAtom;
+    fragment: string;
+    name: string;
+};
+type EngineIdentity = {
+    _id: unknown;
+    _index: unknown;
+};
 export type EngineMatchEvidence = Readonly<{
     matched: readonly string[];
     highlight?: unknown;
+    atoms?: readonly MatchedAtom[];
     malformed?: boolean;
 }>;
-export declare function readEngineMatchEvidence(matched: unknown, highlight: unknown, plan: MatchEvidenceQuery): EngineMatchEvidence;
+export declare function readEngineMatchEvidence(matched: unknown, highlight: unknown, plan: MatchEvidenceQuery, inner?: unknown, parent?: EngineIdentity): EngineMatchEvidence;
+/** Bind evidence to the physical hit and apply the page limit before retaining or disclosing it. */
+export declare function readSubjectMatchEvidencePage(hits: readonly (EngineIdentity & {
+    matched_queries?: string[];
+    highlight?: unknown;
+    inner_hits?: unknown;
+})[], plan: MatchEvidenceQuery): readonly EngineMatchEvidence[];
 /** Project only engine-highlighted excerpts that map to one current public source value and language. */
 export declare function projectMatchEvidence(subject: IndexedSubject, candidate: EngineMatchEvidence | undefined, plan: MatchEvidenceQuery | undefined): MatchEvidence;
 export declare function boundMatchEvidencePage<T extends {

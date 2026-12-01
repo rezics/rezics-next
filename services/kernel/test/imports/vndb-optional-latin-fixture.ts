@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import type { BatchWriteResult } from '@rezics/definitions/bulk';
 import type { Dump, Run } from '../../../../specs/imports-api-driver.ts';
 import { converter_revision } from '../../../../packages/conversion/src/vndb.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
-import { VndbTablesStore } from '../../../importer/src/vndb-tables.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
+import { VndbTablesStore } from '../../../importer/src/providers/vndb/vndb-tables.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';
 

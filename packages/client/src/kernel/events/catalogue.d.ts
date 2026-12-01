@@ -69,6 +69,14 @@ export declare function EVENT_TYPES(): Readonly<{
         accountId: Type.TString;
         at: Type.TString;
     }>;
+    readonly 'com.rezics.access.realm.claim.approve.v1': Type.TObject<{
+        realmId: Type.TString;
+        requestId: Type.TString;
+        claimantAccountId: Type.TString;
+        state: Type.TLiteral<"owned">;
+        orphanedAt: Type.TString;
+        approvedAt: Type.TString;
+    }>;
     readonly 'com.rezics.access.exposure.opened.v1': Type.TObject<{
         group: Type.TString;
         open: Type.TLiteral<boolean>;
@@ -642,6 +650,7 @@ export declare function EVENT_TYPES(): Readonly<{
     }>;
     readonly 'com.rezics.commerce.order.created.v1': Type.TObject<{
         orderId: Type.TString;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.order.repair_requested.v1': Type.TObject<{
         orderId: Type.TString;
@@ -650,15 +659,18 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.commerce.order.updated.v1': Type.TObject<{
         orderId: Type.TString;
         revision: Type.TInteger;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.money.observed.v1': Type.TObject<{
         orderId: Type.TString;
         transactionIds: Type.TArray<Type.TString>;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.transactions.recorded.v1': Type.TObject<{
         orderId: Type.TString;
         creatorAccountId: Type.TString;
         transactionIds: Type.TArray<Type.TString>;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.entitlement.granted.v1': Type.TObject<{
         entitlementId: Type.TString;
@@ -829,6 +841,14 @@ export declare function EVENT_TYPES(): Readonly<{
         claimEligibleAt: Type.TString;
         requestedAt: Type.TString;
     }>;
+    readonly 'com.rezics.community.realm.claim-withdrawn.v1': Type.TObject<{
+        realmId: Type.TString;
+        requestId: Type.TString;
+        state: Type.TLiteral<"withdrawn">;
+        orphanedAt: Type.TString;
+        requestedAt: Type.TString;
+        withdrawnAt: Type.TString;
+    }>;
     readonly 'com.rezics.community.realm.created.v1': Type.TObject<{
         realmId: Type.TString;
         revisionId: Type.TString;
@@ -843,6 +863,7 @@ export declare function EVENT_TYPES(): Readonly<{
         reason: Type.TString;
         actor: Type.TUnion<[Type.TString, Type.TNull]>;
         at: Type.TString;
+        expiresAt: Type.TOptional<Type.TString>;
         transactionId: Type.TString;
     }>;
     readonly 'com.rezics.community.realm.unban.v1': Type.TObject<{
@@ -863,7 +884,7 @@ export declare function EVENT_TYPES(): Readonly<{
         realmId: Type.TString;
         accountId: Type.TString;
         operationId: Type.TString;
-        kind: Type.TUnion<[Type.TLiteral<"join">, Type.TLiteral<"leave">, Type.TLiteral<"removal">]>;
+        kind: Type.TUnion<[Type.TLiteral<"join">, Type.TLiteral<"leave">, Type.TLiteral<"removal">, Type.TLiteral<"manager_removal">]>;
         at: Type.TString;
         transactionId: Type.TString;
     }>;
@@ -924,6 +945,23 @@ export declare function EVENT_TYPES(): Readonly<{
         predecessor: Type.TUnion<[Type.TString, Type.TNull]>;
         subjectRevisionId: Type.TNull;
         publishedAt: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-candidate.projected.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-intent.opened.v1': Type.TObject<{
+        intentId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-intent.aborted.v1': Type.TObject<{
+        intentId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-reservation.recorded.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-reservation.dispatched.v1': Type.TObject<{
+        intentId: Type.TString;
+        subjectId: Type.TString;
+        realmId: Type.TString;
     }>;
     readonly 'com.rezics.community.realm-discovery.applied.v1': Type.TObject<{
         realmId: Type.TString;
@@ -1090,6 +1128,9 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.content.report.resolved.v1': Type.TObject<{
         reportId: Type.TString;
     }>;
+    readonly 'com.rezics.content.report.withdrawn.v1': Type.TObject<{
+        reportId: Type.TString;
+    }>;
     readonly 'com.rezics.content.report.created.v1': Type.TObject<{
         reportId: Type.TString;
         targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"space">, Type.TLiteral<"realm">]>;
@@ -1126,6 +1167,7 @@ export declare function EVENT_TYPES(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"board">]>;
         watchId: Type.TString;
     }>;
+    readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.board.slow-mode.changed.v1': Type.TObject<{
@@ -1169,6 +1211,10 @@ export declare function EVENT_TYPES(): Readonly<{
         notebookId: Type.TString;
         subjectId: Type.TString;
         structureRevisionId: Type.TString;
+    }>;
+    readonly 'com.rezics.content.knowledge.notebook.renamed.v1': Type.TObject<{
+        notebookId: Type.TString;
+        metadataRevisionId: Type.TString;
     }>;
     readonly 'com.rezics.content.knowledge.document.created.v1': Type.TObject<{
         notebookId: Type.TString;
@@ -1258,6 +1304,11 @@ export declare function EVENT_TYPES(): Readonly<{
         previousKind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
         kind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
     }>;
+    readonly "com.rezics.content.community-poll.ballot-changed.v1": Type.TObject<{
+        accountId: Type.TString;
+        threadId: Type.TString;
+    }>;
+    readonly "com.rezics.content.community-poll.closed.v1": Type.TObject<{}>;
     readonly 'com.rezics.content.author-item.projected.v1': Type.TObject<{
         authorAccountId: Type.TString;
         itemKind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"post">]>;
@@ -1312,6 +1363,7 @@ export declare function EVENT_TYPES(): Readonly<{
         disclosureId: Type.TString;
         catalogueId: Type.TString;
     }>;
+    readonly 'com.rezics.content.thread.accepted-answer.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.footprint.changed.v1': Type.TObject<{
         id: Type.TString;
     }>;
@@ -1355,6 +1407,7 @@ export declare function EVENT_TYPES(): Readonly<{
         year: Type.TInteger;
         revision: Type.TString;
     }>;
+    readonly "com.rezics.library.passage-bookmarks.changed.v1": Type.TObject<{}>;
     readonly 'com.rezics.library.hosted-reading.changed.v1': Type.TObject<{
         subjectId: Type.TString;
         revision: Type.TString;
@@ -1649,6 +1702,10 @@ export declare function EVENT_TYPES(): Readonly<{
         survivor: Type.TString;
         voters: Type.TInteger;
     }>;
+    readonly "com.rezics.semantic.identity-scope.prearm-received.v1": Type.TObject<{
+        captureId: Type.TString;
+        disposition: Type.TUnion<[Type.TLiteral<"unsafe">, Type.TLiteral<"cancelled">]>;
+    }>;
     readonly "com.rezics.semantic.canonical-generation.committed.v1": Type.TObject<{
         partition: Type.TInteger;
         generation: Type.TString;
@@ -1796,6 +1853,7 @@ export declare function EVENT_TYPES(): Readonly<{
         deletedAt: Type.TUnion<[Type.TString, Type.TNull]>;
         purgeAfter: Type.TUnion<[Type.TString, Type.TNull]>;
     }>]>;
+    readonly 'com.rezics.source-update.reported.v1': Type.TObject<{}>;
     readonly 'com.rezics.source-record.metadata-changed.v1': Type.TObject<{
         source: Type.TString;
         external_id: Type.TString;

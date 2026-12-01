@@ -6,7 +6,9 @@ const root = join(import.meta.dir, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 
 test('package menus share the responsive menu implementation', () => {
-  const menu = read('src/components/menu.tsx');
+  const menu = ['menu.tsx', 'menu-dropdown-panel.tsx', 'menu-sheet-panel.tsx']
+    .map((file) => read('src/components/' + file))
+    .join('\n');
   expect(menu).toContain('export function Menu');
   expect(menu).toContain('BottomSheet');
   expect(menu).not.toMatch(/shadcn\/drawer/);

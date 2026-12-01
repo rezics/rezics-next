@@ -2,7 +2,7 @@ import { admitFilter, parseFilter, type FilterDocument, type FilterRelease } fro
 import type { WorkAllowance, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import { routeOf } from '../route/route.ts';
 import { compileFilter } from './filter.ts';
-import { discoveryIndexUuid, subjectGenerations, subjectIndexName } from './indices.ts';
+import { readCalendarPhysicalIndexUuid, subjectGenerations, subjectIndexName } from './indices.ts';
 import type { OpenSearch, SearchRequestWork } from './opensearch.ts';
 import { OpenSearchError, SearchUnavailableError } from './opensearch.ts';
 import { searchSubjectHits } from './query.ts';
@@ -142,7 +142,7 @@ async function readObservation(
   if (generations.active === null) unavailable('Catalogue publication has no active generation');
   const generation = generations.active;
   const index = subjectIndexName(input.prefix, generation);
-  const uuid = await discoveryIndexUuid(input.client, index, meter.engine());
+  const uuid = await readCalendarPhysicalIndexUuid(input.client, index, meter.engine());
   return { releaseDigest: digest, generation, uuid, index };
 }
 

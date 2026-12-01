@@ -72,7 +72,7 @@ test('screen overview uses its released reader label and description instead of 
   );
   expect(html).toContain(`<span lang="en">${label[0]!.toLocaleUpperCase('en')}${label.slice(1)}</span>`);
   expect(html).toContain(`lang="en">${description}</p>`);
-  expect(html).not.toContain('schema:TVSeries');
+  expect(html.replace(/<[^>]+>/g, '')).not.toContain('schema:TVSeries');
   expect(html).not.toContain(m.screen_intro());
 });
 
@@ -148,7 +148,7 @@ test('The default Subject reader does not describe admitted incoming editions as
     </QueryClientProvider>,
   );
   expect(html.match(/data-slot="subject-header"/g)).toHaveLength(1);
-  expect(html.indexOf('data-slot="subject-header"')).toBeLessThan(html.indexOf('data-slot="literary-reader"'));
+  expect(html.indexOf('data-slot="subject-header"')).toBeLessThan(html.indexOf('data-slot="view-tabs"'));
   expect(html).toMatch(/<h1[^>]*font-sans[^>]*>The Little Prince<\/h1>/);
   expect(html).toMatch(/data-slot="subject-primary-actions"[^>]*class="[^"]*col-span-full[^">]*flex-col/);
   expect(html.indexOf('data-slot="subject-primary-actions"')).toBeGreaterThan(html.indexOf('<h1'));
@@ -157,16 +157,16 @@ test('The default Subject reader does not describe admitted incoming editions as
   for (const slot of ['subject-library-actions', 'subject-header-actions']) {
     const classes = html.match(new RegExp(`class="([^"]+)" data-slot="${slot}"`))?.[1];
     expect(classes).toContain('w-full flex-wrap');
-    expect(classes).toContain('[&_button]:min-h-11');
-    expect(classes).toContain('[&_a]:min-h-11');
+    expect(classes).toContain('[&amp;_button]:whitespace-normal');
+    expect(classes).toContain('[&amp;_a]:whitespace-normal');
     expect(classes).not.toMatch(/sm:(?:flex-nowrap|col-start|row-start)/);
   }
   expect(html.indexOf('data-slot="subject-library-actions"')).toBeLessThan(
     html.indexOf('data-slot="subject-header-actions"'),
   );
-  expect(html).toContain('href="/auth/sign-in?return_to=');
+  expect(html).not.toContain('data-library-sign-in');
   expect(html).toContain('id="summary"');
-  expect(html).toContain('id="sources"');
+  expect(html).toContain('id="subject-sources"');
   expect(html).toContain('overflow-x-auto');
   expect(html).toContain('flex-nowrap');
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
@@ -229,9 +229,9 @@ test('The default Subject reader does not describe admitted incoming editions as
       const reading = renderPage(fixture.page, rating);
       expect(reading).toContain('data-slot="subject-summary"');
       expect(reading.match(/data-slot="rating-control-reserved"/g) ?? []).toHaveLength(state === 'missing' ? 0 : 1);
-      expect(reading.match(/data-slot="book-identity-ratings"/g) ?? []).toHaveLength(state === 'missing' ? 0 : 1);
+      expect(reading.match(/data-slot="work-ratings"/g) ?? []).toHaveLength(state === 'missing' ? 0 : 1);
       if (state === 'missing') continue;
-      const ratingStart = reading.indexOf('data-slot="book-identity-ratings"');
+      const ratingStart = reading.indexOf('data-slot="work-ratings"');
       expect(ratingStart).toBeGreaterThan(
         reading.indexOf('</section>', reading.indexOf('data-slot="subject-summary"')),
       );
@@ -264,7 +264,9 @@ test('The default Subject reader does not describe admitted incoming editions as
     return renderPage(loaded.page);
   };
   const incoming = await renderLoaded(ownEmpty);
-  expect(incoming).toContain('The Little Prince (Reynal &amp; Hitchcock, 1943)');
+  const editionsHref = `${subjectHref({ id: recordedPage.subject, label: 'The Little Prince' }, 'en').href}/editions`;
+  const editionsTab = `href="${editionsHref}">Editions<span data-slot="count"`;
+  expect(incoming).toContain(editionsTab);
   expect(incoming).not.toContain('data-slot="invitation"');
   expect(incoming).not.toContain(m.subject_empty());
   expect(incoming).toContain('data-slot="subject-contribute"');
@@ -350,7 +352,7 @@ test('The default Subject reader does not describe admitted incoming editions as
   if (recovered.kind !== 'page') throw new Error('Expected the recovered native page.');
   expect(subjectBody(recovered.page)?.subject.id).toBe(recordedPage.subject);
   const recoveredHtml = renderPage(recovered.page);
-  expect(recoveredHtml).toContain('The Little Prince (Reynal &amp; Hitchcock, 1943)');
+  expect(recoveredHtml).toContain(editionsTab);
   expect(recoveredHtml).not.toContain('data-slot="invitation"');
   expect(requests).toHaveLength(2);
   for (const request of requests) {
@@ -378,7 +380,7 @@ test('The default Subject reader does not describe admitted incoming editions as
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  expect(bounded).toContain('First edition 12');
+  expect(bounded).not.toContain('First edition 12');
   expect(bounded).not.toContain('First edition 13');
   expect(bounded).toContain(`${subjectHref(continuationSubject, 'en').href}/editions`);
   const full = await loadViewPages(client, continuationSubject.id, 'editions');

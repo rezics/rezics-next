@@ -1,7 +1,10 @@
+import type { AccessCheck, Actor } from '../request/access.ts';
 import { type BoardCursorSort } from './board-cursor.ts';
 import type { Anchored, AnchoredPosition, BoardView, Page, ReadContext } from './model.ts';
 import { type ContentReadDependencies, type ThreadView } from './reads.ts';
-export type ContentBoardDependencies = ContentReadDependencies & {
+import { type BoardQuestionStatus } from './board-question-status.ts';
+import type { ContentRuntime } from './runtime.ts';
+export type ContentBoardDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerBoardId'> & {
     /** Trusted service configuration, independent of authentication's wall clock. */
     cursorNow: () => number;
 };
@@ -10,10 +13,16 @@ export type BoardPageInput = {
     limit?: number;
     sort?: BoardCursorSort;
     query?: string;
+    questionStatus?: BoardQuestionStatus;
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
+export type BoardQuestion = Readonly<{
+    threadId: string;
+    status: BoardQuestionStatus;
+}>;
 export type BoardThreadPage = Page<ThreadView> & {
     pinnedThreads: readonly ThreadView[];
+    questions?: readonly BoardQuestion[];
     /** The native generation observed with this page's candidates and confirmed after disclosure. */
     pinRevision: string;
     anchors: readonly AnchoredPosition[];
@@ -29,6 +38,7 @@ export type RealmBoardPage = {
     next: string | null;
     anchors: readonly AnchoredPosition[];
 };
+export declare function prepareRealmRead(dependencies: ContentBoardDependencies, actor: Actor, realmId: string, deadline: number): Promise<AccessCheck | null>;
 /** A Realm is the read container for every Realm-owned board. Legacy boards
  * have no Realm and retain their existing board-only disclosure behavior. */
 export declare function readRealmBoard(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext): Promise<Anchored<BoardView | null>>;

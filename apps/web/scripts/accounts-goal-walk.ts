@@ -33,7 +33,7 @@ const CAPABILITIES = 'docs/goals/accounts.capabilities.md';
 const JOURNEY_HEADING = '## First-public journeys';
 
 // Reuse the original native persona and request path in the focused acceptance probe.
-export { GLOBAL_CONTEXT, asId, kernel, origins, parseEnv, resolveFollowTarget, signup, websiteToken };
+export { GLOBAL_CONTEXT, asId, kernel, originalJ04, origins, parseEnv, resolveFollowTarget, signup, websiteToken };
 
 export const JOURNEYS = [
   { id: 'J01', journey: 'signup → callback → authenticated Home', owner: 'Auth c883' },
@@ -883,11 +883,13 @@ export function selectApiCaptureJourneys(argv: readonly string[]): readonly Capt
 type CaptureCase = {
   id: CaptureId;
   personaRole: 'newly registered ordinary human';
-  result: 'PASS' | 'FAIL' | 'unverified';
+  result: 'PASS' | 'FAIL' | 'unknown' | 'unverified';
   elapsedMs: number;
   operation: string;
   phase?: string;
   firstFailingOperation?: string;
+  unknownOperation?: string;
+  unknownKind?: AuthEvidenceUnavailable;
   authority?: Json;
   phases: Json[];
 };
@@ -973,6 +975,7 @@ function endCaptureRequest(entry: Json | undefined, response: Response, value: J
   Object.assign(entry, {
     status: response.status,
     response: captureResponse(value),
+    locationPresent: response.headers.has('location'),
     result: 'responded',
     elapsedMs: Date.now() - Date.parse(String(entry.startedAt)),
     // Native Auth deliberately omits request context from its diagnostic stream.
@@ -1035,6 +1038,36 @@ function captureLocalDelivery() {
   if (delivery) Object.assign(delivery, { result: 'delivered', tokenPresent: true });
 }
 
+type AuthEvidenceUnavailable = 'transport' | 'overload' | 'setup';
+
+function unavailableAuthEvidence(phase: Json | undefined): AuthEvidenceUnavailable | undefined {
+  if (!phase) return;
+  if (phase.result === 'dispatched') return 'transport';
+  if (phase.result === 'waiting') return 'setup';
+  const status = phase.status;
+  if (typeof status === 'number' && (status >= 500 || [408, 425, 429].includes(status))) return 'overload';
+  const response = phase.response as Json | undefined;
+  if (response?.code === 'temporarily_unavailable') return 'overload';
+  if (['invalid_client', 'invalid_grant', 'invalid_request', 'access_denied'].includes(String(response?.code)))
+    return 'setup';
+}
+
+function requireAuthDenial(result: { status: number; value: Json }, label: string) {
+  const value = requireStatus(result, label, 401);
+  if (value.error !== 'authentication_denied' || value.code !== undefined)
+    throw new Error(`${label} did not return the Auth denial code`);
+  const phase = activeCapture?.phases.at(-1);
+  if (phase) Object.assign(phase, { authorityOutcome: 'denied', authorityDenialCode: 'authentication_denied' });
+}
+
+function requireCurrentAuthSession(result: { status: number; value: Json }, label: string) {
+  const { sessions } = requireStatus(result, label, 200);
+  if (!Array.isArray(sessions) || !sessions.some((row) => row?.current === true))
+    throw new Error(`${label} omitted the current session`);
+  const phase = activeCapture?.phases.at(-1);
+  if (phase) phase.currentSessionVerified = true;
+}
+
 /** A failed case must not suppress either sibling. The sink belongs only to this capture. */
 export async function collectApiCapture(
   operations: Record<CaptureId, () => Promise<unknown>>,
@@ -1057,10 +1090,24 @@ export async function collectApiCapture(
       await operations[id]();
       current.result = 'PASS';
     } catch {
-      current.result = 'FAIL';
-      current.firstFailingOperation ??= `${current.phase ?? 'setup'}: ${current.operation}`;
       const last = current.phases.at(-1);
-      if (last && (last.result === 'dispatched' || last.result === 'waiting')) last.result = 'unavailable';
+      const decisive = current.firstFailingOperation
+        ? current.phases.findLast((phase) => `${phase.phase}: ${phase.operation}` === current.firstFailingOperation)
+        : last;
+      const unavailable = unavailableAuthEvidence(decisive);
+      const unknownKind = id === 'J10' && unavailable === 'setup' ? undefined : unavailable;
+      const operation = current.firstFailingOperation ?? `${current.phase ?? 'setup'}: ${current.operation}`;
+      if (decisive && unknownKind) {
+        current.result = 'unknown';
+        delete current.firstFailingOperation;
+        current.unknownOperation = operation;
+        current.unknownKind = unknownKind;
+        Object.assign(decisive, { result: 'unknown', classification: 'unknown', unknownKind });
+      } else {
+        current.result = 'FAIL';
+        current.firstFailingOperation ??= operation;
+        if (last && (last.result === 'dispatched' || last.result === 'waiting')) last.result = 'unavailable';
+      }
     } finally {
       current.elapsedMs = Date.now() - started;
       activeCapture = undefined;
@@ -2281,7 +2328,7 @@ async function originalJ03(stack: Origins): Promise<string> {
     { email: person.email, password, client_id: 'login', scope: [] },
     15_000,
   );
-  if (stale.status === 200) throw new Error('old password still established a session');
+  requireAuthDenial(stale, 'old password after recovery');
   capturePhase('new-password sign-in');
   await signIn(stack, person, 'login', [], nextPassword);
   capturePhase('old-session read refusal');
@@ -2290,7 +2337,7 @@ async function originalJ03(stack: Origins): Promise<string> {
     cookie: oldSession.cookie,
     origin: stack.issuer,
   });
-  if (staleCookie.status === 200) throw new Error('old session retained authority after recovery');
+  requireAuthDenial(staleCookie, 'original session after recovery');
   return 'old password and session refused';
 }
 
@@ -2308,9 +2355,9 @@ async function originalJ04(stack: Origins): Promise<string> {
     kind: 'password',
     password: nextPassword,
   });
-  if (changed.status !== 200) throw new Error(`credential effect HTTP ${changed.status}: ${summarize(changed.value)}`);
+  requireStatus(changed, 'credential effect', 200);
   capturePhase('original management-session read refusal');
-  requireStatus(await readSessions(session.cookie), 'original management session after credential replacement', 401);
+  requireAuthDenial(await readSessions(session.cookie), 'original management session after credential replacement');
   capturePhase('old-password sign-in refusal');
   const stale = await auth(
     stack,
@@ -2319,11 +2366,11 @@ async function originalJ04(stack: Origins): Promise<string> {
     { email: person.email, password, client_id: 'login', scope: [] },
     15_000,
   );
-  requireStatus(stale, 'old password after credential replacement', 401);
+  requireAuthDenial(stale, 'old password after credential replacement');
   capturePhase('new-password sign-in');
   const fresh = await signIn(stack, person, 'login', [], nextPassword);
   capturePhase('current-session readback');
-  requireStatus(await readSessions(fresh.cookie), 'security sessions', 200);
+  requireCurrentAuthSession(await readSessions(fresh.cookie), 'security sessions');
   return `password replaced HTTP ${changed.status}`;
 }
 

@@ -20,6 +20,7 @@ import { ContributionReturnRecovery, ContributionRow } from '../../accounts/publ
 import { subjectHref } from '../../subject/load-subject';
 import { accountHref } from '../../subject/subject-href';
 import { AccountFollow } from '../../accounts/public-profile/follow';
+import { privateFollowCountsHref } from '../../library/private-follow-counts-link';
 /** Private controls start after hydration and disappear throughout every refresh. */
 function AccountManagementLinks({ id, value }: { id: string; value: OverviewValue }) {
   const session = useSession();
@@ -76,7 +77,11 @@ function AccountManagementLinks({ id, value }: { id: string; value: OverviewValu
   );
   const prefix = `/${encodeURIComponent(value.locale)}`;
   const securityHref = settings && query.data?.state === 'ready' ? query.data.securityHref : null;
-  if (!profile && !settings && !verification) return null;
+  const countsHref =
+    query.data?.state === 'ready' && query.data.viewerState === 'signed-in' && query.data.followCountsTarget
+      ? privateFollowCountsHref(query.data.followCountsTarget, value.locale)
+      : null;
+  if (!profile && !settings && !verification && !countsHref) return null;
   const guardNavigation = (event: SyntheticEvent) => {
     // A retained link cannot dispatch between a cache publication and React's render.
     const permissions = client.getQueryState(queryKey);
@@ -104,6 +109,7 @@ function AccountManagementLinks({ id, value }: { id: string; value: OverviewValu
           {m.av_application({}, options)}
         </value.link>
       )}
+      {countsHref && <value.link href={countsHref}>{m.library_follow_counts_heading({}, options)}</value.link>}
       {securityHref && (
         <a href={securityHref} className={linkClass}>
           {m.account_security_settings({}, options)}

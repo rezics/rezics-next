@@ -1,5 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
-import { CoverCreditSchema, type MediaImportRequest } from '@rezics/definitions/media-import';
+import { CoverCreditSchema } from '@rezics/definitions/media-import';
 import { Compile } from 'typebox/compile';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import type { Actor } from '../request/access.ts';
@@ -9,17 +9,9 @@ import { mediaParentSnapshot } from './media-parent.ts';
 import type { MediaDependencies } from './media.ts';
 import read from './media-presentation.sql';
 
-export type DocumentImagePresentation = Readonly<{
-  id: string;
-  containerId: string;
-  digest: string;
-  width: number;
-  height: number;
-  variants: readonly { format: 'avif' | 'webp'; width: number; height: number }[];
-  placeholder: { thumbhash: string; color: string } | null;
-  focalPoint: { x: number; y: number } | null;
-  credit: MediaImportRequest['credit'] | null;
-}>;
+import type { DocumentImagePresentation } from './contract/document-media.ts';
+export type { DocumentImagePresentation } from './contract/document-media.ts';
+
 export type DocumentMediaPage = Readonly<{ images: readonly DocumentImagePresentation[] }>;
 
 type Row = NonNullable<Awaited<ReturnType<typeof authorizeMediaDerivative>>>;

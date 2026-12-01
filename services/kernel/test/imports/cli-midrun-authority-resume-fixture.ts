@@ -9,10 +9,10 @@ import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/
 import type { Statement, Subject } from '../../../../specs/semantic-driver.ts';
 import { converter_revision } from '../../../../packages/conversion/src/bangumi.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { createImporter, type Importer } from '../../../importer/src/importer.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import type { Seal } from '../../../importer/src/run-store.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { createImporter, type Importer } from '../../../importer/src/runtime/importer.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import type { Seal } from '../../../importer/src/runtime/run-store.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { openApiRuntime } from './api-runtime.ts';

@@ -317,9 +317,9 @@ test('away/back and source retirement suppress late receipts and discard old opt
   expect(score()).toBe('6');
 });
 
-test('signed-out votes, reply, Library and overflow participation lead to localized sign-in', async () => {
+test('signed-out votes, reply, Library and overflow keep the localized return target', async () => {
   await paint(<FeedActionBar {...props()} signedIn={false} locale="de" />);
-  const signIn = '/de/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading';
+  const signIn = '/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading';
   expect(host.querySelector('a[aria-label]')?.getAttribute('href')).toBe(signIn);
   expect(
     [...host.querySelectorAll('a')].filter((a) => a.getAttribute('href') === signIn).length,
@@ -327,6 +327,16 @@ test('signed-out votes, reply, Library and overflow participation lead to locali
   expect(button(m.report_action())).toBeNull();
   expect(writes).toHaveLength(0);
   expect(reads).toHaveLength(0);
+});
+
+test('a signed-out detail keeps the admitted report owner while an anonymous feed row keeps its sign-in menu', async () => {
+  let reports = 0;
+  const overflow = <button onClick={() => reports++}>Report admitted post</button>;
+  await paint(<FeedActionBar {...props()} signedIn={false} layout="detail" overflow={overflow} />);
+  await click(button('Report admitted post'));
+  expect(reports).toBe(1);
+  await paint(<FeedActionBar {...props()} signedIn={false} overflow={overflow} />);
+  expect(button('Report admitted post')).toBeNull();
 });
 
 test('native share does not copy on success or cancellation; clipboard failure offers the admitted URL', async () => {
@@ -434,10 +444,25 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
     },
   });
   expect(button(m.report_action())).toBeNull();
-  await click(button(m.report_more()));
-  const menuItems = [...browser.document.querySelectorAll('[role="menuitem"]')];
+  const trigger = button(m.report_more());
+  expect(trigger).not.toBeNull();
+  await act(async () => {
+    trigger!.focus();
+    trigger!.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  });
+  const menu = () => [...browser.document.querySelectorAll('[role="menuitem"]')];
+  for (let attempt = 0; attempt < 100 && !menu().length; attempt++) {
+    await act(() => Bun.sleep(10));
+  }
+  expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+  const menuItems = menu();
   expect(menuItems.some((node) => node.textContent?.includes(m.report_action()))).toBe(true);
-  await click(menuItems.find((node) => node.textContent?.includes(m.report_copy())) ?? null);
+  const copy = menuItems.find((node) => node.textContent?.includes(m.report_copy())) as HTMLElement | undefined;
+  expect(copy).toBeDefined();
+  await act(async () => {
+    copy!.focus();
+    copy!.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
   expect(copied).toHaveLength(1);
   expect(copied[0]).toContain('/en/threads/thread/');
   expect(copied[0]).not.toBe('https://site.test/en/');

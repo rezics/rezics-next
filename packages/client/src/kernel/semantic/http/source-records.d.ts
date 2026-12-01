@@ -1,5 +1,4 @@
 import type { Pool } from 'pg';
-import type { OpenAPIV3 } from 'openapi-types';
 import { type Access } from '../../request/access.ts';
 import { type SourceRecordMetadataCommand } from '../source-records.ts';
 import type { subjectRoutes } from './subjects.ts';
@@ -479,6 +478,90 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
                             errors: unknown;
                         };
                         404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: 'validation';
+                            code: 'validation';
+                            title: 'Validation Error';
+                            status: 422;
+                            detail?: string;
+                            on: string;
+                            found?: unknown;
+                            property?: string;
+                            expected?: unknown;
+                            errors?: {
+                                message?: string;
+                                [key: string]: unknown;
+                            }[];
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        subjects: {
+            isbn: {
+                get: {
+                    body: unknown;
+                    params: {};
+                    query: {
+                        isbn: string;
+                    };
+                    headers: unknown;
+                    response: {
+                        200: {
+                            complete: boolean;
+                            editions: {
+                                id: string;
+                                label: string;
+                            }[];
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
                             type: unknown;
                             title: unknown;
                             status: number;
@@ -4774,6 +4857,96 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
     v1: {
         statements: {
             ":id": {
+                consent: {
+                    get: {
+                        body: unknown;
+                        params: {
+                            id: string;
+                        };
+                        query: {
+                            subject: string;
+                            property: string;
+                            target?: string;
+                            sameAs?: string;
+                            key?: string;
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                state: "available" | "refused" | "terminal" | "unavailable";
+                                disclosed?: boolean;
+                                operations?: ("statement.disclose" | "statement.retract")[];
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        statements: {
+            ":id": {
                 disclose: {
                     post: {
                         body: unknown;
@@ -5071,6 +5244,215 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
             };
         };
     };
+} & {
+    v1: {
+        "source-records": {
+            $setMetadata: {
+                post: {
+                    body: SourceRecordMetadataCommand;
+                    params: {};
+                    query: unknown;
+                    headers: {
+                        "idempotency-key": string;
+                    };
+                    response: {
+                        200: {
+                            record: {
+                                name: string;
+                                url: string;
+                                licence?: {
+                                    id: string;
+                                    url?: string;
+                                };
+                                attribution?: string;
+                            };
+                            metadata_revision: number;
+                            effect: "corrected" | "filled" | "noEffect";
+                        };
+                        201: {
+                            record: {
+                                name: string;
+                                url: string;
+                                licence?: {
+                                    id: string;
+                                    url?: string;
+                                };
+                                attribution?: string;
+                            };
+                            metadata_revision: number;
+                            effect: "corrected" | "filled" | "noEffect";
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        409: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        subjects: {
+            ":id": {
+                "source-updates": {
+                    post: {
+                        body: {
+                            evidenceUrl: string;
+                            sourceModifiedOn: string;
+                        };
+                        params: {
+                            id: string;
+                        };
+                        query: unknown;
+                        headers: {
+                            "idempotency-key": string;
+                        };
+                        response: {
+                            200: {
+                                id: string;
+                                recordedAt: string;
+                            };
+                            201: {
+                                id: string;
+                                recordedAt: string;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../../http/admission.ts").Admission;
@@ -5092,60 +5474,24 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
     schemas: {};
     response: {};
     error: [];
-}, "post", "/v1/source-records/$setMetadata", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-    body: import("typebox").TUnsafe<SourceRecordMetadataCommand>;
-    headers: import("typebox").TObject<{
-        "idempotency-key": import("typebox").TString;
+}, "get", "/v1/subjects/:id/source-updates", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
+    params: import("typebox").TObject<{
+        id: import("typebox").TString;
     }>;
     response: {
         200: import("typebox").TObject<{
-            record: import("typebox").TObject<{
-                name: import("typebox").TString;
-                url: import("typebox").TString;
-                licence: import("typebox").TOptional<import("typebox").TObject<{
-                    id: import("typebox").TString;
-                    url: import("typebox").TOptional<import("typebox").TString>;
-                }>>;
-                attribution: import("typebox").TOptional<import("typebox").TString>;
-            }>;
-            metadata_revision: import("typebox").TInteger;
-            effect: import("typebox").TUnion<[import("typebox").TLiteral<"filled">, import("typebox").TLiteral<"corrected">, import("typebox").TLiteral<"noEffect">]>;
+            reports: import("typebox").TArray<import("typebox").TObject<{
+                evidenceUrl: import("typebox").TString;
+                sourceModifiedOn: import("typebox").TString;
+                id: import("typebox").TString;
+                recordedAt: import("typebox").TString;
+            }>>;
         }> & {
             headers: {
                 readonly "rezics-session-token": import("typebox").TString;
+                readonly 'cache-control': import("typebox").TLiteral<"private, no-store">;
             };
         };
-        201: import("typebox").TObject<{
-            record: import("typebox").TObject<{
-                name: import("typebox").TString;
-                url: import("typebox").TString;
-                licence: import("typebox").TOptional<import("typebox").TObject<{
-                    id: import("typebox").TString;
-                    url: import("typebox").TOptional<import("typebox").TString>;
-                }>>;
-                attribution: import("typebox").TOptional<import("typebox").TString>;
-            }>;
-            metadata_revision: import("typebox").TInteger;
-            effect: import("typebox").TUnion<[import("typebox").TLiteral<"filled">, import("typebox").TLiteral<"corrected">, import("typebox").TLiteral<"noEffect">]>;
-        }> & {
-            headers: {
-                readonly "rezics-session-token": import("typebox").TString;
-            };
-        };
-        400: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         401: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -5160,35 +5506,7 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        403: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
-        409: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
-        422: import("typebox").TObject<{
+        404: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
             status: import("typebox").TLiteral<number>;
@@ -5221,20 +5539,14 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
         operationId: string;
         'x-exposure': string;
         'x-action': string;
-        'x-rate-limit': Readonly<import("../../http/rate-limit.ts").RateLimitDeclaration>;
-        security: {
+        'x-resource-types': string[];
+        security: ({
             bearerAuth: never[];
-        }[];
-        requestBody: {
-            required: true;
-            content: {
-                'application/json': {
-                    schema: OpenAPIV3.SchemaObject;
-                };
-            };
-        };
+        } | {
+            bearerAuth?: never;
+        })[];
     };
-}, {}, "/v1/source-records/$setMetadata">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ body, headers, actor, admission, job, session, set }: {
+}, {}, "/v1/subjects/:id/source-updates">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ params, authorize, admission, job, session, set }: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -5245,41 +5557,12 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
     };
     status: import("elysia").SelectiveStatus<{
         200: {
-            record: {
-                name: string;
-                url: string;
-                licence?: {
-                    id: string;
-                    url?: string;
-                };
-                attribution?: string;
-            };
-            metadata_revision: number;
-            effect: "corrected" | "filled" | "noEffect";
-        };
-        201: {
-            record: {
-                name: string;
-                url: string;
-                licence?: {
-                    id: string;
-                    url?: string;
-                };
-                attribution?: string;
-            };
-            metadata_revision: number;
-            effect: "corrected" | "filled" | "noEffect";
-        };
-        400: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
+            reports: {
+                evidenceUrl: string;
+                sourceModifiedOn: string;
+                id: string;
+                recordedAt: string;
+            }[];
         };
         401: {
             type: unknown;
@@ -5292,29 +5575,7 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
             detail: unknown;
             errors: unknown;
         };
-        403: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        409: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        422: {
+        404: {
             type: unknown;
             title: unknown;
             status: number;
@@ -5339,41 +5600,12 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
     }>;
     problem: import("elysia").SelectiveProblem<{
         200: {
-            record: {
-                name: string;
-                url: string;
-                licence?: {
-                    id: string;
-                    url?: string;
-                };
-                attribution?: string;
-            };
-            metadata_revision: number;
-            effect: "corrected" | "filled" | "noEffect";
-        };
-        201: {
-            record: {
-                name: string;
-                url: string;
-                licence?: {
-                    id: string;
-                    url?: string;
-                };
-                attribution?: string;
-            };
-            metadata_revision: number;
-            effect: "corrected" | "filled" | "noEffect";
-        };
-        400: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
+            reports: {
+                evidenceUrl: string;
+                sourceModifiedOn: string;
+                id: string;
+                recordedAt: string;
+            }[];
         };
         401: {
             type: unknown;
@@ -5386,29 +5618,7 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
             detail: unknown;
             errors: unknown;
         };
-        403: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        409: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        422: {
+        404: {
             type: unknown;
             title: unknown;
             status: number;
@@ -5432,59 +5642,23 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-        body: import("typebox").TUnsafe<SourceRecordMetadataCommand>;
-        headers: import("typebox").TObject<{
-            "idempotency-key": import("typebox").TString;
+        params: import("typebox").TObject<{
+            id: import("typebox").TString;
         }>;
         response: {
             200: import("typebox").TObject<{
-                record: import("typebox").TObject<{
-                    name: import("typebox").TString;
-                    url: import("typebox").TString;
-                    licence: import("typebox").TOptional<import("typebox").TObject<{
-                        id: import("typebox").TString;
-                        url: import("typebox").TOptional<import("typebox").TString>;
-                    }>>;
-                    attribution: import("typebox").TOptional<import("typebox").TString>;
-                }>;
-                metadata_revision: import("typebox").TInteger;
-                effect: import("typebox").TUnion<[import("typebox").TLiteral<"filled">, import("typebox").TLiteral<"corrected">, import("typebox").TLiteral<"noEffect">]>;
+                reports: import("typebox").TArray<import("typebox").TObject<{
+                    evidenceUrl: import("typebox").TString;
+                    sourceModifiedOn: import("typebox").TString;
+                    id: import("typebox").TString;
+                    recordedAt: import("typebox").TString;
+                }>>;
             }> & {
                 headers: {
                     readonly "rezics-session-token": import("typebox").TString;
+                    readonly 'cache-control': import("typebox").TLiteral<"private, no-store">;
                 };
             };
-            201: import("typebox").TObject<{
-                record: import("typebox").TObject<{
-                    name: import("typebox").TString;
-                    url: import("typebox").TString;
-                    licence: import("typebox").TOptional<import("typebox").TObject<{
-                        id: import("typebox").TString;
-                        url: import("typebox").TOptional<import("typebox").TString>;
-                    }>>;
-                    attribution: import("typebox").TOptional<import("typebox").TString>;
-                }>;
-                metadata_revision: import("typebox").TInteger;
-                effect: import("typebox").TUnion<[import("typebox").TLiteral<"filled">, import("typebox").TLiteral<"corrected">, import("typebox").TLiteral<"noEffect">]>;
-            }> & {
-                headers: {
-                    readonly "rezics-session-token": import("typebox").TString;
-                };
-            };
-            400: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             401: import("typebox").TObject<{
                 type: import("typebox").TSchema;
                 title: import("typebox").TSchema;
@@ -5499,35 +5673,7 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            403: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
-            409: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
-            422: import("typebox").TObject<{
+            404: import("typebox").TObject<{
                 type: import("typebox").TSchema;
                 title: import("typebox").TSchema;
                 status: import("typebox").TLiteral<number>;
@@ -5560,20 +5706,14 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
             operationId: string;
             'x-exposure': string;
             'x-action': string;
-            'x-rate-limit': Readonly<import("../../http/rate-limit.ts").RateLimitDeclaration>;
-            security: {
+            'x-resource-types': string[];
+            security: ({
                 bearerAuth: never[];
-            }[];
-            requestBody: {
-                required: true;
-                content: {
-                    'application/json': {
-                        schema: OpenAPIV3.SchemaObject;
-                    };
-                };
-            };
+            } | {
+                bearerAuth?: never;
+            })[];
         };
-    }, {}, "/v1/source-records/$setMetadata">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
+    }, {}, "/v1/subjects/:id/source-updates">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../../http/admission.ts").Admission;
             readonly job: {
@@ -5596,17 +5736,12 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
     rid?: string;
     request: Request;
     store: {};
-    body: {
-        source: string;
-        external_id: string;
-        metadata: import("../source-records.ts").SourceRecord;
-        expected_metadata_revision: number | null;
-    };
+    body: unknown;
     query: Record<string, string | undefined>;
-    params: {};
-    headers: {
-        "idempotency-key": string;
+    params: {
+        id: string;
     };
+    headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../../http/admission.ts").Admission;
     readonly job: {
@@ -5622,60 +5757,31 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
     };
     readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../../request/access.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
-}) => Promise<import("../source-records.ts").SourceRecordMetadataResult>, {
-    body: import("typebox").TUnsafe<SourceRecordMetadataCommand>;
-    headers: import("typebox").TObject<{
-        "idempotency-key": import("typebox").TString;
+}) => Promise<{
+    reports: {
+        id: string;
+        evidenceUrl: string;
+        sourceModifiedOn: string;
+        recordedAt: string;
+    }[];
+}>, {
+    params: import("typebox").TObject<{
+        id: import("typebox").TString;
     }>;
     response: {
         200: import("typebox").TObject<{
-            record: import("typebox").TObject<{
-                name: import("typebox").TString;
-                url: import("typebox").TString;
-                licence: import("typebox").TOptional<import("typebox").TObject<{
-                    id: import("typebox").TString;
-                    url: import("typebox").TOptional<import("typebox").TString>;
-                }>>;
-                attribution: import("typebox").TOptional<import("typebox").TString>;
-            }>;
-            metadata_revision: import("typebox").TInteger;
-            effect: import("typebox").TUnion<[import("typebox").TLiteral<"filled">, import("typebox").TLiteral<"corrected">, import("typebox").TLiteral<"noEffect">]>;
+            reports: import("typebox").TArray<import("typebox").TObject<{
+                evidenceUrl: import("typebox").TString;
+                sourceModifiedOn: import("typebox").TString;
+                id: import("typebox").TString;
+                recordedAt: import("typebox").TString;
+            }>>;
         }> & {
             headers: {
                 readonly "rezics-session-token": import("typebox").TString;
+                readonly 'cache-control': import("typebox").TLiteral<"private, no-store">;
             };
         };
-        201: import("typebox").TObject<{
-            record: import("typebox").TObject<{
-                name: import("typebox").TString;
-                url: import("typebox").TString;
-                licence: import("typebox").TOptional<import("typebox").TObject<{
-                    id: import("typebox").TString;
-                    url: import("typebox").TOptional<import("typebox").TString>;
-                }>>;
-                attribution: import("typebox").TOptional<import("typebox").TString>;
-            }>;
-            metadata_revision: import("typebox").TInteger;
-            effect: import("typebox").TUnion<[import("typebox").TLiteral<"filled">, import("typebox").TLiteral<"corrected">, import("typebox").TLiteral<"noEffect">]>;
-        }> & {
-            headers: {
-                readonly "rezics-session-token": import("typebox").TString;
-            };
-        };
-        400: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         401: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -5690,35 +5796,7 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        403: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
-        409: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
-        422: import("typebox").TObject<{
+        404: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
             status: import("typebox").TLiteral<number>;
@@ -5751,17 +5829,11 @@ export declare function sourceRecordRoutes(app: ReturnType<typeof subjectRoutes>
         operationId: string;
         'x-exposure': string;
         'x-action': string;
-        'x-rate-limit': Readonly<import("../../http/rate-limit.ts").RateLimitDeclaration>;
-        security: {
+        'x-resource-types': string[];
+        security: ({
             bearerAuth: never[];
-        }[];
-        requestBody: {
-            required: true;
-            content: {
-                'application/json': {
-                    schema: OpenAPIV3.SchemaObject;
-                };
-            };
-        };
+        } | {
+            bearerAuth?: never;
+        })[];
     };
 }>;

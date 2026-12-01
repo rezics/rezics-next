@@ -9,13 +9,13 @@ import {
   episodeTypeConceptUri,
   episodeTypeSchemeUri,
   readEpisodeTypeBindings,
-} from '../../../importer/src/bangumi-episode-fidelity.ts';
-import { crossMediaAliases } from '../../../importer/src/cross-media-seed.ts';
+} from '../../../importer/src/dev-fixtures/showcase/bangumi/bangumi-episode-fidelity.ts';
+import { crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
-import { importBangumiEpisodeFidelity } from '../../../importer/src/selected-import.ts';
+import { importBangumiEpisodeFidelity } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 

@@ -178,7 +178,6 @@ nativeTest(
     });
     await hydrate(bobPage);
     await bobPage.getByRole('button', { name: 'Review proposals', exact: true }).click();
-    await bobPage.locator('#candidate-field').selectOption('schema:inLanguage');
     await bobPage.locator('[data-candidate-item]').first().waitFor({ state: 'visible' });
     await bobPage
       .locator('[data-candidate-item]')
@@ -203,11 +202,34 @@ nativeTest(
     ).toEqual([]);
 
     await bobPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
+    await bobPage
+      .locator('[data-candidate-item]')
+      .filter({ hasText: 'Korean' })
+      .getByRole('button', { name: 'Review suggestion', exact: true })
+      .click();
+    await bobPage.getByRole('button', { name: 'Reject suggestion', exact: true }).last().click();
+    const rejectRegion = bobPage.getByRole('region', { name: 'Confirm: Reject suggestion' });
+    await rejectRegion.getByRole('button', { name: 'Reject suggestion', exact: true }).click();
+    await bobPage.getByRole('status').filter({ hasText: 'Suggestion rejected' }).waitFor({ state: 'visible' });
+
+    const { subject: publicAfterReject } = await json<{ subject: Parameters<typeof publicLanguages>[0] }>(
+      await stack.kernel(`/v1/subjects/${competing.id}`),
+      200,
+      'public after reject before adopt',
+    );
+    expect(publicLanguages(publicAfterReject)).toEqual([]);
+    expect(publicAfterReject.statements[language]?.find((item) => item.id === competing.korean.id)).toMatchObject({
+      rank: 'deprecated',
+      value: { content: 'ko' },
+    });
+
+    await bobPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
     const japanese = bobPage.locator('[data-candidate-choice]').filter({ hasText: 'Japanese' });
     const japaneseBox = japanese.getByRole('checkbox');
     await japaneseBox.waitFor({ state: 'visible' });
     if (!(await japaneseBox.isChecked())) await japaneseBox.click();
-    await bobPage.locator(`#rank-${competing.japanese.id}`).selectOption('preferred');
+    await bobPage.locator(`#rank-${competing.japanese.id}`).click();
+    await bobPage.getByRole('option', { name: 'Preferred', exact: true }).click();
     await bobPage.getByRole('button', { name: 'Select for public subject', exact: true }).last().click();
     const adoptRegion = bobPage
       .locator('section[aria-labelledby]')
@@ -230,7 +252,7 @@ nativeTest(
       ).subject,
     );
     expect(publicAfter).toEqual([{ id: competing.japanese.id, rank: 'preferred', content: 'ja' }]);
-    const listed = await json<{ candidates: { id: string; decision: string | null }[] }>(
+    const listed = await json<{ candidates: { id: string; decision: string | null; rank: string | null }[] }>(
       await stack.kernel(
         `/v1/subjects/${competing.id}/candidates?property=${encodeURIComponent(language)}&context=${globalContext}&limit=20`,
         {},
@@ -239,8 +261,14 @@ nativeTest(
       200,
       'list competing candidates',
     );
-    expect(listed.candidates.find((item) => item.id === competing.japanese.id)?.decision).toBe('accepted');
-    expect(listed.candidates.find((item) => item.id === competing.korean.id)?.decision ?? null).toBeNull();
+    expect(listed.candidates.find((item) => item.id === competing.japanese.id)).toMatchObject({
+      decision: 'accepted',
+      rank: 'preferred',
+    });
+    expect(listed.candidates.find((item) => item.id === competing.korean.id)).toMatchObject({
+      decision: 'rejected',
+      rank: 'deprecated',
+    });
 
     const anonymous = await (await auth.context('anonymous')).newPage();
     anonymous.setDefaultTimeout(30_000);

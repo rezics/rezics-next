@@ -104,6 +104,7 @@ export type HostedCatalogueApi = Readonly<{
   body?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedBodyResolution>>;
   catalogue(id: string, query: HostedQuery & { includeTitle?: '1' }): Promise<HostedRead<HostedRevision>>;
   children(id: string, query: HostedQuery): Promise<HostedRead<HostedPage>>;
+  outline?(id: string, query: Pick<HostedQuery, 'kind' | 'revisionId' | 'limit'>): Promise<HostedRead<HostedPage>>;
   metadata(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedMetadata>>;
   resolve(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedResolution>>;
   navigate(
@@ -186,6 +187,7 @@ export function createHostedCatalogueApi(
     catalogue: (id, query) => read(() => client.hostedCatalogues({ id }).get({ ...options, query }), decodeRevision),
     children: (id, query) =>
       read(() => client.hostedCatalogues({ id }).children.get({ ...options, query }), decodePage),
+    outline: (id, query) => read(() => client.hostedCatalogues({ id }).outline.get({ ...options, query }), decodePage),
     metadata: (id, occurrenceId, query) =>
       read(
         () =>

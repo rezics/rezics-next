@@ -1,12 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Loan } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { CalendarDayField } from './calendar-day-field';
+import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { LoanFacts, loanFailure } from './loan-reading';
+import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanCopyOperand = { id: string; revision: number };
 
@@ -20,6 +23,7 @@ export function LoanControls({
   onRefresh,
   readVersion = 0,
   onLockChange,
+  exactRefresh,
 }: {
   loan?: Loan;
   copy?: LoanCopyOperand;
@@ -29,6 +33,7 @@ export function LoanControls({
   onRefresh: (trigger: HTMLButtonElement) => void;
   readVersion?: number;
   onLockChange?: (locked: boolean) => void;
+  exactRefresh?: { label: string; receiptHelp: string };
 }) {
   const [machine, setMachine] = useState(() => new LoanCommandIntent(originating, dispatchLoan));
   const state = useSyncExternalStore(machine.subscribe, machine.snapshot, machine.snapshot);
@@ -96,12 +101,20 @@ export function LoanControls({
     if (state.phase === 'refused') machine.correct();
     setOperation(null);
   };
+  const voidCopy = loanVoidCopy(getLocale());
+  const openLoan = loan && loan.state !== 'returned' && loan.state !== 'voided';
+  const canUpdate = !exactRefresh || originating.isCurrent('copy.update');
+  const canExtend = openLoan && canUpdate && loan.actions.extend.allowed;
+  const canReturn = openLoan && canUpdate && loan.actions.return.allowed;
+  const canVoid = openLoan && canUpdate && loan.actions.void?.allowed === true;
   const label =
     operation === 'create'
       ? m.library_loans_create()
       : operation === 'extend'
         ? m.library_loans_extend()
-        : m.library_loans_return();
+        : operation === 'void'
+          ? voidCopy.voidLoan
+          : m.library_loans_return();
   const canEdit = state.phase === 'idle' && !disabled;
 
   if (state.phase === 'saved')
@@ -116,21 +129,22 @@ export function LoanControls({
           {m.library_loans_receipt()}
         </p>
         <LoanFacts loan={state.result.loan} today={state.result.boundary.today} />
-        <p className="text-sm text-muted-foreground">{m.library_loans_read_distinct()}</p>
+        <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>
         <Button
           type="button"
           variant="outline"
           className="h-auto min-h-7 max-w-full whitespace-normal"
-          onClick={(event) => machine.current() && onRefresh(event.currentTarget)}
+          disabled={disabled}
+          onClick={(event) => !disabled && machine.current() && onRefresh(event.currentTarget)}
         >
-          {m.library_loans_refresh()}
+          {exactRefresh?.label ?? m.library_loans_refresh()}
         </Button>
       </div>
     );
 
   return (
     <div ref={controls} className="min-w-0 space-y-4">
-      <div hidden={!!operation}>
+      <div hidden={!!operation} className="space-y-3">
         <div className="flex flex-wrap gap-3">
           {copy && !loan ? (
             <Button
@@ -142,7 +156,7 @@ export function LoanControls({
               {m.library_loans_create()}
             </Button>
           ) : null}
-          {loan?.actions.extend.allowed ? (
+          {canExtend ? (
             <Button
               type="button"
               variant="outline"
@@ -153,7 +167,7 @@ export function LoanControls({
               {m.library_loans_extend()}
             </Button>
           ) : null}
-          {loan?.actions.return.allowed ? (
+          {canReturn ? (
             <Button
               type="button"
               className="h-auto min-h-7 max-w-full whitespace-normal"
@@ -163,15 +177,106 @@ export function LoanControls({
               {m.library_loans_return()}
             </Button>
           ) : null}
-          {loan && !loan.actions.extend.allowed && !loan.actions.return.allowed ? (
+          {canVoid ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-7 max-w-full whitespace-normal"
+              disabled={disabled || !originating.isCurrent('copy.update')}
+              onClick={(event) => choose('void', event.currentTarget)}
+            >
+              {voidCopy.voidLoan}
+            </Button>
+          ) : null}
+          {loan && !canExtend && !canReturn && !canVoid && (!exactRefresh || openLoan) ? (
             <p className="text-sm text-muted-foreground">
-              {loan.state === 'returned' ? m.library_loans_returned() : m.library_loans_copy_unavailable_action()}
+              {loan.state === 'voided'
+                ? voidCopy.voided
+                : loan.state === 'returned'
+                  ? m.library_loans_returned()
+                  : exactRefresh && loan.actions.return.reason !== 'copy_unavailable'
+                    ? m.library_loan_exact_read_only()
+                    : m.library_loans_copy_unavailable_action()}
             </p>
           ) : null}
+          {exactRefresh ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-7 max-w-full whitespace-normal"
+              disabled={!canEdit}
+              onClick={(event) =>
+                !disabled && machine.snapshot().phase === 'idle' && machine.current() && onRefresh(event.currentTarget)
+              }
+            >
+              {exactRefresh.label}
+            </Button>
+          ) : null}
         </div>
+        {loan && loanCalendarDate(loan) && originating.isCurrent('copy.list') ? (
+          <form
+            key={loan.id}
+            data-slot="loan-calendar-form"
+            className="grid max-w-prose justify-items-start gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (
+                disabled ||
+                !machine.current() ||
+                !originating.isCurrent('copy.list') ||
+                event.currentTarget.closest('[hidden]')
+              )
+                return;
+              const values = new FormData(event.currentTarget);
+              const title = values.get('title');
+              if (typeof title !== 'string') return;
+              const link =
+                values.get('includeLoanLink') === 'yes'
+                  ? { origin: window.location.origin, locale: getLocale() }
+                  : undefined;
+              downloadLoanCalendar(loan, title, link);
+            }}
+          >
+            <label className="grid w-full min-w-0 gap-1">
+              <span className="text-sm">{m.library_loans_calendar_title()}</span>
+              <Input
+                name="title"
+                defaultValue={m.library_loans_calendar_summary()}
+                required
+                pattern=".*\S.*"
+                maxLength={120}
+                disabled={disabled}
+              />
+            </label>
+            <div>
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="includeLoanLink"
+                  value="yes"
+                  disabled={disabled}
+                  aria-describedby={`${id}-calendar-link-help`}
+                />
+                {m.library_loans_calendar_include_link()}
+              </label>
+              <p id={`${id}-calendar-link-help`} className="text-sm text-muted-foreground">
+                {m.library_loans_calendar_link_help()}
+              </p>
+            </div>
+            <Button
+              type="submit"
+              variant="outline"
+              className="h-auto min-h-7 max-w-full whitespace-normal"
+              disabled={disabled}
+            >
+              {m.library_loans_calendar_download()}
+            </Button>
+          </form>
+        ) : null}
       </div>
       {operation ? (
         <form
+          data-slot="loan-command-form"
           className="min-w-0 space-y-4 rounded-lg border border-border bg-background p-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -189,10 +294,12 @@ export function LoanControls({
                   ...(dueOn === '' ? {} : { dueOn }),
                 },
               });
-            else if (operation === 'extend' && loan)
+            else if (operation === 'extend' && loan && canExtend)
               void machine.start({ operation, input: { loanId: loan.id, revision: loan.revision, dueOn: day } });
-            else if (operation === 'return' && loan)
+            else if (operation === 'return' && loan && canReturn)
               void machine.start({ operation, input: { loanId: loan.id, revision: loan.revision, returnedOn: day } });
+            else if (operation === 'void' && loan && canVoid)
+              void machine.start({ operation, input: { loanId: loan.id, revision: loan.revision } });
           }}
         >
           <h4
@@ -250,6 +357,8 @@ export function LoanControls({
                 />
               </div>
             </>
+          ) : operation === 'void' ? (
+            <p className="text-sm text-muted-foreground">{voidCopy.explanation}</p>
           ) : loan ? (
             <CalendarDayField
               id={`${id}-day`}
@@ -307,8 +416,17 @@ export function LoanControls({
           ) : null}
           <div className="flex flex-wrap gap-3">
             {state.phase === 'idle' ? (
-              <Button type="submit" className="h-auto min-h-7 max-w-full whitespace-normal" disabled={disabled}>
-                {operation === 'create' ? m.library_loans_submit() : label}
+              <Button
+                type="submit"
+                variant={operation === 'void' ? 'destructive' : 'default'}
+                className="h-auto min-h-7 max-w-full whitespace-normal"
+                disabled={disabled || (operation === 'void' && !canVoid)}
+              >
+                {operation === 'create'
+                  ? m.library_loans_submit()
+                  : operation === 'void'
+                    ? voidCopy.confirmVoid
+                    : label}
               </Button>
             ) : null}
             {!locked ? (

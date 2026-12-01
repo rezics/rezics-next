@@ -10,7 +10,7 @@ export type LoanCounterparty =
   | Readonly<{ kind: 'name'; name: string }>
   | Readonly<{ kind: 'person'; personId: string }>;
 export type LoanDirection = 'lent' | 'borrowed';
-export type LoanState = 'overdue' | 'due' | 'undated' | 'returned';
+export type LoanState = 'overdue' | 'due' | 'undated' | 'returned' | 'voided';
 
 export type LoanCreate = Readonly<{
   copyId: string;
@@ -22,6 +22,7 @@ export type LoanCreate = Readonly<{
 }>;
 export type LoanExtend = Readonly<{ revision: number; dueOn: string }>;
 export type LoanReturn = Readonly<{ revision: number; returnedOn: string }>;
+export type LoanVoid = Readonly<{ revision: number }>;
 
 /** Native identity has an owner route and points to one exact copy, independently of its work. */
 export type Loan = Readonly<{
@@ -33,11 +34,12 @@ export type Loan = Readonly<{
   startedOn: string;
   dueOn: string | null;
   returnedOn: string | null;
+  voidedOn?: string;
   revision: number;
 }>;
 
 export class LoanConflictError extends Error {
-  constructor(readonly reason: 'stale_revision' | 'returned' | 'revision_exhausted' | 'copy_unavailable') {
+  constructor(readonly reason: 'stale_revision' | 'returned' | 'voided' | 'revision_exhausted' | 'copy_unavailable') {
     super(`Loan conflict: ${reason}`);
     this.name = 'LoanConflictError';
   }
@@ -127,6 +129,11 @@ export function parseLoanReturn(input: unknown): LoanReturn {
   });
 }
 
+export function parseLoanVoid(input: unknown): LoanVoid {
+  const data = object(input, 'loan', ['revision']);
+  return Object.freeze({ revision: revision(data.revision, 'revision') });
+}
+
 /** Conceal foreign identities before comparing revisions. Equal routes alone never establish ownership. */
 export function assertLoanOwner(accountId: string, loan: Pick<Loan, 'id' | 'accountId' | 'copyId'>): void {
   const route = routeOf(accountId);
@@ -182,6 +189,7 @@ export function createLoanRecord(identity: Readonly<{ id: string; accountId: str
 function writable(current: Loan, expected: number): void {
   if (current.revision !== expected) throw new LoanConflictError('stale_revision');
   if (current.returnedOn !== null) throw new LoanConflictError('returned');
+  if (current.voidedOn !== undefined) throw new LoanConflictError('voided');
   if (current.revision === MAX_LOAN_REVISION) throw new LoanConflictError('revision_exhausted');
 }
 
@@ -201,7 +209,14 @@ export function returnLoanRecord(current: Loan, input: LoanReturn, boundary: Loa
   return immutable({ ...current, returnedOn: input.returnedOn, revision: current.revision + 1 });
 }
 
-export function loanState(loan: Pick<Loan, 'dueOn' | 'returnedOn'>, boundary: LoanDueBoundary): LoanState {
+/** Correct an erroneous record without recording a return or changing the loan's original facts. */
+export function voidLoanRecord(current: Loan, input: LoanVoid, boundary: LoanDueBoundary): Loan {
+  writable(current, input.revision);
+  return immutable({ ...current, voidedOn: boundary.today, revision: current.revision + 1 });
+}
+
+export function loanState(loan: Pick<Loan, 'dueOn' | 'returnedOn' | 'voidedOn'>, boundary: LoanDueBoundary): LoanState {
+  if (loan.voidedOn !== undefined) return 'voided';
   if (loan.returnedOn !== null) return 'returned';
   if (loan.dueOn === null) return 'undated';
   return loanIsOverdue(loan.dueOn, boundary) ? 'overdue' : 'due';

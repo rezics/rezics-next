@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect as useBrowserLayoutEffect, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -12,7 +12,7 @@ import type { DiscoveryKinds as Kinds, DiscoveryKindsState } from './discovery';
 import { KindContinuationLedger } from './kind-continuation';
 import type { SearchRecoveryState } from './search-recovery';
 import { searchRecoveryMessage } from './search-recovery-view';
-import { useSearchRetryWait } from './search-recovery-retry';
+import { useRetryWait } from '../kernel/use-retry-wait';
 import { DefinitionMeaning } from '../features/catalogue/definition-meaning';
 import { filterApplicationCopy } from './filter-application-copy';
 
@@ -147,7 +147,7 @@ export function DiscoveryKinds({
   const [continuations] = useState(() => new KindContinuationLedger(initial.values.map((kind) => kind.id)));
   const [status, setStatus] = useState<DiscoveryKindsState['status']>();
   const [recovery, setRecovery] = useState<SearchRecoveryState>();
-  const waiting = useSearchRetryWait(recovery && 'retryAt' in recovery ? recovery.retryAt : undefined);
+  const waiting = useRetryWait(recovery && 'retryAt' in recovery ? recovery.retryAt : undefined);
   const pending = useRef<AbortController | undefined>(undefined);
   const moreButton = useRef<HTMLButtonElement>(null);
   const restartButton = useRef<HTMLButtonElement>(null);
@@ -352,7 +352,7 @@ export function DiscoveryKinds({
         <ul className="space-y-2 pt-3">
           {values.map((kind) => {
             const label = localizedLabel(kind.labels, locale);
-            const description = pickText(bundledRelease.types[kind.id]?.descriptions ?? {}, locale);
+            const description = pickText(bundledTypeDescriptions(kind.id) ?? {}, locale);
             const count = initial.values.find((value) => value.id === kind.id)?.count;
             const evidence =
               count && 'value' in count

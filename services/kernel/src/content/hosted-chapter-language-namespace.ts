@@ -121,14 +121,15 @@ export async function readHostedLanguageNamespaceBinding(
   namespaceId: string,
   occurrenceId: string,
   language: string,
+  state: 'published' | 'sealed' = 'published',
 ): Promise<HostedLanguageBinding | null> {
   const result = await client.query<HostedLanguageBinding>(
     `SELECT s.language,s.first_version::text AS "firstVersion",s.title,s.target
      FROM content.hosted_chapter_language_namespace n
      JOIN content.hosted_chapter_language_snapshot s USING (route,catalogue_id,namespace_id)
-     WHERE n.route=$1 AND n.catalogue_id=$2 AND n.namespace_id=$3 AND n.state='published'
+     WHERE n.route=$1 AND n.catalogue_id=$2 AND n.namespace_id=$3 AND n.state=$6
        AND s.occurrence_id=$4 AND s.language=$5`,
-    [routeOf(catalogueId), catalogueId, namespaceId, occurrenceId, language],
+    [routeOf(catalogueId), catalogueId, namespaceId, occurrenceId, language, state],
   );
   return result.rows[0] ?? null;
 }
@@ -141,6 +142,7 @@ export async function pageHostedLanguageNamespaceBindings(
   occurrenceId: string,
   after: Readonly<{ firstVersion: string; language: string }> | null,
   limit: number,
+  state: 'published' | 'sealed' = 'published',
 ): Promise<readonly HostedLanguageBinding[]> {
   if (!Number.isInteger(limit) || limit < 1 || limit > HOSTED_PAGE_LIMIT + 1)
     throw new RangeError('Hosted language namespace page exceeds its bound');
@@ -157,7 +159,7 @@ export async function pageHostedLanguageNamespaceBindings(
           AND (first_version,language)>($5::bigint,$6::text COLLATE "C")
         ORDER BY first_version,language LIMIT $7)
      ) s
-     WHERE n.route=$1 AND n.catalogue_id=$2 AND n.namespace_id=$3 AND n.state='published'
+     WHERE n.route=$1 AND n.catalogue_id=$2 AND n.namespace_id=$3 AND n.state=$8
      ORDER BY s.first_version,s.language`,
     [
       routeOf(catalogueId),
@@ -167,6 +169,7 @@ export async function pageHostedLanguageNamespaceBindings(
       after?.firstVersion ?? null,
       after?.language ?? null,
       limit,
+      state,
     ],
   );
   return result.rows;

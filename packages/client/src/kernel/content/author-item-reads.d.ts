@@ -8,6 +8,7 @@ export type AuthorThreadKind = 'discussion' | 'review';
 export type AuthorPageInput = {
     cursor?: string;
     limit?: number;
+    realmId?: string;
 };
 export type AuthorThreadPageInput = AuthorPageInput & {
     kind?: AuthorThreadKind;

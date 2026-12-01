@@ -1,6 +1,7 @@
+import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
 import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
+import { ratingQuestionView, readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import { createHash } from 'node:crypto';
 import {
@@ -28,8 +29,9 @@ import { spaceReadEligibility } from '../community/space.ts';
 import { authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
 import { realmReadEligibility } from '../community/realm.ts';
 import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
-import type { AuthoritativeTime } from '../command/command.ts';
+import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
+import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import { prepareEditionSubject, type EditionSourceAuthorization } from './edition-subject.ts';
 import type {
@@ -39,6 +41,7 @@ import type {
   RevisionDisclosureTarget,
 } from './revision-disclosure-model.ts';
 import { revisionDisclosureSourceCurrent } from './revision-disclosure-source.ts';
+import type { ProtectedWorkSourceGuard } from './protected-work-release-source.ts';
 import { observationOf, revisionDisclosureRow } from './revision-disclosure-store.ts';
 import { DurableInitiatorUnavailableError } from '../access/contract/index.ts';
 import type { DurableOperationAnchor, InitiatorRestorer } from '../access/content-adapter.ts';
@@ -229,7 +232,7 @@ type Row = {
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
   board_purpose: 'discussion' | 'reviews' | null;
-  vote_citation: ReviewVoteCitation | null;
+  vote_citation: StoredReviewCitations;
   title: string | null;
   visibility: Visibility;
   security_revision: string;
@@ -512,7 +515,10 @@ async function batchSnapshot<T>(
 export async function prepareBoardPageDecisions(
   dependencies: ContentReadDependencies,
   context: ReadContext,
+  includeReportInspection = false,
 ): Promise<ReadDecisions> {
+  const actions = ['thread:read', 'post:read', 'board:read'];
+  if (includeReportInspection) actions.push('moderation:read_reports');
   const input = {
     actor: context.actor,
     context: { pool: dependencies.pool, deadline: context.deadline },
@@ -522,7 +528,7 @@ export async function prepareBoardPageDecisions(
     // the one superset before it whenever the installed catalogue has realm:read.
     return await prepareReadDecisions(dependencies.access, {
       ...input,
-      actions: new Set(['thread:read', 'post:read', 'board:read', 'realm:read']),
+      actions: new Set([...actions, 'realm:read']),
     });
   } catch (error) {
     // A non-Realm board does not need realm:read. Some direct test/embedded
@@ -531,7 +537,7 @@ export async function prepareBoardPageDecisions(
     if (!(error instanceof RangeError) || error.message !== 'Invalid read decision actions') throw error;
     return prepareReadDecisions(dependencies.access, {
       ...input,
-      actions: new Set(['thread:read', 'post:read', 'board:read']),
+      actions: new Set(actions),
     });
   }
 }
@@ -635,6 +641,23 @@ function bookGateMatchesRow(gate: RevisionDisclosureReaderGate, row: Row): boole
   );
 }
 
+type ProtectedWorkOpening = Readonly<{
+  kind: 'protected-work';
+  actor: Extract<Actor, { kind: 'account' }>;
+  source: ProtectedWorkSourceGuard;
+}>;
+
+type ScopedOpening = RevisionDisclosureReaderGate | ProtectedWorkOpening;
+
+function protectedWorkMatches(gate: ProtectedWorkOpening, row: Row, actor: Actor): boolean {
+  if (actor !== gate.actor || row.visibility !== 'draft') return false;
+  const { target } = gate.source;
+  return (
+    (row.kind === 'thread' && row.id === target.threadId) ||
+    (row.kind === 'post' && row.id === target.postId && row.thread_id === target.threadId)
+  );
+}
+
 function sameDisclosureTarget(left: RevisionDisclosureTarget, right: RevisionDisclosureTarget): boolean {
   return (
     left.threadId === right.threadId &&
@@ -678,14 +701,14 @@ function admissible(
   row: Row,
   actor: Actor,
   tombstone: boolean,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
   exactRestriction: 'public' | 'hard' | null = null,
 ): boolean {
   if (exactRestriction === 'hard') return false;
   if (
     row.visibility === 'draft' &&
     (actor.kind !== 'account' || row.author_id !== actor.accountId) &&
-    !(bookGate && bookGateMatchesRow(bookGate, row))
+    !(opening && ('kind' in opening ? protectedWorkMatches(opening, row, actor) : bookGateMatchesRow(opening, row)))
   )
     return false;
   if (row.visibility === 'taken_down' || row.availability === 'erased') return tombstone;
@@ -701,12 +724,14 @@ export function readResource(
   tombstone = false,
   placeholder = false,
   withheldReference = false,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
   revisionPubliclyWithheld = false,
   postBenefit?: ContentPostBenefit,
 ): Resource {
   const action = `${row.kind}:read`;
   const resource = { route: route(row.id), id: row.id };
+  const privateWork = opening && 'kind' in opening ? opening : undefined;
+  const bookGate = opening && !('kind' in opening) ? opening : undefined;
   const native = createReadEligibilityWork(row, resource.route, evidence, bookGate);
   const resourceWithEligibility = {
     ...resource,
@@ -727,7 +752,7 @@ export function readResource(
           !current ||
           current.title !== row.title ||
           signature(current) !== signature(row) ||
-          !admissible(current, actor, tombstone, bookGate)
+          !admissible(current, actor, tombstone, opening)
         )
           throw new ContentNotFoundError();
         if (
@@ -765,6 +790,7 @@ export function readResource(
           context,
           ((current.visibility === 'published' && !revisionPubliclyWithheld) ||
             bookEligible ||
+            (privateWork !== undefined && protectedWorkMatches(privateWork, current, actor)) ||
             (withheldReference && isCommittedWithheldReference(current) && current.visibility === 'taken_down')) &&
             ((!tombstone && current.availability === 'available') || placeholder),
         );
@@ -785,7 +811,7 @@ async function prepare(
   erasedProof?: ErasedReadProof,
   withheldReference = false,
   sharedContext?: AccessContext,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
   revisionPubliclyWithheld = false,
   postBenefit?: ContentPostBenefit,
 ): Promise<AccessCheck> {
@@ -796,7 +822,7 @@ async function prepare(
     tombstone,
     placeholder,
     withheldReference,
-    bookGate,
+    opening,
     revisionPubliclyWithheld,
     postBenefit,
   );
@@ -806,12 +832,8 @@ async function prepare(
     ...(context.work ? { work: context.work } : {}),
   };
   if (erasedProof) {
-    const check = await accessExplicitCheck(
-      dependencies.access,
-      context.actor,
-      action,
-      resourceWithEligibility,
-      accessContext,
+    const check = await measureHistory('access_prepare', () =>
+      accessExplicitCheck(dependencies.access, context.actor, action, resourceWithEligibility, accessContext),
     );
     return async (client, time) => {
       const decision = await check(client, time);
@@ -819,7 +841,9 @@ async function prepare(
       return decision.allowed;
     };
   }
-  const check = await accessCheck(dependencies.access, context.actor, action, resourceWithEligibility, accessContext);
+  const check = await measureHistory('access_prepare', () =>
+    accessCheck(dependencies.access, context.actor, action, resourceWithEligibility, accessContext),
+  );
   if (context.work && !check.work) context.work.unavailable(`Content ${action} native work producer`);
   return check;
 }
@@ -846,7 +870,7 @@ async function observeBoard(
     )
       return null;
     try {
-      return (await check(client, time)) ? current : null;
+      return (await measureHistory('access_check', () => check(client, time))) ? current : null;
     } catch (error) {
       // A hard board denial conceals this candidate, including in filtered lists.
       if (error instanceof ContentNotFoundError) return null;
@@ -1503,7 +1527,7 @@ export async function readBoardPageActionEvidence(
 async function disclose(
   dependencies: ContentReadDependencies,
   threadId: string,
-  context: ReadContext,
+  context: ReadContext & { authorRealmId?: string },
   postId?: string,
   revisionId?: string,
   threadDetail = false,
@@ -1511,9 +1535,9 @@ async function disclose(
   subjectScope?: { subjectId: string; placeId: string },
   threadReference = threadDetail,
   beforeFinal?: () => Promise<void>,
-  metadataOnly: false | 'draft' | 'post' = false,
+  metadataOnly: false | 'draft' | 'post' | 'opening' = false,
   retain?: RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
 ): Promise<Anchored<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null>> {
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     if (threadDetail) {
@@ -1543,7 +1567,7 @@ async function disclose(
     };
     const time =
       context.actor.kind === 'account' && board?.value && rows.some((row) => row.kind === 'post' && row.id === postId)
-        ? await readNativeAccessTime(baseContext, dependencies.clock)
+        ? await measureHistory('access_time', () => readNativeAccessTime(baseContext, dependencies.clock))
         : undefined;
     try {
       const accessContext: AccessContext = time ? { ...baseContext, time } : baseContext;
@@ -1569,7 +1593,7 @@ async function disclose(
             row === initial?.posts[0] ? erasedProof : undefined,
             withheldReference,
             accessContext,
-            bookGate,
+            opening,
             row === initial?.posts[0] && initial.revision?.revision_restriction === 'public',
             time && row.kind === 'post' && row.id === postId ? contentPostBenefitForPost(row.id) : undefined,
           );
@@ -1589,11 +1613,13 @@ async function disclose(
     checks: readonly AccessCheck[],
   ): Promise<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null> => {
     if (!initial || !board?.value || checks.length !== rows.length) return null;
+    if (context.authorRealmId !== undefined && board.value.realmId !== context.authorRealmId) return null;
     const current = await chain(client, threadId, initial.posts[0]?.id, revisionId);
     if (!current || fingerprint(initial) !== fingerprint(current)) return null;
     // This keyed policy is checked after the fresh exact chain is selected and
     // before any metadata or body is formed. It has no author or grant bypass.
     if (current.revision?.revision_restriction === 'hard') return null;
+    if (opening && 'kind' in opening && !(await opening.source.check(client))) return null;
     if (subjectScope) {
       if (!current.revision?.subject_ids.includes(subjectScope.subjectId) || !current.thread.board_id) return null;
       const boardRoute = route(current.thread.board_id);
@@ -1613,10 +1639,10 @@ async function disclose(
           erased ||
             rows[index]!.availability === 'erased' ||
             (threadReference && isCommittedWithheldReference(rows[index]!)),
-          bookGate,
+          opening,
           rows[index] === current.posts[0] ? current.revision?.revision_restriction : null,
         ) ||
-        !(await checks[index]!(client))
+        !(await measureHistory('access_check', () => checks[index]!(client)))
       )
         return null;
     }
@@ -1649,10 +1675,16 @@ async function disclose(
         board: { id: board.value!.id, title: board.value!.title?.slice(0, 512) ?? null, realmId: board.value!.realmId },
       };
     }
-    if (metadataOnly === 'post') {
+    if (metadataOnly === 'post' || metadataOnly === 'opening') {
       const post = current.posts[0];
       const revision = current.revision;
       if (erased || withheld || revision.availability !== 'available') return null;
+      if (
+        metadataOnly === 'opening' &&
+        (current.thread.availability !== 'available' ||
+          (current.thread.visibility !== 'published' && current.thread.visibility !== 'protected'))
+      )
+        return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
       return {
         id: post.id,
@@ -1771,6 +1803,18 @@ async function disclose(
   return disclosed;
 }
 
+export type CurrentCitationQuestion = {
+  id: string;
+  label: string;
+  revision: number;
+  realmId?: string;
+  scale: { min: number; max: number; displayStep: number };
+};
+const currentCitationQuestions = new WeakMap<object, CurrentCitationQuestion[]>();
+export function readCitationQuestions(post: PostEntry): CurrentCitationQuestion[] {
+  return currentCitationQuestions.get(post) ?? [];
+}
+
 const citationDisclosure = new WeakMap<object, 'absent' | 'visible' | 'withheld'>();
 
 /** The public context projector may distinguish a missing citation from one
@@ -1789,27 +1833,38 @@ async function readableCitation<T extends PostEntry | ThreadView>(
   value: T,
 ): Promise<T> {
   const post = 'firstPost' in value ? value.firstPost : value;
-  const citation = 'voteCitation' in post ? post.voteCitation : null;
-  if (!citation) {
+  const citations = 'voteCitation' in post ? revisionCitations(post) : [];
+  if (!citations.length || post.availability !== 'available') {
     citationDisclosure.set(post, 'absent');
     return value;
   }
-  if (citation.questionId === STANDARD_QUESTION_ID) {
+  const visible: ReviewVoteCitation[] = [];
+  const currentQuestions: CurrentCitationQuestion[] = [];
+  for (const citation of citations) {
+    if (citation.questionId === STANDARD_QUESTION_ID) {
+      visible.push(citation);
+      continue;
+    }
+    try {
+      const row = await readVisibleRatingQuestion(dependencies, context.actor, citation.questionId, context.deadline);
+      if (row) {
+        const { id, label, revision, scale, realmId } = ratingQuestionView(row);
+        currentQuestions.push({ id, label, revision, scale, ...(realmId ? { realmId } : {}) });
+        visible.push(citation);
+      }
+    } catch (error) {
+      if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
+    }
+  }
+  if (visible.length === citations.length) {
+    currentCitationQuestions.set(post, currentQuestions);
     citationDisclosure.set(post, 'visible');
     return value;
   }
-  let readable = false;
-  try {
-    readable = !!(await readVisibleRatingQuestion(dependencies, context.actor, citation.questionId, context.deadline));
-  } catch (error) {
-    if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
-  }
-  if (readable) {
-    citationDisclosure.set(post, 'visible');
-    return value;
-  }
-  const filtered = { ...post, voteCitation: null };
-  citationDisclosure.set(filtered, 'withheld');
+  const filtered = { ...post, ...citationFields(visible) };
+  if (visible.length < 2) delete filtered.voteCitations;
+  currentCitationQuestions.set(filtered, currentQuestions);
+  citationDisclosure.set(filtered, visible.length ? 'visible' : 'withheld');
   return ('firstPost' in value ? { ...value, firstPost: filtered } : filtered) as T;
 }
 
@@ -1841,7 +1896,13 @@ function itemView(post: Row, revision: Row, erased: boolean, withheld = false): 
     createdAt: post.created_at.toISOString(),
     revisedAt: post.revised_at === null ? null : post.revised_at.toISOString(),
     mediaIds: revision.media_ids,
-    voteCitation: erased ? null : revision.vote_citation,
+    ...citationFields(
+      erased || withheld || !revision.vote_citation
+        ? []
+        : Array.isArray(revision.vote_citation)
+          ? revision.vote_citation
+          : [revision.vote_citation],
+    ),
     revisionId: revision.id,
   };
   if (erased) return { ...metadata, removed: true, body: null, sha256: null, availability: 'erased' };
@@ -2055,7 +2116,7 @@ export async function readSubjectReactionCounts(
 export async function readThread(
   dependencies: ContentReadDependencies,
   threadId: ThreadId,
-  context: ReadContext,
+  context: ReadContext & { authorRealmId?: string },
   retain?: RetainContentRead<ThreadView>,
 ): Promise<Anchored<ThreadView | null>> {
   return withRealmDisclosureScope(
@@ -2077,6 +2138,31 @@ export async function readThread(
           | undefined,
       )) as Anchored<ThreadView | null>,
   );
+}
+
+/** Apply the exact Thread and opening checks without reading the document or resolving citations. */
+export async function readThreadOpeningMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  context: ReadContext,
+): Promise<NativePostMetadata | null> {
+  const observed = await withRealmDisclosureScope(() =>
+    disclose(
+      dependencies,
+      threadId,
+      context,
+      undefined,
+      undefined,
+      true,
+      undefined,
+      undefined,
+      true,
+      undefined,
+      'opening',
+    ),
+  );
+  const value = observed.value;
+  return value && 'documentKind' in value && 'sha256' in value ? value : null;
 }
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
@@ -2334,6 +2420,49 @@ export async function readBookScopedPostMetadata(
   );
 }
 
+/** Exact private opening, after the Work reader admits placement and buyer.
+ * The source guard is checked in the same snapshot as the bytes. Board,
+ * Realm and resource Access still run through the ordinary disclosure path. */
+export async function readProtectedWorkOpening(
+  dependencies: ContentReadDependencies,
+  source: ProtectedWorkSourceGuard,
+  context: ReadContext & { actor: ProtectedWorkOpening['actor'] },
+): Promise<PostEntry | null> {
+  const { target } = source;
+  const home = routeOf(target.threadId);
+  if (home === null || routeOf(target.postId) !== home || routeOf(target.revisionId) !== home) return null;
+  const disclosed = await withRealmDisclosureScope(() =>
+    disclose(
+      dependencies,
+      target.threadId,
+      context,
+      target.postId,
+      target.revisionId,
+      false,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+      undefined,
+      { source, kind: 'protected-work', actor: context.actor },
+    ),
+  );
+  const value = disclosed.value;
+  if (
+    disclosed.anchor.partition.writeState !== 'active' ||
+    !value ||
+    !('body' in value) ||
+    value.availability !== 'available' ||
+    value.id !== target.postId ||
+    value.threadId !== target.threadId ||
+    value.revisionId !== target.revisionId ||
+    value.sha256 !== target.sha256
+  )
+    return null;
+  return value;
+}
+
 export async function readPost(
   dependencies: ContentReadDependencies,
   threadId: ThreadId,
@@ -2415,6 +2544,29 @@ export async function readPostMetadata(
   revisionId?: RevisionId,
   retain?: RetainContentRead<NativePostMetadata>,
 ): Promise<Anchored<NativePostMetadata | null>> {
+  return readNativePostMetadata(dependencies, threadId, postId, context, revisionId, false, retain);
+}
+
+/** Current metadata under the same ancestry rules as the thread's reply list. */
+export async function readThreadReplyMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  postId: PostId,
+  context: ReadContext,
+  retain?: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
+  return readNativePostMetadata(dependencies, threadId, postId, context, undefined, true, retain);
+}
+
+async function readNativePostMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  postId: PostId,
+  context: ReadContext,
+  revisionId: RevisionId | undefined,
+  threadReference: boolean,
+  retain?: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
   if (route(postId) !== route(threadId) || (revisionId !== undefined && route(revisionId) !== route(threadId)))
     return snapshot(dependencies, threadId, context, async () => null);
   return withRealmDisclosureScope(
@@ -2428,7 +2580,7 @@ export async function readPostMetadata(
         false,
         undefined,
         undefined,
-        false,
+        threadReference,
         undefined,
         'post',
         retain as unknown as
@@ -2436,6 +2588,154 @@ export async function readPostMetadata(
           | undefined,
       )) as Anchored<NativePostMetadata | null>,
   );
+}
+
+/** Retain the exact discussion and the candidate's complete read chain for one answer decision. */
+export async function prepareDiscussionAnswerChange(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>,
+  actor: Extract<Actor, { kind: 'account' }>,
+  boardId: string,
+  threadId: string,
+  answer: Readonly<{ postId: string; revisionId: string }> | null,
+  deadline: number,
+  attempt?: CommandAttempt,
+) {
+  const context = { actor, deadline };
+  const baseContext = { pool: dependencies.pool, deadline };
+  const accessContext = attempt ? commandAccessContext(baseContext, attempt) : baseContext;
+  const observed = await snapshot(dependencies, threadId, context, async (client) => {
+    const thread = await point(client, 'thread', threadId);
+    if (thread?.thread_kind !== 'discussion' || thread.board_id !== boardId || !thread.first_post_id) return null;
+    const opening = await chain(client, threadId, thread.first_post_id);
+    const reply =
+      answer && answer.postId !== thread.first_post_id
+        ? await chain(client, threadId, answer.postId, answer.revisionId)
+        : null;
+    return { opening, reply };
+  });
+  const opening = observed.value?.opening;
+  const first = opening?.posts[0];
+  if (!opening || !first) throw new ContentNotFoundError();
+  const boardObserved = await snapshot(dependencies, boardId, context, (client) => point(client, 'board', boardId));
+  const board = boardObserved.value;
+  if (!board || board.board_purpose !== 'discussion' || !admissible(board, actor, false))
+    throw new ContentNotFoundError();
+
+  async function prepareChain(value: Chain | null, selectedReply: boolean) {
+    const revision = value?.revision;
+    if (!value || revision?.availability !== 'available' || revision.revision_restriction === 'hard') return null;
+    const rows = [value.thread, ...value.posts];
+    if (
+      !rows.every((row) => ['published', 'protected'].includes(row.visibility) && admissible(row, actor, false)) ||
+      (selectedReply && value.posts[0]?.head_id !== revision.id)
+    )
+      return null;
+    const expected = fingerprint(value);
+    const checks = await Promise.all(
+      rows.map((row) =>
+        accessCheck(
+          dependencies.access,
+          actor,
+          `${row.kind}:read`,
+          readResource(
+            row,
+            observed,
+            false,
+            false,
+            false,
+            undefined,
+            row === value.posts[0] && revision.revision_restriction === 'public',
+          ),
+          accessContext,
+        ),
+      ),
+    );
+    return async (client: AccessClient, time?: AuthoritativeTime) => {
+      const current = await chain(client, threadId, value.posts[0]?.id, selectedReply ? revision.id : undefined);
+      if (fingerprint(current) !== expected) return false;
+      for (const check of checks) if (!(await check(client, time))) return false;
+      return true;
+    };
+  }
+
+  const openingCheck = await prepareChain(opening, false);
+  if (!openingCheck) throw new ContentNotFoundError();
+  const boardCheck = await prepare(
+    dependencies,
+    board,
+    context,
+    boardObserved,
+    false,
+    false,
+    undefined,
+    false,
+    accessContext,
+  );
+  const realm = board.realm_id ? { route: route(board.realm_id), id: board.realm_id } : null;
+  if (realm && realm.route !== route(boardId)) throw new ContentNotFoundError();
+  const realmCheck = realm
+    ? await accessCheck(
+        dependencies.access,
+        actor,
+        'realm:read',
+        { ...realm, eligibility: realmReadEligibility(realm) },
+        accessContext,
+      )
+    : null;
+  const author =
+    opening.thread.author_id === actor.accountId && first.author_id === actor.accountId
+      ? await accessCheck(
+          dependencies.access,
+          actor,
+          'post:revise',
+          { route: route(first.id), id: first.id },
+          accessContext,
+        )
+      : null;
+  const moderator = await accessCheck(
+    dependencies.access,
+    actor,
+    'moderation:takedown',
+    realm ?? { route: route(boardId), id: boardId },
+    accessContext,
+  );
+  const replyCheck = await prepareChain(observed.value?.reply ?? null, true);
+  return {
+    async readCurrent(client: AccessClient, time?: AuthoritativeTime) {
+      const threadHome = await readPartition(client, observed.anchor.partition.partitionNo);
+      const boardHome = await readPartition(client, boardObserved.anchor.partition.partitionNo);
+      const sameHome = (current: Partition | null, initial: Partition) =>
+        current !== null &&
+        current.node === initial.node &&
+        current.epoch === initial.epoch &&
+        current.writeState === initial.writeState;
+      return (
+        sameHome(threadHome, observed.anchor.partition) &&
+        sameHome(boardHome, boardObserved.anchor.partition) &&
+        (await boardCheck(client, time)) &&
+        (!realmCheck || (await realmCheck(client, time))) &&
+        (await openingCheck(client, time))
+      );
+    },
+    async mayChange(client: AccessClient, time?: AuthoritativeTime) {
+      return Boolean(author && (await author(client, time))) || (await moderator(client, time));
+    },
+    replyCheck,
+  };
+}
+
+/** The post locator and reply page sign the same viewer-scoped cursor. */
+export function threadPostsCursorBinding(threadId: string, actor: Actor): CursorBinding {
+  return {
+    operation: 'content.posts',
+    parameters: {
+      threadId,
+      postId: null,
+      viewer: actor.kind === 'account' ? actor.accountId : null,
+      client: actor.kind === 'account' ? actor.clientId : null,
+      authnEpoch: actor.kind === 'account' ? actor.authnEpoch : null,
+    },
+  };
 }
 
 async function list(
@@ -2453,16 +2753,7 @@ async function list(
     finishRoot = finish;
   });
   if (!root.value) throw new ContentNotFoundError();
-  const binding: CursorBinding = {
-    operation: 'content.posts',
-    parameters: {
-      threadId,
-      postId: null,
-      viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
-      client: context.actor.kind === 'account' ? context.actor.clientId : null,
-      authnEpoch: context.actor.kind === 'account' ? context.actor.authnEpoch : null,
-    },
-  };
+  const binding = threadPostsCursorBinding(threadId, context.actor);
   let after: Key | null = null;
   if (cursor !== undefined) {
     const decoded = decodeCursor(dependencies.tokens, binding, cursor, clock().getTime());
@@ -2601,8 +2892,10 @@ export async function listPostRevisions(
       now: () => dependencies.clock().getTime(),
       observe,
       select: (after, selectedLimit) =>
-        snapshot(dependencies, threadId, context, (client) =>
-          pageRevisionCandidates(client, { postId, after, limit: selectedLimit }),
+        measureHistory('revision_candidates', () =>
+          snapshot(dependencies, threadId, context, (client) =>
+            pageRevisionCandidates(client, { postId, after, limit: selectedLimit }),
+          ),
         ),
       unavailable: () => {
         throw new ContentNotFoundError();

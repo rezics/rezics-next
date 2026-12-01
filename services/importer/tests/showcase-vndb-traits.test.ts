@@ -7,12 +7,12 @@ import {
   planCrossMediaSeed,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { prepareShowcaseVndbTraits } from '../src/showcase-vndb-traits.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { prepareShowcaseVndbTraits } from '../src/dev-fixtures/showcase/vndb/showcase-vndb-traits.ts';
 import {
   planShowcaseCharacterVocabulary,
   profileFromCharacterVocabularyBindings,
-} from '../src/showcase-character-vocabulary.ts';
+} from '../src/dev-fixtures/showcase/showcase-character-vocabulary.ts';
 
 const scheme = '00000000-0000-4000-8000-000000000010';
 const concepts = ['00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000012'];

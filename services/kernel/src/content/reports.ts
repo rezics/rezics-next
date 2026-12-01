@@ -39,10 +39,12 @@ import subjectFacts from './read-report-subject.sql';
 import cataloguePage from './catalogue-report-page.sql';
 import catalogueKindPage from './report-catalogue-kind-page.sql';
 import insert from './insert-report.sql';
+import relatedCasesPage from './page-related-report-cases.sql';
 import page from './page-target-reports.sql';
 import boardPage from './board-report-page.sql';
 import { reportBoardPlacement } from './board-report-candidates.ts';
 import read from './read-report.sql';
+import readRelatedCase from './read-related-report-case.sql';
 import reporterHistoryCases from './reporter-history-cases.sql';
 import readReportBoard from './read-report-board.sql';
 import readReportPost from './read-report-post.sql';
@@ -63,6 +65,7 @@ export type ReportTarget =
   | Readonly<{ kind: 'realm'; id: string }>;
 type ReportScope = ReportTarget | Readonly<{ kind: 'catalogue'; id: string }>;
 export const CATALOGUE_REPORT_PAGE_LIMIT = 50;
+export const RELATED_REPORT_CASE_LIMIT = 10;
 // Four independently current inspections per candidate, each with Global and Subject snapshots, plus report fill.
 export const SUBJECT_REPORT_INSPECTIONS_PER_CANDIDATE = 4;
 export const CATALOGUE_REPORT_SNAPSHOT_CEILING =
@@ -78,6 +81,7 @@ export type ReportInput = Readonly<{
   reason: string;
   evidence?: string;
 }>;
+export type ReportOutcome = 'actioned' | 'dismissed' | 'withdrawn';
 export type ReportView = Readonly<{
   id: ReportId;
   partition: number;
@@ -86,11 +90,12 @@ export type ReportView = Readonly<{
   reason: string;
   evidence: string | null;
   createdAt: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: ReportOutcome | null;
   resolvedAt: string | null;
   transactionId: string;
   reporterId: string | null;
 }>;
+export type RelatedReportCase = Pick<ReportView, 'id' | 'outcome' | 'createdAt' | 'resolvedAt'>;
 /** The reporter's submitted record, without moderator-only storage metadata. */
 export type ReporterReportView = Pick<
   ReportView,
@@ -125,7 +130,7 @@ type ReportRow = {
   reporter_account_id: string | null;
   recorded_transaction_id: string;
   created_at: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: ReportOutcome | null;
   resolved_at: string | null;
 };
 type TargetFacts = {
@@ -611,19 +616,24 @@ export async function reporterHistoryAuthority(
     { route: accountRoute, id: reporterAccountId },
     { pool: dependencies.pool, deadline: context.deadline },
   );
-  return snapshot(dependencies, reporterAccountId, context.deadline, async (client) => {
-    const account = await readAccount(client, accountRoute, reporterAccountId);
-    if (
-      !account ||
-      account.accountId !== actor.accountId ||
-      account.kind !== 'actor' ||
-      account.state !== 'active' ||
-      account.fenced ||
-      BigInt(actor.authnEpoch) < account.minimumAuthnEpoch
-    )
-      return false;
-    return check(client);
-  });
+  return snapshot(
+    dependencies,
+    reporterAccountId,
+    context.deadline,
+    async (client) => (await reporterAccountIsCurrent(client, actor)) && check(client),
+  );
+}
+
+export async function reporterAccountIsCurrent(client: AccessClient, actor: Extract<Actor, { kind: 'account' }>) {
+  const account = await readAccount(client, route(actor.accountId), actor.accountId);
+  return (
+    !!account &&
+    account.accountId === actor.accountId &&
+    account.kind === 'actor' &&
+    account.state === 'active' &&
+    !account.fenced &&
+    BigInt(actor.authnEpoch) >= account.minimumAuthnEpoch
+  );
 }
 
 /** Private submitted fields come from the original cases, grouped by native
@@ -826,13 +836,7 @@ async function moderationReportParentAllowed(
 ): Promise<boolean> {
   if (context.actor.kind !== 'account') return false;
   if (target.kind === 'subject') return (await inspectCatalogue(dependencies, context)).value;
-  if (target.kind === 'space' || target.kind === 'realm') {
-    const check = await communityReportReadCheck(dependencies, target, context);
-    return snapshot(dependencies, target.id, context.deadline, async (client) => {
-      const facts = await communityReportTargetFacts(client, target);
-      return !!facts && (await check(client));
-    }).then(({ value }) => value);
-  }
+  if (target.kind === 'space' || target.kind === 'realm') return (await inspect(dependencies, target, context)).value;
   const check = await accessCheck(
     dependencies.access,
     context.actor,
@@ -843,6 +847,67 @@ async function moderationReportParentAllowed(
   return snapshot(dependencies, target.id, context.deadline, async (client) => !!check && (await check(client))).then(
     ({ value }) => value,
   );
+}
+
+/** Read the newest independent cases on an exact readable target. Null means the lookup was not admitted. */
+export async function readRelatedReportCases(
+  dependencies: ReportDependencies,
+  reportId: ReportId,
+  context: ReportReadContext,
+): Promise<readonly RelatedReportCase[] | null> {
+  if (context.actor.kind !== 'account') return null;
+  const selected = await loadReport(dependencies, reportId, context, false);
+  if (!selected.value) return null;
+  const target: ReportTarget = { kind: selected.value.target_kind, id: selected.value.target_id };
+  const initial = await inspect(dependencies, target, context);
+  if (!initial.value || (await targetAvailability(dependencies, target, context)) !== 'available') return null;
+
+  const candidates = await snapshot(dependencies, target.id, context.deadline, async (client) => {
+    const parameters = {
+      route: route(target.id),
+      target_kind: target.kind,
+      target_id: target.id,
+      selected_report_id: reportId,
+      limit: RELATED_REPORT_CASE_LIMIT,
+    };
+    const { rows } = await client.query<{ report_route: number; report_id: ReportId; created_at: string }>(
+      relatedCasesPage.sql,
+      relatedCasesPage.params.map((name) => parameters[name as keyof typeof parameters]),
+    );
+    return rows;
+  });
+  if (candidates.anchor.epoch !== initial.anchor.epoch) return null;
+
+  const related: RelatedReportCase[] = [];
+  for (const candidate of candidates.value) {
+    if (routeOf(candidate.report_id) !== candidate.report_route) continue;
+    const result = await snapshot(dependencies, candidate.report_id, context.deadline, async (client) => {
+      const parameters = {
+        route: candidate.report_route,
+        report_id: candidate.report_id,
+        target_kind: target.kind,
+        target_id: target.id,
+        created_at: candidate.created_at,
+      };
+      const { rows } = await client.query<RelatedReportCase>(
+        readRelatedCase.sql,
+        readRelatedCase.params.map((name) => parameters[name as keyof typeof parameters]),
+      );
+      return rows[0] ?? null;
+    });
+    if (result.value) related.push(result.value);
+  }
+
+  const finalSelected = await loadReport(dependencies, reportId, context, false);
+  if (
+    !finalSelected.value ||
+    finalSelected.anchor.epoch !== selected.anchor.epoch ||
+    !sameReportReference(selected.value, finalSelected.value) ||
+    (await targetAvailability(dependencies, target, context)) !== 'available'
+  )
+    return null;
+  const final = await inspect(dependencies, target, context);
+  return final.value && final.anchor.epoch === candidates.anchor.epoch ? related : null;
 }
 
 export type ReportTargetInspection = Readonly<{
@@ -995,6 +1060,8 @@ export async function readReporterNoticeOutcome(
   )
     return null;
   const report = after.value;
+  const outcome = report.outcome;
+  if (outcome !== 'actioned' && outcome !== 'dismissed') return null;
   let threadId = report.target_kind === 'thread' ? report.target_id : null;
   if (report.target_kind === 'post') {
     const located = await snapshot(dependencies, report.target_id, context.deadline, (client) =>
@@ -1009,7 +1076,7 @@ export async function readReporterNoticeOutcome(
       id: report.report_id,
       target: { kind: report.target_kind, id: report.target_id },
       threadId,
-      outcome: report.outcome,
+      outcome,
       resolvedAt: report.resolved_at,
       reporterId: after.value.reporter_account_id,
     },

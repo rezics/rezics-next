@@ -33,6 +33,7 @@ import kindTypeLock from './scope-leaf-selection-kind-type-lock.sql';
 import type { NativeCollectionWork } from '../library/collection-source-work.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import { isDeepStrictEqual } from 'node:util';
+import { searchQuantityFacet } from './search-quantity.ts';
 
 export const sourceObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -530,12 +531,11 @@ export function normalizeSourceStatement(
   else if (definition?.datatype === 'time') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
     const date = readNativeCalendarDate(content);
-    if (date) statement.facet = { kind: 'time', ...date };
+    statement.facet = date ? { kind: 'time', ...date } : { kind: 'time-unproven' };
   } else if (definition?.datatype === 'quantity') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
-    const amount = content && typeof content.amount === 'string' ? Number(content.amount) : NaN;
-    if (Number.isFinite(amount) && content && typeof content.unit === 'string')
-      statement.facet = { kind: 'quantity', amount, unit: content.unit };
+    if (content && typeof content.amount === 'string' && typeof content.unit === 'string')
+      statement.facet = searchQuantityFacet(content.amount, content.unit, content);
   } else if (
     definition?.datatype === 'string' &&
     sourceObject(definition.value) &&
@@ -572,11 +572,13 @@ export function normalizeSourceStatement(
         typeof content.unit === 'string' &&
         qualifierDefinition.units?.includes(content.unit)
       ) {
-        const amount = Number(content.amount);
-        if (Number.isFinite(amount))
-          return [
-            { property: raw.property, value: content.amount, facet: { kind: 'quantity', amount, unit: content.unit } },
-          ];
+        return [
+          {
+            property: raw.property,
+            value: content.amount,
+            facet: searchQuantityFacet(content.amount, content.unit, content),
+          },
+        ];
       }
       return (qualifierDefinition?.datatype === 'wikibase-item' || qualifierDefinition?.datatype === 'string') &&
         typeof content === 'string'

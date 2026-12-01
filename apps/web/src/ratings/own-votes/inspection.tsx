@@ -1,3 +1,4 @@
+import { OwnRatingReviews } from '../../threads/own-rating-reviews';
 import { useId, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
@@ -84,6 +85,7 @@ export function OwnVotesInspection({
             {selected ? (
               <div id={editorId} className="mt-4" data-slot="own-vote-selected">
                 {selectedEditor}
+                <OwnRatingReviews key={pair} subjectId={entry.targetId} questionId={entry.questionId} locale={locale} />
               </div>
             ) : (
               <p className="mt-3 text-xs text-muted-foreground sm:text-sm">{ownVoteScale(entry, locale)}</p>

@@ -6,6 +6,7 @@ import type { IdentityMapping } from '../contract/index.ts';
 import type { SummaryReaderDependencies } from '../summaries.ts';
 import type { LibrarySemanticObservationCapability } from '../../library/contract/semantic-observation.ts';
 import type { WorkDimensions } from '../../library/contract/work-dimensions.ts';
+import { type AccessWorkAccounting } from '../../access/work.ts';
 export type LibrarySubjectIdentityContext = Readonly<{
     pool: Pool;
     access: Access;
@@ -19,6 +20,13 @@ export type LibrarySubjectReferenceResult = SubjectReferenceObservation & Readon
 }>;
 export type LibrarySubjectIdentityAdapter = SubjectIdentityCapability<LibrarySubjectIdentityContext, IdentityMapping, LibrarySubjectReferenceResult>;
 export declare function createLibrarySubjectIdentityAdapter(observations: LibrarySemanticObservationCapability): LibrarySubjectIdentityAdapter;
+/** One current Subject reference for a caller that already established the identity mapping. */
+export declare function readExactLibrarySubjectReference({ pool, access: suppliedAccess, actor, at, context }: LibrarySubjectIdentityContext & {
+    at: AuthoritativeTime;
+    context: AccessContext & {
+        work: AccessWorkAccounting;
+    };
+}, id: string): Promise<SubjectReferenceObservation>;
 /** One native bounded summary observation; all its Source, cover and disclosure fences survive composition. */
 export declare function observeLibrarySubjectSummaries(observations: LibrarySemanticObservationCapability, deps: SummaryReaderDependencies, ids: readonly string[]): Promise<Readonly<{
     value: Readonly<{

@@ -1,9 +1,10 @@
 import { identitySearchSourcePageCosts } from './identity-search-source-page-work.ts';
 import { withCompiledPermissionChecks } from '../access/permission.ts';
-import type { Pool, PoolClient } from 'pg';
+import { CommandUnavailableError } from '../access/contract/errors.ts';
+import type { Pool, PoolClient, QueryResult } from 'pg';
 import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { withCompiledCommandControls } from '../command/command.ts';
+import { withCompiledCommandControls, withSingleCommandAttempt } from '../command/command.ts';
 import type { WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-source-work.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
@@ -71,12 +72,18 @@ const nativeCheckouts = new AsyncLocalStorage<(cost: NativeStepWork) => void>();
 const capturePlanning = new AsyncLocalStorage<true>();
 const observedPools = new WeakSet<Pool>();
 type QueryLifetime = {
+  pool: Pool;
   closed: boolean;
   pending: Set<Promise<unknown>>;
   work: NativeCollectionWork;
-  capture?: (cost: WorkDimensions) => void;
+  holdOriginalResponseCapacity(statements: readonly string[]): () => void;
+  capture?: Parameters<typeof prepareSearchReceivingCaptures>[1];
 };
 const queryLifetimes = new AsyncLocalStorage<QueryLifetime>();
+const originalResponseAttempts = new AsyncLocalStorage<{
+  lifetime: QueryLifetime;
+  rolledBackFailure?: Error | undefined;
+}>();
 const queryPools = new WeakSet<Pool>();
 const queryClients = new WeakSet<PoolClient>();
 const emptyNative = (): NativeStepWork => ({ rows: 0, points: 0, statements: 0, bytes: 0, engineRequests: 0 });
@@ -137,6 +144,8 @@ function observeQueryLifetimes(pool: Pool) {
         retainQuery(lifetime, completed);
         return completed;
       }
+      const responseAttempt =
+        sql === 'ROLLBACK' && writing === lifetime ? originalResponseAttempts.getStore() : undefined;
       if (sql === 'ROLLBACK') writing = undefined;
       if (callbackIndex >= 0) {
         const callback = args[callbackIndex] as (...values: unknown[]) => unknown;
@@ -175,10 +184,67 @@ function observeQueryLifetimes(pool: Pool) {
       // and therefore is refused rather than silently escaping settlement.
       if (!result || typeof (result as Promise<unknown>).then !== 'function')
         throw refused('Search receiving requires a settling promise or callback query');
-      retainQuery(lifetime, result as Promise<unknown>);
-      return result;
+      const observed =
+        responseAttempt?.lifetime === lifetime
+          ? (result as Promise<QueryResult>).then((response) => {
+              if (response.command === 'ROLLBACK') responseAttempt.rolledBackFailure = lifetime.work.failure;
+              return response;
+            })
+          : (result as Promise<unknown>);
+      retainQuery(lifetime, observed);
+      return observed;
     } as PoolClient['query'];
   });
+}
+
+/** Keep both receipt attempts funded while dispatch commits and hands the request to OpenSearch. */
+export async function withOriginalSearchResponseCapacity<T>(
+  pool: Pool,
+  statements: readonly string[],
+  dispatch: () => Promise<T>,
+): Promise<T> {
+  const lifetime = queryLifetimes.getStore();
+  if (lifetime?.pool !== pool || lifetime.closed || nativeSqlReservations.getStore())
+    throw refused('Search dispatch requires its own live receipt reservation');
+  const release = lifetime.holdOriginalResponseCapacity(statements);
+  try {
+    return await dispatch();
+  } finally {
+    release();
+  }
+}
+
+/** Retry only the local transaction holding the already-received bulk response, in the same funded turn. */
+export async function retainOriginalSearchResponse<T>(
+  pool: Pool,
+  partition: number,
+  write: () => Promise<T>,
+): Promise<T> {
+  const lifetime = queryLifetimes.getStore();
+  if (lifetime?.pool !== pool || lifetime.closed)
+    throw refused('Retaining an original Search response requires its live SQL reservation');
+  lifetime.work.assertReady();
+  const attempt: NonNullable<ReturnType<typeof originalResponseAttempts.getStore>> = { lifetime };
+  try {
+    return await originalResponseAttempts.run(attempt, () => withSingleCommandAttempt(write));
+  } catch (error) {
+    const failure = attempt.rolledBackFailure;
+    if (
+      !(error instanceof CommandUnavailableError) ||
+      error.reason !== 'contention' ||
+      error.partition !== partition ||
+      !failure ||
+      !('code' in failure) ||
+      failure.code !== '40001' ||
+      lifetime.work.failure !== failure ||
+      lifetime.pending.size !== 0
+    )
+      throw error;
+    // The native command aborted and acknowledged ROLLBACK. Keep its charges
+    // and original deadline. An unconfirmed commit cannot clear this failure.
+    lifetime.work.failure = undefined;
+    return withSingleCommandAttempt(write);
+  }
 }
 
 /** Observe the configured Pool itself. This adds no client, home or alternate checkout and is
@@ -341,7 +407,46 @@ export async function withSearchReceivingWork<T>(
     const remaining = { ...context.allowance };
     let active = true;
     const pending = new Set<Promise<unknown>>();
-    const lifetime: QueryLifetime = { closed: false, pending: new Set(), work: child };
+    const lifetime: QueryLifetime = {
+      pool,
+      closed: false,
+      pending: new Set(),
+      work: child,
+      holdOriginalResponseCapacity(statements) {
+        // Two command transactions each need a real checkout and a complete terminal reservation.
+        const needed = {
+          candidateKeys: 0,
+          identityMetadataRows: 0,
+          nativeRows: 0,
+          nativePoints: 2,
+          witnessKeys: 0,
+          statements: 0,
+          bytes: 0,
+          emptySeeks: 0,
+        };
+        for (const sql of statements) {
+          const footprint = declaration.footprint(sql);
+          if (!footprint) throw refused(undeclaredSqlDetail(sql));
+          for (const axis of axes) needed[axis] += 2 * footprint[axis];
+        }
+        const native = {
+          rows: needed.nativeRows,
+          points: needed.nativePoints,
+          statements: needed.statements,
+          bytes: needed.bytes,
+          engineRequests: 0,
+        };
+        if (nativeAxes.some((axis) => native[axis] > remaining[axis]))
+          throw refused('Search dispatch has insufficient native work for both receipt attempts');
+        const hold = child.reserve(needed);
+        // The actual SQL still debits both original ledgers. Hold only the receipt headroom here.
+        for (const axis of nativeAxes) remaining[axis] -= native[axis];
+        return () => {
+          for (const axis of nativeAxes) remaining[axis] += native[axis];
+          hold.cancel();
+        };
+      },
+    };
     try {
       if (!valid(remaining, nativeAxes) || nativeAxes.some((axis) => remaining[axis] > balance[axis]))
         throw refused('Search receiving native child exceeds original caller residual');
@@ -379,13 +484,13 @@ export async function withSearchReceivingWork<T>(
         }
       };
       if (requiredSql.includes(searchReceivingCaptureStatements.enable))
-        lifetime.capture = (cost) => {
+        lifetime.capture = (cost, store, phase) => {
           // The deferred body is reserved in the SAME child as its command and native operation.
           // Even if COMMIT later refuses or throws, dispatched/uncertain charges stay consumed.
           const axis = axes.find((axis) => cost[axis] > child.available(axis));
           if (axis)
             throw refused(
-              `Search receiving capture unavailable funding: original ${axis} requires ${cost[axis]}, remaining ${child.available(axis)}`,
+              `Search receiving capture unavailable funding: original ${axis} requires ${cost[axis]}, remaining ${child.available(axis)} (${store}: ${phase})`,
             );
           const held = child.reserve(cost);
           try {

@@ -1,7 +1,7 @@
 # Goal definitions
 
-A tracked Goal brief defines a bounded product outcome. Product documents own behaviour; the brief links them.
-[Development workflow](../development/README.md) owns the method.
+A tracked Goal brief defines a bounded product outcome and links the documents that own its behaviour.
+[Development workflow](../development/README.md)
 
 These tracked definitions follow [public scope](../scope.md), which controls which portions may advance:
 
@@ -19,56 +19,49 @@ These tracked definitions follow [public scope](../scope.md), which controls whi
 - [Performance](performance.md)
 - [Mature desktop Launcher](launcher.md)
 
-The resident allocates these outcomes under [phase ownership](../development/delivery.md#implementation-and-acceptance).
-Domain names identify contracts, not managers. Separate documents do not create another manager or control-plane Goal.
-Commerce's closed status does not suspend Library delivery or make Commerce completion a Library release gate.
+The resident allocates work under phase ownership. Domain names and separate documents identify contracts within
+existing manager and control-plane Goal identities. Library delivery and release proceed independently of closed Commerce.
+[Phase ownership](../development/delivery.md#implementation-and-acceptance)
 
-The completed kernel foundation is described by its [module contract](../../services/kernel/README.md), not a second
-active Goal. Catalogue work is included in semantic. Interoperability has no separate active definition until its
-scope is reconciled; current scope remains in the product owners and [public scope](../scope.md).
+The completed Kernel foundation lives in its module contract. Semantic includes catalogue work. Adopt a separate
+Interoperability Goal only after reconciling its scope. Until then, use current owner documents and public scope.
+[Kernel contract](../../services/kernel/README.md) · [Public scope](../scope.md)
 
-Use capability names for filenames. Keep live task identifiers, account selections, attempts, branches and process
-state in local controller state.
-
-Each brief contains:
+Name files by capability. Keep task IDs, account selections, attempts, branches and process state in the local
+controller. Use these sections in each brief.
 
 ## Outcome
 
-State what a person or API consumer can do when the Goal is complete.
+What can a person or API consumer do when the Goal finishes?
 
 ## Done when
 
-List observable outcomes and their acceptance evidence. Include applicable disclosure, lifecycle, cost, interface
-and operational outcomes. Completion follows [release qualification](../development/release.md) for the scoped
-outcomes on the promoted revision.
+List observable outcomes and acceptance evidence, including applicable disclosure, lifecycle, cost, interface and
+operations. Qualify the scoped outcomes on the promoted revision. [Release qualification](../development/release.md)
 
 ## Scope
 
-State what is included, excluded or explicitly deferred. Link the current public scope.
+List included, excluded and deferred work. Link [public scope](../scope.md).
 
 ## Ownership
 
-Name owned paths and product documents. Identify shared contracts and their owners.
+Name owned paths, product documents, and the owners of shared contracts.
 
 ## Dependencies
 
-Name required capabilities and accepted interfaces. Do not encode temporary task identifiers.
+Name required capabilities and accepted interfaces. Keep temporary task IDs in local controller state.
 
 ## Acceptance
 
-Link outcome suites, growth checks and interface review requirements. Name the owners and smallest decisive checks
-for each independent increment. Follow [continuous development checks](../development/verification.md#continuous-development-checks)
-and identify cross-owner evidence needed on the release candidate. Link commands to their owning runbooks.
+Link outcome suites, growth checks, interface review requirements and command runbooks. For each independent
+increment, name its owner and smallest decisive checks. Identify cross-owner release evidence.
+[Continuous development checks](../development/verification.md#continuous-development-checks)
 
 ## External conditions
 
-List conditions outside repository implementation without credentials, contacts or provisioning tasks.
+List conditions outside implementation. Keep credentials, contacts and provisioning tasks outside the brief.
 
-Estimate a large Goal and identify a smaller viable slice before starting. A scope change updates this brief and the
-affected owner documents before new work is dispatched.
-
-Local launch definitions reference this tracked file. Continuations contain operating state and links, not competing
-Done when clauses or product decisions.
-
-When a Goal finishes, retain useful scope and acceptance links; remove obsolete launch instructions and duplicated
-contracts.
+Estimate large Goals and find a smaller viable slice before work starts. Update the brief and affected owner documents
+before dispatching changed scope. Point local launch definitions to the tracked brief. Keep continuations to operating
+state and links. At completion, retain useful scope and acceptance links and remove obsolete launch instructions and
+duplicated contracts. [Instruction layers](../development/documentation.md#instruction-layers)

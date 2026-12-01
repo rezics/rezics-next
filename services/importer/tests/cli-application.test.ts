@@ -3,11 +3,11 @@ import { generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createImportCliApplication } from '../src/cli-application.ts';
-import { planImportCliArgv } from '../src/cli-contract.ts';
-import { createImportCliHost } from '../src/cli-host.ts';
-import { runBatchCli } from '../src/batch-cli.ts';
-import type { ImportCliOptions, ImportCliResult } from '../src/cli-contract.ts';
+import { createImportCliApplication } from '../src/cli/cli-application.ts';
+import { planImportCliArgv } from '../src/cli/cli-contract.ts';
+import { createImportCliHost } from '../src/cli/cli-host.ts';
+import { runBatchCli } from '../src/ops/batch/batch-cli.ts';
+import type { ImportCliOptions, ImportCliResult } from '../src/cli/cli-contract.ts';
 
 const origin = 'http://127.0.0.1:43179';
 const authOrigin = 'https://auth.importer.test';

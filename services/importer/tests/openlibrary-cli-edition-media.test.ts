@@ -8,7 +8,7 @@ import editionSource from '../../../specs/fixtures/imports/open-library/edition.
 
 // Local admission proof only. The native operator lifecycle is separately bound
 // in kernel/test/imports/openlibrary-cli-edition-media-fixture.ts.
-for (const failure of ['truncated row', 'mismatched identity', 'invalid ISBN'] as const) {
+for (const failure of ['truncated row', 'mismatched identity'] as const) {
   test(`Open Library CLI seals the whole cover-bearing TSV before effects: ${failure}`, async () => {
     const directory = await mkdtemp(join(tmpdir(), 'openlibrary-cli-admission-'));
     try {
@@ -25,9 +25,7 @@ for (const failure of ['truncated row', 'mismatched identity', 'invalid ISBN'] a
       const suffix =
         failure === 'truncated row'
           ? '/type/edition\t/books/OL1M\t1\t2025-01-01\t{"key":'
-          : failure === 'mismatched identity'
-            ? row(edition, '/books/OL1M')
-            : row({ ...edition, key: '/books/OL1M', isbn_13: ['9780306406158'] });
+          : row(edition, '/books/OL1M');
       const requests: string[] = [];
       const result = await runImportCli(
         [

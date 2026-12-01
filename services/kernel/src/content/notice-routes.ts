@@ -4,10 +4,11 @@ import { withHeaders } from '@elysia/openapi';
 import { customMethod } from '../http/custom-method.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
+import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
-import type { Access } from '../request/access.ts';
+import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
@@ -23,6 +24,12 @@ import {
   readNoticeInboxItem,
 } from './notice-inbox.ts';
 import { AvatarSummarySchema, strictContentSchema } from './schemas.ts';
+import {
+  clearConversationNoticeMute,
+  CONVERSATION_MUTE_PAGE_SIZE,
+  conversationNoticeMute,
+  listConversationNoticeMutes,
+} from './conversation-mute.ts';
 
 export type Dependencies = {
   pool: import('pg').Pool;
@@ -33,6 +40,40 @@ export type Dependencies = {
 };
 const params = t.Object({ accountId: t.String() }, { additionalProperties: false });
 const noticeParams = t.Object({ accountId: t.String(), noticeId: t.String() }, { additionalProperties: false });
+const muteParams = t.Object({ accountId: t.String(), threadId: t.String() }, { additionalProperties: false });
+const muteState = t.Object({ muted: t.Boolean() }, { additionalProperties: false });
+const muteId = t.String({ format: 'uuid' });
+function mutePage() {
+  return memoizedValue(mutePage, () =>
+    t.Object(
+      {
+        viewer: t.Object({ accountId: t.String() }, { additionalProperties: false }),
+        items: t.Array(
+          t.Object(
+            {
+              id: muteId,
+              target: t.Union([
+                t.Object(
+                  {
+                    state: t.Literal('available'),
+                    threadId: t.String(),
+                    title: t.Union([t.String({ maxLength: 512 }), t.Null()]),
+                  },
+                  { additionalProperties: false },
+                ),
+                t.Object({ state: t.Literal('withheld') }, { additionalProperties: false }),
+              ]),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: CONVERSATION_MUTE_PAGE_SIZE },
+        ),
+        next: t.Union([t.String(), t.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
 function failures() {
   return memoizedValue(failures, () => ({
     400: problemSchema('invalid_request'),
@@ -173,7 +214,7 @@ function listFailures() {
   }));
 }
 
-function requireViewer(actor: { kind: string; accountId?: string }, accountId: string): void {
+function requireViewer(actor: Actor, accountId: string): asserts actor is AccountActor {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   if (actor.accountId !== accountId) throw new ProblemError('not_found');
   if (routeOf(accountId) === null) throw new ProblemError('not_found');
@@ -183,6 +224,100 @@ function requireViewer(actor: { kind: string; accountId?: string }, accountId: s
 export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
   return app
     .get(
+      '/v1/accounts/:accountId/notification-mutes',
+      {
+        params,
+        query: t.Object(
+          {
+            limit: t.Optional(t.Numeric({ minimum: 1, maximum: CONVERSATION_MUTE_PAGE_SIZE, multipleOf: 1 })),
+            cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+          },
+          { additionalProperties: false },
+        ),
+        response: { 200: mutePage(), ...listFailures() },
+        detail: {
+          operationId: 'notifications.list_conversation_mutes',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { accountId }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        requireViewer(actor, accountId);
+        const { limit = CONVERSATION_MUTE_PAGE_SIZE, cursor } = query;
+        return admission.run('normal', job, () =>
+          listConversationNoticeMutes(dependencies, actor, job.deadline, {
+            limit,
+            ...(cursor === undefined ? {} : { cursor }),
+          }),
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/accounts/:accountId/notification-mutes', 'clear'),
+      {
+        params,
+        body: strictContentSchema(t.Object({ muteId }, { additionalProperties: false })),
+        response: { 204: t.Void(), ...failures(), 429: problemSchema('rate_limited') },
+        detail: {
+          operationId: 'notifications.clear_conversation_mute',
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { accountId }, body, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        requireViewer(actor, accountId);
+        await admission.run('normal', job, () =>
+          clearConversationNoticeMute(dependencies, actor, body.muteId, job.deadline),
+        );
+        set.status = 204;
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/notification-mutes/:threadId',
+      {
+        params: muteParams,
+        response: { 200: muteState, ...failures() },
+        detail: {
+          operationId: 'notifications.read_conversation_mute',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { accountId, threadId }, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        requireViewer(actor, accountId);
+        return admission.run('normal', job, () => conversationNoticeMute(dependencies, actor, threadId, job.deadline));
+      },
+    )
+    .put(
+      '/v1/accounts/:accountId/notification-mutes/:threadId',
+      {
+        params: muteParams,
+        body: strictContentSchema(muteState),
+        response: { 200: muteState, ...failures(), 429: problemSchema('rate_limited') },
+        detail: {
+          operationId: 'notifications.set_conversation_mute',
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { accountId, threadId }, body, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        requireViewer(actor, accountId);
+        return admission.run('normal', job, () =>
+          conversationNoticeMute(dependencies, actor, threadId, job.deadline, body.muted),
+        );
+      },
+    )
+    .get(
       '/v1/accounts/:accountId/notifications',
       {
         params,
@@ -191,6 +326,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
             cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
             selection: t.Optional(t.Union([t.Literal('all'), t.Literal('unread')])),
+            kind: t.Optional(t.Literal('mention')),
           },
           { additionalProperties: false },
         ),
@@ -202,6 +338,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
                 next: t.Union([t.String(), t.Null()]),
                 viewer: t.Object({ accountId: t.String() }, { additionalProperties: false }),
                 selection: t.Union([t.Literal('all'), t.Literal('unread')]),
+                kind: t.Optional(t.Literal('mention')),
                 actions: t.Object(
                   {
                     markSeen: t.Union([
@@ -250,6 +387,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
               {
                 limit: query.limit ?? 20,
                 selection: query.selection ?? DEFAULT_INBOX_SELECTION,
+                ...(query.kind === undefined ? {} : { kind: query.kind }),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
               },
             ),

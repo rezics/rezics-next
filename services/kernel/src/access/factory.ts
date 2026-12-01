@@ -5,7 +5,7 @@ import { memoizedValue } from '../memoized.ts';
 
 export type { AccessCheck, PreparedAccessCheckInvocation, PreparedAccessCheckWork } from '../request/access.ts';
 
-import type { PermissionAccount } from './account-authority.ts';
+import { readNativeAccountStates, type PermissionAccount } from './account-authority.ts';
 import { accessCheckout, accessTransaction, AccessWorkAccounting, AccessWorkUnavailableError } from './work.ts';
 
 import { accountStandingCheck, installAccountStandingCheck } from './account-standing.ts';
@@ -20,6 +20,7 @@ import { installAccessClock } from './access-clock.ts';
 import {
   hasPretransactionReadSession,
   withConnection,
+  withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
   discardConnection,
 } from '../database/pool.ts';
@@ -65,7 +66,9 @@ import { deadlineClient, within } from './deadline.ts';
 import { readNativeAccessTime } from './native-time.ts';
 import { createAuthenticator, type AuthenticationConfig } from './authenticate.ts';
 import { installDurableIdentityBridge } from './durable-identity.ts';
-import { installApprovalIdentityBridge } from './approved-identity.ts';
+import { installApprovalIdentityBridge, verifiedKernelExpiry } from './approved-identity.ts';
+import { installActionGrantOperandReader, observeActionGrantOperandRanges } from './action-grant-operands.ts';
+import { ACTIVE_ACCOUNTS, type GrantSubject } from './grant-subject.ts';
 
 export type AccessConfig = KernelAccessConfig & { auth?: AuthenticationConfig };
 
@@ -937,6 +940,70 @@ export function createAccess(config: AccessConfig): Access {
         : undefined;
     },
     restore: authentication.restoreApproval,
+  });
+  installActionGrantOperandReader(access, async ({ actor, action, time, context }) => {
+    const identity = authentication.identity(actor);
+    if (
+      !identity ||
+      identity.pool !== context.pool ||
+      identity.expiryClock !== 'wall' ||
+      identity.durableTime !== undefined ||
+      !actor.scopes.includes(action) ||
+      (context.time !== undefined && context.time !== time)
+    )
+      return null;
+    const deadline = Math.min(context.deadline, identity.deadline, identity.observedAt + 180_000);
+    const at = Date.parse(authoritativeTimeValue(time));
+    if (identityExpired(identity, clock) || !Number.isFinite(at)) return null;
+    const initialExpiry = verifiedKernelExpiry(access, actor, context);
+    if (!Number.isFinite(initialExpiry) || at >= initialExpiry) return null;
+    context.work?.unavailable('Action grant operand observation requires a dedicated native work declaration');
+    const standing = async () => {
+      const rows = await accessCheckout(context.work, () =>
+        withBoundedReadConnection(
+          context.pool,
+          deadline,
+          (client) => readNativeAccountStates(client, [actor.accountId], context.work),
+          { deadlineError: () => new AccessUnavailableError('deadline') },
+        ),
+      );
+      const row = rows[0];
+      return (
+        rows.length === 1 &&
+        row?.id === actor.accountId &&
+        row.kind === 'actor' &&
+        row.state === 'active' &&
+        row.fenced === false &&
+        row.operatorAccountId === identity.account.operatorAccountId &&
+        BigInt(row.minimumAuthnEpoch) === identity.account.minimumAuthnEpoch
+      );
+    };
+    if (!(await standing())) return null;
+    const facts = await permissions.readActionGrantFacts(
+      { actor, actions: new Set([action]), time, context: { ...context, time, deadline } },
+      action,
+    );
+    const ranges = await withBoundedReadConnection(
+      context.pool,
+      deadline,
+      (client) => observeActionGrantOperandRanges(client, facts),
+      { deadlineError: () => new AccessUnavailableError('deadline') },
+    );
+    if (!ranges) return null;
+    if (!(await standing()) || identityExpired(identity, clock)) return null;
+    requireAccessDeadline(deadline);
+    const credentialValidUntil = Math.min(initialExpiry, verifiedKernelExpiry(access, actor, context));
+    const validUntil = Math.min(credentialValidUntil, ranges.validUntil);
+    if (at >= validUntil) return null;
+    const inherited = new Map(
+      facts.memberships
+        .filter(({ member }) => member)
+        .map(({ subject }) => [`${subject.kind}/${subject.id}/${subject.role}`, subject]),
+    );
+    const subjects: GrantSubject[] = [{ kind: 'account', id: actor.accountId }, ACTIVE_ACCOUNTS, ...inherited.values()];
+    if (facts.principalId && facts.principalId !== actor.accountId)
+      subjects.push({ kind: 'account', id: facts.principalId });
+    return { ...facts, subjects, credentialValidUntil, validUntil, operandWitness: ranges.witness };
   });
   installCredentialFloorBridge(access, async (proof, resource, context) => {
     const claims = credentialFloorIdentityClaims(proof, context.pool);

@@ -1426,7 +1426,7 @@ function matchesReceiving(
     json(selection.job) === json(ticket.locator.job) &&
     json(record.job) === json(selection.job) &&
     selection.sourceId === identity.collectionId &&
-    selection.owner === identity.collectionId &&
+    selection.owner === (record.source.native.proof ? identity.accountId : identity.collectionId) &&
     selection.scope === ticket.scope.scopeId &&
     record.original === selection.original &&
     record.effectKey === selection.effectKey &&

@@ -17,8 +17,7 @@ import type { SubjectPageData } from './subject';
 import { PageData } from './data';
 import { TypeList } from './type-list';
 import { subjectPageMessages } from './route-support';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
-import { pageText } from './shared';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 
 type ConfiguredListProps = {
   list: string;
@@ -188,7 +187,7 @@ export function ConfiguredList({ list, page, cursor, locale, initialData }: Conf
     queryResult?.kind === 'unavailable' && isCurrentRequest(queryResult.admission.request)
       ? queryResult.retryAt
       : undefined;
-  const retryWaiting = useSearchRetryWait(retryAt);
+  const retryWaiting = useRetryWait(retryAt);
 
   async function retry() {
     if (retryingRef.current || configuredListRetryWaiting(retryAt)) return;
@@ -338,20 +337,12 @@ export function TypeListPage({
   node: string;
   cursor?: string;
   locale: string;
-  focusRef?: Ref<HTMLDivElement>;
+  focusRef?: Ref<HTMLElement> | undefined;
 }) {
   const list = findTypeList(page.document, node);
   if (!list) return null;
   return (
-    <div
-      ref={focusRef}
-      role="region"
-      aria-label={
-        pageText(list.props.title, locale).text || m.configured_list_recovery_pending({}, listMessageOptions(locale))
-      }
-      tabIndex={-1}
-      className="mx-auto max-w-5xl space-y-6"
-    >
+    <div className="mx-auto max-w-5xl space-y-6">
       <PageData
         locale={locale}
         subject={page.subject}
@@ -365,7 +356,7 @@ export function TypeListPage({
         {...(cursor !== undefined ? { listCursor: cursor } : {})}
         messages={subjectPageMessages(listMessageOptions(locale).locale)}
       >
-        <TypeList {...list.props} />
+        <TypeList {...list.props} focusRef={focusRef} />
       </PageData>
     </div>
   );

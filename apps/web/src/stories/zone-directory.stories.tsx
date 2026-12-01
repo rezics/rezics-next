@@ -1,8 +1,9 @@
 import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   holdZoneDirectoryStoryRead,
+  prepareLargeZoneDirectoryStory,
   prepareZoneDirectoryStory,
   sparseZoneDirectoryPath,
 } from '../kernel/fake/zone-directory';
@@ -12,12 +13,15 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from './page';
 
 const meta = {
-  title: 'Community/Zones/Zone Directory',
+  title: 'Zones/Directory/Direct Route',
   id: 'pages-community-zones-directory',
   parameters: {
     layout: 'fullscreen',
     docs: {
-      description: { component: 'Fictional reading rooms served by the directory fixture for this review.' },
+      description: {
+        component:
+          'The direct Zone directory when a configured site is absent, with fixture introductions and public sections.',
+      },
     },
   },
   render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareZoneDirectoryStory} />,
@@ -25,6 +29,31 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const LargeDirectory: Story = {
+  name: 'Directory with 240 Zones',
+  render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
+};
+
+export const LargeDirectoryPagination: Story = {
+  tags: ['!dev'],
+  render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const currentRows = async () =>
+      within(await canvas.findByRole('list', { name: m.zone_directory_heading() }))
+        .getAllByRole('article')
+        .map((row) => within(row).getByRole('heading').textContent);
+    const first = await currentRows();
+    await expect(first).toHaveLength(12);
+    await userEvent.click(canvas.getByRole('link', { name: m.zone_directory_next_page() }));
+    await waitFor(async () => {
+      const next = await currentRows();
+      await expect(next).toHaveLength(12);
+      await expect(next.some((label) => first.includes(label))).toBe(false);
+    });
+  },
+};
 
 export const Directory: Story = {
   play: async ({ canvasElement }) => {
@@ -77,6 +106,7 @@ export const WithoutIntroductionOrSections: Story = {
 };
 
 export const ContinueAndOpen: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
@@ -106,6 +136,7 @@ function captureReturnPage(context: PageStoryContext) {
 }
 
 export const HistoryReturnAfterWithdrawal: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => (
     <PageStory
       visitor="Signed Out"

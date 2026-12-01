@@ -77,7 +77,7 @@ async function resolve(
 /** Content mapper for Library hosted reading. Validates exact publication selections
  * before save and rechecks current catalogue/target Access on resume. */
 export function createNativeHostedReadingPort(deps: HostedDependencies): HostedReadingPort {
-  return {
+  const port: HostedReadingPort = {
     async validateSelection(actor, selection, deadline): Promise<HostedReadingValidation> {
       if (!hostedReadingSelectionShape(selection)) return { ok: false, reason: 'invalid_selection' };
       if (
@@ -104,6 +104,21 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           targetSha256: resume.target.sha256,
           ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
           documentPosition: selection.documentPosition,
+        },
+      };
+    },
+    async validateMetadataSelection(actor, selection, deadline) {
+      if (!hostedReadingSelectionShape(selection)) return { ok: false, reason: 'invalid_selection' };
+      const { subjectId, ...address } = selection;
+      if (!(await hasHostedReadingSubjectAssociation(deps, actor as Actor, subjectId, address.catalogueId, deadline)))
+        return { ok: false, reason: 'unavailable' };
+      const metadata = await port.readMetadata(actor, address, deadline);
+      if (metadata.availability !== 'available') return { ok: false, reason: 'unavailable' };
+      return {
+        ok: true,
+        address: {
+          ...address,
+          ...(metadata.bodyLanguage === undefined ? {} : { bodyLanguage: metadata.bodyLanguage }),
         },
       };
     },
@@ -158,4 +173,5 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
       }
     },
   };
+  return port;
 }

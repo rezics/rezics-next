@@ -3,6 +3,7 @@ import { pickText, type PageRead, type SelectedContext } from '@rezics/compositi
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
 import type { Reader } from '../../subject/reader';
+import { relationSummaryId } from '../../subject/relation-summary';
 import { m } from '../../paraglide/messages.js';
 
 export type LinkProps = {
@@ -332,7 +333,9 @@ export function characterRelationRelated(value: unknown): CharacterRelated {
   if (!isRecord(value)) return {};
   const related: CharacterRelated = {};
   for (const [id, summary] of Object.entries(value)) {
-    if (!isRecord(summary) || summary.id !== id) continue;
+    if (!isRecord(summary)) continue;
+    const canonical = relationSummaryId(id, summary);
+    if (!canonical) continue;
     const label = summary.label;
     const labels =
       isRecord(label) && typeof label.value === 'string' && typeof label.language === 'string'
@@ -340,8 +343,7 @@ export function characterRelationRelated(value: unknown): CharacterRelated {
         : typeof label === 'string'
           ? { en: label }
           : {};
-    const redirect = typeof summary.redirect === 'string' ? summary.redirect : undefined;
-    related[id] = { labels, ...(redirect ? { redirect } : {}) };
+    related[id] = { labels, ...(canonical !== id ? { redirect: canonical } : {}) };
   }
   return related;
 }

@@ -374,6 +374,57 @@ test('cleanup-only receiving settles the exact original remote run without inven
   expect(reconciliations).toHaveLength(1);
 });
 
+test('the original check controller records cancellation before the allocated command', async () => {
+  const fixture = candidate();
+  let retained: CandidateSnapshot | undefined;
+  let cancel: ((signal: 1 | 2 | 15) => Promise<void>) | undefined;
+  const finals: string[] = [];
+  const stateDirectory = fixture.parent;
+  const physical = { host: 'a', run: 'interrupted-upload' };
+  const descriptorFile = join(stateDirectory, 'prepared.json');
+  const descriptor = await prepareCheckRunInvocation(argsFor(fixture, ['bun', 'test']), descriptorFile, {
+    stateDirectory,
+  });
+  try {
+    const code = await runPreparedCheckRunInvocation(
+      descriptorFile,
+      {
+        stateDirectory,
+        settlementWriter: (line) => finals.push(line),
+        onDurableCancellationReady: (request) => (cancel = request),
+        onRetainSnapshot: (snapshot) => (retained = snapshot),
+        transport: async (options) => {
+          await options.allocated?.(physical);
+          await cancel!(2);
+          await options.notStarted?.(physical, null);
+          throw new Error('original transfer interrupted');
+        },
+      },
+      new AbortController().signal,
+      {
+        ...process.env,
+        REMOTE_CHECK_RECEIPT_FD: '3',
+        REMOTE_CHECK_INVOCATION_ID: descriptor.invocationId,
+        REMOTE_CHECK_RECEIPT_NONCE: descriptor.nonce,
+      },
+    );
+    expect(await getCheckRunStatus(descriptor.invocationId, { stateDirectory })).toMatchObject({
+      cancelledBeforeCommand: true,
+      physical,
+      transportChild: null,
+      cancellation: { requested: true, signal: 2 },
+      failure: 'original transfer interrupted',
+      native: null,
+      final: null,
+      snapshotCustody: 'owned',
+    });
+    expect(code).toBe(75);
+    expect(finals).toEqual([]);
+  } finally {
+    if (retained) removeRetainedSnapshot(fixture, retained);
+  }
+});
+
 function removeRetainedSnapshot(fixture: ReturnType<typeof candidate>, snapshot: CandidateSnapshot): void {
   spawnSync(
     'git',
@@ -712,6 +763,7 @@ test('frozen check-run candidates bind the original candidate runtime and keep s
       transports += 1;
       expect(options.runtimeProducer).toBe(fixture.root);
       expect(options.reuseGitSnapshotCache).toBe(false);
+      expect(options.publishGitSnapshot).toBe(false);
       expect(existsSync(join(options.workspace, 'node_modules'))).toBe(false);
       const runtime = repositoryBun(options.workspace, options.runtimeProducer ?? options.workspace);
       expect(options.runtime).toEqual(runtime);
@@ -1289,6 +1341,7 @@ test('final settlement follows verified local cleanup and terminal replay never 
       const native = receipt('a', 0);
       physicalWorkspace = options.workspace;
       expect(options.reuseGitSnapshotCache).toBe(false);
+      expect(options.publishGitSnapshot).toBe(false);
       await options.allocated?.({ host: 'a', run: native.run });
       options.completed?.(native);
       options.settled?.(remoteSettlement(options, native));

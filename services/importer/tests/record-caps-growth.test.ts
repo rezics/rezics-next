@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import type { Database, SQLQueryBindings } from 'bun:sqlite';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
 
-import { createDumpCounters, MAX_DUMP_RECORD_BYTES } from '../src/dumps-bytes.ts';
-import { readDump } from '../src/dumps.ts';
-import { RUN_TABLES, RunStore, type Run, type SourceProjection } from '../src/run-store.ts';
+import { createDumpCounters, MAX_DUMP_RECORD_BYTES } from '../src/providers/dumps/dumps-bytes.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
+import { RUN_TABLES, RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 type Sample = { scale: number; counted: ReturnType<typeof countedSample> };

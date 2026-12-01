@@ -1,6 +1,6 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { contributionPage, profilePage } from '../src/stories/pages/accounts-public-profile/fixtures';
+import { contributionPage, profilePage } from '../src/stories/account/profile/fixtures';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { loadPublicAccountJourney, pageProfile } = await import('../src/accounts/public-profile/page-read');
 

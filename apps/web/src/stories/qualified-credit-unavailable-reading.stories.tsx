@@ -216,11 +216,11 @@ export const UnavailableCredit: Story = {
   render: () => <Reading />,
   play: readingJourney,
 };
-export const Text200Percent320: Story = {
+export const EnlargedText: Story = {
   render: () => <Reading enlarged />,
   play: readingJourney,
 };
-export const RightToLeft320: Story = {
+export const RightToLeft: Story = {
   render: () => <Reading rtl />,
   play: readingJourney,
 };

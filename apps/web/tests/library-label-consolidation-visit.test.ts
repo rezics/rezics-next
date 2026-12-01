@@ -9,7 +9,13 @@ const evidence: ReviewPage = {
   sourceLabel: { id: 'source', revision: 1, name: 'Source' },
   targetLabel: { id: 'target', revision: 2, name: 'Target' },
   items: [
-    { selected, source: { id: selected.assignmentId, revision: 3, effective: true }, target: null, outcome: 'movable' },
+    {
+      selected,
+      subjectBinding: '1'.repeat(66),
+      source: { id: selected.assignmentId, revision: 3, effective: true },
+      target: null,
+      outcome: 'movable',
+    },
   ],
   next: null,
 };

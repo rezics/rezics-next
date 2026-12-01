@@ -1,6 +1,7 @@
 import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { authRequest } from './session/routes.ts';
+import { nativeHandoffCompletePath } from './session/native-handoff';
 import { prepareSession } from './session/request.ts';
 import { cookie, clearCookie, SESSION_COOKIE, validId } from './session/cookies.ts';
 import type { SessionEnv } from './session/client.ts';
@@ -32,6 +33,18 @@ import {
 import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
+import { publicSubjectAdmission, publicSubjectAdmissionPrefix } from './features/pages/public-subject-admission';
+import {
+  desktopPublicChapterAdmission,
+  desktopPublicChapterAdmissionPath,
+} from './books/reader/desktop-public-chapter-admission';
+import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
+import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offer';
+import { hostedBookEpubResponse } from './books/reader/epub.server';
+import { chapterPrintPath, type ChapterPrintBinding } from './books/reader/chapter-print-offer';
+import { chapterPrintResponse } from './books/reader/chapter-print.server';
+import { boardAtomId, boardAtomResponse } from './threads/board-atom.server.ts';
+import { authorReleaseAtomId, authorReleaseFeedResponse } from './syndication/author-releases.server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
 import { startCheckout } from './checkout/start.ts';
@@ -49,9 +62,12 @@ import {
   recordPublicPageFailure,
 } from './security/page-cache.ts';
 import { isPlatformClosedError } from './kernel/platform-closed.ts';
+import { configuredKernelOrigin, kernelClient } from './kernel/client';
+import { createHostedCatalogueApi } from './books/reader/native-api';
 import { createNonce, requestNonce } from './security/nonce.ts';
 import { adaptUnavailableDocument } from './shell/dependency-recovery/document';
 import {
+  baseLocale,
   defineCustomServerStrategy,
   extractLocaleFromRequestAsync,
   extractLocaleFromRequestWithStrategies,
@@ -409,7 +425,95 @@ async function fetchRequest(request: Request): Promise<Response> {
   const publicEnv = env as Partial<SitemapEnv> & { PUBLIC_ORIGIN?: string };
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
+  const atomBoard = boardAtomId(url.pathname);
+  if (atomBoard !== undefined) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `board-atom:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return (
+      refused ??
+      boardAtomResponse(request, atomBoard, publicEnv.PUBLIC_ORIGIN, baseLocale, () =>
+        configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
+      )
+    );
+  }
+  const atomAuthor = authorReleaseAtomId(url.pathname);
+  if (atomAuthor !== undefined) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `author-atom:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return (
+      refused ??
+      authorReleaseFeedResponse(request, atomAuthor, publicEnv.PUBLIC_ORIGIN, baseLocale, () =>
+        configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
+      )
+    );
+  }
+  if (url.pathname.startsWith(publicSubjectAdmissionPrefix)) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `desktop-public-subject:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return refused ?? publicSubjectAdmission(request, (locale) => kernelClient(locale));
+  }
+  if (url.pathname === desktopPublicChapterAdmissionPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `desktop-public-book-chapter:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return (
+      refused ??
+      desktopPublicChapterAdmission(request, (locale, signal) =>
+        configuredKernelOrigin() ? createHostedCatalogueApi(kernelClient(locale), null, signal) : undefined,
+      )
+    );
+  }
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === hostedEpubPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-epub:${readLimitKey(request)}`,
+    );
+    return refused ?? hostedBookEpubResponse(request, env as Partial<SessionEnv> & HostedEpubBinding);
+  }
+  if (url.pathname === offlineBookOfferPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `offline-book-offer:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    if (refused) return refused;
+    return offlineBookOfferResponse(
+      request,
+      (env as { NATIVE_OFFLINE_BOOK_OFFER?: string }).NATIVE_OFFLINE_BOOK_OFFER,
+      (locale, signal) =>
+        configuredKernelOrigin() ? createHostedCatalogueApi(kernelClient(locale), null, signal) : undefined,
+    );
+  }
+  if (url.pathname === chapterPrintPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-chapter-print:${readLimitKey(request)}`,
+    );
+    return refused ?? chapterPrintResponse(request, env as Partial<SessionEnv> & ChapterPrintBinding);
+  }
+  if (url.pathname === nativeHandoffCompletePath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `native-sign-in:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    // The complete action has its own origin and device-proof admission independent of an old WebView cookie.
+    return refused ?? authRequest(request, sessionEnv);
+  }
   if (
     isUnsafeRequest(request) &&
     carriesSession(request) &&

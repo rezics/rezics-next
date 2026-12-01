@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { AccessIO, AccessSnapshot, AccessState, Identity } from '../src/accounts/resource-access/data';
 import type { OwnerTransfer } from '../src/accounts/resource-access/owner-transfer.ts';
-import { snapshot, managerId, readerId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, managerId, readerId } from '../src/stories/account/account-access/fixtures';
 
 // UNRUN. Actual React renderer assertions; neither Happy DOM nor authored stories establish browser/native proof.
 const { Window } = await import(

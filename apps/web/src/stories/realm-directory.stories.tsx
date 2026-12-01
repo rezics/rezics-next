@@ -1,15 +1,24 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
+import { littlePrinceRealm, littlePrinceSpace } from '../kernel/fake/little-prince-readers';
 import { interfaceRealmHome } from '../kernel/fake/realm-home-interface';
-import recordedRealm from '../kernel/recorded/realm.json';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady } from './page';
 
 const meta = {
-  title: 'Community/Realms/Realm Directory',
-  parameters: { layout: 'fullscreen' },
+  title: 'Realms/Directory/Direct Route',
+  id: 'community-realms-realm-directory',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The direct Realm directory when a configured site is absent, with fixture communities and ranking pages.',
+      },
+    },
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -25,21 +34,25 @@ const quietRealm = {
   avatar: null,
 };
 const activeRealm = {
-  realmId: recordedRealm.realm.realmId,
-  spaceId: recordedRealm.realm.spaceId,
-  name: recordedRealm.realm.title,
-  description: recordedRealm.realm.summary,
+  realmId: littlePrinceRealm.realmId,
+  spaceId: littlePrinceRealm.spaceId,
+  name: littlePrinceRealm.title,
+  description: littlePrinceRealm.summary,
   avatar: null,
 };
 
 /** Preview-only responses. The destination uses the existing Realm home fixture. */
-function prepareDirectory(respond: (query: URLSearchParams) => Response) {
+function prepareDirectory(
+  respond: (query: URLSearchParams) => Response,
+  readDestination?: (pathname: string) => Response | undefined,
+) {
   return () => {
     const previous = globalThis.fetch;
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/realms/discovery') return previous(input, init);
+      if (url.origin !== storyKernelOrigin) return previous(input, init);
+      if (url.pathname !== '/v1/realms/discovery') return readDestination?.(url.pathname) ?? previous(input, init);
       if (request.method !== 'GET' || request.headers.has('authorization') || url.searchParams.get('limit') !== '20')
         return Response.json({ code: 'invalid_request' }, { status: 400 });
       return respond(url.searchParams);
@@ -50,6 +63,63 @@ function prepareDirectory(respond: (query: URLSearchParams) => Response) {
     };
   };
 }
+
+const sampleNames = [
+  'Reading across languages',
+  'Harbour walking club',
+  '大聲讀詩與討論翻譯的地方',
+  'A community for writers revisiting the long coastal routes and the stories people tell along the way',
+  'Les lecteurs du soir',
+];
+const directoryId = (index: number) => `01a1a801-0000-7000-8000-${String(index).padStart(12, '0')}`;
+const longDirectory = Array.from({ length: 240 }, (_, index) => ({
+  realmId: directoryId(index + 1),
+  spaceId: directoryId(index + 1001),
+  name: `${sampleNames[index % sampleNames.length]} · ${index + 1}`,
+  description: index % 4 === 0 ? '' : quietRealm.description,
+  avatar: null,
+}));
+const largeFrontiers = Array.from({ length: 11 }, (_, index) => `realm-directory-archive/+page=${index + 2}`);
+const prepareLarge = prepareDirectory(
+  (query) => {
+    const cursor = query.get('cursor');
+    const frontier = cursor ? largeFrontiers.indexOf(cursor) : -1;
+    if (cursor && frontier === -1) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+    const start = (frontier + 1) * 20;
+    const rows = query.get('sort') === 'all' ? longDirectory : longDirectory.toReversed();
+    return Response.json({ realms: rows.slice(start, start + 20), next: largeFrontiers[frontier + 1] ?? null });
+  },
+  (pathname) => {
+    const base = interfaceRealmHome(false);
+    const space = longDirectory.find((item) => pathname === `/v1/spaces/${item.spaceId}`);
+    const spaceFor = ({ realmId, spaceId, name, description }: (typeof longDirectory)[number]) => ({
+      ...base.space,
+      realmId,
+      spaceId,
+      address: `realm-directory-${realmId.slice(-12)}`,
+      title: name,
+      summary: description,
+    });
+    if (space) return Response.json({ space: spaceFor(space) });
+    const [, id, home] = /^\/v1\/realms\/([^/]+)(\/home)?$/.exec(pathname) ?? [];
+    const found = longDirectory.find(({ realmId }) => realmId === id);
+    if (!found) return;
+    const { realmId, spaceId, name, description } = found;
+    const realm = { ...base.realm, realmId, spaceId, title: name, summary: description };
+    return Response.json(
+      home
+        ? {
+            ...base,
+            realm,
+            space: spaceFor(found),
+            presentation: { ...base.presentation, realmId, spaceId, name, description },
+            boards: { items: [], next: null },
+            publications: { items: [], next: null },
+          }
+        : { realm },
+    );
+  },
+);
 
 const prepareBrowse = prepareDirectory((query) => {
   if (query.get('sort') === 'all' && !query.has('cursor'))
@@ -62,7 +132,28 @@ const prepareBrowse = prepareDirectory((query) => {
   return Response.json({ code: 'invalid_cursor' }, { status: 400 });
 });
 
+export const Home: Story = {
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
+};
+
+export const LargeDirectory: Story = {
+  name: 'Directory with 240 Realms',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareLarge} />,
+};
+
+export const SparseDirectory: Story = {
+  name: 'Popular · sparse first page',
+  render: () => <PageStory visitor="Signed Out" path={`${path}?sort=popular`} prepareFixture={prepareBrowse} />,
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(await within(context.canvasElement).findByRole('main'));
+    await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.realm_discovery_continue() })).toBeVisible();
+  },
+};
+
 export const BrowseAndEnter: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
   play: async (context) => {
     await pageReady(context);
@@ -84,12 +175,9 @@ export const BrowseAndEnter: Story = {
     await expect(view.queryByRole('link', { name: quietRealm.name })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
 
-    await userEvent.click(sort.getByRole('button', { name: m.realm_directory_all() }));
-    const link = await view.findByRole('link', { name: quietRealm.name });
-    await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${quietRealm.realmId}`);
-    await userEvent.click(link);
+    await userEvent.click(rankedLink);
     const destination = within(await within(context.canvasElement).findByRole('main'));
-    await expect(await destination.findByRole('heading', { level: 2, name: quietRealm.name })).toBeVisible();
+    await expect(await destination.findByRole('heading', { level: 1, name: littlePrinceSpace.title })).toBeVisible();
   },
 };
 
@@ -100,6 +188,17 @@ const prepareClosed = prepareDirectory((query) =>
 );
 
 export const Closed: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={path}
+      prepareFixture={prepareDirectory(() => Response.json({ code: 'platform_closed' }, { status: 403 }))}
+    />
+  ),
+};
+
+export const ContinuationCloses: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareClosed} />,
   play: async (context) => {
     await pageReady(context);

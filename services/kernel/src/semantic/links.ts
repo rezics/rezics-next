@@ -873,12 +873,13 @@ export function linkProjection(pool: Pool): Relay {
   return {
     consumer: LINKS_CONSUMER,
     scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
-    run: (partition) =>
+    run: (partition, trace) =>
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,
         partition,
         noEffects: linksUnaffected,
         apply: (envelopes) => applyLinkBatch(pool, envelopes),
+        ...(trace ? { trace } : {}),
       }),
   };
 }

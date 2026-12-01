@@ -10,7 +10,7 @@ import { parseSearch } from '../router-search';
 import { interfaceRealmId, type interfaceRealmHome } from '../kernel/fake/realm-home-interface';
 
 const meta = {
-  title: 'Community/Realm Presentation/Realm Catalogue Navigation',
+  title: 'Realms/Appearance/Catalogue Navigation',
   id: 'pages-community-realm-catalogue-navigation',
   parameters: {
     layout: 'fullscreen',

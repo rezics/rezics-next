@@ -10,9 +10,9 @@ import { bindVndbDriver } from '../../../../packages/conversion/tests/vndb-drive
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
 import type { VndbTablesDriver } from '../../../../specs/imports-vndb-tables-driver.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { Importer } from '../../../importer/src/importer.ts';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
-import { VndbMaterialization } from '../../../importer/src/vndb-materialization.ts';
+import { Importer } from '../../../importer/src/runtime/importer.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import { VndbMaterialization } from '../../../importer/src/providers/vndb/vndb-materialization.ts';
 import { openApiRuntime, type ApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';
 import { createGrowthSqliteCapture } from './growth-sqlite-capture.ts';

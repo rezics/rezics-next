@@ -886,6 +886,11 @@ historical purchase payment, not bank settlement, current access or irreversible
 never grants; failed describes the current attempt, not permanent impossibility of later verified payment.
 Positive-price offers do not admit `no_payment_required` as fulfilment.
 
+Every current reconciliation of a paid order validates the exact Session, both order identities, integration
+currency, accepted subtotal, and any recorded tax, including observations whose Session status later changes.
+An unassociated observation cannot attach a new movement to a pending order. A complete payment mismatch without
+new movements can leave a pending order at `unknown` while it awaits associated evidence.
+
 Grant/restore requires correctly bound complete paid evidence and complete adverse-state evidence. The
 [adapter](stripe.ts) validates the payment-mode Session → expanded PaymentIntent → expanded Charge, including
 identity, mode, presentment currency, positive integer amounts and captured paid evidence. Before flattening,
@@ -906,6 +911,15 @@ financial incompleteness can hold accounting without inventing an unpaid purchas
 balance movements, never a debit/reversal inferred from status. These requirements retain the delivered
 [payment-evidence corrections](../../../../docs/research/commerce-payment-evidence-settlement.md#findings-requiring-a-correction-or-explicit-adoption)
 without claiming a new native or promoted-main result.
+
+The buyer-home order keeps its first verified paid observation and original command transaction. It separately
+records the Checkout observation that established its last verified paid disposition. An exact associated
+complete paid Session can confirm the payment, and complete adverse evidence can record a full refund or a
+blocking dispute. A full refund takes precedence. The fenced apply can record this fact independently of an
+entitlement change. Replay preserves the first-paid receipt. Earlier orders without that original witness keep
+an unknown disposition. The server-only point read requires the exact order, buyer, seller and offer revision.
+Prepaid author support still needs an admitted offer revision that binds its authorized author beneficiary and
+fixed term before this payment evidence can be used for support.
 
 Compatible indivisible-benefit policy:
 

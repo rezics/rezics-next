@@ -165,23 +165,18 @@ export function HomeWorkLibraryAction({
       : row?.score.state === 'absent'
         ? m.subject_rating_control_unrated({}, options)
         : null;
-  const entryUnavailable = signedIn && entry === null;
-  const scoreUnavailable = signedIn && score === null;
+  const unavailable: { slot: string; reason: string }[] = [];
+  if (signedIn) {
+    if (entry === null) unavailable.push({ slot: 'entry', reason: m.library_rich_entry_unavailable({}, options) });
+    if (score === null) unavailable.push({ slot: 'score', reason: m.library_my_ratings_unavailable({}, options) });
+    if (row?.actions.state === 'unavailable')
+      unavailable.push({ slot: 'actions', reason: m.collection_viewer_actions_unavailable({}, options) });
+  }
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="home-work-library-action">
       {entry !== null ? (
         <span className="text-xs" data-slot="home-work-library-entry">
           {entry}
-        </span>
-      ) : null}
-      {entryUnavailable ? (
-        <span
-          className="text-xs text-muted-foreground"
-          role="status"
-          aria-label={m.library_rich_entry_unavailable({}, options)}
-          data-slot="home-work-library-entry-unavailable"
-        >
-          {m.library_subject_unavailable({}, options)}
         </span>
       ) : null}
       {score !== null ? (
@@ -193,19 +188,19 @@ export function HomeWorkLibraryAction({
           {score}
         </span>
       ) : null}
-      {scoreUnavailable ? (
+      {unavailable.length ? (
         <span
           className="text-xs text-muted-foreground"
           role="status"
-          aria-label={m.library_my_ratings_unavailable({}, options)}
-          data-slot="home-work-library-score-unavailable"
+          title={unavailable.map(({ reason }) => reason).join(' ')}
+          data-slot="home-work-library-unavailable"
         >
-          {m.library_subject_unavailable({}, options)}
-        </span>
-      ) : null}
-      {signedIn && row?.actions.state === 'unavailable' ? (
-        <span role="status" className="text-xs text-muted-foreground" data-slot="home-work-library-actions-unavailable">
-          {m.feed_action_unavailable({}, options)}
+          <span aria-hidden>{m.library_subject_unavailable({}, options)}</span>
+          {unavailable.map(({ slot, reason }) => (
+            <span className="sr-only" key={slot} data-slot={`home-work-library-${slot}-unavailable`}>
+              {reason}{' '}
+            </span>
+          ))}
         </span>
       ) : null}
       <a

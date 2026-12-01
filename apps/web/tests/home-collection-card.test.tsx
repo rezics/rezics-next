@@ -74,14 +74,24 @@ function collectionItem(value: CollectionCard): FeedItem {
   };
 }
 
-function render(value: CollectionCard) {
+function renderItem(item: FeedItem) {
   const page: FeedPage = {
-    feedItems: [collectionItem(value)],
+    feedItems: [item],
     next: null,
     asOf: '2026-11-04T00:00:00Z',
-    sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+    sources: {
+      discovery: item.source === 'discovery' ? 'ready' : 'not_requested',
+      following: item.source === 'following' ? 'ready' : 'not_requested',
+      continue: 'not_requested',
+    },
   };
-  return renderToStaticMarkup(<HomeFeed result={{ state: 'ready', page }} locale="en" />);
+  return renderToStaticMarkup(
+    <HomeFeed result={{ state: 'ready', page }} locale="en" signedIn={item.source === 'following'} />,
+  );
+}
+
+function render(value: CollectionCard) {
+  return renderItem(collectionItem(value));
 }
 
 test('Home Collection cards show the installed curator, cover, owner presentation and occurrence-bound members', () => {
@@ -98,6 +108,68 @@ test('Home Collection cards show the installed curator, cover, owner presentatio
   expect(html).toContain(m.library_collection_item_count({ count: 4 }, { locale: 'en' }));
   expect(html).toContain(m.discovery_collection_truncated({}, { locale: 'en' }));
   expect(html).not.toContain(m.home_owner_curator_unavailable({}, { locale: 'en' }));
+});
+
+test('Home Following Collections show the exact curator and admitted cover without a preview', () => {
+  setLocale('en', { reload: false });
+  const following = (
+    curator: CollectionCard['curator'],
+    coverSource: CollectionCard['coverSource'] = 'owner',
+    destinationId = collectionId,
+  ): FeedItem => ({
+    id: `activity:${collectionId}`,
+    source: 'following',
+    occurredAt: '2026-11-04T00:00:00Z',
+    key: { owner: 'library', kind: 'collection', route: 0, id: collectionId },
+    summary: {
+      id: collectionId,
+      title: curated.title,
+      description: curated.description,
+      curator,
+      presentationKind: 'schema:Book',
+      presentationKindSource: 'owner',
+      cover: {
+        ...shared.cover,
+        credit: {
+          rightsHolder: 'Cover rights holder',
+          via: { name: 'Cover source', url: 'https://media.example/source' },
+          license: 'CC0-1.0',
+          obligations: [],
+        },
+      },
+      coverSource,
+    },
+    destination: { kind: 'collection', id: destinationId, title: curated.title },
+  });
+
+  for (const source of ['owner', 'member'] as const) {
+    const available = renderItem(following(shared.curator, source));
+    expect(available).toContain('data-home-curator-state="available"');
+    expect(available).toContain('href="/en/@ada"');
+    expect(available).toContain('>Ada<');
+    expect(available).toContain(`data-collection-cover-source="${source}"`);
+    expect(available).toContain(`/media/${coverMedia}/webp-300`);
+    expect(available).toContain('>Cover rights holder<');
+    expect(available).not.toContain('data-home-collection-preview');
+  }
+
+  for (const reason of ['withheld', 'deidentified', 'native_projection'] as const) {
+    const unavailable = renderItem(following({ state: 'unavailable', reason }, 'pending'));
+    expect(unavailable).toContain('data-home-curator-state="unavailable"');
+    expect(unavailable).toContain(`data-home-curator-reason="${reason}"`);
+    expect(unavailable).toContain(m.discovery_collection_curator_unavailable({}, { locale: 'en' }));
+    expect(unavailable).not.toContain('href="/en/@');
+    expect(unavailable).not.toContain('data-collection-cover-source');
+    expect(unavailable).not.toContain('>Cover rights holder<');
+  }
+
+  const external = renderItem(following({ ...shared.curator, destination: 'https://elsewhere.test/@ada' }));
+  expect(external).toContain('>Ada<');
+  expect(external).not.toContain('href="https://elsewhere.test');
+
+  const mismatched = renderItem(following(shared.curator, 'owner', subjectId));
+  expect(mismatched).not.toContain('data-home-curator-state');
+  expect(mismatched).not.toContain(coverMedia);
 });
 
 test('Home Collection preview states stay distinct and never reuse another state copy', () => {

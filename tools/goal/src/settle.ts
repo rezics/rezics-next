@@ -160,7 +160,7 @@ export async function retrySettlementPersistence<T>(action: () => T, backoffMs: 
 /** The one same-session request for the exit object of a worker that exited 0 without it. */
 export const FINAL_REPORT_REQUESTED = 'final-report-requested';
 export const FINAL_REPORT_PROMPT =
-  'Your last run ended without the required JSON exit object. Do not edit, commit, run commands or checks, or repeat any work. Reply with only the exit object (status, summary, blocker, checks, approaches) for the work this session has already done: success with an empty checks array when your outcome is complete, otherwise blocked with the real blocker.';
+  'Report only the JSON exit object for work already done: status, summary, blocker, checks, approaches. Use success with checks [] if complete, otherwise blocked with the actual blocker. Do not edit, commit, run commands or redo work.';
 /** Whether the attempt waits for its report-only continuation: requested, and no run started since. */
 export function finalReportPending(store: WorkerTasks['store'], ref: { taskId: string; attempt: number }): boolean {
   return (

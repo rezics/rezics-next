@@ -1,3 +1,5 @@
+import type { AnyRouter } from '@tanstack/react-router';
+
 export type Coordinate = string | null;
 export type Movement = 'next' | 'previous' | 'first';
 
@@ -78,6 +80,74 @@ export class CollectionVisit {
       this.cancelFocus();
     }
   }
+}
+
+function routeAddress(href: string) {
+  const url = new URL(href, 'https://route.invalid');
+  return url.pathname + url.search + url.hash;
+}
+
+/** A pending route read withdraws the page. Only its exact deliberate destination can take over the coordinates. */
+export class CollectionVisitTransfer {
+  readonly visit = new CollectionVisit();
+  mounts = 0;
+  private nextHref: string | undefined;
+  private loading = false;
+  private readonly release: () => void;
+
+  constructor(
+    router: AnyRouter,
+    readonly owner: string,
+    readonly scope: string,
+  ) {
+    const unsubscribeLoad = router.subscribe('onBeforeLoad', () => {
+      if (this.nextHref === routeAddress(router.history.location.href)) {
+        this.nextHref = undefined;
+        this.loading = true;
+      } else this.retire();
+    });
+    const unsubscribeResolved = router.subscribe('onResolved', () => {
+      this.loading = false;
+      this.releaseAfterUnmount();
+    });
+    this.release = () => {
+      unsubscribeLoad();
+      unsubscribeResolved();
+    };
+  }
+
+  arm(href: string, current: string) {
+    this.nextHref = routeAddress(new URL(href, new URL(current, 'https://route.invalid')).href);
+  }
+
+  releaseAfterUnmount() {
+    queueMicrotask(() => {
+      if (!this.mounts && !this.loading && this.nextHref === undefined) this.retire();
+    });
+  }
+
+  retire() {
+    this.visit.retire();
+    this.nextHref = undefined;
+    this.release();
+  }
+}
+
+const transfers = new WeakMap<AnyRouter, CollectionVisitTransfer>();
+
+export function currentCollectionVisit(router: AnyRouter) {
+  const current = transfers.get(router);
+  return current?.visit.live ? current : undefined;
+}
+
+export function collectionVisitFor(router: AnyRouter, owner: string, scope: string | null) {
+  const current = currentCollectionVisit(router);
+  if (current && current.owner === owner && current.scope === scope) return current;
+  current?.retire();
+  if (!scope) return undefined;
+  const transfer = new CollectionVisitTransfer(router, owner, scope);
+  transfers.set(router, transfer);
+  return transfer;
 }
 
 /** Remove only cursor fields, preserving unrelated query bytes, duplicates and fragment. */

@@ -171,6 +171,82 @@ test('dev origin pushes are shared across train instances, throttled for a minut
   }
 });
 
+test('a resolved dev landing retires its exact ref after queue acknowledgement and Origin confirms the push', async () => {
+  const s = setup();
+  try {
+    const origin = join(s.path, 'origin.git');
+    git(s.main, 'init', '--bare', '-q', origin);
+    git(s.main, 'remote', 'add', 'origin', origin);
+    git(s.main, 'branch', 'dev');
+    git(s.main, 'push', 'origin', 'dev');
+    const base = git(s.main, 'rev-parse', 'refs/heads/dev');
+    const request = s.branch('resolver', 'resolved-file');
+    const worker = git(request.worktree, 'rev-parse', 'HEAD');
+    const resolved = git(
+      s.main,
+      'commit-tree',
+      `${worker}^{tree}`,
+      '-p',
+      base,
+      '-p',
+      worker,
+      '-m',
+      'Resolve the fixture landing',
+    );
+    s.queue.enqueue({ ...request, workerCommit: worker });
+    const entry = s.queue.next()!;
+    const ref = `refs/goal/dev-resolution/${entry.id}/2`;
+    const earlier = `refs/goal/dev-resolution/${entry.id}/1`;
+    git(s.main, 'update-ref', ref, resolved);
+    git(s.main, 'update-ref', earlier, resolved);
+    s.queue.requeueResolved(entry.id, {
+      ...request,
+      workerCommit: worker,
+      devResolution: {
+        attempts: 2,
+        commit: resolved,
+        targetHead: base,
+        method: 'resolver',
+        tokens: { input: 0, output: 0, cached: 0 },
+        paths: ['resolved-file'],
+      },
+    });
+    const options = { ...s.options, integrationBranch: 'dev' };
+    await expect(
+      new MergeTrain({
+        ...options,
+        sink: {
+          onGateOutcome() {
+            throw new Error('sink unavailable');
+          },
+        },
+      }).run(),
+    ).rejects.toThrow('sink unavailable');
+    expect(s.queue.entry(request)).toMatchObject({ delivered: 0, outcome: { passed: true, mergedCommit: resolved } });
+    expect(git(s.main, '--git-dir', origin, 'rev-parse', 'refs/heads/dev')).toBe(base);
+    expect(git(s.main, 'rev-parse', ref)).toBe(resolved);
+
+    await new MergeTrain(options).run();
+    expect(s.queue.entry(request)?.delivered).toBe(1);
+    const deadline = Date.now() + 5_000;
+    while (git(s.main, 'for-each-ref', '--format=%(objectname)', ref) && Date.now() < deadline) await Bun.sleep(20);
+    expect(git(s.main, '--git-dir', origin, 'rev-parse', 'refs/heads/dev')).toBe(resolved);
+    expect(git(s.main, 'for-each-ref', '--format=%(objectname)', ref)).toBe('');
+    expect(git(s.main, 'rev-parse', earlier)).toBe(resolved);
+
+    git(s.main, 'update-ref', ref, worker);
+    writeFileSync(join(s.options.stateDirectory, 'dev-origin-push.timestamp'), '0');
+    const moved = Bun.spawnSync(
+      ['sh', '-c', devPushScript(s.options.stateDirectory, 'dev', { ref, resolved, landed: resolved })],
+      { cwd: s.main, stdout: 'pipe', stderr: 'pipe', timeout: 10_000 },
+    );
+    expect(moved.exitCode).toBe(0);
+    expect(git(s.main, 'rev-parse', ref)).toBe(worker);
+  } finally {
+    s.close();
+  }
+});
+
 describe('sequential integration', () => {
   test('rebases two queued branches onto moving main and leaves worker branches untouched', async () => {
     const s = setup();

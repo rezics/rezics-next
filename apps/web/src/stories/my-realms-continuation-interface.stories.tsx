@@ -104,7 +104,7 @@ function ContinuationExample({
 }
 
 const meta = {
-  title: 'Community/Realms/My Realms Continuation Interface',
+  title: 'Realms/Your Realms/List Continuation',
   id: 'pages-community-my-realms-continuation-interface',
   component: ContinuationExample,
   parameters: {

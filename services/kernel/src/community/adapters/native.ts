@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { Access } from '../../request/access.ts';
+import type { Access, Actor } from '../../request/access.ts';
 import type {
   CommunityAccess,
   CommunityAccessPort,
@@ -12,7 +12,9 @@ import type {
 } from '../contract/index.ts';
 import { createRealmMembership, type RealmMembershipDependencies } from '../membership.ts';
 import { createRealmParticipationCheck } from '../participation.ts';
+import { abortCrossHomePublicationIntent, finalizeCrossHomePublicationIntent } from '../publication-intent.ts';
 import { readPublicationPreparation } from '../publication-preparation.ts';
+import { stageCrossHomePublication } from '../publication-subject-custody.ts';
 import type { PublicationDependencies, PublicationReadContext } from '../publication.ts';
 import { communityDeclaredEffects } from './effects.ts';
 import { createNativeCommunityAmbient } from './ambient.ts';
@@ -79,6 +81,29 @@ export function createNativeCommunityPorts(
     access: nativeAccess(ambient),
     effects: nativeEffects(),
     publicationPreparation: nativePublicationPreparation(),
+    publicationCustody: {
+      stage: (input) =>
+        stageCrossHomePublication(
+          input.dependencies as PublicationDependencies,
+          input.actor as Actor,
+          input.intent,
+          input.context,
+        ),
+      finalize: (input) =>
+        finalizeCrossHomePublicationIntent(
+          input.dependencies as PublicationDependencies,
+          input.actor as Actor,
+          input.intent,
+          input.context,
+        ),
+      abort: (input) =>
+        abortCrossHomePublicationIntent(
+          input.dependencies as PublicationDependencies,
+          input.actor as Actor,
+          input.intent,
+          input.context,
+        ),
+    },
     ambient,
   };
 }

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
 import { editCandidateDraft, refreshCandidateDraft } from '../src/subject/candidate-draft';
 import { candidateFixture, candidateProperty } from '../src/kernel/fake/subject-candidates';
 import {
@@ -70,6 +71,19 @@ test('candidate action hydration keeps exact resources and separates denial from
     state: 'unavailable',
     reason: 'not-found',
   });
+
+  const mixedClient = createKernelClient('https://candidate.test', {
+    fetch: (async () =>
+      Response.json({
+        resources: [
+          { type: 'semantic.context', id: candidateContext, error: 'not_found' },
+          { type: 'semantic.subject', id: concealedFixture.id, error: 'not_found' },
+        ],
+      })) as typeof fetch,
+  });
+  const mixed = await readCandidateAuthority(mixedClient, 'Bearer reviewer', candidateContext, [concealedFixture.id]);
+  expect(mixed.disclosure).toBe('unreadable');
+  expect(candidateViewerActionsFor(mixed, concealedFixture.id).context.state).toBe('unavailable');
 });
 
 test('an authorized person reviews an actual imported subject candidate accepts or adopts through the existing native APIs and sees the selected public subject result with honest conflict denial and pending outcomes', async () => {

@@ -4,11 +4,11 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { IMPORTER_SCOPES } from '../src/credentials.ts';
+import { IMPORTER_SCOPES } from '../src/api/credentials.ts';
 import { runImportCli, type ImportCliObserver } from '../src/cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { insertSourceDestination, readSourceDestination } from '../src/source-destination.ts';
-import type { SourceProjection } from '../src/run-store.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { insertSourceDestination, readSourceDestination } from '../src/runtime/source-destination.ts';
+import type { SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const origin = 'http://127.0.0.1:43179';

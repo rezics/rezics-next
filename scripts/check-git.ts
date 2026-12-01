@@ -4,9 +4,12 @@ import {
   appendFileSync,
   chmodSync,
   closeSync,
+  constants,
   copyFileSync,
   createReadStream,
   existsSync,
+  fchmodSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -17,12 +20,14 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  type Stats,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { acquireDirectoryLease, acquireDirectoryLeaseWaiting } from '../tools/goal/src/lease.ts';
 
 const MANIFEST_FILE = 'manifest.json';
 const PACK_FILE = 'snapshot.pack';
+const CACHE_DIRECTORY = '.temp/remote-check-git-cache';
 // One current owned envelope; native Git object and pack formats retain their external identities.
 const FORMAT = 'rezics-native-git-snapshot-v1';
 const OBJECT_FORMATS = ['sha1', 'sha256'] as const;
@@ -235,9 +240,29 @@ type PublicationOptions = {
   backoff?: (ms: number) => Promise<void>;
 };
 
-function publicationRecord(workspace: string, ref: string): string {
-  return join(resolve(workspace), '.temp/check-git-publications', `${ref.slice('refs/checks/'.length)}.json`);
+const PUBLICATION_JOURNAL_NAME = /^[a-zA-Z0-9-]+\.json$/;
+
+function publicationDirectory(workspace: string): string {
+  return join(resolve(workspace), '.temp/check-git-publications');
 }
+
+function publicationRecord(workspace: string, ref: string): string {
+  return join(publicationDirectory(workspace), `${ref.slice('refs/checks/'.length)}.json`);
+}
+
+/** Keep the owning checkout while any exact or unclassified publication journal remains. */
+export function hasCheckGitPublicationJournals(workspace: string): boolean {
+  const directory = publicationDirectory(workspace);
+  try {
+    return (
+      !lstatSync(directory).isDirectory() || readdirSync(directory).some((name) => PUBLICATION_JOURNAL_NAME.test(name))
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
 function originUrl(workspace: string, direction: 'fetch' | 'push', timeoutMs = 2000): string | null {
   if (timeoutMs <= 0) return null;
   try {
@@ -315,12 +340,13 @@ export async function releaseCheckGit(
       !['active', 'retained', 'releasable'].includes(record.ownership.state)
     )
       return;
+    const pushOrigin = originUrl(workspace, 'push', deadlineMs - Date.now());
     if (
       record.remote.ref !== manifest.remote.ref ||
       record.remote.commit !== manifest.remote.commit ||
       !validObjectId(record.remote.commit, record.objectFormat) ||
-      record.ownership.origin === null ||
-      record.ownership.origin !== originIdentity(originUrl(workspace, 'push', deadlineMs - Date.now()))
+      pushOrigin === null ||
+      record.ownership.origin !== originIdentity(pushOrigin)
     )
       return;
     if (record.ownership.state === 'retained' && !options.settled) return;
@@ -334,6 +360,8 @@ export async function releaseCheckGit(
     owned = { path, record };
     savePublication(path, record);
     if (record.ownership.release.attempts > 1) {
+      if (originUrl(workspace, 'fetch', deadlineMs - Date.now()) !== pushOrigin)
+        throw new Error('check-git: fetch origin differs from the recorded push origin');
       const observed = await observeRemoteRef(workspace, record.remote.ref, deadlineMs);
       if (observed === null) {
         rmSync(path, { force: true });
@@ -381,6 +409,57 @@ export async function releaseCheckGit(
   }
 }
 
+/** Dispose of one historical local journal after its owner has proven the original publisher exited. */
+export async function abandonUnpublishedCheckGit(
+  workspace: string,
+  expected: { ref: string; commit: string; head: string; indexTree: string },
+  pin: () => Promise<void>,
+): Promise<void> {
+  if (!CHECK_REF.test(expected.ref)) throw new Error('check-git: invalid historical publication ref');
+  const directory = publicationDirectory(workspace);
+  const deadlineMs = Date.now() + RELEASE_TIMEOUT_MS;
+  const path = publicationRecord(workspace, expected.ref);
+  const exists = (file: string) => lstatSync(file, { throwIfNoEntry: false });
+  const owned = (info: Stats) =>
+    (info.mode & 0o077) === 0 && (typeof process.getuid !== 'function' || info.uid === process.getuid());
+  const dir = exists(directory);
+  if (!dir) return;
+  if (!dir.isDirectory() || !owned(dir) || !isDirectory(dirname(directory)))
+    throw new Error('check-git: historical publication journal directory is unsafe');
+  const lease = acquireDirectoryLeaseWaiting(`${path}.release.lease`, Math.max(0, deadlineMs - Date.now()));
+  try {
+    const info = exists(path);
+    if (!info) return;
+    if (!info.isFile() || info.nlink !== 1 || info.size > 16_384 || !owned(info))
+      throw new Error('check-git: historical publication journal is unsafe');
+    const bytes = readFileSync(path);
+    const record = JSON.parse(bytes.toString('utf8')) as OwnedPublication;
+    const push = originUrl(workspace, 'push', deadlineMs - Date.now());
+    if (
+      record.format !== FORMAT ||
+      !(OBJECT_FORMATS as readonly string[]).includes(record.objectFormat) ||
+      !validObjectId(expected.commit, record.objectFormat) ||
+      record.head !== expected.head ||
+      record.indexTree !== expected.indexTree ||
+      record.remote?.ref !== expected.ref ||
+      record.remote.commit !== expected.commit ||
+      record.ownership?.state !== 'retained' ||
+      record.ownership.release ||
+      !push ||
+      record.ownership.origin !== originIdentity(push) ||
+      originUrl(workspace, 'fetch', deadlineMs - Date.now()) !== push
+    )
+      throw new Error('check-git: historical publication journal differs from the exact retained source and origin');
+    if ((await observeRemoteRef(workspace, expected.ref, deadlineMs)) !== null)
+      throw new Error('check-git: historical publication is still advertised by origin');
+    if (!readFileSync(path).equals(bytes)) throw new Error('check-git: historical publication journal changed');
+    await pin();
+    rmSync(path);
+  } finally {
+    lease.release();
+  }
+}
+
 export type CheckGitSweepResult = { visited: number; remaining: boolean };
 /** A durable filename cursor rotates the bounded journal page across calls and process restarts. */
 export async function sweepCheckGit(
@@ -389,8 +468,8 @@ export async function sweepCheckGit(
   options: { deadlineMs?: number; limit?: number; signal?: AbortSignal } = {},
 ): Promise<CheckGitSweepResult> {
   const deadlineMs = Math.min(Date.now() + RELEASE_TIMEOUT_MS, options.deadlineMs ?? Infinity);
-  const directory = join(resolve(workspace), '.temp/check-git-publications');
-  const pattern = /^[a-zA-Z0-9-]+\.json$/;
+  const directory = publicationDirectory(workspace);
+  const pattern = PUBLICATION_JOURNAL_NAME;
   const cursorPath = join(directory, '.sweep-cursor');
   let visited = 0;
   let lease: ReturnType<typeof acquireDirectoryLease> | undefined;
@@ -755,7 +834,7 @@ function verifySnapshotRepository(repository: string, packPath: string, manifest
 function reusableCacheRoot(source: string): string | undefined {
   const scratch = join(source, '.temp');
   if (!isDirectory(scratch)) return undefined;
-  const ignored = Bun.spawnSync(['git', 'check-ignore', '--quiet', '.temp/remote-check-git-cache'], {
+  const ignored = Bun.spawnSync(['git', 'check-ignore', '--quiet', CACHE_DIRECTORY], {
     cwd: source,
     env: environment(),
     stdin: 'ignore',
@@ -764,7 +843,59 @@ function reusableCacheRoot(source: string): string | undefined {
     timeout: GIT_OPERATION_TIMEOUT_MS,
   });
   // A new envelope gets a fresh namespace; immutable earlier manifests are never rewritten or reused.
-  return ignored.exitCode === 0 ? join(scratch, 'remote-check-git-cache', FORMAT) : undefined;
+  return ignored.exitCode === 0 ? join(source, CACHE_DIRECTORY, FORMAT) : undefined;
+}
+
+function reusableSnapshotKey({
+  objectFormat,
+  head,
+  indexTree,
+  dev,
+}: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev'>) {
+  return `${objectFormat}-${head}-${indexTree}-${dev ?? 'unscoped'}`;
+}
+
+/** Release the immutable cache leaves of an already released and covered task worktree. */
+export function prepareCheckGitCacheForWorktreeRemoval(source: string): void {
+  if (!isDirectory(join(source, CACHE_DIRECTORY))) return;
+  const root = reusableCacheRoot(source);
+  if (!root || !isDirectory(root)) return;
+  if (git(source, ['ls-files', '-z', '--', CACHE_DIRECTORY]))
+    throw new Error('check-git: snapshot cache contains tracked paths');
+
+  const entries: { path: string; stat: Stats }[] = [];
+  for (const key of readdirSync(root)) {
+    const path = join(root, key);
+    if (key.startsWith('.pending-')) throw new Error(`check-git: snapshot cache preparation is unsettled: ${path}`);
+    const stat = lstatSync(path);
+    if (!stat.isDirectory() || (stat.mode & 0o777) !== 0o555) continue;
+    const manifestPath = join(path, MANIFEST_FILE);
+    const packPath = join(path, PACK_FILE);
+    const manifestStat = lstatSync(manifestPath, { throwIfNoEntry: false });
+    const packStat = lstatSync(packPath, { throwIfNoEntry: false });
+    if (
+      !manifestStat?.isFile() ||
+      manifestStat.size > 4096 ||
+      !packStat?.isFile() ||
+      readdirSync(path).sort().join('\0') !== `${MANIFEST_FILE}\0${PACK_FILE}`
+    )
+      throw new Error(`check-git: unexpected snapshot cache contents: ${path}`);
+    const manifest = parseManifest(readFileSync(manifestPath, 'utf8'));
+    if (key !== reusableSnapshotKey(manifest) || packStat.size !== manifest.pack.bytes)
+      throw new Error(`check-git: snapshot cache identity does not match its path: ${path}`);
+    entries.push({ path, stat });
+  }
+  for (const { path, stat } of entries) {
+    const descriptor = openSync(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    try {
+      const current = fstatSync(descriptor);
+      if (current.dev !== stat.dev || current.ino !== stat.ino || current.mode !== stat.mode)
+        throw new Error(`check-git: snapshot cache changed during closeout: ${path}`);
+      fchmodSync(descriptor, (stat.mode & 0o777) | 0o200);
+    } finally {
+      closeSync(descriptor);
+    }
+  }
 }
 
 async function readReusableSnapshot(
@@ -999,7 +1130,7 @@ export async function stageCheckGit(
     if (cacheRoot !== undefined) {
       mkdirSync(cacheRoot, { recursive: true, mode: 0o700 });
       if (!isDirectory(cacheRoot)) throw new Error('check-git: native Git snapshot cache directory is unsafe');
-      const cacheDirectory = join(cacheRoot, `${objectFormat}-${head}-${indexTree}-${devCommit ?? 'unscoped'}`);
+      const cacheDirectory = join(cacheRoot, reusableSnapshotKey(identity));
       if (existsSync(cacheDirectory)) {
         const cached = await readReusableSnapshot(cacheDirectory, identity);
         copyFileSync(cached.manifestPath, manifestPath);
@@ -1053,7 +1184,7 @@ export async function stageCheckGit(
     if (cacheRoot !== undefined) {
       await publishReusableSnapshot(
         cacheRoot,
-        join(cacheRoot, `${objectFormat}-${head}-${indexTree}-${devCommit ?? 'unscoped'}`),
+        join(cacheRoot, reusableSnapshotKey(identity)),
         manifestPath,
         packPath,
         identity,

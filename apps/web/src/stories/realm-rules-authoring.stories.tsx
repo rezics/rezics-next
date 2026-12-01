@@ -83,7 +83,7 @@ const settingsArgs = {
 };
 
 const meta = {
-  title: 'Community/Realm Membership/Realm Rules Authoring',
+  title: 'Realms/Membership/Edit Rules',
   id: 'patterns-community-realm-rules-authoring',
   component: RealmAppearanceSettings,
   tags: ['autodocs'],

@@ -1,3 +1,4 @@
+import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
 import { composeRatingDependencies } from './composition/rating.ts';
 import { initializeEventTypes } from './events/catalogue.ts';
 import pg from 'pg';
@@ -78,6 +79,8 @@ export type WorkerConfig = {
   sessionRevocation?: CommittedSessionRevocationWorkflow;
   /** Native Realm work may read exact current consent through its trusted Auth host. */
   realmConsent?: CurrentConsentReader;
+  /** Explicit private trial on a test ledger. */
+  firstPostTrial?: FirstPostTrialConfig;
   /** An enclosing worker entry may own signals and channel teardown. */
   handleSignals?: boolean;
 };
@@ -114,8 +117,10 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     if (env.NOMAD_ALLOC_INDEX === undefined) throw new ConfigError('NOMAD_ALLOC_INDEX');
     executorId = `${env.NOMAD_JOB_NAME}-${env.NOMAD_ALLOC_INDEX}`;
   }
+  const firstPostTrial = readFirstPostTrialConfig(env);
   return {
     databaseUrl: databaseUrl!,
+    ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     poolSize: Number(size),
     ...(mode === 'drain-originals' ? { drainOriginals: true } : {}),
     ...(receiptKeys === undefined ? {} : { receiptKeys }),
@@ -142,9 +147,24 @@ export async function startWorker(
   const community = composeCommunityApplication();
   installNativeHistory();
   installIdentityRatingRepairProducer();
+  const firstPost = config.firstPostTrial;
+  const trial = firstPost
+    ? await Promise.all([
+        import('./composition/incentive-first-post.ts'),
+        import('./achievement/post-observation-work.ts'),
+        import('./achievement/catalogue-observation-work.ts'),
+      ]).then(([incentive, posts, catalogue]) => [
+        incentive.createFirstPostTrialComposition(firstPost).work,
+        posts.achievementPostWorkModule(
+          ({ pool }) => incentive.createFirstPostClaimReader(pool, firstPost),
+          firstPost.credit.node,
+        ),
+        catalogue.achievementCatalogueWorkModule(firstPost.credit.node),
+      ])
+    : [];
   const content = startContentApplication(config.clock ? { clock: config.clock } : undefined);
-  const composed = () =>
-    createKernelWorkModules(
+  const composed = () => {
+    const ordinary = createKernelWorkModules(
       createDiscoveryProducerEntry,
       createKernelRuntimeDefaults,
       composeSemanticDomain,
@@ -159,6 +179,8 @@ export async function startWorker(
       config.sessionRevocation,
       config.realmConsent,
     );
+    return [...ordinary, ...trial];
+  };
   const receiptKeys = readReceiptKeyRing(env, config.receiptKeys);
   initializeEventTypes();
   let pool: pg.Pool;

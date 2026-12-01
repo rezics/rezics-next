@@ -1,5 +1,10 @@
 import { workbenchCaseHref as reportCaseHref } from '../workbench-case/read-model';
-import { reportSelection, type ReportSelection } from '../reports-read';
+import {
+  communityReportTarget,
+  reportSelection,
+  type CommunityReportTarget,
+  type ReportSelection,
+} from '../reports-read';
 
 export const WORKBENCH_PAGE_SIZE = 20;
 export type WorkbenchQueueKind = 'reports' | 'appeals' | 'resolved';
@@ -10,7 +15,8 @@ export type WorkbenchSearch = ReportSelection & {
   historyTargetKind?: 'all' | 'board' | 'thread' | 'post';
   historyDecision?: string;
   historyReturn?: true;
-  scope?: 'catalogue';
+  scope?: 'catalogue' | CommunityReportTarget['kind'];
+  container?: string;
   realm?: string;
   board?: string;
   cursor?: string;
@@ -26,11 +32,16 @@ export type WorkbenchSearch = ReportSelection & {
 export type WorkbenchScope =
   | { kind: 'none' }
   | { kind: 'realm'; realmId: string }
+  | { kind: 'container'; target: CommunityReportTarget }
   | { kind: 'board'; realmId?: string; boardId: string }
   | { kind: 'catalogue' };
 
 function token(value: unknown, max: number): string | undefined {
   return typeof value === 'string' && value.length > 0 && value.length <= max ? value : undefined;
+}
+
+function flag(value: unknown): true | undefined {
+  return value === true || value === 'true' ? true : undefined;
 }
 
 /** One current queue identity. Catalogue never borrows a board or Realm selector. */
@@ -41,12 +52,24 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
   const cursor = token(search.cursor, 4096);
   const directoryCursor = token(search.directoryCursor, 4096);
   const directoryRealm = token(search.directoryRealm, 128);
-  const directory = search.directory === true || search.directory === 'true' ? true : undefined;
+  const directory = flag(search.directory);
   const discovery: Pick<WorkbenchSearch, 'directoryCursor' | 'directory' | 'directoryRealm'> = {
     ...(directoryCursor ? { directoryCursor } : {}),
     ...(directory ? { directory } : {}),
     ...(directory && directoryRealm ? { directoryRealm } : {}),
   };
+  const container = communityReportTarget({ kind: search.scope, id: search.container });
+  if (container) {
+    return {
+      queue: queue === 'resolved' ? 'resolved' : 'reports',
+      status: queue === 'resolved' ? 'resolved' : 'pending',
+      targetKind: 'all',
+      order: selection.order,
+      scope: container.kind,
+      container: container.id,
+      ...(cursor ? { cursor } : {}),
+    };
+  }
   if (search.scope === 'catalogue') {
     return {
       queue,
@@ -62,14 +85,14 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
   const board = token(search.board, 128);
   const realmsCursor = token(search.realmsCursor, 4096);
   const boardsCursor = token(search.boardsCursor, 4096);
-  const history = search.history === true && board ? true : undefined;
+  const history = board ? flag(search.history) : undefined;
   const historyCursor = history ? token(search.historyCursor, 4096) : undefined;
   const historyTargetKind =
     history && ['board', 'thread', 'post'].includes(String(search.historyTargetKind))
       ? (search.historyTargetKind as 'board' | 'thread' | 'post')
       : undefined;
   const historyDecision = history ? token(search.historyDecision, 128) : undefined;
-  const historyReturn = !history && board && search.historyReturn === true ? true : undefined;
+  const historyReturn = !history && board ? flag(search.historyReturn) : undefined;
   // History temporarily replaces the reader, while this ID remains its captured return selection.
   const selected = queue === 'appeals' && board ? token(search.case, 128) : undefined;
   return {
@@ -99,6 +122,7 @@ export function workbenchWithoutContinuation(search: WorkbenchSearch): Workbench
     targetKind: search.targetKind,
     order: search.order,
     ...(search.scope ? { scope: search.scope } : {}),
+    ...(search.container ? { container: search.container } : {}),
     ...(search.realm ? { realm: search.realm } : {}),
     ...(search.board ? { board: search.board } : {}),
     // Queue restarts and filters preserve the independent directory return frontier.
@@ -121,14 +145,16 @@ export function workbenchDirectorySearch(search: WorkbenchSearch, restart = fals
   });
 }
 
-/** Reconstruct the captured workbench queue, including filter, order and cursor. */
-export function workbenchQueueHref(search: WorkbenchSearch): string {
+/** Keep the address operands as wire strings when the router validates and serializes again. */
+export function workbenchQueueSearchParams(search: WorkbenchSearch): URLSearchParams {
   const params = new URLSearchParams({
     queue: search.queue,
     targetKind: search.targetKind,
     order: search.order,
   });
-  if (search.scope === 'catalogue') params.set('scope', 'catalogue');
+  if (search.queue === 'appeals' && search.status !== 'all') params.set('status', search.status);
+  if (search.scope) params.set('scope', search.scope);
+  if (search.container) params.set('container', search.container);
   if (search.realm) params.set('realm', search.realm);
   if (search.board) params.set('board', search.board);
   if (search.cursor) params.set('cursor', search.cursor);
@@ -143,11 +169,17 @@ export function workbenchQueueHref(search: WorkbenchSearch): string {
   if (search.directoryCursor) params.set('directoryCursor', search.directoryCursor);
   if (search.directory) params.set('directory', 'true');
   if (search.directoryRealm) params.set('directoryRealm', search.directoryRealm);
-  return `/moderation/workbench?${params}`;
+  return params;
+}
+
+export function workbenchQueueHref(search: WorkbenchSearch): string {
+  return `/moderation/workbench?${workbenchQueueSearchParams(search)}`;
 }
 
 export function workbenchScope(search: WorkbenchSearch): WorkbenchScope {
   if (search.scope === 'catalogue') return { kind: 'catalogue' };
+  const target = communityReportTarget({ kind: search.scope, id: search.container });
+  if (target) return { kind: 'container', target };
   if (search.board) return { kind: 'board', boardId: search.board, ...(search.realm ? { realmId: search.realm } : {}) };
   if (search.realm) return { kind: 'realm', realmId: search.realm };
   return { kind: 'none' };
@@ -160,6 +192,7 @@ export function workbenchReadKey(search: WorkbenchSearch): string {
     scope.kind,
     scope.kind === 'board' ? scope.boardId : '',
     realmId,
+    ...(scope.kind === 'container' ? [scope.target.kind, scope.target.id] : []),
     search.queue,
     search.status,
     search.targetKind,
@@ -183,6 +216,15 @@ export function workbenchReadKey(search: WorkbenchSearch): string {
 export function workbenchCaseHref(item: { kind: 'report' | 'appeal'; id: string }, search: WorkbenchSearch): string {
   const scope = workbenchScope(search);
   if (scope.kind === 'catalogue') return '/moderation/catalogue';
+  if (scope.kind === 'container' && item.kind === 'report')
+    return reportCaseHref(item.id, {
+      container: scope.target,
+      status: search.status,
+      targetKind: 'all',
+      order: search.order,
+      ...(search.cursor ? { cursor: search.cursor } : {}),
+      queue: search.queue === 'resolved' ? 'resolved' : 'reports',
+    });
   if (scope.kind !== 'board') return '/moderation/workbench';
   if (item.kind === 'appeal') return workbenchQueueHref({ ...search, case: item.id });
   return reportCaseHref(item.id, {

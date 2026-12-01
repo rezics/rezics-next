@@ -1,7 +1,9 @@
-import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { waitFor } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createContext, useContext, useLayoutEffect, type ComponentProps, type ReactNode } from 'react';
 import type { CopiesPageData, CopyItem, CopyRemoved } from '../src/library/copies-read';
+import type { OpenCopyLoanRead } from '../src/library/loans-actions';
 import { m } from '../src/paraglide/messages.js';
 
 // Mounted production forms and ResponsiveDialog; native admission and rendered acceptance remain separate.
@@ -64,6 +66,23 @@ mock.module('../src/library/copies-actions', () => ({
   readCopySubject: transport('subject'),
   readCopyDetail: transport('detail'),
 }));
+const readOpenCopyLoan = mock(async ({ data }: { data: { copyId: string } }): Promise<OpenCopyLoanRead> => ({
+  sessionSubject: 'viewer',
+  copyId: data.copyId,
+  requestedCursor: null,
+  page: {
+    signedIn: true,
+    filter: 'open',
+    requestedCursor: null,
+    boundary: { calendar: 'gregorian', zone: 'UTC', today: '2026-11-06' },
+    items: [],
+    next: null,
+  },
+  item: null,
+  outcome: { kind: 'exhausted' },
+}));
+const actualLoansActions = { ...(await import('../src/library/loans-actions')) };
+mock.module('../src/library/loans-actions', () => ({ ...actualLoansActions, readOpenCopyLoan }));
 mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'current-session' }) }));
 mock.module('../src/kernel/exposure', () => ({ Exposure: ({ children }: { children: ReactNode }) => children }));
 const router = await import('@tanstack/react-router');
@@ -123,7 +142,9 @@ function Content({ children, finalFocus }: { children: ReactNode; finalFocus?: (
   );
   return <div>{children}</div>;
 }
+const actualDialog = { ...(await import('@rezics/ui/shadcn/dialog')) };
 mock.module('@rezics/ui/shadcn/dialog', () => ({
+  ...actualDialog,
   Dialog: (props: Shell) => <ShellRoot {...props} mobile={false} />,
   DialogContent: Content,
   DialogHeader: Part,
@@ -131,7 +152,9 @@ mock.module('@rezics/ui/shadcn/dialog', () => ({
   DialogDescription: Part,
   DialogClose: Close,
 }));
+const actualBottomSheet = { ...(await import('@rezics/ui/bottom-sheet')) };
 mock.module('@rezics/ui/bottom-sheet', () => ({
+  ...actualBottomSheet,
   BottomSheet: (props: Shell & { closeLabel: string }) => (
     <ShellRoot {...props} mobile>
       <Close>{props.closeLabel}</Close>
@@ -139,7 +162,9 @@ mock.module('@rezics/ui/bottom-sheet', () => ({
     </ShellRoot>
   ),
 }));
+const actualMenu = { ...(await import('@rezics/ui/menu')) };
 mock.module('@rezics/ui/menu', () => ({
+  ...actualMenu,
   Menu: ({ entries }: { entries: { label: string; onSelect: () => void }[] }) => (
     <>
       {entries.map((entry) => (
@@ -202,6 +227,7 @@ afterAll(async () => {
   mock.restore();
   mock.module('@tanstack/react-router', () => actualRouter);
   mock.module('../src/library/copy-edition-picker', () => ({ CopyEditionPicker: ActualEditionPicker }));
+  mock.module('../src/library/loans-actions', () => actualLoansActions);
 });
 
 const profile = { kinds: [{ id: 'physical', label: 'Physical', statuses: [{ id: 'owned', label: 'Owned' }] }] };
@@ -293,6 +319,49 @@ function field(label: string) {
   const fieldLabel = [...form().querySelectorAll('label')].find((node) => node.textContent === label)!;
   return window.document.getElementById(fieldLabel.htmlFor)! as HTMLInputElement;
 }
+
+test('downloads the exact label for the selected second copy of one Edition', async () => {
+  const subject = {
+    id: '0192f3a0-6c1e-7b2a-9d4e-000000000010',
+    type: 'bf:Instance',
+    types: ['bf:Instance'],
+    label: 'One shared Edition',
+    cover: null,
+  };
+  const first = { ...item('First holding', '0192f3a0-6c1e-7b2a-9d4e-000000000001'), status: 'owned', subject };
+  const second = { ...item('Second holding', '0192f3a0-6c1e-7b2a-9d4e-000000000002'), status: 'owned', subject };
+  readOpenCopyLoan.mockClear();
+  await render({ ...pageOf(first, second), subjectId: subject.id });
+  expect(rows().map((row) => row.querySelector('[data-slot="copy-label"] bdi')?.textContent)).toEqual([
+    first.id,
+    second.id,
+  ]);
+
+  await edit(second);
+  expect(calls.detail.map(({ input }) => input)).toEqual([{ data: { id: second.id } }]);
+  const editor = host.querySelector('[role="dialog"]')!;
+  await waitFor(() => expect(editor.textContent).toContain(m.library_loans_no_open_copy()));
+  expect(new Set(readOpenCopyLoan.mock.calls.map(([{ data }]) => data.copyId))).toEqual(new Set([second.id]));
+
+  const filenames: string[] = [];
+  const create = spyOn(URL, 'createObjectURL').mockReturnValue('blob:copy-label');
+  const anchor = spyOn(window.HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    filenames.push(this.download);
+  });
+  try {
+    await click(m.library_copy_label_download(), editor);
+    expect(filenames).toEqual([`copy-${second.id}.txt`]);
+    expect(create).toHaveBeenCalledTimes(1);
+    const blob = create.mock.calls[0]![0];
+    expect(await blob.text()).toBe(`${subject.label}\n${m.library_loans_copy_id()}: ${second.id}\n`);
+  } finally {
+    create.mockRestore();
+    anchor.mockRestore();
+  }
+});
+
 async function text(label: string, value: string) {
   const input = field(label);
   await act(async () => {
@@ -683,7 +752,7 @@ test('shell dismissal uses the draft decision; completed close returns only to a
   const copy = item();
   await render(pageOf(copy), { current: 'cursor-2', previous: null, move: () => true });
   const previous = [...host.querySelectorAll('a')].find((link) => link.textContent === m.library_label_previous_page());
-  expect(previous?.className).toContain('min-h-11');
+  expect(previous?.className).toContain('min-h-7');
   expect(previous?.className).toContain('whitespace-normal');
   const launcher = button(m.library_copy_add());
   launcher.focus();

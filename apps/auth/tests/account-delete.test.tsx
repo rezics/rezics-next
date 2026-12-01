@@ -7,7 +7,7 @@ import {
   readPendingAccountOperationStepUp,
   storePendingAccountOperationStepUp,
 } from '../src/account-operation-step-up';
-import { emptyInventory } from '../src/stories/accounts-operations/story';
+import { emptyInventory } from '../src/stories/support/auth-story';
 const { approval, button, dom, fill, flush, leave, open, send } = fixture;
 fixture.creationFixture();
 const initial: Extract<AccountDeletionPage, { kind: 'review' }> = {

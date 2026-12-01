@@ -1,10 +1,6 @@
-import { AccountBiography } from './account-context/biography';
-import { Fragment, type ReactNode } from 'react';
-import { Cover } from '@rezics/ui/cover';
-import { ContentItem } from '@rezics/ui/content-item';
-import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import type { ReactNode } from 'react';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
@@ -14,16 +10,19 @@ import {
   discoveryKey,
   isAccountHit,
   isPublicDiscoveryHit,
-  type AccountDiscoverySummary,
   type DiscoveryCreditMatch,
   type DiscoveryViewerFact,
   type DiscoveryViewerQuestion,
   type DiscoveryState,
   type DiscoveryHit,
 } from './discovery';
+import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
+import { SpaceEntryControls } from './space-entry/controls';
 import { creditRoles } from './character-person';
 import { WorkContextView } from './work-context/view';
+
+export { discoveryAccountHref } from './discovery-account-row';
 
 function messageOptions(locale?: string) {
   return locale === undefined ? {} : { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -106,74 +105,9 @@ function ViewerFactsRow({
   if (row.vote.state === 'absent') labels.push(m.subject_rating_control_unrated({}, options));
   if (labels.length === 0) return null;
   return (
-    <li
-      data-slot="discovery-viewer-facts"
-      className="ml-6 list-none rounded-md border px-3 py-2 text-sm text-muted-foreground"
-    >
+    <div data-slot="discovery-viewer-facts" className="ml-6 rounded-md border px-3 py-2 text-sm text-muted-foreground">
       {labels.join(' · ')}
-    </li>
-  );
-}
-
-/** Only a current native handle can address the supported public account route. */
-export function discoveryAccountHref(account: AccountDiscoverySummary, locale: string): string | undefined {
-  return account.handle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(account.handle)
-    ? `/${encodeURIComponent(locale)}/@${encodeURIComponent(account.handle)}`
-    : undefined;
-}
-
-function AccountRow({
-  account,
-  kind,
-  locale,
-  subjectHrefFor,
-}: {
-  account: AccountDiscoverySummary;
-  kind: string;
-  locale: string;
-  subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
-}) {
-  const options = messageOptions(locale);
-  const title =
-    account.displayName || (account.handle ? `@${account.handle}` : m.discovery_unnamed_account({}, options));
-  const href = discoveryAccountHref(account, locale);
-  const verified = account.verifiedAgent;
-  return (
-    <ContentItem
-      data-discovery-account={account.id}
-      title={title}
-      {...(href !== undefined ? { href } : {})}
-      visual={
-        <div className="w-[72px] sm:w-24">
-          <Cover
-            subject={{ id: account.id, title, types: [] }}
-            cover={account.avatar}
-            ratio="1:1"
-            size="fill"
-            src={coverSrc}
-            decorative
-          />
-        </div>
-      }
-      metadata={
-        <div className="min-w-0 space-y-1">
-          <p className="text-sm text-muted-foreground">{kind}</p>
-          {account.handle && <p className="break-words text-sm text-muted-foreground">@{account.handle}</p>}
-          <AccountBiography account={account} locale={locale} />
-          {verified && (
-            <a
-              className="text-primary underline underline-offset-4"
-              href={
-                subjectHrefFor?.({ id: verified.id, label: verified.label }) ??
-                subjectHref({ id: verified.id, label: verified.label }, locale).href
-              }
-            >
-              {m.discovery_verified_as({ name: verified.label }, options)}
-            </a>
-          )}
-        </div>
-      }
-    />
+    </div>
   );
 }
 
@@ -220,10 +154,7 @@ function CreditMatchRow({
   const person = { id: match.targetId, label: match.name.value };
   const roles = creditRoles(match);
   return (
-    <li
-      data-slot="discovery-credit-match"
-      className="ml-6 list-none rounded-md border px-3 py-2 text-sm text-muted-foreground"
-    >
+    <div data-slot="discovery-credit-match" className="ml-6 rounded-md border px-3 py-2 text-sm text-muted-foreground">
       {m.subject_credit_named({}, options)}{' '}
       <a
         className="text-primary underline underline-offset-4"
@@ -238,7 +169,7 @@ function CreditMatchRow({
           {m.subject_credit_role({}, options)}: {roles.map((id) => roleLabels?.[id]?.label ?? id).join(', ')}
         </>
       ) : null}
-    </li>
+    </div>
   );
 }
 
@@ -251,6 +182,7 @@ export function DiscoveryResults({
   subjectHrefFor,
   renderPersonal,
   creditRoleLabels,
+  emptyAction,
 }: {
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
@@ -259,37 +191,44 @@ export function DiscoveryResults({
   factDefinitions?: import('./work-context/facts').ResultFactDefinitions | undefined;
   restartHref?: string | undefined;
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
+  emptyAction?: ReactNode;
   /** Role labels keyed by lowercase id; an unlabelled role shows its id. */
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
   if (state.status !== 'ready' || state.page.hits.length === 0) {
     const options = messageOptions(locale);
-    const message = discoveryMessage(state.status, locale);
     return (
-      <Empty
-        className="border"
-        role={
-          ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
-            ? 'alert'
-            : 'status'
-        }
-        aria-busy={state.status === 'loading'}
-      >
-        <EmptyHeader>
-          <EmptyTitle className="text-base font-normal">{message}</EmptyTitle>
-        </EmptyHeader>
+      <div className="space-y-2">
+        <EmptyState
+          title={discoveryMessage(state.status, locale)}
+          headingLevel={3}
+          density="compact"
+          className="border"
+          role={
+            ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
+              ? 'alert'
+              : 'status'
+          }
+          busy={state.status === 'loading'}
+          actions={
+            state.status === 'ready' ? (
+              emptyAction
+            ) : restartHref && state.status !== 'loading' ? (
+              <a data-discovery-restart href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+                {state.status === 'restart'
+                  ? m.discovery_restart_action({}, options)
+                  : m.search_facet_retry({}, options)}
+              </a>
+            ) : undefined
+          }
+        />
         {state.status === 'ready' && viewerFactsUnavailable(state.page) ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.discovery_viewer_unavailable({}, options)}
           </p>
         ) : null}
         {state.status === 'ready' ? <OmittedKindsNotice omitted={state.page.kinds.omitted} locale={locale} /> : null}
-        {restartHref && state.status !== 'ready' && state.status !== 'loading' && (
-          <a data-discovery-restart href={restartHref} className={buttonVariants({ variant: 'outline' })}>
-            {state.status === 'restart' ? m.discovery_restart_action({}, options) : m.search_facet_retry({}, options)}
-          </a>
-        )}
-      </Empty>
+      </div>
     );
   }
   const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
@@ -309,28 +248,47 @@ export function DiscoveryResults({
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
             return (
-              <Fragment key={discoveryKey(hit)}>
-                <AccountRow account={hit.summary.value} kind={kind} locale={locale} subjectHrefFor={subjectHrefFor} />
-                <li className="ml-6 list-none">
+              <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
+                <AccountResultRow
+                  account={hit.summary.value}
+                  kind={kind}
+                  locale={locale}
+                  subjectHrefFor={subjectHrefFor}
+                />
+                <div className="ml-6 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
                   {renderPersonal?.(hit, hit.summary.value.displayName ?? hit.summary.value.handle ?? kind)}
-                </li>
-              </Fragment>
+                </div>
+              </li>
             );
-          if (isPublicDiscoveryHit(hit))
+          if (isPublicDiscoveryHit(hit)) {
+            const summary = hit.summary;
+            const actions =
+              summary.kind === 'space' || summary.kind === 'collection'
+                ? renderPersonal?.(hit, summary.value.title)
+                : undefined;
+            const entry =
+              summary.kind === 'space' && state.page.spaceEntries?.reader === null
+                ? state.page.spaceEntries.rows.find((row) => row.id === hit.key.id)
+                : undefined;
             return (
-              <Fragment key={discoveryKey(hit)}>
+              <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
                 <DiscoveryPublicRow
                   hit={hit}
                   actions={
-                    hit.summary.kind === 'space' || hit.summary.kind === 'collection'
-                      ? renderPersonal?.(hit, hit.summary.value.title)
-                      : undefined
-                  }
-                  entry={
-                    state.page.spaceEntries?.reader === null
-                      ? state.page.spaceEntries.rows.find((row) => row.id === hit.key.id)
-                      : undefined
+                    actions ??
+                    (summary.kind === 'space' ? (
+                      <SpaceEntryControls
+                        id={hit.key.id}
+                        row={entry}
+                        locale={locale}
+                        returnTo={
+                          typeof window === 'undefined'
+                            ? `/${locale}/search`
+                            : window.location.pathname + window.location.search + window.location.hash
+                        }
+                      />
+                    ) : undefined)
                   }
                   targetTypes={kinds}
                   kind={kind}
@@ -338,11 +296,12 @@ export function DiscoveryResults({
                   subjectHrefFor={subjectHrefFor}
                   memberKindLabel={(type) => localizedLabel(kinds[type] ?? {}, locale).text || type}
                 />
-                <li className="ml-6 list-none">
+                <div className="ml-6 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
-                </li>
-              </Fragment>
+                </div>
+              </li>
             );
+          }
           const summary = hit.summary.value;
           const label = summary.label;
           const contextLists = hit.contexts
@@ -356,8 +315,9 @@ export function DiscoveryResults({
               ].filter(({ value }) => value.items.length > 0)
             : [];
           return (
-            <Fragment key={discoveryKey(hit)}>
+            <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
               <ResultRow
+                as="div"
                 hit={{
                   id: hit.key.id,
                   type: hit.key.kind,
@@ -391,15 +351,12 @@ export function DiscoveryResults({
                 />
               ) : null}
               {renderPersonal ? (
-                <li
-                  data-discovery-personal-row={discoveryKey(hit)}
-                  className="ml-6 list-none rounded-md border px-3 py-2"
-                >
+                <div data-discovery-personal-row={discoveryKey(hit)} className="ml-6 rounded-md border px-3 py-2">
                   {renderPersonal(hit, label?.value ?? hit.key.id)}
-                </li>
+                </div>
               ) : null}
               {contextLists.map(({ key, label: heading, value }) => (
-                <li key={`${discoveryKey(hit)}:${key}`} className="ml-6 list-none rounded-md border px-3 py-2 text-sm">
+                <div key={key} className="ml-6 rounded-md border px-3 py-2 text-sm">
                   <p className="font-medium">{heading}</p>
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {value.items.map((context) => {
@@ -419,9 +376,9 @@ export function DiscoveryResults({
                       );
                     })}
                   </ul>
-                </li>
+                </div>
               ))}
-            </Fragment>
+            </li>
           );
         })}
       </ul>

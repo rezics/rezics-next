@@ -1,4 +1,5 @@
 import type { ReceivedBoardOpeningPage } from '../board-opening';
+import type { BoardQuestionStatus } from '../board-question-status';
 import type { BoardPinAdviceQuery, BoardPinAdviceResult } from './advice';
 
 export type BoardPinAction = 'pin' | 'unpin';
@@ -7,6 +8,7 @@ export type BoardPinAction = 'pin' | 'unpin';
 export type BoardPinThread = Readonly<{
   threadId: string;
   pinned: boolean;
+  reportsReadable?: true;
   actions: readonly BoardPinAction[];
 }>;
 
@@ -62,6 +64,7 @@ export type BoardPinBoardQuery = Readonly<{
   boardId: string;
   sort?: 'active' | 'hot' | 'new';
   cursor?: string;
+  questionStatus?: BoardQuestionStatus;
   signal: AbortSignal;
 }>;
 

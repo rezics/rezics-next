@@ -3,6 +3,9 @@ import { progressAddressIssue, ProgressAddressError, type ProgressAddressField }
 import type { ProgressChoices, ProgressInputRules as ProfileProgressInputRules } from './progress-profile';
 import type { ProgressLabelInput } from './progress-label';
 import type { KernelClient } from '@rezics/client';
+import { safeParse } from 'valibot';
+import { hostedProgressSourceSchema, type HostedProgressSource } from './hosted-checkpoint-source';
+import { prepareExpectedReader, type ExpectedReader } from '../session/expected-reader';
 import { isNotFound } from '@tanstack/react-router';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
@@ -243,6 +246,7 @@ export type ProgressIndex = {
 };
 
 export type ProgressSessionView = ProgressSessionCore & {
+  hostedSource?: HostedProgressSource;
   changes: ProgressChange[];
   changesNext: string | null;
   units: string[];
@@ -716,6 +720,7 @@ export async function loadProgressSession(
   ]);
   const changes = changesResult.stale ? await readChanges(client, input.id, authorization) : changesResult.page;
   const units = unitsResult.stale ? await readUnits(client, input.id, authorization) : unitsResult.page;
+  const source = safeParse(hostedProgressSourceSchema, session.hostedSource);
   return {
     signedIn: true,
     idempotencyKey,
@@ -723,6 +728,7 @@ export async function loadProgressSession(
     ...(input.units && !unitsResult.stale ? { unitsCursor: input.units } : {}),
     session: {
       ...presentSession(session, nativeProgressPresentation(session) ?? unavailablePresentation),
+      ...(source.success ? { hostedSource: source.output } : {}),
       changes: changes.changes.map(presentChange),
       changesNext: changes.next,
       units: units.completedUnits,
@@ -764,8 +770,11 @@ export async function startProgress(
   request: Request,
   env: Partial<SessionEnv>,
   input: ProgressStartInput,
+  hosted?: { source: HostedProgressSource; expected: ExpectedReader },
 ): Promise<ProgressStarted | ProgressFailure> {
-  const authorization = await bearer(request, env);
+  const authorization = hosted
+    ? await prepareExpectedReader(request, env, hosted.expected)
+    : await bearer(request, env);
   if (!authorization) return { ok: false, reason: 'forbidden' };
   const total = input.total?.trim() ?? '';
   const additional = additionalMeasureBody(input);
@@ -788,6 +797,7 @@ export async function startProgress(
         unit: input.unit,
         ...(total ? { total } : {}),
         ...(additional && additional.length ? { additionalMeasures: additional } : {}),
+        ...(hosted ? { hostedSource: hosted.source } : {}),
       },
       { headers: writeHeaders(authorization, input.idempotencyKey) },
     );

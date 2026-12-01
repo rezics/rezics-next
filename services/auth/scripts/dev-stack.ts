@@ -16,11 +16,11 @@ import {
   CATALOGUE_IMPORTER_SCOPES,
   createAccountTokenProvider,
   SHOWCASE_IMPORTER_SCOPES,
-} from '../../importer/src/credentials.ts';
-import { parseWalkSelection, reviewedWalkProbe } from '../../importer/src/imports-walk-selection.ts';
+} from '../../importer/src/api/credentials.ts';
+import { parseWalkSelection, reviewedWalkProbe } from '../../importer/src/dev-fixtures/walk/imports-walk-selection.ts';
 import { DEVELOPMENT_SHOWCASE_SCOPES } from '../../../scripts/datasets/showcase-community.ts';
 import { developmentCollectionScopes } from '../../../scripts/datasets/development-showcase.ts';
-import { developmentPersonalListScopes } from '../../importer/src/showcase-personal-list.ts';
+import { developmentPersonalListScopes } from '../../importer/src/dev-fixtures/showcase/showcase-personal-list.ts';
 import type { StackSlot } from '../../../scripts/stack-lease.ts';
 import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
 import {
@@ -61,6 +61,10 @@ import {
   type WalkNames,
 } from '../../../scripts/walk-stack.ts';
 import { localJwksTransport } from '../../kernel/src/access/membership-work-config.ts';
+import {
+  importCatalogueLinkTraceEnabled,
+  importCatalogueLinkTraceLines,
+} from '../../kernel/src/semantic/import-catalogue-link-trace.ts';
 import type { AuthBoundKernelWorker } from '../../kernel/src/composition/work-auth-host.ts';
 import {
   developmentDatabaseUrl,
@@ -71,6 +75,7 @@ import {
   withDevelopmentDatabase,
 } from './dev-stack-native.ts';
 import { StackFixtureLifetime } from './dev-stack-lifetime.ts';
+import { localStackEmailChangeDelivery } from './dev-email-change-delivery.ts';
 
 export const root = resolve(import.meta.dir, '../../..');
 const state = resolve(root, '.temp/local-stack');
@@ -285,7 +290,7 @@ export function catalogueWalkNeedsWeb(command: readonly string[], env = process.
     !executable ||
     (basename(executable) !== 'bun' && executable !== process.execPath) ||
     !entry ||
-    resolve(entry) !== resolve(root, 'services/importer/src/imports-public-journey.ts')
+    resolve(entry) !== resolve(root, 'services/importer/src/dev-fixtures/walk/imports-public-journey.ts')
   )
     return true; // Other catalogue consumers may mount Web.
   return !reviewedWalkProbe(args) && parseWalkSelection(args).scope !== 'operators';
@@ -693,6 +698,7 @@ export async function assemble(options?: {
   authDatabaseUrl: string;
   keys: DevelopmentKeys;
   recoveryDelivery?: import('../src/index.ts').AuthServiceOptions['recoveryDelivery'];
+  emailChangeDelivery?: import('../src/index.ts').AuthServiceOptions['emailChangeDelivery'];
   registrationOnly?: true;
 }) {
   const registrationOnly = options?.registrationOnly;
@@ -803,6 +809,7 @@ export async function assemble(options?: {
         workflow: proofs,
         provisioning: auth.createProvisioningEvidenceVerifier({ database }),
         barriers: auth.createBarrierProofVerifier({ database }),
+        emailChange: auth.createEmailChangeProofVerifier(database, keys.secret),
       },
     });
     const host = await phase(
@@ -820,6 +827,8 @@ export async function assemble(options?: {
         access: bindings.workflowPorts,
         siteActions: actions,
         recoveryDelivery: options?.recoveryDelivery ?? localStackRecoveryDelivery(),
+        emailChangeDelivery:
+          options?.emailChangeDelivery ?? localStackEmailChangeDelivery(resolve(state, 'email-change')),
         accountOperations: bindings.accountOperations,
         accountManagementReads: bindings.accountManagementReads,
         // The local widget and verifier never call Cloudflare. Production composition is unchanged.
@@ -2143,6 +2152,17 @@ export async function runWalk(
               ?.at(-1);
             if (wait) console.error(wait);
             if (relay) console.error(relay);
+            if (importCatalogueLinkTraceEnabled(env)) {
+              try {
+                const start = Math.max(0, end - 2_000_000);
+                const trace = importCatalogueLinkTraceLines(await recorded.slice(start, end).text(), start !== 0);
+                const directory = resolve(root, '.temp/imports-walk');
+                await mkdir(directory, { recursive: true, mode: 0o700 });
+                await privateFile(resolve(directory, 'links-relay-trace.log'), trace ? trace + '\n' : '');
+              } catch {
+                console.warn('walk: could not retain the private Importer link trace');
+              }
+            }
           }
         } catch (error) {
           walkFailure = error;

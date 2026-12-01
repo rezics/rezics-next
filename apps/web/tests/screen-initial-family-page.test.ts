@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 test('Screen creation complete, recovery and long review states use AppShell plus ScreenProfile', () => {
   const story = readFileSync(
-    new URL('../src/stories/catalogue-screen-initial-family.stories.tsx', import.meta.url),
+    new URL('../src/stories/catalogue/screen-works/catalogue-screen-initial-family.stories.tsx', import.meta.url),
     'utf8',
   );
   expect(story).toContain("import { AppShell } from '../shell/shell'");

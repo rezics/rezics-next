@@ -8,6 +8,7 @@ import type {
   KnowledgeNavigationResult,
 } from '../src/knowledge/navigation-read';
 import type { KnowledgeNavigationOperations, KnowledgeNavigationAccess } from '../src/knowledge/navigation-page';
+import { parseKnowledgeChildNoteAddress } from '../src/knowledge/private-knowledge';
 import type { OrganizationReadResult, OrganizationRequest } from '../src/knowledge/organization-read';
 
 mock.module('@tanstack/react-start', () => start);
@@ -105,6 +106,12 @@ async function mount(
     path: '/knowledge/notebooks/$notebookId',
     component: Visit,
   });
+  const newNote = createRoute({
+    getParentRoute: () => parent,
+    path: '/knowledge/new',
+    validateSearch: (search: Record<string, unknown>) => parseKnowledgeChildNoteAddress(search) ?? {},
+    component: () => <h1>Existing new-note route</h1>,
+  });
   const editor = createRoute({
     getParentRoute: () => parent,
     path: '/knowledge/notebooks/$notebookId/documents/$documentId',
@@ -116,7 +123,7 @@ async function mount(
     ),
   });
   const router = createRouter({
-    routeTree: parent.addChildren([route, notebookRoute, editor]),
+    routeTree: parent.addChildren([route, notebookRoute, editor, newNote]),
     history: createMemoryHistory({ initialEntries: [`/knowledge/notebooks/${notebookId}`] }),
   });
   const host = document.createElement('div');
@@ -181,6 +188,27 @@ async function mount(
     },
   };
 }
+
+test('the embedded outline sends the supplying row to the admitted child-note route', async () => {
+  const duplicate = { ...placement, placementId: id(22), title: 'Other placement' };
+  const read: KnowledgeNavigationOperations['read'] = async (request) =>
+    outline(request, { placements: [placement, duplicate] });
+  const view = await mount(read, rootAddress, { embedded: true });
+  try {
+    expect(view.host.querySelector('a[href^="/knowledge/new"]')).toBeNull();
+    await view.show({ operations: { read, canCreateChild: true } });
+    await view.flush();
+    await view.click('Create child note: Other placement');
+    expect(view.router.state.location.search).toEqual({
+      notebookId,
+      parentDocumentId: documentId,
+      parentPlacementId: duplicate.placementId,
+      structureRevisionId,
+    });
+  } finally {
+    await view.dispose();
+  }
+});
 
 for (const organization of [false, true]) {
   test(`two independent branches preserve native order, repeated documents, sparse More and exact Retry (${organization})`, async () => {

@@ -13,7 +13,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { languageName } from '../../subject/language';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { presentationMessageOptions } from './curate-view-editor-messages';
 import { useCurationPublicationFocus } from './curation-publication-focus';
 import {
@@ -417,8 +417,8 @@ export function CurationPublicationRecovery({
     publication.getSnapshot,
   );
   const focus = useCurationPublicationFocus(visit ? { publication, visit } : { publication }, busy, intent, result);
-  const waiting = useSearchRetryWait(result?.ok === false && result.reason === 'rate-limited' ? retryAt : undefined);
-  const inspectionWaiting = useSearchRetryWait(readRetryAt);
+  const waiting = useRetryWait(result?.ok === false && result.reason === 'rate-limited' ? retryAt : undefined);
+  const inspectionWaiting = useRetryWait(readRetryAt);
   const options = presentationMessageOptions(locale);
   if (!intent && !result) return null;
   const stale = result?.ok === false && result.reason === 'stale';

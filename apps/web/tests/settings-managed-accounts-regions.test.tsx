@@ -52,8 +52,8 @@ let ManagedAccountSelectionUnavailable: (typeof import('../src/settings/settings
 let managedAccountsFailure: (typeof import('../src/settings/managed-accounts-read'))['managedAccountsFailure'];
 let sessionQuery: (typeof import('../src/session/query'))['sessionQuery'];
 let settingsContent: (typeof import('../src/settings/adapters/presentation'))['settingsContent'];
-let managedAccountsExample: (typeof import('../src/stories/patterns/managed-accounts.fixtures'))['managedAccountsExample'];
-let managedViewer: (typeof import('../src/stories/patterns/managed-accounts.fixtures'))['managedViewer'];
+let managedAccountsExample: (typeof import('../src/stories/account/managed-accounts/fixtures'))['managedAccountsExample'];
+let managedViewer: (typeof import('../src/stories/account/managed-accounts/fixtures'))['managedViewer'];
 let m: (typeof import('../src/paraglide/messages.js'))['m'];
 let getLocale: (typeof import('../src/paraglide/runtime.js'))['getLocale'];
 let setLocale: (typeof import('../src/paraglide/runtime.js'))['setLocale'];
@@ -70,7 +70,7 @@ beforeAll(async () => {
   ({ ManagedAccountSelectionUnavailable } = await import('../src/settings/settings-page'));
   ({ managedAccountsFailure } = await import('../src/settings/managed-accounts-read'));
   ({ sessionQuery } = await import('../src/session/query'));
-  ({ managedAccountsExample, managedViewer } = await import('../src/stories/patterns/managed-accounts.fixtures'));
+  ({ managedAccountsExample, managedViewer } = await import('../src/stories/account/managed-accounts/fixtures'));
   ({ m } = await import('../src/paraglide/messages.js'));
   ({ getLocale, setLocale } = await import('../src/paraglide/runtime.js'));
   previousLocale = getLocale();

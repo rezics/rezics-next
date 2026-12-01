@@ -1,3 +1,4 @@
+import type { AccessClient } from '../request/access.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
 import { type HostedBodyLanguageQuery } from './hosted-chapter-languages.ts';
@@ -5,13 +6,70 @@ import { type HostedDependencies, type HostedReadSelection, type HostedChildrenI
 type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{
     includeTitle?: '1';
 }>;
-export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext): Promise<{
+export declare function selectHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedReadSelection, context: ReadContext, requireRevise?: boolean): Promise<{
+    route: number;
+    epoch: number;
+    view: Readonly<{
+        catalogueId: string;
+        revisionId: string;
+        kind: 'structure' | 'publication';
+        sourceRevisionId: string | null;
+    }>;
+    finish: (verify?: (client: AccessClient) => Promise<void>) => Promise<{
+        anchor: Readonly<{
+            partition: import("../partition/partition.ts").Partition;
+            epoch: number;
+            position: bigint;
+        }>;
+        post: Readonly<{
+            id: string;
+            threadId: string;
+            revisionId: string;
+            authorId: string;
+            licence: string;
+            sha256: string;
+            visibility: import("./model.ts").Visibility;
+            kind: 'discussion' | 'review';
+            documentKind: 'opening' | 'reply';
+            title: string | null;
+            subjectIds: readonly string[];
+        }>;
+    }>;
+}>;
+export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext, releaseAuthor?: string): Promise<{
     value: {
         catalogueId: string;
         revisionId: string;
         kind: 'structure' | 'publication';
         sourceRevisionId: string | null;
         title?: string;
+    };
+    anchors: Readonly<{
+        partition: import("../partition/partition.ts").Partition;
+        epoch: number;
+        position: bigint;
+    }>[];
+    currentReleaseAt?: string;
+}>;
+/**
+ * Read the inclusive Part path of an exact retained release. The owner selects
+ * the catalogue once, reads all placements in one ordered snapshot, and closes
+ * against its original native catalogue disclosure before returning the path.
+ */
+export declare function readHostedPublicationPartPath(deps: HostedDependencies, catalogueId: string, revisionId: string, firstPartId: string, context: ReadContext): Promise<{
+    value: {
+        catalogueId: string;
+        revisionId: string;
+        kind: 'structure' | 'publication';
+        sourceRevisionId: string | null;
+        state: 'available';
+        parts: readonly import("./hosted-part-path.ts").HostedPart[];
+    } | {
+        catalogueId: string;
+        revisionId: string;
+        kind: 'structure' | 'publication';
+        sourceRevisionId: string | null;
+        state: 'unavailable';
     };
     anchors: Readonly<{
         partition: import("../partition/partition.ts").Partition;
@@ -30,7 +88,7 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
             kind: 'structure' | 'publication';
             sourceRevisionId: string | null;
         }>;
-        finish: () => Promise<{
+        finish: (verify?: (client: AccessClient) => Promise<void>) => Promise<{
             anchor: Readonly<{
                 partition: import("../partition/partition.ts").Partition;
                 epoch: number;

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { constants as osConstants } from 'node:os';
 import type { Readable } from 'node:stream';
+import { paraglideFileSystem } from '../../../scripts/paraglide-filesystem.ts';
 import options from '../project.inlang/paraglide.config.ts';
 
 const compilerModule = process.env.REZICS_PARAGLIDE_COMPILER_MODULE ?? '@inlang/paraglide-js';
@@ -14,7 +15,7 @@ if (process.env[workerEnvironment] === '1') {
     process.stdout.write(`[paraglide] stage=compiler-load pid=${process.pid} start\n`);
     const { compile } = await import(compilerModule);
     process.stdout.write(`[paraglide] stage=compile pid=${process.pid} start\n`);
-    await compile({ project: './project.inlang', ...options });
+    await compile({ project: './project.inlang', fs: paraglideFileSystem('./project.inlang'), ...options });
     process.stdout.write(`[paraglide] stage=compile pid=${process.pid} complete\n`);
   } catch (error) {
     const failure = error instanceof Error ? error : new Error(String(error));

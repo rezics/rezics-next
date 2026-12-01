@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { AccessRecovery } from '../src/accounts/resource-access/recovery';
 import type { AccessIO, AccessSnapshot, AccessState } from '../src/accounts/resource-access/data';
-import { snapshot } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot } from '../src/stories/account/account-access/fixtures';
 
 function page(next: string | null) {
   return { ...structuredClone(snapshot), next };

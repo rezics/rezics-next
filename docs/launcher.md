@@ -9,8 +9,10 @@ Launcher can export completed process periods for [REZICS Footprints](footprint.
 
 ## Desktop ownership
 
-[Launcher](../apps/launcher) owns Electron Main, preload actions and the React desktop interface.
-[Launcher core](../packages/launcher-core) owns local files, session identity and game adapters. Minecraft
+[Launcher](../apps/launcher/README.md) owns Electron Main, preload actions and the React desktop interface.
+[Launcher contract](../packages/launcher-contract/README.md) defines the shared command, instance, plugin
+and Overlay vocabulary. [Overlay](../apps/overlay/README.md) owns the native sidecar and its bundled panel.
+[Launcher core](../packages/launcher-core/README.md) owns local files, session identity and game adapters. Minecraft
 downloads official game and runtime assets through XMCL and signs in through the REZICS Microsoft public
 application. Minecraft entitlement and profile checks precede launch. The instance owns its worlds and mods.
 Electron and the [headless command](../apps/launcher/README.md#headless-launcher-host) compose the same
@@ -246,7 +248,10 @@ of the Launcher build.
 An open Logs panel follows the selected instance's launch report, including failures before a process starts
 and reports that finish draining output after the process exits. Desktop and Host CLI launches use the same
 report. The diagnostics plugin notifies the desktop with the instance ID, and the panel reads the updated report
-through its existing command. Prism also keeps an open instance log bound to its launch task.
+through its existing command. Logs shows up to two completed launches in start order, with the finish time,
+result, exit code and recognized issue when present. After a repair and retry, the player can see which
+outcome changed. Only the newest report retains process output. Prism also keeps an open instance log
+bound to its launch task.
 [Prism log page source](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ui/pages/instance/LogPage.cpp#L206-L226)
 
 After a Minecraft process closes, Launcher can attach a bounded excerpt from a new report in that
@@ -405,6 +410,11 @@ Import creates a new instance. Applying a different pack release to an existing 
 exact Minecraft and loader versions. A new instance uses managed Java by default. The pack preview also accepts
 a local Java executable through the desktop picker. Before publishing, Launcher checks its major version and
 architecture against the target release. The same preview keeps the choice available after an error or cancellation.
+Before an in-place update, the preview compares required managed downloads from the installed ledger
+with the verified candidate manifest. The review lists added, changed and removed paths and shows the
+published download bytes for additions and changes. Missing or damaged files outside that list can add
+downloads. The Host binds the comparison to the selected instance and installed transaction, then
+rechecks that baseline under the pack lock before staging. A changed baseline requires a fresh review.
 Updating a pack in place uses the instance's configured Java. Staging and recovery apply changes to pack-owned files and protect saves,
 other instances and independent mods from replacement. Required resources are checked against both manifest
 digests. Optional and server-only resources are listed when present and skipped for the desktop client.
@@ -540,6 +550,36 @@ The curated REZICS Minecraft releases target Fabric. See the
 General dependency solving, third-party executable extensions, binary hosting and cloud save synchronization
 are future capabilities.
 
+### Open-source games
+
+A curator can publish an exact native-game release with a declared source licence, a public GitHub repository,
+a full commit ID, and one to four executable builds. The catalogue retains the source declaration and SHA-256
+for each build with the immutable release. The review links to the exact source commit and displays the publisher,
+version, licence and selected build digest. The catalogue verifies curator authority and the Launcher verifies
+the delivered bytes against that record. Source-to-binary build attestations are a separate qualification.
+[Artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+The optional visible Subject link uses the current catalogue identity seam. Install rights and any tradable
+items have independent admission in their owning modules.
+
+Library → Open-source games and the Launcher Host list exact versions and their platform and architecture pairs.
+Select an exact release and confirm the build matching the current Linux or Windows x64 or arm64 host. This
+lane accepts a standalone executable shipped ready to run. A game uses its instance game folder as its working
+directory and its `saves` subfolder for Launcher-managed saves. Review performs no artifact download.
+Confirming reads the exact release again and rejects changes to the review. Launcher verifies size and SHA-256
+in staging and publishes the executable, private recovery copy and instance record together. Replaying the same
+install returns the existing instance. Another release is a separate explicit install. The profile retains one
+private verified copy per installed release. Where the filesystem supports copy-on-write, Launcher can share
+storage blocks with the executable. Launch reads one executable to verify the pinned digest.
+
+Play checks the pinned executable before starting a process. A missing or damaged executable leads from Logs
+to Repair game. Repair verifies the local recovery copy before replacing the executable, so it works offline
+and after the release is withdrawn. If the copy is unusable, Launcher can fetch the exact still-published build
+with the same pinned size and SHA-256. The instance ID, save history, current saves and independent files
+remain available. The previous failure remains in Logs. The Host exposes the same review, install, report and
+repair commands.
+
+### Mods and Overlay panels
+
 Modrinth mod and pack operations share the profile host's request state. After a Modrinth `429`, the host
 uses `Retry-After` or the API reset header and reports when to retry. An interval of ten seconds applies when
 neither header supplies a valid interval. An early retry returns the remaining delay locally. Catalogue and CDN
@@ -580,6 +620,13 @@ another confirmation. Once Launcher starts writing the transaction journal, it f
 transaction. Prism likewise reports transfer progress and retains the old resource until the replacement
 download succeeds.
 [Prism resource download task](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ResourceDownloadTask.cpp#L92-L127)
+For one new Minecraft mod in a reviewed plan, the Host reports available bytes on the target volume
+and the staging floor for the downloaded JAR, the staged successor and the publication copy. The floor
+rounds each copy up to an allocation block. Confirming the same review measures available bytes again
+immediately before transfer. Insufficient space blocks the download, and players can refresh the measurement
+after freeing space. The transaction publishes by same-volume rename. When the filesystem cannot report
+free space, the review shows that state and the usual filesystem checks apply at install time.
+
 The Host CLI can browse those releases, review and apply the same install and state plans, or import,
 repair and remove managed mods. A command that changes mods refreshes the open desktop Mods panel
 for the affected instance. [Minecraft mod commands](../apps/launcher/README.md#minecraft-mods-without-a-window)
@@ -935,6 +982,17 @@ extension download was held open. The first frame contained the previously insta
 download sent the new panel with the same session ID and game PID. Further launches used the built-in destinations
 with a malformed ledger and displayed the valid panel when a sibling record was malformed. A core test also
 committed an edit during the startup ledger read and verified that the first published session included that edit.
+
+The packaged Linux Launcher reviewed an open-source game with separate Linux and Windows builds in compact dark
+and desktop-width light layouts. It opened the exact source commit through the system browser port. It refused
+a release with the wrong architecture and a same-size changed download before publishing an instance.
+The verified Linux build started a fixture process and wrote a save. After the executable was damaged, Logs led
+to Repair game. Damaged repair data left the instance record, save and player settings intact. A valid repair
+resumed the save in the same instance. After a cold start with the catalogue and artifact origin unavailable,
+the verified local copy recovered the executable without a provider request. The next process resumed the same
+save and reported exit code 0. The windowless Host fixture also checked recovery from an interrupted repair
+staging folder.
+[Host CLI fixture](../apps/launcher/src/main/automation-open-source-release.test.ts)
 
 The packaged Launcher also used the real Kernel HTTP routes against a migrated, isolated PostgreSQL database.
 The Kernel denied anonymous and unauthorized publication and replayed an authorized publish idempotently.

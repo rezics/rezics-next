@@ -18,3 +18,5 @@ export type SourceFence = SourceFenceTuple & Readonly<{
  * client. Each statement reads one partition. No pool checkout, anchor or Access query occurs here.
  */
 export declare function readFences(client: Pick<PoolClient, 'query'>, tuples: readonly SourceFenceTuple[]): Promise<readonly SourceFence[]>;
+/** The caller already owns the physical snapshot and any required home observations. */
+export declare function readFencesInSnapshot(client: Pick<PoolClient, 'query'>, tuples: readonly SourceFenceTuple[]): Promise<readonly SourceFence[]>;

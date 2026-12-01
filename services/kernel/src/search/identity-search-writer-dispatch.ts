@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import {
   currentCommand,
+  isUnconfirmedCommandCommit,
   noEffect,
   registerCommandCallback,
   runCommand,
@@ -12,6 +13,11 @@ import { recordIdentityEpochNativeCommit } from '../semantic/identity-adapters/i
 import { bindSearchIdentityJobRoles, identityErasureRoles } from '../semantic/erasure-producer.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
 import { identitySourceConsumerNativeWork } from '../semantic/identity-source-consumer-maintenance.ts';
+import { searchOriginalResponseReceiptStatements } from '../semantic/identity-search-receiving-statements.ts';
+import {
+  retainOriginalSearchResponse,
+  withOriginalSearchResponseCapacity,
+} from '../semantic/identity-search-receiving-work.ts';
 import {
   prepareSearchIdentityReceivingReconciliation,
   applySearchIdentityReceivingEffect,
@@ -20,6 +26,7 @@ import { serializeIdentityValue as json } from '../semantic/identity-core/encodi
 import type { IdentityReceivingEffect } from '../semantic/identity-receiving-effects-types.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { prepareRetainedIdentitySourceProjections } from '../semantic/search-source.ts';
+import { classifyWorkUnavailability } from '../work/retries.ts';
 import type { SearchIdentityReceivingSelection } from './identity-receiving-native-contract.ts';
 import type { StoredReferences, StoredSource } from './identity-receiving-native-internal.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';
@@ -43,6 +50,17 @@ import { retainIndexWriteItem, validateIndexWriteReceipt, writeIndexActions } fr
 import { verifyCanonicalIdentityDocumentAtDispatch } from './identity-search-writer-document.ts';
 
 const unavailable = (message: string) => new IdentityEpochStoreError('identity_epoch_unavailable', message);
+
+function reportIdentityDispatchFailure(
+  phase: 'dispatch-command' | 'bulk-response' | 'receipt-write' | 'receipt-finalization',
+  error: unknown,
+): never {
+  const reason = isUnconfirmedCommandCommit(error)
+    ? 'commit-uncertain'
+    : (classifyWorkUnavailability(error) ?? 'unclassified');
+  console.warn(JSON.stringify({ event: 'search.identity_writer.dispatch_interrupted', phase, reason }));
+  throw error;
+}
 
 export async function readSearchIdentityDispatchBasis(
   pool: Pool,
@@ -284,10 +302,11 @@ async function advanceSearchIdentityDispatch(
     return { state: 'progress', transactionId: applied.value?.transactionId ?? applied.transactionId } as const;
   }
   if (basis.visible) return { state: 'prepared' } as const;
-  const allocation = async () => {
-    const actual = await readSearchWriterPhysicalTarget(engine, index);
+  const allocation = async (mode: 'custody' | 'calendar') => {
+    const actual = await readSearchWriterPhysicalTarget(engine, index, mode);
     if (actual.incarnation !== source.incarnation || actual.writeAlias !== source.writeAlias)
       throw unavailable('Search physical allocation changed during identity dispatch');
+    return actual;
   };
   const command = { partition: source.receivingHome, deadline, clock };
   const remaining = () => {
@@ -341,7 +360,7 @@ async function advanceSearchIdentityDispatch(
       transactionId: response.dispatch_transaction_id,
       position: BigInt(response.dispatch_position),
     };
-    await outsideSource(allocation);
+    await outsideSource(() => allocation('custody'));
     const visible = await runCommand(pool, command, async (tx) => {
       const bytes = await writer.settleIdentityAction(
         tx,
@@ -375,54 +394,67 @@ async function advanceSearchIdentityDispatch(
     }));
   const token = crypto.randomUUID();
   const operationId = crypto.randomUUID();
-  await outsideSource(allocation);
-  const { value } = await runCommand(pool, command, async (tx) => {
-    const action = await loadAction(tx);
-    if (
-      action.op === 'index' &&
-      (!verify ||
-        !(await verify(tx)) ||
-        !(await verifyCanonicalIdentityDocumentAtDispatch(
-          tx,
-          action.document,
-          configuration,
-          basis.obligations.statementInput,
-        )))
-    )
-      throw unavailable('Canonical Search Source changed before dispatch');
-    await writer.dispatchIdentityAction(tx, job, source, token);
-    bindSearchIdentityJobRoles(tx, job, roles);
-    await store.recordDispatch(tx, selection.native, basis.hold_id, operationId, remaining(), basis.action_bytes);
-    return { value: action, events: searchIdentityWriterChanged() };
-  });
+  const bulk = await withOriginalSearchResponseCapacity(
+    pool,
+    searchOriginalResponseReceiptStatements(retainSearchIdentityBulkResponseSql),
+    async () => {
+      const physical = await outsideSource(() => allocation('calendar'));
+      const { value } = await runCommand(pool, command, async (tx) => {
+        const action = await loadAction(tx);
+        if (action.op === 'index' && !physical.calendarCurrent)
+          throw unavailable('Canonical Search dispatch requires current physical calendar coordinates');
+        if (
+          action.op === 'index' &&
+          (!verify ||
+            !(await verify(tx)) ||
+            !(await verifyCanonicalIdentityDocumentAtDispatch(
+              tx,
+              action.document,
+              configuration,
+              basis.obligations.statementInput,
+            )))
+        )
+          throw unavailable('Canonical Search Source changed before dispatch');
+        await writer.dispatchIdentityAction(tx, job, source, token);
+        bindSearchIdentityJobRoles(tx, job, roles);
+        await store.recordDispatch(tx, selection.native, basis.hold_id, operationId, remaining(), basis.action_bytes);
+        return { value: action, events: searchIdentityWriterChanged() };
+      }).catch((error) => reportIdentityDispatchFailure('dispatch-command', error));
 
-  // A lost response leaves the committed dispatch uncertain. No readback can settle it.
-  const bulk = await outsideSource(async () => {
-    let response: unknown;
-    const transport: OpenSearch = {
-      ...engine,
-      async bulk<T>(lines: readonly unknown[], options?: Parameters<OpenSearch['bulk']>[1]) {
-        const result = await engine.bulk<T>(lines, options);
-        response = result;
-        return result;
-      },
-    };
-    await writeIndexActions(transport, index, [value], { rejectConflicts: true, writeAlias: source.writeAlias });
-    return retainIndexWriteItem(response, index, value);
-  });
+      // A lost response leaves the committed dispatch uncertain. No readback can settle it.
+      return outsideSource(async () => {
+        let response: unknown;
+        const transport: OpenSearch = {
+          ...engine,
+          async bulk<T>(lines: readonly unknown[], options?: Parameters<OpenSearch['bulk']>[1]) {
+            const result = await engine.bulk<T>(lines, options);
+            response = result;
+            return result;
+          },
+        };
+        await writeIndexActions(transport, index, [value], { rejectConflicts: true, writeAlias: source.writeAlias });
+        return retainIndexWriteItem(response, index, value);
+      }).catch((error) => reportIdentityDispatchFailure('bulk-response', error));
+    },
+  );
 
-  const retained = await runCommand(pool, command, async (tx) => {
-    const response = JSON.stringify({
-      kind: 'identity-original-bulk',
-      transaction: currentCommand(tx).transactionId,
-      bulk,
+  let phase: 'receipt-write' | 'receipt-finalization' = 'receipt-write';
+  const retained = await retainOriginalSearchResponse(pool, command.partition, () => {
+    phase = 'receipt-write';
+    return runCommand(pool, command, async (tx) => {
+      const response = JSON.stringify({
+        kind: 'identity-original-bulk',
+        transaction: currentCommand(tx).transactionId,
+        bulk,
+      });
+      if (Buffer.byteLength(response) > SEARCH_IDENTITY_BULK_RESPONSE_BYTES)
+        throw unavailable('Original Search bulk response exceeds retained custody');
+      const written = await tx.query(retainSearchIdentityBulkResponseSql, [...bulkKey, operationId, token, response]);
+      if (written.rowCount !== 1) throw unavailable('Search writer lost its original bulk response');
+      phase = 'receipt-finalization';
+      recordIdentityEpochNativeCommit(tx, 'search-canonical-index');
+      return { value: null, events: searchIdentityWriterChanged() };
     });
-    if (Buffer.byteLength(response) > SEARCH_IDENTITY_BULK_RESPONSE_BYTES)
-      throw unavailable('Original Search bulk response exceeds retained custody');
-    const written = await tx.query(retainSearchIdentityBulkResponseSql, [...bulkKey, operationId, token, response]);
-    if (written.rowCount !== 1) throw unavailable('Search writer lost its original bulk response');
-    recordIdentityEpochNativeCommit(tx, 'search-canonical-index');
-    return { value: null, events: searchIdentityWriterChanged() };
-  });
+  }).catch((error) => reportIdentityDispatchFailure(phase, error));
   return { state: 'progress', transactionId: retained.transactionId } as const;
 }

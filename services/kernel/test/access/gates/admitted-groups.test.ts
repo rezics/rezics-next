@@ -242,24 +242,29 @@ test('Knowledge controls receive only the mounted operations for the current Acc
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'account:read']);
   const writeOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'account:update']);
   await read(readOnly, [
+    'knowledge_document.backlinks',
     'knowledge_document.compare',
     'knowledge_document.history',
     'knowledge_document.lifecycle',
     'knowledge_document.own_export',
     'knowledge_document.private_read',
+    'knowledge_notebook.metadata',
     'knowledge_notebook.outline',
     'knowledge_notebook.owned_list',
     'knowledge_notebook.structure_history',
+    'knowledge_notebook.trash_list',
   ]);
   await read(writeOnly, [
     'knowledge_document.copy',
     'knowledge_document.create',
+    'knowledge_document.publication_preview',
     'knowledge_document.restore',
     'knowledge_document.revise',
     'knowledge_document.select_publication',
     'knowledge_document.trash',
     'knowledge_notebook.create',
     'knowledge_notebook.move_placement',
+    'knowledge_notebook.rename',
   ]);
 });
 

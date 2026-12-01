@@ -5,7 +5,7 @@ test('Library catalogue stories use real connected tracked-entry presentation an
   const [patterns, progress, pages] = await Promise.all([
     Bun.file(new URL('../src/stories/library-patterns.stories.tsx', import.meta.url)).text(),
     Bun.file(new URL('../src/stories/library-progress.stories.tsx', import.meta.url)).text(),
-    Bun.file(new URL('../src/stories/library-entries.stories.tsx', import.meta.url)).text(),
+    Bun.file(new URL('../src/stories/library/shelf/library-entries.stories.tsx', import.meta.url)).text(),
   ]);
   const transpiler = new Bun.Transpiler({ loader: 'tsx' });
   const patternModule = transpiler.scan(patterns);

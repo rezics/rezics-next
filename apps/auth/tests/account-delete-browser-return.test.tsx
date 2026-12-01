@@ -6,7 +6,7 @@ import { readPendingAccountOperationStepUp } from '../src/account-operation-step
 import { DeleteAccountContent } from '../src/routes/account.delete';
 import type { InventorySource } from '../src/security-inventory-view';
 import { m } from '../src/paraglide/messages.js';
-import { emptyInventory } from '../src/stories/accounts-operations/story';
+import { emptyInventory } from '../src/stories/support/auth-story';
 
 creationFixture();
 

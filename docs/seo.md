@@ -94,58 +94,45 @@ Every indexed page sets, per locale:
   link previews, or a generated card with the cover placeholder when there is no image;
 - `<html lang>` matching the URL's locale.
 
-Subject sharing keeps the largest supplied anonymous-readable cover variant, its actual aspect ratio and the
-page's localized title as its text alternative. The existing Subject head still uses the static 1200 × 630
-`/cards/default.png` (“REZICS”) for withheld, withdrawn and missing covers. It remains the fallback for integrations
-without a current anonymous page projection; a caller's title or slug never qualifies that integration.
+Subject sharing uses the current anonymous page projection. A public Book uses a composed 1200 × 630
+PNG for its Open Graph and X Cards image. Other subjects keep their largest public cover variant and its actual
+aspect ratio, or a generated placeholder. An integration without a current projection uses its existing public
+image or the static `/cards/default.png`. The same head helper retains the page's canonical, title, description,
+cover preload and structured data.
 
-### Generated placeholder cards
+### Book sharing and generated cards
 
-`/{locale}/cards/{subjectId}.png` accepts GET and HEAD for the eight site locales and a subject UUID. It reads the
-actual anonymous `pages.read` overview once through `loadSubjectPage`; `readShareCardPage` projects only the planned
-subject's current display label, id, type and public cover summary. It uses the page's existing localized/original
-language fallback, with no canonical resolver, session, Realm, account lookup or per-row read. The URL carries no
-title, slug or asset URL. Query text, cookies, Authorization and conditional headers never enter the native read.
+In a public Book overview, **Share** offers the canonical link and **Create poster**. The poster preview and
+PNG download reuse one generated file in the browser. The native share sheet is available when the browser can
+share PNG files. A failed image request is retryable, and the link remains available. The 1080 × 1350 poster
+contains the complete public cover or a placeholder, the current localized title, disclosed author names when
+available, cover credit when supplied, REZICS, and a QR code to the localized canonical Book overview.
 
-Missing, denied and withdrawn pages, including concealed embedded subject reads, answer the same generic 404.
-An unavailable native source, incomplete planned read, unbound alias/account redirect, missing `KERNEL_ORIGIN`,
-renderer failure or absent projection answers genuine 503. No development fake fills a missing binding. Both
-statuses omit page text. HEAD rechecks the same current disclosure without rasterizing or returning a body.
+`/{locale}/cards/{subjectId}.png` serves the link preview. The Book-only
+`/{locale}/cards/{subjectId}.poster.png` serves the portrait, carries `X-Robots-Tag: noindex` and stays outside
+sitemaps. Both accept GET and HEAD and read the actual anonymous `pages.read` overview once through the existing
+loader, without Terms advice, session, Realm or extra relation reads. The title and canonical slug use the
+published page's label fallback. A Book byline uses up to three current public author statements and their
+already-disclosed related labels. Request text, slug, query, cookies and validators confer no authority.
 
-All card responses use `private, no-store`, without ETags, Last-Modified, 304, stale responses or retained title/PNG
-caches. This is the conservative card application of [public withdrawal policy](#public-html-cache): every request
-rechecks current anonymous eligibility. Immutable font/WASM modules alone may be retained. An older publicly cached
-response elsewhere cannot be purged by this policy; a sharing service's independent captured preview is not a live
-authorization decision.
+A Book image uses at most one additional anonymous `authorize-download` decision from the media owner and one
+storage read for a current published WebP variant. The complete cover is fitted to the layout, and its public
+credit travels with it. A refused, withdrawn, unavailable or oversized image yields the current placeholder.
+The renderer decodes at most 2 MiB of input and one million cover pixels at a variant width of up to 640, then
+encodes PNG for compositing. HEAD checks page disclosure and skips media fetch and rasterization.
 
-The Worker renderer uses [Satori's standalone entry](https://github.com/vercel/satori#runtime-and-wasm) for SVG and
-[`@resvg/resvg-wasm`](https://github.com/thx/resvg-js#webassembly) for PNG, with compiled local WASM modules.
-The published entry code was inspected: Satori 0.32.0 accepts the supplied `yoga.wasm` module; resvg 2.6.2 exports
-`index_bg.wasm`, requires `initWasm` once and exposes `free` on both raster objects. Satori 0.32.0 is pinned because
-newer releases' standalone entry also starts HarfBuzz through dynamic WASM loading; adopting those needs an upstream
-compiled-module binding. No Node-native addon, browser rasterizer, remote font, arbitrary image fetch or new service
-is used. Bundled Source Serif 4 WOFF title faces match `Cover`; local Noto Serif SC/TC/JP/KR WOFF subsets supply CJK
-fallbacks selected by current title script and locale. No system font or network glyph fallback is used.
+Missing, denied and withdrawn Subjects return the same 404. A non-Book poster also returns 404. A failed current
+page projection or renderer returns 503. Responses use `private, no-store`, with current disclosure checked before
+returning bytes. Independent previews and copies saved by recipients can persist. No account data, private facts,
+reader state, remote URLs or undelivered author labels are included in the publicly generated images.
 
-The shared `ShareCardView` adapts `Cover`'s id-derived colour and light serif title, inset and ruled footer to
-1200 × 630. Titles are bounded to 240 Unicode code points (including any ellipsis), after a 1,024-code-unit input
-slice, and use at most four lines; unbroken words reduce the type size. The renderer admits at most six font inputs
-and 16 MiB of font bytes, one fixed raster and at most 4 MiB of PNG output. Raster allocations are freed after copying
-the result. It never enumerates relations, reads creator labels or fetches cover bytes.
-
-Search owns the Subject head and its title/description formula. At its next safe current-page source boundary it may
-consume `projectShareCardPage(loaded, {id, locale})`, then pass `shareCardImage(projection)` from
-[`shell/share-card.ts`](../apps/web/src/shell/share-card.ts) to the existing `pageHead` image option. The helper takes
-an optional `ShareCardProjection`, preserves a genuine public cover first, selects the generated URL only for a
-`ready` current anonymous page, and otherwise returns the static REZICS card. It fetches nothing and introduces no
-second Subject head renderer. Other public page kinds keep their existing genuine covers/static fallback until
-their owners bind their real current anonymous projection.
-
-The focused `apps/web/tests/share-card.test.ts` cases cover real PNG dimensions, fixed page-read count, current rename,
-withdrawal/denial, conditional requests, unavailable boundaries and optional head selection. The shared preview is
-`patterns-media-share-card--current`, using the existing PatternStory and width, locale and theme globals. These are
-source fixtures: native authorization, physical cost, Worker build/deployment, browser rendering and visual approval
-remain deferred until integration. Neither a static fallback nor source typing establishes those proofs.
+The Worker uses Satori 0.32.0 standalone and `@resvg/resvg-wasm` 2.6.2 with compiled WASM modules. Satori 0.32.0
+predates its dynamic HarfBuzz loading path, which is rejected by workerd. The
+compiled jSquash WebP decoder and `fast-png` normalize approved cover bytes for embedding in the SVG. A local QR
+encoder uses the configured `PUBLIC_ORIGIN`. The renderer selects distinct Source Serif 4 and Noto Serif SC/TC/JP/KR
+faces by script and locale and reads CJK fonts through the Worker static assets binding. It bounds titles to 240
+code points, limits font inputs to six and 16 MiB, and returns up to 4 MiB of PNG while releasing raster allocations.
+[Sharing research](research/seo-sharing-posters-codex.md)
 
 ## Structured data
 

@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import {
   VNDB_ACQUISITION_FAILED,
@@ -17,8 +17,12 @@ import {
   captureVndbIdentity,
   evaluateVndbResume,
   vndbCodec,
-} from '../src/vndb-acquisition.ts';
-import { DEFAULT_VNDB_ARCHIVE_BYTES, DEFAULT_VNDB_ARCHIVE_ENTRIES, VndbTablesStore } from '../src/vndb-tables.ts';
+} from '../src/providers/vndb/vndb-acquisition.ts';
+import {
+  DEFAULT_VNDB_ARCHIVE_BYTES,
+  DEFAULT_VNDB_ARCHIVE_ENTRIES,
+  VndbTablesStore,
+} from '../src/providers/vndb/vndb-tables.ts';
 
 const names = ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta'];
 const encode = (value: string) => new TextEncoder().encode(value);

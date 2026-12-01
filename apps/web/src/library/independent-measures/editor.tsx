@@ -254,7 +254,7 @@ export function IndependentMeasuresEditor({
       </div>
       <div className="space-y-3 border-t border-border pt-4">
         <p className="text-sm text-muted-foreground">{m.library_progress_scalar_meaning()}</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-md:gap-5 max-md:p-2.5 pointer-coarse:gap-5 pointer-coarse:p-2.5">
           <Exposure operation="progress_session.record">
             <Button
               type="button"
@@ -268,7 +268,7 @@ export function IndependentMeasuresEditor({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="h-auto min-h-7 min-w-7 max-w-full whitespace-normal [overflow-wrap:anywhere] max-md:hitbox-[9px] pointer-coarse:hitbox-[9px]"
             disabled={busy || refreshing}
             onClick={onRefresh}
           >

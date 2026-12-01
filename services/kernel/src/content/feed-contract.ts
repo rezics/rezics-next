@@ -1,10 +1,13 @@
 import { memoizedValue } from '../memoized.ts';
+import type { FeedPostPhoto } from './contract/feed.ts';
+import { DocumentImagePresentationSchema } from './schemas.ts';
+import { READING_PAGE_DOCUMENT_MEDIA_LIMIT } from './contract/reading-page.ts';
 import { FeedViewerPersonalActionsSchema } from './feed-viewer-schema.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { FilterError, parseDiscoveryFilter } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
-import { SubjectSummarySchema } from '../semantic/contract/index.ts';
+import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/contract/index.ts';
 import type { ThreadView } from './reads.ts';
 import type { ItemView } from './model.ts';
 import type {
@@ -12,8 +15,7 @@ import type {
   PublicReviewDiscoverySummary,
   PublicSpaceDiscoverySummary,
 } from '../search/index.ts';
-import type { CollectionResourceView } from '../library/adapters/index.ts';
-import { CollectionDiscoverySummarySchema } from '../search/index.ts';
+import { CollectionCuratorSchema, CollectionDiscoverySummarySchema } from '../search/index.ts';
 import { continuePageSchema } from '../library/contract/index.ts';
 import { REACTION_KINDS } from './events.ts';
 import type { ReactionCountFreshness, ViewerReactionKind } from './reads.ts';
@@ -23,6 +25,7 @@ import type { FeedParentContext, FeedReviewContext } from './model.ts';
 import {
   FEED_PAGE_LIMIT,
   type FeedCollectionDiscoverySummary,
+  type FeedFollowingCollectionSummary,
   type FeedItem,
   type FeedPage,
 } from './contract/index.ts';
@@ -182,6 +185,7 @@ function feedSubjectSummary() {
 }
 
 export type FeedContentSummary = {
+  photos?: readonly FeedPostPhoto[];
   author?: FeedAuthor;
   excerpt?: string;
   reviewContext?: FeedReviewContext;
@@ -221,8 +225,17 @@ const conversationActivity = t.Unsafe<FeedConversationActivity>(
   ]),
 );
 type FeedPostContentSummary = FeedContentSummaryFields & { parentContext?: FeedParentContext };
+function feedPhotos() {
+  return t.Optional(
+    t.Array(t.Object({ image: DocumentImagePresentationSchema(), alt: t.String({ maxLength: 4096 }) }, closed), {
+      minItems: 1,
+      maxItems: READING_PAGE_DOCUMENT_MEDIA_LIMIT,
+    }),
+  );
+}
 function contentSummaryFields() {
   return memoizedValue(contentSummaryFields, () => ({
+    photos: feedPhotos(),
     author: t.Optional(FeedAuthorSchema),
     excerpt: t.Optional(t.String({ maxLength: 160 })),
     reviewContext: t.Optional(FeedReviewContextSchema),
@@ -266,8 +279,20 @@ function postSummary() {
     ),
   );
 }
-const collectionSummary = t.Unsafe<Pick<CollectionResourceView, 'id' | 'title' | 'description'>>(
-  t.Object({ id: uuid, title: t.String(), description: nullable }, closed),
+const collectionSummary = t.Unsafe<FeedFollowingCollectionSummary>(
+  t.Object(
+    {
+      id: uuid,
+      title: t.String(),
+      description: nullable,
+      curator: CollectionCuratorSchema,
+      presentationKind: nullable,
+      presentationKindSource: t.Union([t.Literal('mixed'), t.Literal('owner')]),
+      cover: CoverSummarySchema,
+      coverSource: t.Union([t.Literal('owner'), t.Literal('member'), t.Literal('none'), t.Literal('pending')]),
+    },
+    closed,
+  ),
 );
 function discoveryCollectionSummary() {
   return memoizedValue(discoveryCollectionSummary, () =>
@@ -280,6 +305,7 @@ function discoveryReviewSummary() {
       PublicReviewDiscoverySummary &
         Pick<
           FeedContentSummaryFields,
+          | 'photos'
           | 'reactionTarget'
           | 'reactions'
           | 'viewerReaction'
@@ -295,6 +321,7 @@ function discoveryReviewSummary() {
           title: nullable,
           author: t.Optional(t.Object({ displayName: nullable, handle: nullable }, closed)),
           excerpt: t.Optional(t.String({ maxLength: 640 })),
+          photos: feedPhotos(),
           subject: t.Optional(t.Union([t.Object({ id: uuid, title: nullable }, closed), t.Null()])),
           reviewContext: t.Optional(FeedReviewContextSchema),
           conversationActivity: t.Optional(conversationActivity),

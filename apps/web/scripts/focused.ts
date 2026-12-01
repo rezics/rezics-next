@@ -7,9 +7,11 @@ import { commandNeedsSharedDevServer, privateNetworkCommand, webTestPrivateNetwo
 import { ownBunProcess } from '../tests/support/server-custody.ts';
 import {
   admitWebHostTestCommand,
+  isWebHostTestFile,
   mapWebTestSelector,
   readWebTestSelectionContext,
   resolveWebTestSelection,
+  selectedWebTestFiles,
   testSelectorArgumentIndices,
   writeWebTestSelectionContext,
   type WebTestSelection,
@@ -58,6 +60,23 @@ export function focusedTestCommands(command: string[]): string[][] {
   return selectors.map((selectedIndex) =>
     command.filter((_, index) => !selectors.includes(index) || index === selectedIndex),
   );
+}
+
+/** Mixed private-network checks keep explicitly selected Docker-backed tests on the check host network. */
+export function focusedInvocations(command: string[], wrapShared: boolean, privateNetwork: boolean) {
+  const files = privateNetwork && command[0] === 'bun' && command[1] === 'test' ? selectedWebTestFiles(command) : [];
+  const mixed = files.some(isWebHostTestFile) && files.some((file) => !isWebHostTestFile(file));
+  return focusedTestCommands(command).map((childCommand) => {
+    const hostNetwork = mixed && selectedWebTestFiles(childCommand).some(isWebHostTestFile);
+    const admitted = admitExplicitHostTestCommand(childCommand);
+    const args =
+      wrapShared && commandNeedsSharedDevServer(admitted)
+        ? ['bun', 'scripts/with-dev-server.ts', '--', ...admitted]
+        : privateNetwork && !hostNetwork
+          ? privateNetworkCommand(admitted)
+          : admitted;
+    return { args, hostNetwork };
+  });
 }
 
 /** One exclusive Worker graph at a time in a focused 6 GiB slot when Copies and signed-in-routes both compile. */
@@ -235,15 +254,7 @@ export async function runFocusedCommand(command: string[], options: FocusedRunne
   ])
     delete childEnvironment[name];
   delete childEnvironment.REZICS_WEB_TEST_SELECTION_CONTEXT;
-  const invocations = focusedTestCommands(admitted)
-    .map(admitExplicitHostTestCommand)
-    .map((command) =>
-      wrapShared && commandNeedsSharedDevServer(command)
-        ? ['bun', 'scripts/with-dev-server.ts', '--', ...command]
-        : options.privateNetwork
-          ? privateNetworkCommand(command)
-          : command,
-    );
+  const invocations = focusedInvocations(admitted, wrapShared, options.privateNetwork ?? false);
   let child: Bun.Subprocess<'inherit', 'pipe', 'pipe'> | undefined;
   let runtimeStopped = false;
   let receivedSignal: NodeJS.Signals | undefined;
@@ -280,12 +291,14 @@ export async function runFocusedCommand(command: string[], options: FocusedRunne
     if (receivedSignal) return 128 + signals.find(([signal]) => signal === receivedSignal)![1];
     if (prepared !== 0) return prepared;
 
+    const hostEnvironment = { ...childEnvironment };
+    delete hostEnvironment[webTestPrivateNetworkEnvName];
     let result = 0;
-    for (const invocation of invocations) {
+    for (const { args, hostNetwork } of invocations) {
       runtimeStopped = false;
-      child = Bun.spawn(invocation, {
+      child = Bun.spawn(args, {
         cwd: appDirectory,
-        env: childEnvironment,
+        env: hostNetwork ? hostEnvironment : childEnvironment,
         detached: true,
         stdin: 'inherit',
         stdout: 'pipe',

@@ -9,6 +9,8 @@ import {
   createIllustrativeHostedBook,
   illustrativeBookCursor,
   illustrativeBookLastCursor,
+  illustrativeChapterCount,
+  illustrativeChapterTitle,
   illustrativeBookIds as ids,
   illustrativePublication,
 } from '../src/books/reader/illustrative-source';
@@ -188,6 +190,25 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   expect(
     (await waitForChapter('The keeper opened the eastern shutters.')).classList.contains('book-reading-display'),
   ).toBe(true);
+});
+
+test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
+  const book = createIllustrativeHostedBook();
+  const chapter = await book.chapter();
+  const source = observed(book.source);
+  await mount(source, chapter, { credentialMode: 'offline-public' });
+  const body = await waitForChapter('The keeper opened the eastern shutters.');
+  const reads = source.read.mock.calls.length;
+  expect(host.querySelector('[data-slot="book-outline"]')).toBeNull();
+  expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.book_reader_contents())).toBe(
+    false,
+  );
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'unavailable', subject: null, csrfToken: null });
+  });
+  await settle();
+  expect(host.querySelector('article.book-reading-display')).toBe(body);
+  expect(source.read.mock.calls).toHaveLength(reads);
 });
 
 test('opening contents publishes one complete outline update', async () => {
@@ -383,6 +404,9 @@ test('siblings, collapse/reopen and a failed branch leave the exact current chap
   const reused = await book.chapter(true);
   expect(source.read.mock.calls.at(-1)![0].address).toEqual(reused);
   expect(reused.selection.body).toEqual(first.selection.body);
+  // Both occurrences share the body bytes. Wait for this exact occurrence, not for the repeated body text.
+  const currentRow = `[data-occurrence="${ids.reused}"] [aria-current]`;
+  await waitForReader(() => host.querySelector(currentRow), 'reused occurrence marked current');
   expect(host.querySelectorAll('[data-occurrence] [aria-current]')).toHaveLength(1);
   expect(host.querySelector(`[data-occurrence="${ids.reused}"] [aria-current]`)).not.toBeNull();
   await click(button(m.book_reader_retry()));
@@ -545,6 +569,7 @@ test('duplicate-only and sparse branch pages append without refill or losing eac
   expect(host.querySelectorAll('[data-occurrence]')).toHaveLength(2);
   expect(document.activeElement).toBe(outside);
   await click(button(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
+  await waitForChapter('The keeper opened the eastern shutters.');
   await click(button(m.book_reader_contents()));
   expect(source.read.mock.calls.at(-1)![0].address).toEqual({
     ...book.contents(ids.nested),
@@ -1364,6 +1389,100 @@ test('the default production route reads native contents and exact chapters, the
   }
 });
 
+test('Contents recovery retains the selected body and language preferences', async () => {
+  const { HostedBookVisitView, parseHostedBookSearch } = await import('../src/books/reader/route');
+  const selection = {
+    release: ids.release,
+    occurrence: ids.first,
+    bodyLanguage: 'fr',
+    bodyPost: ids.post,
+    bodyRevision: ids.revision,
+    bodySha256: 'a'.repeat(64),
+    language: 'automatic',
+    preferred: 'fr,en',
+    subject: ids.author,
+    catalogueReturn: '1',
+    catalogueCursor: illustrativeBookLastCursor,
+  };
+  const search = parseHostedBookSearch({
+    ...selection,
+    view: 'contents',
+    parent: ids.part,
+    cursor: illustrativeBookCursor,
+  });
+  host = document.createElement('main');
+  document.body.append(host);
+  root = createRoot(host);
+  const navigate = mock((_href: string) => {});
+  await act(async () =>
+    root!.render(
+      <HostedBookVisitView
+        visit={{ state: 'unavailable' }}
+        location={{ catalogueId: ids.catalogue, search }}
+        locale="en"
+        navigate={navigate}
+        reload={() => {}}
+      />,
+    ),
+  );
+  const recovery = (label: string) => [...host.querySelectorAll('a')].find((link) => link.textContent === label)!;
+  const first = recovery(m.book_reader_first_page());
+  expect(Object.fromEntries(new URL(first.href).searchParams)).toEqual({
+    ...selection,
+    view: 'contents',
+    parent: ids.part,
+  });
+  const chapter = recovery(m.book_reader_return_chapter());
+  expect(Object.fromEntries(new URL(chapter.href).searchParams)).toEqual({
+    ...selection,
+    view: 'chapter',
+    returnParent: ids.part,
+    returnCursor: illustrativeBookCursor,
+  });
+  await click(chapter);
+  expect(navigate).toHaveBeenCalledWith(chapter.getAttribute('href')!);
+});
+
+test('a signed-in reader can use passage bookmarks from a chapter link without a Subject', async () => {
+  const { HostedBookVisitView, hostedBookSearch } = await import('../src/books/reader/route');
+  const { observeHostedBookVisit } = await import('../src/books/reader/visit');
+  const actualRead = { ...(await import('../src/books/reader/native-read')) };
+  const book = createIllustrativeHostedBook();
+  const { api } = await book.ready;
+  const search = hostedBookSearch(await book.chapter());
+  const location = { catalogueId: ids.catalogue, search };
+  const viewer = { kind: 'session', subject: ids.author } as const;
+  const visit = await observeHostedBookVisit(api, { ...location, locale: 'en' }, viewer, m.book_reader_title());
+  if (visit.state !== 'ready') throw new Error('Expected an admitted exact chapter');
+  mock.module('../src/books/reader/native-read', () => ({
+    ...actualRead,
+    readNativeHostedBook: async ({ data }: Parameters<typeof actualRead.readNativeHostedBook>[0]) =>
+      readHostedBook(api, data.request, data.publicationTitle, new AbortController().signal),
+  }));
+  try {
+    client = new QueryClient();
+    client.setQueryData(['session'], { state: 'signed-in', subject: viewer.subject, csrfToken: 'reader-token' });
+    host = document.createElement('main');
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root!.render(
+        <QueryClientProvider client={client}>
+          <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+        </QueryClientProvider>,
+      ),
+    );
+    await waitForChapter('The keeper opened the eastern shutters.');
+    const summaries = [...host.querySelectorAll('[data-slot="reading-position"] summary')].map(
+      (summary) => summary.textContent,
+    );
+    expect(summaries).toEqual([m.book_reader_bookmarks(), m.book_reader_bookmarks_device_only()]);
+    expect(host.textContent).not.toContain(m.book_reader_checkpoint_save());
+  } finally {
+    mock.module('../src/books/reader/native-read', () => actualRead);
+  }
+});
+
 test('replacing route admission clears the old outline without an update during render', async () => {
   const { HostedBookVisitView, createHostedBookNavigation } = await import('../src/books/reader/route');
   const { observeHostedBookVisit } = await import('../src/books/reader/visit');
@@ -1510,12 +1629,14 @@ test('a new native host incarnation can reopen the same address after pagehide w
   const chapter = await book.chapter();
   const oldSource = observed(book.source);
   const render = await mount(oldSource, chapter);
+  const retired = await waitForChapter('The keeper opened the eastern shutters.');
   await act(async () => window.dispatchEvent(new window.Event('pagehide')));
   expect(host.querySelector('article')).toBeNull();
   const freshSource = observed(book.source);
   await render({ source: freshSource, readingIdentity: freshSource });
+  const reopened = await waitForChapter('The keeper opened the eastern shutters.');
+  expect(reopened).not.toBe(retired);
   expect(freshSource.read).toHaveBeenCalledTimes(1);
-  expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
   expect(oldSource.read).toHaveBeenCalledTimes(1);
 });
 
@@ -2159,6 +2280,49 @@ test('branch More appends sparse pages and focuses only within its requester', a
   expect(source.read).toHaveBeenCalledTimes(3);
 });
 
+test('a long branch mounts one window, returns locally, and retains a chapter’s exact cursor', async () => {
+  const book = createIllustrativeHostedBook('long-contents');
+  await book.ready;
+  const source = observed(book.source);
+  await mount(source, book.contents(ids.nested));
+  const branch = () => host.querySelector(`[data-branch="${ids.nested}"]`)!;
+  const rows = () => branch().querySelectorAll(':scope > ol > li[data-occurrence]');
+  const read = (label: string) =>
+    [...branch().querySelectorAll('button')].find((element) => element.textContent === label)!;
+
+  expect(rows()).toHaveLength(20);
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(0));
+  await click(read(m.book_reader_more()));
+  expect(rows()).toHaveLength(20);
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(20));
+  expect(document.activeElement?.textContent).toContain(illustrativeChapterTitle(20));
+
+  await click(read(m.book_reader_previous_page()));
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(0));
+  await click(read(m.book_reader_more()));
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(20));
+  expect(source.read).toHaveBeenCalledTimes(2);
+
+  for (let index = 40; index < illustrativeChapterCount; index += 20) {
+    await click(read(m.book_reader_more()));
+    expect(rows()).toHaveLength(Math.min(20, illustrativeChapterCount - index));
+    expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(index));
+  }
+  expect(read(m.book_reader_more())).toBeUndefined();
+  const title = illustrativeChapterTitle(illustrativeChapterCount - 1);
+  await click(rows()[2]!.querySelector('button')!);
+  await waitForChapter('The keeper opened the eastern shutters.');
+  await click(button(m.book_reader_contents()));
+  expect(rows()).toHaveLength(3);
+  const current = rows()[2]?.querySelector('[aria-current="location"]');
+  expect(current?.textContent).toContain(title);
+  expect(document.activeElement).toBe(current);
+  expect(source.read.mock.calls.at(-1)?.[0].address).toMatchObject({
+    kind: 'contents',
+    cursor: 'illustrative:long-contents/+page=13',
+  });
+});
+
 test('chapter return rereads the original sparse address and leaves a missing selected row honestly missing', async () => {
   const book = createIllustrativeHostedBook('multiple-pages');
   const chapter = await book.chapter(true);
@@ -2459,6 +2623,8 @@ test('Book reading display persists locally without replacing exact content or r
   const content = document?.innerHTML;
   expect(article.dataset.size).toBe('17');
   expect(article.dataset.face).toBe('sans');
+  expect(article.dataset.lineSpacing).toBe('standard');
+  expect(article.dataset.paragraphSpacing).toBe('standard');
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   await click(button(m.book_reader_hide_controls()));
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
@@ -2466,6 +2632,18 @@ test('Book reading display persists locally without replacing exact content or r
   await click(button(m.book_reader_display_narrow()));
   await click(button(m.book_reader_display_serif()));
   await click(button(m.book_reader_display_indent()));
+  const displayGroup = (title: string) =>
+    [...host.querySelectorAll('fieldset')].find((fieldset) => fieldset.querySelector('legend')?.textContent === title)!;
+  const relaxed = (title: string) =>
+    [...displayGroup(title).querySelectorAll('button')].find(
+      (option) => option.textContent === m.book_reader_display_relaxed(),
+    )!;
+  await click(relaxed(m.book_reader_display_line_spacing()));
+  expect(article.dataset.lineSpacing).toBe('relaxed');
+  expect(article.dataset.paragraphSpacing).toBe('standard');
+  await click(relaxed(m.book_reader_display_paragraph_spacing()));
+  expect(article.dataset.paragraphSpacing).toBe('relaxed');
+  expect(article.dataset.spacing).toBe('auto');
   expect(article.dataset.size).toBe('18');
   expect(article.dataset.width).toBe('narrow');
   expect(article.dataset.face).toBe('serif');
@@ -2479,7 +2657,9 @@ test('Book reading display persists locally without replacing exact content or r
   expect(Object.keys(JSON.parse(saved)).sort()).toEqual([
     'face',
     'indent',
+    'lineSpacing',
     'navigation',
+    'paragraphSpacing',
     'punctuation',
     'size',
     'spacing',
@@ -2497,6 +2677,8 @@ test('Book reading display persists locally without replacing exact content or r
   expect((await waitForChapter('The keeper opened the eastern shutters.')).dataset.size).toBe('18');
   expect(host.querySelector('article')?.dataset.width).toBe('narrow');
   expect(host.querySelector('article')?.dataset.face).toBe('serif');
+  expect(host.querySelector('article')?.dataset.lineSpacing).toBe('relaxed');
+  expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('relaxed');
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   await click(button(m.book_reader_display_reset()));
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
@@ -2504,6 +2686,8 @@ test('Book reading display persists locally without replacing exact content or r
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   expect(host.querySelector('article')?.dataset.size).toBe('17');
   expect(host.querySelector('article')?.dataset.face).toBe('sans');
+  expect(host.querySelector('article')?.dataset.lineSpacing).toBe('standard');
+  expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('standard');
   expect(JSON.stringify(admitted.exactDocument)).toBe(original);
 });
 
@@ -2537,9 +2721,14 @@ test('Book reading display keeps the previous pin default for old or invalid sto
     size: 24,
     face: 'serif',
     navigation: 'pinned',
+    lineSpacing: 'standard',
+    paragraphSpacing: 'standard',
   });
   expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'flow' })).navigation).toBe('flow');
   expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'unknown' })).navigation).toBe('pinned');
+  expect(
+    parseBookDisplay(JSON.stringify({ version: 1, lineSpacing: 'not-a-preset', paragraphSpacing: 'relaxed' })),
+  ).toMatchObject({ lineSpacing: 'standard', paragraphSpacing: 'relaxed' });
 });
 
 test('Book reading display remains usable with blocked storage and bounds text size choices', async () => {

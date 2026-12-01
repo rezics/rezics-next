@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright';
-import type { CrossMediaSeedResult } from '../../../services/importer/src/cross-media-seed.ts';
+import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import type { DevelopmentShowcaseReport } from '../../../scripts/datasets/cross-media-seed.ts';
 import { releaseWalkFileCache, walkIssuerForward } from '../../../scripts/walk-stack.ts';
 import { issuerPublicJwksUrl } from '../../../services/auth/scripts/dev-stack.ts';

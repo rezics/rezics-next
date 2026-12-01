@@ -169,7 +169,9 @@ describe('interim library shelf contract', () => {
     expect(page).toContain('shelfHref(locale, { layout: display.layout, size: display.size })');
     expect(page).toContain('m.library_tracked_entries_state');
     expect(page).toContain('m.library_clear_state()');
-    expect(page).toContain("kind={page.state ? 'no-match' : 'library'}");
+    expect(page).toContain("import { EmptyState } from '@rezics/ui/empty-state'");
+    expect(page).toContain('const showFilterRecovery =');
+    expect(page).toContain('href={clearStateHref}');
     expect(page).toContain('m.library_filter_empty_title');
     expect(page).toContain('m.library_filter_empty_description');
   });
@@ -178,7 +180,7 @@ describe('interim library shelf contract', () => {
     const view = await source('library/shelf-view.tsx');
     const menu = await readFile(new URL('../../../packages/ui/src/components/menu.tsx', import.meta.url), 'utf8');
     const stories = await readFile(
-      new URL('../src/stories/library-entries-patterns.stories.tsx', import.meta.url),
+      new URL('../src/stories/library/shelf/library-entries-patterns.stories.tsx', import.meta.url),
       'utf8',
     );
     const grid = /function GridView[\s\S]*?function ListView/.exec(view)?.[0] ?? '';

@@ -19,6 +19,7 @@ import fenceCollection from '../../src/content/fence-collection.sql';
 import selectCandidates from '../../src/content/select-collectable-media.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { checkStatement } from '../support/partition-binding.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { createContentSystem, type ContentCredential, type ContentSystem } from './support/system.ts';
 import { observeSql, permissionResourceId, type SqlExecution } from './support/sql-observer.ts';
@@ -104,6 +105,7 @@ function createSharedContentSystem(databaseUrl: string): Promise<SharedContentSy
     const system = await createContentSystem({ databaseUrl });
     const jobPool = new Pool({ ...system.database.pool.options, max: 4 });
     try {
+      configureTestReceiptKeys(jobPool);
       const collectionBinding = await checkStatement(jobPool, {
         sql: selectCandidates.sql,
         params: [...selectCandidates.params],

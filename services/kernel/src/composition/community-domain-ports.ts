@@ -9,6 +9,7 @@ import * as nativeRequestAccess from '../request/access.ts';
 import * as nativeAccessResourceDenials from '../access/resource-denials.ts';
 import * as nativeAccessIndex from '../access/index.ts';
 import * as nativeAccessCommandAdmission from '../access/command-admission.ts';
+import { deriveAccess } from '../access/derived-access.ts';
 import * as nativeAccessPermission from '../access/permission.ts';
 import * as nativeSemanticEligibility from '../semantic/eligibility.ts';
 import * as nativeSemanticMerges from '../semantic/merges.ts';
@@ -40,10 +41,20 @@ import * as nativeContentSchemas from '../content/schemas.ts';
 import * as nativeContentBoards from '../content/boards.ts';
 import * as nativeAccessHandleHolder from '../access/handle-holder.ts';
 import * as nativeLibraryFollows from '../library/follows.ts';
+import { declareCommandHistory } from '../history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 
 /** Bind native owners at the process boundary, without a Community-to-provider value edge. */
 export function composeCommunityDomainPorts(): void {
   bindCommunityDomainPorts({
+    deriveAccess,
+    declareRealmClaimWithdrawalHistory(tx, kind, claimant) {
+      const accounts = [{ ...claimant, roles: ACCOUNT_ROLE_BITS.subject }];
+      return declareCommandHistory(tx, kind, {
+        response: { artifactType: 'command-receipt/v1', accounts },
+        events: [{ artifactType: 'outbox-event/v1', accounts }],
+      });
+    },
     createRealmOwnershipCommands: nativeAccessRealmOwnership.createRealmOwnershipCommands,
     assertRealmOwnerMayLeave: nativeAccessRealmOwnership.assertRealmOwnerMayLeave,
     lockRealmOwnership: nativeAccessRealmOwnership.lockRealmOwnership,

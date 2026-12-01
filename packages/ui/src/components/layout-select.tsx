@@ -27,9 +27,12 @@ export function LayoutSelect<Layout extends string>({
         aria-label={label}
         data-slot="layout-select"
         size="default"
-        className={cn('min-w-0 max-w-full', className)}
+        className={cn(
+          'min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-9 *:data-[slot=select-value]:line-clamp-none',
+          className,
+        )}
       >
-        <SelectValue />
+        <SelectValue className="min-w-0 wrap-anywhere" />
       </SelectTrigger>
       <SelectContent align="end" alignItemWithTrigger={false}>
         <SelectGroup>
@@ -38,7 +41,10 @@ export function LayoutSelect<Layout extends string>({
               key={option.value}
               value={option.value}
               data-layout-option={option.value}
-              className={option.className}
+              className={cn(
+                'whitespace-normal [&>span:first-child]:min-w-0 [&>span:first-child]:wrap-anywhere',
+                option.className,
+              )}
             >
               {option.label}
             </SelectItem>

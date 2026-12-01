@@ -11,6 +11,7 @@ import {
 import { correctTerms, termRevision, StaleTermsRevisionError } from '../terms.ts';
 import {
   changeStatementDisclosure,
+  readStatementConsentActions,
   readStatementAs,
   StatementDisclosureConflictError,
   StatementDisclosureDeniedError,
@@ -73,6 +74,7 @@ import {
 import { listSubjectLinks, listSubjectRelations, waitForSubjectLinks } from '../links.ts';
 import { listSubjectGraph } from '../graph.ts';
 import { readSubjectRelationCounts, type SubjectRelationCountResponse } from '../counts.ts';
+import { isNormalizedEditionIsbn, MAX_ISBN_EDITIONS, readIsbnEditions } from '../isbn-editions.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import {
   moderateStatement,
@@ -1218,6 +1220,51 @@ function subjectRoutes(
           if (error instanceof GrantDeniedError) return conceal();
           return candidateError(error);
         }
+      },
+    )
+    .get(
+      '/v1/subjects/isbn',
+      {
+        query: t.Object({ isbn: t.String({ pattern: '^97[89][0-9]{10}$' }) }, { additionalProperties: false }),
+        response: {
+          200: t.Object({
+            complete: t.Boolean(),
+            editions: t.Array(t.Object({ id: t.String({ format: 'uuid' }), label: t.String() }), {
+              maxItems: MAX_ISBN_EDITIONS,
+            }),
+          }),
+          400: problemSchema('invalid_request'),
+          401: unauthorized(),
+          403: problemSchema('forbidden'),
+          503: problemSchema(
+            'semantic_not_ready',
+            'overloaded',
+            'partition_unavailable',
+            'transaction_retry_exhausted',
+            'deadline_exceeded',
+          ),
+        },
+        detail: {
+          operationId: 'subject.lookup_isbn',
+          [requiresNativeAdmission]: true,
+          'x-exposure': 'public',
+          'x-action': 'subject:read',
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ query, admission, job, set, request }) => {
+        set.headers['cache-control'] = 'no-store';
+        if (!isNormalizedEditionIsbn(query.isbn))
+          throw new ProblemError('invalid_request', { errors: [{ pointer: '/isbn', code: 'invalid_format' }] });
+        const languages = languageRanges(request.headers.get('accept-language'));
+        const result = await admission.run('normal', job, () =>
+          readIsbnEditions(
+            { pool, access: access(), routeKey },
+            { isbn: query.isbn, languages, deadline: job.deadline },
+          ),
+        );
+        requireLiveJob(job);
+        return result;
       },
     )
     .get(
@@ -2982,6 +3029,60 @@ function subjectRoutes(
           }
           return candidateError(error);
         }
+      },
+    )
+    .get(
+      '/v1/statements/:id/consent',
+      {
+        params: t.Object({ id: t.String({ format: 'uuid' }) }),
+        query: t.Object(
+          {
+            subject: t.String({ format: 'uuid' }),
+            property: t.String({ minLength: 1, maxLength: 256 }),
+            target: t.Optional(t.String({ format: 'uuid' })),
+            sameAs: t.Optional(t.String({ minLength: 1, maxLength: 2048 })),
+            key: t.Optional(t.String({ format: 'uuid' })),
+          },
+          { additionalProperties: false },
+        ),
+        response: {
+          200: withHeaders(
+            t.Object(
+              {
+                state: t.Union([
+                  t.Literal('available'),
+                  t.Literal('refused'),
+                  t.Literal('terminal'),
+                  t.Literal('unavailable'),
+                ]),
+                disclosed: t.Optional(t.Boolean()),
+                operations: t.Optional(
+                  t.Array(t.Union([t.Literal('statement.disclose'), t.Literal('statement.retract')]), {
+                    minItems: 1,
+                    uniqueItems: true,
+                  }),
+                ),
+              },
+              { additionalProperties: false },
+            ),
+            { 'cache-control': t.Literal('private, no-store') },
+          ),
+          ...listingErrors(),
+        },
+        detail: {
+          operationId: 'statement.consent_actions',
+          'x-action': 'subject:read',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ params, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') return { state: 'refused' as const };
+        return admission.run('normal', job, () =>
+          readStatementConsentActions(pool, access(), actor, params.id, query, job.deadline, clock),
+        );
       },
     )
     .post(

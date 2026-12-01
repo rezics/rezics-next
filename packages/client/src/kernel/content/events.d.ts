@@ -1,5 +1,7 @@
 import { Type, type Static } from 'typebox';
 export declare const REACTION_KINDS: readonly ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'];
+export declare const COMMUNITY_POLL_BALLOT_CHANGED = "com.rezics.content.community-poll.ballot-changed.v1";
+export declare const COMMUNITY_POLL_CLOSED = "com.rezics.content.community-poll.closed.v1";
 export declare function CONTENT_EVENTS(): {
     readonly "com.rezics.content.review-discovery.opened.v1": Type.TObject<{
         route: Type.TInteger;
@@ -158,6 +160,9 @@ export declare function CONTENT_EVENTS(): {
     readonly 'com.rezics.content.report.resolved.v1': Type.TObject<{
         reportId: Type.TString;
     }>;
+    readonly 'com.rezics.content.report.withdrawn.v1': Type.TObject<{
+        reportId: Type.TString;
+    }>;
     readonly 'com.rezics.content.report.created.v1': Type.TObject<{
         reportId: Type.TString;
         targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"space">, Type.TLiteral<"realm">]>;
@@ -194,6 +199,7 @@ export declare function CONTENT_EVENTS(): {
         kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"board">]>;
         watchId: Type.TString;
     }>;
+    readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.board.slow-mode.changed.v1': Type.TObject<{
@@ -237,6 +243,10 @@ export declare function CONTENT_EVENTS(): {
         notebookId: Type.TString;
         subjectId: Type.TString;
         structureRevisionId: Type.TString;
+    }>;
+    readonly 'com.rezics.content.knowledge.notebook.renamed.v1': Type.TObject<{
+        notebookId: Type.TString;
+        metadataRevisionId: Type.TString;
     }>;
     readonly 'com.rezics.content.knowledge.document.created.v1': Type.TObject<{
         notebookId: Type.TString;
@@ -326,6 +336,11 @@ export declare function CONTENT_EVENTS(): {
         previousKind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
         kind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
     }>;
+    readonly "com.rezics.content.community-poll.ballot-changed.v1": Type.TObject<{
+        accountId: Type.TString;
+        threadId: Type.TString;
+    }>;
+    readonly "com.rezics.content.community-poll.closed.v1": Type.TObject<{}>;
     readonly 'com.rezics.content.author-item.projected.v1': Type.TObject<{
         authorAccountId: Type.TString;
         itemKind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"post">]>;

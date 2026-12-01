@@ -1,3 +1,6 @@
+import { checkInRoutes } from '../incentive/check-in-routes.ts';
+import { contributionProgressRoutes } from '../incentive/routes.ts';
+import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { initializeEventTypes } from '../events/catalogue.ts';
 import {
   ensureContentApplication,
@@ -23,6 +26,7 @@ import {
 } from '../zones/resource-application.ts';
 import { withRealmDisclosureWork } from '../search/adapters/index.ts';
 import { contentHttpDeclaration, mountContentHttp, type ContentHttpRoutes } from '../content/http.ts';
+import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
 import { createOperationCatalogue } from '@rezics/operations';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
@@ -69,6 +73,10 @@ import { followingSpaceTargets } from '../community/following-space-targets.ts';
 import { accessRoutes } from '../access/routes.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
+import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
+import { readPublicIdentityObservations } from '../access/account-data.ts';
+import { achievementRoutes } from '../achievement/routes.ts';
+import { createNativeAchievementProfilePublicationReader } from '../achievement/post-observation-native.ts';
 import { createRealmMembership } from '../community/membership.ts';
 type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
 import { realmReadEligibility } from '../community/access-capabilities.ts';
@@ -77,9 +85,12 @@ import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
 import { economySpotRoutes, type SpotAccessPort } from '../economy/spot-routes.ts';
+import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auction-routes.ts';
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
 import { economyMarketRepairRoutes, type EconomyMarketRepairPort } from '../economy/market-repair-routes.ts';
 import { economyTestFundingRoutes, type EconomyTestFundingPort } from '../economy/test-funding-routes.ts';
+import { economyPredictionRoutes } from '../economy/prediction-routes.ts';
+import type { PredictionParticipantPort } from '../economy/prediction/contract.ts';
 import type { EconomyWalletPort } from '../economy/contract.ts';
 import { collectionRoutes } from '../library/collection-routes.ts';
 import { continueRoutes } from '../library/continue-routes.ts';
@@ -110,11 +121,14 @@ import { bangumiImportRoutes } from '../library/list-import-bangumi-routes.ts';
 import { malImportRoutes } from '../library/list-import-mal-routes.ts';
 import { libraryExportRoutes } from '../library/library-export-routes.ts';
 import { libraryArchiveMergeRoutes } from '../library/library-archive-merge-routes.ts';
+import { passageNotebookRoutes } from '../library/passage-notebook-routes.ts';
 import { copyArchiveRoutes } from '../library/copy-archive-routes.ts';
 import { libraryArchiveCollectionRecoveryRoutes } from '../library/library-archive-collection-recovery-routes.ts';
 import { personalLibraryRoutes } from '../library/personal-routes.ts';
 import { aniListImportRoutes } from '../library/list-import-anilist-routes.ts';
 import { vndbImportRoutes } from '../library/list-import-vndb-routes.ts';
+import { goodreadsImportRoutes } from '../library/list-import-goodreads-routes.ts';
+import { createGoodreadsCatalogueReader, goodreadsRowIsbn } from '../composition/library-goodreads.ts';
 import { createDefaultShelfReads, type ShelfNativeReadBindings } from '../library/shelf-reader-defaults.ts';
 import { createContentShelfTitleSource, type ContentShelfTitleInputs } from '../library/shelf-title-content-source.ts';
 import { composeNativeContentShelfTitleInputs } from '../composition/content.ts';
@@ -143,6 +157,7 @@ import { bulkRoutes } from '../semantic/http/bulk.ts';
 import { sourceRecordRoutes } from '../semantic/http/source-records.ts';
 import { subjectRoutes } from '../semantic/http/subjects.ts';
 import { providerReviewQueueRoutes } from '../semantic/http/provider-review-queue.ts';
+import { withdrawnProposalRoutes } from '../semantic/http/withdrawn-proposals.ts';
 import {
   createSubjectPagePublication,
   mountSubjectPagePublication,
@@ -207,11 +222,17 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   /** Real wall time for request deadlines; defaults to the system clock at composition. */
   deadlineNow?: () => number;
   commerce?: CommerceDependencies;
+  achievementNode?: string;
   economy?: EconomyWalletPort;
   economySpot?: SpotAccessPort;
   economyMarket?: EconomyMarketPort;
+  economyAuction?: EconomyAuctionPort;
+  /** Includes the development auction declaration in the generated contract. */
+  describeEconomyAuction?: true;
   economyMarketRepair?: EconomyMarketRepairPort;
   economyTestFunding?: EconomyTestFundingPort;
+  economyPrediction?: PredictionParticipantPort;
+  contributionTrialView?: (deadline: number) => FirstPostViewPorts | null;
   moneyPolicy?: CommerceMoneyPolicy;
   content?: ContentRuntime &
     Partial<Pick<ContentBoardDependencies, 'cursorNow'>> & {
@@ -600,6 +621,13 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     workClient,
     access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
   });
+  withdrawnProposalRoutes(subjects as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    tokens,
+    routeKey: dependencies.routeKey,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
+  });
   const batched = bulkRoutes(subjects, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -642,6 +670,7 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
   });
   payoutRoutes(app, {
     ...dependencies,
+    clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   const commercial = commerceRoutes(app, {
@@ -670,6 +699,13 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     clock,
     ...(dependencies.economyMarket === undefined ? {} : { market: dependencies.economyMarket }),
   });
+  if (dependencies.economyAuction !== undefined || dependencies.describeEconomyAuction)
+    economyAuctionRoutes(app as unknown as ReturnType<typeof createApp>, {
+      pool: dependencies.pool,
+      cursorKeys: tokens,
+      clock,
+      ...(dependencies.economyAuction === undefined ? {} : { auction: dependencies.economyAuction }),
+    });
   if (dependencies.economyMarketRepair !== undefined)
     economyMarketRepairRoutes(app as unknown as ReturnType<typeof createApp>, dependencies.economyMarketRepair);
   if (dependencies.economyTestFunding !== undefined)
@@ -677,6 +713,43 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       pool: dependencies.pool,
       testFunding: dependencies.economyTestFunding,
     });
+  let achievementProfilePublication: ReturnType<typeof createNativeAchievementProfilePublicationReader> | undefined;
+  achievementRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    ...(dependencies.achievementNode === undefined ? {} : { node: dependencies.achievementNode }),
+    readProfilePublication(locator, context) {
+      achievementProfilePublication ??= createNativeAchievementProfilePublicationReader({
+        pool: dependencies.pool,
+        access: realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(app), realmRoleReader })),
+        tokens,
+        clock,
+      });
+      return achievementProfilePublication(locator, context);
+    },
+    async isProfileVisible(client, accountId) {
+      const [identity] = await readPublicIdentityObservations(client, [accountId]);
+      return (
+        identity?.state === 'active' &&
+        identity.kind === 'actor' &&
+        identity.nativeState === 'active' &&
+        !identity.authnFenced &&
+        (await readExplicitExposureGrant(client, 'achievements', accountId))
+      );
+    },
+  });
+  if (dependencies.economyPrediction !== undefined)
+    economyPredictionRoutes(app as unknown as ReturnType<typeof createApp>, {
+      pool: dependencies.pool,
+      prediction: dependencies.economyPrediction,
+    });
+  checkInRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
+  contributionProgressRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    trialView: dependencies.contributionTrialView ?? (() => null),
+  });
   let progress: ReturnType<typeof progressRoutes>;
   progress = progressRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
     routeKey: dependencies.routeKey,
@@ -737,8 +810,15 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       clock,
     };
   };
-  const viewerPersonalActions: ViewerPersonalActionsReader = (actor, rows, questionId, deadline) =>
-    readViewerPersonalActionsPage({ pool: dependencies.pool, viewerActionRuntime }, actor, rows, questionId, deadline);
+  const viewerPersonalActions: ViewerPersonalActionsReader = (actor, rows, questionId, deadline, bookCompletion) =>
+    readViewerPersonalActionsPage(
+      { pool: dependencies.pool, viewerActionRuntime },
+      actor,
+      rows,
+      questionId,
+      deadline,
+      bookCompletion,
+    );
   const feed = feedRoutes(continued as unknown as ReturnType<typeof definitionRoutes>, {
     tokens,
     pool: dependencies.pool,
@@ -791,6 +871,11 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     return realmParticipation(client, input, time);
   };
   const contentDependencies = {
+    ...createModerationDirectoryReaders({
+      pool: dependencies.pool,
+      clock,
+      access: () => resolveAccess({ actions: actionCatalogue(content), realmRoleReader }),
+    }),
     get editionPublisherAccess() {
       return resolveAccess({ actions: actionCatalogue(content), realmRoleReader });
     },
@@ -805,6 +890,9 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     tokens,
     ...(dependencies.content?.readConsent === undefined ? {} : { readConsent: dependencies.content.readConsent }),
     ...(dependencies.content?.fetchConfig === undefined ? {} : { fetchConfig: dependencies.content.fetchConfig }),
+    ...(dependencies.content?.acceptedAnswerBoardId === undefined
+      ? {}
+      : { acceptedAnswerBoardId: dependencies.content.acceptedAnswerBoardId }),
     ...(dependencies.content?.workflows === undefined ? {} : { workflows: dependencies.content.workflows }),
     ...(dependencies.content?.disclosureBarrier === undefined
       ? {}
@@ -997,6 +1085,11 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     ...(journalCommands === undefined ? {} : { journalCommands }),
     access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
   });
+  passageNotebookRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+    pool: dependencies.pool,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+  });
   copyArchiveRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
     pool: dependencies.pool,
     tokens,
@@ -1043,7 +1136,24 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
   });
-  const labels = personalLabelRoutes(vndbImports as unknown as ReturnType<typeof definitionRoutes>, {
+  const goodreadsImports = goodreadsImportRoutes(vndbImports as unknown as ReturnType<typeof definitionRoutes>, {
+    pool: dependencies.pool,
+    tokens,
+    clock,
+    now: () => clock().getTime(),
+    access: () => resolveAccess({ actions: actionCatalogue(goodreadsImports), realmRoleReader }),
+    normalizeIsbn: goodreadsRowIsbn,
+    match: (access) =>
+      createGoodreadsCatalogueReader({
+        pool: dependencies.pool,
+        access,
+        routeKey: dependencies.routeKey,
+        ...(dependencies.search ? { search: dependencies.search } : {}),
+      }),
+    ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
+    ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
+  });
+  const labels = personalLabelRoutes(goodreadsImports as unknown as ReturnType<typeof definitionRoutes>, {
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
     tokens,
@@ -1239,8 +1349,10 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof malImportRoutes> &
   ReturnType<typeof aniListImportRoutes> &
   ReturnType<typeof vndbImportRoutes> &
+  ReturnType<typeof goodreadsImportRoutes> &
   ReturnType<typeof libraryExportRoutes> &
   ReturnType<typeof libraryArchiveMergeRoutes> &
+  ReturnType<typeof passageNotebookRoutes> &
   ReturnType<typeof copyArchiveRoutes> &
   ReturnType<typeof libraryArchiveCollectionRecoveryRoutes> &
   ReturnType<CommunityHttpDeclaration['routes']> &
@@ -1258,15 +1370,21 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyRoutes> &
   ReturnType<typeof economySpotRoutes> &
   ReturnType<typeof economyMarketRoutes> &
+  ReturnType<typeof economyAuctionRoutes> &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
+  ReturnType<typeof achievementRoutes> &
+  ReturnType<typeof contributionProgressRoutes> &
+  ReturnType<typeof checkInRoutes> &
+  ReturnType<typeof economyPredictionRoutes> &
   ReturnType<typeof progressRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
   ReturnType<typeof hostedReadingRoutes> &
   ReturnType<typeof diaryRoutes> &
   ReturnType<typeof contextRoutes> &
-  ReturnType<typeof providerReviewQueueRoutes>;
+  ReturnType<typeof providerReviewQueueRoutes> &
+  ReturnType<typeof withdrawnProposalRoutes>;
 export type Kernel = KernelComposition;
 
 // Every route module inherits the same definition routes. Reuse their method types

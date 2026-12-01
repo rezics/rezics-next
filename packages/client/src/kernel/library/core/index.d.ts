@@ -14,6 +14,6 @@ export { collectionMetadataChangedFields, collectionMetadataMutationPlan, collec
 export type { CollectionRetentionHead } from './collection-mutation.ts';
 export { createCollectionHistoryPlans, COLLECTION_METADATA_HISTORY_LIMIT, COLLECTION_METADATA_HISTORY_PAGE_SIZE, COLLECTION_METADATA_HISTORY_MAX_PAGE_SIZE, } from './collection-history.ts';
 export type { CollectionHistoryStatementSizes, CollectionMetadataSnapshotInput, CollectionMetadataFieldInput, } from './collection-history.ts';
-export { parseCreate, parseUpdate, parseCopyRestore, subjectId as copySubjectId, vocabularyValue as copyVocabularyValue, revisionValue as copyRevisionValue, parseCopyConditionFields, isCopyConditionValue, CopyConditionInvalidError, } from './copy-input.ts';
+export { parseCreate, parseUpdate, parseCopyRestore, subjectId as copySubjectId, copyLocationValue, vocabularyValue as copyVocabularyValue, revisionValue as copyRevisionValue, parseCopyConditionFields, isCopyConditionValue, CopyConditionInvalidError, } from './copy-input.ts';
 export * from './copy-operations.ts';
 export { currentLibraryAccount } from './presentation.ts';

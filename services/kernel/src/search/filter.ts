@@ -1,6 +1,7 @@
 import { calendarRangeBounds, FilterError, type FilterDocument, type FilterRange, walkFilter } from '@rezics/filter';
 import type { FactClause } from './disclosure/check.ts';
 import { SearchUnavailableError } from './opensearch.ts';
+import { CALENDAR_INDEX_FORMAT } from './release-search-calendar.ts';
 
 type FilterClause =
   | { match_all: { _name: string } }
@@ -25,7 +26,7 @@ export function compileFilter(
     prefix: string;
     relationOverflow?: boolean;
     /** Only a prepared physical generation with the calendar mapping may supply this capability. */
-    calendarFormat?: 1;
+    calendarFormat?: typeof CALENDAR_INDEX_FORMAT;
   },
 ): { query: FilterClause; leaves: FilterLeaf[] } {
   const leaves: FilterLeaf[] = [];
@@ -131,7 +132,7 @@ export function compileFilter(
       const bounds = calendarRangeBounds(condition.range);
       if (!bounds) throw new FilterError('invalid_request', '/statement/range', 'invalid_format');
       // Existing callers remain closed until their preparation/publication lifecycle binds this format.
-      if (calendarFormat !== 1)
+      if (calendarFormat !== CALENDAR_INDEX_FORMAT)
         throw new SearchUnavailableError('Precise calendar filtering requires a prepared physical generation');
       if (bounds.lower !== undefined) clauses.push({ range: { 'facts.time_upper': { gte: bounds.lower } } });
       if (bounds.upper !== undefined) clauses.push({ range: { 'facts.time_lower': { lte: bounds.upper } } });

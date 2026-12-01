@@ -28,7 +28,7 @@ import type {
 } from '../progress-reads';
 import { progressFailureMessage, progressView } from '../progress-label';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 const target = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const button = `shrink-0`;
@@ -47,6 +47,7 @@ export function ConfiguredProgressPanel({
   credential,
   current,
   onAcknowledged,
+  refresh,
 }: {
   subjectId: string;
   type: string;
@@ -56,6 +57,7 @@ export function ConfiguredProgressPanel({
   credential: string;
   current: () => boolean;
   onAcknowledged: () => void;
+  refresh?: { pending: boolean; read: () => void };
 }) {
   const headingId = useId();
   const inputId = useId();
@@ -63,7 +65,12 @@ export function ConfiguredProgressPanel({
   const outcomeId = useId();
   const stored =
     progress.meaning === 'unsupported' ? '' : progress.meaning === 'absent' ? '' : (progress.session.amount ?? '');
-  const [draft, setDraft] = useState(stored);
+  const identity = JSON.stringify([
+    subjectId,
+    progress.meaning === 'unsupported' ? null : progress.session?.id,
+    progress.meaning === 'unsupported' ? null : (progress.session?.unit ?? progress.measure.unit.id),
+  ]);
+  const [draftState, setDraftState] = useState({ identity, stored, value: stored });
   const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
@@ -80,6 +87,12 @@ export function ConfiguredProgressPanel({
     recordKey: string;
   } | null>(null);
   const recordIntent = useRef<GuardedCommand<ProgressRecordInput, RecordResult> | null>(null);
+  const locked = pending || startIntent.current !== null || recordIntent.current !== null;
+  let draft = draftState.value;
+  if (!locked && (draftState.identity !== identity || draftState.stored !== stored)) {
+    if (draftState.identity !== identity || draft === draftState.stored) draft = stored;
+    setDraftState({ identity, stored, value: draft });
+  }
   const rules = progress.meaning === 'unsupported' ? undefined : progress.rules;
   const issue = progressDecimalIssue(draft, rules ?? {}, true);
   const unitLabel =
@@ -106,12 +119,15 @@ export function ConfiguredProgressPanel({
         )
       : null;
   const dirty = draft !== stored;
-  const locked = pending || startIntent.current !== null || recordIntent.current !== null;
   useAuthoringDeparture(
     () => dirty || locked,
     () => locked,
     `${subjectId}:${progress.meaning}:${'session' in progress ? progress.session.id : ''}:${draft}`,
   );
+
+  function setDraft(value: string) {
+    setDraftState((previous) => ({ ...previous, value }));
+  }
 
   function settle(result: GuardedOutcome) {
     setOutcome(result);
@@ -260,6 +276,17 @@ export function ConfiguredProgressPanel({
         <ProgressInputError id={errorId} issue={submitted ? issue : null} rules={rules} />
       </Field>
       <div className="flex flex-wrap gap-3">
+        {refresh ? (
+          <Button
+            type="button"
+            variant="outline"
+            className={quiet}
+            disabled={locked || refresh.pending}
+            onClick={() => current() && !locked && refresh.read()}
+          >
+            {m.library_progress_index_refresh()}
+          </Button>
+        ) : null}
         <Exposure operation="progress_session.record">
           <Button type="button" variant="default" className={button} disabled={locked} onClick={save}>
             {progress.meaning === 'absent' && !('session' in progress)
@@ -268,11 +295,22 @@ export function ConfiguredProgressPanel({
           </Button>
         </Exposure>
         {'session' in progress ? (
-          <Exposure operation="progress_session.record">
-            <Button type="button" variant="outline" className={quiet} disabled={locked} onClick={clearAmount}>
-              {m.library_configured_clear_progress()}
-            </Button>
-          </Exposure>
+          <>
+            <Exposure operation="progress_session.record">
+              <Button type="button" variant="outline" className={quiet} disabled={locked} onClick={clearAmount}>
+                {m.library_configured_clear_progress()}
+              </Button>
+            </Exposure>
+            <Exposure operation="progress_session.read">
+              <a
+                data-configured-progress-session
+                className={buttonVariants({ variant: 'link', className: target })}
+                href={`/${locale}/library/progress/${encodeURIComponent(progress.session.id)}`}
+              >
+                {m.library_progress_open()}
+              </a>
+            </Exposure>
+          </>
         ) : null}
       </div>
       {outcome?.state === 'conflict' ? <p role="alert">{m.library_configured_conflict()}</p> : null}

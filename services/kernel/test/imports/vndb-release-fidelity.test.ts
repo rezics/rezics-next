@@ -10,15 +10,15 @@ import {
   developmentStatusSchemeUri,
   developmentStatusTaxonomy,
   readVndbReleaseBindings,
-} from '../../../importer/src/vndb-release-fidelity.ts';
-import { CrossMediaDumpFiles, crossMediaAliases } from '../../../importer/src/cross-media-seed.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+} from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
+import { CrossMediaDumpFiles, crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import type { ApiRuntimeFailure } from './api-runtime-support.ts';
-import { importVndbReleaseFidelity } from '../../../importer/src/selected-import.ts';
+import { importVndbReleaseFidelity } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 

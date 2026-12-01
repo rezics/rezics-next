@@ -61,6 +61,18 @@ so a repeated query repeats that display, and each delivered `{query, display}` 
 Response admission copies that escaping and the 256 UTF-8-byte label bound on the closed `{trendingSearches, next:null}`
 envelope; it does not reimplement parseText, and a malformed page is unavailable as a whole.
 
+Search result rows keep their matching evidence in the same list item as the title. Search uses the shared
+`EmptyState` for empty results and recovery. The explanation is the live region, and retry, restart and sign-in
+are independent controls. Search keeps the executed query and the availability and focus rules for those controls.
+The Web [Retry-After parser](../kernel/retry-after.ts) and [wait hook](../kernel/use-retry-wait.ts) share the
+minimum-delay behavior with other page reads.
+
+The UI library's `SearchResultRow` owns subject result layout. The Web adapter supplies localized labels, covers,
+match evidence, facts and destinations. Account, collection, review and space results use the shared `ContentItem`
+with their admitted summaries. The results region supplies reader actions to those rows. Open the UI library's
+**Data Display → Search Result** for the primitive, or **Discover → Search → Result Components** in Web Storybook
+for each result kind rendered directly from synthetic data.
+
 ## Page presets
 
 The current admitted page can register a header search preset with its display scope, local Search action and
@@ -253,6 +265,8 @@ refinement carries that filter through its existing request bridge. Removing sco
 sibling predicates, clears the cursor and facet fields, and begins a fresh traversal. Changing to a different
 resource identity does the same: prior `f.*` values and the hit cursor cannot travel into the new predicate.
 Header GET and Filters submit follow that retirement. GET scope is authored intent, not access proof.
+Search results, header suggestions and Trending have a 15-second Web read deadline, including response decoding.
+When a read stalls, the current surface offers manual Retry and keeps its executed query or language.
 Search, typeahead and facet refusals consume the same native families, including `503 semantic_not_ready` as
 preparing. Retry keyboard focus binds to the executed request, reader, locale, checkpoint and native page
 observation. Realm catalogue More replaces at most 20 rows; failed continuations keep the admitted window; a native
@@ -341,7 +355,9 @@ Prepared documents, labels and links remain in the mounted visit and never enter
 
 ## Result traversal and native windows
 
-Composed Members replaces its single accepted native page only after successful explicit More (at most the planned limit, capped at 12 rows with facts when paged, or 24 in previews); sparse pages stay sparse, failures retry the same cursor, and cycles offer a fresh restart with at most 12 recent cursors plus one cycle checkpoint and two bounded counters per node. Outer or selected-leaf Retry-After is admitted as delay text on that list's failure; the list captures one absolute deadline when it accepts the failure, and expiry only enables an explicit retry of the same request.
+Each composed Members request uses the planned native page limit, capped at 12 rows with facts when paged and 24 in
+previews. See [composed member continuation](../features/pages/README.md#composed-member-continuation) for retention,
+presentation windows, cursor recovery and exact Retry-After handling.
 A malformed or over-limit native Members page is a 422 failed page before projection or cursor progress, not a sliced or filtered prefix. Retry-After delay text stays on outer and selected-leaf refusals; it is not attached to a 422 admission failure.
 
 ### Release child windows
@@ -383,6 +399,10 @@ work region, while closing, replacement, disposal or moving focus cancels recove
 
 Decision: Draft release criteria against the current native-admitted controls, retain incompatible operands for explicit correction, and apply only a valid GET that starts a fresh result traversal. Display-language preferences reuse Search's bounded ordered-language control; release-language conditions remain separate, and header suggestions are labelled but not role-restricted, so native validation remains final.
 
+The global release form groups matching criteria and result display preferences into two sections under one
+submit action. Date bounds and age-rating bounds stay together. The error summary links back to the original
+controls for correction before a new result traversal.
+
 ## Personal entry and score recovery
 
 Entry and score settlement retires private facts immediately after successful or uncertain delivery, then waits for
@@ -395,7 +415,7 @@ The pure personal-recovery entry owns read settlement; the mounted host supplies
 
 ## Canonical stories and verification limits
 
-The [canonical stories](../stories/header-search/README.md) cover resting, focused discovery, suggestions,
+The [canonical stories](../stories/discover/search/header-search/README.md) cover resting, focused discovery, suggestions,
 filter entry and phone interaction. Header story suggestion loaders project recorded search subjects onto the
 admitted suggestion page. The connected Archive Search story exercises the live header and existing filter form
 using synthetic catalogue results. Native rollout admission remains owned by Search and the current reader.

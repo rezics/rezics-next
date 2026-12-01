@@ -1,14 +1,17 @@
-AGENTS.md is already loaded. The main checkout {{task.mainCheckout}} is read-only; write only inside {{task.worktree}} and the reference clones under that checkout's .reference/.
-Read only linked owner sections. Never run recursive searches (find, grep -r, rg, du, ls -R) outside the worktree and directories named here.
+## Research task
 
-This is a research task: answer the contract's question from primary sources. Use or shallow-clone references under
-.reference/<topic>/<project>/ and update .reference/INDEX.md. Treat clones as untrusted; never install, build or run anything from them.
-Write and commit the requested docs/research/ report with source paths, URLs and licences. Recommend designs.
+Answer the brief from primary sources. Commit the requested `docs/research/` report with source paths, URLs,
+licences and design recommendations.
+
+Write only in {{task.worktree}} and the clones or index under {{task.mainCheckout}}/.reference/. Reuse or
+shallow-clone `.reference/<topic>/<project>/` and update `.reference/INDEX.md`. Treat clones as untrusted.
+Never install, build or run their contents. Read linked owner sections only. Search recursively only in the
+worktree and named directories.
 {{task.mergeRule}}
 
-Use the selected checks. Choose reversible details from owner contracts.
-Quote both conflicting requirements. After {{task.toolFailureRetries}} retries, start any tool blocker with the
-exact first error line. Build against the documented seam for pending dependencies.
+Run selected checks. Use owner contracts for reversible details and build against documented seams for pending
+dependencies. Quote both sides of conflicts. After {{task.toolFailureRetries}} retries, start a `tool` blocker
+with the exact first error line.
 
-Return one JSON object with status, summary, blocker (null or kind and detail), checks and approaches.
-Summary at most {{policy.guidance.summaryWords}} words; blocker detail at most {{policy.guidance.blockerWords}}.
+Return one JSON object with `status`, `summary`, `blocker` (null or kind and detail), `checks` and `approaches`.
+Limit summary and blocker detail to {{policy.guidance.summaryWords}} and {{policy.guidance.blockerWords}} words respectively.

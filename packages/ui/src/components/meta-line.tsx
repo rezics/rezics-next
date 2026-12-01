@@ -9,7 +9,7 @@ export function metaText(parts: readonly (string | null | undefined | false)[]):
 
 /** Render one inline metadata line. A break can occur before each separator, never after it. */
 export function MetaLine({ items, className }: { items: readonly MetaItem[]; className?: string }) {
-  const visible = items.filter((item) => item !== null && item !== undefined && item !== false && item !== '');
+  const visible = items.filter((item) => item != null && typeof item !== 'boolean' && item !== '');
   return (
     <span className={className}>
       {visible.map((item, index) => (

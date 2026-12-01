@@ -20,6 +20,7 @@ import {
   SEARCH_IDENTITY_WRITER_DISPATCH,
   type IdentityEpochParticipantPorts,
   type IdentityStepReceiptLocator,
+  type LibraryDirectoryTicketTurn,
 } from './contract/identity-epoch-ports.ts';
 import type { SearchCurrentnessPort } from './contract/domain-ports.ts';
 import { createIdentityCoordination, type IdentityCoordination } from './application/identity-coordination.ts';
@@ -34,7 +35,12 @@ import {
 import { stepIdentityEpochMapping } from './identity-epoch-mapping.ts';
 import { identityEpochStore } from './identity-adapters/index.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
-import { IdentityEpochStoreError } from './contract/identity-errors.ts';
+import {
+  IdentityEpochStoreError,
+  LibraryDirectoryTicketContinuation,
+  LibraryIdentityWorkAdvanced,
+  LibraryIdentityWorkPending,
+} from './contract/identity-errors.ts';
 import { registeredSemanticDomain } from './adapters/registry.ts';
 import control from './identity-epoch-coordinator-control.sql';
 import { withReadTransaction } from './read.ts';
@@ -187,16 +193,37 @@ export function registerIdentityEpochCoordinator(
     ...COMMAND_STEP_RETRIES,
   });
   const produce = DBOS.registerStep(
-    async (job: JobLocator, step: IdentityStepName) => {
+    async (job: JobLocator, step: IdentityStepName, ticket?: LibraryDirectoryTicketTurn) => {
       const ref = nativeJob(job);
+      if (ticket && step !== 'library-private-follow-counts') throw invalidProgress();
       const dispatched = installed(context.pool).identity.dispatch(step, stepIdentityEpochMapping);
       if ('kind' in dispatched) throw unavailable('Identity coordinator received a control step');
       return withIdentitySourceConsumerMaintenance(
-        { pool: context.pool, env: context.env, clock: context.clock },
+        {
+          pool: context.pool,
+          env: context.env,
+          clock: context.clock,
+          ...(step === 'library-private-follow-counts' ? { independentLibraryReceiver: true } : {}),
+          ...(step === 'search-canonical-index' ? { independentSearchReceiver: true } : {}),
+        },
         { deadline: Date.now() + 30_000 },
         async () => {
           // The producer rereads its saved frontier and commits locally. Its home has been released on return.
-          const progress = await dispatched.run(context.pool, ref);
+          let progress: IdentityStepProgress;
+          try {
+            progress =
+              step === 'library-private-follow-counts'
+                ? await dispatched.run(context.pool, ref, ticket ?? 'select-ticket')
+                : await dispatched.run(context.pool, ref);
+          } catch (error) {
+            if (step === 'library-private-follow-counts' && error instanceof LibraryDirectoryTicketContinuation)
+              return { libraryTicket: error.ticket };
+            if (step === 'library-private-follow-counts' && error instanceof LibraryIdentityWorkAdvanced)
+              return { libraryAdvanced: true as const };
+            if (step === 'library-private-follow-counts' && error instanceof LibraryIdentityWorkPending)
+              return { libraryPending: true as const };
+            throw error;
+          }
           return {
             receipt: receiptLocator(ref, step, progress),
             state: progress.state,
@@ -279,6 +306,18 @@ export function registerIdentityEpochCoordinator(
           // Every turn reads current control. The writer independently proves the producer's exact
           // request before advancing one native page. A new segment always starts with the producer.
           const result: ProducerPage = writerPage ?? (await produce(job, next));
+          if ('libraryPending' in result) break;
+          if ('libraryTicket' in result) {
+            const acted = await produce(job, next, result.libraryTicket);
+            if ('libraryPending' in acted) break;
+            if (!('libraryAdvanced' in acted)) throw invalidProgress();
+            previous = null;
+            continue;
+          }
+          if ('libraryAdvanced' in result) {
+            previous = null;
+            continue;
+          }
           if (result.writerRequested) {
             const writer = await prepareSearchWriter(result.receipt);
             if (writer.state !== 'prepared' && writer.state !== 'progress')

@@ -2,7 +2,22 @@ import { expect, test } from 'bun:test';
 import { createReleasedRelationDirectionResolver } from '@rezics/definitions';
 import { releaseDigest, valueSchema, DATA_TYPES, type Release } from '../src/index.ts';
 import { bundledDigest, bundledRelease } from '../src/bundled.ts';
+import { bundledLegacyCopyStatusLabels, bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
+import display from '../release/display.json';
 import { releaseDigest as portableDigest } from '../src/browser.ts';
+
+test('the bundled display entry preserves released descriptions and fixed legacy copy labels', () => {
+  const descriptions = Object.entries(bundledRelease.types).filter(([, type]) => type.descriptions);
+  expect(Object.keys(display.typeDescriptions).sort()).toEqual(descriptions.map(([id]) => id).sort());
+  for (const [id, type] of descriptions) expect(bundledTypeDescriptions(id)).toEqual(type.descriptions);
+  const statuses = bundledRelease.libraryProfiles!['legacy-fixed-v1']!.copies!.kinds.find(
+    (kind) => kind.id === 'legacy-unspecified',
+  )!.statuses;
+  expect(Object.keys(display.legacyCopyStatusLabels).sort()).toEqual(statuses.map(({ id }) => id).sort());
+  for (const { id, labels } of statuses) expect(bundledLegacyCopyStatusLabels(id)).toEqual(labels);
+  expect(bundledTypeDescriptions('constructor')).toBeUndefined();
+  expect(bundledLegacyCopyStatusLabels('__proto__')).toBeUndefined();
+});
 
 test('browser package exports load portable helpers and compiled data without native initialization', async () => {
   const result = await Bun.build({

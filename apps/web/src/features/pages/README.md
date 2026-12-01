@@ -136,6 +136,21 @@ The shared pattern is `Patterns/Subjects/Purchase entry slot` (empty, populated,
 
 Decision: `CompositionRender` keeps its Puck render config while its registry has equal entries and its definitions, root and document root are unchanged, and each slot callback is invoked for its content, so composed controls stay mounted through sibling and route re-renders while a new document or registry entry still remounts them.
 
+## Configured Type List
+
+Subject and Zone Type Lists use the same native-window presentation with the order and links supplied by each
+route. An empty window with a next cursor explains that more results may follow and keeps the exact continuation
+link. A terminal empty window uses the shared `EmptyState` title as a polite status. Failed reads keep the
+owning route's recovery message and action.
+
+The shared [cover preview](../../../../../packages/ui/src/components/cover-card.tsx) mounts each row once. The
+same named list snaps horizontally below the grid breakpoint and becomes a grid above it. The scroll
+container has a keyboard tab stop at the narrow width. Dedicated full lists use the regular cover grid.
+
+Native response admission retains the absolute minimum delay from the shared [Retry-After parser](../../kernel/retry-after.ts).
+The [wait hook](../../kernel/use-retry-wait.ts) enables manual actions when the delay passes. The selected
+Realm list still binds Retry, its exact cursor and focus to the current reader and visit.
+
 ## Composed member continuation
 
 Decision: each mounted Members node retains first-admitted rows and supplied facts in native order per canonical
@@ -143,9 +158,10 @@ Subject ID; More/Retry appends one native page, transient failures preserve the 
 restart replaces the reading.
 
 Collection and Library Members keep all explicitly revealed rows, including through duplicate-only and empty
-intermediate pages. Subject UUID comparison ignores letter case. The first disclosed row owns its label, summary
-and facts together; a duplicate never replaces or supplements them. Facts remain supplied card metadata, with no
-derived total or authority and no extra lookups. This replaces the renderer's previous one-page retention.
+intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. Previous
+and Next traverse loaded windows locally, while More reads from the current native frontier. Subject UUID
+comparison ignores letter case. The first disclosed row owns its label, summary and facts together. Facts remain
+supplied card metadata, with no derived total or authority and no extra lookups.
 
 Each explicit More/Retry makes one existing bounded native page read. No prefetch, refill or scan runs. The node
 retains only projected cards, their facts, a canonical identity set, the current cursor and the existing bounded
@@ -159,9 +175,10 @@ Each node owns its reading independently. Existing dedicated full-list route lin
 
 The persistent polite status starts empty on hydration and clears completion while loading. Each admitted explicit
 page announces the actual newly visible count, including zero, with the existing eight-locale completion/end
-messages. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps
-visible focus. A surviving More keeps focus. Exhaustion moves focus to the local visible end marker only if the
-reader stayed on the requesting trigger; moved focus and retired requests cannot reclaim it.
+messages. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps visible focus. A More
+that keeps the same window retains focus until exhaustion, when focus moves to the visible end marker. A
+replacement window focuses the section heading for keyboard traversal. Moved focus and retired requests cannot
+reclaim it.
 
 `member-list-continuation.test.tsx` pins retained order/counts, native facts, independent nodes, exact retry,
 restart/retirement and keyboard exhaustion. Continued/Exhausted stories use illustrative native-format responses
@@ -560,13 +577,16 @@ Details disclosure for Book, Game and Screen. `book-overview.tsx` retains the ex
 reads. Identity keeps native cover/media, creator and Library actions. The public figure retains its own count;
 imported scores and personal votes never substitute for an aggregate.
 
-Decision: mount the existing `BookOverviewRating` once after synopsis and domain facts and before reviews, under
-the same rating providers and native lifetime; give Library actions a full-width wrapping row before secondary
-reactions, Follow and overflow. The retained component/slot names also serve Game and Screen. Missing sources stay
-missing, unavailable sources retain their warnings, and public/question/private recovery remains independent.
-Presentation rerenders keep the current private draft; viewer or source retirement remains the native owner's
-decision. Both action rows wrap at phone and desktop widths, with currentness, permission and uncertain-outcome
-messages beside the affected controls. Existing copy supports all eight locales.
+`WorkRatingHeadline` links the admitted public figure to `WorkRatings` after the synopsis and domain facts.
+Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
+Changing the selection updates the figure and distribution together. The expanded comparison and personal
+controls retain their existing rating providers, recovery and ownership.
+
+`WORK_RATING_SOURCES` is an optional Web binding. Its `press` object maps `book`, `screen` or `game` to a
+Realm UUID. Its `questions` object maps a Realm UUID to a question UUID; an unspecified Realm uses the standard
+Work question. Candidate sources come from the admitted route and a bounded Space subscription read. A candidate
+needs a current native question, Realm and aggregate response before it appears. Viewer replacement retires
+results and outstanding reads. Realm-only pages keep the audience figure and personal control out of that scope.
 
 | Actual shared consumer                                                                                                                                                                                          | Reading placement inherited                                   | Header geometry inherited                   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
@@ -600,7 +620,7 @@ remain unchanged. The Book showcase owns its comprehensive fixture family indepe
 
 ### Routed Anime reading
 
-`Library/Anime` uses the actual `PageStory` route tree and the installed Subject shell and presentation profile.
+`Subjects/Screen Works/Anime Series Page` uses the actual `PageStory` route tree and the installed Subject shell and presentation profile.
 The canonical synthetic production is shared by the page composer, Screen profile and inverse membership reader;
 seasons and episodes keep their own identities, assertions, references, position strings and private Library state.
 The main entry is a stable page with manual tabs. Contents, Characters, Credits, Relations, Reviews, Discussion,

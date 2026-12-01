@@ -13,6 +13,7 @@ import definitions from '../recorded/definitions-release.json';
 export const catalogueCreatedId = '00000000-0000-4000-8000-00000000c001';
 export type CreateScenario =
   | 'ready'
+  | 'large-directory'
   | 'loading'
   | 'empty'
   | 'definitions-unavailable'
@@ -114,12 +115,25 @@ export function catalogueCreateFixture(scenario: CreateScenario = 'ready', local
   }
   const request = () =>
     new Request('https://site.invalid/api', { method: 'POST', headers: { authorization: 'Bearer fixture' } });
-  const directoryTypes = () =>
-    (activeScenario === 'empty' ? [] : createTypes(definitions.release, locale)).map((type) => ({
+  const directoryTypes = () => {
+    const released = activeScenario === 'empty' ? [] : createTypes(definitions.release, locale);
+    if (activeScenario === 'large-directory') {
+      const fixtures = Array.from({ length: 240 - released.length }, (_, index) => {
+        const sample = released[index % released.length]!;
+        return {
+          id: `preview:Type${index + 1}`,
+          label: `${sample.label} — ${index + 1}`,
+          description: index % 4 === 0 ? '' : sample.description,
+        };
+      });
+      released.push(...fixtures);
+    }
+    return released.map((type) => ({
       ...type,
       labelLanguage: locale,
       ...(type.description ? { descriptionLanguage: locale } : {}),
     }));
+  };
   const transport: CreateTransport = {
     definitions: async (refresh = false) => {
       definitionReads++;
@@ -145,10 +159,11 @@ export function catalogueCreateFixture(scenario: CreateScenario = 'ready', local
             a.id === 'schema:Movie' ? -1 : b.id === 'schema:Movie' ? 1 : a.label.localeCompare(b.label),
           );
         const after = input.cursor ? Number(input.cursor) : 0;
+        const limit = activeScenario === 'large-directory' ? 20 : 1;
         return {
           ok: true,
-          types: matching.slice(after, after + 1),
-          next: after + 1 < matching.length ? String(after + 1) : null,
+          types: matching.slice(after, after + limit),
+          next: after + limit < matching.length ? String(after + limit) : null,
         };
       },
       descriptor: async (typeId) => {

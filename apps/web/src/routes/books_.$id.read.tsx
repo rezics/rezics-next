@@ -5,8 +5,12 @@ import {
   parseHostedBookSearch,
   readHostedBookVisit,
 } from '../books/reader/route';
+import type { BookChapterPage } from '../books/reader/source';
+import { HostedReaderProgress } from '../books/reader/progress';
+import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
+import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
-import { useContext } from 'react';
+import { useCallback, useContext } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { pageHead } from '../shell/head';
@@ -21,11 +25,11 @@ export const Route = createFileRoute('/books_/$id/read')({
   shouldReload: true,
   pendingMs: 0,
   loaderDeps: ({ search }) => search,
-  loader: ({ params, deps, abortController }) =>
-    readHostedBookVisit({
-      data: { catalogueId: params.id, locale: getLocale(), search: deps },
-      signal: abortController.signal,
-    }),
+  loader: async ({ params, deps, abortController }) => {
+    const data = { catalogueId: params.id, locale: getLocale(), search: deps };
+    const { signal } = abortController;
+    return (await loadOfflineBookVisit(data, signal)) ?? readHostedBookVisit({ data, signal });
+  },
   head: ({ match }) =>
     pageHead({ title: m.book_reader_title(), robots: 'noindex, follow' }, pageHeadContext(match.pathname)),
   pendingComponent: BookReaderPending,
@@ -53,23 +57,56 @@ function BookReaderRoute() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const client = useContext(QueryClientContext);
+  const locale = getLocale();
+  const reload = useCallback(() => void router.invalidate(), [router]);
+  const navigate = (href: string) => void router.navigate({ href });
+  useOfflineBookConnectivity({ catalogueId: id, locale, search }, reload);
+  const downloads = <DownloadedBookChapters locale={locale} navigate={navigate} />;
+  if (visit.state === 'offline-ready' || visit.state === 'offline-unavailable')
+    return (
+      <>
+        {downloads}
+        <OfflineBookVisitView
+          key={JSON.stringify([locale, id, search])}
+          visit={visit}
+          locale={locale}
+          reload={reload}
+        />
+      </>
+    );
   const navigation = hostedBookNavigationForRouter(
     router,
     client,
     visit.state === 'ready' ? visit.admission.viewer.kind : 'session',
   );
+  const reader = visit.state === 'ready' ? visit.admission.viewer : null;
+  const subjectId = visit.state === 'ready' ? visit.subjectId : undefined;
   return (
-    <HostedBookVisitView
-      visit={visit}
-      navigation={navigation}
-      location={{ catalogueId: id, search }}
-      locale={getLocale()}
-      navigate={(href) => {
-        void router.navigate({ href });
-      }}
-      reload={() => {
-        void router.invalidate();
-      }}
-    />
+    <>
+      {downloads}
+      <HostedBookVisitView
+        visit={visit}
+        navigation={navigation}
+        location={{ catalogueId: id, search }}
+        locale={locale}
+        navigate={navigate}
+        reload={reload}
+        {...(reader?.kind === 'session' && subjectId
+          ? {
+              renderProgress: (page: BookChapterPage, isCurrent: () => boolean) => (
+                <HostedReaderProgress
+                  key={JSON.stringify([reader.subject, subjectId, page.address])}
+                  page={page}
+                  viewer={reader.subject}
+                  subjectId={subjectId}
+                  locale={locale}
+                  isCurrent={isCurrent}
+                  navigate={navigate}
+                />
+              ),
+            }
+          : {})}
+      />
+    </>
   );
 }

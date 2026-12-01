@@ -39,7 +39,24 @@ import {
   parseDiscoveryDocumentKey,
   validateDiscoveryDocument,
 } from './discovery-documents.ts';
+import { lockDiscoveryGenerationTransaction, tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
+import {
+  checkDiscoveryShardCheckpoint,
+  observeDiscoveryShardCheckpoint,
+  type OpenDiscoveryShardCheckpoint,
+} from './discovery-shard-custody.ts';
+import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
+import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
+import {
+  completeDiscoveryReplacement,
+  currentDiscoveryReplacementCoverage,
+  lockDiscoveryReplacement,
+  readDiscoveryReplacement,
+  requireDiscoveryReplacement,
+  requireUnclaimedDiscoveryPublication,
+  reserveDiscoveryReplacement,
+} from './discovery-replacement.ts';
 import {
   discoveryFailureObservation,
   discoveryFinalizationTrace,
@@ -55,6 +72,7 @@ import { discoveryCapabilityWitnesses, SECOND_SCOPE_PUBLIC_METADATA_KINDS } from
 import type { DiscoveryCapabilityWitnesses } from './discovery-readiness.ts';
 import { discardConnection } from '../database/pool.ts';
 import { MAX_SUBJECT_GENERATIONS } from './generation-limit.ts';
+import { CALENDAR_INDEX_FORMAT, LEGACY_CALENDAR_INDEX_FORMAT } from './release-search-calendar.ts';
 import {
   createSubjectIndex,
   observedWrite,
@@ -644,7 +662,7 @@ export async function rebuildSubjects(options: {
           return (
             observed.matchAtoms &&
             isDeepStrictEqual(observed.metadata, activationMetadata) &&
-            observed.metadata.calendar_range_ready === 1 &&
+            observed.metadata.calendar_range_ready === CALENDAR_INDEX_FORMAT &&
             observed.metadata.calendar_range_incarnation === calendarIncarnation &&
             (await readSubjectIndexUuid(search, options.prefix, generation)) === calendarIncarnation
           );
@@ -2103,22 +2121,31 @@ function metadataEmptyIndexProbe(search: OpenSearch, target: DiscoveryTarget, ba
   };
 }
 
-async function retireDiscoveryCapability(pool: Pool, target: DiscoveryTarget) {
-  const index = discoveryIndexName(target.prefix, target.generation);
-  await withSearchConnection(pool, async (client) => {
+async function withDiscoveryReplacementLock<T>(pool: Pool, prefix: string, work: (client: PoolClient) => Promise<T>) {
+  return withSearchConnection(pool, async (client) => {
     await client.query('BEGIN');
     try {
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [index]);
-      await client.query(
-        `UPDATE search.discovery_generation SET state='retiring' WHERE partition_no=0 AND prefix=$1 AND generation=$2
-       AND index_uuid=$3 AND incarnation=$4::uuid AND state NOT IN ('active','retired','quarantined')`,
-        [target.prefix, target.generation, target.uuid, target.incarnation],
-      );
+      await lockDiscoveryReplacement(client, prefix);
+      const result = await work(client);
       await client.query('COMMIT');
+      return result;
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
     }
+  });
+}
+
+async function retireDiscoveryCapability(pool: Pool, target: DiscoveryTarget) {
+  const index = discoveryIndexName(target.prefix, target.generation);
+  await withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [index]);
+    await client.query(
+      `UPDATE search.discovery_generation SET state='retiring' WHERE partition_no=0 AND prefix=$1 AND generation=$2
+       AND index_uuid=$3 AND incarnation=$4::uuid AND state NOT IN ('active','retired','quarantined')
+       AND NOT EXISTS(SELECT 1 FROM search.discovery_replacement a WHERE (a.prefix,a.generation)=($1,$2))`,
+      [target.prefix, target.generation, target.uuid, target.incarnation],
+    );
   });
 }
 
@@ -2161,7 +2188,11 @@ async function restartMetadataReconciliation(pool: Pool, target: DiscoveryTarget
   );
 }
 
-export async function discoveryAliasMatches(search: OpenSearch, target: DiscoveryTarget): Promise<boolean> {
+export async function discoveryAliasMatches(
+  search: OpenSearch,
+  target: DiscoveryTarget,
+  mode: 'current' | 'historical' = 'current',
+): Promise<boolean> {
   let response: { status: number; body: unknown };
   try {
     response = await search.request('GET', `/_alias/${discoveryAlias(target.prefix)}`);
@@ -2175,7 +2206,7 @@ export async function discoveryAliasMatches(search: OpenSearch, target: Discover
   return (
     Object.keys(response.body).length === 1 &&
     Object.hasOwn(response.body, discoveryIndexName(target.prefix, target.generation)) &&
-    (await discoveryPhysicalTargetMatches(search, target))
+    (await discoveryPhysicalTargetMatches(search, target, mode))
   );
 }
 
@@ -2184,42 +2215,72 @@ async function completeDiscoveryActivation(
   pool: Pool,
   target: DiscoveryGeneration,
   previous: DiscoveryGeneration | undefined,
+  registration?: DiscoveryHomeRegistration,
+  openShardCheckpoint?: OpenDiscoveryShardCheckpoint,
 ) {
   if (!target.capability || !discoveryCapabilityMatches(target, target.capability, target.capability.witnesses))
     throw new SearchUnavailableError('Discovery activation capability is unavailable');
-  await withSearchConnection(pool, async (client) => {
-    await client.query('BEGIN');
-    try {
-      if (previous)
-        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-          discoveryIndexName(target.prefix, previous.generation),
-        ]);
-      const ready = await client.query<{ state: string }>(
-        `SELECT state FROM search.discovery_generation
+  return withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
+    await requireUnclaimedDiscoveryPublication(client, target.prefix);
+    const attempt = await readDiscoveryReplacement(client, target.prefix);
+    if (attempt) requireDiscoveryReplacement(attempt, target, previous);
+    if (previous) {
+      const previousIndex = discoveryIndexName(target.prefix, previous.generation);
+      if (attempt) {
+        if (!(await tryLockDiscoveryPhysicalWriter(client, previousIndex))) return false;
+      } else {
+        await client.query(lockDiscoveryGenerationTransaction, [previousIndex]);
+      }
+    }
+    let checkShardCheckpoint;
+    if (attempt?.release_head != null && openShardCheckpoint) {
+      if (!(await tryLockDiscoveryPhysicalWriter(client, discoveryIndexName(target.prefix, target.generation))))
+        return false;
+      // Read Engine state before taking the short Privacy and receiver locks.
+      checkShardCheckpoint = await openShardCheckpoint(target);
+    }
+    if (
+      attempt &&
+      !(await currentDiscoveryReplacementCoverage(
+        client,
+        target,
+        attempt,
+        registration,
+        'settle',
+        checkShardCheckpoint,
+      ))
+    )
+      return false;
+    const ready = await client.query<{ state: string }>(
+      `SELECT state FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND index_uuid=$3 AND incarnation=$4::uuid
            AND state IN ('ready','active') AND capability=$5::jsonb FOR UPDATE`,
-        [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(target.capability)],
+      [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(target.capability)],
+    );
+    if (ready.rows[0]?.state === 'active') return true;
+    if (ready.rows[0]?.state !== 'ready') throw new SearchUnavailableError('Discovery activation target changed');
+    if (attempt) {
+      const retired = await client.query(
+        `UPDATE search.discovery_generation SET state='retiring'
+           WHERE partition_no=0 AND prefix=$1 AND state='active'
+             AND (generation,index_uuid,incarnation)=($2,$3,$4::uuid)`,
+        [target.prefix, attempt.previous_generation, attempt.previous_uuid, attempt.previous_incarnation],
       );
-      if (ready.rows[0]?.state === 'active') {
-        await client.query('COMMIT');
-        return;
-      }
-      if (ready.rows[0]?.state !== 'ready') throw new SearchUnavailableError('Discovery activation target changed');
+      if (retired.rowCount !== 1) throw new SearchUnavailableError('Discovery replacement predecessor changed');
+    } else {
       await client.query(
         "UPDATE search.discovery_generation SET state='retiring' WHERE partition_no=0 AND prefix=$1 AND state='active' AND generation<>$2",
         [target.prefix, target.generation],
       );
-      await client.query(
-        `UPDATE search.discovery_generation SET state='active',activated_at=clock_timestamp()
+    }
+    await client.query(
+      `UPDATE search.discovery_generation SET state='active',activated_at=clock_timestamp()
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='ready'
            AND index_uuid=$3 AND incarnation=$4::uuid`,
-        [target.prefix, target.generation, target.uuid, target.incarnation],
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
+      [target.prefix, target.generation, target.uuid, target.incarnation],
+    );
+    if (attempt) await completeDiscoveryReplacement(client, target.prefix, attempt.attempt);
+    return true;
   });
 }
 
@@ -2635,6 +2696,12 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
   metadataProducers?: DiscoveryMetadataProducers;
   capabilityWitnesses?: DiscoveryCapabilityWitnesses;
   activeCoverage?: ReturnType<typeof createDiscoveryActiveCoverage>;
+  enqueueShardRepair?: (job: PublicFilterConsumerJob, deadline: number) => Promise<void>;
+  resolveDefaultHomeRegistration?: (
+    target: DiscoveryTarget,
+    registry: DiscoveryRegistry,
+    deadline: number,
+  ) => Promise<DiscoveryHomeRegistration | undefined>;
 };
 
 function readActiveCoverage(pool: Pool, active: DiscoveryGeneration, requiredKinds: readonly string[]) {
@@ -2691,7 +2758,7 @@ export async function advanceDiscovery(options: AdvanceDiscoveryOptions) {
     return await withSearchTurn(context, (turn) => {
       if (process.env.REZICS_MIXED_HOME_TIMING === '1')
         trace = discoveryFinalizationTrace(options.prefix, turn.deadline);
-      return advanceDiscoveryTurn({ ...options, search: turn.search(options.search) }, trace);
+      return advanceDiscoveryTurn({ ...options, deadline: turn.deadline, search: turn.search(options.search) }, trace);
     });
   } catch (error) {
     trace?.report({ outcome: 'error', error: discoveryFailureObservation(error) });
@@ -2704,6 +2771,33 @@ async function advanceDiscoveryTurn(
   trace?: DiscoveryFinalizationTrace,
 ): Promise<void | 'waiting-for-review-invalidation' | 'waiting-for-replay'> {
   const { pool, search, prefix, registry } = options;
+  const resolveHomeRegistration = async (target: DiscoveryGeneration) => {
+    const deadline = Date.now() + 250;
+    if (!options.resolveDefaultHomeRegistration || (options.deadline ?? Infinity) <= deadline + 1000) return;
+    trace?.step('default-home-coverage');
+    try {
+      return await options.resolveDefaultHomeRegistration(target, registry, deadline);
+    } catch {
+      return undefined;
+    }
+  };
+  let shardReplay: PublicFilterConsumerJob | undefined;
+  const enqueueShardRepair = options.enqueueShardRepair;
+  const openShardCheckpoint: OpenDiscoveryShardCheckpoint | undefined = enqueueShardRepair
+    ? async (target) => {
+        const observed = await observeDiscoveryShardCheckpoint(search, target);
+        return (proof, named) => {
+          const checked = checkDiscoveryShardCheckpoint(target, proof, named, observed);
+          shardReplay = checked.repair;
+          return checked.current;
+        };
+      }
+    : undefined;
+  const queueShardReplay = async () => {
+    if (!shardReplay || !enqueueShardRepair) return false;
+    await enqueueShardRepair(shardReplay, deadlineFor(30_000));
+    return true;
+  };
   const metadataProducers = searchTurnMetadataProducers(options.metadataProducers ?? {}, 'population');
   const requiredKinds = options.requiredKinds ?? Object.keys(metadataProducers);
   const witnesses = options.capabilityWitnesses ?? (await discoveryCapabilityWitnesses(metadataProducers));
@@ -2719,11 +2813,20 @@ async function advanceDiscoveryTurn(
   for (const ready of generations) {
     if (ready.state !== 'ready') continue;
     trace?.start(ready.generation, 'recover-alias');
-    if (await discoveryAliasMatches(search, ready)) {
-      // The alias may have committed after the previous turn lost its response. Preserve the
-      // already published copy before evaluating whether today's registry needs a successor.
+    if (await discoveryAliasMatches(search, ready, 'historical')) {
+      // A lost alias reply retains the same physical pair, including while a new owner cut prepares.
       trace?.step('recover-active-cas');
-      await completeDiscoveryActivation(pool, ready, active);
+      if (!(await completeDiscoveryActivation(pool, ready, active, undefined, openShardCheckpoint))) {
+        if (await queueShardReplay()) return 'waiting-for-replay';
+        const registration = await resolveHomeRegistration(ready);
+        if (
+          !registration ||
+          !(await completeDiscoveryActivation(pool, ready, active, registration, openShardCheckpoint))
+        ) {
+          await queueShardReplay();
+          return 'waiting-for-replay';
+        }
+      }
       trace?.report({ outcome: 'active' });
       return;
     }
@@ -2738,18 +2841,38 @@ async function advanceDiscoveryTurn(
       ? options.activeCoverage(active, requiredKinds)
       : readActiveCoverage(pool, active, requiredKinds));
   }
-  let retiredCapturedTarget = false;
+  let removedCandidate = false;
   for (const candidate of generations) {
-    if (!candidate.uuid || ['active', 'allocated', 'retiring', 'retired', 'quarantined'].includes(candidate.state))
-      continue;
-    if (!(await discoveryPhysicalTargetMatches(search, candidate))) {
+    if (['active', 'retiring', 'retired', 'quarantined'].includes(candidate.state)) continue;
+    const index = discoveryIndexName(prefix, candidate.generation);
+    const physical = await readDiscoveryPhysicalIdentity(search, index);
+    const matches =
+      physical !== null &&
+      physical.incarnation === candidate.incarnation &&
+      (candidate.uuid === null || candidate.uuid === physical.uuid);
+    if (matches && physical.calendarFormat === LEGACY_CALENDAR_INDEX_FORMAT) {
+      // Preserve population and replay state with its exact physical copy.
+      // Only retiring rows enter the deletion supervisor.
+      trace?.start(candidate.generation, 'quarantine-calendar-format');
+      await withDiscoveryReplacementLock(pool, prefix, (client) =>
+        client.query(
+          `UPDATE search.discovery_generation SET state='quarantined'
+           WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND incarnation=$3::uuid
+             AND index_uuid IS NOT DISTINCT FROM $4 AND state=$5
+             AND NOT EXISTS(SELECT 1 FROM search.discovery_replacement a WHERE (a.prefix,a.generation)=($1,$2))`,
+          [prefix, candidate.generation, candidate.incarnation, candidate.uuid, candidate.state],
+        ),
+      );
+      trace?.report({ outcome: 'calendar-format-changed' });
+      removedCandidate = true;
+    } else if (candidate.uuid && !matches) {
       trace?.start(candidate.generation, 'retire-physical-target');
       await retireDiscoveryCapability(pool, candidate);
       trace?.report({ outcome: 'physical-target-changed' });
-      retiredCapturedTarget = true;
+      removedCandidate = true;
     }
   }
-  if (retiredCapturedTarget) return;
+  if (removedCandidate) return;
   if (
     generations.length === 0 ||
     generations.every((row) => ['retiring', 'quarantined'].includes(row.state)) ||
@@ -2778,7 +2901,7 @@ async function advanceDiscoveryTurn(
     // A lost allocation response is recovered from one exact physical observation. Expiry leaves
     // the durable allocated row for a later turn; it cannot bind an unobserved UUID or incarnation.
     const physical = await readDiscoveryPhysicalIdentity(search, index);
-    if (!physical || physical.incarnation !== target.incarnation)
+    if (!physical || physical.incarnation !== target.incarnation || physical.calendarFormat !== CALENDAR_INDEX_FORMAT)
       throw allocationFailure ?? new SearchUnavailableError('Discovery allocation identity is unavailable');
     const uuid = physical.uuid;
     await withSearchConnection(pool, (client) =>
@@ -3040,11 +3163,13 @@ async function advanceDiscoveryTurn(
   }
   if (reopenedCuts) return;
   trace?.step('physical-target', observations.length);
-  if (!(await discoveryPhysicalTargetMatches(search, target))) {
+  if (!(await discoveryPhysicalTargetMatches(search, target, 'historical'))) {
     await retireDiscoveryCapability(pool, target);
     trace?.report({ outcome: 'physical-target-changed' });
     return;
   }
+  // Format incompatibility cannot turn an intact physical copy into a retirement.
+  await requireDiscoveryIndexFormat(search, index);
   trace?.step('capability');
   await assertDiscoveryCapabilityBinding(pool, target, metadataProducers);
   const previous = generations.find((row) => row.state === 'active');
@@ -3059,28 +3184,89 @@ async function advanceDiscoveryTurn(
     if (ready.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
   });
   trace?.step('alias-read');
+  let homeCoverage: 'reserved' | 'unproven' | undefined;
+  let registration: DiscoveryHomeRegistration | undefined;
   if (!(await discoveryAliasMatches(search, target))) {
-    trace?.step('alias-write');
-    await observedWrite(
-      () =>
-        search.request('POST', '/_aliases', {
-          actions: [
-            ...(previous
-              ? [{ remove: { index: discoveryIndexName(prefix, previous.generation), alias: discoveryAlias(prefix) } }]
-              : []),
-            { add: { index, alias: discoveryAlias(prefix) } },
-          ],
-        }),
-      () => {
-        trace?.step('alias-readback');
-        return discoveryAliasMatches(search, target);
-      },
-      'Discovery activation could not be established',
-    );
+    let attempt: Extract<Awaited<ReturnType<typeof reserveDiscoveryReplacement>>, { pending: false }> | undefined;
+    if (previous) {
+      const previousMatches = await discoveryAliasMatches(search, previous, 'historical');
+      if (previousMatches) registration = await resolveHomeRegistration(target);
+      const reservation = await withDiscoveryReplacementLock(pool, prefix, (client) =>
+        reserveDiscoveryReplacement(client, target, previous, previousMatches, registration),
+      );
+      if (reservation?.pending) return 'waiting-for-replay';
+      attempt = reservation;
+      if (attempt && !previousMatches)
+        throw new SearchUnavailableError('Discovery replacement predecessor alias changed');
+      homeCoverage = attempt?.hasCoverage ? 'reserved' : 'unproven';
+    }
+
+    const switchAlias = async () => {
+      trace?.step('alias-write');
+      await observedWrite(
+        () =>
+          search.request('POST', '/_aliases', {
+            actions: [
+              ...(previous
+                ? [
+                    {
+                      remove: {
+                        index: discoveryIndexName(prefix, previous.generation),
+                        alias: discoveryAlias(prefix),
+                        ...(attempt ? { must_exist: true } : {}),
+                      },
+                    },
+                  ]
+                : []),
+              { add: { index, alias: discoveryAlias(prefix) } },
+            ],
+          }),
+        () => {
+          trace?.step('alias-readback');
+          return discoveryAliasMatches(search, target);
+        },
+        'Discovery activation could not be established',
+      );
+    };
+    if (attempt) {
+      const token = attempt.token;
+      const switched = await withDiscoveryReplacementLock(pool, prefix, async (client) => {
+        const retained = await readDiscoveryReplacement(client, prefix);
+        if (!retained || retained.attempt !== token) return false;
+        requireDiscoveryReplacement(retained, target, previous);
+        let checkShardCheckpoint;
+        if (retained.release_head !== null && openShardCheckpoint) {
+          if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
+          checkShardCheckpoint = await openShardCheckpoint(target);
+        }
+        if (
+          !(await currentDiscoveryReplacementCoverage(
+            client,
+            target,
+            retained,
+            undefined,
+            'before-alias',
+            checkShardCheckpoint,
+          ))
+        )
+          return false;
+        await switchAlias();
+        return true;
+      });
+      if (!switched) {
+        await queueShardReplay();
+        return 'waiting-for-replay';
+      }
+    } else {
+      await switchAlias();
+    }
   }
   trace?.step('active-cas');
-  await completeDiscoveryActivation(pool, target, previous);
-  trace?.report({ outcome: 'active' });
+  if (!(await completeDiscoveryActivation(pool, target, previous, registration, openShardCheckpoint))) {
+    await queueShardReplay();
+    return 'waiting-for-replay';
+  }
+  trace?.report({ outcome: 'active', homeCoverage });
 }
 
 /** Shared native keyed observations for publication; no census or prepared output is completeness evidence. */

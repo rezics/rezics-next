@@ -3,6 +3,7 @@ import { appendDiscoveryStart } from './discovery.ts';
 import readDiscoveryBoard from './discovery-board.sql';
 import { createHash, createHmac } from 'node:crypto';
 import canonicalize from 'canonicalize';
+import { documentPhotoAlts, parseStoredDocument } from '@rezics/document';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import {
@@ -34,9 +35,14 @@ import { withConnection } from '../database/pool.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { isStoredRatingUnit, ratingQuestionHistogramIndex } from '../rating/question-scale.ts';
+import { MAX_REVIEW_CITATIONS, type StoredReviewCitations } from './review-citations.ts';
+import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
+import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import questionScaleRead from '../rating/question-scale-read.sql';
 import { InvalidDocumentError, validateContentDocument, type ValidatedContentDocument } from './document.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
+import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
+import { prepareCommunityPollSubjects } from './community-poll-subjects.ts';
 import { claimMedia, InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import {
   mediaParentBoard,
@@ -46,6 +52,7 @@ import {
 } from './media-parent.ts';
 import type {
   ContentCommandValue,
+  PostBlockRevisionInput,
   PostInput,
   RequestContext,
   RevisionInput,
@@ -55,6 +62,7 @@ import type {
 import readBoard from './read-board.sql';
 import readThread from './read-thread.sql';
 import readPost from './read-post.sql';
+import readRevision from './read-revision.sql';
 import insertThread from './create-thread.sql';
 import insertPost from './create-post.sql';
 import insertRevision from './create-revision.sql';
@@ -165,7 +173,8 @@ function reviewCitation(value: unknown): ReviewVoteCitation | undefined {
     routeOf(citation.questionId) === null ||
     !isStoredRatingUnit(citation.units) ||
     !Number.isSafeInteger(citation.revision) ||
-    (citation.revision as number) < 1
+    (citation.revision as number) < 1 ||
+    (citation.revision as number) > 2147483647
   )
     throw new InvalidDocumentError();
   return {
@@ -174,6 +183,57 @@ function reviewCitation(value: unknown): ReviewVoteCitation | undefined {
     revision: citation.revision as number,
   };
 }
+function proposedReviewCitations(body: { voteCitation?: ReviewVoteCitation; voteCitations?: ReviewVoteCitation[] }) {
+  if (body.voteCitations !== undefined && (!Array.isArray(body.voteCitations) || body.voteCitation !== undefined))
+    throw new InvalidDocumentError('Submit only one review citation selection');
+  const values = body.voteCitations ?? (body.voteCitation === undefined ? [] : [body.voteCitation]);
+  if (values.length > MAX_REVIEW_CITATIONS) throw new InvalidDocumentError('Too many review citations');
+  const citations = values.map((value) => {
+    const citation = reviewCitation(value);
+    if (!citation) throw new InvalidDocumentError();
+    return citation;
+  });
+  if (new Set(citations.map((citation) => citation.questionId)).size !== citations.length)
+    throw new InvalidDocumentError('Repeated review citation question');
+  return citations;
+}
+
+async function requireReviewQuestions(
+  dependencies: ContentCommandDependencies,
+  actor: Actor,
+  citations: readonly ReviewVoteCitation[],
+  deadline: number,
+) {
+  for (const citation of citations) {
+    if (
+      citation.questionId !== STANDARD_QUESTION_ID &&
+      !(await readVisibleRatingQuestion(dependencies, actor, citation.questionId, deadline))
+    )
+      throw new InvalidDocumentError('Vote citation question is unavailable');
+  }
+}
+
+async function currentReviewCitations(
+  tx: CommandTransaction,
+  authorId: string,
+  subjectId: string,
+  citations: readonly ReviewVoteCitation[],
+  retained: readonly ReviewVoteCitation[] = [],
+): Promise<StoredReviewCitations> {
+  for (const citation of citations) {
+    if (
+      !retained.some(
+        (value) =>
+          value.questionId === citation.questionId &&
+          value.units === citation.units &&
+          value.revision === citation.revision,
+      )
+    )
+      await currentReviewCitation(tx, authorId, subjectId, citation);
+  }
+  return citations.length > 1 ? [...citations] : (citations[0] ?? null);
+}
+
 async function currentReviewCitation(
   tx: CommandTransaction,
   authorId: string,
@@ -628,7 +688,7 @@ async function appendRevision(
   mediaIds: readonly string[],
   transactionId: string,
   time: AuthoritativeTime,
-  voteCitation: ReviewVoteCitation | null = null,
+  voteCitation: StoredReviewCitations = null,
 ) {
   await insertRevision.run(tx, {
     route: route(value.threadId),
@@ -701,6 +761,28 @@ function result<Noun extends keyof typeof CREATED_EVENT>(
   };
 }
 
+function normalizeCommunityPoll(input: CommunityPollInput): CommunityPollInput {
+  const question = input.question.trim();
+  if (!question || [...question].length > 500 || input.options.length < 2 || input.options.length > 16)
+    throw new InvalidDocumentError();
+  const options = input.options.map((option) => {
+    if (option.kind === 'text') {
+      const label = option.label.trim();
+      if (!label || [...label].length > 200) throw new InvalidDocumentError();
+      return { kind: 'text' as const, label };
+    }
+    if (option.kind !== 'subject' || routeOf(option.subjectId) === null) throw new InvalidDocumentError();
+    return { kind: 'subject' as const, subjectId: option.subjectId.toLowerCase() };
+  });
+  const optionKeys = options.map((option) =>
+    option.kind === 'subject' ? 'subject:' + option.subjectId : 'text:' + option.label.normalize('NFC'),
+  );
+  if (new Set(optionKeys).size !== options.length) throw new InvalidDocumentError();
+  const end = input.closesAt == null ? null : Date.parse(input.closesAt);
+  if (end !== null && !Number.isFinite(end)) throw new InvalidDocumentError();
+  return { question, options, closesAt: end === null ? null : new Date(end).toISOString() };
+}
+
 export async function createThread(
   dependencies: ContentCommandDependencies,
   actor: Actor,
@@ -735,6 +817,8 @@ export async function createThread(
   let threadPlaceId = GLOBAL_CONTEXT;
   const discovery = new WeakMap<AuthoritativeTime, { boardVersion: string; binding: RealmDiscoveryBinding }>();
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
+  let poll: CommunityPollInput | undefined;
+  const pollSubjects = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareCommunityPollSubjects>>>();
   const base = parentCreationAuthorization({
     access: dependencies.access,
     actor,
@@ -829,7 +913,17 @@ export async function createThread(
         }
         const evidence = await base.prepare!(attempt);
         await actionCheck.prepare(attempt);
-        if (admitSlowMode) await slow.prepare(body.boardId, attempt.time);
+        if (admitSlowMode) {
+          await slow.prepare(body.boardId, attempt.time);
+          if (poll) {
+            const ids = poll.options.flatMap((option) => (option.kind === 'subject' ? [option.subjectId] : []));
+            if (ids.length)
+              pollSubjects.set(
+                attempt.time,
+                await prepareCommunityPollSubjects(dependencies, actor, ids, context.deadline, attempt),
+              );
+          }
+        }
         return evidence;
       },
       async authorize(tx, attempt, evidence) {
@@ -843,6 +937,12 @@ export async function createThread(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    if (body.poll !== undefined) {
+      if (threadKind !== 'discussion' || body.visibility === 'draft') throw new InvalidDocumentError();
+      poll = normalizeCommunityPoll(body.poll);
+    }
+    const citations = proposedReviewCitations(body);
+    if (threadKind === 'review') await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       slow.assertAllowed(command.time);
       if (
@@ -855,15 +955,24 @@ export async function createThread(
       const isReview = threadKind === 'review';
       if (isReview && (body.subjectIds.length !== 1 || routeOf(body.subjectIds[0]!) === null))
         throw new InvalidDocumentError('A review must name exactly one subject');
-      if (!isReview && body.voteCitation !== undefined) throw new InvalidDocumentError();
+      if (!isReview && (body.voteCitation !== undefined || body.voteCitations !== undefined))
+        throw new InvalidDocumentError();
       // Validate the entire opening before inserting either member of the
       // deferred thread/post cycle. Keep validation after authorized replay.
       const validated = document(body.body, body.licence, body.subjectIds);
       const citation = isReview
-        ? await currentReviewCitation(tx, author.accountId, body.subjectIds[0]!, body.voteCitation)
+        ? await currentReviewCitations(tx, author.accountId, body.subjectIds[0]!, citations)
         : null;
       const mediaIds = mediaReferences(body.mediaIds === undefined ? [] : body.mediaIds, target.route);
       const at = authoritativeTimeValue(command.time);
+      if (poll) {
+        const verify = pollSubjects.get(command.time);
+        if (
+          (poll.closesAt && Date.parse(poll.closesAt) <= Date.parse(at)) ||
+          (verify && !(await verify(tx, command.time)))
+        )
+          throw new InvalidDocumentError();
+      }
       await insertThread.run(tx, {
         route: target.route,
         thread_id: value.threadId,
@@ -898,6 +1007,7 @@ export async function createThread(
         command.time,
         citation,
       );
+      if (poll) await insertCommunityPoll(tx, target.route, value.threadId, poll);
       inserted.set(tx, command.transactionId);
       for (const entry of entries) await initializeResourceGrants(tx, entry);
       if (mediaIds.length)
@@ -1076,14 +1186,84 @@ export async function createPost(
   }
 }
 
-export async function revisePost(
+/** The ordinary Post command already admits the owning draft and its container.
+ * Resolve all three exact bodies in that command's serializable snapshot. */
+async function reapplySelectedBlock(
+  tx: CommandTransaction,
+  input: PostBlockRevisionInput,
+  headRevisionId: string,
+  mediaIds: readonly string[],
+) {
+  const { threadId, itemId } = input;
+  const { baseRevisionId, sourceRevisionId, blockId } = input.block;
+  const r = route(threadId);
+  async function readBody(revisionId: string) {
+    if (routeOf(revisionId) !== r) throw new ContentNotFoundError();
+    const [row] = await readRevision.run(tx, {
+      route: r,
+      thread_id: threadId,
+      post_id: itemId,
+      revision_id: revisionId,
+    });
+    if (row?.availability !== 'available' || !row.body || row.revision_restriction !== null)
+      throw new ContentNotFoundError();
+    const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
+    if (!body) throw new ContentNotFoundError();
+    return body;
+  }
+
+  const base = await readBody(baseRevisionId);
+  const source = baseRevisionId === sourceRevisionId ? base : await readBody(sourceRevisionId);
+  const current =
+    headRevisionId === baseRevisionId
+      ? base
+      : headRevisionId === sourceRevisionId
+        ? source
+        : await readBody(headRevisionId);
+  const original = base.doc.content?.find((block) => block.attrs?.id === blockId);
+  const replacement = source.doc.content?.find((block) => block.attrs?.id === blockId);
+  const currentBlocks = current.doc.content ?? [];
+  const index = currentBlocks.findIndex((block) => block.attrs?.id === blockId);
+  if (!original || !replacement || index < 0) throw new RevisionPreconditionError();
+  const expected = canonicalize(original);
+  if (canonicalize(currentBlocks[index]) !== expected || canonicalize(replacement) === expected)
+    throw new RevisionPreconditionError();
+  // A body-only revision cannot bring back an attachment absent from the current draft.
+  for (const mediaId of documentPhotoAlts(replacement, true).keys())
+    if (!mediaIds.includes(mediaId)) throw new MediaUnavailableError();
+
+  const content = currentBlocks.slice();
+  content[index] = replacement;
+  return { ...current, doc: { ...current.doc, content } };
+}
+
+export function revisePost(
   dependencies: ContentCommandDependencies,
   actor: Actor,
   input: RevisionInput,
   context: RequestContext,
 ): Promise<CommandOutcome<ContentCommandValue>> {
+  return writePostRevision(dependencies, actor, input, context);
+}
+
+export function reapplyPostBlock(
+  dependencies: ContentCommandDependencies,
+  actor: Actor,
+  input: PostBlockRevisionInput,
+  context: RequestContext,
+): Promise<CommandOutcome<ContentCommandValue>> {
+  return writePostRevision(dependencies, actor, input, context);
+}
+
+async function writePostRevision(
+  dependencies: ContentCommandDependencies,
+  actor: Actor,
+  input: RevisionInput | PostBlockRevisionInput,
+  context: RequestContext,
+): Promise<CommandOutcome<ContentCommandValue>> {
   const author = account(actor);
-  const body = request({ ...input, expectedRevisionId: input.expectedRevisionId ?? null });
+  const body = request('block' in input ? input : { ...input, expectedRevisionId: input.expectedRevisionId ?? null });
+  const revision: Omit<RevisionInput, 'threadId' | 'itemId' | 'body'> = 'block' in body ? {} : body;
   const r = route(body.threadId);
   const value = { threadId: body.threadId, itemId: body.itemId, revisionId: newId(r) };
   const commandOptions = options(dependencies, actor, r, REVISE_POST, body, context);
@@ -1108,6 +1288,8 @@ export async function revisePost(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    const citations = proposedReviewCitations(revision);
+    await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       container.slow.assertAllowed(command.time);
       const previous = container.current.posts[0]!;
@@ -1116,30 +1298,37 @@ export async function revisePost(
       // A fresh key cannot revise an erased post or any erased ancestor. Replay
       // never enters this body. updateHead also refuses to advance an erased head.
       if (container.current.posts.some((row) => erasedRow(row))) throw new ContentNotFoundError();
-      if (body.visibility !== undefined && body.visibility !== 'published' && body.visibility !== 'draft')
+      if ('block' in body && previous.visibility !== 'draft') throw new RevisionPreconditionError();
+      if (revision.visibility !== undefined && revision.visibility !== 'published' && revision.visibility !== 'draft')
         throw new InvalidDocumentError();
-      const visibility = body.visibility ?? previous.visibility;
+      const visibility = revision.visibility ?? previous.visibility;
       if (visibility !== previous.visibility && !(previous.visibility === 'draft' && visibility === 'published'))
         throw new InvalidDocumentError('Only draft-to-published visibility changes are allowed');
       const firstPublication = previous.visibility === 'draft' && visibility === 'published';
-      if (body.expectedRevisionId !== null && body.expectedRevisionId !== previous.head_revision_id)
+      const expectedRevisionId = revision.expectedRevisionId ?? null;
+      if (expectedRevisionId !== null && expectedRevisionId !== previous.head_revision_id)
         throw new RevisionPreconditionError();
-      if (body.boardId !== undefined && body.boardId !== container.current.thread.board_id)
+      if (revision.boardId !== undefined && revision.boardId !== container.current.thread.board_id)
         throw new InvalidDocumentError('Board mismatch');
-      const mediaIds = mediaReferences(body.mediaIds === undefined ? previous.media_ids : body.mediaIds, r);
+      const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
+      if (revision.title !== undefined) {
+        if (!isFirstPost) throw new InvalidDocumentError('Only an opening revision may change the thread title');
+        if (
+          typeof revision.title !== 'string' ||
+          revision.title.trim().length === 0 ||
+          [...revision.title].length > 1024
+        )
+          throw new InvalidDocumentError('Invalid thread title');
+        if (container.current.thread.kind === 'discussion' && expectedRevisionId === null)
+          throw new RevisionPreconditionError();
+      }
       if (
-        body.title !== undefined &&
-        (container.current.thread.kind !== 'review' ||
-          !isFirstPost ||
-          typeof body.title !== 'string' ||
-          body.title.trim().length === 0 ||
-          [...body.title].length > 1024)
+        (revision.voteCitation !== undefined || revision.voteCitations !== undefined) &&
+        (container.current.thread.kind !== 'review' || !isFirstPost)
       )
-        throw new InvalidDocumentError('Only a review opening revision may change its title');
-      const citation = reviewCitation(body.voteCitation);
-      if (citation && (container.current.thread.kind !== 'review' || !isFirstPost)) throw new InvalidDocumentError();
-      const revisedSubjectIdsInput = body.subjectIds === undefined ? previous.subject_ids : body.subjectIds;
+        throw new InvalidDocumentError();
+      const revisedSubjectIdsInput = revision.subjectIds === undefined ? previous.subject_ids : revision.subjectIds;
       if (
         container.current.thread.kind === 'review' &&
         isFirstPost &&
@@ -1147,14 +1336,30 @@ export async function revisePost(
           revisedSubjectIdsInput[0] !== container.current.thread.review_subject_id)
       )
         throw new InvalidDocumentError('A review must retain exactly its target subject');
-      const currentCitation = citation
-        ? await currentReviewCitation(tx, author.accountId, container.current.thread.review_subject_id!, citation)
-        : null;
+      const previousCitations = previous.vote_citation as StoredReviewCitations;
+      let currentCitation = previousCitations;
+      if (revision.voteCitation !== undefined || revision.voteCitations !== undefined) {
+        if (previous.author_account_id !== author.accountId)
+          throw new InvalidDocumentError('Only the author can select review ratings');
+        currentCitation = await currentReviewCitations(
+          tx,
+          author.accountId,
+          container.current.thread.review_subject_id!,
+          citations,
+          Array.isArray(previousCitations) ? previousCitations : previousCitations ? [previousCitations] : [],
+        );
+      }
+      const revisedBody =
+        'block' in body ? await reapplySelectedBlock(tx, body, previous.head_revision_id, mediaIds) : body.body;
       const revisedSubjectIds = await appendRevision(
         tx,
         value,
-        document(body.body, body.licence === undefined ? previous.licence : body.licence, revisedSubjectIdsInput),
-        body.boardId === undefined ? previous.board_id : body.boardId,
+        document(
+          revisedBody,
+          revision.licence === undefined ? previous.licence : revision.licence,
+          revisedSubjectIdsInput,
+        ),
+        revision.boardId === undefined ? previous.board_id : revision.boardId,
         mediaIds,
         command.transactionId,
         command.time,
@@ -1190,11 +1395,11 @@ export async function revisePost(
           itemId: value.itemId,
           revisionId: value.revisionId,
         });
-      if (body.title !== undefined) {
+      if (revision.title !== undefined) {
         const title = await tx.query(
           `UPDATE content.thread SET title=$6,security_revision=security_revision+1
            WHERE route=$1 AND thread_id=$2 AND first_post_id=$3 AND author_account_id=$4
-             AND security_revision=$5::bigint AND availability='available' AND kind='review'
+             AND security_revision=$5::bigint AND availability='available' AND kind IN ('discussion','review')
            RETURNING thread_id`,
           [
             r,
@@ -1202,7 +1407,7 @@ export async function revisePost(
             value.itemId,
             author.accountId,
             (BigInt(threadSecurityRevision) + (firstPublication ? 1n : 0n)).toString(),
-            body.title,
+            revision.title,
           ],
         );
         if (title.rowCount !== 1) throw new ContentNotFoundError();

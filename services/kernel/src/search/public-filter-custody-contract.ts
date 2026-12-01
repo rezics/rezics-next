@@ -149,6 +149,8 @@ export type RetainedRepairSettlement = Readonly<{
     transaction: string;
     incarnation: string;
     allocation?: string;
+    engineCheckpoint?: string;
+    evidenceRevision?: string;
     writeAlias: string;
     sourceEpoch: number;
     refresh: unknown;
@@ -169,6 +171,7 @@ export interface PublicFilterCustody {
     | Readonly<{
         status: 'registered';
         consumerWork?: string | null;
+        consumerBootstrap?: string | null;
         registration: CustodyRegistration;
         consumer: PublicFilterConsumer;
         cost: CustodyCost;

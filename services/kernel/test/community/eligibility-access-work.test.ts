@@ -64,7 +64,7 @@ async function atCurrentTime<T>(operation: (at: string) => Promise<T>): Promise<
   }
 }
 
-async function fixture(visibility: 'public' | 'protected' = 'public') {
+async function fixture(visibility: 'public' | 'protected' = 'public', spaceHeadCreatedAt = '2026-01-01') {
   const space = target(),
     realm = target(),
     spaceHead = newId(route),
@@ -80,8 +80,17 @@ async function fixture(visibility: 'public' | 'protected' = 'public') {
       );
       await client.query(
         `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author,address)
-         VALUES ($1,$2,$3,$4,$5,'2026-01-01',$6,$7)`,
-        [route, space.id, spaceHead, '\u0001'.repeat(1024), '𝄞'.repeat(4096), creator, 'x'.repeat(100_000)],
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          route,
+          space.id,
+          spaceHead,
+          '\u0001'.repeat(1024),
+          '𝄞'.repeat(4096),
+          spaceHeadCreatedAt,
+          creator,
+          'x'.repeat(100_000),
+        ],
       );
       await client.query(
         `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
@@ -188,6 +197,16 @@ describe('Native Realm Space and participation eligibility callbacks admit actua
       expect((await work.capture(() => withConnection(pool, (client) => verify(client, at)))).state).toBe('failed');
       expect(settled.at(-1)).toEqual(admitted.at(-1));
     });
+  });
+
+  test('Space eligibility applies the decision instant to the exact current head', async () => {
+    const { space } = await fixture('public', '2299-01-01');
+    const { work } = accounting();
+    const verify = await prepare(space, spaceReadEligibility(space), work, anonymous, 'space:read');
+    expect(await withConnection(pool, (client) => verify(client, '2299-01-01T00:00:00.000Z'))).toBe(true);
+    expect(
+      (await work.capture(() => withConnection(pool, (client) => verify(client, '2298-12-31T23:59:59.999Z')))).state,
+    ).toBe('failed');
   });
 
   test('participation preparation is pure and verification charges the native Realm plan even on protected floors', async () => {

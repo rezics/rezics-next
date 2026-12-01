@@ -18,6 +18,8 @@ occurrence retains its exact Library destination and cannot borrow a matching Su
 or malformed occurrence does not withdraw unrelated rows. Missing rows are unavailable, never absent facts.
 An acknowledged command can reconcile facts across repeated occurrences only while its original occurrence and
 reader/source observation remain admitted. Reconciliation keeps occurrence keys and action advice unchanged.
+Each work displays one unavailable status with the separate Entry, rating and personal-control reasons available
+to assistive technology.
 
 Facts and permissions are independent. Current `allowed=[]` is a successful reading with no actions; an Entry,
 visible Work or authenticated reader grants no commands. The fact-only prepared seam installs no private mutation

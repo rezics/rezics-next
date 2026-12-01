@@ -7,15 +7,15 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { captureFileIdentity } from '../src/staging-checkpoint.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { captureFileIdentity } from '../src/runtime/staging-checkpoint.ts';
 import {
   applyStagingRetirementOnDatabase,
   buildStagingRetirementPlan,
   reviewStagingRetirementOnDatabase,
-} from '../src/staging-retirement.ts';
-import { retentionCatalog } from '../src/retention.ts';
-import { RUN_TABLES, RunStore, type SourceProjection } from '../src/run-store.ts';
+} from '../src/ops/retention/staging-retirement.ts';
+import { retentionCatalog } from '../src/ops/retention/retention.ts';
+import { RUN_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const source = 'wikidata';

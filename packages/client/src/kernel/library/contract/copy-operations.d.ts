@@ -45,6 +45,7 @@ export type CopyInventoryOperationInput = Readonly<{
     subjectId: string | null;
     kind: string | null;
     status: string | null;
+    location?: string | null;
     cursor: string | null;
 }>;
 /** Static native leaves supplied before I/O. Outcome alternatives share one retained operation envelope. */

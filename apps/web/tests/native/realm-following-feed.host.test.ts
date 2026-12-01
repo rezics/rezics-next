@@ -158,7 +158,6 @@ nativeTest(
     };
     const home = await openFollowing();
     await home.getByRole('link', { name: title, exact: true }).waitFor({ state: 'visible' });
-    await home.close();
 
     // Establish a fresh native read only after the item was positively observed.
     await unfollow.click();
@@ -168,6 +167,12 @@ nativeTest(
       return feed.ready && !feed.found && (await subscriptions()).length === 0 ? true : undefined;
     }, 'Unfollowing did not remove the previously delivered thread from a fresh, ready Following response');
     expect(await membership.isVisible()).toBe(true);
+    // Exercise the persisted-document handler without depending on Chromium's BFCache eligibility.
+    await home.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await home.getByText('No recent updates from your follows', { exact: true }).waitFor({ state: 'visible' });
+    expect(await home.getByRole('button', { name: 'Following', exact: true }).getAttribute('aria-pressed')).toBe('true');
+    expect(await home.getByRole('link', { name: title, exact: true }).count()).toBe(0);
+    await home.close();
     const freshHome = await openFollowing();
     await freshHome.getByText('No recent updates from your follows', { exact: true }).waitFor({ state: 'visible' });
     expect(await freshHome.getByRole('link', { name: title, exact: true }).count()).toBe(0);

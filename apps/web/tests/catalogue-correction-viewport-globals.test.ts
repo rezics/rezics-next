@@ -8,7 +8,7 @@ function story(source: string, name: string) {
 
 test('Character LongWorkReference and Game Proposed leave phone390 and desktop1280 as shared globals', async () => {
   const character = await read('../src/stories/catalogue-character-profile.stories.tsx');
-  const game = await read('../src/stories/catalogue-game-profile.stories.tsx');
+  const game = await read('../src/stories/catalogue/games/catalogue-game-profile.stories.tsx');
   const preview = await read('../.storybook/preview.tsx');
   const longWork = story(character, 'LongWorkReference');
   const proposed = story(game, 'Proposed');

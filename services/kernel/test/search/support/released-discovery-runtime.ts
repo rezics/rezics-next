@@ -97,6 +97,7 @@ export interface ReleasedDiscoveryComposition {
 /** One native prefix and one default SDK, with explicit pool instrumentation kept in-process. */
 export function releasedDiscoveryRuntime(
   kernelPool?: (url: string) => Pool | Promise<Pool>,
+  subjectSubscriptionProtocol?: 1,
 ): ReleasedDiscoveryComposition {
   const ownership = searchWorkerOwnership(kernelPool);
   const url = process.env.OPENSEARCH_URL;
@@ -421,6 +422,7 @@ export function releasedDiscoveryRuntime(
           AUTH_JWKS_URL: runtime.authJwksUrl,
           OPENSEARCH_URL: proxy!.url,
           KERNEL_SEARCH_PREFIX: prefix,
+          ...(subjectSubscriptionProtocol === 1 ? { KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL: '1' } : {}),
         });
         if (kernelPool) {
           instrumentedWorker = createOutcomeWorker({ kernelPool, clock: config?.clock ?? systemClock });

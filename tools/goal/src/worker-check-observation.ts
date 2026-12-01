@@ -431,9 +431,11 @@ export function observeWorkerChecks(
       settledChecks += 1;
     }
   }
-  const instructions = failed
-    ? "\nRead each failed check's full log named above in this worktree, fix the cause, and rerun the check before you report."
-    : '';
+  const instructions =
+    '\nDo not wait or poll for these checks again.' +
+    (failed
+      ? ' Read available failure logs in this worktree. Follow the current check policy for repair and rerun.'
+      : '');
   return details.some((line) => line.startsWith('check ') && line.includes('run vanished'))
     ? {
         status: 'terminal',

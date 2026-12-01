@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { act, createElement as h, type ReactNode } from 'react';
+import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Release } from '@rezics/definitions';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -121,6 +121,45 @@ function page(actions: { action: string; operationId: string; state: 'denied' | 
   };
 }
 
+test('a composed quotation exposes an authored body only for the exact available operand', async () => {
+  const fixture = page([]);
+  const subjectRead = fixture.reads.subject;
+  const exactDocument = subjectRead.body.documents[textStatement]!;
+  async function statement(document: unknown) {
+    const read = await projectQuotationFromPage(
+      release,
+      {
+        ...fixture,
+        reads: {
+          subject: {
+            ...subjectRead,
+            body: { ...subjectRead.body, documents: { [textStatement]: document } },
+          },
+        },
+      },
+      'en',
+    );
+    if (!read.ok || !read.selected) throw new Error('expected the selected quotation metadata');
+    return read.selected.statements[0];
+  }
+
+  expect(await statement(exactDocument)).toMatchObject({
+    statementId: textStatement,
+    status: 'current',
+    body: { ok: true, document: exactDocument },
+  });
+  for (const unavailable of [
+    { ...exactDocument, availability: 'erased', body: null },
+    { ...exactDocument, candidateId: work },
+  ]) {
+    expect(await statement(unavailable)).toMatchObject({
+      statementId: textStatement,
+      status: 'unavailable',
+      body: { ok: false, reason: 'unavailable' },
+    });
+  }
+});
+
 test('recorded native quotation page keeps exact text, work, speaker and denied correction', async () => {
   expect(quotationTypeAdmitted(release)).toBe(true);
   const current = await projectQuotationFromPage(
@@ -169,6 +208,7 @@ test('recorded native quotation page keeps exact text, work, speaker and denied 
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
   const { QuotationView } = await import('../src/features/pages/quotation-view');
+  const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);
@@ -187,13 +227,17 @@ test('recorded native quotation page keeps exact text, work, speaker and denied 
         h(
           QueryClientProvider,
           { client: clientQuery },
-          h(QuotationView, {
-            id: quote,
-            locale: 'en',
-            context,
-            transport: { read: async () => initial },
-            initial,
-          }),
+          h(
+            CandidateReaderBoundary,
+            { observed: { state: 'signed-out', csrfToken: null }, address: quote },
+            h(QuotationView, {
+              id: quote,
+              locale: 'en',
+              context,
+              transport: { read: async () => initial },
+              initial,
+            }),
+          ),
         ),
       ),
     );

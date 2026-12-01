@@ -97,5 +97,19 @@ export type ParsedCopyArchive = {
         sourceUnitId: string | null;
     }[];
 };
+type ArchivedProgressTimes = {
+    startedAt: string;
+    completedAt: string | null;
+    lastChangedAt: string;
+};
+export declare function archivedProgressTimes(source: ArchivedProgressSession, now: number): ArchivedProgressTimes | null;
+type ArchivedProgressSessionEvidence = Omit<ArchivedProgressSession, 'last_changed_at'> & {
+    last_changed_at: string | null;
+};
+export declare function parseArchivedProgressSession(value: Record<string, unknown>): ArchivedProgressSession;
+export declare function parseArchivedProgressSession(value: Record<string, unknown>, options: {
+    allowUnknownLastChange: true;
+}): ArchivedProgressSessionEvidence;
 /** Parse the installed Web artifact, never a synthetic row-list or an unfinished page. */
 export declare function parseCopyArchive(bytes: Uint8Array): ParsedCopyArchive;
+export {};

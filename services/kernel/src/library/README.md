@@ -57,6 +57,14 @@ Decision: Progress HTTP fixtures build Access through Kernel's post-catalogue fa
 
 Decision: Progress HTTP mode coverage compiles a separate `ex:ProgressHttpSubject` with `fixture.progress-http` admitting scalar `minute`, `chapter` and `volume` with optional totals, cursor `page`, and completed units `volume`, `chapter` and `episode`; mounted Subject creation verifies native initialization, stored session pins identify that release/profile/type, and `schema:Book` remains page-only.
 
+Hosted Book Progress starts through the ordinary private Session command. A caller may supply a single exact
+hosted chapter source. Current Subject access and the Content catalogue association, release, occurrence and
+target metadata are prepared before the owner transaction. The accepted source is stored with the Session,
+participates in start receipt identity, and cannot be changed through record or completion. A full owner point
+read checks that same association and current Content access before supplying the original chapter for reopening.
+A withheld source suppresses the link while leaving the private Progress fact available. Checkpoints retain their
+own position and lifetime.
+
 Decision: mounted private progress reads require an account; anonymous session reads follow the route's 401 contract, while signed-in foreign IDs remain concealed as 404. Each progress HTTP case resets its owned session/log records before asserting exact occurrence pages.
 
 Decision: native Collection preparation consumes Library's `PreparationWorkCapability` and `ScopeWorkCapability`.
@@ -1211,8 +1219,18 @@ Its immutable source ID is the actual Collection ID for this handler. An absent 
 In the same admitted native receiving transaction, the handler locks the actual source and active owner account,
 retains both working/ready generation bases, clears both ready/build pointers and checkpoints, marks mapping pending,
 and registers structural `(original,source,incarnation,role)` existence. A sealed native role operation also applies
-an idempotent owner candidate support delta, keyed by source incarnation and native fact; candidate reads recheck
-live original truth and the current `owner_write_seq` winner. Facts, original IDs, pins, sessions, copies, values and
+an idempotent owner candidate support delta, keyed by source incarnation and native fact. Each private role checks
+the exact original fact before adding support. For a new logical Everything plan, the raw Label cursor and
+manifest keep the label ID, and serving references and candidate support use the native assignment ID.
+An exact deleted assignment with no occurrence ID has a separate generation-owned negative witness.
+It participates in the bounded owner fold and never supplies candidate support. An unidentified live assignment
+keeps the plan pending for the Label owner's bounded reservation cutover. Pre-cutover held seals retain their
+receiving custody and are ineligible for publication staging. Admission cancellation applies while the job is
+PREPARING. A sealed PENDING plan requires a Semantic control disposition of its existing effects and hold before
+a fresh plan can take custody. Only an identified
+assignment with its own live parent supplies support. Ordered Entry clears retain
+their reduction evidence. Candidate reads recheck live original truth and the current
+`owner_write_seq` winner. Facts, original IDs, pins, sessions, copies, values and
 write sequences remain untouched. The receiving effect/frontier and these local changes commit atomically. Replays
 resolve that receipt before mutation, so a lost response cannot invalidate a newer build. Source/receiving/control
 custody precedes queue completion. The partial pending index selects one raw work key without scanning completed
@@ -1233,16 +1251,71 @@ Closed statement counts and literal maxima enforce the static operation bound. E
 grant the OWNER presence reads: `library_entry:read`, `progress_session:read` and `copy:read`.
 
 Stage order inside one frame call (`stepLibraryIdentityEpochWithSource`): native receiving effects, then source
-scopes, then one follow page, then one canonical store call, then handoff and closure reporting. A follow
+scopes, then one follow page, then ordinary logical owner readback, then one canonical store call, then handoff and
+closure reporting. A follow
 obligation rides on the FIRST native OLD, NEW or first-apply row per (job, original, disposition); its cursor is the
 row's `follow_partition`/`follow_after`, and it reads its terminals from `identity_scope_effect.operation.change`.
-Each canonical store call is composed under the frame at its declared per-call ceiling and settled from the usage the
-store returns. The step reports `closed` only when every stage closes; a foreign follower is recorded as an
+Each canonical store call receives the lesser of the frame's remaining allowance and its declared per-call ceiling,
+then settles the usage the store returns. The ordinary Source writer checks blocking identity plan custody while it
+locks the affected generation for reuse, repair, replacement or publication. The step reports `closed` only when
+every stage closes; a foreign follower is recorded as an
 owner handoff with its target in the locator, and it never blocks supported account-backed follows.
 
-To close an owner proof, page `readLibraryIdentityCandidatePage` with a durable cursor per (job, owner, canonical).
-Fold the highest live `owner_write_seq` across pages, preserve conflicts, and verify labels against live parents
-using `readOwnerOriginalTruth`. Unready presence or a live state without a pin or sequence keeps the proof pending.
+For logical Everything, ordinary maintenance advances one `(canonical, original)` from the sealed generation
+per call. The existing Source scope row retains the current group's highest ordered entry or clear and a digest of
+completed groups. The Source, admitted job and committed seal are checked in the transaction that advances the
+cursor. Unsequenced state, a live winner without a pin and a lost Source fence leave the cursor pending. A second
+bounded pass over the exact sealed references checks each original through `readOwnerOriginalTruth`, including
+current label parents, and recomputes the ordered winner digest with `currentOwnerState`. It records a match under
+the same working generation and native seal. A folded nonempty generation still holds canonical publication for
+that Collection until completeness, receiving custody, and publication proof close. Other eligible Collections
+can continue their canonical repairs while the fixed participant remains pending.
+
+After a match, ordinary maintenance can stage the logical generation's exact publication basis once Semantic's
+committed scope finish and current ready capture resolve through its native receipt reader. It locks that receipt
+and compares the exact generation seal. The same command independently proves the copied job-home pre-arm page for
+the finished Source ticket and saves its input generation, directory sequence and copy transaction. A later turn
+repeats those native checks and reads the stage through the committed Core transaction before recording readback.
+This evidence stays attached
+to the held scope. It supplies the generation and capture basis for publication, while the serving head and the fixed
+participant still require complete all-role coverage.
+
+The existing canonical Source sweep offers this operation to the exact logical Collection at its saved cursor,
+including clear-only owners with an active stage. Selection starts at the unique working generation and checks
+its exact sealed plan and pending job reservation. Retained terminal and superseded plans remain available for
+custody. When staging makes no progress, the sweep runs ordinary repair for that Collection before advancing.
+
+For a nonempty admission, the ordinary receiver validates one copied sequence
+per turn in the existing Library step's `more` state. The committed cursor binds the admitted input generations,
+checks contiguous pages and the exact final empty receipt for each input, and folds their immutable native copy
+receipts into a digest. Each checkpoint also names the same copy locator as the individual Source stage by digest.
+For a job with foreign input homes, the receiver releases the job home before reading one input's claimed native
+directory and page. The input read refuses moved, released or mismatched custody. The receiver then returns to
+the job home, compares the selected cursor and admission seal, and checks the exact copied disposition and Source
+receipts before committing. The checkpoint retains what the input owner proved at observation time.
+At the last mixed-home page, the receiver reopens the exact terminal receipt of each admitted input and
+compares their job-home copies in the same closing turn. The final checkpoint retains an ordered confirmation
+digest. Earlier seven-field checkpoints remain valid inventory, including those with no closing confirmation.
+The final cursor represents directory inventory. For a foreign logical Everything Source, scheduled scoped repair
+can separately resolve its active unsafe preparation, the pending job's exact committed copy, and the original
+directory owner's claimed ticket. It releases each snapshot, rereads the job copy, then holds the Source preparation
+again in the Library planner's owner command alongside the complete current RAW capture, account and Collection
+fences. The Source progress row retains the digest and native transaction of that exact pending claim. The
+planner can then build one private RAW key per turn in the normal working generation. It checks the original at each
+admitted input generation, including the old generation retained by Mapping after header turnover, and reads the
+native Mapping transaction for an affected original. For an unaffected original, it repeats the released Source
+and published control observations and applies Semantic's normal mapping classifier. The Source owner rechecks
+the copied job claim, complete capture, generation and exact plan frontier before committing that key and its
+mapping evidence digest. The working generation stays held by the exact local Source attempt. After RAW
+exhaustion, an independent bounded traversal starts again from the original retained OLD and RAW sources.
+It compares each remapped key and its exact expected effects and reference or Label absence, then matches the
+complete frontier. The Source home commits the matching readback, manifest seal and native transaction together.
+The native page reader rechecks the pending claim and reads only the exact committed matching seal.
+For a foreign Source, each receiving binding retains a digest of that seal. Source progress keeps the original
+prepared claim and its native transaction even as the per-effect cursor advances. A Source turn checks the exact
+applied receipt, its job-home custody and the live Source seal before advancing, including after the effect's
+individual capture hold has been released. The finished Source keeps the exact private generation under native
+custody. Job-home queue completion, serving and the fixed participant still require their own native role proofs.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page
@@ -1936,6 +2009,8 @@ and `collection_retention_due` index. Each seek returns at most eight exact owne
 original-deadline identifiers, with PostgreSQL timestamp precision preserved. Each durable input/result is capped
 at 4,096 bytes. Segments contain at most 32 discovery or cleanup steps; continuations retain only those exact
 identifiers and the indexed cursor. Inactive partitions are explicit pending observations and retried by fresh sweeps.
+A deletion with outstanding custody stays due for the next sweep. The current sweep continues from that deletion's
+exact index key so later eligible deletions can be processed.
 The cursor is a direct index tuple lower bound, including on prepared generic plans; the initial seek starts at
 negative infinity rather than filtering already-examined predecessors through a nullable-cursor disjunction.
 No payload, permission claim, source readiness or foreign disposition enters a checkpoint.
@@ -3224,6 +3299,16 @@ The cursor binds account ID and authentication lifetime, client/requesting actor
 tuple, fixed `(created_at, copy_id)` ascending order and the native partition epoch. Timestamp and Copy ID remain a
 deterministic tie-breaker. A changed native basis is stale; a cursor from another account or predicate is invalid.
 Edits keep current-keyset behavior: a page is read from the current rows, not a hidden snapshot or a page-refill loop.
+
+Physical shelf filtering uses the Copy's saved location text. `location` matches the exact stored text, including
+case and whitespace. `locationState=unassigned` selects SQL NULL. An empty saved location remains distinct from
+unassigned, and supplying both selector forms is invalid. The private response uses `private, no-store`.
+
+Either shelf selector uses the live owner/location index before paging. When combined with Subject, kind or status,
+the other predicates are evaluated over at most one indexed location window. Such a page may be empty and still
+have a continuation from its last inspected key. The same exact criteria and location mode are required to resume
+it. Readback compares the retained frontier even when the visible rows are unchanged. Omitted location preserves
+the existing indexed combinations and cursor binding.
 
 Filter choices are bounded distinct seeks over the owner's live native values, not a Copy collection or per-row
 Subject/profile hydration. Up to 64 kind IDs and 64 status IDs are returned. Each label uses a deterministic

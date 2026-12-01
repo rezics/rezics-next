@@ -317,6 +317,19 @@ upgrade a stale session, and only trusted new-establishment evidence can clear i
 [service.ts][auth-service], [barrier-proofs.ts][barrier-proofs], [auth-barriers.ts][auth-barriers] and
 [Guarded human recovery][auth-recovery].
 
+Changing the private login/recovery email uses a dedicated Auth-owned mailbox-proof and exact address-generation
+apply, with an Access-first `email-change` barrier. The fresh own-human Security profile and mailbox proof
+admit Auth's immutable claim; first native execution additionally requires the existing full `account:manage`
+grant/deny decision on that human, including the consented client scopes. The claim's principal snapshot is not
+new authority, and exact committed continuation never approves another operation. Access advances the authentication epoch and fences the human
+before the address CAS; only the exact committed Auth apply can clear that fence. Old sessions and API credentials
+remain below the new floor, and the person signs in with the new address. A pending email fence cannot be replaced
+by recovery or consent; an earlier committed credential/recovery transition wins against a stale email review.
+Deletion and later protective fences remain authoritative. Lost-response continuation reuses the exact native
+receipt after admission expiry, without renewing proof or granting a new operation. Auth must fence delayed
+old-address sign-in and recovery at its own owner-locked admission boundaries. Addresses, mailbox tokens, delivery
+and their custody stay in Auth; the native policy boundary is [Native Auth barriers][auth-barriers-owner].
+
 Access tokens are ES256 JWTs with `typ: at+jwt` and a `kid`, issued for exactly five minutes. Claims are `iss`,
 `aud`, `sub = account_id`, `client_id`, space-separated `scope`, `authn_epoch`, `iat`, `exp`, `auth_time`, `amr`
 and optional `requested_by`. The production resource identifier and audience are exactly
@@ -498,10 +511,12 @@ Realm participation can be public without membership. Direct owner/moderator res
 roles; creating a Realm does not create an owner membership. The
 [Realms/Spaces report](research/accounts-design-realms-spaces.md) supports retaining the current public self-join
 and direct manager-add model. There is no implicit invitation, recipient approval or request-to-join feature.
-Decision: retain the installed Realm member/self-leave and protected-ban cleanup writers; manage direct
-owner/moderator roles and tester gate grants through ordinary resource grants. Space following remains separate
-from Realm membership. Unsupported roster removal and membership-role revision advice stays unavailable rather
-than introducing a second membership or grant engine.
+Decision: one current exact Realm manager can remove another ordinary member through the existing Accounts
+membership workflow. The Realm command requires the reviewed roster authority and membership episode and
+commits an attributable receipt. The worker rechecks current manager authority and direct owner/moderator
+protection before ending the exact reservation. It creates no ban, changes no direct role and preserves the
+Space follow. The former member can join again under ordinary admission. Self-leave and protected-ban cleanup
+keep their installed authority and effects. Direct roles and tester gates remain resource grants.
 
 Ban and membership publication retain current authorization. At commit, a protected ban hides ordinary member
 reads and denies self-join and manager-add before native membership removal settles. Protected bans override
@@ -564,6 +579,14 @@ edge type. [Private follow counts](private-follow-counts.md) remain manager-only
 list or public-zero fallback; represented source metadata is not count readiness. Global gate ordering and
 `403 platform_closed` remain unchanged. The exact count-only concealment exception needs Root adoption and
 Library/HTTP coordination; this contract does not silently change it to a global 404.
+Follow controls use the shared Kernel Client recognition to distinguish platform closure from target denial.
+The disposable Library outcome fixture initializes its Definitions release through the Definitions owner and checks
+the active digest through the mounted read.
+
+The signed-in Profile toolbar reopens the active account at the current handle resolved from its immutable ID.
+It offers incoming counts for the exact agent Subject only after the native private target read admits it.
+The target read supplies count authority independently of Profile-edit advice. The toolbar receives only the destination.
+
 Realm membership itself does not prevent account deletion. Its inverse survives until authoritative leave or
 post-erasure cleanup; only its in-flight publication transition holds deletion. Exact native committed-publication
 or cancellation proof closes that transition through the shared durable workflow. Fresh generations prevent an
@@ -622,8 +645,10 @@ Turning an optional kind off affects future optional sends, not old inbox entrie
 Preserve effective defaults, null-reset merge patch, shared `expectedVersion` CAS, idempotency and self-only
 session/CSRF behavior. A matching receipt is historical acknowledgement, not current readback. Web must keep an
 ambiguous save distinct from Saved, retain its original input/key for resolution and use fresh GET/replay as
-appropriate; failures cannot fabricate effective defaults. Unavailable unread data must be distinct from real
-zero. Current count measures capped stored candidates, not the Access-filtered visible inbox population.
+appropriate. When a current catalogue is available during restore-defaults review, the draft shows its defaults
+for optional kinds. Sending a reviewed reset requires current reset advice. Failures cannot fabricate effective
+defaults. Unavailable unread data must be distinct from real zero. Current count measures capped stored
+candidates, not the Access-filtered visible inbox population.
 
 Reading, notification and shelf preferences share one current envelope and version. Reading defaults are
 `spoilerLevel: 0` and `suitability: blur`; supported spoiler levels are 0/1/2 and suitability is blur/show. Summaries
@@ -878,7 +903,7 @@ external or backup erasure. No provider, retention schedule or deleted-account r
 [operator-fence-work]: ../services/kernel/src/access/operator-fence-work.ts
 [reinstatement]: ../services/kernel/src/access/reinstatement.ts
 [auth-service]: ../services/auth/src/service.ts
-[importer-credentials]: ../services/importer/src/credentials.ts
+[importer-credentials]: ../services/importer/src/api/credentials.ts
 [better-auth]: ../services/auth/src/better-auth.ts
 [credential-effects]: ../services/auth/src/credential-effects.ts
 [passkeys]: ../services/auth/src/passkeys.ts
@@ -958,3 +983,4 @@ external or backup erasure. No provider, retention schedule or deleted-account r
 [auth-boundary]: ../services/auth/README.md#application-boundary-and-configuration
 [auth-host]: ../services/auth/README.md#ordinary-native-host-assembly
 [auth-workflows]: ../services/auth/README.md#durable-account-workflow-host
+[auth-barriers-owner]: ../services/kernel/src/access/README.md#native-auth-barriers

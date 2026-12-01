@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Plus } from 'lucide-react';
+import { FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -48,11 +50,15 @@ export function ProfileLinks({
           ? m.settings_profile_link_named_row({ number: index + 1, label: link.label })
           : m.settings_profile_link_row({ number: index + 1 });
         return (
-          <FieldSet key={key} aria-labelledby={heading} className="min-w-0 gap-2">
-            <FieldLegend id={heading} variant="label" className="mb-0 max-w-full [overflow-wrap:anywhere]">
+          <FieldSet
+            key={key}
+            aria-labelledby={heading}
+            className="min-w-0 gap-2 rounded-lg border bg-background px-3 pb-3"
+          >
+            <FieldLegend id={heading} variant="label" className="mb-0 max-w-full px-1 [overflow-wrap:anywhere]">
               {name}
             </FieldLegend>
-            <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
+            <FormFields className="gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
               <Field className="min-w-0 gap-1" data-invalid={!!errors[`label-${index}`]}>
                 <FieldLabel htmlFor={`${ids}-label-${index}`}>{m.settings_profile_link_label()}</FieldLabel>
                 <Input
@@ -94,7 +100,7 @@ export function ProfileLinks({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto max-w-full whitespace-normal break-words min-h-7"
+                className="h-auto min-h-9 max-w-full justify-self-start whitespace-normal break-words"
                 disabled={disabled}
                 aria-labelledby={`${heading}-remove ${heading}`}
                 onClick={() => {
@@ -107,7 +113,7 @@ export function ProfileLinks({
               >
                 <span id={`${heading}-remove`}>{m.settings_profile_remove_link()}</span>
               </Button>
-            </div>
+            </FormFields>
           </FieldSet>
         );
       })}
@@ -124,6 +130,7 @@ export function ProfileLinks({
           onChange([...links, { label: '', url: '' }]);
         }}
       >
+        <Plus aria-hidden="true" />
         {m.settings_profile_add_link()}
       </Button>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">

@@ -1,4 +1,4 @@
-import { searchRetryAt } from '../../search/search-recovery-retry';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import type { Section } from './overview';
 
 /** Native Retry-After text from outer or leaf headers. Search captures the absolute deadline once. */
@@ -13,7 +13,7 @@ export function relationRetryAfter(headers: unknown): string | undefined {
 }
 
 export function admitRelationRetryAt(hint: string | null | undefined, now = Date.now()): number | undefined {
-  return searchRetryAt(hint ?? null, now);
+  return parseRetryAfterDeadline(hint ?? null, now);
 }
 
 export function relationRetryBlocks(retryAt: number | undefined, now = Date.now()): boolean {

@@ -425,24 +425,31 @@ function OrganizationSelect({
   useEffect(() => {
     if (disabled) setOpen(false);
   }, [disabled]);
+  const options = items.map(({ value, label }) => ({ value: value ?? '', label, disabled: false }));
+  const selected = value ?? '';
+  const current = options.find((item) => item.value === selected);
+  // Keep a stale choice registered so the Select cannot replace it with its initial destination.
+  if (!current) options.push({ value: selected, label: placeholder, disabled: true });
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select<string>
         open={open && !disabled}
         onOpenChange={setOpen}
-        items={items}
-        value={value}
+        items={options}
+        value={selected}
         disabled={disabled}
-        onValueChange={onChange}
+        onValueChange={(next) => {
+          if (next !== null) onChange(next || null);
+        }}
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue>{items.find((item) => item.value === value)?.label ?? placeholder}</SelectValue>
+          <SelectValue>{current?.label ?? placeholder}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            {items.map((item) => (
-              <SelectItem key={item.value ?? ''} value={item.value}>
+            {options.map((item) => (
+              <SelectItem key={item.value} value={item.value} disabled={item.disabled}>
                 {item.label}
               </SelectItem>
             ))}

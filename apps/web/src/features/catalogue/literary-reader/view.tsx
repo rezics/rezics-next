@@ -86,6 +86,7 @@ export function LiteraryReader({
   recoveryHref,
   view = 'overview',
   composed = false,
+  compactContents = false,
   children,
 }: {
   identity: LiteraryWorkIdentity;
@@ -100,6 +101,7 @@ export function LiteraryReader({
   recoveryHref?: string;
   view?: LiteraryView;
   composed?: boolean;
+  compactContents?: boolean;
   children?: ReactNode;
 }) {
   const section = useRef<HTMLElement>(null);
@@ -158,7 +160,7 @@ export function LiteraryReader({
           id="literary-reader-title"
           tabIndex={-1}
           lang={!composed && !retired ? identity.title.lang : undefined}
-          className={style.heading}
+          className={compactContents && !retired ? 'sr-only focus:not-sr-only' : style.heading}
         >
           {headingText}
         </h2>
@@ -171,7 +173,7 @@ export function LiteraryReader({
               </a>
             )}
           </p>
-        ) : (
+        ) : compactContents ? null : (
           <>
             {!composed && viewLabel && (
               <div className="min-w-0 space-y-1">
@@ -189,7 +191,11 @@ export function LiteraryReader({
         <>
           <div
             data-slot="literary-reader-body"
-            className="min-w-0 space-y-6 border-t border-border pt-5 sm:space-y-8 sm:pt-6"
+            className={
+              compactContents
+                ? 'min-w-0 space-y-5'
+                : 'min-w-0 space-y-6 border-t border-border pt-5 sm:space-y-8 sm:pt-6'
+            }
           >
             {identity.limited && (
               <p role="status" className={style.muted}>

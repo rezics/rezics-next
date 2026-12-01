@@ -9,7 +9,7 @@ import {
   reviewedCatalogueSlot,
   seedReviewedCatalogue,
   type ReviewedCataloguePort,
-} from '../src/reviewed-catalogue.ts';
+} from '../src/ops/review/reviewed-catalogue.ts';
 const scheme = 'https://rezics.com/schemes/bangumi/public-tags';
 test('platform seed owner is reversible exact ASCII and validates its complete operation byte bound', () => {
   const owner = reviewedCatalogueOwner(scheme, '后宫');

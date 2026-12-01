@@ -1826,13 +1826,29 @@ type SpawnTextResult = {
 };
 type SpawnText = (command: string, args: string[], options: { cwd: string; encoding: 'utf8' }) => SpawnTextResult;
 
+type DevResolutionPublication = { ref: string; resolved: string; landed: string };
+
+function devResolutionRef(entryId: number, attempts: number): string {
+  return `refs/goal/dev-resolution/${entryId}/${attempts}`;
+}
+
 /** A shared lock and timestamp bound origin traffic across train instances, even when a push fails. */
-export function devPushScript(stateDirectory: string, branch: string): string {
+export function devPushScript(stateDirectory: string, branch: string, resolution?: DevResolutionPublication): string {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+  const target = quote(`refs/heads/${branch}`);
+  const retire = resolution
+    ? `
+    if git --no-replace-objects merge-base --is-ancestor ${quote(resolution.landed)} "$published" &&
+       git --no-replace-objects merge-base --is-ancestor ${quote(resolution.resolved)} "$published" &&
+       git show-ref --verify --quiet ${quote(resolution.ref)}; then
+      git update-ref --no-deref -d ${quote(resolution.ref)} ${quote(resolution.resolved)} ||
+        echo 'merge-train: exact resolution retirement deferred' >&2
+    fi`
+    : '';
   return `set -eu
 mkdir -p ${quote(stateDirectory)}
 (
-  flock -n 9 || exit 0
+  flock ${resolution ? '-w 60' : '-n'} 9 || exit 0
   stamp=${quote(join(stateDirectory, 'dev-origin-push.timestamp'))}
   now=$(date +%s)
   last=$(cat "$stamp" 2>/dev/null || echo 0)
@@ -1840,7 +1856,10 @@ mkdir -p ${quote(stateDirectory)}
   if [ "$((now - last))" -lt 60 ]; then sleep "$((60 - now + last))"; fi
   now=$(date +%s)
   printf '%s\\n' "$now" > "$stamp"
-  if ! GIT_TERMINAL_PROMPT=0 git push --no-follow-tags origin ${quote(`refs/heads/${branch}:refs/heads/${branch}`)}; then
+  if published=$(git rev-parse --verify ${target}) &&
+     GIT_TERMINAL_PROMPT=0 git push --no-follow-tags origin "$published":${target}; then
+    :${retire}
+  else
     echo 'merge-train: background dev push failed; landing continues' >&2
   fi
 ) 9>${quote(join(stateDirectory, 'dev-origin-push.lock'))}`;
@@ -1852,13 +1871,14 @@ function pushDevInBackground(
   branch: string,
   logPath: string,
   policy = defaultPolicy.merge,
+  resolution?: DevResolutionPublication,
 ): void {
   const git = (cwd: string, ...args: string[]) => policyGit(cwd, args, policy);
   let descriptor: number | undefined;
   try {
     git(checkout, 'remote', 'get-url', '--push', 'origin');
     descriptor = openSync(logPath, 'a');
-    const child = spawn('sh', ['-c', devPushScript(stateDirectory, branch)], {
+    const child = spawn('sh', ['-c', devPushScript(stateDirectory, branch, resolution)], {
       cwd: checkout,
       detached: true,
       stdio: ['ignore', descriptor, descriptor],
@@ -2317,6 +2337,34 @@ export class MergeTrain {
       integrateBatch: (entries, lane) => this.integrateBatch(entries, lane),
       integrateOrdinary: (entry, lane, handOff, drainDev) => this.integrateOrdinary(entry, lane, handOff, drainDev),
       resolveDevLanding: (pending) => this.resolveDevLanding(pending),
+      onAcknowledged: (entry, lane) => {
+        const resolution = entry.request.devResolution;
+        if (lane !== 'dev' || !o.integrationBranch || !resolution) return;
+        const terminal = o.queue.entry(entry.request);
+        const landed = terminal?.outcome?.mergedCommit;
+        if (
+          terminal?.id !== entry.id ||
+          terminal.delivered !== 1 ||
+          terminal.outcome?.passed !== true ||
+          terminal.outcome.stage !== 'merge' ||
+          !landed ||
+          terminal.request.devResolution?.attempts !== resolution.attempts ||
+          terminal.request.devResolution.commit !== resolution.commit
+        )
+          return;
+        pushDevInBackground(
+          o.mainCheckout,
+          o.stateDirectory,
+          o.integrationBranch,
+          terminal.outcome.logPath,
+          o.policy?.merge,
+          {
+            ref: devResolutionRef(entry.id, resolution.attempts),
+            resolved: resolution.commit,
+            landed,
+          },
+        );
+      },
     };
     return new TrainQueue(queueOptions);
   }
@@ -3687,7 +3735,7 @@ export class MergeTrain {
           failure = 'Train resolver commit does not preserve the current dev and worker parents';
           break;
         }
-        this.git(o.mainCheckout, 'update-ref', `refs/goal/dev-resolution/${entry.id}/${attempts}`, resolved);
+        this.git(o.mainCheckout, 'update-ref', devResolutionRef(entry.id, attempts), resolved);
         candidate = resolved;
         method = conflict?.method ?? 'mechanical';
         break;
@@ -5102,7 +5150,7 @@ export class MergeTrain {
         }
         if (integratesIntoDev && request.devResolution && o.trainResolver)
           o.trainResolver.devConflictLanded(request, workerCommit, candidate);
-        if (targetBranch === (o.integrationBranch ?? 'dev'))
+        if (targetBranch === (o.integrationBranch ?? 'dev') && !request.devResolution)
           pushDevInBackground(o.mainCheckout, o.stateDirectory, targetBranch, logPath, this.options.policy?.merge);
         if (workspace) {
           workspace.integrated(recorded.workspace!.module, candidate);

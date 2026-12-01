@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import type { BatchCommand, BatchWriteRequest } from '@rezics/definitions/bulk';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   crossMediaAliases,
   emptyCrossMediaPlan,
@@ -12,18 +12,18 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../../../importer/src/cross-media-seed.ts';
-import { acquireBangumiCoverSources } from '../../../importer/src/showcase-media.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { acquireBangumiCoverSources } from '../../../importer/src/dev-fixtures/showcase/showcase-media.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   publishShowcaseVocabulary,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   prepareShowcaseBangumiSelectedCharacterVocabulary,
   readShowcaseBangumiSelectedCharacterVocabulary,
-} from '../../../importer/src/showcase-bangumi-game-characters.ts';
+} from '../../../importer/src/dev-fixtures/showcase/bangumi/showcase-bangumi-game-characters.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { developmentShowcaseSelection } from '../../../../scripts/datasets/cross-media-seed.ts';
 import { openApiObserver } from './api-observer.ts';

@@ -110,7 +110,7 @@ test('rendered Collection filter feedback reports ignored and unsupported filter
   expect(emptyFiltered).toContain(m.collection_filter_ignored({ filter: 'r.schema:wordCount' }));
   expect(emptyFiltered).toContain(m.collection_filter_unsupported());
   expect(emptyFiltered).not.toContain(m.collection_filter_no_match());
-  expect(emptyFiltered).toContain(m.library_collection_empty());
+  expect(emptyFiltered).not.toContain(m.library_collection_empty());
   expect(emptyFiltered).toContain(m.collection_filter_clear());
 
   const noMatch = renderToStaticMarkup(
@@ -123,6 +123,19 @@ test('rendered Collection filter feedback reports ignored and unsupported filter
   );
   expect(noMatch).toContain(m.collection_filter_no_match());
   expect(noMatch).toContain(m.collection_filter_clear());
+
+  const sparse = renderToStaticMarkup(
+    createElement(CollectionFilterFeedback, {
+      id: 'collection',
+      filter,
+      empty: true,
+      emptyWindow: true,
+      emptyLabel: m.library_collection_empty(),
+    }),
+  );
+  expect(sparse).toContain(m.library_dynamic_page_reader_empty());
+  expect(sparse).not.toContain(m.collection_filter_no_match());
+  expect(sparse).not.toContain(m.collection_filter_clear());
 
   const preparing = renderToStaticMarkup(
     createElement(CollectionFilterFeedback, {

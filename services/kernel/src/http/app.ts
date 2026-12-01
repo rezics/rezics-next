@@ -38,7 +38,8 @@ import healthCheck from './health.sql';
 import { createWriteRateLimiter, type WriteRateLimiter } from '../access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from '../access/write-rate-stage.ts';
 import { withCommandTiming } from '../command/timing.ts';
-import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
+import { deadlineFor, httpRequestDeadline, withRequestDeadline } from '../request/deadline.ts';
+import { measurePostHistoryPhase, withPostHistoryTiming } from '../request/post-history-timing.ts';
 import {
   bodyLimitOf,
   bodyModeOf,
@@ -181,6 +182,9 @@ export function createApp({
         const read = action?.endsWith(':read') === true;
         const effectStatus =
           read || ['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) ? 'not_applicable' : 'not_applied';
+        const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
+        const headers = new Headers({ 'content-type': 'application/problem+json' });
+        if (detail?.['x-private-response'] === true) headers.set('cache-control', 'private, no-store');
         return new Response(
           JSON.stringify({
             type: `${PROBLEM_TYPE_BASE}platform_closed`,
@@ -191,7 +195,7 @@ export function createApp({
             effect_status: effectStatus,
             request_id: idFor(request),
           }),
-          { status: 403, headers: { 'content-type': 'application/problem+json' } },
+          { status: 403, headers },
         );
       }
       // Native validation can fail before beforeHandle; retain the original body pointers.
@@ -218,7 +222,8 @@ export function createApp({
           ...(problem.status === 503 ? { event: 'dependency_unavailable' as const } : {}),
         });
       }
-      if (new URL(request.url).pathname === '/v1/viewerActions')
+      const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
+      if (new URL(request.url).pathname === '/v1/viewerActions' || detail?.['x-private-response'] === true)
         problem.headers.set('cache-control', 'private, no-store');
       return problem;
     })
@@ -251,16 +256,23 @@ export function createApp({
       const actor =
         request.headers.get('authorization') === null || invalidJsonBodies.has(request)
           ? { kind: 'anonymous' as const }
-          : await admission.verify(job, mountedFor(request, route)?.requiresNormal === true, async () => {
-              try {
-                return await actorOf(accessForApp(), request, { pool, deadline: job.deadline });
-              } catch (error) {
-                throwAccessUnavailable(error, job.deadline);
-                if (error instanceof AuthenticationError || error instanceof ProblemError) throw error;
-                throw new AuthenticationError(401, 'Bearer error="invalid_token"');
-              }
-            });
+          : await admission.verify(job, mountedFor(request, route)?.requiresNormal === true, () =>
+              measurePostHistoryPhase('authentication', async () => {
+                try {
+                  return await actorOf(accessForApp(), request, { pool, deadline: job.deadline, signal: job.signal });
+                } catch (error) {
+                  throwAccessUnavailable(error, job.deadline);
+                  if (job.signal.aborted && Object.is(error, job.signal.reason)) throw error;
+                  if (error instanceof AuthenticationError || error instanceof ProblemError) throw error;
+                  throw new AuthenticationError(401, 'Bearer error="invalid_token"');
+                }
+              }),
+            );
 
+      if (actor.kind === 'account' && job.signal.aborted) {
+        throwAccessUnavailable(job.signal.reason, job.deadline);
+        job.signal.throwIfAborted();
+      }
       const scope = actor.kind === 'account' ? `account:${actor.accountId}` : 'anonymous';
       const encoded = request.headers.get(SESSION_HEADER);
       let components = encoded === null ? [] : (decodeSession(sessionKeys, scope, encoded) ?? []);
@@ -321,14 +333,16 @@ export function createApp({
       )
         return;
       const preflight = async () => {
-        await admitExposure({
-          pool,
-          access: accessForApp,
-          actor,
-          route: mounted,
-          deadline: job.deadline,
-          clock: requestClock,
-        });
+        await measurePostHistoryPhase('exposure', () =>
+          admitExposure({
+            pool,
+            access: accessForApp,
+            actor,
+            route: mounted,
+            deadline: job.deadline,
+            clock: requestClock,
+          }),
+        );
         // Preserve exposure admission's normal refusal, then require the acting
         // account and exact credential scope before a domain-state refusal.
         // The command still evaluates its full native own-account permission.
@@ -403,10 +417,11 @@ export function createApp({
       (ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * DEFAULT_BODY_LIMIT + 2 * largest,
     );
     function handleTimedRequest(request: Request) {
-      return withCommandTiming(() =>
+      return withCommandTiming(() => {
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS
         // from a held sibling request and starve later commands of their budget.
-        withRequestDeadline(Date.now() + requestDeadlineMs, () => {
+        const deadline = httpRequestDeadline(request, requestDeadlineMs);
+        return withRequestDeadline(deadline, () => {
           const url = new URL(request.url);
           const path = url.pathname;
           // Also refuse encoded dollar signs so router aliases cannot expose internal routes.
@@ -434,13 +449,14 @@ export function createApp({
               duplex: 'half',
             } as RequestInit);
             originalRequests.set(rewritten, request);
-            return handle(rewritten);
+            return withPostHistoryTiming(undefined, () => handle(rewritten));
           }
-          return handle(request);
-        }),
-      );
+          const history = request.method === 'GET' && /^\/v1\/posts\/[^/]+\/revisions\/?$/u.test(path);
+          return withPostHistoryTiming(history ? deadline : undefined, () => handle(request));
+        });
+      });
     }
-    return (request) => observeKernelRequest(request.method, () => handleTimedRequest(request));
+    return (request) => observeKernelRequest(request, () => handleTimedRequest(request));
   });
   return app;
 }

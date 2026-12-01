@@ -4,21 +4,31 @@ import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import { loansAddress, type LoansAddress } from './loans-query';
+import { loanAddressId, loansAddress, loansReadQuery, type LoansAddress } from './loans-query';
 import {
   extendLoan,
+  loadExactLoan,
   loadLoansPage,
   returnLoan,
   submitLoan,
+  voidLoan,
+  type ExactLoanResult,
   type LoansPageData,
   type LoanWriteResult,
 } from './loans-read';
 
 export type LoansCurrentRead = { sessionSubject: string | null; requested: LoansAddress; page: LoansPageData };
+export type ExactLoanCurrentRead = {
+  sessionSubject: string | null;
+  id: string | null;
+  locale: string;
+  result: ExactLoanResult;
+};
 
 async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
   const request = getRequest();
   const requested = loansAddress(input, requestLocale(request) ?? 'en');
+  const { cursor, ...filters } = loansReadQuery(requested);
   if (requested.issue) {
     const refused = await prepareSession(request, env as Partial<SessionEnv>);
     return {
@@ -26,7 +36,7 @@ async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
       requested,
       page: {
         signedIn: !!sessionSubject(request),
-        filter: requested.filter,
+        ...filters,
         requestedCursor: requested.cursor,
         boundary: null,
         items: [],
@@ -35,8 +45,8 @@ async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
     };
   }
   const page = await loadLoansPage(kernelClient(requested.locale), request, env as Partial<SessionEnv>, {
-    filter: requested.filter,
-    ...(requested.cursor ? { cursor: requested.cursor } : {}),
+    ...filters,
+    ...(cursor ? { cursor } : {}),
   });
   const subject = sessionSubject(request);
   const credential = viewerCredential(request);
@@ -60,6 +70,26 @@ export const readLoansCurrent = createServerFn({ method: 'GET' })
     return loansPageBody(data);
   });
 
+export const readExactLoanCurrent = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ExactLoanCurrentRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest().clone();
+    const locale = requestLocale(request) ?? 'en';
+    const id = loanAddressId(data && typeof data === 'object' && 'id' in data ? data.id : null) ?? null;
+    if (!id || request.headers.has('authorization')) {
+      return { sessionSubject: null, id, locale, result: { state: id ? 'forbidden' : 'unavailable' } };
+    }
+    const result = await loadExactLoan(kernelClient(locale), request, env as Partial<SessionEnv>, id);
+    const subject = viewerCredential(request) ? (sessionSubject(request) ?? null) : null;
+    return {
+      sessionSubject: subject,
+      id,
+      locale,
+      result: result.state !== 'ready' || subject ? result : { state: 'unavailable' },
+    };
+  });
+
 export const createLoan = createServerFn({ method: 'POST' })
   .validator((input: unknown) => input)
   .handler(async ({ data }): Promise<LoanWriteResult> => {
@@ -79,6 +109,13 @@ export const completeLoan = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<LoanWriteResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     return returnLoan(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+  });
+
+export const voidRecordedLoan = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<LoanWriteResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return voidLoan(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
 export type OpenCopyLoanOutcome =

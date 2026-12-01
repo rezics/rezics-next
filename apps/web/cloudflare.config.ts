@@ -12,6 +12,8 @@ const nativeSitemapExportToken =
   process.env.REZICS_TEST_RUNTIME === '1' && process.env.WEB_TEST_STATE_INSTANCE_DIR
     ? process.env.NATIVE_WEB_SITEMAP_EXPORT_TOKEN
     : undefined;
+const nativeCollectionFilters =
+  process.env.REZICS_TEST_RUNTIME === '1' && process.env.NATIVE_WEB_COLLECTION_FILTERS === '1';
 
 export default {
   worker: {
@@ -22,17 +24,27 @@ export default {
     // Declaring the class with SQLite storage provisions its initial migration.
     exports: { SessionStore: { type: 'durable-object', storage: 'sqlite' } },
     env: {
+      ASSETS: { type: 'assets' },
       SESSIONS: { type: 'durable-object', worker: 'rezics-web', exportName: 'SessionStore' },
       AUTH_ISSUER: fixtureBinding(process.env.AUTH_ISSUER ?? ''),
-      ...(process.env.AUTH_TEST_LOOPBACK_ORIGIN
-        ? { AUTH_TEST_LOOPBACK_ORIGIN: { type: 'text', value: process.env.AUTH_TEST_LOOPBACK_ORIGIN } }
+      ...(stagedRelease || process.env.AUTH_TEST_LOOPBACK_ORIGIN
+        ? { AUTH_TEST_LOOPBACK_ORIGIN: fixtureBinding(process.env.AUTH_TEST_LOOPBACK_ORIGIN ?? '') }
         : {}),
       ...(nativeSitemapExportToken
         ? { NATIVE_WEB_SITEMAP_EXPORT_TOKEN: { type: 'text', value: nativeSitemapExportToken } }
         : {}),
+      ...(nativeCollectionFilters ? { COLLECTION_FILTERS: { type: 'text', value: 'true' } } : {}),
       BUILD_ID: { type: 'text', value: process.env.BUILD_ID ?? process.env.GITHUB_SHA ?? 'development' },
       PUBLIC_ORIGIN: fixtureBinding(process.env.PUBLIC_ORIGIN ?? ''),
       SITE_ORIGINS: fixtureBinding(process.env.SITE_ORIGINS ?? ''),
+      NATIVE_SIGN_IN_ORIGIN: fixtureBinding(process.env.NATIVE_SIGN_IN_ORIGIN ?? ''),
+      NATIVE_OFFLINE_BOOK_OFFER: fixtureBinding(process.env.NATIVE_OFFLINE_BOOK_OFFER ?? ''),
+      ...(process.env.HOSTED_BOOK_EPUB_OFFER
+        ? { HOSTED_BOOK_EPUB_OFFER: fixtureBinding(process.env.HOSTED_BOOK_EPUB_OFFER) }
+        : {}),
+      ...(process.env.HOSTED_BOOK_PRINT_OFFER
+        ? { HOSTED_BOOK_PRINT_OFFER: fixtureBinding(process.env.HOSTED_BOOK_PRINT_OFFER) }
+        : {}),
       API_RESOURCE: fixtureBinding(process.env.API_RESOURCE ?? ''),
       WEBSITE_SCOPES: stagedRelease ? { type: 'secret' } : { type: 'text', value: websiteWorkerScopes(process.env) },
       WEBSITE_CLIENT_ID: fixtureBinding(process.env.WEBSITE_CLIENT_ID ?? ''),

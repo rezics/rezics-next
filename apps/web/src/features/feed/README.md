@@ -21,8 +21,9 @@ Decision: A newer ready server seed replaces only the mounted anonymous default 
 read and rejects its late result; filtered, returned and signed-in windows keep their own reader ownership.
 
 `FeedResults<T>` is the shared ordered list, availability, empty-state and recovery region. It renders one named
-`section` and an `ol` or `ul` of `ContentItem` rows. It does not add a page landmark. The caller keeps its page
-heading and selects `emptyHeadingLevel` (default 2) for the explained recovery frame.
+`section` and an `ol` or `ul` of `ContentItem` rows. The explicit list role preserves semantics when styled
+without markers. The caller keeps its page heading and selects `emptyHeadingLevel` (default 2) for the
+explained recovery frame.
 
 The caller projects its existing owner result to `FeedResultsResult<T>`:
 
@@ -199,10 +200,11 @@ Kernel source defines optional `reactionTarget`, `reactions` and `viewerReaction
 summaries and optional `reactionsAsOf` on the page. Home receiving is wired to those response fields and passes the
 exact target, count map, viewer slot and page watermark into the shared reaction engine. It does not add a browser
 DTO or infer a thread target from `summary.id`. A post target is admitted only when its supplied post ID matches the
-native destination. An empty count map means known zero, absent counts mean unavailable. Anonymous viewer-slot
-omission differs from authenticated `null`, and a null watermark does not prove a later write converged. Following
-projection failure withholds its rows and preserves its input frontier for retry. The committed client declarations
-still need regeneration; Kernel generation currently stops on retained Kernel type errors.
+native destination. An empty count map means known zero, absent counts mean unavailable. Disclosed counts remain
+readable when a signed-in viewer's selection is unavailable. The controls stay read-only until Home has the current
+viewer selection and matching action advice. Anonymous viewer-slot omission differs from authenticated `null`, and a
+null watermark does not prove a later write converged. Following projection failure withholds its rows and preserves
+its input frontier for retry.
 
 Home also renders the generated current review target and citation, including the cited question identity and
 revision, recorded units, and vote revision. A concealed target never falls back to the discovery label. Reply cards
@@ -225,12 +227,10 @@ target, current viewer slot and source watermark.
 The existing reaction engine accepts an optional native `sourceWatermark` operand. Its point-read settlement then
 requires a supplied projection watermark at least as recent as that baseline; an absent/null or older point-read
 watermark retains explicit recovery rather than claiming convergence. Known receipts retry only the point read.
-Home can supply this operand when its generated page field is published; other callers keep their existing contract.
+Home supplies the admitted watermark from the generated feed response when present.
 
-`home-native-reactions` stories connect prepared pages without reaction fields to Home at 390 and 1280, light/dark,
-with anonymous/current-viewer admission, replacement and revocation. Counts remain unavailable. Exact-count and
-target-mismatch receiving remain dependent on generated publication. These stories do not prove native or rendered
-delivery, including anonymous Content discovery.
+`home-native-reactions` uses prepared pages to show unavailable counts, replacement and viewer revocation. Its
+signed-in Discovery review at phone width shows disclosed counts, the supplied selection and current action advice.
 
 Home receives the existing public verification configuration with its page result and reuses `PostActions` for
 reporting. The row's canonical destination also feeds that owner's copy/recovery flow. Missing verification
@@ -245,6 +245,13 @@ and at most its bounded readback; sharing owns no kernel reads. The focused acti
 mounted rows, session/source retirement, receipt settlement/refusal, exact unknown retry, Home Continue, sign-in and
 browser sharing recovery. Story responses are visibly prepared; inspect the signed-in/out, voted, refused, phone,
 dark, long-string and keyboard variants at 390 and 1280 through the normal verifier.
+
+## Post images
+
+Following threads and Discovery reviews can show photos from their current admitted opening revision. Following
+replies can show their own photos. The native feed supplies optional `summary.photos` in document order, followed by
+other declared attachments, with authorized derivative presentation and document alt text. A single photo opens the
+post and several use the existing post gallery. Rendering the gallery adds no per-card media lookup.
 
 ## Reading a mixed Home card
 

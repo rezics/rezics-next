@@ -345,7 +345,12 @@ export function EditorTouchBar({
             docked && inset === 0 && 'pb-[env(safe-area-inset-bottom)]',
           )}
         >
-          <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain py-1">
+          <div
+            className={cn(
+              'flex min-w-0 flex-1 items-center gap-0.5 py-1',
+              docked ? 'overflow-x-auto overscroll-x-contain' : 'flex-wrap',
+            )}
+          >
             {compact ? null : (
               <div className="flex shrink-0 items-center gap-0.5 border-e pe-1">
                 {commandButton(undoCommand, !state.canUndo)}

@@ -17,10 +17,12 @@ function renderList(
   destinations: { cursor?: string; list?: string } = {},
   title: string | Record<string, string> = 'Books',
   locale = 'en',
+  currentHref?: string,
 ) {
   const value = {
     locale,
     subject: null,
+    currentHref,
     unlabelled: 'Unlabelled subject',
     reader: { suitability: 'blur' },
     labels: { cover: 'Cover' },
@@ -75,6 +77,16 @@ test('a TypeList full page is selected by list identity and a sibling cursor doe
   const other = renderList(body, { list: 'recipes', cursor: 'opaque-native-cursor' });
   expect(other).toContain(m.home_see_all({}, { locale: 'en' }));
   expect(other).not.toContain('<h1');
+});
+
+test('opening a configured list address suppresses its self-link and keeps its native continuation', () => {
+  const body = {
+    subjects: [{ id, type: 'schema:Book', labels: { en: 'Native book' }, summary: null }],
+    next: 'opaque-native-cursor',
+  };
+  const html = renderList(body, {}, 'Books', 'en', `/en/zones/${zone}?list=${node}`);
+  expect(html).not.toContain('data-slot="see-all"');
+  expect(html).toContain(`/en/zones/${zone}?list=books&amp;cursor=opaque-native-cursor`);
 });
 
 test('a translated book section retains its list identity and only offers continuation with a native token', () => {

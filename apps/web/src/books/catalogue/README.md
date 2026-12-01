@@ -37,6 +37,11 @@ The ordinary Subject composition supplies covers, names, facts and admitted cont
 the actual work, series or Edition identity and directed bibliography windows. Semantic bibliography does not
 become Content's authored chapter table of contents. Missing creator or publication context is not hydrated here.
 
+An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
+Semantic Edition resolver. A complete single match opens the exact canonical Edition. Distinct matches
+remain selectable. A reader can send a deliberately chosen Edition to the existing private copy draft
+with only its Subject ID. The draft owns editing, cancellation and submission.
+
 ## Personal Library handoff
 
 Each released choice offers its exact native type-filtered shelf through `shelfHref`. A current released literary
@@ -60,9 +65,9 @@ union of private rows.
 
 ## Capability and integration boundaries
 
-The entry performs three finite definition metadata reads in parallel and zero catalogue or shelf page reads.
-Following a destination uses its installed Search or Library application and transport. There are no per-result
-Subject reads, background catalogue requests, retained private payloads or alternate production adapters here.
+The initial entry performs three finite definition metadata reads in parallel. An ISBN submission adds one
+bounded native lookup. Following a destination uses its installed Search or Library application and transport.
+The entry keeps no private payloads and makes no background catalogue requests.
 Source readiness, native search/facet execution and private Library capabilities remain their owners' decisions.
 
 Route-tree and Paraglide message generation belong to integration; source declarations are provided without generated
@@ -73,11 +78,20 @@ literary reading retirement, safe sign-in and the existing shelf entry action/re
 Decision: the maintainer's source-only review window retains existing test files unchanged and defers test writing,
 tests, typing, builds, browser checks and captures to the dev verifier; the existing Web publisher owns publication.
 
-[Book catalogue visit stories](../../stories/book-library-catalogue.stories.tsx) use the actual application router,
-Search, Subject and Library consumers. Canonical `pages-books-catalogue--complete-book-list` opens the supplied Book
-list directly; the existing `--anonymous-browse` and `--member-shelf-handoff` retain the public entry and signed-in
-shelf handoff. `--empty`, `--sparse` and `--unavailable-recovery` provide the named recovery states (same prefix).
-Main entries stay at rest. The preview follows the entry's separate-tab links and GET forms in its mounted router.
+The **Library → Reading → Book Library Visit** stories use the actual application router.
+`pages-books-catalogue--public-entry` opens `/books` and `--member-shelf-handoff` presents the signed-in shelf handoff.
+The preview follows the entry's separate-tab links and GET forms in its mounted router.
+[Book Library visit stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
+
+In **Discover → Search → Book Results**, `pages-books-catalogue--complete-book-list` opens the global Book results.
+`--empty`, `--sparse` and `--unavailable-recovery` cover Search recovery. `--large-book-list` supplies 240 Book
+results through the same exact-type Search route. Each cursor replaces a window of up to 20 results.
+[Book Search result stories](../../stories/discover/search/book-results.stories.tsx)
+
+The illustrated **Zones → Books → Catalogue** opens at `pages-books-catalogue--anonymous-browse`.
+The result grid uses the shared `CoverCard`, placing each portrait cover above the title and creator.
+Each opened work uses the shared Book overview. Returning restores the query, filters and result focus.
+[Books Zone stories](../../stories/zones/books.stories.tsx)
 
 The isolated `a-collection-review.ts` fake transport supplies eight invented Books, separate Series and Edition
 identities, descriptions, original local covers and supplied native facts. Missing creator, date and cover remain

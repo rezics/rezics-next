@@ -21,15 +21,20 @@ import exactRead from './realm-claim-status-read.sql';
 import currentRead from './realm-claim-status-mine.sql';
 import { withManagementReadSnapshot } from './management-read-connection.ts';
 
-export type RealmClaimStatus = Readonly<{
+type RealmClaimStatusIdentity = Readonly<{
   realmId: string;
   requestId: string;
-  state: 'pending' | 'approved';
   orphanedAt: string;
   requestedAt: string;
-  approvedAt: string | null;
   currentEpisode: boolean;
 }>;
+
+export type RealmClaimStatus = RealmClaimStatusIdentity &
+  (
+    | Readonly<{ state: 'pending'; approvedAt: null }>
+    | Readonly<{ state: 'approved'; approvedAt: string }>
+    | Readonly<{ state: 'withdrawn'; approvedAt: null; withdrawnAt: string }>
+  );
 
 export type RealmClaimCurrentContext = Readonly<{
   ownershipState: 'owned' | 'orphaned';
@@ -151,13 +156,17 @@ export const readOwnRealmClaimPage: ReadOwnRealmClaimPage = async (deps, actor, 
             : orphaned === null
               ? null
               : await currentRead.run(client, { ...key, orphaned });
+        const currentClaim =
+          claim && !claim.current_episode && orphaned !== null
+            ? await currentRead.run(client, { ...key, orphaned })
+            : claim;
         const at = authoritativeTimeValue(time);
         const claimEligibleAt = current.continuity.claim_eligible_at;
         const canRequest =
           ownershipState === 'orphaned' &&
           claimEligibleAt !== null &&
           Date.parse(claimEligibleAt) <= Date.parse(at) &&
-          !claim?.current_episode;
+          !currentClaim?.current_episode;
         return {
           claim,
           currentRealm: {
@@ -177,20 +186,29 @@ export const readOwnRealmClaimPage: ReadOwnRealmClaimPage = async (deps, actor, 
     const final = await admitted();
     if (canonicalize(first) !== canonicalize(final)) throw unavailable();
     const claim = final.claim;
-    if (claim && claim.state !== 'pending' && claim.state !== 'approved') throw unavailable();
+    let claimRequest: RealmClaimStatus | null = null;
+    if (claim) {
+      const identity: RealmClaimStatusIdentity = {
+        realmId,
+        requestId: claim.request_id,
+        orphanedAt: new Date(claim.orphaned_at).toISOString(),
+        requestedAt: new Date(claim.requested_at).toISOString(),
+        currentEpisode: claim.current_episode,
+      };
+      if (claim.state === 'pending') claimRequest = { ...identity, state: 'pending', approvedAt: null };
+      else if (claim.state === 'approved' && claim.approved_at)
+        claimRequest = { ...identity, state: 'approved', approvedAt: new Date(claim.approved_at).toISOString() };
+      else if (claim.state === 'withdrawn' && claim.withdrawn_at)
+        claimRequest = {
+          ...identity,
+          state: 'withdrawn',
+          approvedAt: null,
+          withdrawnAt: new Date(claim.withdrawn_at).toISOString(),
+        };
+      else throw unavailable();
+    }
     return {
-      claimRequest:
-        claim === null
-          ? null
-          : {
-              realmId,
-              requestId: claim.request_id,
-              state: claim.state,
-              orphanedAt: new Date(claim.orphaned_at).toISOString(),
-              requestedAt: new Date(claim.requested_at).toISOString(),
-              approvedAt: claim.approved_at === null ? null : new Date(claim.approved_at).toISOString(),
-              currentEpisode: claim.current_episode,
-            },
+      claimRequest,
       currentRealm: final.currentRealm,
       requestAdvice: {
         available: final.canRequest,

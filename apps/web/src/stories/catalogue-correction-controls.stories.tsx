@@ -5,7 +5,7 @@ import { pickText } from '@rezics/composition';
 import facts from './subject-facts.stories';
 import identifiers from './catalogue-identifiers-profile.stories';
 import recipe from './recipe-editor.stories';
-import album from './catalogue-album-profile.stories';
+import album from './catalogue/albums/catalogue-album-profile.stories';
 import character from './catalogue-character-profile.stories';
 import { createObserver, type ObserveCreate } from './catalogue-language-row-recovery';
 import { identifiersCitation, identifiersProfileFixture } from '../kernel/fake/catalogue-identifiers-profile';

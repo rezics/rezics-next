@@ -2,9 +2,11 @@
   "name": "@rezics/composition",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
+    "./display": "./src/display.ts",
     "./profiles/*.json": "./profiles/*.json",
     "./schema/*.json": "./schema/*.json"
   },

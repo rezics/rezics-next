@@ -14,6 +14,7 @@ import { discoveryAlias, discoveryIndexName } from '../../src/search/indices.ts'
 import { startSearchIndexing } from '../../src/search/runner.ts';
 import type { SubjectSource } from '../../src/search/source.ts';
 import { discoveryConsumer, discoveryGenerations } from '../../src/search/generations.ts';
+import { readDiscoveryCandidateCoverage } from '../../src/search/discovery-candidate-coverage.ts';
 import { readFreshness } from '../../src/search/freshness.ts';
 import type { DiscoveryPage, DiscoveryUnionHit } from '../../src/search/discovery.ts';
 
@@ -711,6 +712,50 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
       expect(ackReceipts.rows).toEqual([{ homes: 4096, original: true, physical: true }]);
       const immutable = await pool.connect();
       try {
+        await immutable.query('BEGIN');
+        const {
+          rows: [target],
+        } = await immutable.query<{
+          prefix: string;
+          generation: number;
+          uuid: string;
+          incarnation: string;
+        }>(
+          `SELECT prefix,generation::float8 AS generation,index_uuid AS uuid,incarnation::text
+           FROM search.discovery_generation
+           WHERE partition_no=0 AND prefix=$1 AND state='active' FOR UPDATE`,
+          [prefix],
+        );
+        if (!target) throw new Error('Missing the installed Discovery generation');
+        expect(await readDiscoveryCandidateCoverage(immutable, target, originalChain.bootstrap)).toBeUndefined();
+        // Exercise the candidate role over the real settled baseline. This transaction never publishes an alias.
+        await immutable.query(
+          "UPDATE search.discovery_generation SET state='ready' WHERE (partition_no,prefix,generation)=(0,$1,$2)",
+          [prefix, target.generation],
+        );
+        expect(await readDiscoveryCandidateCoverage(immutable, target, originalChain.bootstrap)).toMatchObject({
+          bootstrap: originalChain.bootstrap,
+          enrollment_root: expect.stringMatching(/^[0-9a-f]{64}$/),
+          receiver_receipt: expect.stringMatching(/^[0-9a-f]{64}$/),
+          engine_checkpoint: expect.stringMatching(/^[0-9a-f]{64}$/),
+          retention_current: true,
+        });
+        expect(
+          await readDiscoveryCandidateCoverage(
+            immutable,
+            { ...target, incarnation: randomUUID() },
+            originalChain.bootstrap,
+          ),
+        ).toBeUndefined();
+        expect(
+          await readDiscoveryCandidateCoverage(immutable, { ...target, uuid: randomUUID() }, originalChain.bootstrap),
+        ).toBeUndefined();
+        expect(await readDiscoveryCandidateCoverage(immutable, target, randomUUID())).toBeUndefined();
+        await immutable.query(
+          'UPDATE semantic.public_filter_privacy_head SET population_fenced=true WHERE partition_no=0',
+        );
+        expect(await readDiscoveryCandidateCoverage(immutable, target, originalChain.bootstrap)).toBeUndefined();
+        await immutable.query('ROLLBACK');
         await immutable.query('BEGIN');
         await expect(
           immutable.query(

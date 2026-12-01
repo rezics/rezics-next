@@ -16,7 +16,8 @@ export const Route = createFileRoute('/zones/$id_/$')({
   // The wildcard can match an empty suffix. Give that address to the Zone home route.
   params: { parse: (params) => (params._splat ? params : false) },
   validateSearch: (search: Record<string, unknown>) => zonePageSearch(search),
-  loader: ({ params, context, location }) => {
+  loaderDeps: ({ search }) => zoneLocationSearch(search),
+  loader: ({ params, context, deps }) => {
     const route = routeOf(params._splat);
     return readZonePageRequest({
       data: {
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/zones/$id_/$')({
         locale: getLocale(),
         target: { route },
         ...(context.credentialMode === undefined ? {} : { credentialMode: context.credentialMode }),
-        ...zoneLocationSearch(location.search),
+        ...deps,
       },
     });
   },

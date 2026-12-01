@@ -18,6 +18,7 @@ export declare function libraryIdentityNativeOperationBound(sql: string, values:
 export declare function libraryIdentitySelectedOperationBound(sql: string, values: readonly unknown[]): Bound | undefined;
 export declare function libraryIdentityNativeOperationFootprint(sql: string, values: readonly unknown[], work?: NativeCollectionWork): WorkDimensions | undefined;
 export declare function libraryIdentitySelectedFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined;
+export declare function librarySourceWithdrawalFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined;
 /** Immutable Library-owned declarations. Each result projection remains beside its exact SQL identity. */
 export declare function LIBRARY_IDENTITY_NATIVE_OPERATION_DECLARATIONS(): Readonly<{
     sql: Readonly<Record<string, Readonly<{

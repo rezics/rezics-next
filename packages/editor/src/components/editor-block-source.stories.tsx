@@ -84,10 +84,9 @@ export const ExactSelectedBlock: Story = {
     await expect(optIn).not.toBeChecked();
     await expect(reopened.queryByRole('textbox', { name: 'Block Markdown source' })).not.toBeInTheDocument();
     await userEvent.click(optIn);
-    await expect(reopened.getByRole('textbox', { name: 'Block Markdown source' })).toHaveValue(
-      'New **passage** x\\^2\\^ H~2~O y^3^',
-    );
-    await userEvent.click(reopened.getByRole('button', { name: 'Cancel' }));
+    const reopenedField = reopened.getByRole('textbox', { name: 'Block Markdown source' });
+    await expect(reopenedField).toHaveValue('New **passage** x\\^2\\^ H~2~O y^3^');
+    await userEvent.click(within(reopenedField.closest('form')!).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit block Markdown' })).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(await reader.findByText('Original passage x^2^')).toBeVisible();

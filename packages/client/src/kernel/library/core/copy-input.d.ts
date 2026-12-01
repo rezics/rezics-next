@@ -12,6 +12,7 @@ export declare function plain(value: unknown): Record<string, unknown>;
 export declare function unexpected(value: Record<string, unknown>, allowed: readonly string[]): string | null;
 export declare function subjectId(value: unknown): string;
 export declare function vocabularyValue(value: unknown, field: string): string;
+export declare function copyLocationValue(value: unknown): string | null;
 export declare function revisionValue(value: unknown): number;
 export declare function parseCreate(input: unknown): CopyInput;
 export declare function parseUpdate(input: unknown): CopyPatch;

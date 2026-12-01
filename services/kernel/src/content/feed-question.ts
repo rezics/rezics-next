@@ -148,14 +148,20 @@ export async function createFeedQuestionSession(
               kind: 'thread',
               subjectId: supplied.subjectId,
               threadId: supplied.threadId,
-              ...(supplied.voteRevision === undefined ? {} : { voteRevision: supplied.voteRevision }),
+              ...(supplied.voteRevision === undefined ||
+              (supplied.voteQuestionId !== undefined && supplied.voteQuestionId !== question.id)
+                ? {}
+                : { voteRevision: supplied.voteRevision }),
             }
           : {
               kind: 'post',
               subjectId: supplied.subjectId,
               threadId: supplied.threadId,
               postId: supplied.postId,
-              ...(supplied.voteRevision === undefined ? {} : { voteRevision: supplied.voteRevision }),
+              ...(supplied.voteRevision === undefined ||
+              (supplied.voteQuestionId !== undefined && supplied.voteQuestionId !== question.id)
+                ? {}
+                : { voteRevision: supplied.voteRevision }),
             },
       );
     }

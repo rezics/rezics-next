@@ -1,0 +1,300 @@
+import type { KernelClient } from '@rezics/client';
+import { isPlatformClosedError } from '../kernel/platform-closed';
+import type { EconomyDestination, MarketSearch, WalletSearch } from './address';
+import type { CommandOutcome, EconomyCommand } from './commands';
+
+const limit = 12;
+const fetch = { cache: 'no-store', redirect: 'manual' } as const;
+
+export type EconomyAdmission = {
+  wallet: boolean;
+  spot: boolean;
+  items: boolean;
+  buyItem: boolean;
+  readOwnedItem: boolean;
+  listItem: boolean;
+  cancelListing: boolean;
+  auctions?: boolean;
+  readAuction?: boolean;
+  readOwnAuctions?: boolean;
+  readAuctionOptions?: boolean;
+  listAuction?: boolean;
+  bidAuction?: boolean;
+  cancelAuction?: boolean;
+  prediction: boolean;
+  placePrediction?: boolean;
+  place: boolean;
+  cancel: boolean;
+};
+
+class EconomyReadFailure extends Error {
+  constructor(readonly status: number) {
+    super('Economy read failed');
+  }
+}
+
+function resultData<T>(result: { data: T | null; status: number; error: unknown }): NonNullable<T> {
+  if (result.error || !result.data) throw new EconomyReadFailure(result.status);
+  return result.data;
+}
+
+function page(cursor?: string) {
+  return { query: { limit, ...(cursor ? { cursor } : {}) }, fetch };
+}
+
+/** Only the current account is used for discovery. Kernel applies scope and direct Economy admission. */
+async function admission(client: KernelClient, subject: string): Promise<EconomyAdmission> {
+  const response = resultData(
+    await client.viewerActions.post({ resources: [{ type: 'access.account', id: subject }] }, { fetch }),
+  );
+  const owner = response.resources.find((resource) => resource.type === 'access.account' && resource.id === subject);
+  const operations = new Set(
+    owner && 'viewerActions' in owner ? owner.viewerActions.flatMap((action) => action.operations) : [],
+  );
+  return {
+    wallet: operations.has('wallet.list'),
+    spot: operations.has('spot.list_instruments'),
+    items: operations.has('market.read_listings'),
+    buyItem: operations.has('market.buy'),
+    readOwnedItem: operations.has('market.read_owned_item'),
+    listItem: operations.has('market.list'),
+    cancelListing: operations.has('market.cancel'),
+    ...(operations.has('market.read_auctions') ? { auctions: true } : {}),
+    ...(operations.has('market.read_auction') ? { readAuction: true } : {}),
+    ...(operations.has('market.read_my_auctions') ? { readOwnAuctions: true } : {}),
+    ...(operations.has('market.read_auction_options') ? { readAuctionOptions: true } : {}),
+    ...(operations.has('market.list_auction') ? { listAuction: true } : {}),
+    ...(operations.has('market.bid_auction') ? { bidAuction: true } : {}),
+    ...(operations.has('market.cancel_auction') ? { cancelAuction: true } : {}),
+    prediction: operations.has('prediction.read_market'),
+    ...(operations.has('prediction.place_order') ? { placePrediction: true } : {}),
+    place: operations.has('spot.place_order'),
+    cancel: operations.has('spot.cancel_order'),
+  };
+}
+
+async function wallet(client: KernelClient, search: WalletSearch) {
+  const wallets = client.economy.wallets;
+  const selected = search.asset ? wallets({ assetId: search.asset }) : null;
+  const readStatement =
+    selected &&
+    (search.transaction
+      ? selected
+          .statement({ transactionId: search.transaction })
+          .get({ fetch })
+          .then(resultData)
+          .then((entry) => ({ entries: [entry], next: null }))
+      : selected.statement
+          .get({ query: { limit, ...(search.before ? { before: search.before } : {}) }, fetch })
+          .then(resultData));
+  const [directory, balance, statement] = await Promise.all([
+    wallets.get({ query: { limit, ...(search.after ? { after: search.after } : {}) }, fetch }).then(resultData),
+    selected?.get({ fetch }).then(resultData) ?? null,
+    readStatement,
+  ]);
+  return { directory, balance, statement };
+}
+
+async function spot(client: KernelClient, search: MarketSearch) {
+  const spot = client.economy.spot;
+  const directory = resultData(await spot.get(page(search.instruments)));
+  const instrumentId = search.instrument ?? directory.instruments[0]?.instrumentId;
+  if (!instrumentId) return { directory, selected: null };
+  const route = spot({ instrumentId });
+  const ownOrder = search.order ? route.orders({ orderId: search.order }) : null;
+  const [instrument, quote, orders, trades, order, fills] = await Promise.all([
+    route.get({ fetch }).then(resultData),
+    route.quote.get({ fetch }).then(resultData),
+    route.orders.get(page(search.orders)).then(resultData),
+    route.trades.get(page(search.trades)).then(resultData),
+    ownOrder?.get({ fetch }).then(resultData) ?? null,
+    ownOrder?.fills.get(page(search.fills)).then(resultData) ?? null,
+  ]);
+  return { directory, selected: { instrument, quote, orders, trades, order, fills } };
+}
+
+async function items(client: KernelClient, search: MarketSearch) {
+  const market = client.economy.market;
+  const [listings, trades, selected] = await Promise.all([
+    market.listings.get(page(search.listings)).then(resultData),
+    market.trades.get(page(search.receipts)).then(resultData),
+    search.receipt ? market.trades({ tradeId: search.receipt }).get({ fetch }).then(resultData) : null,
+  ]);
+  return { listings, trades, selected };
+}
+
+function missingRecord(error: unknown) {
+  if (error instanceof EconomyReadFailure && error.status === 404) return null;
+  throw error;
+}
+
+async function seller(client: KernelClient, search: MarketSearch) {
+  if (!search.item) return { ownedItem: { kind: 'none' }, cancelledListing: null } as const;
+  const market = client.economy.market;
+  const item = await market.items({ itemId: search.item }).get({ fetch }).then(resultData).catch(missingRecord);
+  if (!item || item.itemId !== search.item) return { ownedItem: { kind: 'missing' }, cancelledListing: null } as const;
+  const listing =
+    search.cancelledListing && item.listing?.listingId !== search.cancelledListing
+      ? await market
+          .listings({ listingId: search.cancelledListing })
+          .get({ fetch })
+          .then(resultData)
+          .catch(missingRecord)
+      : null;
+  // A cancelled listing is visible only to its seller. An open listing is visible to every admitted buyer.
+  const cancelledListing =
+    listing?.status === 'cancelled' && listing.itemId === item.itemId && listing.listingId === search.cancelledListing
+      ? listing
+      : null;
+  return { ownedItem: { kind: 'ready', item }, cancelledListing } as const;
+}
+
+async function prediction(client: KernelClient, marketId: string) {
+  return resultData(await client.economy.prediction({ marketId }).get({ fetch }));
+}
+
+async function auctions(client: KernelClient, search: MarketSearch, allowed: EconomyAdmission) {
+  const route = client.economy.market.auctions;
+  const [open, own, selected, options, owned] = await Promise.all([
+    route.get(page(search.auctionOffers)).then(resultData),
+    allowed.readOwnAuctions ? route.mine.get(page(search.auctionReceipts)).then(resultData) : null,
+    search.auction ? route({ auctionId: search.auction }).get({ fetch }).then(resultData) : null,
+    allowed.listAuction && allowed.readAuctionOptions ? route.options.get({ fetch }).then(resultData) : null,
+    allowed.listAuction && allowed.readOwnedItem ? seller(client, search) : null,
+  ]);
+  return { open, own, selected, options, owned: owned?.ownedItem ?? null };
+}
+
+export type PredictionViewData = Awaited<ReturnType<typeof prediction>>;
+export type WalletViewData = Awaited<ReturnType<typeof wallet>>;
+export type SpotViewData = Awaited<ReturnType<typeof spot>>;
+export type ItemViewData = Awaited<ReturnType<typeof items>>;
+export type SellerViewData = Awaited<ReturnType<typeof seller>>;
+export type AuctionViewData = Awaited<ReturnType<typeof auctions>>;
+export type EconomyPage =
+  | { kind: 'wallet'; admission: EconomyAdmission; data: WalletViewData }
+  | { kind: 'spot'; admission: EconomyAdmission; data: SpotViewData }
+  | { kind: 'prediction'; admission: EconomyAdmission; data: PredictionViewData }
+  | { kind: 'items'; admission: EconomyAdmission; data: ItemViewData; seller: SellerViewData | null }
+  | { kind: 'auctions'; admission: EconomyAdmission; data: AuctionViewData }
+  | { kind: 'denied' | 'missing' | 'unavailable' };
+
+export async function readEconomy(
+  client: KernelClient,
+  subject: string,
+  destination: EconomyDestination,
+): Promise<EconomyPage> {
+  try {
+    const allowed = await admission(client, subject);
+    if (destination.kind === 'wallet') {
+      if (!allowed.wallet) return { kind: 'denied' };
+      return { kind: 'wallet', admission: allowed, data: await wallet(client, destination.search) };
+    }
+    if (destination.search.panel === 'prediction') {
+      if (!allowed.prediction) return { kind: 'denied' };
+      if (!destination.search.prediction) return { kind: 'missing' };
+      return { kind: 'prediction', admission: allowed, data: await prediction(client, destination.search.prediction) };
+    }
+    if (destination.search.panel === 'auctions') {
+      if (!allowed.auctions || (destination.search.auction && !allowed.readAuction)) return { kind: 'denied' };
+      return { kind: 'auctions', admission: allowed, data: await auctions(client, destination.search, allowed) };
+    }
+    if (destination.search.panel === 'items' || (!allowed.spot && allowed.items)) {
+      if (!allowed.items) return { kind: 'denied' };
+      const [data, owned] = await Promise.all([
+        items(client, destination.search),
+        allowed.readOwnedItem ? seller(client, destination.search) : null,
+      ]);
+      return { kind: 'items', admission: allowed, data, seller: owned };
+    }
+    if (!allowed.spot) return { kind: 'denied' };
+    return { kind: 'spot', admission: allowed, data: await spot(client, destination.search) };
+  } catch (error) {
+    if (isPlatformClosedError(error) || (error instanceof EconomyReadFailure && [401, 403].includes(error.status)))
+      return { kind: 'denied' };
+    if (error instanceof EconomyReadFailure && [400, 404].includes(error.status)) return { kind: 'missing' };
+    return { kind: 'unavailable' };
+  }
+}
+
+export async function runEconomyCommand(client: KernelClient, command: EconomyCommand): Promise<CommandOutcome> {
+  try {
+    const result = await sendCommand(client, command);
+    if (!result.error && result.data) {
+      if ('auctionId' in result.data) return { kind: 'accepted', id: result.data.auctionId };
+      if ('tradeId' in result.data) return { kind: 'accepted', id: result.data.tradeId };
+      if ('listingId' in result.data) return { kind: 'accepted', id: result.data.listingId };
+      if ('orderId' in result.data) return { kind: 'accepted', id: result.data.orderId };
+      if (command.kind === 'place-prediction') return { kind: 'accepted', id: command.market };
+    }
+    if (
+      result.status === 404 &&
+      (command.kind === 'list-item' || command.kind === 'cancel-listing' || command.kind === 'list-auction')
+    )
+      return { kind: 'rejected' };
+    if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
+    if ([409, 422].includes(result.status)) return { kind: 'conflict' };
+    if (result.status === 400) return { kind: 'rejected' };
+    return { kind: 'uncertain' };
+  } catch (error) {
+    return { kind: isPlatformClosedError(error) ? 'denied' : 'uncertain' };
+  }
+}
+
+function sendCommand(client: KernelClient, command: EconomyCommand) {
+  if (command.kind === 'list-auction') {
+    return client.economy.market.auctions.post(
+      {
+        operationId: command.key,
+        itemId: command.item,
+        generation: command.generation,
+        assetId: command.asset,
+        openingAmount: command.openingAmount,
+        closesAt: command.closesAt,
+        feePolicyVersion: command.feePolicyVersion,
+      },
+      { fetch },
+    );
+  }
+  if (command.kind === 'bid-auction' || command.kind === 'cancel-auction') {
+    const route = client.economy.market.auctions({ auctionId: command.auction });
+    return command.kind === 'bid-auction'
+      ? route.bids.post({ operationId: command.key, assetId: command.asset, amount: command.amount }, { fetch })
+      : route.cancel.post({ operationId: command.key }, { fetch });
+  }
+  if (command.kind === 'list-item') {
+    return client.economy.market.listings.post(
+      { itemId: command.item, generation: command.generation, assetId: command.asset, amount: command.amount },
+      { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
+    );
+  }
+  if (command.kind === 'cancel-listing') {
+    return client.economy.market
+      .listings({ listingId: command.listing })
+      .cancel.post(
+        { revision: command.revision },
+        { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
+      );
+  }
+  if (command.kind === 'buy-item') {
+    return client.economy.market
+      .listings({ listingId: command.listing })
+      .purchases.post(
+        { revision: command.revision },
+        { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
+      );
+  }
+  if (command.kind === 'place-prediction') {
+    const { market, side, stake, expectedOpposingStake } = command;
+    return client.economy
+      .prediction({ marketId: market })
+      .orders.post({ side, stake, expectedOpposingStake }, { fetch });
+  }
+  const orders = client.economy.spot({ instrumentId: command.instrument }).orders;
+  return command.kind === 'cancel'
+    ? orders({ orderId: command.order }).cancel.post(undefined, { fetch })
+    : orders.post(
+        { side: command.side, price: command.price, lots: command.lots },
+        { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
+      );
+}

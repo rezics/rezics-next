@@ -33,7 +33,7 @@ import {
   useEditorEmojiPicker,
   type EditorEmojiPickerOptions,
 } from './editor-emoji-picker.tsx';
-import { EditorOutline } from './editor-outline.tsx';
+import { EditorOutline, type EditorOutlineWordTarget } from './editor-outline.tsx';
 import { BlockActions, blockActionNames } from './editor-block-actions.tsx';
 import { DomainTextControls } from './editor-domain-controls.tsx';
 import { AuthorFormattingControls } from './editor-formatting-controls.tsx';
@@ -81,6 +81,7 @@ type Props = {
   onImage: () => void;
   onTable: () => void;
   inspection?: ReactNode;
+  outlineWordTarget?: EditorOutlineWordTarget | undefined;
   preset?: EditorPreset;
   onInvalidContent?: () => void;
   toolbarHidden?: boolean;
@@ -109,6 +110,7 @@ export function EditorWorkbench({
   onImage,
   onTable,
   inspection,
+  outlineWordTarget,
   preset = 'writing',
   onInvalidContent,
   toolbarHidden = false,
@@ -485,7 +487,13 @@ export function EditorWorkbench({
         </div>
       ) : outlineOpen ? (
         <div className="editor-navigation-panel w-[min(22rem,calc(100%_-_2rem))]">
-          <EditorOutline editor={editor} labels={text} isCurrent={isCurrent} onClose={() => setOutlineOverride(false)}>
+          <EditorOutline
+            editor={editor}
+            labels={text}
+            isCurrent={isCurrent}
+            onClose={() => setOutlineOverride(false)}
+            wordTarget={outlineWordTarget}
+          >
             {inspection}
           </EditorOutline>
         </div>

@@ -59,13 +59,3 @@ export function storybookServers(
     };
   });
 }
-
-/** Prompt lines naming this worktree's Storybook servers; empty for work outside the interface catalogues. */
-export function storybookPrompt(task: { worktree?: string; brief?: Pick<Brief, 'kind' | 'paths'> }): string {
-  const servers = storybookServers(task.worktree, task.brief);
-  if (!servers.length) return '';
-  return [
-    `This interface work uses the Storybook served from this worktree (docs/development/storybook.md, Agent access). Start it in the background and keep its log under this worktree's .temp/: ${servers.map((server) => `\`${server.start}\``).join(' and ')}.`,
-    `Its MCP endpoints are ${servers.map((server) => `${server.project} \`${server.url}\``).join(' and ')}; a Codex session has them as MCP servers ${servers.map((server) => `\`${server.name}\``).join(' and ')}, which connect when the session starts or resumes; until then call the endpoint over HTTP. Use them by default to read components, docs and stories and to preview and test stories against your edits. These ports belong to this worktree: if one is taken, report the error line; never use another worktree's or a published catalogue. Chrome and Playwright stay available for behaviour the MCP does not cover; prefer \`apps/web/scripts/screenshots.ts\` for captures.`,
-  ].join('\n');
-}

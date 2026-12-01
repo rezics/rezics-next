@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { LIBRARY_PAGE_LIMIT } from '../reads';
 
-/** Native reads that constitute one exact series/volume visit. Profile resolution is local. */
+/** Native reads that constitute one exact profiled Subject visit. Profile resolution is local. */
 export const CONFIGURED_VISIT_COMPONENTS = {
   profile: 1,
   entry: 1,
@@ -74,14 +74,15 @@ function countPoint(target: object, onCall: (name: string) => void, name: string
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
       if (typeof value !== 'function') return value;
+      // The generated client interprets properties on callable proxies as route segments.
       if (countedMethods.has(String(key))) {
         return (...args: unknown[]) => {
           onCall(`${name}.${String(key)}`);
-          return value.apply(target, args);
+          return Reflect.apply(value, target, args);
         };
       }
       return (...args: unknown[]) => {
-        const result = value.apply(target, args);
+        const result = Reflect.apply(value, target, args);
         return result && typeof result === 'object' ? countPoint(result as object, onCall, name) : result;
       };
     },

@@ -4,9 +4,6 @@ import type { Decorator } from '@storybook/react-vite';
 import { expect, screen, waitFor } from 'storybook/test';
 import { cn } from '../utils.ts';
 
-// Keep the interactive toolbar available while running the browser test in dark mode.
-export const darkTestGlobals = import.meta.env.MODE === 'test' ? { theme: 'dark' } : {};
-
 /** Story-specific layout; the global Storybook toolbar owns theme and locale. */
 export interface SurfaceParameters {
   /** Pad the page ground; turn off for full-bleed layouts such as a sidebar. */

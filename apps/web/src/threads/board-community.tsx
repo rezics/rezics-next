@@ -15,6 +15,8 @@ import { workbenchQueueHref, workbenchSearch } from '../moderation/workbench-que
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { PostActions } from '../report/content-actions';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { BoardContext } from './thread-context';
 import { BoardFeed } from './board-feed';
 import type { BoardOpeningReactionOrigin } from './board-opening';
@@ -22,6 +24,7 @@ import type { CommunityBoardPage } from './board-feed-data';
 import type { BoardSort } from './board-sort';
 import { boardRequestHref } from './board-navigation';
 import type { BoardPreparedNavigation } from './board-navigation';
+import type { BoardQuestionStatus } from './board-question-status';
 
 const actionControlLayout =
   '[&_a]:max-w-full [&_a]:whitespace-normal [&_button]:max-w-full [&_button]:whitespace-normal [&_svg]:shrink-0';
@@ -78,6 +81,7 @@ export function BoardCommunity({
   page: initialPage,
   sort,
   cursor,
+  questionStatus,
   participation,
   start,
   watch,
@@ -85,10 +89,12 @@ export function BoardCommunity({
   postingInterval,
   reactionOrigin,
   navigation,
+  discussionSearch,
 }: {
   page: CommunityBoardPage;
   sort: BoardSort;
   cursor?: string;
+  questionStatus?: BoardQuestionStatus;
   participation?: ReactNode | ((page: CommunityBoardPage) => ReactNode);
   start?: ReactNode | ((page: CommunityBoardPage) => ReactNode);
   watch?: ReactNode;
@@ -96,6 +102,7 @@ export function BoardCommunity({
   postingInterval?: ReactNode;
   reactionOrigin?: BoardOpeningReactionOrigin;
   navigation?: BoardPreparedNavigation;
+  discussionSearch?: ReactNode;
 }) {
   const [replacement, setReplacement] = useState<{
     source: CommunityBoardPage;
@@ -179,6 +186,7 @@ export function BoardCommunity({
           </details>
         </div>
       </header>
+      {discussionSearch}
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
         <BoardFeed
           key={replacement?.source === initialPage ? replacement.generation : 0}
@@ -195,6 +203,7 @@ export function BoardCommunity({
           authors={authors}
           now={now}
           {...(cursor === undefined ? {} : { cursor })}
+          {...(questionStatus === undefined ? {} : { questionStatus })}
         />
         <aside className="hidden min-w-0 xl:block" aria-labelledby={aboutHeadingId}>
           <ContentItemFrame
@@ -212,8 +221,45 @@ export function BoardCommunity({
   );
 }
 
-export function BoardCommunityMenu({ boardId, signedIn = false }: { boardId: string; signedIn?: boolean }) {
+export function BoardCommunityMenu({
+  boardId,
+  canReviewReports = false,
+  verification,
+  sourceIsCurrent,
+  waitingForReader = false,
+}: {
+  boardId: string;
+  canReviewReports?: boolean;
+  verification?: VerificationConfig;
+  sourceIsCurrent?: () => boolean;
+  waitingForReader?: boolean;
+}) {
   const locale = getLocale();
+  const href = `/${locale}/boards/${encodeURIComponent(boardId)}`;
+  const entries = [
+    { type: 'link' as const, label: m.board_threads_heading(), href },
+    ...(canReviewReports
+      ? [
+          {
+            type: 'link' as const,
+            label: m.moderation_workbench_heading(),
+            href: `/${locale}${workbenchQueueHref(workbenchSearch({ board: boardId }))}`,
+          },
+        ]
+      : []),
+  ];
+  if (verification?.sitekey)
+    return (
+      <PostActions
+        target={{ kind: 'board', id: boardId }}
+        verification={verification}
+        canonicalHref={href}
+        labels={{ moreActions: m.board_more_actions(), report: m.report_board_title() }}
+        extraEntries={entries}
+        waitingForReader={waitingForReader}
+        {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
+      />
+    );
   return (
     <Menu
       title={m.board_more_actions()}
@@ -222,18 +268,7 @@ export function BoardCommunityMenu({ boardId, signedIn = false }: { boardId: str
           <EllipsisIcon />
         </Button>
       }
-      entries={[
-        { type: 'link', label: m.board_threads_heading(), href: `/${locale}/boards/${boardId}` },
-        ...(signedIn
-          ? [
-              {
-                type: 'link' as const,
-                label: m.moderation_workbench_heading(),
-                href: `/${locale}${workbenchQueueHref(workbenchSearch({ board: boardId }))}`,
-              },
-            ]
-          : []),
-      ]}
+      entries={entries}
     />
   );
 }
@@ -246,7 +281,12 @@ export function BoardCommunityStatus({
 }: {
   state: 'loading' | 'error' | 'closed' | 'restart';
   onRetry?: () => void;
-  restart?: { boardId: string; sort: BoardSort; returnTo?: string | undefined };
+  restart?: {
+    boardId: string;
+    sort: BoardSort;
+    returnTo?: string | undefined;
+    questionStatus?: BoardQuestionStatus | undefined;
+  };
 }) {
   return (
     <section className="w-full max-w-6xl rounded-2xl bg-card px-4 py-6 sm:px-8 sm:py-8" aria-busy={state === 'loading'}>
@@ -273,6 +313,7 @@ export function BoardCommunityStatus({
           href={boardRequestHref(getLocale(), restart.boardId, {
             ...(restart.sort === 'active' ? {} : { sort: restart.sort }),
             ...(restart.returnTo ? { returnTo: restart.returnTo } : {}),
+            ...(restart.questionStatus ? { questionStatus: restart.questionStatus } : {}),
           })}
           className={buttonVariants({
             variant: 'outline',

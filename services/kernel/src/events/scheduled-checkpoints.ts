@@ -1,0 +1,99 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Pool } from 'pg';
+import { withConnection } from '../database/pool.ts';
+import advance from './advance-scheduled-checkpoints.sql';
+
+type Home = { partition: number; consumer: string };
+type Checkpoint = Home & {
+  previous: { epoch: number | null; position: bigint };
+  next: { epoch: number; position: bigint };
+};
+
+const scheduler = new AsyncLocalStorage<Pool>();
+const key = (partition: number, consumer: string) => `${partition}:${consumer}`;
+
+export function withScheduledRelay<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
+  return scheduler.run(pool, run);
+}
+
+export function isScheduledRelay(pool: Pool): boolean {
+  return scheduler.getStore() === pool;
+}
+
+/** Consumer checkpoints on one partition share a freshness row. Keeping each
+ * transaction on that partition prevents reverse-order locks on other homes. */
+function scheduledRelayBatch<Input extends Home, Result>(
+  maximum: number,
+  run: (pool: Pool, inputs: readonly Input[]) => Promise<readonly Result[]>,
+) {
+  type Participant = { input: Input; resolve(result: Result): void; reject(error: unknown): void };
+  type Batch = Map<string, Participant>;
+  type Queue = { batches: Batch[]; active: boolean; timer?: ReturnType<typeof setTimeout> };
+  const pending = new WeakMap<Pool, Map<number, Queue>>();
+
+  async function drain(pool: Pool, partition: number, queue: Queue) {
+    if (queue.active) return;
+    queue.active = true;
+    clearTimeout(queue.timer);
+    let batch: Batch | undefined;
+    while ((batch = queue.batches.shift())) {
+      const participants = [...batch.values()];
+      try {
+        const results = await run(
+          pool,
+          participants.map(({ input }) => input),
+        );
+        if (results.length !== participants.length) throw new Error('Missing scheduled relay result');
+        for (const [i, participant] of participants.entries()) participant.resolve(results[i]!);
+      } catch (error) {
+        for (const participant of participants) participant.reject(error);
+      }
+    }
+    pending.get(pool)!.delete(partition);
+  }
+
+  return (pool: Pool, input: Input): Promise<Result> | undefined => {
+    if (scheduler.getStore() !== pool) return undefined;
+    let homes = pending.get(pool);
+    if (!homes) {
+      homes = new Map();
+      pending.set(pool, homes);
+    }
+    const { partition, consumer } = input;
+    let queue = homes.get(partition);
+    if (!queue) {
+      queue = { batches: [], active: false };
+      homes.set(partition, queue);
+    }
+    const home = queue;
+    let batch = home.batches.at(-1);
+    // Two CAS attempts by the same consumer require independently ordered results.
+    if (!batch || batch.size === maximum || batch.has(consumer)) {
+      batch = new Map();
+      home.batches.push(batch);
+    }
+    const target = batch;
+    const result = new Promise<Result>((resolve, reject) => target.set(consumer, { input, resolve, reject }));
+    if (!home.active) {
+      if (home.batches.length > 1 || target.size === maximum) void drain(pool, partition, home);
+      else home.timer ??= setTimeout(() => void drain(pool, partition, home), 1);
+    }
+    return result;
+  };
+}
+
+/** Applied projections retain independent epoch/position CAS results in this shared autocommit. */
+export const advanceScheduledCheckpoint = scheduledRelayBatch<Checkpoint, boolean>(32, async (pool, inputs) => {
+  const rows = await withConnection(pool, (client) =>
+    advance.run(client, {
+      partitions: inputs.map((item) => item.partition),
+      consumers: inputs.map((item) => item.consumer),
+      expected_epochs: inputs.map((item) => item.previous.epoch ?? -1),
+      expected_positions: inputs.map((item) => item.previous.position),
+      next_epochs: inputs.map((item) => item.next.epoch),
+      next_positions: inputs.map((item) => item.next.position),
+    }),
+  );
+  const advanced = new Set(rows.map((row) => key(row.partition_no, row.consumer)));
+  return inputs.map((item) => advanced.has(key(item.partition, item.consumer)));
+});

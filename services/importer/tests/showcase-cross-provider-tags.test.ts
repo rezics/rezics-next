@@ -9,15 +9,26 @@ import {
   showcaseTagParentMetadata,
   showcaseTagParentSourceFence,
   withholdShowcaseTagAssociations,
-} from '../src/showcase-cross-provider-tags.ts';
-import { prepareShowcaseTagParentPublications, projectShowcaseTagTables } from '../src/showcase-tags.ts';
-import { parseAuthoredVndbCopy } from '../src/vndb-public-tags.ts';
-import { emptyCrossMediaPlan, type CrossMediaSeedResult, type CrossMediaTables } from '../src/cross-media-seed.ts';
-import { createPublicBulkClient, GLOBAL_CONTEXT } from '../src/public-bulk-client.ts';
-import { showcaseLimits } from '../src/showcase-contract.ts';
-import { publishShowcase, ShowcaseJournal, type ShowcaseReviewPort } from '../src/showcase-publication.ts';
+} from '../src/dev-fixtures/showcase/showcase-cross-provider-tags.ts';
+import {
+  prepareShowcaseTagParentPublications,
+  projectShowcaseTagTables,
+} from '../src/dev-fixtures/showcase/showcase-tags.ts';
+import { parseAuthoredVndbCopy } from '../src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
+import {
+  emptyCrossMediaPlan,
+  type CrossMediaSeedResult,
+  type CrossMediaTables,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient, GLOBAL_CONTEXT } from '../src/api/public-bulk-client.ts';
+import { showcaseLimits } from '../src/dev-fixtures/showcase/showcase-contract.ts';
+import {
+  publishShowcase,
+  ShowcaseJournal,
+  type ShowcaseReviewPort,
+} from '../src/dev-fixtures/showcase/showcase-publication.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { buildShowcaseManifest, showcaseDigest } from '../src/showcase-manifest.ts';
+import { buildShowcaseManifest, showcaseDigest } from '../src/dev-fixtures/showcase/showcase-manifest.ts';
 
 function tables(parents: string[], categories: Record<string, string>): CrossMediaTables {
   const records: Record<string, Record<string, unknown>[]> = {

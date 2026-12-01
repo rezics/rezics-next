@@ -1,0 +1,289 @@
+import { documentVersion, serializeDocument } from '@rezics/document';
+import type { HostedDiscoveryPage } from '../../books/reader/discovery';
+import type { HostedOccurrence, HostedResolution, HostedRevision } from '../../books/reader/native-api';
+import {
+  catalogueStressChapterTitle,
+  catalogueStressId,
+  catalogueStressPartLabel,
+  catalogueStressSeries,
+  catalogueStressVolume,
+  catalogueStressVolumeSubject,
+  type CatalogueStressSeries,
+} from '../fixtures/book-catalogue-stress';
+import { isBookShowcase } from '../fixtures/book-showcase';
+import { isClassicBookSubject } from '../fixtures/classic-books';
+import type { FakeRoute } from '../fake-modules';
+
+type Catalogue = {
+  series: CatalogueStressSeries;
+  volume: number | null;
+  subject: string;
+  revision: HostedRevision;
+  threadId: string;
+  index: number;
+};
+type Placement = { id: string; parent: string | null; ordinal: number } & (
+  | { kind: 'part'; title: string }
+  | { kind: 'chapter'; chapter: number }
+);
+type ChapterPlacement = Extract<Placement, { kind: 'chapter' }>;
+
+function range(start: number, length: number) {
+  return Array.from({ length }, (_, index) => start + index);
+}
+
+const catalogues = catalogueStressSeries.flatMap((series, seriesIndex) =>
+  range(0, series.volumeCount + 1).map((volume): Catalogue => {
+    const index = seriesIndex * 30 + volume;
+    const subject = volume ? catalogueStressVolumeSubject(series, volume) : series;
+    return {
+      subject: subject.id,
+      series,
+      volume: volume || null,
+      index,
+      revision: {
+        catalogueId: catalogueStressId(1000 + index),
+        revisionId: catalogueStressId(2000 + index),
+        sourceRevisionId: catalogueStressId(3000 + index),
+        title: subject.label,
+        kind: 'publication',
+      },
+      threadId: catalogueStressId(4000 + index),
+    };
+  }),
+);
+const catalogueBySubject = new Map(catalogues.map((catalogue) => [catalogue.subject, catalogue]));
+const catalogueById = new Map(catalogues.map((catalogue) => [catalogue.revision.catalogueId, catalogue]));
+
+function placementsFor(catalogue: Catalogue) {
+  const { series, index } = catalogue;
+  const volumes = catalogue.volume === null ? range(1, series.volumeCount) : [catalogue.volume];
+  const placementId = (n: number) => catalogueStressId(100_000 + index * 2_000 + n);
+  const placements: Placement[] = [];
+  const chapters: ChapterPlacement[] = [];
+
+  for (const volume of volumes) {
+    const volumeId = catalogue.volume === null && series.kind === 'novel' ? placementId(volume) : null;
+    if (volumeId)
+      placements.push({
+        kind: 'part',
+        id: volumeId,
+        parent: null,
+        ordinal: volume - 1,
+        title: catalogueStressVolume(volume),
+      });
+
+    const sections = series.kind === 'novel' ? [24, series.chaptersPerVolume - 24] : [series.chaptersPerVolume];
+    let first = (volume - 1) * series.chaptersPerVolume + 1;
+    for (const [partIndex, length] of sections.entries()) {
+      const partId = series.kind === 'novel' ? placementId(50 + volume * 2 + partIndex) : null;
+      if (partId)
+        placements.push({
+          kind: 'part',
+          id: partId,
+          parent: volumeId,
+          ordinal: partIndex,
+          title: catalogueStressPartLabel(partIndex + 1),
+        });
+      for (const [index, chapter] of range(first, length).entries()) {
+        const placement: ChapterPlacement = {
+          kind: 'chapter',
+          id: placementId(200 + chapter),
+          parent: partId,
+          ordinal: partId || catalogue.volume ? index : chapter - 1,
+          chapter,
+        };
+        placements.push(placement);
+        chapters.push(placement);
+      }
+      first += length;
+    }
+  }
+
+  return {
+    chapters,
+    byId: new Map(placements.map((placement) => [placement.id, placement])),
+    byParent: Map.groupBy(placements, (placement) => placement.parent),
+  };
+}
+
+type CataloguePlacements = ReturnType<typeof placementsFor>;
+const cachedPlacements = new Map<Catalogue, CataloguePlacements>();
+
+function cataloguePlacements(catalogue: Catalogue): CataloguePlacements {
+  const known = cachedPlacements.get(catalogue);
+  if (known) return known;
+  const generated = placementsFor(catalogue);
+  cachedPlacements.set(catalogue, generated);
+  return generated;
+}
+
+type ChapterBody = {
+  target: Extract<HostedOccurrence, { kind: 'chapter'; availability: 'available' }>['target'];
+  document: NonNullable<HostedResolution['document']>;
+};
+const generatedChapters = new Map<string, Promise<ChapterBody>>();
+
+function chapterBody(series: CatalogueStressSeries, number: number): Promise<ChapterBody> {
+  const key = `${series.kind}:${number}`;
+  const existing = generatedChapters.get(key);
+  if (existing) return existing;
+  const create = async (): Promise<ChapterBody> => {
+    const offset = series.kind === 'novel' ? 0 : 2_000;
+    const text = `This is generated chapter ${number} of ${series.label}, a catalogue stress-test fixture.`;
+    const canonical = serializeDocument({
+      version: documentVersion,
+      profile: 'text',
+      doc: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            attrs: { id: catalogueStressId(30_000 + offset + number) },
+            content: [{ type: 'text', text }],
+          },
+        ],
+      },
+    });
+    const bytes = new TextEncoder().encode(canonical);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const sha256 = Array.from(digest, (value) => value.toString(16).padStart(2, '0')).join('');
+    return {
+      target: {
+        threadId: catalogueStressId(5_000 + offset),
+        postId: catalogueStressId(10_000 + offset + number),
+        revisionId: catalogueStressId(20_000 + offset + number),
+        sha256,
+      },
+      document: {
+        encoding: 'base64',
+        canonicalBytes: btoa(String.fromCharCode(...bytes)),
+        sha256,
+        authorId: catalogueStressId(5_001 + offset),
+        licence: 'CC0-1.0',
+      },
+    };
+  };
+  const generated = create();
+  generatedChapters.set(key, generated);
+  return generated;
+}
+
+async function occurrence(catalogue: Catalogue, placement: Placement): Promise<HostedOccurrence> {
+  const slot = { occurrenceId: placement.id, parentId: placement.parent, position: placement.ordinal };
+  return placement.kind === 'part'
+    ? { ...slot, kind: 'part', title: placement.title, target: null, availability: 'available' }
+    : {
+        ...slot,
+        kind: 'chapter',
+        title: catalogueStressChapterTitle(catalogue.series, placement.chapter),
+        target: (await chapterBody(catalogue.series, placement.chapter)).target,
+        availability: 'available',
+      };
+}
+
+const cursors = new Map<string, { catalogue: Catalogue; parent: string | null; start: number }>();
+
+function nextCursor(catalogue: Catalogue, parent: string | null, start: number): string {
+  const cursor = crypto.randomUUID();
+  if (cursors.size >= 256) cursors.delete(cursors.keys().next().value!);
+  cursors.set(cursor, { catalogue, parent, start });
+  return cursor;
+}
+
+function publication(catalogue: Catalogue) {
+  const { title: _title, ...identity } = catalogue.revision;
+  return identity;
+}
+
+const discovery: NonNullable<FakeRoute['story']> = ({ match }) => {
+  const subjectId = match?.[1];
+  if (!subjectId || (!isBookShowcase(subjectId) && !isClassicBookSubject(subjectId))) return;
+  const catalogue = catalogueBySubject.get(subjectId);
+  const items: HostedDiscoveryPage['items'] = catalogue
+    ? [{ ...catalogue.revision, kind: 'publication', threadId: catalogue.threadId }]
+    : [];
+  return { status: 200, subjectId, items, nextCursor: null };
+};
+
+const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request }) => {
+  const catalogue = catalogueById.get(match?.[1] ?? '');
+  if (!catalogue) return;
+  const path = match?.[2];
+  const occurrenceId = match?.[3];
+  const operation = match?.[4];
+  const query = new URL(request.url).searchParams;
+  if (
+    query.get('kind') !== 'publication' ||
+    (query.has('revisionId') && query.get('revisionId') !== catalogue.revision.revisionId)
+  )
+    return { status: 404, code: 'not_found' };
+
+  if (!path) return { status: 200, ...catalogue.revision };
+  const identity = publication(catalogue);
+  const placed = cataloguePlacements(catalogue);
+
+  if (path === '/children' || path === '/outline') {
+    const parent = query.get('parentId');
+    const cursor = query.get('cursor');
+    const coordinate = cursor ? cursors.get(cursor) : undefined;
+    const limit = Number(query.get('limit') ?? 20);
+    if (
+      (parent && placed.byId.get(parent)?.kind !== 'part') ||
+      (cursor && (!coordinate || coordinate.catalogue !== catalogue || coordinate.parent !== parent)) ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 20
+    )
+      return { status: 400, code: 'invalid_page' };
+    const branch = placed.byParent.get(parent) ?? [];
+    const start = coordinate?.start ?? 0;
+    return {
+      status: 200,
+      ...identity,
+      items: await Promise.all(branch.slice(start, start + limit).map((placement) => occurrence(catalogue, placement))),
+      nextCursor: start + limit < branch.length ? nextCursor(catalogue, parent, start + limit) : null,
+    };
+  }
+
+  const placement = occurrenceId ? placed.byId.get(occurrenceId) : undefined;
+  if (!placement) return { status: 404, code: 'not_found' };
+  if (operation === 'navigation') {
+    const index = placement.kind === 'chapter' ? placed.chapters.indexOf(placement) : -1;
+    const adjacent = placed.chapters[index + (query.get('direction') === 'previous' ? -1 : 1)];
+    return {
+      status: 200,
+      ...identity,
+      items: index >= 0 && adjacent ? [await occurrence(catalogue, adjacent)] : [],
+      nextCursor: null,
+    };
+  }
+
+  const row = await occurrence(catalogue, placement);
+  if (operation === 'metadata') return { status: 200, ...identity, occurrence: row };
+  if (operation === 'languages') return { status: 200, ...identity, occurrenceId, items: [], nextCursor: null };
+  if (placement.kind !== 'chapter') return { status: 404, code: 'not_found' };
+  const body = await chapterBody(catalogue.series, placement.chapter);
+  if (
+    (query.has('targetPostId') && query.get('targetPostId') !== body.target.postId) ||
+    (query.has('targetRevisionId') && query.get('targetRevisionId') !== body.target.revisionId) ||
+    (query.has('targetSha256') && query.get('targetSha256') !== body.target.sha256)
+  )
+    return { status: 404, code: 'not_found' };
+  return {
+    status: 200,
+    ...identity,
+    occurrence: row,
+    document: body.document,
+    ...(operation === 'body' ? { selectedLanguage: null } : {}),
+  };
+};
+
+export const routes: FakeRoute[] = [
+  { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/hostedCatalogues$/, story: discovery },
+  {
+    method: 'GET',
+    path: /^\/v1\/hostedCatalogues\/([^/]+)(\/children|\/outline|\/occurrences\/([^/]+)(?:\/(metadata|navigation|body|languages))?)?$/,
+    story: readPublication,
+  },
+];

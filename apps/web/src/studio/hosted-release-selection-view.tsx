@@ -1,11 +1,27 @@
+import { useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import type { Locale } from '../paraglide/runtime.js';
+import { m } from '../paraglide/messages.js';
+import { localizeHref, type Locale } from '../paraglide/runtime.js';
+import type { HostedOutlineWindowPage } from './hosted-contract';
+import { hostedOwnerBookHref } from './hosted-inventory';
 import type { HostedReleasePreparationVisit, ReleaseState } from './hosted-release-preparation';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start';
 const valueStyle = 'min-w-0 break-all font-mono text-sm';
+
+function firstDestinationIssue(items: HostedOutlineWindowPage['items']) {
+  const seen = new Map<string, number>();
+  for (const [index, item] of items.entries()) {
+    const first = seen.get(item.occurrenceId);
+    if (first !== undefined) return { kind: 'duplicate', index: first, occurrenceId: item.occurrenceId } as const;
+    seen.set(item.occurrenceId, index);
+    if (item.kind === 'chapter' && item.availability === 'unavailable')
+      return { kind: 'unavailable', index, occurrenceId: item.occurrenceId } as const;
+  }
+  return null;
+}
 
 export function HostedReleaseSelectionView({
   visit,
@@ -18,10 +34,13 @@ export function HostedReleaseSelectionView({
 }) {
   const copy = releaseSelectionCopy[locale];
   const { progress, selection, pending } = state;
+  const issueRow = useRef<HTMLLIElement>(null);
   if (state.mode !== 'selection' || !progress) return null;
   const editable = state.phase === 'selecting' && !state.busy;
   const choices = selection?.occurrenceIds ?? [];
   const outline = selection?.outline;
+  // Each page proves only the placements and pinned destinations disclosed in that page.
+  const issue = outline?.kind === 'ready' ? firstDestinationIssue(outline.page.items) : null;
   const format = (count: string | number) => new Intl.NumberFormat(locale).format(BigInt(count));
   const open = progress.stage.state === 'collecting';
   return (
@@ -35,6 +54,7 @@ export function HostedReleaseSelectionView({
         <dt>{copy.inputState}</dt>
         <dd>{open ? copy.collecting : copy.frozen}</dd>
       </dl>
+      <p className="max-w-prose">{copy.languageScope}</p>
       <p className="max-w-prose">{copy.choices}</p>
       <p className="max-w-prose">{copy.duplicates}</p>
       {pending?.kind === 'append' ? (
@@ -69,9 +89,42 @@ export function HostedReleaseSelectionView({
           ) : null}
           {outline.kind === 'ready' ? (
             <>
+              {issue ? (
+                <div className="space-y-2 rounded-lg border p-3">
+                  <p role="status">
+                    {issue.kind === 'duplicate' ? copy.duplicateOccurrence : copy.destinationUnavailable}{' '}
+                    <bdi className={valueStyle}>{issue.occurrenceId}</bdi>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      className={control}
+                      variant="outline"
+                      type="button"
+                      onClick={() => issueRow.current?.focus()}
+                    >
+                      {copy.showOutlineRow}
+                    </Button>
+                    <a
+                      className="underline underline-offset-4"
+                      href={localizeHref(`${hostedOwnerBookHref(state.owner.item, state.owner.viewer)}&points=1`, {
+                        locale,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {copy.openDraftOutline}
+                    </a>
+                  </div>
+                </div>
+              ) : null}
               <ul className="min-w-0 divide-y rounded-lg border px-3">
-                {outline.page.items.map((item) => (
-                  <li key={item.occurrenceId} className="min-w-0 py-2">
+                {outline.page.items.map((item, index) => (
+                  <li
+                    key={`${item.occurrenceId}:${index}`}
+                    ref={issue?.index === index ? issueRow : undefined}
+                    tabIndex={issue?.index === index ? -1 : undefined}
+                    className="min-w-0 py-2"
+                  >
                     <label className="flex min-w-0 items-start gap-3">
                       <Checkbox
                         className="mt-0.5"
@@ -92,6 +145,19 @@ export function HostedReleaseSelectionView({
                         </span>
                       </span>
                     </label>
+                    {item.kind === 'chapter' && item.availability === 'available' ? (
+                      <div className="ms-7 min-w-0 space-y-1 text-sm text-muted-foreground">
+                        <p className="break-all">
+                          {m.studio_book_pinned_version({ revision: item.target.revisionId }, { locale })}
+                        </p>
+                        <dl className="flex flex-wrap gap-x-2">
+                          <dt>{copy.defaultLanguage}</dt>
+                          <dd>
+                            <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
+                          </dd>
+                        </dl>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

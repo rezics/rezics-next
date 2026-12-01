@@ -12,6 +12,7 @@ import { available, image } from '../src/kernel/fake/community';
 import { realmMembershipTestReaders } from './realm-membership-test-fixture';
 import { boardSearch, admittedBoardReturn } from '../src/threads/board-navigation';
 import { threadLocation } from '../src/threads/thread-href';
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -69,6 +70,7 @@ mock.module('../src/session/query', () => ({
   },
 }));
 const spaceActions = await import('../src/community/space-actions');
+let readRealmBans = spaceActions.readRealmBans;
 let joinAdvice: RealmJoinAdvice = { state: 'current', allowed: true };
 const joinAdviceReads: string[] = [];
 let membershipAction: () => Promise<unknown> = async () => ({ outcome: 'accepted', workflowId: 'membership-visit' });
@@ -83,6 +85,7 @@ mock.module('../src/community/realm-membership-actions', () => ({
 }));
 mock.module('../src/community/space-actions', () => ({
   ...spaceActions,
+  readRealmBans: (...args: Parameters<typeof readRealmBans>) => readRealmBans(...args),
   changeRealmMembership: (input: { data: { realmId: string; action: string } }) => {
     membershipActionCalls.push(`${input.data.realmId}:${input.data.action}`);
     return membershipAction();
@@ -100,7 +103,13 @@ mock.module('../src/community/container-lifecycle-controls', () => ({
 }));
 mock.module('../src/community/realm-claim-panel', () => ({ RealmClaimPanel: () => null }));
 mock.module('../src/community/realm-presentation-panel', () => ({ RealmAppearancePanel: () => null }));
-mock.module('../src/community/realm-bans-panel', () => ({ RealmBansPanel: () => null }));
+const { RealmBansPanel } = await import('../src/community/realm-bans-panel');
+const { loadRealmBans } = await import('../src/community/realm-bans');
+let mountRealmBans = false;
+mock.module('../src/community/realm-bans-panel', () => ({
+  RealmBansPanel: (props: Parameters<typeof RealmBansPanel>[0]) =>
+    mountRealmBans ? <RealmBansPanel {...props} /> : null,
+}));
 mock.module('../src/community/members/entry', () => ({ RealmMembersEntry: () => null }));
 mock.module('../src/search/search', () => {
   const { createElement } = require('react') as typeof import('react');
@@ -112,6 +121,14 @@ mock.module('../src/search/search', () => {
     Search: () => null,
   };
 });
+const queueAdmission = await import('../src/moderation/community/admission');
+const originalQueueTargets = queueAdmission.loadCommunityQueueTargets;
+let loadQueueTargets = originalQueueTargets;
+mock.module('../src/moderation/community/admission', () => ({
+  ...queueAdmission,
+  loadCommunityQueueTargets: (...args: Parameters<typeof originalQueueTargets>) => loadQueueTargets(...args),
+}));
+const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { bindNativeRealmHomeOperations, readNativeRealmHome, nativeRealmHomeShelves } =
   await import('../src/community/realm-home-native');
 const { readRealmJoinAdvice: readInstalledRealmJoinAdvice } = await import('../src/community/native-operations');
@@ -442,6 +459,13 @@ const target = { kind: 'space' as const, address: 'realm' };
 function capture() {
   return captureSpacePageAdmission(client, { target, locale: 'en', credentialMode: 'session' });
 }
+function keepSessionInCache() {
+  const queryKey = sessionModule.sessionQuery.queryKey;
+  client.removeQueries({ queryKey });
+  client.getQueryCache().build(client, { queryKey, gcTime: Infinity });
+  client.setQueryData(queryKey, session);
+  return queryKey;
+}
 async function paint(page: SpacePageData, source = operations, admission?: SpacePageAdmission) {
   const content = <SpacePage page={page} nativeOperations={source} />;
   await settle(() => {
@@ -540,6 +564,167 @@ test('one typed native page renders 0/1/6/12 works and explicit nonmember advice
     expect(host.querySelectorAll('a[href*="?realm="]')).toHaveLength(count);
     expect(host.textContent).not.toContain(m.community_manage());
     if (!count) expect(host.textContent).toContain(m.realm_published_empty());
+  }
+});
+
+test('Realm Home offers only the report scope admitted for its promoted signed-in reader', async () => {
+  const sessionKey = keepSessionInCache();
+  const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
+  const advice = mock(async ({ data }: Parameters<typeof originalQueueTargets>[0]) => ({
+    readerOrigin,
+    targets: data.filter((target) => target.kind === 'space'),
+    banRealmId: null,
+  }));
+  loadQueueTargets = advice;
+  try {
+    native = fixture(0, 'anonymous');
+    const anonymousPage = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
+    const anonymous = captureSpacePageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
+    await paint(anonymousPage, operations, bindSpacePageResult(anonymousPage, anonymous, { kind: 'anonymous' })!);
+    expect(controls()).not.toContain(m.community_manage());
+    expect(advice).not.toHaveBeenCalled();
+
+    native = fixture(0, 'none');
+    const signedInPage = await readNativeRealmHome(operations, input);
+    const signedIn = bindSpacePageResult(signedInPage, capture(), { kind: 'signed-in', subject: session.subject })!;
+    await paint(signedInPage, operations, signedIn);
+    expect(advice).toHaveBeenCalledTimes(1);
+    expect(advice.mock.calls[0]?.[0].data).toEqual([
+      { kind: 'space', id: id(2) },
+      { kind: 'realm', id: id(1) },
+    ]);
+    const manage = [...host.querySelectorAll('button')].find((button) => button.textContent === m.community_manage());
+    expect(manage).toBeDefined();
+    await settle(() => manage!.click());
+    expect(manage?.getAttribute('aria-expanded')).toBe('true');
+    const workspace = host.querySelector('[data-slot="community-management-workspace"]');
+    expect(workspace?.hasAttribute('hidden')).toBe(false);
+    const links = [...workspace!.querySelectorAll('a')];
+    const spaceReports = links.find((link) => link.textContent === m.moderation_scope_space_reports());
+    expect(spaceReports).toBeDefined();
+    expect(new URL(spaceReports!.href).pathname).toMatch(/\/moderation\/workbench$/);
+    expect(new URL(spaceReports!.href).searchParams.get('scope')).toBe('space');
+    expect(new URL(spaceReports!.href).searchParams.get('container')).toBe(id(2));
+    expect(links.some((link) => link.textContent === m.moderation_scope_realm_reports())).toBe(false);
+
+    await settle(() => client.setQueryData(sessionKey, { state: 'signed-out' }));
+    expect(controls()).not.toContain(m.moderation_scope_space_reports());
+  } finally {
+    loadQueueTargets = originalQueueTargets;
+  }
+});
+
+test('a Realm moderator without manage or report advice can open current ban review and reopen it after closing', async () => {
+  const sessionKey = keepSessionInCache();
+  native = fixture(0, 'none');
+  const page = await readNativeRealmHome(operations, input);
+  expect(page.realm?.nativeObservation?.actions.manage).toBe('denied');
+  const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
+  const authorization = 'Bearer current-moderator';
+  const ban = realmBanEpisodeFixture(id(1), {
+    accountId: id(37),
+    reason: 'Private current restriction',
+    actor: null,
+    at: '2026-11-01T09:00:00Z',
+    expiresAt: null,
+  });
+  const adviceRequests: Request[] = [];
+  const banRequests: Request[] = [];
+  let finishReopenedList: ((response: Response) => void) | undefined;
+  const moderatorClient = createKernelClient('https://kernel.test', {
+    fetch: async (url, init) => {
+      const request = new Request(url, init);
+      const path = new URL(request.url);
+      if (path.pathname === '/v1/viewerActions') {
+        adviceRequests.push(request);
+        const { resources } = await request.clone().json();
+        return Response.json({
+          resources: resources.map((resource: { type: string; id: string }) => ({
+            ...resource,
+            viewerActions:
+              resource.type === 'community.realm' ? [{ action: 'realm:ban', operations: ['realm.bans'] }] : [],
+          })),
+        });
+      }
+      banRequests.push(request);
+      if (banRequests.length === 1) return Response.json({ items: [ban], next: null });
+      return new Promise<Response>((resolve) => {
+        finishReopenedList = resolve;
+      });
+    },
+  });
+  const open = () => [...host.querySelectorAll('button')].find((button) => button.textContent === m.community_manage());
+  const close = () =>
+    [...host.querySelectorAll('button')].find((button) => button.textContent === m.community_manage_close());
+  loadQueueTargets = async ({ data }) => ({
+    readerOrigin,
+    ...(await queueAdmission.readCommunityModerationAdvice(moderatorClient, authorization, data)),
+  });
+  const originalReadRealmBans = readRealmBans;
+  readRealmBans = ({ data }) =>
+    loadRealmBans(moderatorClient, new Request('https://site.test/action', { headers: { authorization } }), {}, data);
+  mountRealmBans = true;
+  try {
+    const admission = bindSpacePageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
+    await paint(page, operations, admission);
+    expect(adviceRequests).toHaveLength(1);
+    expect(await adviceRequests[0]!.json()).toEqual({
+      resources: [
+        { type: 'community.space', id: id(2) },
+        { type: 'community.realm', id: id(1) },
+      ],
+    });
+    expect(adviceRequests[0]!.headers.get('authorization')).toBe(authorization);
+    expect(banRequests).toHaveLength(0);
+    expect(open()).toBeDefined();
+    await settle(() => open()!.click());
+    await settle(() => {});
+    expect(host.textContent).toContain(ban.reason);
+    expect(controls()).toContain(m.realm_bans_unban());
+    expect(controls()).not.toContain(m.moderation_scope_realm_reports());
+    expect(controls()).not.toContain(m.moderation_scope_space_reports());
+    expect(banRequests).toHaveLength(1);
+
+    await settle(() => close()!.click());
+    expect(host.textContent).not.toContain(ban.reason);
+    expect(open()?.getAttribute('aria-expanded')).toBe('false');
+    await settle(() => open()!.click());
+    await settle(() => {});
+    expect(adviceRequests).toHaveLength(1);
+    expect(banRequests.map((request) => [request.method, request.url, request.headers.get('authorization')])).toEqual(
+      Array.from({ length: 2 }, () => ['GET', `https://kernel.test/v1/realms/${id(1)}/bans?limit=20`, authorization]),
+    );
+    expect(finishReopenedList).toBeDefined();
+
+    await settle(() => client.setQueryData(sessionKey, { ...session, subject: 'later-reader' }));
+    await settle(() => finishReopenedList!(Response.json({ items: [ban], next: null })));
+    expect(open()).toBeUndefined();
+    expect(host.textContent).not.toContain(ban.reason);
+    expect(controls()).not.toContain(m.realm_bans_unban());
+  } finally {
+    mountRealmBans = false;
+    readRealmBans = originalReadRealmBans;
+    loadQueueTargets = originalQueueTargets;
+  }
+});
+
+test('Realm ban advice for a different reader cannot reveal a management entry', async () => {
+  keepSessionInCache();
+  native = fixture(0, 'none');
+  const page = await readNativeRealmHome(operations, input);
+  const advice = mock(async () => ({
+    readerOrigin: { subject: 'other-reader', csrfFingerprint: await privateReaderFingerprint(session.csrfToken) },
+    targets: [],
+    banRealmId: id(1),
+  }));
+  loadQueueTargets = advice;
+  try {
+    const admission = bindSpacePageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
+    await paint(page, operations, admission);
+    expect(advice).toHaveBeenCalledTimes(1);
+    expect(controls()).not.toContain(m.community_manage());
+  } finally {
+    loadQueueTargets = originalQueueTargets;
   }
 });
 

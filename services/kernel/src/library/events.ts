@@ -1,5 +1,7 @@
 import { Type } from 'typebox';
 
+export const PASSAGE_BOOKMARK_CHANGED_EVENT = 'com.rezics.library.passage-bookmarks.changed.v1';
+
 export const COLLECTION_PUBLICATION_REQUESTED = 'com.rezics.library.collection.publication-requested.v1';
 
 const id = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
@@ -22,8 +24,9 @@ export const LIBRARY_EVENTS = {
   'com.rezics.library.follow-count.applied.v1': Type.Object({ targetId: id }, { additionalProperties: false }),
   'com.rezics.library.follow-count.withdrawn.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.shelf-maintenance.advanced.v1': Type.Object({ accountId: id }, { additionalProperties: false }),
+  // Native custody retires up to 80 holds, or up to 79 holds and the receipt and capture.
   'com.rezics.library.collection.retention-purged.v1': Type.Object(
-    { collectionId: id, deletionId: id, removed: Type.Integer({ minimum: 1, maximum: 64 }) },
+    { collectionId: id, deletionId: id, removed: Type.Integer({ minimum: 1, maximum: 81 }) },
     { additionalProperties: false },
   ),
   'com.rezics.library.type-preparation.changed.v1': Type.Object({ preparationId: id }, { additionalProperties: false }),
@@ -31,6 +34,7 @@ export const LIBRARY_EVENTS = {
     { year: Type.Integer({ minimum: 1, maximum: 9999 }), revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }) },
     { additionalProperties: false },
   ),
+  [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.hosted-reading.changed.v1': Type.Object(
     { subjectId: id, revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }) },
     { additionalProperties: false },

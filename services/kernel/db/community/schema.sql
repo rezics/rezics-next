@@ -223,6 +223,7 @@ CREATE FUNCTION community.guard_publication() RETURNS trigger
 BEGIN
   IF TG_OP = 'UPDATE' AND OLD.actor IS NOT NULL AND NEW.actor IS NULL
      AND (to_jsonb(NEW) - 'actor') = (to_jsonb(OLD) - 'actor') THEN
+    NEW.recorded_transaction_id := NULL;
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'Publication records are append-only' USING ERRCODE = '23514';
@@ -241,6 +242,26 @@ BEGIN
   IF ROW(NEW.route, NEW.realm_id, NEW.subject_id)
      IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.subject_id) THEN
     RAISE EXCEPTION 'Publication slot identity is immutable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_publication_subject_handoff_home(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.guard_publication_subject_handoff_home() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF ROW(NEW.node, NEW.write_state, NEW.moved_to, NEW.epoch)
+       IS DISTINCT FROM ROW(OLD.node, OLD.write_state, OLD.moved_to, OLD.epoch)
+     AND EXISTS (SELECT 1 FROM community.publication_subject_handoff h
+       WHERE h.route BETWEEN OLD.partition_no * 16 AND OLD.partition_no * 16 + 15
+         AND h.terminal_transaction_id IS NULL LIMIT 1) THEN
+    RAISE EXCEPTION 'Community publication handoff is outstanding' USING ERRCODE='55P03';
   END IF;
   RETURN NEW;
 END;
@@ -424,6 +445,22 @@ BEGIN
   SELECT board_scheme_id INTO NEW.board_scheme_id
   FROM community.realm_revision
   WHERE route = NEW.route AND realm_id = NEW.realm_id AND revision_id = NEW.predecessor;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: inherit_realm_reading_schedule(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.inherit_realm_reading_schedule() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  SELECT revision.reading_schedule INTO NEW.reading_schedule
+  FROM community.realm_revision AS revision
+  WHERE revision.route = NEW.route AND revision.realm_id = NEW.realm_id AND revision.revision_id = NEW.predecessor;
   RETURN NEW;
 END;
 $$;
@@ -682,6 +719,23 @@ $$;
 
 
 --
+-- Name: record_publication_subject_handoff(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.record_publication_subject_handoff() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='INSERT' OR OLD.dispatched_transaction_id IS NULL THEN
+    INSERT INTO community.publication_subject_handoff (route, subject_id, intent_id)
+    VALUES (NEW.route, NEW.subject_id, NEW.intent_id);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: refresh_space_discovery_dependencies(integer, uuid); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -805,6 +859,20 @@ CREATE FUNCTION community.reset_space_discovery_population() RETURNS trigger
     AS $$
 BEGIN
   UPDATE community.space_discovery_population SET population = 0;
+  RETURN NULL;
+END;
+$$;
+
+
+--
+-- Name: rotate_realm_visibility_epoch(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.rotate_realm_visibility_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE community.realm_visibility_epoch SET epoch=gen_random_uuid() WHERE singleton;
   RETURN NULL;
 END;
 $$;
@@ -1080,6 +1148,7 @@ CREATE TABLE community.publication (
     subject_revision_id uuid,
     actor uuid,
     created_at timestamp with time zone NOT NULL,
+    recorded_transaction_id uuid,
     CONSTRAINT publication_check CHECK ((predecessor <> publication_id)),
     CONSTRAINT publication_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
     CONSTRAINT publication_check2 CHECK ((route = ((get_byte(uuid_send(publication_id), 10) * 256) + get_byte(uuid_send(publication_id), 11)))),
@@ -1104,6 +1173,113 @@ CREATE TABLE community.publication_head (
     CONSTRAINT publication_head_check1 CHECK ((route = ((get_byte(uuid_send(publication_id), 10) * 256) + get_byte(uuid_send(publication_id), 11)))),
     CONSTRAINT publication_head_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT publication_head_verdict_check CHECK ((verdict = ANY (ARRAY['adopt'::text, 'reject'::text, 'withdraw'::text])))
+);
+
+
+--
+-- Name: publication_intent; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_intent (
+    route integer NOT NULL,
+    intent_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_revision_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    expected_head uuid,
+    accepted_transaction_id uuid NOT NULL,
+    source_node text NOT NULL,
+    source_epoch integer NOT NULL,
+    source_generation uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    aborted_transaction_id uuid,
+    aborted_at timestamp with time zone,
+    adopted_transaction_id uuid,
+    adopted_publication_id uuid,
+    adopted_dispatch_transaction_id uuid,
+    CONSTRAINT publication_intent_check CHECK ((expires_at > created_at)),
+    CONSTRAINT publication_intent_check1 CHECK ((route = ((get_byte(uuid_send(intent_id), 10) * 256) + get_byte(uuid_send(intent_id), 11)))),
+    CONSTRAINT publication_intent_check2 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT publication_intent_check3 CHECK ((route = ((get_byte(uuid_send(realm_revision_id), 10) * 256) + get_byte(uuid_send(realm_revision_id), 11)))),
+    CONSTRAINT publication_intent_check4 CHECK ((route = ((get_byte(uuid_send(expected_head), 10) * 256) + get_byte(uuid_send(expected_head), 11)))),
+    CONSTRAINT publication_intent_check5 CHECK (((route >> 4) <> (((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) >> 4))),
+    CONSTRAINT publication_intent_check6 CHECK ((((aborted_transaction_id IS NULL) = (aborted_at IS NULL)) AND ((aborted_at IS NULL) OR (aborted_at >= created_at)))),
+    CONSTRAINT publication_intent_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT publication_intent_source_epoch_check CHECK ((source_epoch >= 0)),
+    CONSTRAINT publication_intent_terminal_choice CHECK (((num_nonnulls(adopted_transaction_id, adopted_publication_id, adopted_dispatch_transaction_id) = 0) OR ((aborted_transaction_id IS NULL) AND (num_nonnulls(adopted_transaction_id, adopted_publication_id, adopted_dispatch_transaction_id) = 3) AND (route = ((get_byte(uuid_send(adopted_publication_id), 10) * 256) + get_byte(uuid_send(adopted_publication_id), 11))))))
+);
+
+
+--
+-- Name: publication_subject_candidate; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_subject_candidate (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    seek_key uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT publication_subject_candidate_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT publication_subject_candidate_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: publication_subject_handoff; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_subject_handoff (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    terminal_transaction_id uuid,
+    terminal_position bigint,
+    terminal_event_id uuid,
+    terminal_publication_id uuid,
+    CONSTRAINT publication_subject_handoff_check CHECK ((((terminal_transaction_id IS NULL) AND (terminal_position IS NULL) AND (terminal_event_id IS NULL)) OR ((terminal_transaction_id IS NOT NULL) AND (terminal_position IS NOT NULL) AND (terminal_position > 0) AND (terminal_event_id IS NOT NULL)))),
+    CONSTRAINT publication_subject_handoff_terminal_route CHECK (((terminal_publication_id IS NULL) OR ((terminal_transaction_id IS NOT NULL) AND ("substring"(uuid_send(terminal_publication_id), 11, 2) = "substring"(uuid_send(intent_id), 11, 2)))))
+);
+
+
+--
+-- Name: publication_subject_reservation; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_subject_reservation (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_revision_id uuid NOT NULL,
+    expected_head uuid,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    source_node text NOT NULL,
+    source_generation uuid NOT NULL,
+    source_position bigint NOT NULL,
+    source_transaction_id uuid NOT NULL,
+    owner_epoch integer NOT NULL,
+    owner_node text NOT NULL,
+    owner_generation uuid NOT NULL,
+    recorded_transaction_id uuid CONSTRAINT publication_subject_reservatio_recorded_transaction_id_not_null NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    dispatched_transaction_id uuid,
+    dispatched_at timestamp with time zone,
+    CONSTRAINT publication_subject_reservation_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT publication_subject_reservation_check1 CHECK ((source_partition = (((get_byte(uuid_send(intent_id), 10) * 256) + get_byte(uuid_send(intent_id), 11)) / 16))),
+    CONSTRAINT publication_subject_reservation_check2 CHECK (((route >> 4) <> source_partition)),
+    CONSTRAINT publication_subject_reservation_check3 CHECK (("substring"(uuid_send(intent_id), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check4 CHECK (("substring"(uuid_send(realm_revision_id), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check5 CHECK (("substring"(uuid_send(expected_head), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check6 CHECK ((created_at < expires_at)),
+    CONSTRAINT publication_subject_reservation_check7 CHECK ((((dispatched_transaction_id IS NULL) = (dispatched_at IS NULL)) AND ((dispatched_at IS NULL) OR ((created_at <= dispatched_at) AND (dispatched_at < expires_at))))),
+    CONSTRAINT publication_subject_reservation_owner_epoch_check CHECK ((owner_epoch > 0)),
+    CONSTRAINT publication_subject_reservation_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT publication_subject_reservation_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT publication_subject_reservation_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
+    CONSTRAINT publication_subject_reservation_source_position_check CHECK ((source_position > 0))
 );
 
 
@@ -1187,9 +1363,11 @@ CREATE TABLE community.realm_claim_request (
     requested_at timestamp with time zone NOT NULL,
     state text DEFAULT 'pending'::text NOT NULL,
     approved_at timestamp with time zone,
-    CONSTRAINT realm_claim_request_approval_check CHECK ((((state = 'pending'::text) AND (approved_at IS NULL)) OR ((state = 'approved'::text) AND (approved_at IS NOT NULL) AND isfinite(approved_at) AND (approved_at >= requested_at)))),
+    withdrawn_at timestamp with time zone,
+    CONSTRAINT realm_claim_request_approval_check CHECK ((((state <> 'approved'::text) AND (approved_at IS NULL)) OR ((state = 'approved'::text) AND (approved_at IS NOT NULL) AND isfinite(approved_at) AND (approved_at >= requested_at)))),
     CONSTRAINT realm_claim_request_check CHECK ((route = ((get_byte(uuid_send(request_id), 10) * 256) + get_byte(uuid_send(request_id), 11)))),
-    CONSTRAINT realm_claim_request_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approved'::text])))
+    CONSTRAINT realm_claim_request_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approved'::text, 'withdrawn'::text]))),
+    CONSTRAINT realm_claim_request_withdrawal_check CHECK ((((state <> 'withdrawn'::text) AND (withdrawn_at IS NULL)) OR ((state = 'withdrawn'::text) AND (withdrawn_at IS NOT NULL) AND isfinite(withdrawn_at) AND (withdrawn_at >= requested_at))))
 );
 
 
@@ -1406,14 +1584,14 @@ CREATE TABLE community.realm_membership_operation (
     CONSTRAINT realm_membership_operation_actor_scopes_check CHECK (((cardinality(actor_scopes) <= 512) AND ((cardinality(actor_scopes) = 0) OR (array_ndims(actor_scopes) = 1)))),
     CONSTRAINT realm_membership_operation_check CHECK ((route = ((get_byte(uuid_send(operation_id), 10) * 256) + get_byte(uuid_send(operation_id), 11)))),
     CONSTRAINT realm_membership_operation_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
-    CONSTRAINT realm_membership_operation_check2 CHECK ((((kind = 'join'::text) AND (reservation_id IS NULL) AND (ban_id IS NULL)) OR ((kind = 'leave'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NULL) AND (member_account_id = initiator_account_id)) OR ((kind = 'removal'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NOT NULL)))),
+    CONSTRAINT realm_membership_operation_check2 CHECK ((((kind = 'join'::text) AND (reservation_id IS NULL) AND (ban_id IS NULL)) OR ((kind = 'leave'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NULL) AND (member_account_id = initiator_account_id)) OR ((kind = 'removal'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NOT NULL)) OR ((kind = 'manager_removal'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NULL) AND (member_account_id <> initiator_account_id)))),
     CONSTRAINT realm_membership_operation_check3 CHECK (((actor_requested_by IS NULL) = (original_delegation_transaction_id IS NULL))),
     CONSTRAINT realm_membership_operation_check4 CHECK (((original_delegation_transaction_id IS NULL) = (original_delegation_issued_valid IS NULL))),
     CONSTRAINT realm_membership_operation_creation_command_kind_check CHECK ((creation_command_kind ~ '^[!-~]{1,255}$'::text)),
     CONSTRAINT realm_membership_operation_creation_idempotency_key_check CHECK ((creation_idempotency_key ~ '^[!-~]{1,255}$'::text)),
     CONSTRAINT realm_membership_operation_creation_request_digest_check CHECK ((creation_request_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT realm_membership_operation_creation_target_route_check CHECK (((creation_target_route >= 0) AND (creation_target_route <= 65535))),
-    CONSTRAINT realm_membership_operation_kind_check CHECK ((kind = ANY (ARRAY['join'::text, 'leave'::text, 'removal'::text]))),
+    CONSTRAINT realm_membership_operation_kind_check CHECK ((kind = ANY (ARRAY['join'::text, 'leave'::text, 'removal'::text, 'manager_removal'::text]))),
     CONSTRAINT realm_membership_operation_original_delegation_issued_val_check CHECK ((char_length(original_delegation_issued_valid) <= 256)),
     CONSTRAINT realm_membership_operation_original_minimum_authn_epoch_check CHECK ((original_minimum_authn_epoch ~ '^[1-9][0-9]{0,18}$'::text)),
     CONSTRAINT realm_membership_operation_requested_at_check CHECK (isfinite(requested_at)),
@@ -1464,12 +1642,18 @@ CREATE TABLE community.realm_revision (
     board_scheme_id uuid,
     votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
     presentation jsonb DEFAULT '{"rules": null, "avatarMediaId": null, "bannerMediaId": null}'::jsonb NOT NULL,
+    reading_schedule jsonb,
     CONSTRAINT realm_revision_board_scheme_id_check CHECK (((board_scheme_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text)),
     CONSTRAINT realm_revision_check CHECK ((predecessor <> revision_id)),
     CONSTRAINT realm_revision_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
     CONSTRAINT realm_revision_check2 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
     CONSTRAINT realm_revision_check3 CHECK ((route = ((get_byte(uuid_send(predecessor), 10) * 256) + get_byte(uuid_send(predecessor), 11)))),
     CONSTRAINT realm_revision_presentation_check CHECK (community.realm_presentation_allowed(presentation)),
+    CONSTRAINT realm_revision_reading_schedule_check CHECK (((reading_schedule IS NULL) OR
+CASE
+    WHEN (jsonb_typeof(reading_schedule) = 'array'::text) THEN (jsonb_array_length(reading_schedule) <= 12)
+    ELSE false
+END)),
     CONSTRAINT realm_revision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT realm_revision_summary_check CHECK ((char_length(summary) <= 4096)),
     CONSTRAINT realm_revision_title_check CHECK (((char_length(title) >= 0) AND (char_length(title) <= 1024))),
@@ -1477,6 +1661,17 @@ CREATE TABLE community.realm_revision (
     CONSTRAINT realm_revision_votes_check CHECK (community.realm_votes_allowed(votes))
 )
 WITH (fillfactor='50');
+
+
+--
+-- Name: realm_visibility_epoch; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.realm_visibility_epoch (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT realm_visibility_epoch_singleton_check CHECK (singleton)
+);
 
 
 --
@@ -1958,6 +2153,14 @@ ALTER TABLE ONLY community.publication_head
 
 
 --
+-- Name: publication_intent publication_intent_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_intent
+    ADD CONSTRAINT publication_intent_pkey PRIMARY KEY (route, intent_id);
+
+
+--
 -- Name: publication publication_pkey; Type: CONSTRAINT; Schema: community; Owner: -
 --
 
@@ -1971,6 +2174,38 @@ ALTER TABLE ONLY community.publication
 
 ALTER TABLE ONLY community.publication
     ADD CONSTRAINT publication_route_realm_id_publication_id_key UNIQUE (route, realm_id, publication_id);
+
+
+--
+-- Name: publication_subject_candidate publication_subject_candidate_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_candidate
+    ADD CONSTRAINT publication_subject_candidate_pkey PRIMARY KEY (route, subject_id, realm_id);
+
+
+--
+-- Name: publication_subject_candidate publication_subject_candidate_route_subject_id_seek_key_key; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_candidate
+    ADD CONSTRAINT publication_subject_candidate_route_subject_id_seek_key_key UNIQUE (route, subject_id, seek_key);
+
+
+--
+-- Name: publication_subject_handoff publication_subject_handoff_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_handoff
+    ADD CONSTRAINT publication_subject_handoff_pkey PRIMARY KEY (route, subject_id, intent_id);
+
+
+--
+-- Name: publication_subject_reservation publication_subject_reservation_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_reservation
+    ADD CONSTRAINT publication_subject_reservation_pkey PRIMARY KEY (route, subject_id, intent_id);
 
 
 --
@@ -2123,6 +2358,14 @@ ALTER TABLE ONLY community.realm_revision
 
 ALTER TABLE ONLY community.realm
     ADD CONSTRAINT realm_route_space_id_key UNIQUE (route, space_id);
+
+
+--
+-- Name: realm_visibility_epoch realm_visibility_epoch_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_visibility_epoch
+    ADD CONSTRAINT realm_visibility_epoch_pkey PRIMARY KEY (singleton);
 
 
 --
@@ -2312,10 +2555,31 @@ CREATE INDEX publication_head_subject_home ON community.publication_head USING b
 
 
 --
+-- Name: publication_intent_adopted_publication; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE UNIQUE INDEX publication_intent_adopted_publication ON community.publication_intent USING btree (route, adopted_publication_id) WHERE (adopted_publication_id IS NOT NULL);
+
+
+--
+-- Name: publication_subject_handoff_pending_home; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX publication_subject_handoff_pending_home ON community.publication_subject_handoff USING btree (route) WHERE (terminal_transaction_id IS NULL);
+
+
+--
 -- Name: realm_ban_current; Type: INDEX; Schema: community; Owner: -
 --
 
 CREATE UNIQUE INDEX realm_ban_current ON community.realm_ban USING btree (route, realm_id, account_id) INCLUDE (valid) WHERE upper_inf(valid);
+
+
+--
+-- Name: realm_ban_expiry; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX realm_ban_expiry ON community.realm_ban USING btree (route, realm_id, upper(valid), account_id) INCLUDE (valid) WHERE (NOT upper_inf(valid));
 
 
 --
@@ -2522,6 +2786,13 @@ CREATE TRIGGER publication_population AFTER INSERT OR DELETE OR UPDATE ON commun
 
 
 --
+-- Name: publication_subject_reservation publication_subject_handoff_dispatch; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER publication_subject_handoff_dispatch AFTER INSERT OR UPDATE OF dispatched_transaction_id ON community.publication_subject_reservation FOR EACH ROW WHEN ((new.dispatched_transaction_id IS NOT NULL)) EXECUTE FUNCTION community.record_publication_subject_handoff();
+
+
+--
 -- Name: realm_ban realm_ban_publication_authority; Type: TRIGGER; Schema: community; Owner: -
 --
 
@@ -2676,6 +2947,13 @@ CREATE TRIGGER realm_revision_publication_authority AFTER INSERT OR DELETE OR UP
 
 
 --
+-- Name: realm_revision realm_revision_reading_schedule; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER realm_revision_reading_schedule BEFORE INSERT ON community.realm_revision FOR EACH ROW WHEN (((new.predecessor IS NOT NULL) AND (new.reading_schedule IS NULL))) EXECUTE FUNCTION community.inherit_realm_reading_schedule();
+
+
+--
 -- Name: realm_revision realm_revision_votes; Type: TRIGGER; Schema: community; Owner: -
 --
 
@@ -2687,6 +2965,20 @@ CREATE TRIGGER realm_revision_votes BEFORE INSERT ON community.realm_revision FO
 --
 
 CREATE CONSTRAINT TRIGGER realm_space_discovery_dependencies AFTER INSERT OR DELETE OR UPDATE ON community.realm DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION community.change_space_discovery_dependencies();
+
+
+--
+-- Name: realm realm_visibility_epoch_realm; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER realm_visibility_epoch_realm AFTER INSERT OR DELETE OR UPDATE OF route, realm_id, space_id, context_id, state, visibility, head_revision_id, lifecycle_version OR TRUNCATE ON community.realm FOR EACH STATEMENT EXECUTE FUNCTION community.rotate_realm_visibility_epoch();
+
+
+--
+-- Name: space realm_visibility_epoch_space; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER realm_visibility_epoch_space AFTER INSERT OR DELETE OR UPDATE OF route, space_id, state, head_revision_id, lifecycle_version OR TRUNCATE ON community.space FOR EACH STATEMENT EXECUTE FUNCTION community.rotate_realm_visibility_epoch();
 
 
 --
@@ -2811,6 +3103,14 @@ ALTER TABLE ONLY community.publication
 
 ALTER TABLE ONLY community.publication
     ADD CONSTRAINT publication_route_realm_id_predecessor_fkey FOREIGN KEY (route, realm_id, predecessor) REFERENCES community.publication(route, realm_id, publication_id);
+
+
+--
+-- Name: publication_subject_handoff publication_subject_handoff_route_subject_id_intent_id_fkey; Type: FK CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_handoff
+    ADD CONSTRAINT publication_subject_handoff_route_subject_id_intent_id_fkey FOREIGN KEY (route, subject_id, intent_id) REFERENCES community.publication_subject_reservation(route, subject_id, intent_id);
 
 
 --

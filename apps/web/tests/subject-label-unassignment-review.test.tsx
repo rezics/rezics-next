@@ -120,7 +120,7 @@ test('removal review shows the same exact relationship and separates label remov
   expect(html).toContain(review.subjectLabel);
   expect(html).toContain(review.labelName);
   expect(html).toContain(m.library_labels_member_scope());
-  expect(html).toMatch(/<button[^>]*data-subject-label-review-confirm[^>]*disabled/);
+  expect(html).toMatch(/<button(?=[^>]*\sdata-subject-label-review-confirm=)(?=[^>]*\sdisabled=)[^>]*>/);
   expect(html).not.toContain('href=');
   expect(html).not.toContain(review.assignmentId);
 });

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
 import { developmentShowcaseSelection } from '../../../scripts/datasets/cross-media-seed.ts';
-import { ImportTransportError } from '../src/import-client.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
 import {
   CrossMediaDumpFiles,
   collectSelectedDumpRows,
@@ -16,9 +16,9 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { importVndbReleaseFidelity } from '../src/selected-import.ts';
+import { importVndbReleaseFidelity } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
   decodeVndbReleased,
   developmentStatusConceptUri,
@@ -31,7 +31,7 @@ import {
   releasedStateTaxonomy,
   vndbReleaseScanLimits,
   type VndbReleaseBindingGroup,
-} from '../src/vndb-release-fidelity.ts';
+} from '../src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
 
 /** Authored COPY tables. These are not observed public dump evidence. */
 async function authoredCopy(directory: string, released = '20200229') {

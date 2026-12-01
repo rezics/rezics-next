@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button.tsx';
 import { Toaster } from '../shadcn/toast.tsx';
 import { undoToast } from './undo-toast.tsx';
-import { darkTestGlobals, settled, withSurface } from '../stories/support.tsx';
+import { settled, withSurface } from '../stories/support.tsx';
 
 const meta = {
   title: 'Feedback/Undo Toast',
@@ -37,15 +37,12 @@ const showToast = async (canvasElement: HTMLElement) => {
   return toast;
 };
 
-export const Light: Story = {
-  globals: {},
+export const AnnounceDeletion: Story = {
   render: () => <Example />,
   async play({ canvasElement }) {
     await showToast(canvasElement);
   },
 };
-export const Dark: Story = { ...Light, globals: darkTestGlobals };
-
 export const ReplacementAndUndo: Story = {
   render: () => <Example />,
   async play({ canvasElement }) {

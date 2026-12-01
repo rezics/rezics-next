@@ -48,10 +48,85 @@ export type CommunityPublicationPreparationObservation = Readonly<{
 export type CommunityPublicationPreparationPort = Readonly<{
     read(input: CommunityPublicationPreparationInput): Promise<CommunityPublicationPreparationObservation | null>;
 }>;
+export type CommunityPublicationCustodyInput = Readonly<{
+    dependencies: object;
+    actor: object;
+    intent: Readonly<{
+        realmId: string;
+        subjectId: string;
+        expectedRealmRevision: string;
+        expectedHead?: string;
+    }>;
+    context: Readonly<{
+        deadline: number;
+        idempotencyKey: string;
+    }>;
+}>;
+export type CommunityPublicationCustodyResult = Readonly<{
+    kind: 'preparing';
+}> | Readonly<{
+    kind: 'uncertain';
+}> | Readonly<{
+    kind: 'recorded';
+    receipt: Readonly<{
+        value: Readonly<{
+            intentId: string;
+            subjectId: string;
+            realmId: string;
+        }>;
+        partition: number;
+        epoch: number;
+        position: bigint;
+        transactionId: string;
+        replayed: boolean;
+    }>;
+}>;
+export type CommunityPublicationFinalizeResult = Readonly<{
+    kind: 'preparing';
+}> | Readonly<{
+    kind: 'uncertain';
+}> | Readonly<{
+    kind: 'committed';
+    receipt: Readonly<{
+        value: Readonly<{
+            publicationId: string;
+            realmId: string;
+            subjectId: string;
+        }>;
+        partition: number;
+        epoch: number;
+        position: bigint;
+        transactionId: string;
+        replayed: boolean;
+    }>;
+}>;
+export type CommunityPublicationAbortResult = Readonly<{
+    kind: 'preparing';
+}> | Readonly<{
+    kind: 'uncertain';
+}> | Readonly<{
+    kind: 'aborted';
+    receipt: Readonly<{
+        value: Readonly<{
+            intentId: string;
+        }>;
+        partition: number;
+        epoch: number;
+        position: bigint;
+        transactionId: string;
+        replayed: boolean;
+    }>;
+}>;
+export type CommunityPublicationCustodyPort = Readonly<{
+    stage(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationCustodyResult>;
+    finalize(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationFinalizeResult>;
+    abort(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationAbortResult>;
+}>;
 export type CommunityApplicationPorts = {
     readonly access: CommunityAccessPort;
     readonly effects: CommunityEffectPort;
     readonly publicationPreparation: CommunityPublicationPreparationPort;
+    readonly publicationCustody: CommunityPublicationCustodyPort;
     readonly ambient: CommunityAmbient;
 };
 export type CommunitySurfaceDeclaration = Readonly<{
@@ -77,6 +152,10 @@ export type CommunityApplication = {
     remainingBudgetMs(deadline: CommunityDeadline): number;
     effects(operands: CommunityEffectOperands): readonly unknown[];
     readPublicationPreparation(input: CommunityPublicationPreparationInput): Promise<CommunityPublicationPreparationObservation | null>;
+    stageCrossHomePublication(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationCustodyResult>;
+    finalizeCrossHomePublication(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationFinalizeResult>;
+    publishCrossHomePublication(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationFinalizeResult>;
+    abortCrossHomePublication(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationAbortResult>;
     createMembership(dependencies: CommunityMembershipDependencies): unknown;
     createParticipation(input: Readonly<{
         pool: CommunityPool;

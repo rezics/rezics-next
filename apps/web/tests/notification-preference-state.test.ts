@@ -873,12 +873,22 @@ test('conflict returns the current page, prunes forbidden kinds and keeps a stil
   expect(transport.sessionReads()).toBe(1);
 });
 
-test('reviewed reset stays unavailable on edit-only advice until a deliberate current read admits reset', async () => {
+test('a conflicting reset previews catalogue defaults and waits for current reset advice', async () => {
+  const current = { ...optional, mention: false };
+  const defaults = { ...optional, board_activity: false };
+  const newer = settingsPreferencePage(current, 8);
+  const resetAllowed: PreferencePage = {
+    ...newer,
+    kinds: newer.kinds.map((kind) => (kind.kind === 'board_activity' ? { ...kind, default: false } : kind)),
+  };
   const editOnly: PreferencePage = {
-    ...settingsPreferencePage(optional, 8),
+    ...resetAllowed,
     actions: [{ name: 'edit', expectedVersion: 8 }],
   };
-  const resetAllowed = settingsPreferencePage(optional, 8);
+  const savedPage: PreferencePage = {
+    ...settingsPreferencePage(defaults, 9),
+    kinds: resetAllowed.kinds.map((kind) => (kind.optional ? { ...kind, enabled: kind.default } : kind)),
+  };
   const writes: NotificationChange[] = [];
   let allowReset = false;
   const editor = new NotificationEditor(
@@ -888,12 +898,12 @@ test('reviewed reset stays unavailable on edit-only advice until a deliberate cu
         writes.push(input);
         return writes.length === 1
           ? { ok: false, reason: 'conflict', page: editOnly }
-          : { ok: true, notifications: optional, version: 9, page: settingsPreferencePage(optional, 9) };
+          : { ok: true, notifications: defaults, version: 9, page: savedPage };
       },
       read: async () => ({
         signedIn: true,
         preferences: { spoilerLevel: 1, suitability: 'blur', version: 8 },
-        notifications: optional,
+        notifications: current,
         page: allowReset ? resetAllowed : editOnly,
         securityHref: null,
       }),
@@ -904,13 +914,21 @@ test('reviewed reset stays unavailable on edit-only advice until a deliberate cu
 
   await editor.restore(7);
   expect(writes[0]!.notifications).toBeNull();
-  expect(editor.snapshot()).toMatchObject({ phase: 'review', pending: null, intent: null, currentAdvice: editOnly });
+  expect(editor.snapshot()).toMatchObject({
+    phase: 'review',
+    pending: null,
+    intent: null,
+    currentAdvice: editOnly,
+    known: { version: 8, notifications: current },
+  });
+  expect(editor.snapshot().draft).toEqual(defaults);
   expect(notificationIntentAllowed(editor.snapshot().intent, editOnly)).toBe(false);
   await capturedSubmit();
   expect(writes).toHaveLength(1);
 
   allowReset = true;
   await editor.reload();
+  expect(editor.snapshot().draft).toEqual(defaults);
   expect(notificationIntentAllowed(editor.snapshot().intent, resetAllowed)).toBe(true);
   await capturedSubmit();
   expect(writes).toHaveLength(2);

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createAccountTokenProvider, CredentialDeniedError, IMPORTER_SCOPES } from '../src/credentials.ts';
+import { createAccountTokenProvider, CredentialDeniedError, IMPORTER_SCOPES } from '../src/api/credentials.ts';
 
 // Local crypto/file-boundary proof. The frozen kernel journey supplies native Auth/Access acceptance.
 test('reopening credentials reads the rotated key at the same private path and preserves the six scopes', async () => {

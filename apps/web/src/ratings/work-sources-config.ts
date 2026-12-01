@@ -1,0 +1,25 @@
+import { GLOBAL, QUESTION } from './question-ids';
+
+export type WorkRatingAssignments = { press?: Record<string, unknown>; questions?: Record<string, unknown> };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function workRealmId(value: unknown): string | null {
+  return typeof value === 'string' && uuid.test(value) && value !== GLOBAL ? value : null;
+}
+
+export function workRatingAssignments(raw: string | undefined): WorkRatingAssignments {
+  if (!raw) return {};
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The work overview and the review composer refer to the same one question per Realm. */
+export function primaryWorkQuestion(assignments: WorkRatingAssignments, realmId: string): string | null {
+  const assigned = assignments.questions?.[realmId];
+  if (assigned === undefined) return QUESTION;
+  return typeof assigned === 'string' && uuid.test(assigned) ? assigned : null;
+}

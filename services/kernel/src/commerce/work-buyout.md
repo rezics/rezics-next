@@ -1,7 +1,11 @@
 # Work buyout: unpublished benefit contract
 
-Status: typed terms and exact delivery-binding foundation only. No public endpoint, provider request,
-purchase effect, entitlement storage, or Access decision uses this contract yet.
+Status: the private native composition can create and quote an exact Work offer, capture the accepted order,
+and use the existing Checkout settlement path to grant or revoke its durable buyer-home entitlement.
+The composition is installed explicitly with an owner-approved seller, Work, programme and sale phase.
+It uses the existing selling and purchases gate authorities, exact caller scopes and normal resource authorization.
+Semantic must recognize the offered identity as the current readable Creative Work. The seller chooses the price,
+and the buyer accepts the returned offer revision with the recorded currency, unit, tax terms and programme.
 
 - The buyer acquires an account-bound benefit for a specific Work and immutable sale programme,
   not a locale, catalogue, chapter, or edition. Use the same acquisition scope as a programme
@@ -28,8 +32,22 @@ native exit 0. The fixture seeds one Early Access Work grant, creates the origin
 sources through Content's native boundary, checks both owner proofs before and after a later chapter,
 withdraws the translation separately, and denies the remaining buyer proof after refund.
 
-This positively tests a boundary, not the whole user journey: the fixture seeds the grant instead of paying through
-a Work order, and the proof does not serve protected chapter bytes to a reader. Finish the real private
-offer → deterministic settlement → durable Work grant and Content's final protected-body read before claiming
-a buyer can prepay for a serial and automatically read the new chapter. Keep provider ingress and public routes
-closed; one native test is not release admission.
+That candidate establishes the independent Content source-consent boundary with fixture rights and a seeded grant.
+The private checkout witness in `test/commerce/private-work-preorder-native.test.ts` creates its grant through the
+order and the existing loopback fake provider. The same resolved payment and purchase replay retain one order,
+movement and entitlement. The acquisition slot is keyed by buyer, Work and programme across sale phases. A full
+refund revokes that entitlement while the paid receipt keeps its original price and Early Access terms.
+
+The private commands are absent from HTTP and default worker composition. They accept only the existing loopback
+test provider for Work creation and settlement. Ordinary Commerce HTTP reads conceal the test Work rows, and the
+native sales and payout consumers exclude their simulated financial evidence. The Work-home programme reader
+still requires the exact current assignment and its separately provisioned publisher authority. The test provisions
+those rights for real native source targets, then checks that the purchase covers a later assigned chapter and
+loses that coverage after refund.
+
+The protected reader now composes [Content's private placement and body disclosure](../content/hosted-chapters.md#private-work-placement-and-reading)
+with the exact native buyer grant and Work assignment. The regression exercises the original and later canonical
+chapter bytes using the same settled order, rejects a different admitted account, and denies both chapters after
+provider refund. The ordinary Post route continues to conceal the source. Placement and publisher rights are
+fixture-provisioned. The composed native checkout regression passes with the isolated PostgreSQL
+fixture and loopback payment provider.

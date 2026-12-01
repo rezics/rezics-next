@@ -1,8 +1,13 @@
 import { expect, test } from 'bun:test';
-import type { KernelClient } from '@rezics/client';
-import { accountPageContextFromReads, accountOperationAllowed } from '../src/features/pages/account-read';
+import { createKernelClient, type KernelClient } from '@rezics/client';
+import {
+  accountPageContextFromReads,
+  accountOperationAllowed,
+  loadAccountPageContext,
+} from '../src/features/pages/account-read';
 import { loadPublicAccountJourney, pageProfile } from '../src/accounts/public-profile/page-read';
-import { profilePage } from '../src/stories/pages/accounts-public-profile/fixtures';
+import { privateFollowCountsHref } from '../src/library/private-follow-counts-link';
+import { profilePage } from '../src/stories/account/profile/fixtures';
 
 const accountId = '0192f3a0-6c1e-7b2a-8000-000000000011';
 const operatorId = '0192f3a0-6c1e-7b2a-8000-000000000012';
@@ -51,6 +56,73 @@ test('anonymous context uses only the public reader; failed or contradictory adv
     state: 'unavailable',
   });
   expect(accountPageContextFromReads(operatorId, publicBody, undefined)).toEqual({ state: 'unavailable' });
+});
+
+test('incoming Follow count navigation requires the exact current profile and native target admission', async () => {
+  const authorization = 'Bearer current-viewer';
+  const target = { targetType: 'subject', targetId: subjectId } as const;
+  const incoming = `/v1/followCounts/subject/${subjectId}`;
+  const nativeAccount = publicBody.accounts[0]!;
+  for (const scenario of [
+    'admitted',
+    'denied',
+    'wrong-target',
+    'old-handle',
+    'wrong-profile',
+    'signed-out',
+    'unconfigured',
+  ] as const) {
+    const calls: string[] = [];
+    const client = createKernelClient('https://kernel.test', {
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        calls.push(`${url.pathname}${url.search}`);
+        expect(init?.cache).toBe('no-store');
+        expect(request.redirect).toBe('manual');
+        if (url.pathname === '/v1/accounts') {
+          expect(request.headers.has('authorization')).toBe(false);
+          if (url.searchParams.has('ids')) {
+            return Response.json({ accounts: [{ ...nativeAccount, subject: null }] });
+          }
+          if (scenario === 'old-handle')
+            return Response.json({ accounts: [{ ...nativeAccount, handle: 'renamed', movedTo: 'renamed' }] });
+          const profile = scenario === 'wrong-profile' ? { ...nativeAccount, id: operatorId } : nativeAccount;
+          return Response.json({ accounts: [profile] });
+        }
+        expect(request.headers.get('authorization')).toBe(authorization);
+        if (url.pathname === '/v1/viewerActions') {
+          expect(await request.json()).toEqual({ resources: [{ type: 'access.account', id: accountId }] });
+          return Response.json({ resources: [{ type: 'access.account', id: accountId, viewerActions: [] }] });
+        }
+        expect(url.pathname).toBe(incoming);
+        if (scenario === 'denied') return Response.json({ code: 'not_found' }, { status: 404 });
+        return Response.json({
+          ...target,
+          targetId: scenario === 'wrong-target' ? operatorId : subjectId,
+          followerCount: 0,
+        });
+      },
+    });
+    const context = await loadAccountPageContext(
+      client,
+      accountId,
+      scenario === 'signed-out' ? null : authorization,
+      null,
+      scenario !== 'unconfigured',
+    );
+    const expected = [`/v1/accounts?ids=${accountId}`];
+    if (scenario !== 'signed-out') expected.push('/v1/viewerActions');
+    if (scenario !== 'signed-out' && scenario !== 'unconfigured') expected.push('/v1/accounts?handle=reader');
+    if (scenario === 'admitted' || scenario === 'denied' || scenario === 'wrong-target') expected.push(incoming);
+    expect(calls).toEqual(expected);
+    expect(context).toMatchObject({ state: 'ready', followCountsTarget: scenario === 'admitted' ? target : null });
+    expect(context).not.toHaveProperty('followerCount');
+    if (context.state === 'ready' && context.followCountsTarget)
+      expect(privateFollowCountsHref(context.followCountsTarget, 'en')).toBe(
+        `/en/library/follow-counts?targetType=subject&targetId=${subjectId}`,
+      );
+  }
 });
 
 test('an unreadable operator keeps the relationship label and omits its raw identifier from public page output', async () => {

@@ -59,8 +59,8 @@ test('An own-worktree Storybook dev server supplies its real local MCP and compo
     { workspace: 'packages/ui', title: 'Media/Cover', source: '/components/cover.stories.tsx', port: uiPort },
     {
       workspace: 'apps/web',
-      title: 'Discovery/Search/Search Refinement',
-      source: '/stories/search-refinement.stories.tsx',
+      title: 'Discover/Search/Search Refinement',
+      source: '/stories/discover/search/search-refinement.stories.tsx',
       port: await unusedPort(),
     },
   ]) {

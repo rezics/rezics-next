@@ -263,6 +263,8 @@ if (import.meta.main) {
               files: plan.tests,
               ...(plan.testArguments ? { testArguments: plan.testArguments } : {}),
               partial: plan.files !== null,
+              // Two lanes reduce memory pressure on the check host's command scope.
+              env: { ...process.env, AUTH_CHECK_CONCURRENCY: process.env.AUTH_CHECK_CONCURRENCY ?? '2' },
               createDatabase: (name) => psql(`CREATE DATABASE ${name} TEMPLATE ${TEMPLATE_DATABASE}`),
               dropDatabase: (name) => psql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`),
               environment: (name) => {

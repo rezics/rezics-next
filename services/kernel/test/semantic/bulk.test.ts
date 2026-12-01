@@ -12,7 +12,7 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');

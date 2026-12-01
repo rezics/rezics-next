@@ -29,6 +29,8 @@ export function workbenchTriageTargetKind(kind: WorkbenchCase['target']['kind'])
   if (kind === 'post') return m.reporter_status_post();
   if (kind === 'thread') return m.reporter_status_thread();
   if (kind === 'board') return m.reporter_status_board();
+  if (kind === 'space') return m.reporter_status_space();
+  if (kind === 'realm') return m.reporter_status_realm();
   return m.moderation_workbench_triage_target_subject();
 }
 
@@ -57,6 +59,7 @@ export function workbenchTriageOutcome(outcome: WorkbenchCase['outcome'] | strin
 } {
   if (outcome === 'actioned') return { value: m.moderation_actioned(), presence: 'present' };
   if (outcome === 'dismissed') return { value: m.moderation_dismissed(), presence: 'present' };
+  if (outcome === 'withdrawn') return { value: m.reporter_status_withdrawn(), presence: 'present' };
   if (outcome === null) return { value: m.reporter_status_pending(), presence: 'absent' };
   return { value: m.moderation_workbench_triage_outcome_unavailable(), presence: 'unavailable' };
 }

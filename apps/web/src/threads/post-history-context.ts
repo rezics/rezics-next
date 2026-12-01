@@ -101,6 +101,21 @@ export function historyContextMatches(
     const revision = revisions.get(item.revisionId);
     if (!revision || scores.has(item.revisionId)) return false;
     scores.add(item.revisionId);
+    if (item.state === 'available' && item.citations) {
+      const recorded = revision.voteCitations ?? (revision.voteCitation ? [revision.voteCitation] : []);
+      if (
+        recorded.length !== item.citations.length ||
+        item.citations.some(
+          ({ citation, question }, i) =>
+            citation.questionId !== question.id ||
+            citation.questionId !== recorded[i]?.questionId ||
+            citation.revision !== recorded[i]?.revision ||
+            citation.units !== recorded[i]?.units,
+        )
+      )
+        return false;
+    }
+
     if (
       item.state === 'available' &&
       (!revision.voteCitation ||

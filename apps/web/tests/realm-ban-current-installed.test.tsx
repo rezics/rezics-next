@@ -52,6 +52,7 @@ const episode = (accountId: string, n = 0): Ban => ({
   actor: n % 3 === 2 ? null : moderatorId,
   reason: `Actual reason ${n}`,
   at: '2026-11-02T14:05:00Z',
+  expiresAt: null,
   account:
     n % 3 === 1 ? { state: 'concealed', accountId, label: 'Account', destination: null } : identity(accountId, 'river'),
   moderator:
@@ -60,7 +61,14 @@ const episode = (accountId: string, n = 0): Ban => ({
       : n % 3 === 1
         ? { state: 'concealed', accountId: moderatorId, label: 'Account', destination: null }
         : identity(moderatorId, 'moderator'),
-  unban: { state: 'permitted', realmId, accountId, observedAt: '2026-11-02T14:05:00Z', membershipRestored: false },
+  unban: {
+    state: 'permitted',
+    realmId,
+    accountId,
+    episode: id(1900 + n),
+    observedAt: '2026-11-02T14:05:00Z',
+    membershipRestored: false,
+  },
   removal: { state: 'unavailable' },
 });
 let rows: Ban[] = [],
@@ -127,6 +135,8 @@ const native = createKernelClient('https://kernel.test', {
     }
     expect(path.pathname).toBe(`/v1/realms/${realmId}/bans/${selectedId}`);
     if (request.method === 'DELETE') {
+      if (path.searchParams.get('expectedEpisode') !== current?.unban.episode)
+        return Response.json({ code: 'conflict' }, { status: 409 });
       if (ambiguous) {
         ambiguous = false;
         return Response.json({}, { status: 503 });
@@ -135,12 +145,13 @@ const native = createKernelClient('https://kernel.test', {
       return new Response(null, { status: 204 });
     }
     expect(request.method).toBe('PUT');
-    const body = await request.json();
+    const body = await request.clone().json();
     current = {
       ...episode(selectedId),
       reason: body.reason,
       at: '2026-11-04T15:00:00Z',
-      unban: { ...episode(selectedId).unban, observedAt: '2026-11-04T15:00:00Z' },
+      expiresAt: body.expiresAt ?? null,
+      unban: { ...episode(selectedId, 2).unban, observedAt: '2026-11-04T15:00:00Z' },
     };
     return Response.json({
       ban: {
@@ -148,6 +159,7 @@ const native = createKernelClient('https://kernel.test', {
         reason: current.reason,
         actor: moderatorId,
         at: current.at,
+        expiresAt: current.expiresAt,
         realmId,
         workflowId: id(777),
       },
@@ -238,7 +250,7 @@ async function edit(node: HTMLInputElement | HTMLTextAreaElement, value: string)
   });
 }
 async function select() {
-  await edit(host.querySelectorAll('input')[1]!, selectedId);
+  await edit(host.querySelector<HTMLInputElement>('input[maxlength="36"]')!, selectedId);
   await click(m.realm_bans_inspect_action());
 }
 afterAll(async () => {
@@ -339,6 +351,55 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
     expect(host.textContent).not.toContain('Deliberate new episode');
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(0);
   }
+});
+
+test('installed unban retains the reviewed episode if a replacement appears before confirmation', async () => {
+  const original = episode(selectedId);
+  const replacement = episode(selectedId, 1);
+  rows = [original];
+  current = original;
+  ambiguous = false;
+  await mount();
+  await click(m.realm_bans_unban());
+  expect(host.textContent).toContain(original.reason);
+  current = replacement;
+  await click(m.realm_bans_confirm());
+  const stale = requests.find((request) => request.method === 'DELETE')!;
+  expect(new URL(stale.url).searchParams.get('expectedEpisode')).toBe(original.unban.episode);
+  expect(host.textContent).toContain(m.realm_bans_conflict());
+  expect(host.querySelector('[data-slot="realm-ban-outcome"]')).toBeNull();
+  expect(current).toEqual(replacement);
+
+  rows = [replacement];
+  await mount();
+  await click(m.realm_bans_unban());
+  await click(m.realm_bans_confirm());
+  const fresh = requests.find((request) => request.method === 'DELETE')!;
+  expect(new URL(fresh.url).searchParams.get('expectedEpisode')).toBe(replacement.unban.episode);
+  expect(current).toBeNull();
+});
+
+test('installed Realm ban review, native write and receipt preserve the chosen UTC expiry', async () => {
+  rows = [];
+  current = null;
+  selectionStatus = 200;
+  await mount();
+  host.querySelector('form')!.closest('details')!.open = true;
+  await edit(host.querySelector('input')!, '@river');
+  await click(m.realm_bans_target_lookup());
+  await click(m.realm_bans_target_select());
+  await edit(host.querySelector('textarea')!, 'Scheduled episode');
+  const expiresAt = '2030-01-02T03:45:00.000Z';
+  await edit(host.querySelector<HTMLInputElement>('input[type="datetime-local"]')!, '2030-01-02T03:45');
+  await click(m.realm_bans_ban());
+  expect(host.querySelector(`time[datetime="${expiresAt}"]`)?.textContent).toBe('2030-01-02 03:45:00 UTC');
+  await click(m.realm_bans_confirm_ban());
+  const put = requests.find((r) => r.method === 'PUT')!;
+  expect(await put.json()).toEqual({ reason: 'Scheduled episode', expiresAt });
+  const receipt = host.querySelector(`[data-slot="realm-ban-outcome"] time[datetime="${expiresAt}"]`);
+  expect(receipt?.textContent).toBe('2030-01-02 03:45:00 UTC');
+  await select();
+  expect(host.querySelectorAll(`time[datetime="${expiresAt}"]`)).toHaveLength(2);
 });
 
 test('installed exact results are fenced by caller retirement; admitted snapshots freeze nested episode facts', async () => {

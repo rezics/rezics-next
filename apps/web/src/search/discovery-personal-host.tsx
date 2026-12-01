@@ -149,7 +149,10 @@ export function useDiscoveryPersonalResults(input: {
     state: PersonalReadState;
     retry: () => void;
   } | null>(null);
-  const read = input.read ?? readDiscoveryPersonalPage;
+  const read =
+    input.read ??
+    (({ data, signal }) =>
+      readDiscoveryPersonalPage({ data, signal, headers: { 'X-CSRF-Token': data.expectedCredential } }));
   const nativeRegistry = commandRegistry(client);
   function captureFocus() {
     if (typeof document === 'undefined') return;
@@ -413,7 +416,7 @@ export function useDiscoveryPersonalResults(input: {
             if (input.writeSpaceFollow) return input.writeSpaceFollow(command);
             const { writeSearchSpaceFollow } = await import('./space-entry/server');
             if (!owns() || current !== installed) return { ok: false, reason: 'unavailable' };
-            return writeSearchSpaceFollow({ data: command });
+            return writeSearchSpaceFollow({ data: command, headers: { 'X-CSRF-Token': command.expectedCredential } });
           },
           suppress: () => {
             if (!owns() || current !== installed) return;
@@ -628,7 +631,7 @@ export function useDiscoveryPersonalResults(input: {
               (async (data) => {
                 const { mutateSubjectLibrarySlot } = await import('../library/subject-slot-actions');
                 if (!value.page.current()) return { result: 'unavailable' as const };
-                return mutateSubjectLibrarySlot({ data });
+                return mutateSubjectLibrarySlot({ data, headers: { 'X-CSRF-Token': data.expectedCredential } });
               });
             if (!value.page.current()) return { result: 'unavailable' };
             return write({
@@ -653,7 +656,9 @@ export function useDiscoveryPersonalResults(input: {
               expectedCredential: value.observation.scope.credential,
             };
             return personalScoreDiscoveryWrite(
-              input.writeVote ? await input.writeVote(data) : await changeQuestionBoundRating({ data }),
+              input.writeVote
+                ? await input.writeVote(data)
+                : await changeQuestionBoundRating({ data, headers: { 'X-CSRF-Token': data.expectedCredential } }),
             );
           }}
         />

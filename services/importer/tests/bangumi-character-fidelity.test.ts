@@ -5,11 +5,11 @@ import { checkStatementInput } from '@rezics/definitions/validate';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { converter_revision as entityRevision, mapSourceEnumeration } from '@rezics/conversion/cross-media-entities';
 import type { NativeIdentity, SourceRecord, SourceVocabularyBindings, SourceVocabularyRow } from '@rezics/conversion';
-import { runBangumiCharacterFidelity } from '../src/bangumi-character-fidelity.ts';
-import { ImportTransportError, type ReviewedSubjectRead } from '../src/import-client.ts';
-import type { Importer } from '../src/importer.ts';
-import { crossMediaAliases } from '../src/cross-media-seed.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { runBangumiCharacterFidelity } from '../src/dev-fixtures/showcase/bangumi/bangumi-character-fidelity.ts';
+import { ImportTransportError, type ReviewedSubjectRead } from '../src/api/import-client.ts';
+import type { Importer } from '../src/runtime/importer.ts';
+import { crossMediaAliases } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const bindings: SourceVocabularyBindings = {

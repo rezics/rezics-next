@@ -161,9 +161,21 @@ function responseApiVersion(value: unknown): string | null {
   return typeof version === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.[a-z]+)?$/.test(version) ? version : null;
 }
 
+const loopbackPorts = new WeakSet<StripePort>();
+const loopbackSnapshots = new WeakSet<CheckoutSnapshot>();
+
+export function isLoopbackCheckoutPort(port: StripePort): boolean {
+  return loopbackPorts.has(port);
+}
+
+export function isLoopbackCheckoutSnapshot(snapshot: CheckoutSnapshot): boolean {
+  return loopbackSnapshots.has(snapshot);
+}
+
 export function createStripePort(
   config: StripePortConfig,
 ): StripePort & StripeCheckoutLocatorPort & StripePaymentProfilePort {
+  config = { ...config };
   const timeoutMs = config.timeoutMs ?? 20_000;
   const retries = config.maxNetworkRetries ?? 2;
   if (
@@ -217,6 +229,11 @@ export function createStripePort(
   }
 
   const managedPayments = config.managedPayments;
+  const loopback =
+    config.host === '127.0.0.1' &&
+    config.protocol === 'http' &&
+    !managedPayments &&
+    /^sk_test_[A-Za-z0-9_]+$/.test(config.apiKey);
   function admitPaymentProfile(scope: PaymentProfileProviderScope) {
     try {
       admitPaymentProfileProviderScope(
@@ -231,7 +248,7 @@ export function createStripePort(
       throw new StripeUnavailableError('Stripe payment profile is not available');
     }
   }
-  return {
+  const port: StripePort & StripeCheckoutLocatorPort & StripePaymentProfilePort = {
     managedPayments,
     async createPaymentProfileCustomer(scope) {
       admitPaymentProfile(scope);
@@ -613,6 +630,7 @@ export function createStripePort(
           observedAt: config.clock().toISOString(),
         };
         assertCheckoutEvidence(snapshot, paymentStatus === 'paid');
+        if (loopback && !snapshot.livemode) loopbackSnapshots.add(snapshot);
         return snapshot;
       });
     },
@@ -628,4 +646,6 @@ export function createStripePort(
       });
     },
   };
+  if (loopback) loopbackPorts.add(port);
+  return port;
 }

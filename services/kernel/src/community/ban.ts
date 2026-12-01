@@ -16,6 +16,7 @@ import closeBan from './ban-close.sql';
 import readRealm from './ban-realm.sql';
 import readMembership from './membership-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
+import { realmBanExpiry, realmBanExpiryPattern } from './ban-expiration.ts';
 export { RealmBanRoleError } from './ban-protection.ts';
 
 export type BanDependencies = SpaceDependencies & { tokens: KeyRing; workClient: () => Promise<WorkClient> };
@@ -25,10 +26,12 @@ export type Ban = {
   reason: string;
   actor: string | null;
   at: string;
+  expiresAt: string | null;
   workflowId: string | null;
 };
 type Context = { idempotencyKey: string; deadline: number };
 type Target = { realmId: string; accountId: string };
+const episodeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function target(input: Target) {
   const route = routeOf(input.realmId);
@@ -51,11 +54,21 @@ function receipt(actor: AccountActor, kind: string, input: unknown, key: string)
 export async function banAccount(
   deps: BanDependencies,
   actor: AccountActor,
-  input: Target & { reason: string },
+  input: Target & { reason: string; expiresAt?: string },
   context: Context,
 ) {
   const resource = target(input);
-  if (typeof input.reason !== 'string' || [...input.reason].length > 1024 || input.reason.includes('\0'))
+  const { expiresAt } = input;
+  if (
+    typeof input.reason !== 'string' ||
+    [...input.reason].length > 1024 ||
+    input.reason.includes('\0') ||
+    (expiresAt !== undefined &&
+      (typeof expiresAt !== 'string' ||
+        !new RegExp(realmBanExpiryPattern).test(expiresAt) ||
+        !Number.isFinite(Date.parse(expiresAt)) ||
+        realmBanExpiry(expiresAt) !== expiresAt))
+  )
     throw new RealmBanInputError();
   const authorization = await accessCommandAuthorization(
     deps.access,
@@ -77,6 +90,7 @@ export async function banAccount(
     },
     async (tx, command) => {
       const at = authoritativeTimeValue(command.time);
+      if (expiresAt !== undefined && Date.parse(expiresAt) <= Date.parse(at)) throw new RealmBanInputError();
       const parameters = { route: resource.route, realm_id: input.realmId, account_id: input.accountId, at };
       const realm = await readRealm.run(tx, parameters);
       if (!realm) throw new GrantDeniedError();
@@ -85,11 +99,13 @@ export async function banAccount(
         await openBan.run(tx, {
           ...parameters,
           reason: input.reason,
+          expires_at: expiresAt ?? null,
           actor: actor.accountId,
           transaction_id: command.transactionId,
         })
       )[0];
       if (!record || record.at === null) throw new GrantDeniedError();
+      const end = realmBanExpiry(record.expiresAt);
       for (const action of ['realm:join', 'realm:participate']) {
         await recordResourceDenial(tx, {
           resource,
@@ -98,6 +114,7 @@ export async function banAccount(
           action,
           reason: 'realm_ban',
           at: command.time,
+          ...(end === null ? {} : { expiresAt: end }),
         });
       }
       const membership = await readMembership.run(tx, parameters);
@@ -106,6 +123,7 @@ export async function banAccount(
         accountId: input.accountId,
         ...record,
         at: record.at,
+        expiresAt: end,
         spaceId: realm.spaceId,
         reservationId: membership?.reservationId ?? null,
       };
@@ -121,6 +139,7 @@ export async function banAccount(
               reason: record.reason,
               actor: record.actor,
               at,
+              ...(end === null ? {} : { expiresAt: end }),
               transactionId: command.transactionId,
             },
           },
@@ -152,12 +171,29 @@ export async function banAccount(
             },
           )
         ).workflowId;
-  return { ...result, value: { ...record, workflowId } satisfies Ban };
+  return { ...result, value: { ...record, expiresAt: record.expiresAt ?? null, workflowId } satisfies Ban };
+}
+
+export class RealmBanEpisodeConflictError extends Error {
+  constructor() {
+    super('The reviewed Realm ban is no longer current');
+    this.name = 'RealmBanEpisodeConflictError';
+  }
 }
 
 /** Ending a ban ends only its two denials; membership is never recreated. */
-export async function unbanAccount(deps: BanDependencies, actor: AccountActor, input: Target, context: Context) {
+export async function unbanAccount(
+  deps: BanDependencies,
+  actor: AccountActor,
+  input: Target & { expectedEpisode?: string },
+  context: Context,
+) {
   const resource = target(input);
+  if (
+    input.expectedEpisode !== undefined &&
+    (typeof input.expectedEpisode !== 'string' || !episodeUuid.test(input.expectedEpisode))
+  )
+    throw new RealmBanInputError();
   const authorization = await accessCommandAuthorization(
     deps.access,
     actor,
@@ -180,7 +216,8 @@ export async function unbanAccount(deps: BanDependencies, actor: AccountActor, i
       const at = authoritativeTimeValue(command.time);
       const parameters = { route: resource.route, realm_id: input.realmId, account_id: input.accountId, at };
       if (!(await readRealm.run(tx, parameters))) throw new GrantDeniedError();
-      await closeBan.run(tx, parameters);
+      const closed = await closeBan.run(tx, { ...parameters, expected_episode: input.expectedEpisode ?? null });
+      if (input.expectedEpisode !== undefined && closed.length === 0) throw new RealmBanEpisodeConflictError();
       for (const action of ['realm:join', 'realm:participate']) {
         await endResourceDenial(tx, {
           resource,
@@ -194,7 +231,9 @@ export async function unbanAccount(deps: BanDependencies, actor: AccountActor, i
       const value = { realmId: input.realmId, accountId: input.accountId, at, transactionId: command.transactionId };
       return {
         value,
-        events: [{ type: 'com.rezics.community.realm.unban.v1', subject: input.realmId, data: value }],
+        events: closed.length
+          ? [{ type: 'com.rezics.community.realm.unban.v1', subject: input.realmId, data: value }]
+          : [],
       };
     },
   );

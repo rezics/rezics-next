@@ -13,7 +13,7 @@ import type { documentRoutes } from './document-routes.ts';
 import { ContentForbiddenError, ContentNotFoundError as CommandNotFoundError } from './commands.ts';
 import type { AnchoredPosition } from './model.ts';
 import { ContentNotFoundError as ReadNotFoundError } from './reads.ts';
-import { dismissReport, ReportResolvedError } from './report-outcomes.ts';
+import { dismissReport, ReportResolvedError, withdrawReport } from './report-outcomes.ts';
 import { createReporterHistory, ReporterHistoryChangedError, ReporterHistoryCursorError } from './reporter-history.ts';
 import { ReporterHistoryPageSchema, ReporterHistoryQuerySchema } from './reporter-history-schemas.ts';
 import { parseReportBody, reportRequestContext, requireReportInspection } from './report-admission.ts';
@@ -155,6 +155,46 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
       },
     )
     .post(
+      customMethod('/v1/reports/:id', 'withdraw'),
+      {
+        params,
+        headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true }),
+        response: {
+          200: withHeaders(
+            t.Object({ reportId: t.String(), outcome: t.Literal('withdrawn') }, { additionalProperties: false }),
+            privateHeaders(),
+          ),
+          ...writeFailures(),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'report.withdraw',
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { id }, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        existingId(id);
+        return reportOperation(
+          () =>
+            admission.run('normal', job, async () => {
+              const result = await withdrawReport(
+                dependencies,
+                actor,
+                id,
+                reportRequestContext(actor, request, job.deadline, undefined),
+              );
+              session.record(result);
+              return result.value;
+            }),
+          true,
+        );
+      },
+    )
+    .post(
       '/v1/reports',
       {
         parse: [(context) => parseReportBody(context, oversized), 'json'],
@@ -244,23 +284,31 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
       '/v1/reports/:id',
       {
         params,
+        query: t.Object({ includeRelatedCases: t.Optional(t.Literal('true')) }, { additionalProperties: true }),
         response: { 200: withHeaders(strictContentSchema(ReportResponseSchema), privateHeaders()), ...readFailures() },
         detail: {
           operationId: 'report.get',
           'x-exposure': 'public',
           'x-action': 'account:read',
           description:
-            'A reporter reads their submitted record through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports; advice is not command authority.',
+            'A reporter reads their submitted record through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports. Moderators may request bounded related case summaries for the current readable target. Advice is not command authority.',
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ params: { id }, actor, admission, job, session, set }) => {
+      async ({ params: { id }, query, request, actor, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         existingId(id);
+        if (new URL(request.url).searchParams.getAll('includeRelatedCases').length > 1)
+          throw new ProblemError('invalid_request');
         return reportOperation(
           () =>
             admission.run('normal', job, async () => {
-              const inspection = await readReportInspection(dependencies, id, { actor, deadline: job.deadline });
+              const inspection = await readReportInspection(
+                dependencies,
+                id,
+                { actor, deadline: job.deadline },
+                query.includeRelatedCases === 'true',
+              );
               if (inspection.value) {
                 session.record(component(inspection.anchor));
                 return {

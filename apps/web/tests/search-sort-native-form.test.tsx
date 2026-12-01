@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { act, createElement, Fragment } from 'react';
 import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -133,16 +133,29 @@ test('mounted rating edits apply one visible GET pair and observation replacemen
     [...new window.FormData(host.querySelector('form')!)].filter(([name]) =>
       ['sort', 'ratingPopulation'].includes(name),
     );
+  const consoleError = spyOn(console, 'error');
   try {
     await act(async () =>
       root.render(
         createElement(SearchSort, {
           ...props,
           sort: 'relevance',
+          formAction: '/en/search?scope=first&scope=second',
+          state: { ...props.state, languages: ['en', 'en'] },
+          facets: { 'schema:inLanguage': ['ja', 'ja'] },
           ratingPopulations: [{ id: population, label: 'Native Realm' }],
         }),
       ),
     );
+    const fields = new window.FormData(host.querySelector('form')!);
+    expect(fields.getAll('scope')).toEqual(['first', 'second']);
+    expect(fields.getAll('language')).toEqual(['en', 'en']);
+    expect(fields.getAll('f.schema:inLanguage')).toEqual(['ja', 'ja']);
+    expect(
+      consoleError.mock.calls.filter(([message]) =>
+        String(message).includes('Encountered two children with the same key'),
+      ),
+    ).toEqual([]);
     host.querySelector('select[name="ratingPopulation"]')!.value = population;
     host.querySelector('select[name="ratingPopulation"]')!.dispatchEvent(new window.Event('change', { bubbles: true }));
     host.querySelector('select[name="sort"]')!.value = 'rating';
@@ -191,6 +204,7 @@ test('mounted rating edits apply one visible GET pair and observation replacemen
       ['sort', 'rating'],
     ]);
   } finally {
+    consoleError.mockRestore();
     await act(async () => root.unmount());
     await window.happyDOM.abort();
     for (const [key, descriptor] of previous) {

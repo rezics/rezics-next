@@ -72,26 +72,28 @@ test('page story map has a section for every route file and tabulates states by 
 
 test('page story cells accept planned dependencies and reject incomplete or unresolved cells', () => {
   const hasStoryExport = (reference: string) =>
-    reference === 'apps/web/src/stories/library-entries.stories.tsx#SignedIn';
+    reference === 'apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn';
   expect(isStoryCell('planned: member library export API', hasStoryExport)).toBe(true);
   expect(isStoryCell('planned:', hasStoryExport)).toBe(false);
-  expect(isStoryCell('apps/web/src/stories/library-entries.stories.tsx#MissingExport', hasStoryExport)).toBe(false);
+  expect(
+    isStoryCell('apps/web/src/stories/library/shelf/library-entries.stories.tsx#MissingExport', hasStoryExport),
+  ).toBe(false);
   expect(isStoryCell('', hasStoryExport)).toBe(false);
 });
 
 test('Collection editing, reordering, following and privacy keep their actual owning exports at both widths', () => {
   const outcomes = {
-    editing: 'library-collection-editor.stories.tsx#OwnerEdit',
-    reordering: 'library-collection-editor.stories.tsx#Reordering',
-    following: 'library-collection-patterns.stories.tsx#FollowingEnabled',
-    private: 'library-collection.stories.tsx#PrivateCurator',
-    unlisted: 'library-collection.stories.tsx#UnlistedVisitor',
-    public: 'library-collection.stories.tsx#PublicVisitor',
-    curated: 'library-collection.stories.tsx#Curator',
-    'one page': 'library-collection.stories.tsx#OnePage',
-    'many pages': 'library-collection.stories.tsx#ManyPages',
-    notes: 'library-collection.stories.tsx#NotesAndDuplicates',
-    'duplicate occurrences': 'library-collection.stories.tsx#NotesAndDuplicates',
+    editing: 'library/collections/collection-editor.stories.tsx#OwnerEdit',
+    reordering: 'library/collections/collection-editor.stories.tsx#Reordering',
+    following: 'library/collections/library-collection-patterns.stories.tsx#FollowingEnabled',
+    private: 'lists/collections/library-collection.stories.tsx#PrivateCurator',
+    unlisted: 'lists/collections/library-collection.stories.tsx#UnlistedVisitor',
+    public: 'lists/collections/library-collection.stories.tsx#PublicVisitor',
+    curator: 'lists/collections/library-collection.stories.tsx#Curator',
+    'one page': 'lists/collections/library-collection.stories.tsx#OnePage',
+    'many pages': 'lists/collections/library-collection.stories.tsx#ManyPages',
+    notes: 'lists/collections/library-collection.stories.tsx#NotesAndDuplicates',
+    'duplicate occurrences': 'lists/collections/library-collection.stories.tsx#NotesAndDuplicates',
   };
   for (const [state, target] of Object.entries(outcomes)) {
     const rows = cells.filter(
@@ -108,9 +110,9 @@ test('Collection editing, reordering, following and privacy keep their actual ow
     const story = source.match(new RegExp(`export const ${exportName}\\b[\\s\\S]*?(?=\\nexport const|$)`))?.[0];
     expect(story, `${reference} retains its behavior play`).toMatch(/\bplay\s*:/);
   }
-  const editor = readFileSync(join(stories, 'library-collection-editor.stories.tsx'), 'utf8');
+  const editor = readFileSync(join(stories, 'library/collections/collection-editor.stories.tsx'), 'utf8');
   expect(editor).toContain("title: 'Library/Collections/Collection Editor'");
-  expect(editor).toContain("from '../library/collection-page'");
+  expect(editor).toContain("from '../../../library/collection-page'");
   expect(editor).toContain('<CollectionPage');
 });
 

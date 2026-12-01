@@ -21,16 +21,23 @@ text, explicit empty descriptions and unavailable descriptions. A Collection car
 presentation and preview states; a Space shows its disclosed carrier or an unavailable carrier. A Space's disclosed
 Realm title remains carrier context; following is neither Realm membership nor an access grant.
 
-Decision: Home public-owner cards keep exact owner navigation usable. Collection curator, presentation, cover and
-preview come only from the installed card.
+Home public-owner cards keep exact owner navigation usable. Discovery Collection curator, presentation,
+cover and preview come from the installed Library card. Following Collection activity carries the admitted
+Library cover and presentation fields, plus a public curator observation for that exact occurrence.
 
-The native Collection summary carries `id`, `title`, nullable `description` and Search's complete closed `card`,
+The native Discovery Collection summary carries `id`, `title`, nullable `description` and Search's complete closed `card`,
 including admitted curator, cover, presentation and preview completeness; Home shares its schema through Search's
 public schema-only entry. Web receives it from the installed client. Space adds
 `address`, optional `summary` and optional nullable `realm: {id,title}`. These fields do not distinguish withheld
 context from dependency failure. Web does not label either an empty value or an absent field as withheld.
 Collection card context retains its native available/unavailable curator and available/empty/withheld/unavailable
 preview states. Space context requires explicit native states before additional distinctions can render.
+
+Following prepares at most one public Accounts batch for the selected Collection occurrences (at most 20 rows).
+The feed keeps the Library owner operand private and reopens the selected activity, follow support and public
+Collection after that batch. An owner or cover change blocks the old row and rewinds its Following cursor.
+An absent, hidden or unavailable curator observation preserves the admitted Collection and carries the
+appropriate deidentified, withheld or unavailable state. Preview enumeration belongs to Discovery.
 
 Authenticated pages with eligible Collection or Space cards carry `viewerFollows` for at most the 20 returned
 targets. Library checks current account and directional create/remove admission and reads only the viewer's edges

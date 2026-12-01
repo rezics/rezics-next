@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { exportJWK, generateKeyPair, jwtVerify } from 'jose';
-import { collectApiCapture, originalJ10, revokeWebsiteRefresh } from './accounts-goal-walk.ts';
+import { collectApiCapture, originalJ04, originalJ10, revokeWebsiteRefresh } from './accounts-goal-walk.ts';
 
 const stack = {
   issuer: 'https://issuer.example.test',
@@ -60,51 +60,120 @@ test.each([
   expect(request).toHaveBeenCalledTimes(1);
 });
 
-test('J10 retains the revoke refusal and reads with its original bearer again', async () => {
+test('J04 qualifies exact Auth refusal and requires the current replacement session', async () => {
   const accountId = '00000000-0000-8000-8000-000000000001';
-  const { privateKey } = await generateKeyPair('ES256', { extractable: true });
-  const key = { ...(await exportJWK(privateKey)), kid: 'website' };
-  const endpoint = `${stack.issuer}/revoke`;
-  request.mockResolvedValueOnce(Response.json({ accountId }, { status: 201 }));
-  request.mockResolvedValueOnce(
+  const signIn = (clientId: string, scope: string[], cookie: string) =>
     Response.json(
-      { account_id: accountId, client_id: 'login', scope: [] },
-      { headers: { 'set-cookie': 'fixture=opaque; Path=/' } },
-    ),
-  );
-  request.mockImplementationOnce(async (url) => {
-    const callback = new URL('/auth/callback', stack.web);
-    callback.searchParams.set('code', 'fixture-code');
-    callback.searchParams.set('state', new URL(String(url)).searchParams.get('state')!);
-    return Response.redirect(callback, 302);
-  });
-  request.mockResolvedValueOnce(Response.json({ access_token: 'fixture-bearer', refresh_token: 'fixture-refresh' }));
-  request.mockResolvedValueOnce(Response.json({ accountId }));
-  request.mockResolvedValueOnce(Response.json({ issuer: stack.issuer, revocation_endpoint: endpoint }));
-  request.mockResolvedValueOnce(Response.json({ error: 'invalid_request' }, { status: 400 }));
-  request.mockResolvedValueOnce(Response.json({ accountId }));
-
+      { account_id: accountId, client_id: clientId, scope },
+      { headers: { 'set-cookie': `fixture=${cookie}; Path=/` } },
+    );
+  const denied = (status = 401, code = 'authentication_denied') => Response.json({ error: code }, { status });
   const unused = async () => {
-    throw new Error('Only J10 should run');
+    throw new Error('Only J04 should run');
   };
-  const [result] = await collectApiCapture(
-    { J03: unused, J04: unused, J10: () => originalJ10(stack, {}, key) },
-    async () => {},
-    ['J10'],
-  );
-  expect(result).toMatchObject({
-    id: 'J10',
-    result: 'FAIL',
-    firstFailingOperation: 'website refresh-family revoke: POST /revoke',
+
+  async function capture(stale: Response, current: boolean) {
+    request.mockReset();
+    request
+      .mockResolvedValueOnce(Response.json({ accountId }, { status: 201 }))
+      .mockResolvedValueOnce(signIn('rezics-auth-account-management', ['account:manage'], 'old-session'))
+      .mockResolvedValueOnce(Response.json({ sessions: [{ current: true }] }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ reference: 'fixture-reference' }))
+      .mockResolvedValueOnce(Response.json({ success: true }))
+      .mockResolvedValueOnce(denied())
+      .mockResolvedValueOnce(stale)
+      .mockResolvedValueOnce(signIn('login', [], 'replacement-session'))
+      .mockResolvedValueOnce(Response.json({ sessions: [{ id: 'private-session', current }] }));
+    const [result] = await collectApiCapture(
+      { J03: unused, J04: () => originalJ04(stack), J10: unused },
+      async () => {},
+      ['J04'],
+    );
+    return result!;
+  }
+
+  const overload = await capture(denied(503), true);
+  expect(overload).toMatchObject({
+    result: 'unknown',
+    unknownKind: 'overload',
+    unknownOperation: 'old-password sign-in refusal: POST /signin',
   });
-  expect(result?.phases.slice(-2)).toMatchObject([
-    { phase: 'website refresh-family revoke', status: 400 },
-    { phase: 'original Kernel bearer read after revoke refusal', status: 200, bearerPresent: true },
-  ]);
-  const originalRead = request.mock.calls[4]!;
-  const readAfterRefusal = request.mock.calls[7]!;
-  expect(readAfterRefusal[0]).toBe(originalRead[0]);
-  expect(new Headers(readAfterRefusal[1]?.headers).get('authorization')).toBe('Bearer fixture-bearer');
-  expect(new Headers(originalRead[1]?.headers).get('authorization')).toBe('Bearer fixture-bearer');
-  expect(JSON.stringify(result)).not.toContain('fixture-bearer');
+  expect(overload.phases.at(-1)).toMatchObject({ status: 503, classification: 'unknown' });
+  expect(overload.phases.at(-1)).not.toHaveProperty('authorityOutcome');
+  expect(request).toHaveBeenCalledTimes(8);
+
+  const wrongCode = await capture(denied(401, 'authentication_required'), true);
+  expect(wrongCode.result).toBe('FAIL');
+  expect(wrongCode.phases.at(-1)).not.toHaveProperty('authorityOutcome');
+
+  const staleSession = await capture(denied(), false);
+  expect(staleSession).toMatchObject({
+    result: 'FAIL',
+    firstFailingOperation: 'current-session readback: GET /sessions',
+  });
+  expect(staleSession.phases.at(-1)).not.toHaveProperty('currentSessionVerified');
+
+  const qualified = await capture(denied(), true);
+  expect(qualified.result).toBe('PASS');
+  expect(qualified.phases.filter((phase) => phase.authorityOutcome === 'denied')).toHaveLength(2);
+  expect(qualified.phases.at(-1)).toMatchObject({ status: 200, currentSessionVerified: true });
+  expect(JSON.stringify(qualified)).not.toContain('private-session');
 });
+
+test.each([
+  [400, 'invalid_request', 'FAIL'],
+  [503, 'temporarily_unavailable', 'unknown'],
+] as const)(
+  'J10 records revoke HTTP %i %s as %s and reads with the original bearer again',
+  async (status, error, outcome) => {
+    const accountId = '00000000-0000-8000-8000-000000000001';
+    const { privateKey } = await generateKeyPair('ES256', { extractable: true });
+    const key = { ...(await exportJWK(privateKey)), kid: 'website' };
+    const endpoint = `${stack.issuer}/revoke`;
+    request.mockResolvedValueOnce(Response.json({ accountId }, { status: 201 }));
+    request.mockResolvedValueOnce(
+      Response.json(
+        { account_id: accountId, client_id: 'login', scope: [] },
+        { headers: { 'set-cookie': 'fixture=opaque; Path=/' } },
+      ),
+    );
+    request.mockImplementationOnce(async (url) => {
+      const callback = new URL('/auth/callback', stack.web);
+      callback.searchParams.set('code', 'fixture-code');
+      callback.searchParams.set('state', new URL(String(url)).searchParams.get('state')!);
+      return Response.redirect(callback, 302);
+    });
+    request.mockResolvedValueOnce(Response.json({ access_token: 'fixture-bearer', refresh_token: 'fixture-refresh' }));
+    request.mockResolvedValueOnce(Response.json({ accountId }));
+    request.mockResolvedValueOnce(Response.json({ issuer: stack.issuer, revocation_endpoint: endpoint }));
+    request.mockResolvedValueOnce(Response.json({ error }, { status }));
+    request.mockResolvedValueOnce(Response.json({ accountId }));
+
+    const unused = async () => {
+      throw new Error('Only J10 should run');
+    };
+    const [result] = await collectApiCapture(
+      { J03: unused, J04: unused, J10: () => originalJ10(stack, {}, key) },
+      async () => {},
+      ['J10'],
+    );
+    expect(result).toMatchObject({
+      id: 'J10',
+      result: outcome,
+    });
+    const operation = 'website refresh-family revoke: POST /revoke';
+    if (outcome === 'FAIL') expect(result?.firstFailingOperation).toBe(operation);
+    else expect(result).toMatchObject({ unknownOperation: operation, unknownKind: 'overload' });
+    expect(result?.phases.slice(-2)).toMatchObject([
+      { phase: 'website refresh-family revoke', status },
+      { phase: 'original Kernel bearer read after revoke refusal', status: 200, bearerPresent: true },
+    ]);
+    const originalRead = request.mock.calls[4]!;
+    const readAfterRefusal = request.mock.calls[7]!;
+    expect(readAfterRefusal[0]).toBe(originalRead[0]);
+    expect(new Headers(readAfterRefusal[1]?.headers).get('authorization')).toBe('Bearer fixture-bearer');
+    expect(new Headers(originalRead[1]?.headers).get('authorization')).toBe('Bearer fixture-bearer');
+    expect(JSON.stringify(result)).not.toContain('fixture-bearer');
+  },
+);

@@ -35,12 +35,15 @@ function Example() {
     </ItemMenu>
   );
 }
-const meta = { title: 'Overlays/Shelf Item Menu', component: Example } satisfies Meta<typeof Example>;
+const meta = {
+  title: 'Data Display/Shelves/Item Menu',
+  id: 'overlays-shelf-item-menu',
+  component: Example,
+} satisfies Meta<typeof Example>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const ItemMenuStory: Story = {
-  name: 'Item Menu',
-  globals: {},
+  name: 'Status submenu',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Item actions' }));

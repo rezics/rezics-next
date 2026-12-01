@@ -6,7 +6,7 @@ import { publicationStoryIds } from '../src/kernel/fake/collection-publication';
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('Collection publication Pages stories enter the publish route through PageStory without implying native publication', () => {
-  const story = source('../src/stories/library-collection-publication.stories.tsx');
+  const story = source('../src/stories/library/collections/library-collection-publication.stories.tsx');
   const page = source('../src/stories/page.tsx');
   const root = source('../.storybook/route-root.tsx');
   const shell = source('../src/shell/shell.tsx');
@@ -14,9 +14,9 @@ test('Collection publication Pages stories enter the publish route through PageS
   const view = source('../src/library/collection-publication-page.tsx');
 
   expect(story).toContain("title: 'Library/Collections/Collection Publication'");
-  expect(story).toContain("import { PageStory, pageReady } from './page'");
+  expect(story).toContain("import { PageStory, pageReady } from '../../page'");
   expect(page).toContain("import '../../.storybook/route-root'");
-  expect(root).toContain('return <AppShell>{children}</AppShell>');
+  expect(root).toContain('return <ApplicationShell>');
   expect(shell).toMatch(/<SidebarInset\s+id="main-content"/);
   expect(sidebar).toMatch(/function SidebarInset\b[\s\S]*?return\s*\(\s*<main\b/);
   expect(story).not.toMatch(/<main\b/);

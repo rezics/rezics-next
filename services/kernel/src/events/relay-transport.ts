@@ -1,0 +1,17 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Pool } from 'pg';
+
+type ParkTransport = <T>(send: () => Promise<T>) => Promise<T>;
+const transport = new AsyncLocalStorage<{ pool: Pool; park: ParkTransport }>();
+
+export function withRelayTransportParking<T>(pool: Pool, park: ParkTransport | undefined, run: () => T): T {
+  if (park) return transport.run({ pool, park }, run);
+  // A shared-slot wakeup can run another scheduler in the yielding relay's async context.
+  return transport.getStore() ? transport.exit(run) : run();
+}
+
+/** Only pass transport work. The owning relay reacquires its grant before receiving the result. */
+export function awaitRelayTransport<T>(pool: Pool, send: () => Promise<T>): Promise<T> {
+  const scope = transport.getStore();
+  return scope?.pool === pool ? scope.park(() => transport.exit(send)) : send();
+}

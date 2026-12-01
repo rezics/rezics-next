@@ -30,7 +30,7 @@ function ReviewPage({ scenario = 'pending' }: { scenario?: ReviewScenario | 'wit
   );
 }
 const meta = {
-  title: 'Community/Realm Claims/Realm Claim Review Page',
+  title: 'Realms/Claims/Review Claims',
   id: 'pages-community-realm-claim-review',
   component: ReviewPage,
   parameters: {
@@ -170,7 +170,7 @@ export const LongReferences: Story = {
 };
 
 export const LongReferencesRtl: Story = {
-  name: 'Full references — RTL at 390px',
+  name: 'Full references in right-to-left layout',
   render: () => (
     <div dir="rtl">
       <ReviewPage />

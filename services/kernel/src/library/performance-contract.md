@@ -524,9 +524,10 @@ date-only Gregorian, UUID and int32 contracts. Original command SQL operands inc
 revision, command time and transaction ID. No name lookup is performed.
 
 The open-copy probe counts the partial unique-index result and the separate LIMIT node. Fresh insert work counts
-the heap row and primary/open-copy/due/owner index entries; extension counts old and new heap/index tuples; return
-replaces the open-copy and due entries with history. Generation upsert includes both the conflicting old tuple
-and inserted/updated tuple. These relations have no foreign keys, deferred constraints or mutation triggers.
+the heap row and primary, open-copy, due, direction/due and owner index entries. Extension counts old and new heap
+and index tuples. Return and void replace the open-copy and due entries with both history indexes. Generation
+upsert includes the conflicting old tuple and the inserted or updated tuple. These relations have no foreign
+keys, deferred constraints or mutation triggers.
 The local leaf formulas keep logical rows, examined candidates, points, statements and bytes separate; empty
 seeks retain the bounded miss slot. No leaf builds an identity witness or invokes Search.
 
@@ -535,15 +536,27 @@ use their existing partial ordered indexes. Open continuation uses raw `(due_on,
 and a separate bounded null-due seek. Each branch reads at most `page limit + 1` candidates, the union is ordered
 and limited again, and current copies are joined by their exact routed primary keys only after the page is chosen.
 The branch candidates, final page, copy probes, sentinel and repeated page reads are all charged. `LIMIT` is not
-treated as an examined-row bound. History continuation uses the raw descending `(returned_on, loan_id)` key.
+treated as an examined-row bound. History continuation uses the descending
+`(COALESCE(returned_on, voided_on), loan_id)` index key.
+Direction adds the matching leading key to each open or history seek. An open due-through predicate is inclusive
+and reads only the dated range, skipping the undated branch. Both predicates are applied before the lookahead
+and copied into the authenticated cursor binding and each response revalidation when supplied.
 
 New open cursors retain the same account/filter/order binding, generation ceiling 2147483647 and 15-minute lifetime,
 with a third `dated`/`undated` field to distinguish a real `9999-12-31` due date from NULL. Existing two-field tokens remain
 valid. A sentinel token is normalized with one exact loan point read after the existing generation check; a
 missing generation-current loan is an internal invariant error, not a new stale-cursor refusal. The resulting
-raw index branches preserve due-ascending/nulls-last order without a restart or wider page. History order stays
-returned-date descending then loan ID. Listing captures the supplied token before awaiting and revalidates the
+raw index branches preserve due-ascending/nulls-last order without a restart or wider page. History uses the
+closing day descending, then loan ID. A void advances the generation before the new closing key is admitted.
+Listing captures the supplied token before awaiting and revalidates the
 same generation at each mounted presentation read; changed generations retain the existing stale-cursor behavior.
+
+The exact mounted Loan read uses the existing loan point plan for each of two observations, with owner admission
+in both bounded read transactions. Each SQL leaf charges at most two native rows and point seeks, including the
+Copy join, and one statement with the frozen routed Loan and account operands. The request uses the existing work
+seam once. Person and Copy presentation receive one selected Loan, then the same exact Loan and Copy revision
+and source are rechecked under the original deadline. The point path performs zero generation or page seeks,
+and creates zero receipts, mutations or events.
 
 The surrounding journey keeps its current owners: account/action/group and Entry admission, original/current
 Library profile/source and copy revision evidence, Person mapping-before/after plus summary disclosure, command

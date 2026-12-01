@@ -15,6 +15,7 @@ export interface CopyNativeTypes {
         subjectId: string;
         revision: number;
         createdAt: string;
+        kind?: string | null;
         status: string;
         disposedOn: string | null;
     };
@@ -142,7 +143,7 @@ export interface CopyApplicationPorts<N extends CopyNativeTypes> {
             copyId: string;
         } | null;
         limit: number;
-    }, subjectId: string | null, kind: string | null, status: string | null): Promise<N['copy'][]>;
+    }, subjectId: string | null, kind: string | null, status: string | null, location?: string | null): Promise<N['copy'][]>;
     inventoryValues(tx: N['transaction'], route: number, accountId: string): Promise<N['inventoryValues']>;
     inventory(values: N['inventoryValues'], deadline: number, languages: readonly string[]): Promise<N['inventory']>;
 }
@@ -165,6 +166,10 @@ export interface CopyApplication<N extends CopyNativeTypes> {
     listCopiesWithObservation(actor: LibraryActor, options?: CopyPageOptions, languages?: readonly string[]): Promise<{
         copies: N['copy'][];
         next: string | null;
+        continuation: {
+            epoch: number;
+            after: readonly string[];
+        } | null;
         accountEpoch: number | null;
         filterOptions: N['inventory'];
     }>;

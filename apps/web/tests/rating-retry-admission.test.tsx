@@ -249,9 +249,9 @@ test('lost score save and clear replay the original envelope and sender; fresh a
     });
     return { promise, resolve, reject };
   }
-  const deliveries: Array<ReturnType<typeof deferred> & { request: Request }> = [];
-  const sender = spyOn(actions, 'changeQuestionBoundRating').mockImplementation(({ data }) => {
-    const delivery = { ...deferred(), request: data as Request };
+  const deliveries: Array<ReturnType<typeof deferred> & { request: Request; csrfToken: string | null }> = [];
+  const sender = spyOn(actions, 'changeQuestionBoundRating').mockImplementation(({ data, headers }) => {
+    const delivery = { ...deferred(), request: data as Request, csrfToken: new Headers(headers).get('X-CSRF-Token') };
     deliveries.push(delivery);
     return delivery.promise;
   });
@@ -352,6 +352,7 @@ test('lost score save and clear replay the original envelope and sender; fresh a
           render();
         });
         expect(deliveries).toHaveLength(1);
+        expect(deliveries[0]!.csrfToken).toBe('credential-a');
         const original = deliveries[0]!.request;
         expect(original).toMatchObject({
           subjectId: subject,
@@ -371,7 +372,7 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         own = { reader: 'reader-a', kind: 'ready', units: 12 };
         await flush(render);
         const draft = host.querySelector('[data-slot="rating-control-value"]')!.textContent;
-        expect(draft).toContain(units === null ? m.subject_rating_control_unrated() : '0 / 20');
+        expect(draft).toContain(units === null ? m.subject_rating_control_unrated() : '0 / 10');
         read.mockResolvedValueOnce({ reader: 'reader-a', kind: 'unavailable' });
         await flush(() => button(m.subject_rating_control_read_current()).click());
         expect(host.textContent).toContain(m.subject_rating_control_read_failed());
@@ -390,9 +391,10 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         });
         expect(deliveries).toHaveLength(2);
         expect(deliveries[1]!.request).toBe(original);
+        expect(deliveries.map(({ csrfToken }) => csrfToken)).toEqual(['credential-a', 'credential-a']);
         expect(replacements).toHaveLength(0);
-        await flush(() => deliveries[1]!.resolve('uncertain'));
-        // A deliberate different choice is a new intent using the current envelope and sender.
+        await flush(() => deliveries[1]!.resolve('successful'));
+        // After the original command is acknowledged, a new intent uses the current envelope and sender.
         own = { reader: 'reader-a', kind: 'ready', units };
         await flush(render);
         if (units === null) await flush(chooseZero);

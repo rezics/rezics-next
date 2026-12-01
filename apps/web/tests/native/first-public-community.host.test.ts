@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { BrowserContext } from 'playwright';
-import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/ordinary-owner-grants.ts';
+import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import {
   communityOwnerActions,
   seedCommunityEntities,
@@ -14,6 +14,7 @@ import {
   sourceRevision,
   walkCommunityPath,
 } from '../../scripts/first-public-scope-walk.ts';
+import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/selection.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -30,8 +31,14 @@ const ownerScopes = [
   ...communityOwnerActions,
 ];
 const rosterScopes = ['realm:read', 'realm:manage'];
-const selected = ['W29', 'W31'] as const;
-type Case = (typeof selected)[number];
+const cases = [
+  ['W29', 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'],
+  ['W31', 'W31 adds the exact Realm member'],
+] as const;
+type Case = (typeof cases)[number][0];
+const pattern = webTestNamePatterns(readWebTestSelectionContext()?.normalizedArgv ?? []).at(-1);
+const nameFilter = pattern === undefined ? undefined : new RegExp(pattern);
+const selected = cases.filter(([, name]) => !nameFilter || nameFilter.test(name)).map(([id]) => id);
 type Origins = Parameters<typeof communityKernel>[0];
 type Result = {
   status: 'PASS' | 'FAIL';
@@ -148,7 +155,10 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   source = await sourceRevision();
   await retain();
   try {
-    stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+    stack = await startNativeWebStack({
+      localShowcaseBoardCreation: true,
+      ...(selected.includes('W29') ? { bundledClient: true, observeThreadCreation: true } : {}),
+    });
     setup = 'native Auth Pages';
     auth = await startAuthStack(stack);
     origins = {
@@ -215,9 +225,44 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
 });
 nativeAfterAll(lifecycle, 240_000);
 
-for (const id of selected) {
+async function prepareThreadCreation(boardId: string, title: string, authorId: string) {
+  const offset = (await stack.sampleKernelRequests()).length;
+  return async () => {
+    const deadline = performance.now() + 30_000;
+    do {
+      const requests = await settledWithin(stack.sampleKernelRequests(), 2_000);
+      const submissions = requests
+        ?.slice(offset)
+        .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === '/v1/threads');
+      const accepted = submissions?.filter(({ responseStatus }) => responseStatus === 201) ?? [];
+      if (accepted.length > 1) throw new Error('The mounted composer returned multiple native creations');
+      if (accepted.length === 1) {
+        const { authorization, threadCreation } = accepted[0]!;
+        const { id, postId, revisionId, location } = threadCreation ?? {};
+        if (
+          !authorization ||
+          !id ||
+          !postId ||
+          !revisionId ||
+          location !== `/v1/threads/${id}` ||
+          threadCreation?.boardId !== boardId ||
+          threadCreation?.title !== title ||
+          threadCreation?.authorId !== authorId
+        )
+          throw new Error('The accepted native Thread did not match the exact signed-in composer');
+        return { id, postId, revisionId };
+      }
+      const rejected = submissions?.find(({ responseStatus }) => responseStatus !== undefined);
+      if (rejected) throw new Error(`Kernel refused the mounted composer (HTTP ${rejected.responseStatus})`);
+      await Bun.sleep(250);
+    } while (performance.now() < deadline);
+    throw new Error('Kernel did not return an accepted Thread before the deadline');
+  };
+}
+
+for (const [id, name] of cases) {
   nativeTest(
-    id === 'W29' ? 'W29 creates and verifies the exact mounted reply' : 'W31 adds the exact Realm member',
+    name,
     300_000,
     async () => {
       const started = performance.now();
@@ -238,6 +283,7 @@ for (const id of selected) {
               return auth.newContext('alice');
             },
             submitOwnerSignIn: (page) => auth.submitSignIn(page, 'alice'),
+            ...(id === 'W29' ? { prepareThreadCreation } : {}),
             async observeRosterRead(realmId) {
               if (
                 !(await settledWithin(
@@ -252,10 +298,40 @@ for (const id of selected) {
                   (request) =>
                     !request.fixtureRequest &&
                     request.method === 'GET' &&
-                    request.url === `/v1/realms/${realmId}/members`,
+                    request.url.split('?')[0] === `/v1/realms/${realmId}/members`,
                 )
                 .slice(0, 6)
                 .map(({ responseStatus }) => responseStatus ?? null);
+            },
+            async observeSelectedRoster(realmId, accountId) {
+              const timeout = 2_000;
+              const signal = AbortSignal.timeout(timeout);
+              return settledWithin(
+                (async () => {
+                  const owner = await stack.authPersona('alice', rosterScopes);
+                  signal.throwIfAborted();
+                  const query = new URLSearchParams({ accountId });
+                  const response = await stack.kernel(
+                    `/v1/realms/${realmId}/members?${query}`,
+                    { headers: { authorization: owner.authorization }, signal },
+                    'alice',
+                  );
+                  const value = (await response.json().catch(() => null)) as {
+                    state?: unknown;
+                    selected?: { accountId?: unknown; membership?: unknown };
+                  } | null;
+                  return {
+                    status: response.status,
+                    state: value?.state === 'ready' || value?.state === 'preparing' ? value.state : 'other',
+                    exactAccount: value?.selected?.accountId === accountId,
+                    membership:
+                      value?.selected?.membership === 'member' || value?.selected?.membership === 'none'
+                        ? value.selected.membership
+                        : 'other',
+                  } as const;
+                })(),
+                timeout,
+              );
             },
             async freshOutsider() {
               const outsider = await stack.authPersona('bob', rosterScopes);

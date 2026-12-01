@@ -20,6 +20,7 @@ import {
 import { accessRoot } from './access-port.ts';
 import { createResourcePublicEligibility, admitGroup } from './access-port.ts';
 import { PlatformClosedError } from '../access/contract/errors.ts';
+import { withExactReadInverse } from '../access/permission.ts';
 import {
   authoritativeTimeValue,
   currentCommandResources,
@@ -49,6 +50,7 @@ import type { ListingStamp } from './listing-freshness-contract.ts';
 import type { NativeOrdinalKey, NativeOrdinalRow } from './collection-source-order.ts';
 import partitionRead from '../partition/read.sql';
 import permissionTime from '../access/permission-time.sql';
+import permissionTimeEmptyInverse from '../access/permission-time-empty-inverse.sql';
 import inverse from '../access/permission-inverse.sql';
 import anonymousPermissions from '../access/permission-check-anonymous.sql';
 import candidates from '../access/permission-candidates.sql';
@@ -388,6 +390,7 @@ function costs() {
         bytes: 256 * Number(v[4]),
       }));
       register(permissionTime.sql, fixed(1, 0, 256));
+      register(permissionTimeEmptyInverse.sql, fixed(8, 2, 256));
       register(readTime.sql, fixed(1, 0, 256));
       register(opening.sql, fixed(8, 1, 256));
       // The inverse owner admits <=1000 groups; the anchored view reads one account plus that native inverse range.
@@ -1079,12 +1082,14 @@ export function authorizeNativeCollectionMetadata(
         }
       },
     });
-    const check = await accessCheck(
-      access,
-      context.actor,
-      'collection:read',
-      { route: metadata.route, id: metadata.collectionId, eligibility },
-      { pool, deadline: context.deadline },
+    const check = await withExactReadInverse(() =>
+      accessCheck(
+        access,
+        context.actor,
+        'collection:read',
+        { route: metadata.route, id: metadata.collectionId, eligibility },
+        { pool, deadline: context.deadline },
+      ),
     );
     return readOnly(pool, context, work, async (client) => {
       const allowed = await check(client, context.at);

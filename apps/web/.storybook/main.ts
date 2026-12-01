@@ -1,15 +1,22 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import authMessages from '../../auth/project.inlang/paraglide.config.ts';
+import webMessages from '../project.inlang/paraglide.config.ts';
+import { appMessagePlugin } from '../scripts/paraglide-vite.ts';
 import { browserRoutes } from './browser-routes.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
+const auth = resolve(app, '../auth');
 const testBuild = process.argv.includes('--test');
 const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
+// Keep the closed trial fixture in an opt-in local development catalogue.
+const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
+const scopedReview = zonesReview || achievementReview;
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -28,44 +35,54 @@ const config: StorybookConfig = {
   // Keep builder docgen while the workspace uses the TypeScript 7 beta.
   features: {
     viewportStoryGlobals: true,
-    componentsManifest: !testBuild && !zonesReview,
+    componentsManifest: !testBuild && !scopedReview,
     docgenServer: false,
   } as NonNullable<StorybookConfig['features']> & {
     viewportStoryGlobals: true;
   },
-  ...(zonesReview ? { typescript: { reactDocgen: false } } : {}),
-  stories: zonesReview
-    ? [
-        '../src/stories/zones*.stories.tsx',
-        '../src/stories/zones/**/*.stories.tsx',
-        '../src/stories/zone-directory.stories.tsx',
-        '../src/stories/realm-directory.stories.tsx',
-        '../src/stories/header-search/header-search.stories.tsx',
-      ]
-    : [
-        '../src/stories/**/*.stories.tsx',
-        '../src/stories/**/*.mdx',
-        '../src/shell/**/*.stories.tsx',
-        '../../auth/src/stories/**/*.stories.tsx',
-      ],
+  ...(scopedReview ? { typescript: { reactDocgen: false } } : {}),
+  stories: achievementReview
+    ? ['./private/achievements.stories.tsx']
+    : zonesReview
+      ? [
+          '../src/stories/zones*.stories.tsx',
+          '../src/stories/zones/**/*.stories.tsx',
+          '../src/stories/zone-directory.stories.tsx',
+          '../src/stories/realm-directory.stories.tsx',
+          '../src/discovery/**/*.stories.tsx',
+          '../src/discovery/**/*.mdx',
+          '../src/stories/discover/search/header-search/header-search.stories.tsx',
+        ]
+      : ['../src/**/*.stories.tsx', '../src/**/*.mdx', '../../auth/src/**/*.stories.tsx', '../../auth/src/**/*.mdx'],
   storySorts: [
     {
       method: 'alphabetical',
       locales: 'en',
       order: [
         'Overview',
+        'Zones',
+        ['Books', 'Anime', 'Directory', '*', 'Source Previews'],
+        'Book',
+        ['Details', 'Reader', 'Components'],
+        'Feeds',
+        ['Home', ['Home Feed'], 'Boards', 'Items'],
+        'Lists',
+        ['Type Lists', 'Member Lists'],
+        'Discover',
+        ['Search', ['Header Results'], 'Directories'],
+        'Realms',
+        ['Directory', 'Realm - Readers Across Languages'],
         'Library',
         'Subjects',
-        'Discovery',
         'Community',
         'Commerce',
         'Account',
         'Catalogue',
-        'Zones',
         'Imports',
         'Content',
         'Moderation',
         'Site Shell',
+        'Hosts',
         '*',
       ],
     },
@@ -88,7 +105,7 @@ const config: StorybookConfig = {
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const staticOutput = configType === 'PRODUCTION' ? outputDir : undefined;
-    const review = configType === 'DEVELOPMENT' && (zonesReview || process.env.STORYBOOK_REVIEW === '1');
+    const review = configType === 'DEVELOPMENT' && (scopedReview || process.env.STORYBOOK_REVIEW === '1');
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
@@ -103,12 +120,12 @@ const config: StorybookConfig = {
       ) ?? [];
     config.plugins = storyPlugins(config.plugins) ?? [];
     // The static build already extracts component props for its JSON manifest.
-    if (staticOutput && !testBuild) config.plugins.unshift(staticDocgen(staticOutput));
+    if (staticOutput && !testBuild && !scopedReview) config.plugins.unshift(staticDocgen(staticOutput));
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
     config.plugins.unshift(await browserRoutes(app));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
-    if (zonesReview && configType === 'DEVELOPMENT' && config.server.watch !== null) {
+    if (scopedReview && configType === 'DEVELOPMENT' && config.server.watch !== null) {
       const previous = config.server.watch?.ignored;
       config.server.watch = {
         ...config.server.watch,
@@ -128,16 +145,19 @@ const config: StorybookConfig = {
       '@tanstack/react-start': fileURLToPath(new URL('./react-start.ts', import.meta.url)),
     };
     config.plugins ??= [];
-    config.plugins.push(paraglideVitePlugin({ project: './project.inlang' }), tailwindcss());
-    config.plugins.push(
-      paraglideVitePlugin({
-        project: '../auth/project.inlang',
-        outdir: '../auth/src/paraglide',
-        emitTsDeclarations: true,
-        strategy: ['cookie', 'custom-accept-language', 'baseLocale'],
-        cookieName: 'rezics_locale',
-      }),
-    );
+    for (const [root, options] of [
+      [app, webMessages],
+      [auth, authMessages],
+    ] as const) {
+      config.plugins.push(
+        ...appMessagePlugin(root, {
+          ...options,
+          project: resolve(root, 'project.inlang'),
+          outdir: resolve(root, options.outdir),
+        }),
+      );
+    }
+    config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};
     // Discover dependencies as scoped stories load, without scanning the generated route tree at startup.
     if (zonesReview) config.optimizeDeps.entries = [];

@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -6,7 +7,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { HomeFeedConsumer } from '../src/features/pages/home-feed';
 import { HomeFeedKindControl } from '../src/features/pages/home-feed-kind-control';
 import { HomeFeedQuestionControl } from '../src/features/pages/home-feed-question-control';
-import { createHomeKindChoices } from '../src/features/pages/home-feed-kinds';
+import { createHomeKindChoices, homeKindChoice } from '../src/features/pages/home-feed-kinds';
 import { createHomeQuestionChoices, type QuestionPointResult } from '../src/features/pages/home-feed-questions';
 import {
   homeFeedHistoryState,
@@ -22,7 +23,9 @@ import {
 } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
 import { locales, type Locale } from '../src/paraglide/runtime.js';
+import { createReadingHistory, saveReadingEntry } from '../src/shell/reading-history';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { selectTrigger, selectValue } from './support/select';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -48,7 +51,6 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     HTMLElement: browser.HTMLElement,
     HTMLButtonElement: browser.HTMLButtonElement,
     HTMLInputElement: browser.HTMLInputElement,
-    HTMLSelectElement: browser.HTMLSelectElement,
     Element: browser.Element,
     Node: browser.Node,
     Document: browser.Document,
@@ -56,6 +58,15 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     DocumentFragment: browser.DocumentFragment,
     MutationObserver: browser.MutationObserver,
     ResizeObserver: browser.ResizeObserver,
+    Event: browser.Event,
+    NodeFilter: browser.NodeFilter,
+    KeyboardEvent: browser.KeyboardEvent,
+    FocusEvent: browser.FocusEvent,
+    MouseEvent: browser.MouseEvent,
+    PointerEvent: browser.PointerEvent,
+    CSS: browser.CSS,
+    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
     getComputedStyle: browser.getComputedStyle.bind(browser),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
@@ -72,6 +83,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
   const root = createRoot(host);
   const calls: FeedInput[] = [];
   const signals: AbortSignal[] = [];
+  let holdNextFeedRead = false;
   let metadata = 0;
   let fail = false;
   let held: ((result: QuestionPointResult) => void) | undefined;
@@ -84,6 +96,12 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     read: async (input: FeedInput, signal: AbortSignal) => {
       calls.push(input);
       signals.push(signal);
+      if (holdNextFeedRead) {
+        holdNextFeedRead = false;
+        return new Promise<HomeFeedResult>((resolve) =>
+          signal.addEventListener('abort', () => resolve(result), { once: true }),
+        );
+      }
       return result;
     },
     readKinds: async () => {
@@ -136,25 +154,41 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
   };
   const panel = () => host.querySelector<HTMLElement>('[data-home-filter-surface]')!;
   const click = async (name: string, within?: ParentNode) => act(async () => button(name, within).click());
-  const select = async (label: string, value: string) =>
-    act(async () => {
-      const section = panel().querySelector(`[aria-label="${label}"]`)!;
-      const node = section.querySelector('select')!;
-      node.value = value;
-      node.dispatchEvent(new browser.Event('change', { bubbles: true }));
-    });
+  const filterSection = (label: string) => panel().querySelector<HTMLElement>(`section[aria-label="${label}"]`)!;
+  const openOptions = async (label: string) => {
+    const trigger = selectTrigger(filterSection(label));
+    trigger.focus();
+    await act(async () => user.keyboard('{ArrowDown}'));
+    const list = browser.document.getElementById(trigger.getAttribute('aria-controls')!);
+    if (!list) throw new Error(`Missing options for ${label}`);
+    return [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+  };
+  const select = async (label: string, value: string) => {
+    const option = (await openOptions(label)).find((item) => item.textContent === value);
+    if (!option) throw new Error(`Missing option ${value} for ${label}`);
+    await act(async () => user.click(option as unknown as HTMLElement));
+  };
   await render();
   return {
     browser,
+    user,
     host,
     calls,
     signals,
     panel,
     button,
     click,
-    select,
+    filterSection,
+    async optionCount(label: string) {
+      const options = await openOptions(label);
+      await act(async () => user.keyboard('{Escape}'));
+      return options.length;
+    },
     options,
     metadata: () => metadata,
+    holdNextFeedRead() {
+      holdNextFeedRead = true;
+    },
     async open() {
       const opener = host.querySelector<HTMLButtonElement>('button[aria-controls]')!;
       opener.focus();
@@ -163,8 +197,8 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     },
     async chooseAll() {
       await click(m.home_kinds_load({}, options));
-      await select(m.home_kind_label({}, options), kind.id);
-      await act(async () => user.type(panel().querySelector('input')!, homeStorySpace.address));
+      await select(m.home_kind_label({}, options), homeKindChoice(kind, locale).text);
+      await act(async () => user.type(panel().querySelector('form input')!, homeStorySpace.address));
       // Submit the admitted address; React owns the input, lookup and subsequent explicit selection.
       await act(async () =>
         panel()
@@ -173,7 +207,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
       );
       await click(m.home_space_select({}, options));
       await click(m.home_questions_load({}, options));
-      await select(m.home_question_label({}, options), question.id);
+      await select(m.home_question_label({}, options), question.label);
     },
     async restore(input: FeedInput) {
       browser.history.replaceState(
@@ -182,6 +216,9 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
         browser.location.href,
       );
       await act(async () => browser.dispatchEvent(new browser.PopStateEvent('popstate')));
+    },
+    async pageShow(persisted: boolean) {
+      await act(async () => browser.dispatchEvent(Object.assign(new browser.Event('pageshow'), { persisted })));
     },
     fail() {
       fail = true;
@@ -209,6 +246,56 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
   };
 }
 
+test('Home reading entries keep router history indexes without navigating the unchanged address', async () => {
+  const browser = new Window({ url: 'https://rezics.example/en/' });
+  const window = browser as unknown as globalThis.Window;
+  const history = createReadingHistory(window);
+  const events: string[] = [];
+  const stop = history.subscribe(({ action }) => events.push(action.type));
+  try {
+    const initial = history.location.state;
+    const next = homeFeedNavigationDescriptor({ stream: 'home', cursor: 'next' }, window.location, 'en');
+    saveReadingEntry(window, 'push', homeFeedHistoryState(initial, next));
+    expect(history.location.href).toBe('/en/');
+    expect(history.location.state.__TSR_index).toBe(initial.__TSR_index + 1);
+    expect(history.location.state.__TSR_key).not.toBe(initial.__TSR_key);
+    expect(window.history.state).toEqual(history.location.state);
+    expect(events).toEqual([]);
+
+    saveReadingEntry(window, 'replace', homeFeedHistoryState(window.history.state, next));
+    expect(history.location.state.__TSR_index).toBe(initial.__TSR_index + 1);
+    expect(events).toEqual([]);
+
+    history.push('/en/search');
+    history.flush();
+    expect(events).toEqual(['PUSH']);
+    expect(history.location.state.__TSR_index).toBe(initial.__TSR_index + 2);
+  } finally {
+    stop();
+    history.destroy();
+    await browser.happyDOM.close();
+  }
+});
+
+test('restoring a frozen Following document rereads the active selection without reloading public Home', async () => {
+  const view = await surface('en');
+  try {
+    const homeReads = view.calls.length;
+    await view.pageShow(true);
+    expect(view.calls).toHaveLength(homeReads);
+    await view.click(m.home_feed_following());
+    const followingReads = view.calls.length;
+    expect(view.calls.at(-1)).toEqual({ stream: 'following' });
+    await view.pageShow(false);
+    expect(view.calls).toHaveLength(followingReads);
+    await view.pageShow(true);
+    expect(view.calls).toHaveLength(followingReads + 1);
+    expect(view.calls.at(-1)).toEqual({ stream: 'following' });
+  } finally {
+    await view.close();
+  }
+});
+
 test('phone and desktop retain immediate meaning, keyboard focus and independent removal in eight locales', async () => {
   for (const locale of locales)
     for (const phone of [false, true]) {
@@ -234,17 +321,18 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
             (node) => node.textContent === bookDescriptions?.en,
           );
           expect(description?.getAttribute('lang')).toBe('en');
-          expect(view.panel().querySelector<HTMLSelectElement>('select')?.value).toBe(kind.id);
+          expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
         }
-        const footer = view.panel().lastElementChild!;
-        expect(footer.textContent).toContain(homeStorySpace.title);
-        expect(footer.textContent).toContain(m.home_question_work({}, o));
-        expect(footer.textContent).toContain(m.home_question_help({}, o));
+        const summary = view.panel().querySelector('[data-home-filter-summary]')!;
+        expect(summary.textContent).toContain(homeStorySpace.title);
+        const questionSection = view.filterSection(m.home_question_label({}, o));
+        expect(questionSection.querySelector('details')?.textContent).toContain(m.home_question_work({}, o));
+        expect(questionSection.textContent).toContain(m.home_question_help({}, o));
         const selectedRead = view.calls.length;
         await view.click(m.home_questions_next({}, o)); // Selected choice survives replacement of its directory page.
         expect(view.calls.length).toBe(selectedRead);
-        expect(view.panel().querySelectorAll('select')[1]!.value).toBe(question.id);
-        const remove = footer.querySelector<HTMLButtonElement>('[data-home-filter-remove=space]')!;
+        expect(selectValue(selectTrigger(view.filterSection(m.home_question_label({}, o))))).toBe(question.id);
+        const remove = summary.querySelector<HTMLButtonElement>('[data-home-filter-remove=space]')!;
         remove.focus();
         await act(async () => remove.click());
         expect(view.calls.length).toBe(selectedRead + 1);
@@ -269,6 +357,50 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
     }
 });
 
+test('Home filter dropdowns keep pointer and Escape handling inside their dialog on desktop and phone', async () => {
+  for (const phone of [false, true]) {
+    const view = await surface('en', phone);
+    try {
+      const opener = await view.open();
+      const panel = view.panel();
+      await view.click(m.home_kinds_load());
+      await view.click(m.home_questions_load());
+      const controls = [
+        { label: m.home_kind_label(), field: 'kind', value: kind.id },
+        { label: m.home_question_label(), field: 'ratingQuestionId', value: question.id },
+      ];
+      for (const { label, field, value } of controls) {
+        const section = panel.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+        const trigger = section.querySelector<HTMLButtonElement>('[role=combobox]')!;
+        const openDropdown = async () => {
+          trigger.focus();
+          await act(async () => view.user.keyboard('{ArrowDown}'));
+          expect(trigger.getAttribute('aria-expanded')).toBe('true');
+          const list = view.browser.document.getElementById(trigger.getAttribute('aria-controls')!);
+          expect(list?.getAttribute('role')).toBe('listbox');
+          expect(panel.contains(list as unknown as Node)).toBe(true);
+          return list!;
+        };
+        await openDropdown();
+        await act(async () => view.user.keyboard('{Escape}'));
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+        expect(panel.hidden).toBe(false);
+
+        const list = await openDropdown();
+        const option = list.querySelectorAll<HTMLElement>('[role=option]')[1]!;
+        await act(async () => view.user.click(option as unknown as HTMLElement));
+        expect(view.calls.at(-1)).toMatchObject({ [field]: value });
+        expect(view.panel().hidden).toBe(false);
+      }
+      await act(async () => view.user.keyboard('{Escape}'));
+      expect(panel.hidden).toBe(true);
+      expect(view.browser.document.activeElement).toBe(opener);
+    } finally {
+      await view.close();
+    }
+  }
+});
+
 test('clear-all retires pending metadata and replaces once; history, cursor and account visits keep the original owner', async () => {
   const view = await surface('en', true);
   try {
@@ -276,8 +408,10 @@ test('clear-all retires pending metadata and replaces once; history, cursor and 
     await view.chooseAll();
     const admitted = { ...view.calls.at(-1)! };
     await view.click(m.search_close_filters(), view.panel());
-    await view.click(m.library_next_page());
-    expect(view.browser.document.activeElement?.getAttribute('role')).toBe('region');
+    const more = view.button(m.library_next_page());
+    more.focus();
+    await act(async () => more.click());
+    expect(view.browser.document.activeElement).toBe(view.host.querySelector('[data-feed-result-state]'));
     expect(view.calls.at(-1)).toEqual({ ...admitted, cursor: 'prepared-next' });
     await view.click(m.home_feed_following());
     await view.open();
@@ -295,14 +429,17 @@ test('clear-all retires pending metadata and replaces once; history, cursor and 
     // Back/Forward use exact descriptors and revalidate metadata, never a cached private page.
     await view.restore({ stream: 'home', kind: admitted.kind!, cursor: 'prepared-next' });
     expect(view.calls.at(-1)).toEqual({ stream: 'home', kind: admitted.kind!, cursor: 'prepared-next' });
+    view.holdNextFeedRead();
     await view.restore({ stream: 'following' });
     expect(view.calls.at(-1)).toEqual({ stream: 'following' });
+    const pending = view.signals.at(-1)!;
+    expect(pending.aborted).toBe(false);
     await view.account('B');
+    expect(pending.aborted).toBe(true);
     expect(view.panel().hidden).toBe(true);
     await view.open();
     await view.account('A-return');
     expect(view.panel().hidden).toBe(true);
-    expect(view.signals.slice(0, -1).every((signal) => signal.aborted)).toBe(true);
   } finally {
     await view.close();
   }
@@ -341,9 +478,8 @@ test('1/10/100 bounded choices project linearly and open/close/clear add no meta
     try {
       const opener = await view.open();
       await view.chooseAll();
-      const counts = view.panel().querySelectorAll('select');
-      expect(counts[0]!.options.length).toBe(size + 1);
-      expect(counts[1]!.options.length).toBe(Math.min(size, 20) + 1);
+      expect(await view.optionCount(m.home_kind_label())).toBe(size + 1);
+      expect(await view.optionCount(m.home_question_label())).toBe(Math.min(size, 20) + 1);
       const before = [view.calls.length, view.metadata()];
       await act(async () => opener.click());
       await view.open();

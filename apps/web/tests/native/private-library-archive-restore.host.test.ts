@@ -1289,6 +1289,30 @@ async function restoreOwnerLibrary() {
 
   const collection = entryOnly ? null : await restoreCollection(page, archivePath, prepared);
 
+  type Entry = { subjectId: string; state: string; revision: number; incarnationId: string | null };
+  const entryPath = `/v1/libraryEntries/${prepared.subjectId}`;
+  const { libraryEntry: originalEntry } = await json<{ libraryEntry: Entry }>(
+    await stack.kernel(entryPath, undefined, 'alice'),
+    200,
+    'read original Entry guard',
+  );
+  expect(originalEntry).toMatchObject({ subjectId: prepared.subjectId, state: prepared.stateId });
+  if (!originalEntry.incarnationId) throw new Error('The original Entry has no incarnation');
+  const entryGuard = new URLSearchParams({
+    revision: String(originalEntry.revision),
+    incarnationId: originalEntry.incarnationId,
+  });
+  await json<null>(
+    await stack.kernel(
+      `${entryPath}?${entryGuard}`,
+      { method: 'DELETE', headers: { 'idempotency-key': key() } },
+      'alice',
+    ),
+    204,
+    'clear the original Entry before recovery',
+  );
+  await json<unknown>(await stack.kernel(entryPath, undefined, 'alice'), 404, 'Entry absent before recovery');
+
   // Free the downloaded name while keeping the source label and its identity live.
   const {
     labels: [sourceLabel],
@@ -1346,6 +1370,11 @@ async function restoreOwnerLibrary() {
     { entries: entryOrdinal, labels: labelOrdinal },
   );
   await entryForm.getByLabel(await message('en', 'library_archive_entry_subject_id')).fill(prepared.subjectId);
+  await entryForm.getByRole('combobox', { name: await message('en', 'library_archive_entry_action') }).click();
+  await page.getByRole('option', { name: await message('en', 'library_archive_entry_create'), exact: true }).click();
+  await entryForm
+    .getByLabel(await message('en', 'library_archive_entry_state_id'), { exact: true })
+    .fill(prepared.stateId);
   await entryForm.locator(entrySelect).click();
   await labelForm.getByRole('combobox', { name: await message('en', 'library_archive_entry_label_choice') }).click();
   await page
@@ -1531,12 +1560,15 @@ async function restoreOwnerLibrary() {
     expect(displayed?.label).toMatchObject({ id: restoredLabelId, name: prepared.labelName });
   };
 
-  const entryRead = await json<{ libraryEntry: { subjectId: string; state: string } }>(
-    await stack.kernel(`/v1/libraryEntries/${prepared.subjectId}`, undefined, 'alice'),
+  const { libraryEntry: restoredEntry } = await json<{ libraryEntry: Entry }>(
+    await stack.kernel(entryPath, undefined, 'alice'),
     200,
-    'entry readback',
+    'restored Entry readback',
   );
-  expect(entryRead.libraryEntry).toMatchObject({ subjectId: prepared.subjectId, state: prepared.stateId });
+  expect(restoredEntry).toMatchObject({ subjectId: prepared.subjectId, state: prepared.stateId });
+  expect(restoredEntry.incarnationId).toBeTruthy();
+  expect(restoredEntry.incarnationId).not.toBe(originalEntry.incarnationId);
+  const entryIncarnations = { source: originalEntry.incarnationId, restored: restoredEntry.incarnationId };
 
   if (!collection) {
     assertLabelReadbacks();
@@ -1544,6 +1576,7 @@ async function restoreOwnerLibrary() {
       outcome: 'passed',
       phase: 'entry-readback',
       entryStatePreserved: true,
+      entryIncarnations,
       sourceLabelRenamed: true,
       distinctLabelCreated: true,
       currentLabelRead: true,
@@ -1651,6 +1684,7 @@ async function restoreOwnerLibrary() {
       sourceCollectionId: prepared.collectionId,
       restoredCollectionId: restoredId,
       labelId: prepared.labelId,
+      entryIncarnations,
       sourceSessionId: prepared.sessionId,
       restoredSessionId,
     },

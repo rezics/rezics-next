@@ -47,6 +47,74 @@ async function setLifecycle(documentId: string, sql: string) {
   ]);
 }
 
+test('the private notebook trash lists searchable recoverable roots and reuses document recovery', async () => {
+  const w = await workspace();
+  const parent = await w.create('Reading 100% notebook');
+  const child = await w.create('Reading 100% nested', parent.placementId);
+  const leaf = await w.create('Reading 100% checklist');
+  const similar = await w.create('Reading 100X checklist');
+  const expired = await w.create('Reading 100% expired');
+  const purging = await w.create('Reading 100% purging');
+  const active = await w.create('Reading 100% active');
+  const otherNotebook = await workspace();
+  const outsider = await otherNotebook.create('Reading 100% another notebook');
+
+  for (const document of [child, parent, leaf, similar, expired, purging, outsider]) {
+    await f.command(
+      `/v1/knowledge/documents/${document.documentId}:trash`,
+      document === outsider ? otherNotebook.input('0') : w.input('0'),
+      200,
+    );
+  }
+  await setLifecycle(expired.documentId, "deleted_at=now()-interval '31 days'");
+  await setLifecycle(purging.documentId, 'purge_started_at=now()');
+
+  const path = `/v1/accounts/${f.author.actor.accountId}/knowledge/notebooks/${w.notebook.notebookId}/trash`;
+  expect((await f.call('GET', path, undefined, { other: true })).status).toBe(404);
+  const list = await f.call('GET', path);
+  expect(list.status, JSON.stringify(list.value)).toBe(200);
+  expect(list.value.documents.map((row: { documentId: string }) => row.documentId).sort()).toEqual(
+    [parent.documentId, leaf.documentId, similar.documentId].sort(),
+  );
+  expect(list.value.next).toBeNull();
+  expect(JSON.stringify(list.value)).not.toContain(active.documentId);
+
+  const search = new URLSearchParams({ q: '  reading 100%  ', limit: '1' });
+  const first = await f.call('GET', `${path}?${search}`);
+  expect(first.status, JSON.stringify(first.value)).toBe(200);
+  expect(first.value.documents).toHaveLength(1);
+  expect(first.value.next).toEqual(expect.any(String));
+  search.set('cursor', first.value.next);
+  const second = await f.call('GET', `${path}?${search}`);
+  expect(second.status, JSON.stringify(second.value)).toBe(200);
+  expect(second.value.documents).toHaveLength(1);
+  expect(second.value.next).toBeNull();
+  expect([...first.value.documents, ...second.value.documents].map((row) => row.title).sort()).toEqual([
+    'Reading 100% checklist',
+    'Reading 100% notebook',
+  ]);
+  search.set('q', 'different');
+  expect((await f.call('GET', `${path}?${search}`)).status).toBe(400);
+
+  const leafRow = list.value.documents.find((row: { documentId: string }) => row.documentId === leaf.documentId);
+  const point = await f.call('GET', `${w.privatePath(leaf.documentId)}/lifecycle`);
+  expect(point.status).toBe(200);
+  expect(leafRow).toEqual({
+    documentId: leaf.documentId,
+    title: 'Reading 100% checklist',
+    trashedAt: expect.any(String),
+    restoreUntil: point.value.restoreUntil,
+  });
+  await f.command(
+    `/v1/knowledge/documents/${leaf.documentId}:restore`,
+    { expectedGeneration: point.value.generation, expectedStructureRevisionId: point.value.structureRevisionId },
+    200,
+  );
+  const refreshed = await f.call('GET', `${path}?q=${encodeURIComponent('Reading 100% checklist')}`);
+  expect(refreshed.status).toBe(200);
+  expect(refreshed.value).toEqual({ documents: [], next: null });
+});
+
 test('native leaf trash fences every representation and lagged discovery; restore retains history without republishing', async () => {
   const w = await workspace();
   const note = await w.create('Private v1');
@@ -59,11 +127,12 @@ test('native leaf trash fences every representation and lagged discovery; restor
     200,
   );
   const publishPath = `/v1/knowledge/documents/${note.documentId}/publication:select`;
-  const publication = await f.command(
-    publishPath,
-    { expectedHeadRevisionId: v2.revisionId, expectedPublicationId: null, revisionId: note.revisionId },
-    200,
-  );
+  const reviewed = await f.reviewKnowledgePublication(w.notebook.notebookId, note.documentId, {
+    expectedHeadRevisionId: v2.revisionId,
+    expectedPublicationId: null,
+    revisionId: note.revisionId,
+  });
+  const publication = await f.command(publishPath, reviewed, 200);
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
   const context = () => ({ deadline: Date.now() + 30_000 });
   const candidate = await source.selected(note.documentId, publication.publicationId, context());
@@ -134,15 +203,7 @@ test('native leaf trash fences every representation and lagged discovery; restor
       })
     ).status,
   ).toBe(404);
-  expect(
-    (
-      await f.call('POST', publishPath, {
-        expectedHeadRevisionId: v2.revisionId,
-        expectedPublicationId: null,
-        revisionId: note.revisionId,
-      })
-    ).status,
-  ).toBe(404);
+  expect((await f.call('POST', publishPath, reviewed)).status).toBe(404);
   expect(
     (
       await f.call('POST', `/v1/knowledge/notebooks/${w.notebook.notebookId}/documents`, {
@@ -210,15 +271,11 @@ test('native leaf trash fences every representation and lagged discovery; restor
   ])
     expect((await f.call('GET', path, undefined, { anonymous: true })).status).toBe(404);
   expect(await source.selected(note.documentId, publication.publicationId, context())).toBeNull();
-  const republished = await f.command(
-    publishPath,
-    {
-      expectedHeadRevisionId: v2.revisionId,
-      expectedPublicationId: publication.publicationId,
-      revisionId: note.revisionId,
-    },
-    200,
-  );
+  const republished = await f.selectKnowledgePublication(w.notebook.notebookId, note.documentId, {
+    expectedHeadRevisionId: v2.revisionId,
+    expectedPublicationId: publication.publicationId,
+    revisionId: note.revisionId,
+  });
   expect(republished.publicationId).not.toBe(publication.publicationId);
   expect(
     (await f.call('GET', `/v1/knowledge/documents/${note.documentId}`, undefined, { anonymous: true })).status,
@@ -244,11 +301,11 @@ test('subtree trash fences descendants and durable restore resumes privately aro
   const nestedChild = await w.create('Nested child', nested.placementId);
   const unrelated = await w.create('Unrelated branch');
   const publish = async (note: { documentId: string; revisionId: string }) =>
-    f.command(
-      `/v1/knowledge/documents/${note.documentId}/publication:select`,
-      { expectedHeadRevisionId: note.revisionId, expectedPublicationId: null, revisionId: note.revisionId },
-      200,
-    );
+    f.selectKnowledgePublication(w.notebook.notebookId, note.documentId, {
+      expectedHeadRevisionId: note.revisionId,
+      expectedPublicationId: null,
+      revisionId: note.revisionId,
+    });
   const childPublication = await publish({ documentId: child.documentId, revisionId: child.revisionId });
   await publish({ documentId: nestedChild.documentId, revisionId: nestedChild.revisionId });
 

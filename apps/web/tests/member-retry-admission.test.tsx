@@ -117,6 +117,7 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
+  mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const memberListQuery = await import('../src/features/pages/member-list-query');
@@ -131,11 +132,22 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
   });
   let now = 1_000;
   const clock = spyOn(Date, 'now').mockImplementation(() => now);
+  let releaseRetry: (() => void) | undefined;
+  const schedule = globalThis.setTimeout;
+  const timer = spyOn(globalThis, 'setTimeout').mockImplementation(
+    ((callback: () => void, delay?: number) => {
+      if (delay === 30_000 || delay === 60_000) {
+        releaseRetry = callback;
+        return schedule(() => {}, delay);
+      }
+      return schedule(callback, delay);
+    }) as typeof setTimeout,
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
-  const ready: Section = { ok: true, read, body };
+  let ready: Section = { ok: true, read, body };
   const value = {
     locale: 'en',
     subject: null,
@@ -182,9 +194,10 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
   };
   const list = () => host.querySelector('[data-slot="member-list"]')!;
   const action = () => list().querySelector('button')!;
-  const press = async () => {
+  const press = async (trigger = action()) => {
     await act(async () => {
-      action().dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+      trigger.focus();
+      trigger.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
       await Bun.sleep(0);
     });
   };
@@ -209,6 +222,7 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
     expect(calls).toHaveLength(1);
     expect(list().getAttribute('data-retry-after')).toBe('30');
     now = 31_000;
+    await act(async () => releaseRetry?.());
     await render();
     expect(action().getAttribute('aria-disabled')).toBe('false');
     expect(list().textContent).not.toContain(m.search_recovery_wait());
@@ -223,15 +237,48 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
     now = 31_000;
     await render();
     expect(list().querySelector('button')?.textContent).toBe(m.subject_section_more({ label: 'Books' }));
+
+    const archive = Array.from({ length: 243 }, (_, index) => ({
+      subjectId: `01a17a3b-6c01-77c8-94fd-${String(index + 1).padStart(12, '0')}`,
+      labels: { en: `Archive book ${index + 1}` },
+    }));
+    const listing = () => list().querySelectorAll('[data-slot="cover-card"]');
+    const more = () => list().querySelector<HTMLButtonElement>('button[aria-describedby]')!;
+    const pageButton = (label: string) =>
+      [...list().querySelectorAll('button')].find((candidate) => candidate.textContent === label)!;
+    incarnation = 'archive';
+    ready = { ok: true, read, body: { members: archive.slice(0, 12), next: 'archive/12' } };
+    await render();
+    expect(listing()).toHaveLength(12);
+    for (let index = 12; index < archive.length; index += 12) {
+      const end = index + 12;
+      const next = end < archive.length ? `archive/${end}` : null;
+      replies.push({ ok: true, read, body: { members: archive.slice(index, end), next } });
+      await press(more());
+      expect(calls.at(-1)?.cursor).toBe(`archive/${index}`);
+      expect(listing().length).toBeLessThanOrEqual(24);
+    }
+    expect(listing()).toHaveLength(3);
+    expect(listing()[2]?.textContent).toContain('Archive book 243');
+    const fetched = calls.length;
+    await press(pageButton(m.subject_connections_previous()));
+    expect(listing()).toHaveLength(24);
+    expect(listing()[0]?.textContent).toContain('Archive book 217');
+    await press(pageButton(m.subject_connections_next()));
+    expect(listing()).toHaveLength(3);
+    expect(listing()[2]?.textContent).toContain('Archive book 243');
+    expect(window.document.activeElement).toBe(list().querySelector('h2'));
+
     await act(async () => root.unmount());
     now = 91_000;
     await act(async () => {
       await Bun.sleep(0);
     });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(fetched);
   } finally {
     load.mockRestore();
     clock.mockRestore();
+    timer.mockRestore();
     client.clear();
     host.remove();
     for (const [key, descriptor] of previous)

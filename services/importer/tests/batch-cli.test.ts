@@ -5,11 +5,11 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../src/credentials.ts';
+import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../src/api/credentials.ts';
 import { runImportCli, type ImportCliObserver } from '../src/cli.ts';
-import { parseBatchArgs, batchUsage } from '../src/batch-cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import type { ImportProgressSink } from '../src/import-progress.ts';
+import { parseBatchArgs, batchUsage } from '../src/ops/batch/batch-cli.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import type { ImportProgressSink } from '../src/cli/import-progress.ts';
 
 const origin = 'http://127.0.0.1:43179';
 const authOrigin = 'https://auth.importer.test';

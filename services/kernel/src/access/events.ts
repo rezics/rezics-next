@@ -27,6 +27,10 @@ const iso = Type.String({
   minLength: 24,
   maxLength: 24,
 });
+// Preserve the transaction's PostgreSQL timestamptz text, including microseconds.
+const postgresInstant = Type.String({
+  pattern: '^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?[+-]\\d{2}$',
+});
 const text = Type.String({ minLength: 1, maxLength: 256 });
 const epoch = Type.String({ pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 });
 const digest = Type.String({ pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 });
@@ -145,8 +149,18 @@ export function ACCESS_EVENTS() {
         'com.rezics.access.rating-counter.changed.v1': Type.Object(
           {
             accountId: identity,
-            // Preserve the transaction's PostgreSQL T, including microseconds.
-            at: Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?[+-]\\d{2}$' }),
+            at: postgresInstant,
+          },
+          { additionalProperties: false },
+        ),
+        'com.rezics.access.realm.claim.approve.v1': Type.Object(
+          {
+            realmId: identity,
+            requestId: identity,
+            claimantAccountId: identity,
+            state: Type.Literal('owned'),
+            orphanedAt: postgresInstant,
+            approvedAt: postgresInstant,
           },
           { additionalProperties: false },
         ),

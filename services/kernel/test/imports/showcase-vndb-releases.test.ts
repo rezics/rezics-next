@@ -5,24 +5,24 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
-import { VNDB_IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
+import { VNDB_IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
 import { BULK_ACTION } from '../../../../specs/imports-identity-driver.ts';
 import {
   developmentStatusConceptUri,
   developmentStatusSchemeUri,
   developmentStatusTaxonomy,
-} from '../../../importer/src/vndb-release-fidelity.ts';
+} from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
 import {
   crossMediaAliases,
   planCrossMediaSeed,
   runCrossMediaSeedCli,
   type CrossMediaTables,
-} from '../../../importer/src/cross-media-seed.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiRuntime } from './api-runtime.ts';
-import { seedShowcaseVndbReleases } from '../../../importer/src/selected-import.ts';
+import { seedShowcaseVndbReleases } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 

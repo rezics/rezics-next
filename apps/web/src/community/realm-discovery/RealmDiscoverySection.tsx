@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
-import { ContentItem } from '@rezics/ui/content-item';
-import { MediaImage } from '@rezics/ui/media-image';
+import { CircleHelp } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { coverSrc } from '../../media/cover-src';
+import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { initials } from '../../threads/initials';
@@ -38,14 +38,26 @@ export function RealmDiscoverySection({
       aria-busy={pending || state.kind === 'loading'}
       className="min-w-0 space-y-3 text-foreground"
     >
-      <header className="space-y-1">
+      <header className="flex items-center gap-1">
         <h2 className="text-base font-semibold">{title}</h2>
         {sort === 'all' ? null : (
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {sort === 'popular'
-              ? m.realm_discovery_popular_window({}, options)
-              : m.realm_discovery_trending_window({}, options)}
-          </p>
+          <Popover key={sort}>
+            <PopoverTrigger
+              aria-label={m.board_feed_order_help({}, options)}
+              openOnHover
+              render={<Button type="button" variant="ghost" size="icon-sm" className="pointer-coarse:size-11" />}
+            >
+              <CircleHelp aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="max-w-[calc(100vw-2rem)]">
+              <PopoverTitle>{title}</PopoverTitle>
+              <PopoverDescription>
+                {sort === 'popular'
+                  ? m.realm_discovery_popular_window({}, options)
+                  : m.realm_discovery_trending_window({}, options)}
+              </PopoverDescription>
+            </PopoverContent>
+          </Popover>
         )}
       </header>
       {state.kind === 'ready' ? (
@@ -53,48 +65,27 @@ export function RealmDiscoverySection({
           {state.realms.length > 0 ? (
             <ul className="space-y-1">
               {state.realms.map((realm) => (
-                <ContentItem
+                <DiscoveryCard
                   key={realm.realmId}
-                  title={realm.name}
+                  layout="row"
+                  title={{ text: realm.name }}
                   titleDataSlot="realm-discovery-title"
-                  headingLevel={3}
                   href={`/${language}/realms/${encodeURIComponent(realm.realmId)}`}
-                  className="items-center"
-                  visual={
-                    realm.avatar ? (
-                      <MediaImage
-                        media={realm.avatar.id}
-                        width={realm.avatar.width}
-                        height={realm.avatar.height}
-                        variants={realm.avatar.variants}
-                        placeholder={realm.avatar.placeholder}
-                        src={({ media, format, width }) => coverSrc(media, format, width)}
-                        alt={initials(realm.name)}
-                        aria-hidden="true"
-                        sizes="44px"
-                        frame={1}
-                        className="size-11 shrink-0 rounded-full [&_img]:[object-position:inherit]"
-                        style={{
-                          objectPosition: realm.avatar.focalPoint
-                            ? `${realm.avatar.focalPoint.x * 100}% ${realm.avatar.focalPoint.y * 100}%`
-                            : undefined,
-                        }}
-                      />
-                    ) : (
-                      <span
-                        data-slot="realm-discovery-initials"
-                        aria-hidden="true"
-                        className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
-                      >
-                        {initials(realm.name)}
-                      </span>
-                    )
-                  }
-                  preview={
-                    realm.description ? (
-                      <p className="line-clamp-1 text-xs text-muted-foreground">{realm.description}</p>
-                    ) : undefined
-                  }
+                  introduction={{ text: realm.description }}
+                  avatar={{
+                    initials: initials(realm.name),
+                    fallbackDataSlot: 'realm-discovery-initials',
+                    ...(realm.avatar && {
+                      image: {
+                        media: realm.avatar.id,
+                        width: realm.avatar.width,
+                        height: realm.avatar.height,
+                        variants: realm.avatar.variants,
+                        placeholder: realm.avatar.placeholder,
+                        focalPoint: realm.avatar.focalPoint,
+                      },
+                    }),
+                  }}
                 />
               ))}
             </ul>
@@ -104,7 +95,7 @@ export function RealmDiscoverySection({
             </p>
           )}
           {state.next !== null && onNext && !retry ? (
-            <Button variant="outline" disabled={pending} onClick={onNext}>
+            <Button data-realm-page-action variant="outline" disabled={pending} onClick={onNext}>
               {m.realm_discovery_continue({}, options)}
             </Button>
           ) : null}
@@ -114,7 +105,7 @@ export function RealmDiscoverySection({
             </p>
           ) : null}
           {retry && !pending && onRetry ? (
-            <Button variant="outline" onClick={onRetry}>
+            <Button data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}
@@ -140,7 +131,7 @@ export function RealmDiscoverySection({
                 : m.realm_discovery_unavailable({}, options)}
           </p>
           {(state.kind === 'unavailable' || state.kind === 'restart') && onRetry ? (
-            <Button variant="outline" onClick={onRetry}>
+            <Button data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}

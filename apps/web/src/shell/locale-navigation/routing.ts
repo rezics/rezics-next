@@ -1,4 +1,5 @@
 import { deLocalizeHref, localizeHref, locales } from '../../paraglide/runtime.js';
+import type { PagePaths } from '../head';
 
 export type Locale = (typeof locales)[number];
 
@@ -9,6 +10,7 @@ export type LocaleNavigationLocation = Readonly<{
   locale: Locale;
   visitKey: string;
   supported: boolean;
+  subjectPaths?: Readonly<Partial<PagePaths>>;
 }>;
 
 export type LocaleDestination = Readonly<{
@@ -21,6 +23,7 @@ export type LocaleDestination = Readonly<{
 }>;
 
 const origin = 'https://locale.rezics.invalid';
+const subjectPath = /^\/subjects\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/[^/]+(\/[^/]+)?$/u;
 const oidcParameters = new Set([
   'client_id',
   'code',
@@ -191,6 +194,19 @@ function localeHome(locale: Locale): LocaleDestination {
   return { locale, href, pathname: '/', searchStr: '', hash: '', kind: 'home' };
 }
 
+function canonicalSubjectPath(value: unknown) {
+  if (
+    typeof value !== 'string' ||
+    !value.startsWith('/subjects/') ||
+    /[\\?#\u0000-\u001f\u007f]/u.test(value)
+  )
+    return undefined;
+  const pathname = new URL(value, origin).pathname;
+  const match = subjectPath.exec(pathname);
+  if (!match || forbiddenPath(pathname)) return undefined;
+  return { pathname, id: match[1], view: match[2] };
+}
+
 /** Unsupported and sensitive routes use the existing locale home as the explicit safe fallback. */
 export function deriveLocaleDestinations(
   location: LocaleNavigationLocation,
@@ -199,10 +215,16 @@ export function deriveLocaleDestinations(
   const address = safeAddress(location, preserveFragment);
   if (!address) return locales.map((locale) => localeHome(locale));
 
+  const source = canonicalSubjectPath(location.subjectPaths?.[location.locale]);
   return locales.map((locale) => {
-    const href = localHref(address.pathname, address.searchStr, address.hash, locale);
+    // Use the route owner's path only for the current canonical Subject and the same view.
+    const target =
+      source?.pathname === address.pathname ? canonicalSubjectPath(location.subjectPaths?.[locale]) : undefined;
+    const pathname =
+      target && target.id === source?.id && target.view === source?.view ? target.pathname : address.pathname;
+    const href = localHref(pathname, address.searchStr, address.hash, locale);
     if (!href) return localeHome(locale);
-    return { locale, href, ...address, kind: 'page' };
+    return { locale, href, ...address, pathname, kind: 'page' };
   });
 }
 

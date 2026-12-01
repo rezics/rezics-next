@@ -1,8 +1,8 @@
 # Realm claim caller lifetimes
 
 The review and requester status panels bind private reads to one Realm target and one current browser session-cache
-generation. Review also binds its approval intent to the original request row and CSRF token. Both panels use the
-installed generated claim readers; the native operations remain the only permission authorities. The generated exact
+generation. Approval and withdrawal bind their intent to the original request row and CSRF token. Both panels
+use the installed generated claim readers. Native operations own permission decisions. The generated exact
 request status path is requester-owned and is never used to inspect a reviewer's selected row.
 
 `realm-claim-caller-lifetime.ts` observes the existing `['session']` QueryClient entry. It records each data update,
@@ -19,8 +19,8 @@ pending queue. Retirement hides the caller without determining whether a remote 
 inherit that intent.
 
 Claim controls join the existing page departure owner, including sibling authoring work. Sending and uncertain
-requests or approvals protect the original immutable intent; a reviewed, unsent approval confirmation is protected
-until deliberately cancelled. Stay keeps the same caller and confirmation without native I/O or a new key. Confirmed
+requests, approvals and withdrawals protect the original immutable intent. An approval or withdrawal
+confirmation stays protected until the user confirms or cancels it. Stay keeps the same caller and confirmation without native I/O or a new key. Confirmed
 Leave retires every registered claim caller synchronously before navigation continues, so late results cannot expose
 a receipt, refresh the old queue or restore recovery. Leaving only retires local work: a command may already have
 applied and is neither cancelled nor rolled back. Session/cache-generation, CSRF and Realm replacement immediately
@@ -51,6 +51,12 @@ Requester status calls the generated `claimRequests.mine.get` or `claimRequests(
 readers prepare the current viewer credential and validate the installed response; there is no consumer-local GET
 fallback. Installed current-review fields and exact inspection are recorded in
 [`realm-claim-current-review.md`](./realm-claim-current-review.md).
+
+The requester's exact receipt offers withdrawal only for the current pending episode. The claimant confirms the
+one request and may retry the same native command after an uncertain reply. The existing foreground exact read
+checks the current result. A valid withdrawal receipt releases departure protection before that read. Withdrawal
+keeps the same request reference and records its timestamp. The Realm's request panel recognizes the terminal
+receipt and does not offer another application for that orphan episode.
 
 `tests/realm-claim-callers.test.tsx` composes both actual panels with a real QueryClient session cache and deferred
 adapter results. The review and status unit suites retain their native transport, closed-payload and behavior oracles.

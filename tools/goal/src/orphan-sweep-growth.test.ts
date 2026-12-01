@@ -100,7 +100,7 @@ function maintenanceFixture(taskCount: number, attemptCount = taskCount * 2, eve
           state: 'integrated',
           currentAttempt: 2,
           worktree: join(worktreeRoot, id),
-          brief: { after: [], markdown: '' },
+          brief: { after: [], markdown: '', target: 'main' },
           createdAt: '2000-01-01T00:00:00.000Z',
         }),
       );

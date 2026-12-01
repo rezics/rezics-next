@@ -1,27 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { setTimeout } from 'node:timers/promises';
 import type { Plugin } from 'vite';
 
 type Docgen = { actualName?: string; definedInFile?: string } & Record<string, unknown>;
 type ComponentManifest = { components: Record<string, { reactDocgen?: Docgen }> };
-
-async function readManifest(file: string): Promise<ComponentManifest> {
-  // Storybook writes its manifest and builds the preview concurrently.
-  const deadline = Date.now() + 600_000;
-  while (true) {
-    try {
-      return JSON.parse(await readFile(file, 'utf8')) as ComponentManifest;
-    } catch (error) {
-      if (
-        Date.now() >= deadline ||
-        (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT')
-      )
-        throw error;
-      await setTimeout(250);
-    }
-  }
-}
 
 /** Reuse the selected components' published props for browser Controls and Docs. */
 export function staticDocgen(output: string): Plugin {
@@ -30,7 +12,8 @@ export function staticDocgen(output: string): Plugin {
     name: 'rezics:storybook-static-docgen',
     enforce: 'pre',
     async buildStart() {
-      const manifest = await readManifest(resolve(output, 'manifests/components.json'));
+      const file = resolve(output, 'manifests/components.json');
+      const manifest = JSON.parse(await readFile(file, 'utf8')) as ComponentManifest;
       for (const { reactDocgen } of Object.values(manifest.components)) {
         if (!reactDocgen) continue;
         const { actualName, definedInFile, ...docs } = reactDocgen;

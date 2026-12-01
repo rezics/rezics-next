@@ -18,6 +18,7 @@ import { knowledgeMediaRetentionSelection } from '../../src/content/knowledge-me
 import { advanceKnowledgeLifecycleRestorePage } from '../../src/content/knowledge-lifecycle-work.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { createKnowledgeMediaDriver, currentMediaUploadScenario } from './media-driver.ts';
+import { reviewKnowledgeSelection, type KnowledgePublicationSelection } from './support/knowledge-publication.ts';
 import type { ContentCredential } from './support/system.ts';
 
 setDefaultTimeout(360_000);
@@ -50,6 +51,15 @@ test('account disposition retains all selected revisions and media without priva
       expect(result.status, JSON.stringify(result.value)).toBe(expected);
       return result.value!;
     };
+    const select = async (notebookId: string, documentId: string, input: KnowledgePublicationSelection) =>
+      command(
+        `/v1/knowledge/documents/${documentId}/publication:select`,
+        await reviewKnowledgeSelection(
+          (path) => call(author, 'GET', path),
+          { accountId, notebookId, documentId },
+          input,
+        ),
+      );
     const { subject } = await command(
       '/v1/subjects',
       { type: 'skos:Concept', labels: { en: 'Retained Knowledge' } },
@@ -125,7 +135,7 @@ test('account disposition retains all selected revisions and media without priva
       },
       201,
     );
-    const secondPublication = await command(`/v1/knowledge/documents/${secondDocument.documentId}/publication:select`, {
+    const secondPublication = await select(secondNotebook.notebookId, secondDocument.documentId, {
       expectedHeadRevisionId: secondDocument.revisionId,
       expectedPublicationId: null,
       revisionId: secondDocument.revisionId,
@@ -216,7 +226,7 @@ test('account disposition retains all selected revisions and media without priva
       licence: 'MIT',
       subjectIds: [],
     });
-    const firstPublication = await command(`/v1/knowledge/documents/${document.documentId}/publication:select`, {
+    const firstPublication = await select(notebook.notebookId, document.documentId, {
       expectedHeadRevisionId: first.revisionId,
       expectedPublicationId: null,
       revisionId: first.revisionId,
@@ -228,7 +238,7 @@ test('account disposition retains all selected revisions and media without priva
       licence: 'MIT',
       subjectIds: [],
     });
-    await command(`/v1/knowledge/documents/${document.documentId}/publication:select`, {
+    await select(notebook.notebookId, document.documentId, {
       expectedHeadRevisionId: second.revisionId,
       expectedPublicationId: firstPublication.publicationId,
       revisionId: second.revisionId,

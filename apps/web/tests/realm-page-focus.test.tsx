@@ -4,8 +4,8 @@ import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import type { RealmDiscoveryCard, RealmDiscoveryState } from '../src/community/realm-discovery';
-import type { RealmDiscoveryPage, RealmDiscoveryReader } from '../src/search/realm-discovery-loader';
+import type { RealmDiscoveryEntry, RealmDiscoveryState } from '../src/community/realm-discovery';
+import type { RealmDiscoveryReader } from '../src/search/realm-discovery-loader';
 import type { SearchRealmDiscoveryLoader } from '../src/search/realm-discovery-section';
 
 mock.module('@tanstack/react-start', () => ({
@@ -32,10 +32,16 @@ const window = new Window({ url: 'https://search.test/en/search' });
 const globals = {
   window,
   document: window.document,
+  navigator: window.navigator,
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   Element: window.Element,
   Node: window.Node,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -43,6 +49,7 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
 const { createRoot } = await import('react-dom/client');
+const { RealmDiscoverySection } = await import('../src/community/realm-discovery');
 const { SearchRealmDiscovery } = await import('../src/search/realm-discovery');
 const { SearchRealmDiscoverySection } = await import('../src/search/realm-discovery-section');
 const { m } = await import('../src/paraglide/messages.js');
@@ -57,7 +64,7 @@ let generation = 0;
 const options = { locale: 'en' as const };
 type Page = Exclude<RealmDiscoveryState, { kind: 'loading' }>;
 type Surface = 'search' | 'header';
-const card = (name: string): RealmDiscoveryCard => ({
+const card = (name: string): RealmDiscoveryEntry => ({
   realmId: '01a1a000-0000-7000-8000-000000000002',
   spaceId: '01a1a000-0000-7000-8000-000000000001',
   name,
@@ -158,6 +165,35 @@ async function present(surface: Surface, first: Page) {
   }
   return work;
 }
+
+test('only ranked Realm lists offer their exact sortable help', async () => {
+  root = createRoot(host);
+  const render = (sort: 'all' | 'popular' | 'trending') =>
+    act(async () =>
+      root.render(createElement(RealmDiscoverySection, { sort, locale: 'en', state: ready('Visible Realm', null) })),
+    );
+  const label = m.board_feed_order_help({}, options);
+  const help = () => [...host.querySelectorAll('button')].find((button) => button.getAttribute('aria-label') === label);
+  const description = () => document.querySelector('[data-slot="popover-description"]');
+
+  await render('all');
+  expect(help()).toBeUndefined();
+  await render('popular');
+  const popular = help()!;
+  expect(popular.getAttribute('aria-expanded')).toBe('false');
+  expect(description()).toBeNull();
+  await activate(popular);
+  expect(description()?.textContent).toBe(m.realm_discovery_popular_window({}, options));
+  await act(async () => user.keyboard('{Escape}'));
+  expect(popular.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(popular);
+
+  await render('trending');
+  const trending = help()!;
+  expect(trending.getAttribute('aria-expanded')).toBe('false');
+  await act(async () => user.click(trending));
+  expect(description()?.textContent).toBe(m.realm_discovery_trending_window({}, options));
+});
 
 test('activated Realm Retry or terminal More recovers only for the current owner while focus has not moved', async () => {
   for (const surface of ['search', 'header'] as const) {

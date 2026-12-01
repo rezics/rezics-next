@@ -1,6 +1,7 @@
-import type { DiscoveryFilterDocument, FilterDocument, OwnerLeaf } from '@rezics/filter';
+import { type DiscoveryFilterDocument, type FilterDocument, type FilterRelease, type OwnerLeaf } from '@rezics/filter';
 import type { FactClause } from './disclosure/check.ts';
 import type { RelationFacetMatch } from './source.ts';
+export declare function currentRelationProperties(filter: FilterDocument | true, release: FilterRelease): string[];
 /** The current Boolean expression over deduplicated, first-occurrence-ordered leaves. */
 type CurrentPlan<Leaf> = {
     leaves: Leaf[];

@@ -144,8 +144,10 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
   document.body.append(host);
   const root = createRoot(host);
   const subject = { id: id(1), context: id(4), release: 'sha256:page-release', revision: 2, statements: {} } as Subject;
+  const survivor = { ...row(10).summary, id: id(3) };
+  const merged = { ...row(10), summary: survivor, related: { [id(2)]: { ...survivor, redirect: id(3) } } };
   const windows = [
-    windowFor('forward', [row(10), row(11), row(12, false, true)]),
+    windowFor('forward', [merged, row(11), row(12, false, true)]),
     windowFor('inverse', [row(20, true)], true),
     { ...windowFor('empty'), property: 'wdt:P156' },
     { ...windowFor('failed'), property: 'wdt:P144', status: 503 },
@@ -206,6 +208,16 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
     expect(host.querySelector('[lang="ja"]')?.textContent).toContain('海の物語');
     expect(host.textContent).not.toContain('Secret sequel');
     expect(host.innerHTML).not.toContain('original-12');
+    const browse = host.querySelector<HTMLAnchorElement>(
+      `[data-work-statement="${id(10)}"] [data-work-action="browse"] a`,
+    )!;
+    const browseUrl = new URL(browse.href);
+    expect(browseUrl.pathname.split('/').slice(1, 4)).toEqual(['en', 'subjects', id(3)]);
+    expect(workFranchiseReturn(new URL(browseUrl.searchParams.get('via')!, 'https://site.test').hash)).toMatchObject({
+      statement: id(10),
+      holder: id(1),
+      focus: 'browse',
+    });
     const inverse = host.querySelector<HTMLElement>(`[data-work-statement="${id(20)}"]`)!;
     expect(inverse.dataset.workHolder).toBe(id(2));
     expect(inverse.textContent).toContain('original-20');
@@ -219,17 +231,20 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
     expect(explanation.open).toBe(false);
     expect(document.activeElement).toBe(explanation.querySelector('summary'));
     const links = [...inverse.querySelectorAll<HTMLAnchorElement>('a')];
+    const details = links.find((a) => new URL(a.href).pathname.endsWith('/details'))!;
     const sources = links.find((a) => new URL(a.href).pathname.endsWith('/sources'))!;
     const why = links.find((a) => new URL(a.href).pathname.endsWith('/value'))!;
-    expect(new URL(sources.href).pathname).toContain(id(2));
+    for (const link of [details, sources]) {
+      expect(new URL(link.href).pathname.split('/').slice(1, 4)).toEqual(['en', 'subjects', id(2)]);
+    }
     expect(new URL(why.href).searchParams.get('statement')).toBe(id(20));
     expect(new URL(why.href).searchParams.get('context')).toBe(id(4));
     const peer = links.find((a) => a.lang === 'ja')!;
-    for (const link of [sources, why, peer]) {
+    for (const link of [details, sources, why, peer]) {
       const via = new URL(link.href).searchParams.get('via')!;
       expect(subjectVisitReturn(via, 'en')).toBe(via);
       expect(workFranchiseReturn(new URL(via, 'https://site.test').hash)).toMatchObject({
-        stream: `${link === peer ? 'out' : 'in'}:${property}`,
+        stream: `in:${property}`,
         statement: id(20),
         holder: id(2),
         focus: link === peer ? 'browse' : 'evidence',

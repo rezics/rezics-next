@@ -19,8 +19,8 @@ language remain part of the shared `Cover` renderer. Only facts already supplied
 `MemberListRow` remains the `ContentItem` adapter for Search and other supplied member lists. It keeps its
 semantic title, stretched primary link, decorative cover and independent metadata and trailing controls.
 
-Decision: `MemberReadingItem.detail` places the one selected occurrence's supplied `MemberReadingDetail` after
-its compact list row or inside its grid card's normal content flow; opening preserves focus and viewport.
+`MemberReadingItem.detail` places the selected occurrence's supplied `MemberReadingDetail` after its compact
+list row or inside its grid card's normal content flow. Opening preserves focus and viewport.
 
 The list outlet occupies the row's full width after the summary and Inspect control. It is outside the clamped
 summary and above the stretched primary link, so full notes, facts and reference controls remain readable and
@@ -46,6 +46,18 @@ focus still owned by an obsolete opener; detail unmount never restores focus or 
 cannot retain selected evidence from the preceding read. Clipboard outcomes belong to their mounted occurrence
 and cannot update a replacement selection. There is no detail acquisition: the caller renders already supplied
 facts, complete notes and exact reference copy/open actions, with permission and failure outcomes by the controls.
+
+### Member row with facts and actions
+
+<Canvas of={Stories.IntegratedMember} />
+
+### Inspect a list member
+
+<Canvas of={Stories.CollectionReadingList} />
+
+### Inspect a grid member
+
+<Canvas of={Stories.CollectionReadingGrid} />
 
 ## Book
 
@@ -89,8 +101,6 @@ facts, complete notes and exact reference copy/open actions, with permission and
 
 ## Review globals
 
-Review these same ten story IDs at phone 390 and desktop 1280, with `en` and `zh-Hans`, light and dark toolbar
-globals. Width, locale and theme do not create separate stories. Book exercises keyboard focus, Mixed opens and
-closes the actual responsive menu, and Withheld reveals the actual image. Key Facts uses an explicitly supplied
-fixture value; the web Type Presentation pattern exercises selection through the real Search and card callers.
-Screenshots still require maintainer visual review; component typing does not provide that approval.
+Use the viewport, locale and theme toolbars to review these same stories at phone 390 and desktop 1280. Book
+shows keyboard focus, Mixed Cards opens the responsive menu, and Suitability Withheld reveals the supplied
+image. The Inspect examples open occurrence details with both pointer and keyboard.

@@ -23,13 +23,15 @@ import {
   type StudioSelection,
 } from './contract';
 import { readPostDocumentHead, type PostDocumentHead } from './post-document-read';
+import { commandPostBlockReapply } from './post-block-reapply';
 import { readPostRevisionHeaders } from './post-revision-headers-read';
 
 /** Compose exact Post reads and conditional revisions; account inventory and private creation have their own owner. */
 export type PostDocumentPort = Pick<
   StudioPort,
   'isCurrent' | 'documents' | 'open' | 'createDraft' | 'saveDraft' | 'versions' | 'revision'
->;
+> &
+  Required<Pick<StudioPort, 'readCurrentDraft' | 'reapplyDraftBlock'>>;
 export type PostDocumentVisit = Readonly<{
   projectId: string;
   accountId: string;
@@ -104,8 +106,11 @@ async function projectRevision(post: NativeDocument, title: string): Promise<Stu
   };
 }
 
+type DocumentPost = NativeDocument &
+  Pick<PostDocumentHead['post'], 'authorId' | 'boardId' | 'licence' | 'subjectIds' | 'threadId' | 'visibility'>;
+
 export async function projectPostDocumentHead(
-  { post, title, viewerId }: PostDocumentHead,
+  { post, title, viewerId }: Omit<PostDocumentHead, 'post'> & { post: DocumentPost },
   canWrite: boolean,
 ): Promise<StudioSelection | null> {
   const revision = await projectRevision(post, title);
@@ -192,6 +197,46 @@ export function createPostDocumentPort(visit: PostDocumentVisit): PostDocumentPo
     documents: async () => failure('unavailable', m.studio_no_inventory({}, options)),
     createDraft: async () => failure('unavailable', m.studio_no_title_draft({}, options)),
     open,
+    async readCurrentDraft(input, signal) {
+      const result = await open(input, signal);
+      if (!result.ok) return result;
+      return result.value.permissions.edit && result.value.native?.threadId === input.threadId
+        ? result
+        : unavailable(visit.locale);
+    },
+    async reapplyDraftBlock(input, signal) {
+      const postId = input.base.postId;
+      if (!admitted(input.projectId, postId, signal) || input.source.postId !== postId)
+        return unavailable(visit.locale);
+      if (!visit.csrfToken || !origin.csrfReady) return failure('denied', m.studio_write_session({}, options));
+      try {
+        const result = await commandPostBlockReapply({
+          data: {
+            accountId: visit.accountId,
+            postId,
+            baseRevisionId: input.base.revisionId,
+            sourceRevisionId: input.source.revisionId,
+            blockId: input.blockId,
+            idempotencyKey: input.idempotencyKey,
+          },
+          headers: { 'X-CSRF-Token': visit.csrfToken },
+          signal,
+        });
+        if (!admitted(input.projectId, postId, signal)) return uncertain(visit.locale);
+        if (!result.ok) return result;
+        if (result.value.threadId !== input.threadId || result.value.revisionId === input.base.revisionId)
+          return uncertain(visit.locale);
+        const selection = await projectPostDocumentHead(
+          { post: result.value, title: input.title, viewerId: visit.accountId },
+          true,
+        );
+        return selection?.permissions.edit && admitted(input.projectId, postId, signal)
+          ? { ok: true, value: selection }
+          : uncertain(visit.locale);
+      } catch {
+        return uncertain(visit.locale);
+      }
+    },
     async saveDraft(input, signal) {
       if (!admitted(input.projectId, input.postId, signal)) return unavailable(visit.locale);
       if (!visit.csrfToken || !origin.csrfReady) return failure('denied', m.studio_write_session({}, options));

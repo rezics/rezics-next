@@ -1,3 +1,4 @@
+import { QuestionCandidates } from '../../community/realm-latest/question-candidates';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
@@ -18,6 +19,12 @@ import { PageHeading } from '../../shell/page-heading';
 import { canSubmitThread } from '../../threads/review-policy';
 import { DiscussionSubjects } from '../../threads/discussion-subjects';
 import { contentSubjectPreset } from '../../threads/content-subject-search';
+import { CommunityPollFields } from '../../threads/community-poll-fields';
+import {
+  pollInputFromDraft,
+  type CommunityPollDraft,
+  type CommunityPollInput,
+} from '../../threads/community-poll-draft';
 import {
   compositionDestinationPanelKey,
   createCompositionDestinationReader,
@@ -174,7 +181,9 @@ function NewThreadEditor({
       ? [contentSubjectPreset(origin.presetSubject, origin.presetSubjectTitle ?? m.thread_discussion_subject())]
       : [],
   );
-  const [voteCitation, setVoteCitation] = useState<VoteCitation | undefined>();
+  const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(null);
+  const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
+  const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
   const lockedSubmissionContext = useRef({
     active: false,
     value: undefined as ThreadSubmissionContext | undefined,
@@ -197,20 +206,31 @@ function NewThreadEditor({
     (next: string | null) => {
       if (!lifetime.isEditable(ticket)) return;
       setSubjectId(next);
-      setVoteCitation(undefined);
+      setVoteCitations([]);
     },
     [lifetime, ticket],
   );
   const handleVoteCitationChange = useCallback(
-    (next: VoteCitation | undefined) => {
-      if (lifetime.isEditable(ticket)) setVoteCitation(next);
+    (next: VoteCitation[]) => {
+      if (lifetime.isEditable(ticket)) setVoteCitations(next);
     },
     [lifetime, ticket],
   );
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? review
-      ? { kind: 'review', subjectId: subjectId ?? '', ...(voteCitation ? { voteCitation } : {}) }
-      : { subjectIds: discussionSubjects.map((subject) => subject.id) }
+      ? {
+          kind: 'review',
+          subjectId: subjectId ?? '',
+          ...(voteCitations.length === 1
+            ? { voteCitation: voteCitations[0]! }
+            : voteCitations.length
+              ? { voteCitations }
+              : {}),
+        }
+      : {
+          subjectIds: discussionSubjects.map((subject) => subject.id),
+          ...(poll === null ? {} : { poll }),
+        }
     : undefined;
   renderedSubmissionContext.current = liveSubmissionContext;
   const submissionContext = lockedSubmissionContext.current.active
@@ -267,7 +287,8 @@ function NewThreadEditor({
                     {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
                     {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
                     onSubjectChange={handleSubjectChange}
-                    onVoteCitationChange={handleVoteCitationChange}
+                    onVoteCitationsChange={handleVoteCitationChange}
+                    {...(board.realmId ? { realmId: board.realmId } : {})}
                     disabled={!editable}
                     searchScope={searchScope}
                   />
@@ -285,10 +306,41 @@ function NewThreadEditor({
               ) : (
                 <p role="status">{m.thread_authoring_session_changed()}</p>
               )}
+              {bound && !review ? (
+                <CommunityPollFields
+                  key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
+                  value={pollDraft}
+                  onChange={setPollDraft}
+                  disabled={!editable}
+                  isEditable={() => lifetime.isEditable(ticket)}
+                />
+              ) : null}
               <PostComposer
                 initialKey={origin.idempotencyKey}
                 titleRequired
-                canSubmit={current && canSubmitThread(origin.purpose, subjectId)}
+                allowEmptyBody={!review && poll !== null}
+                renderTitleSuggestions={
+                  origin.purpose === 'discussion' &&
+                  editable &&
+                  board.purpose === 'discussion' &&
+                  board.visibility === 'published' &&
+                  board.availability === 'available'
+                    ? (title, focusTitle) => (
+                        <QuestionCandidates
+                          key={searchScope}
+                          boardId={origin.boardId}
+                          title={title}
+                          topicIds={discussionSubjects.map((subject) => subject.id)}
+                          locale={getLocale()}
+                          isCurrent={() => lifetime.isEditable(ticket)}
+                          focusTitle={focusTitle}
+                        />
+                      )
+                    : undefined
+                }
+                canSubmit={
+                  current && canSubmitThread(origin.purpose, subjectId) && (pollDraft === null || poll !== null)
+                }
                 boardId={origin.boardId}
                 slowModeScopeKey={JSON.stringify([
                   'new-thread',
@@ -355,15 +407,22 @@ function NewThreadEditor({
 }
 
 type ThreadSubmissionContext =
-  | { kind: 'review'; subjectId: string; voteCitation?: VoteCitation }
-  | { subjectIds: string[] };
+  | { kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
+  | { subjectIds: string[]; poll?: CommunityPollInput };
 
 function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): ThreadSubmissionContext | undefined {
   if (!context) return undefined;
-  if ('subjectIds' in context) return { subjectIds: [...context.subjectIds] };
+  if ('subjectIds' in context) {
+    const poll = context.poll;
+    return {
+      subjectIds: [...context.subjectIds],
+      ...(poll ? { poll: { ...poll, options: poll.options.map((option) => ({ ...option })) } } : {}),
+    };
+  }
   return {
     kind: 'review',
     subjectId: context.subjectId,
+    ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),
     ...(context.voteCitation ? { voteCitation: { ...context.voteCitation } } : {}),
   };
 }

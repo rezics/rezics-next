@@ -4,12 +4,18 @@ import { act, StrictMode, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ReportDraft, ReportResult } from '../src/report/submit.server';
 
-// UNRUN: real PostActions, ContentActions, ReportDialog, QueryClient session cache and Verification are mounted together.
-// Only the external report action and configured Turnstile script/API are supplied by the test.
+// Mount real PostActions, ContentActions, ReportDialog, session cache and Verification.
+// The fixture supplies the report action and dispatches load for the inert Turnstile scripts.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/threads/one/reading' });
+const appendHeadChild = window.document.head.appendChild.bind(window.document.head);
+window.document.head.appendChild = (node) => {
+  if (node instanceof window.HTMLScriptElement && node.src.startsWith('https://turnstile.test/'))
+    node.type = 'application/x-test-inert';
+  return appendHeadChild(node);
+};
 const globals = {
   window,
   document: window.document,
@@ -160,16 +166,10 @@ async function paint(patch: Partial<Props> = {}, strict = true) {
   await act(async () => {
     const view = (
       <QueryClientProvider client={client}>
-        {strict ? (
-          <StrictMode>
-            <PostActions {...props} />
-          </StrictMode>
-        ) : (
-          <PostActions {...props} />
-        )}
+        <PostActions {...props} />
       </QueryClientProvider>
     );
-    root.render(view);
+    root.render(strict ? <StrictMode>{view}</StrictMode> : view);
   });
 }
 
@@ -207,7 +207,7 @@ function menuItem(label: string, index = 0) {
 
 function dialog() {
   const result = window.document.querySelector<HTMLElement>('[data-slot="dialog-content"]');
-  expect(result).toBeDefined();
+  expect(result).not.toBeNull();
   return result!;
 }
 

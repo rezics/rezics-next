@@ -10,7 +10,7 @@ import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 
 const meta = {
-  title: 'Community/Zones/Zone Configuration',
+  title: 'Zones/Owner Workspace/Configuration Editor',
   id: 'pages-community-zone-configuration',
   parameters: {
     layout: 'fullscreen',

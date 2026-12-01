@@ -49,6 +49,8 @@ type MangaSubjectPage = {
   reads: Record<string, ReadResult>;
 };
 
+const catalogueCursor = 'manga-catalogue-second';
+const catalogueWindowSize = 6;
 const profile = profileJson as PresentationProfile;
 const releasedTypes = definitions.release.types as Record<string, { bases: string[] }>;
 const typeByZone = new Map<string, CandidateState>(
@@ -172,17 +174,30 @@ function subjectsForState(state: CandidateState): readonly CandidateSubject[] {
   return [];
 }
 
-function routeReads(plan: PageReadPlan, route: string, state: CandidateState): ZonePageResponse['reads'] {
+function routeReads(
+  plan: PageReadPlan,
+  route: string,
+  state: CandidateState,
+  cursor: string | null,
+): ZonePageResponse['reads'] {
   const reads: ZonePageResponse['reads'] = {};
   for (const [node, key] of Object.entries(plan.nodes)) {
     const descriptor = plan.reads[key];
     if (descriptor?.kind !== 'search') continue;
     const works = node === 'works' ? (mangaCatalogueRows(route) ?? subjectsForState(state)) : mangaDiscoveryRows(node);
+    const ordered = [...works].sort((left, right) => left.label.localeCompare(right.label, 'en'));
+    const paged = state === 'preview' && route === 'catalogue' && node === 'works';
+    const continued = paged && cursor === catalogueCursor;
+    const window = paged
+      ? continued
+        ? ordered.slice(catalogueWindowSize)
+        : ordered.slice(0, catalogueWindowSize)
+      : ordered;
     reads[key] = {
       status: 200,
       body: {
-        subjects: [...works].sort((left, right) => left.label.localeCompare(right.label, 'en')).map(searchHit),
-        next: null,
+        subjects: window.map(searchHit),
+        next: paged && !continued ? catalogueCursor : null,
       },
     };
   }
@@ -229,7 +244,7 @@ async function jsonBody(request: Request): Promise<Record<string, unknown> | und
   }
 }
 
-function routePage(id: string, route: string, state: CandidateState): KernelRecording {
+function routePage(id: string, route: string, state: CandidateState, cursor: string | null): KernelRecording {
   const document = mangaCandidateDocument(route, state);
   if (!document) return notFound();
   const plan = planReads(platformRegistry, document, { subject: null });
@@ -242,7 +257,7 @@ function routePage(id: string, route: string, state: CandidateState): KernelReco
     profile: profileDigest(profile),
     template: { scope: 'route', key: route },
     document,
-    reads: routeReads(plan, route, state),
+    reads: routeReads(plan, route, state, cursor),
     zone: mangaCandidateShell(id),
   };
 }
@@ -256,7 +271,8 @@ async function zonePageAnswer(id: string, request: Request): Promise<KernelRecor
   if (!input || !isRecord(input.target)) return invalidRequest();
   const target = input.target;
 
-  if (Object.keys(target).length === 1 && typeof target.route === 'string') return routePage(id, target.route, state);
+  if (Object.keys(target).length === 1 && typeof target.route === 'string')
+    return routePage(id, target.route, state, new URL(request.url).searchParams.get('cursor'));
 
   if (
     (Object.keys(target).length === 1 || Object.keys(target).length === 2) &&

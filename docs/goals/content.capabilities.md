@@ -87,6 +87,13 @@ CONTENT_USER_CASES_DRIVER=/absolute/path/to/native-driver.ts bun test specs/cont
 The second command uses the bound native driver. Existing board-sort tests do not establish the late point-read or
 page outcomes.
 
+Community poll evidence covers authoring a question with exact catalogue Subject choices, guest tally, casting,
+replacement, withdrawal, closure, and author and voter erasure. See
+[`community-poll-http.test.ts`](../../services/kernel/test/content/community-poll-http.test.ts),
+[`community-poll-store.test.ts`](../../services/kernel/test/content/community-poll-store.test.ts),
+[`community-poll-erasure.test.ts`](../../services/kernel/test/content/community-poll-erasure.test.ts), and the
+[Web interaction cases](../../apps/web/tests/community-poll.test.tsx).
+
 Decision: the Content Goal seeded walk uses the existing thread-board driver, seed-journal cleanup and Performance
 `waitUntilWalkReady` hydration recovery. When Docker refuses a slot's published port (`port is already allocated`),
 the walk adds that index to Performance `admitWalkStack` blocked set, releases the slot and admits another;

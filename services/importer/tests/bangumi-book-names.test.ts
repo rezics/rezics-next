@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { crossMediaBangumiRevision as selectedFamilyRevision } from '../src/source-registry.ts';
+import { crossMediaBangumiRevision as selectedFamilyRevision } from '../src/providers/source-registry.ts';
 import { converter_revision as bangumiRevision } from '@rezics/conversion/bangumi';
 import { extractBangumiSubjectNames } from '../../../packages/conversion/src/bangumi-subject-names.ts';
 import {
@@ -12,8 +12,8 @@ import {
   emptyCrossMediaPlan,
   seedCrossMedia,
   type CrossMediaPort,
-} from '../src/cross-media-seed.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { reviewedSubjectReadbackFixture, sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const bookId = 990401;

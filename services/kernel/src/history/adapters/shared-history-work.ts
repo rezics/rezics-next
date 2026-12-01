@@ -14,6 +14,7 @@ import {
 import { registerZoneHistoryConsumers } from './zone-consumers.ts';
 import { registerLibraryBulkReceiptConsumer } from './composition.ts';
 import { registerWatchHistoryConsumers } from './watch-consumers.ts';
+import { registerCommunityPollHistoryConsumers } from './community-poll-consumers.ts';
 import { searchObservationSource } from './handles.ts';
 import { type HistoryReceivingContext } from '../contract/index.ts';
 
@@ -27,6 +28,7 @@ export const sharedHistoryWorkModule: WorkModule = {
     registerZoneHistoryConsumers({ history });
     registerLibraryBulkReceiptConsumer({ history });
     registerWatchHistoryConsumers({ history });
+    registerCommunityPollHistoryConsumers(history);
     history.registerOwner({
       name: 'library.entry.retention.purge',
       artifactType: 'command-receipt/v1',

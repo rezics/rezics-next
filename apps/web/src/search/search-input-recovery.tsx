@@ -226,9 +226,10 @@ export function SearchInputRecovery(
                             id={`search-input-${index}`}
                             spellCheck={false}
                             value={drafts[id] ?? issue.value}
-                            onChange={(event) =>
-                              setDrafts((current) => ({ ...current, [id]: event.currentTarget.value }))
-                            }
+                            onChange={(event) => {
+                              const value = event.currentTarget.value;
+                              setDrafts((current) => ({ ...current, [id]: value }));
+                            }}
                           />
                         </label>
                         <div className="flex flex-wrap gap-3">

@@ -1,33 +1,38 @@
 Work only in /work/t with /repo read-only. Respect owned and risk paths.
-Search recursively only in the worktree and named directories.
-Manage only containers, databases and processes this attempt started. Never prune Docker or edit node_modules in place.
+Search recursively only in the worktree and named directories. Manage only containers, databases and processes
+this attempt starts. Never prune Docker or edit `node_modules` in place.
 
-Send the manager independent gaps with the outcome, evidence, first edit and dependency. Apply the selected check
-plan and money/authorization rules.
-Report failures already on base and fix regressions you introduced. For a tool or infrastructure failure persisting after
-two retries, start the `tool` blocker with the exact first error line.
-Keep the final summary within 120 words and blocker detail within 80 words.
+Follow selected checks and money and authorization rules. Report base failures and fix introduced regressions.
+After two retries of a tool or infrastructure failure, start the `tool` blocker with its exact first error line.
+Send independent gaps to the manager with the outcome, evidence, first edit and dependency.
+Return JSON with `status`, `summary`, `blocker` (null or kind and detail), `checks` and `approaches`.
+Limit summary and blocker detail to 120 and 80 words respectively.
 
 row module|kind|public entries|allowed dependencies; kind t=contract,c=core,a=app,d=adapter,r=root,u=ui; path k=kernel,w=web,p=package,@=rezics; dir:{...}; - = none
 Other modules: docs/architecture/modules.json
 
-Build the whole outcome in this attempt under phase ownership (`docs/development/delivery.md#implementation-and-acceptance`). Run only assigned checks; deferred acceptance does not extend a source assignment. Continue only for real source; separate scope names actual paths and only real dependencies. For no source, proof or an owner referral, use `handoff: review` and a blank line. Commit a coherent part and write the continuation or review note at `.temp/continuation/<short-name>.md` (goal web, manager web); return success and name the file.
+Build the whole outcome in this attempt. Follow `docs/development/delivery.md#implementation-and-acceptance` and run only assigned checks. Continue only for real source; separate scope names actual paths and only real dependencies. For no source, proof or an owner referral, use `handoff: review` and a blank line. If work remains, commit coherent source and write the continuation or review at `.temp/continuation/<short-name>.md` for Goal web and manager web. Return success and name the file.
 
 The task contract follows:
 
 Complete the source.
 
-Do not rebase; merge or cherry-pick only what the contract names.
+Do not start a rebase. Merge or cherry-pick only what the contract names.
 
 Check premises against your base first.
 
 Write focused acceptance tests the contract names or implies. Update and list affected assertions. Add stories for named states.
 
-Record fixture choices in the handoff. Update a changed contract in its owner doc when in scope. Otherwise send the proposed change to its owner.
+Record fixture choices in the handoff. Update in-scope owner contracts. Send other proposed changes to their owners.
 
 Use owner documents and the main checkout's .reference/INDEX.md for contracted research. For a necessary survey beyond scope, report `spec-conflict` starting "Research needed:".
 
 ## Current controller launch context
 No controller launch context was supplied. Dependency status is unknown: build against each dependency contract.
 
-Verification is minimal. Defer ordinary acceptance/native/browser/root/growth suites. "Tests run after landing in the dev verifier." means deferred, not a blocker; do not retry. Typecheck each changed workspace with its installed owner command, `bun run --cwd <workspace> typecheck`; include payment, payout, order settlement, points or balance tests when changed. All must pass for success; reuse unchanged passing evidence. Order producers before consumers; use `&&` only for real dependencies (`sh -c 'cmd1 && cmd2 && cmd3'`). On prerequisite failure, skip only dependent checks and report them unverified. Run independent selected cases together through their owning runner and collect all failures in one wrapper submission (`bun scripts/worker-check.ts -- <command...>`). Kernel/Auth may use compiler DB/host; don't unset KERNEL_CHECK_REMOTE or force local. Group failures by cause and rerun only affected checks after repair. Then commit and return success (blocker null, `"checks":[]`) once each changed workspace type-checks and each required changed payment, payout, order settlement, points or balance test passes, subject to the shared infrastructure exception below, naming what you completed and the deferred acceptance, which is neither a blocker nor a reason to wait; return waiting only for a still-running check UUID this attempt started. Commands that finish locally in under a minute (oxfmt, tsc on tools/goal) still run in the session. For a running check, return `{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID. End the turn without `--wait`, polling or reading logs/processes. On wake use the delivered result (missing or unknown is not a pass; a type error is not a pass; a failing payment, payout, order settlement, points or balance test is not a pass). Success uses `"checks":[]`. After the wrapper rerun, committed dev source may succeed if only shared infrastructure remains. Report exact errors and mark failed, skipped and unreached checks unverified. Do not retry source solely for infrastructure. Fix type, test and product failures.
+Verification is minimal. Defer ordinary acceptance and native, browser, root and growth suites to the dev verifier. Deferred checks require no retry.
+
+- Typecheck each changed workspace with `bun run --cwd <workspace> typecheck`. Include payment, payout, order settlement, points or balance tests when changed. Reuse unchanged passing evidence.
+- Order producers before consumers. Use `&&` only for real dependencies (`sh -c 'cmd1 && cmd2 && cmd3'`). If a prerequisite fails, mark dependent checks unverified and run independent checks.
+- Run independent cases together in their owning runner and collect all failures in one wrapper submission (`bun scripts/worker-check.ts -- <command...>`). Kernel/Auth may use compiler DB/host. Keep `KERNEL_CHECK_REMOTE` as configured and allow remote placement.
+- Group failures by cause and rerun only affected checks after repair. After required checks pass or the shared infrastructure exception applies, commit and return success with `blocker: null`. Summarize completed source and deferred acceptance. Commands that finish locally in under a minute (oxfmt, tsc on tools/goal) still run in the session. For this attempt's running check, return `{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID. End the turn without `--wait`, polling or inspecting logs or processes. On wake use the delivered result (missing, unknown or nonzero is not a pass). Success uses `"checks":[]`. After the wrapper rerun, committed dev source may succeed if only shared infrastructure remains. Report exact errors and mark failed, skipped and unreached checks unverified. Do not retry source solely for infrastructure. Fix type, test and product failures.

@@ -1,1 +1,1 @@
-{{task.checkOnce}} Run it from the worktree root as `{{task.wrapperInvocation}}` with wrapper options the contract names.
+{{task.checkOnce}} From the worktree root, run `{{task.wrapperInvocation}}` with the contract's wrapper options.

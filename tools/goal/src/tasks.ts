@@ -1690,7 +1690,7 @@ export class WorkerTasks {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, task.brief.criticalPath ? 'critical\n' : 'normal\n');
   }
-  private async prepareRetryWorktree(task: Task, options?: RetryOptions, kind = task.brief.kind): Promise<void> {
+  private async prepareRetryWorktree(task: Task, options?: RetryOptions, kind = task.brief.kind): Promise<Task> {
     const { expectedAttempt: _expectedAttempt, pageDataRepairKey, ...startOptions } = options ?? {};
     this.store.beginRetryDrain(
       { taskId: task.id, attempt: task.currentAttempt },
@@ -1705,8 +1705,9 @@ export class WorkerTasks {
       for (const process of previous.auxiliaryProcesses)
         await terminateProcessGroup(process, this.settings.terminationGraceMs, this.settings.policy?.process);
     }
-    ensureWorktree(this.settings, task);
+    task = ensureWorktree(this.settings, this.store, task, Boolean(pageDataRepairKey));
     if (!task.workspace && kind !== 'verification') this.prepareRetryLeftovers(task, task.currentAttempt);
+    return task;
   }
   private prepareRetryLeftovers(task: Task, attempt: number): void {
     try {
@@ -1790,7 +1791,7 @@ export class WorkerTasks {
       if (!worker) throw new Error('released task was unexpectedly held again');
       return worker;
     }
-    await this.prepareRetryWorktree(task);
+    task = await this.prepareRetryWorktree(task);
     const integration = taskBaseHead(this.settings, task.brief);
     const commits = Number(
       git(task.worktree, ['rev-list', '--count', `${task.base}..HEAD`], this.settings.policy?.merge),
@@ -2086,7 +2087,7 @@ export class WorkerTasks {
         return task.brief.after.length ? this.retryHeld(taskId) : this.retryTask(taskId, startOptions);
       }
       if (!leftoversPrepared && !pageDataRepair)
-        await this.prepareRetryWorktree(task, leased ? undefined : options, nextBrief.kind);
+        task = await this.prepareRetryWorktree(task, leased ? undefined : options, nextBrief.kind);
       const old = ref.attempt ? this.store.attempt(ref) : null;
       const pools = this.poolPolicies.read();
       // A chained task's first attempt continues the landed session it was offered: route, pool and resume follow it.
@@ -2233,7 +2234,7 @@ export class WorkerTasks {
           throw new PageDataSessionUnavailableError(
             'page-data repair cannot resume the retained session on its original provider pool',
           );
-        await this.prepareRetryWorktree(task, options, nextBrief.kind);
+        task = await this.prepareRetryWorktree(task, options, nextBrief.kind);
       }
       const make = (n: number): Attempt => ({
         taskId,

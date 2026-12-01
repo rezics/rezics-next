@@ -20,6 +20,8 @@ export type BoundedReadLifetimeOptions = Readonly<{
     discardOnExpiry?: boolean;
     /** A sequence may have a shorter original deadline for acquiring its first backend. */
     checkoutDeadline?: number;
+    /** Refuse later dispatches on a canceled read while its existing checkout settles normally. */
+    signal?: AbortSignal;
     deadlineError?: () => Error;
     mapError?: (error: unknown) => unknown;
     isUncertainError?: (error: unknown) => boolean;

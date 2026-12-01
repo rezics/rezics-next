@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Locator, Page, Response } from 'playwright';
+import type { Locator, Page, Response, Route } from 'playwright';
 import {
   createNativeHoldingsHistoryFixture,
   nativeJson,
@@ -50,12 +50,12 @@ async function postJson(fixture: NativeHoldingsHistoryFixture, path: string, bod
   );
 }
 
-async function subjectPage(subject: NativeLibrarySubject): Promise<string> {
+async function subjectPage(subject: NativeLibrarySubject, locale: 'en' | 'ja' | 'zh-Hant' = 'en'): Promise<string> {
   // Keep this UI-dependent module out of test-file evaluation. The isolated
   // native stack starts only after beforeAll, when its normal startup path has
   // generated the real Paraglide messages module.
   const { subjectHref } = await import('../../src/subject/subject-href.ts');
-  return `${fixture.stack.web}${subjectHref(subject, 'en').href}`;
+  return `${fixture.stack.web}${subjectHref(subject, locale).href}`;
 }
 
 async function hydrated(page: Page): Promise<void> {
@@ -337,6 +337,277 @@ describe('native holdings and progress history', () => {
         ({ method, status, url }) => method === 'GET' && status === 200 && url.includes('/en/library/copies'),
       ),
     ).toBe(true);
+  });
+
+  test('selected work Progress replays a committed Start and stays owner scoped', async () => {
+    const { stack, alicePage, bobPage } = fixture;
+    const releasedPairs = [
+      ['wd:Q689445', 'percent'],
+      ['schema:TVSeries', 'episode'],
+      ['schema:Book', 'page'],
+    ] as const;
+
+    for (const [type, unit] of releasedPairs) {
+      const label = `Selected Progress work ${crypto.randomUUID()}`;
+      const { subject } = await nativeJson<{ subject: { id: string } }>(
+        await postJson(fixture, '/v1/subjects', { type, labels: { en: label } }, 'editor'),
+        201,
+      );
+      const selected = `${stack.web}/en/library/progress?subjectId=${encodeURIComponent(subject.id)}`;
+      expect((await alicePage.goto(selected))?.status()).toBe(200);
+      await hydrated(alicePage);
+      const start = alicePage.getByRole('button', { name: 'Start', exact: true });
+      const startForm = alicePage.locator('form').filter({ has: start });
+      expect(await startForm.locator('input[name="subjectId"]').inputValue()).toBe(subject.id);
+      const mode = startForm.getByRole('group', { name: 'Mode', exact: true }).getByRole('radio');
+      expect(await mode.count()).toBe(1);
+      expect(await mode.first().isChecked()).toBe(true);
+      expect(await selectValues(startForm.getByLabel('Unit', { exact: true }))).toEqual([unit]);
+      await chooseSelect(startForm.getByLabel('Unit', { exact: true }), unit);
+
+      const indexPath = `/v1/progressSessions?subjectId=${encodeURIComponent(subject.id)}&limit=100`;
+      const attemptsAfter = stack.kernelRequests().length;
+      const commandKey = await startForm.locator('input[name="idempotencyKey"]').inputValue();
+      const starts = () =>
+        stack
+          .kernelRequests()
+          .slice(attemptsAfter)
+          .filter(
+            (request) => !request.fixtureRequest && request.method === 'POST' && request.url === '/v1/progressSessions',
+          );
+      let first: { body: string; status: number } | undefined;
+      let replayBody: string | undefined;
+      let committedId: string | undefined;
+      const serverAction = '**/_serverFn/**';
+      const dropFirstStart = async (route: Route) => {
+        const request = route.request();
+        const body = request.postData();
+        if (request.method() === 'POST' && body?.includes(subject.id) && body.includes(commandKey)) {
+          if (!first) {
+            const response = await route.fetch({ maxRetries: 0 });
+            first = { body, status: response.status() };
+            await route.abort('failed');
+            return;
+          }
+          replayBody = body;
+        }
+        await route.continue();
+      };
+      if (unit === 'percent') {
+        await alicePage.route(serverAction, dropFirstStart);
+        try {
+          await start.click();
+          await alicePage.getByRole('alert').filter({ hasText: 'Progress is unavailable.' }).waitFor();
+          expect(first?.status).toBe(200);
+          expect(starts().map((request) => [request.idempotencyKey, request.responseStatus])).toEqual([
+            [JSON.stringify(commandKey), 201],
+          ]);
+          const committed = await nativeJson<{ progressSessions: { id: string }[] }>(
+            await stack.kernel(indexPath, {}, 'alice'),
+            200,
+          );
+          expect(committed.progressSessions).toHaveLength(1);
+          committedId = committed.progressSessions[0]!.id;
+          await start.click();
+          await alicePage.waitForURL((url) => url.pathname === `/en/library/progress/${committedId}`);
+        } finally {
+          await alicePage.unroute(serverAction, dropFirstStart);
+        }
+        expect(replayBody).toBe(first?.body);
+        expect(starts().map((request) => [request.idempotencyKey, request.responseStatus])).toEqual([
+          [JSON.stringify(commandKey), 201],
+          [JSON.stringify(commandKey), 201],
+        ]);
+      } else {
+        await start.click();
+        await alicePage.waitForURL((url) => /\/en\/library\/progress\/[0-9a-f-]+$/i.test(url.pathname));
+      }
+
+      await hydrated(alicePage);
+      const sessionId = new URL(alicePage.url()).pathname.split('/').at(-1)!;
+      await alicePage.getByRole('button', { name: 'Update progress', exact: true }).click();
+      await alicePage.getByRole('spinbutton', { name: 'Amount', exact: true }).fill('7');
+      await alicePage.getByRole('button', { name: 'Record', exact: true }).click();
+      await alicePage.getByText('Progress saved at revision 2.', { exact: true }).waitFor();
+      const { progressSession } = await sessionSnapshot(sessionId);
+      expect(progressSession).toMatchObject({
+        id: sessionId,
+        subjectId: subject.id,
+        mode: 'scalar_amount',
+        unit,
+        amount: '7',
+        revision: 2,
+      });
+      const owned = await nativeJson<{ progressSessions: { id: string }[] }>(
+        await stack.kernel(indexPath, {}, 'alice'),
+        200,
+      );
+      expect(owned.progressSessions.map((session) => session.id)).toEqual([sessionId]);
+
+      if (unit === 'percent') {
+        const entryPath = `/v1/libraryEntries/${encodeURIComponent(subject.id)}`;
+        const entry = await nativeJson<{ libraryEntry: { state: string; revision: number; incarnationId: string } }>(
+          await stack.kernel(
+            entryPath,
+            {
+              method: 'PUT',
+              headers: { 'content-type': 'application/json', 'idempotency-key': key() },
+              body: JSON.stringify({ state: 'in_progress' }),
+            },
+            'alice',
+          ),
+          201,
+        );
+        expect(entry.libraryEntry.state).toBe('in_progress');
+        expect((await alicePage.goto(await subjectPage({ id: subject.id, type, label })))?.status()).toBe(200);
+        await hydrated(alicePage);
+        const panel = alicePage.locator('section').filter({
+          has: alicePage.getByRole('heading', { name: 'Progress', exact: true }),
+        });
+        const sessionLink = panel.getByRole('link', { name: 'Open session', exact: true });
+        await sessionLink.waitFor({ state: 'visible' });
+        expect(await sessionLink.getAttribute('href')).toBe(`/en/library/progress/${sessionId}`);
+        const amountInput = panel.getByRole('textbox');
+        const refresh = panel.getByRole('button', { name: 'Refresh', exact: true });
+        expect(await amountInput.inputValue()).toBe('7');
+        const recordPath = `/v1/progressSessions/${encodeURIComponent(sessionId)}:record`;
+        const writeAmount = async (revision: number, amount: string) => {
+          const written = await nativeJson<{ progressSession: { revision: number; amount: string } }>(
+            await postJson(fixture, recordPath, { revision, amount, measureId: unit }),
+            200,
+          );
+          expect(written.progressSession).toMatchObject({ id: sessionId, revision: revision + 1, amount });
+        };
+        await writeAmount(2, '8');
+        await refresh.click();
+        await panel.locator('input[value="8"]').waitFor({ state: 'visible' });
+        expect(await amountInput.inputValue()).toBe('8');
+
+        await amountInput.fill('4');
+        await writeAmount(3, '9');
+        await refresh.click();
+        await panel.getByText(/^9(?:\s|%|$)/).waitFor({ state: 'visible' });
+        expect(await amountInput.inputValue()).toBe('4');
+        await panel.getByRole('button', { name: 'Clear this amount', exact: true }).click();
+        await panel.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
+        const cleared = await sessionSnapshot(sessionId);
+        expect(cleared.progressSession).toMatchObject({
+          id: sessionId,
+          subjectId: subject.id,
+          unit: 'percent',
+          amount: null,
+          state: 'active',
+          revision: 5,
+        });
+        await alicePage.reload({ waitUntil: 'domcontentloaded' });
+        await hydrated(alicePage);
+        await panel.getByText('No progress amount is recorded yet.', { exact: true }).waitFor();
+        expect(await sessionLink.getAttribute('href')).toBe(`/en/library/progress/${sessionId}`);
+        const currentEntry = await nativeJson<{ libraryEntry: typeof entry.libraryEntry }>(
+          await stack.kernel(entryPath, {}, 'alice'),
+          200,
+        );
+        expect(currentEntry.libraryEntry).toMatchObject(entry.libraryEntry);
+      }
+
+      expect((await stack.kernel(`/v1/progressSessions/${sessionId}?view=FULL`, {}, 'bob')).status).toBe(404);
+      const other = await nativeJson<{ progressSessions: unknown[] }>(await stack.kernel(indexPath, {}, 'bob'), 200);
+      expect(other.progressSessions).toEqual([]);
+      expect((await bobPage.goto(selected))?.status()).toBe(200);
+      await hydrated(bobPage);
+      await bobPage.getByRole('button', { name: 'Start', exact: true }).waitFor();
+      expect(await bobPage.locator(`[data-progress-session-id="${sessionId}"]`).count()).toBe(0);
+    }
+  });
+
+  test('Subject Progress retries an unavailable Start and records the same first amount', async () => {
+    const { stack, alicePage } = fixture;
+    const type = 'wd:Q689445';
+    const label = `Subject Progress replay ${crypto.randomUUID()}`;
+    const { subject } = await nativeJson<{ subject: { id: string } }>(
+      await postJson(fixture, '/v1/subjects', { type, labels: { en: label } }, 'editor'),
+      201,
+    );
+    const entry = await stack.kernel(
+      `/v1/libraryEntries/${encodeURIComponent(subject.id)}`,
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'idempotency-key': key() },
+        body: JSON.stringify({ state: 'in_progress' }),
+      },
+      'alice',
+    );
+    expect(entry.status).toBe(201);
+
+    expect((await alicePage.goto(await subjectPage({ ...subject, type, label })))?.status()).toBe(200);
+    await hydrated(alicePage);
+    const panel = alicePage.locator('section').filter({
+      has: alicePage.getByRole('heading', { name: 'Progress', exact: true }),
+    });
+    const amount = panel.getByRole('textbox');
+    await amount.fill('12');
+
+    await stack.injectKernelFailureOnce({
+      method: 'POST',
+      path: '/v1/progressSessions',
+      status: 503,
+      body: JSON.stringify({
+        type: 'https://rezics.com/problems/overloaded',
+        title: 'Overloaded',
+        status: 503,
+        code: 'overloaded',
+      }),
+    });
+    await stack.syncKernelRequests();
+    const before = stack.kernelRequests().length;
+    await panel.getByRole('button', { name: 'Start tracking', exact: true }).click();
+    await panel.getByRole('alert').filter({ hasText: 'Progress is unavailable.' }).waitFor();
+    expect(await amount.inputValue()).toBe('12');
+    await panel.getByRole('button', { name: 'Retry the same request', exact: true }).click();
+
+    const open = panel.getByRole('link', { name: 'Open session', exact: true });
+    await open.waitFor({ state: 'visible' });
+    const owned = await nativeJson<{ progressSessions: { id: string }[] }>(
+      await stack.kernel(`/v1/progressSessions?subjectId=${encodeURIComponent(subject.id)}&limit=100`, {}, 'alice'),
+      200,
+    );
+    expect(owned.progressSessions).toHaveLength(1);
+    const sessionId = owned.progressSessions[0]!.id;
+    expect(await open.getAttribute('href')).toBe(`/en/library/progress/${sessionId}`);
+    const { progressSession } = await sessionSnapshot(sessionId);
+    expect(progressSession).toMatchObject({
+      id: sessionId,
+      subjectId: subject.id,
+      mode: 'scalar_amount',
+      unit: 'percent',
+      amount: '12',
+      revision: 2,
+    });
+
+    await stack.syncKernelRequests();
+    const writes = stack
+      .kernelRequests()
+      .slice(before)
+      .filter(({ method, fixtureRequest }) => {
+        return method === 'POST' && !fixtureRequest;
+      });
+    const starts = writes.filter(({ url }) => url === '/v1/progressSessions');
+    expect(starts.map(({ responseStatus }) => responseStatus)).toEqual([503, 201]);
+    expect(starts[0]!.idempotencyKey).toBeTruthy();
+    expect(starts[1]!.idempotencyKey).toBe(starts[0]!.idempotencyKey);
+    expect(writes.filter(({ url }) => url === `/v1/progressSessions/${sessionId}:record`)).toHaveLength(1);
+
+    for (const [locale, heading] of [
+      ['ja', '進捗'],
+      ['zh-Hant', '進度'],
+    ] as const) {
+      expect((await alicePage.goto(await subjectPage({ ...subject, type, label }, locale)))?.status()).toBe(200);
+      await hydrated(alicePage);
+      await alicePage.getByRole('heading', { name: heading, exact: true }).waitFor();
+      const localizedLink = alicePage.locator('[data-configured-progress-session]');
+      await localizedLink.waitFor();
+      expect(await localizedLink.getAttribute('href')).toBe(`/${locale}/library/progress/${sessionId}`);
+    }
   });
 
   test('Book and Recipe progress stays native, publication is explicit, and History follows every cursor', async () => {

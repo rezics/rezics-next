@@ -10,7 +10,7 @@ import {
   knowledgeReady,
   knowledgeReadyDocument,
   knowledgeTitle,
-} from '../src/stories/knowledge-document-fixtures';
+} from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type { KnowledgeDocumentVisit } from '../src/knowledge/route';
 import type { KnowledgeReadRequest, KnowledgeReadState } from '../src/knowledge/public-read';
 

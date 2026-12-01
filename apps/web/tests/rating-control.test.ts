@@ -13,8 +13,9 @@ import type { RatingControlState } from '../src/features/pages/rating-control';
 const { GLOBAL, QUESTION, preparedRatingReader, readOwnRating } = await import('../src/features/pages/subject-ratings');
 const { applyOptimisticRatingChange, RatingControlView, RatingRecoveryView } =
   await import('../src/features/pages/rating-control');
-const { BookOverviewRating, RatingsSection, RatingsContext, RatingControlContext } =
+const { RatingsSection, RatingsContext, RatingControlContext } =
   await import('../src/features/pages/subject-ratings-view');
+const { WorkRatings } = await import('../src/features/pages/work-ratings');
 const { subjectOwnRatingQuery, subjectRatingQuery } = await import('../src/features/pages/subject-queries');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -313,7 +314,7 @@ test('both personal rating consumers keep their public figure and question when 
   const binding = personalLease();
   for (const session of ['unavailable', 'signed-in'] as const)
     for (const consumer of [
-      createElement(BookOverviewRating, { subject: subjectId, locale: 'en' }),
+      createElement(WorkRatings, { subjectId, locale: 'en', domain: 'book' }),
       createElement(RatingsSection, { id: 'ratings', subject: subjectId, locale: 'en' }),
     ]) {
       const own = { reader: binding.reader, kind: 'unavailable' } as const;

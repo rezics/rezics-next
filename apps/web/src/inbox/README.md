@@ -10,12 +10,13 @@ Eliminated ambient sites: Inbox page acknowledgement keys, retry admission, obse
 
 Inbox reads the signed-in account's private `GET /v1/accounts/{accountId}/notifications` page. The native response is
 the disclosure boundary: each closed item supplies its current actor and target state, owner summary, allowed open
-identity, one-item mark-seen identity and unread state. The reader sends All or Unread selection with the page size;
-the opaque cursor binds that selection, the current viewer, client/authn currentness and page size. A selection change
-restarts without a cursor. The page returns the current viewer, applied selection and owner-admitted page actions, so
-the browser does not invent mark-through authority from its loaded array. The Web page uses a default limit of 20 and
-carries the opaque continuation unchanged. A malformed or unknown item fails the whole page. Empty pages may still offer
-continuation. A sparse page is neither an empty Inbox nor an exhausted unread range.
+identity, one-item mark-seen identity and unread state. The reader sends All or Unread, the optional Mention filter
+and the page size. The opaque cursor binds that scope, the current viewer, client/authn currentness and page size.
+Changing either filter restarts without a cursor. Previous and browser return re-admit the exact filter and cursor.
+The page returns the current viewer, applied filters and owner-admitted page actions. Mention pages allow explicit
+individual acknowledgement, hide the separate achievement notices, and use the same account unread summary. The Web
+page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
+whole page. Empty pages may still offer continuation. A sparse page can still have visible notices on later pages.
 
 The browser performs no actor or target hydration for an Inbox page. It uses owner summaries instead of fetching post
 bodies. Withheld actors are shown neutrally and withheld target titles or IDs are not rendered. A reporter outcome may
@@ -36,15 +37,29 @@ viewer-scoped native summary and a deliberate retry when that read fails. A vali
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
-Inbox links to `/settings#notifications` for supported preferences. The thread watch toggle remains on its existing
-thread page; board subscription management remains in the existing Settings Watches section.
+The notice detail opens one installed exact-notice read for the current viewer and retains the originating filter
+and cursor for Back. A failed read retries only that notice. The detail uses the existing private acknowledgement
+boundary, keeps the original idempotency key after an unknown result and retires the callback when the detail closes
+or the viewer or credential changes. Opening a detail or its destination leaves the unread state alone.
+
+Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
+re-admits the same Inbox filter and cursor and focuses the original row's preference link when still available.
+The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
+Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
+runs only when a control is expanded. Muting gates future optional delivery without acknowledging an existing
+notice or changing the account's unread summary calculation.
 
 **Decision:** Inbox publishes the same Library consumer port and adapter as Settings so the web-performance/web-library pair has one typed Collection/Shelf contract. Inbox pages do not mount Collection privacy or Shelf editors; `/settings` composition binds `adapters/library.ts` and `adapters/library-view.tsx`.
 
 **Decision:** Page reads and target navigation never imply acknowledgement; only the selected-item command or the
 owner-admitted displayed boundary may mark notices read. Unread continuation does not admit bulk mark-through.
 
-**Decision:** Native All/Unread selection is the Inbox page identity. Duplicate notice IDs on one page keep native order
+Inbox groups replies, mentions and thread-watch notices when their admitted destinations match the same exact
+thread on the current page. Each expandable group shows its loaded unread count. The original notice destinations
+and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
+restoring focus. The account unread summary continues to use its own native observation.
+
+**Decision:** Native All/Unread and the optional Mention filter are part of the Inbox page identity. Duplicate notice IDs on one page keep native order
 and the latest details; a successful page replaces the retained window rather than accumulating earlier rows.
 
 **Decision:** Count Retry-After is observed once as an absolute deadline on the current Inbox viewer; expiry enables

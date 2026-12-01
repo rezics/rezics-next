@@ -6,7 +6,7 @@ import { exportJWK, generateKeyPair } from 'jose';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { Statement, Subject } from '../../../../specs/semantic-driver.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { routeOf, partitionOf } from '../../src/route/route.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { openApiRuntime } from './api-runtime.ts';

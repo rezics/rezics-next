@@ -13,7 +13,7 @@ import { m } from '../paraglide/messages.js';
 import definitions from '../kernel/recorded/definitions-release.json';
 import { pickText } from '@rezics/composition';
 import { pagePaths, PatternStory } from './page';
-import * as original from './subject-candidate-review.stories';
+import * as original from './catalogue/changes-and-corrections/subject-candidate-review.stories';
 import { selectSharedOption } from './shared-select-interaction';
 
 // Authored UNRUN. These are actual reviewers on the existing native-shaped fixture seam.

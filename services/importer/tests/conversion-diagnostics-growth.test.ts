@@ -6,7 +6,7 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { RUN_TABLES, RunStore, type SourceProjection } from '../src/run-store.ts';
+import { RUN_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const source = 'openlibrary';

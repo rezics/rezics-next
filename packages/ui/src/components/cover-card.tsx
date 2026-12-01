@@ -2,6 +2,7 @@ import { CheckIcon, EllipsisIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
+  useSyncExternalStore,
   type ComponentProps,
   type ComponentType,
   type MouseEvent,
@@ -350,6 +351,45 @@ export function CoverRow({
           tabIndex={0}
           data-slot="cover-row"
           className={`flex min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain ${coverRadius} focus-visible:outline-2 focus-visible:outline-ring ${coverRowDensityClasses[density]} [&>*]:shrink-0 [&>*]:snap-start`}
+        >
+          {children}
+        </div>
+      </DensityContext.Provider>
+    </RatioContext.Provider>
+  );
+}
+
+const narrowCoverPreview = '(width < 40rem)';
+
+function subscribeToNarrowCoverPreview(onChange: () => void) {
+  const media = window.matchMedia(narrowCoverPreview);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+/** One named list of cover cards, with a keyboard-scrollable preview row below the grid breakpoint. */
+export function CoverPreview({ ratio, label, children }: { ratio: CoverRatio; label: string; children: ReactNode }) {
+  const narrow = useSyncExternalStore(
+    subscribeToNarrowCoverPreview,
+    () => window.matchMedia(narrowCoverPreview).matches,
+    () => false,
+  );
+  return (
+    <RatioContext.Provider value={ratio}>
+      <DensityContext.Provider value="medium">
+        <div
+          role="list"
+          aria-label={label}
+          tabIndex={narrow ? 0 : undefined}
+          data-slot="cover-preview"
+          className={cn(
+            'grid min-w-0 gap-2',
+            densityClasses.medium,
+            coverRadius,
+            'focus-visible:outline-2 focus-visible:outline-ring',
+            'max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:overflow-x-auto max-sm:overscroll-x-contain',
+            'max-sm:[&>*]:w-[calc((100%-1rem)/3)] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start',
+          )}
         >
           {children}
         </div>

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useLayoutEffect, useState } from 'react';
 import type { AccessIO, AccessState, Change } from '../src/accounts/resource-access/data';
-import { snapshot, managerId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, managerId } from '../src/stories/account/account-access/fixtures';
 import { AccessRecoveryVisits } from '../src/accounts/resource-access/visits';
 
 const { Window } = await import(

@@ -1,9 +1,13 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import type { CharacterCommand } from '../src/features/catalogue/character-profile';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 import type { RelationProposal, RelationResult } from '../src/subject/relation-candidates';
 import * as start from '../.storybook/react-start';
+import { installPostReadingDom } from './post-reading-dom';
+
+const dom = installPostReadingDom();
+afterAll(() => dom.restore());
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -18,27 +22,8 @@ mock.module('@rezics/ui/entity-picker', () => ({
 
 test('Character local choices preserve exact recovery on Stay and fence abandoned holders and picker callbacks', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/catalogue/character' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { window } = dom;
+  window.history.replaceState(null, '', '/en/catalogue/character');
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -102,6 +87,14 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
     screen = within(window.document.body as unknown as HTMLElement);
   const user = userEvent.setup({ document: window.document, delay: null });
   const click = (name: string, scope = canvas) => act(async () => user.click(scope.getByRole('button', { name })));
+  const selectProperty = async (name: string, property: 'schema:url' | 'schema:character') => {
+    await act(async () => user.click(canvas.getByRole('combobox', { name })));
+    const option = await screen.findByRole('option', {
+      name: fixture.release.properties[property]!.labels.en!,
+      exact: true,
+    });
+    await act(async () => user.click(option));
+  };
   const choose = (label: string, id: string) => act(async () => pickers.get(label)!([{ id }]));
   const dialog = () => screen.queryByRole('alertdialog');
   const show = (key: string, id?: string, work?: string) =>
@@ -132,9 +125,7 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
     );
     const oldPicker = pickers.get(m.character_choose_existing())!;
     await act(async () => user.type(label, 'Private traveler'));
-    await act(async () =>
-      user.selectOptions(canvas.getByRole('combobox', { name: m.character_initial_fact() }), 'schema:url'),
-    );
+    await selectProperty(m.character_initial_fact(), 'schema:url');
     await click(m.character_add_fact());
     const scalar = within(host.querySelector('[id$="-fact"]') as HTMLElement).getByRole('textbox', {
       name: m.correction_url(),
@@ -178,9 +169,7 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
     await waitFor(() => expect(canvas.getByRole('button', { name: m.relation_open() })).toBeDefined());
     await click(m.relation_open());
     await waitFor(() => expect(canvas.getByRole('combobox', { name: m.relation_property() })).toBeDefined());
-    await act(async () =>
-      user.selectOptions(canvas.getByRole('combobox', { name: m.relation_property() }), 'schema:character'),
-    );
+    await selectProperty(m.relation_property(), 'schema:character');
     await choose(m.relation_target(), characterProfileId);
     const citation = canvas.getByRole('textbox', { name: m.relation_citation() }) as HTMLInputElement;
     await act(async () => user.type(citation, 'https://example.test/credit'));
@@ -194,6 +183,10 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
     );
     await click(m.relation_propose(), confirmation);
     await waitFor(() => expect(proposals).toHaveLength(1));
+    expect(proposals[0]?.statement.references[0]?.parts[0]?.value).toEqual({
+      type: 'value',
+      content: 'https://example.test/credit',
+    });
     await click(m.fictional_work_choose_another());
     await waitFor(() => expect(dialog()?.textContent).toContain(m.thread_authoring_leave_pending()));
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
@@ -276,10 +269,5 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 });

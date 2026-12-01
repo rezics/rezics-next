@@ -16,6 +16,7 @@ import type { CollectionFilterProperty } from './collection-filters';
 import type { CollectionFilterParams } from './collection-filter-params';
 import { collectionFilterQuery } from './collection-filter-params';
 import { getLocale } from '../paraglide/runtime.js';
+import { collectionCopyId } from './collection-private-copy';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { readCollectionFollow, readCollectionViewerActions, type CollectionViewerActions } from './collection-records';
 import {
@@ -281,9 +282,13 @@ export type EditableCollectionPage = Omit<CollectionPageData, 'memberCount'> &
     filterReleaseKey?: string;
     /** Whether the visible first member page can be exported as a complete public ItemList. */
     publicExport: boolean;
+    /** The current unfiltered occurrence window was read through public disclosure. */
+    publicMemberWindow?: true;
     typeRatios?: Record<string, string>;
     /** Public visibility can be shown without granting owner controls. */
     disclosedVisibility?: 'public' | 'unlisted';
+    /** The native owner read includes attribution only while the source is currently disclosed. */
+    copiedFrom?: { id: string; title: string };
   };
 
 export type CollectionPolicyPage = Partial<
@@ -592,6 +597,7 @@ export async function loadEditableCollectionPage(
       )
     : null;
   const owner = viewer !== undefined && viewer === curatedCollection.curatorAccountId;
+  const copiedFrom = owner && 'copiedFrom' in curatedCollection ? record(curatedCollection.copiedFrom) : {};
   const following =
     authorization && !owner && curatedCollection.visibility !== 'private'
       ? await readCollectionFollow(client, input.id, authorization)
@@ -632,6 +638,11 @@ export async function loadEditableCollectionPage(
     updatedAt: curatedCollection.updatedAt,
     curator: accountOf(curatedCollection.curator),
     visibility: owner ? curatedCollection.visibility : null,
+    ...(typeof copiedFrom.id === 'string' &&
+    collectionCopyId.test(copiedFrom.id) &&
+    typeof copiedFrom.title === 'string'
+      ? { copiedFrom: { id: copiedFrom.id, title: copiedFrom.title } }
+      : {}),
     ...(!owner && curatedCollection.visibility !== 'private'
       ? { disclosedVisibility: curatedCollection.visibility }
       : {}),
@@ -669,6 +680,15 @@ export async function loadEditableCollectionPage(
     ...(input.filterParams ? { filterParams: input.filterParams } : {}),
     ...(input.filterReleaseKey ? { filterReleaseKey: input.filterReleaseKey } : {}),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(curatedCollection.visibility === 'public' &&
+    anonymousPublicMembers &&
+    memberState === 'ready' &&
+    !input.filter &&
+    !filterStatus &&
+    !input.filterIgnored?.length &&
+    !Object.keys(input.search ?? {}).length
+      ? { publicMemberWindow: true as const }
+      : {}),
     publicExport:
       memberState === 'ready' &&
       credentialMode === 'anonymous' &&

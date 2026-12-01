@@ -16,7 +16,7 @@ import {
 } from './subject-rating-populations';
 import { displayRating, PUBLIC_RATING_SCALE, type RatingQuestion } from './subject-ratings';
 import { admitRatingRetry } from './rating-retry-admission';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { RatingSourceStatus } from './subject-ratings-view';
 import { usePopulationPageFocus } from './population-page-focus';
 import {
@@ -466,7 +466,7 @@ function PopulationVisit({
       : selectedOutcome.kind === 'failed' && 'retryAfter' in selectedOutcome
         ? selectedOutcome.retryAfter
         : undefined;
-  const selectedWaiting = useSearchRetryWait(selectedRetryAt);
+  const selectedWaiting = useRetryWait(selectedRetryAt);
   const canRetrySelection =
     selected.length > 0 &&
     (selectedOutcome.kind !== 'ready' ||

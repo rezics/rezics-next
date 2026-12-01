@@ -9,13 +9,21 @@ const meta = {
   id: 'zones-game',
   component: ZonePreview,
   args: { kind: 'games' },
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Home, Categories and Catalogue use an illustrated Game Zone preview. The gated source examples render the routed Zone reader with fictional catalogue responses.',
+      },
+    },
+  },
 } satisfies Meta<typeof ZonePreview>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Home: Story = { play: discoveryHomePlay('Games', 'Play on the go', 'Find your next game') };
+export const Home: Story = zonePreviewState('', 'Games');
 export const Categories: Story = { ...zonePreviewState('topics', 'Find something to play') };
 export const Catalogue: Story = { ...zonePreviewState('games', 'All Games') };
 export const CataloguePageTwo: Story = { ...zonePreviewState('games', 'All Games', 'sort=title&page=2') };
@@ -46,6 +54,10 @@ export const MoreToExplore: Story = { ...zonePreviewState('games/new', 'More to 
 export const PaperMapClub: Story = { ...zonePreviewState('collections/paper-maps', 'Paper Map Club picks') };
 export const StarterGuide: Story = { ...zonePreviewState('guides/first-puzzles', 'Start with story puzzles') };
 export const MissingCollection: Story = { ...zonePreviewState('collections/missing', 'Page not found') };
+export const HomeBrowsingInteraction: Story = {
+  tags: ['!dev', 'interaction'],
+  play: discoveryHomePlay('Games', 'Play on the go', 'Find your next game'),
+};
 
 const previewPath = `/zones/${videoGameZoneIds.admittedPreview}`;
 
@@ -72,7 +84,7 @@ async function activateByKeyboard(link: HTMLElement): Promise<void> {
 }
 
 export const AdmittedPreview: Story = {
-  name: 'Source ready',
+  name: 'Gated Source Preview',
   render: () => page(previewPath),
   parameters: {
     docs: {
@@ -82,6 +94,17 @@ export const AdmittedPreview: Story = {
       },
     },
   },
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const main = within(within(canvasElement).getByRole('main'));
+    await expect(await main.findByRole('heading', { name: 'Video games', level: 2 })).toBeVisible();
+    await expect(main.getByText(/Development preview, deferred/)).toBeVisible();
+  },
+};
+
+export const GatedSourceJourney: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => page(previewPath),
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
@@ -121,7 +144,7 @@ export const AdmittedPreview: Story = {
 };
 
 export const StaticAddOns: Story = {
-  name: 'Static add-ons route',
+  name: 'Add-ons Guide',
   render: () => page(`${previewPath}/add-ons`),
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -133,7 +156,7 @@ export const StaticAddOns: Story = {
 };
 
 export const StaticReleases: Story = {
-  name: 'Static releases route',
+  name: 'Releases Guide',
   render: () => page(`${previewPath}/releases`),
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -145,7 +168,7 @@ export const StaticReleases: Story = {
 };
 
 export const ReadyEmpty: Story = {
-  name: 'Ready empty home',
+  name: 'Empty Home',
   render: () => page(zonePath(videoGameZoneIds.readyEmpty)),
   parameters: {
     docs: {
@@ -163,7 +186,7 @@ export const ReadyEmpty: Story = {
 };
 
 export const SparseHome: Story = {
-  name: 'Sparse home',
+  name: 'Sparse Home',
   render: () => page(zonePath(videoGameZoneIds.sparse)),
   parameters: {
     docs: {
@@ -181,7 +204,7 @@ export const SparseHome: Story = {
 };
 
 export const PlatformClosed: Story = {
-  name: 'Platform closed (403 platform_closed)',
+  name: 'Platform Closed',
   render: () => page(zonePath(videoGameZoneIds.platformClosed)),
   parameters: {
     docs: {
@@ -194,7 +217,7 @@ export const PlatformClosed: Story = {
 };
 
 export const SemanticNotReady: Story = {
-  name: 'Semantic not ready (503, Retry-After 1)',
+  name: 'Source Unavailable',
   render: () => page(zonePath(videoGameZoneIds.semanticNotReady)),
   parameters: {
     docs: {
@@ -212,7 +235,7 @@ export const SemanticNotReady: Story = {
 };
 
 export const ConcealedPrivate: Story = {
-  name: 'Concealed private target (404)',
+  name: 'Concealed Private Zone',
   render: () => page(zonePath(videoGameZoneIds.concealedPrivate)),
   parameters: {
     docs: {
@@ -222,7 +245,7 @@ export const ConcealedPrivate: Story = {
 };
 
 export const MissingTarget: Story = {
-  name: 'Missing target (404)',
+  name: 'Missing Zone',
   render: () => page(zonePath(videoGameZoneIds.missing)),
   parameters: {
     docs: {

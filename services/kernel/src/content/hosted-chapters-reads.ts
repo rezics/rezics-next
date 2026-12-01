@@ -1,4 +1,5 @@
 import { accessCheck } from './access-port.ts';
+import type { AccessClient } from '../request/access.ts';
 import { boundedReadWindow } from '../database/pool.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
@@ -26,6 +27,7 @@ import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { readHostedDraftPointSnapshot } from './hosted-version-draft-write.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
+import { collectHostedPartPath } from './hosted-part-path.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import type { HostedVersionSnapshot } from './hosted-version-model.ts';
@@ -60,7 +62,7 @@ function identity(catalogueId: string, revisionId?: string): number {
 
 type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1' }>;
 
-async function selectHostedCatalogue(
+export async function selectHostedCatalogue(
   deps: HostedDependencies,
   catalogueId: string,
   selection: HostedReadSelection,
@@ -103,11 +105,12 @@ async function selectHostedCatalogue(
         )
       : null;
   const current = observation.current;
-  const finish = async () => {
+  const finish = async (verify?: (client: AccessClient) => Promise<void>) => {
     const result = await current(async (client) => {
       if (revise && !(await revise(client))) throw new ContentNotFoundError();
       const row = await hostedCatalogue(client, catalogueId);
       if (!row || row.thread_id !== catalogue.thread_id) throw new ContentNotFoundError();
+      await verify?.(client);
     });
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     return { anchor: result.anchor, post: result.value };
@@ -152,9 +155,37 @@ export async function readHostedCatalogue(
   catalogueId: string,
   selection: HostedCatalogueReadSelection,
   context: ReadContext,
+  releaseAuthor?: string,
 ) {
   const selected = await selectHostedCatalogue(deps, catalogueId, selection, context);
-  const final = await selected.finish();
+  const stampRequested =
+    context.actor.kind === 'anonymous' &&
+    releaseAuthor !== undefined &&
+    routeOf(releaseAuthor) !== null &&
+    selection.includeTitle === '1' &&
+    selected.view.kind === 'publication';
+  let releasedAt: string | undefined;
+  const final = await selected.finish(
+    stampRequested
+      ? async (client) => {
+          const stamp = await client.query<{ released_at: string }>(
+            `SELECT to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS released_at
+             FROM content.hosted_catalogue c
+             JOIN content.hosted_structure_revision r
+               ON (r.route,r.catalogue_id,r.revision_id)=(c.route,c.catalogue_id,c.publication_id)
+             JOIN content.hosted_version_revision v
+               ON (v.route,v.catalogue_id,v.revision_id)=(r.route,r.catalogue_id,r.revision_id)
+             JOIN content.hosted_tree_snapshot_version s
+               ON (s.route,s.catalogue_id,s.generation_id,s.sequence)=(v.route,v.catalogue_id,v.generation_id,v.sequence)
+             WHERE (c.route,c.catalogue_id,c.publication_id)=($1,$2,$3)
+               AND r.kind='publication' AND v.revision_kind='publication'
+               AND v.generation_kind='candidate' AND s.placement_count>0`,
+            [selected.route, catalogueId, selected.view.revisionId],
+          );
+          releasedAt = stamp.rows[0]?.released_at;
+        }
+      : undefined,
+  );
   const title =
     selection.includeTitle === '1' &&
     selected.view.kind === 'publication' &&
@@ -162,9 +193,11 @@ export async function readHostedCatalogue(
     final.post.documentKind === 'opening'
       ? final.post.title
       : null;
+  const currentReleaseAt = title !== null && final.post.authorId === releaseAuthor ? releasedAt : undefined;
   return {
     value: { ...selected.view, ...(title === null ? {} : { title }) },
     anchors: [final.anchor],
+    ...(currentReleaseAt ? { currentReleaseAt } : {}),
   };
 }
 
@@ -181,6 +214,37 @@ async function placementAt(
     if (!versioned) throw new ContentNotFoundError();
     return readVersionedHostedPlacement(client, versioned, occurrenceId);
   });
+}
+
+/**
+ * Read the inclusive Part path of an exact retained release. The owner selects
+ * the catalogue once, reads all placements in one ordered snapshot, and closes
+ * against its original native catalogue disclosure before returning the path.
+ */
+export async function readHostedPublicationPartPath(
+  deps: HostedDependencies,
+  catalogueId: string,
+  revisionId: string,
+  firstPartId: string,
+  context: ReadContext,
+) {
+  if (!revisionId) throw new InvalidHostedStructureError('Exact publication revision is required');
+  const selected = await selectHostedCatalogue(deps, catalogueId, { kind: 'publication', revisionId }, context);
+  const checkRoute = (id: string) => {
+    if (routeOf(id) !== selected.route) throw new InvalidHostedStructureError('Invalid occurrence');
+  };
+  checkRoute(firstPartId);
+  const found = await snapshot(deps, catalogueId, context, async (client) => {
+    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, selected.view.revisionId);
+    if (!versioned) throw new ContentNotFoundError();
+    return collectHostedPartPath(firstPartId, (id) => {
+      checkRoute(id);
+      return readVersionedHostedPlacement(client, versioned, id);
+    });
+  });
+  if (found.anchor.epoch !== selected.epoch || found.value.state === 'not-found') throw new ContentNotFoundError();
+  const final = await selected.finish();
+  return { value: { ...selected.view, ...found.value }, anchors: [found.anchor, final.anchor] };
 }
 
 /** Shared catalogue/occurrence admission for language metadata and body resolution. */

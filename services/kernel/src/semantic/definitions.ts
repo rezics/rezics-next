@@ -10,6 +10,7 @@ import {
 import { systemClock } from '../clock.ts';
 import type { AccessCheck, AccountActor } from '../request/access.ts';
 import activate from './definitions-activate.sql';
+import { lockDefinitionActivation } from './definition-activation-admission.ts';
 import pointer from './definitions-active.sql';
 import exists from './definitions-exists.sql';
 import publish from './definitions-publish.sql';
@@ -29,6 +30,7 @@ export {
 export { freeze } from './core/freeze.ts';
 export { activeRelease, boundedActiveRelease, readRelease } from './definition-release-read.ts';
 import { stageReleaseTypeDirectory } from './definition-type-directory-stage.ts';
+import { assertSelectedFollowsReleaseHoldFree } from './selected-follows-identity-hold.ts';
 
 import { GLOBAL_CONTEXT, GLOBAL_CONTEXT_RESOURCE as resource } from './contract/global-context.ts';
 export { GLOBAL_CONTEXT } from './contract/global-context.ts';
@@ -180,11 +182,14 @@ export async function activateRelease(
       // This runs after command authorization and receipt lookup, even for a malformed digest.
       const stored = DIGEST.exec(digest)?.[0] === digest ? await read.run(tx, { route: resource.route, digest }) : null;
       if (!stored) throw new DefinitionNotFoundError();
+      const expectedHead = options.expectedHead ?? 0;
+      await assertSelectedFollowsReleaseHoldFree(tx, expectedHead, digest);
       await stageReleaseTypeDirectory(tx, digest, stored.body as Release);
+      await lockDefinitionActivation(tx, 'write');
       const rows = await activate.run(tx, {
         route: resource.route,
         digest,
-        expected_head: options.expectedHead ?? 0,
+        expected_head: expectedHead,
         transaction_id: transactionId,
       });
       if (!rows.length) throw new StaleEditorialHeadError();
@@ -237,6 +242,7 @@ export async function bootstrapRelease(pool: Pool, release: Release, clock: () =
         transaction_id: transactionId,
       });
       await stageReleaseTypeDirectory(tx, digest, body);
+      await lockDefinitionActivation(tx, 'write');
       const rows = await activate.run(tx, {
         route: resource.route,
         digest,

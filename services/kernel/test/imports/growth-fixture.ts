@@ -7,9 +7,13 @@ import { convertBangumi } from '../../../../packages/conversion/src/bangumi.ts';
 import { convertVndb, vndbLimits } from '../../../../packages/conversion/src/vndb.ts';
 import { convertWikidata, wikidataLimits } from '../../../../packages/conversion/src/wikidata.ts';
 import { convertOpenLibrary } from '../../../../packages/conversion/src/open-library.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
-import { readDump } from '../../../importer/src/dumps.ts';
-import { createDumpCounters, observeDumpRetention, type DumpCounters } from '../../../importer/src/dumps-bytes.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
+import { readDump } from '../../../importer/src/providers/dumps/dumps.ts';
+import {
+  createDumpCounters,
+  observeDumpRetention,
+  type DumpCounters,
+} from '../../../importer/src/providers/dumps/dumps-bytes.ts';
 import type { SourceRecord } from '../../../../packages/conversion/src/index.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -479,7 +483,7 @@ const statementBudgets: Readonly<Record<Seed['scenario'], readonly StatementBudg
             engine: 'sqlite',
             method: 'RunStore stage, classify, dispatch and acknowledge',
             derivation:
-              'services/importer/src/run-store.ts begin/stage/seal/pageStaged/key/plan/acknowledge/finalize use bounded point and page branches; the record loop contributes perItem',
+              'services/importer/src/runtime/run-store.ts begin/stage/seal/pageStaged/key/plan/acknowledge/finalize use bounded point and page branches; the record loop contributes perItem',
             fixed: 1200,
             perItem: 80,
             perField: 0,
@@ -488,7 +492,7 @@ const statementBudgets: Readonly<Record<Seed['scenario'], readonly StatementBudg
             engine: 'sqlite',
             method: 'RecordBindings prepare and acknowledge',
             derivation:
-              'services/importer/src/record-bindings.ts prepare and acknowledge: bootstrap 6+6, first proposal 9+7, later proposal 8+7 statements, plus bounded transaction controls',
+              'services/importer/src/runtime/record-bindings.ts prepare and acknowledge: bootstrap 6+6, first proposal 9+7, later proposal 8+7 statements, plus bounded transaction controls',
             fixed: 256,
             perItem: 64,
             perField: 32,

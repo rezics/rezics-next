@@ -4,9 +4,9 @@ import { existsSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { Importer } from '../src/importer.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 const fixture = JSON.parse(
   readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/ledger/wikidata.jsonl'), 'utf8').split('\n')[0]!,
@@ -224,7 +224,7 @@ test('dead process owner recovers immediately with birth identity and no lease t
     [
       process.execPath,
       '--eval',
-      `import {ImportSession} from ${JSON.stringify(join(import.meta.dir, '../src/import-session.ts'))};const s=new ImportSession(${JSON.stringify(`${dir}/state.sqlite`)});s.acquire('wikidata');s.store.begin('wikidata');console.log('ready');setInterval(()=>{},1000);`,
+      `import {ImportSession} from ${JSON.stringify(join(import.meta.dir, '../src/runtime/import-session.ts'))};const s=new ImportSession(${JSON.stringify(`${dir}/state.sqlite`)});s.acquire('wikidata');s.store.begin('wikidata');console.log('ready');setInterval(()=>{},1000);`,
     ],
     { stdout: 'pipe', stderr: 'pipe' },
   );

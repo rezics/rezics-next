@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { type AuthoritativeTime } from '../command/command.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { NativeCopyDefinitions } from './copy-model.ts';
-import { type SubjectComponent } from '../semantic/subject.ts';
+import type { SubjectComponent } from '../semantic/subject.ts';
 import { type LibraryProfileDescriptor, type LibraryProfilePin } from './profile.ts';
 export type LibraryProfileSourceDependencies = {
     pool: Pool;
@@ -39,5 +39,15 @@ export declare function readLibraryProfileSourceObservation(deps: LibraryProfile
 } | null>;
 /** Current source/type/disclosure only. No profile or release lookup; each foreign home is released. */
 export declare function readLibraryProfileAnchor(deps: LibraryProfileSourceDependencies, subjectId: string): Promise<LibraryProfileAnchor | null>;
+export declare function readLibraryProfileAnchorObservation(deps: LibraryProfileSourceDependencies, subjectId: string): Promise<{
+    anchor: {
+        subjectId: string;
+        requestedSubjectId: string | null;
+        component: SubjectComponent;
+        identityEpoch: bigint;
+        acceptingType: string;
+    };
+    securityRevision: string;
+} | null>;
 export { sameCopyProfileAnchor as sameLibraryProfileAnchor } from './copy-model.ts';
 export { assertPreProfileLibraryRead } from './profile-read-gate.ts';

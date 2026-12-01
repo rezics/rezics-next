@@ -1,5 +1,7 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../utils.ts';
+
+const titleClass = 'min-w-0 font-heading text-base font-semibold';
 
 export function ContentSection({ className, ...props }: ComponentProps<'section'>) {
   return (
@@ -25,7 +27,27 @@ export function ContentSectionHeader({ className, ...props }: ComponentProps<'he
 }
 
 export function ContentSectionTitle({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('min-w-0 font-heading text-base font-semibold', className)} {...props} />;
+  return <div className={cn(titleClass, className)} {...props} />;
+}
+
+export function ContentSectionTitleLink({
+  level = 2,
+  href,
+  children,
+  className,
+  ...props
+}: ComponentProps<'h2'> & { level?: 2 | 3 | 4 | 5 | 6; href: string; children: ReactNode }) {
+  const Heading = `h${level}` as const;
+  return (
+    <Heading className={cn(titleClass, 'wrap-anywhere', className)} {...props}>
+      <a
+        href={href}
+        className="rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {children}
+      </a>
+    </Heading>
+  );
 }
 
 export function ContentSectionDescription({ className, ...props }: ComponentProps<'div'>) {

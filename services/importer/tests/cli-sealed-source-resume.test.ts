@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import entity from '../../../specs/fixtures/imports/wikidata/entity.json';
 import { runImportCli } from '../src/cli.ts';
-import { Importer } from '../src/importer.ts';
-import { ImportSession } from '../src/import-session.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
 
 // Local protocol doubles prove CLI acquisition ordering only; the frozen kernel case owns native effects.
 for (const source of ['vndb', 'wikidata'] as const) {

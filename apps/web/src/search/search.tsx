@@ -1,6 +1,7 @@
 import { SearchTextMeaning } from './search-text-meaning';
 import { usesQueryTextOperators } from './query-text-operators';
 import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
+import { RealmAuthorSearchEntry } from './realm-author-search';
 
 export {
   correctSearchInput,
@@ -1100,6 +1101,8 @@ export function SearchPage({
       : data?.queryState?.resourceScope?.kind === 'realm' && data.result?.kinds
         ? { initial: data.result.kinds, checkpoint: data.result.as_of }
         : undefined;
+  // A Discovery continuation belongs to the whole admitted page, even when its directory fields are unchanged.
+  const kindDirectoryOwner = data?.discovery?.status === 'ready' ? data.discovery.page : kindDirectory;
   const typeApplicability = filterApplicability?.type ?? 'unknown';
   const statementApplicability = filterApplicability?.statement ?? 'unknown';
   const typeRefinementAvailable = typeApplicability === 'all' || typeApplicability === 'partial';
@@ -1191,6 +1194,11 @@ export function SearchPage({
             {filterCopy.scope}
           </p>
         )}
+        {draftResourceScope?.kind === 'realm' ? (
+          <RealmAuthorSearchEntry locale={locale} realmId={draftResourceScope.id} />
+        ) : !draftScope.kind && !draft.type && !embedded ? (
+          <RealmAuthorSearchEntry locale={locale} />
+        ) : null}
       </section>
       {resourceLanguage?.applicability === 'not-applicable' && (type || resourceLanguage.selected.length > 0) && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -1277,7 +1285,7 @@ export function SearchPage({
         >
           {kindDirectory && data?.queryState && (
             <DiscoveryKinds
-              key={JSON.stringify([data.queryState, locale, session, readerOwner, kindDirectory])}
+              key={JSON.stringify([data.queryState, locale, session, readerOwner, kindDirectoryOwner])}
               initial={kindDirectory.initial}
               checkpoint={kindDirectory.checkpoint}
               locale={locale}
@@ -1721,7 +1729,12 @@ export function RealmCatalogueSearch({
   };
   const currentHref = hrefForState(queryState);
   const heading = (
-    <h2 className="text-xl font-semibold">{m.realm_catalogue_works_heading({}, messageOptions(locale))}</h2>
+    <h2
+      id="realm-catalogue-works"
+      className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
+    >
+      {m.realm_catalogue_works_heading({}, messageOptions(locale))}
+    </h2>
   );
   if (searchRequiresCurrentReader(queryState) && !reader)
     return (

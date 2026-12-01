@@ -1,8 +1,10 @@
+import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
 import { FeedResults, type FeedResultsResult } from '../feed/feed-results';
 import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-empty-state';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
@@ -35,6 +37,7 @@ import type { ReactNode } from 'react';
 import {
   createHomeFeedWindow,
   HOME_FEED_HISTORY_CURSOR_LIMIT,
+  HOME_FEED_HISTORY_KEY,
   homeFeedHistoryState,
   homeFeedNavigationDescriptor,
   readHomeFeedNavigationDescriptor,
@@ -148,7 +151,16 @@ export function HomeFeed({
       : stream === 'following'
         ? 'following'
         : 'discovery';
-  const resultMessages = homeFeedRecoveryMessages(locale, emptyContext);
+  // The ready personal lanes distinguish this result from the anonymous Home seed.
+  const canStartBookDiscovery =
+    signedIn &&
+    emptyContext === 'discovery' &&
+    page?.next === null &&
+    page.feedItems.length === 0 &&
+    page.sources.discovery === 'ready' &&
+    page.sources.following === 'ready' &&
+    page.sources.continue === 'ready';
+  const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, page?.sources);
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   return (
     <Root
@@ -281,6 +293,22 @@ export function HomeFeed({
                   {m.search_filters({}, options)}
                 </Button>
               ) : null}
+              {canStartBookDiscovery ? (
+                <>
+                  <a
+                    href={`/${locale}/books`}
+                    className={`${buttonVariants()} h-auto min-h-7 max-w-full whitespace-normal`}
+                  >
+                    {m.books_catalogue_browse({}, options)}
+                  </a>
+                  <a
+                    href={publicCollectionDirectoryHref(locale, { presentationKind: 'schema:Book' })}
+                    className={`${buttonVariants({ variant: 'outline' })} h-auto min-h-7 max-w-full whitespace-normal`}
+                  >
+                    {m.collection_discovery_heading({}, options)}
+                  </a>
+                </>
+              ) : null}
               <a
                 href={`/${locale}/search`}
                 className={`${buttonVariants({ variant: 'link' })} h-auto min-h-7 max-w-full whitespace-normal`}
@@ -348,8 +376,7 @@ export function HomeFeedConsumer({
     const browser = globalThis.window;
     const descriptor = homeFeedNavigationDescriptor(input, browser.location, locale);
     const state = homeFeedHistoryState(browser.history.state, descriptor);
-    if (mode === 'push') browser.history.pushState(state, '', browser.location.href);
-    else browser.history.replaceState(state, '', browser.location.href);
+    saveReadingEntry(browser, mode, state);
   };
   // Store callbacks run after construction, when both independent selection stores exist.
   const questions = useState(() =>
@@ -586,7 +613,7 @@ export function HomeFeedConsumer({
     }
     void window.load(input);
   };
-  const restoreFromHistory = (force: boolean) => {
+  const restoreFromHistory = (force: boolean, restoredDocument = false) => {
     if (typeof globalThis.window === 'undefined') return;
     const browser = globalThis.window;
     const descriptor = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
@@ -594,10 +621,17 @@ export function HomeFeedConsumer({
       descriptor?.input && (signedIn || descriptor.input.stream !== 'following')
         ? descriptor.input
         : { stream: 'home' as const };
-    if (!descriptor || (!signedIn && descriptor.input.stream === 'following')) saveNavigation(input, 'replace');
+    if (
+      (!descriptor && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) ||
+      (!signedIn && descriptor?.input.stream === 'following')
+    ) {
+      saveNavigation(input, 'replace');
+    }
     const current = window.snapshot();
     if (
       force &&
+      // A frozen document cannot observe a follow or unfollow made in another tab.
+      !(restoredDocument && (input.stream === 'following' || current.input.stream === 'following')) &&
       (requestIdentity(current.input) === requestIdentity(input) ||
         (descriptor?.frontierUnavailable === true &&
           typeof current.input.cursor === 'string' &&
@@ -628,7 +662,7 @@ export function HomeFeedConsumer({
   useEffect(() => {
     const popstate = () => restoreFromHistory(true);
     const pageshow = (event: PageTransitionEvent) => {
-      if (event.persisted) restoreFromHistory(true);
+      if (event.persisted) restoreFromHistory(true, true);
     };
     globalThis.window.addEventListener('popstate', popstate);
     globalThis.window.addEventListener('pageshow', pageshow);

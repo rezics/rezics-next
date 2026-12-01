@@ -2,7 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { Operation, OperationResult, ReviewPage } from '../src/account-verification/transport';
-import { request } from '../src/stories/pages/accounts-verification/fixtures';
+import { request } from '../src/stories/account/verification/fixtures';
 
 test('management review keeps evidence, failed drafts and delayed decisions attached to their application and viewer', async () => {
   const { Window } = await import(

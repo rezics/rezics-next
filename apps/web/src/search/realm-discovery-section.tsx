@@ -5,7 +5,7 @@ import { useRealmPageFocus } from './realm-page-focus';
 import { createRealmPageProgress } from './realm-page-progress';
 
 export type {
-  RealmDiscoveryCard,
+  RealmDiscoveryEntry,
   RealmDiscoverySectionProps,
   RealmDiscoverySort,
   RealmDiscoveryState,

@@ -110,7 +110,8 @@ class CreatorSaleSourceUnavailableError extends Error {
 function eventOrder(row: EventRow): { orderId: string; revision: number } | null {
   if (!TYPES.includes(row.type) || row.payload_state !== 'present' || !row.data || typeof row.data !== 'object')
     return null;
-  const data = row.data as { orderId?: unknown; revision?: unknown };
+  const data = row.data as { orderId?: unknown; revision?: unknown; testOnly?: unknown };
+  if (data.testOnly === true) return null;
   const revision = row.type === TYPES[0] ? 1 : data.revision;
   if (
     typeof data.orderId !== 'string' ||
@@ -340,6 +341,7 @@ async function admitCreatorSaleWithRoles(
 
 /** Actual effects admission; only an exact committed event key survives missing evidence. */
 export async function admitCreatorSale(client: Client, event: CloudEvent, retry = false): Promise<void> {
+  if ((event.data as { testOnly?: unknown } | undefined)?.testOnly === true) return;
   const anchor = /^urn:rezics:log:(\d+)\.(\d+)$/.exec(event.source);
   if (!anchor || !/^\d{19}$/.test(event.sequence)) throw new Error('Creator sale event source unavailable');
   const partition = Number(anchor[1]),
@@ -1212,7 +1214,8 @@ export async function backfillCreatorSales(context: WorkContext, partitionNo: nu
       if (frontier.phase === 'covered' || !frontier.due) return true;
       const page = await tx.query<{ route: number; order_id: string }>(
         `SELECT route,order_id FROM commerce.purchase_order
-       WHERE route BETWEEN $1 AND $2 AND (route,order_id)>($3,$4::uuid) ORDER BY route,order_id LIMIT 100`,
+       WHERE route BETWEEN $1 AND $2 AND work_buyout IS NULL
+         AND (route,order_id)>($3,$4::uuid) ORDER BY route,order_id LIMIT 100`,
         [partitionNo * 16, partitionNo * 16 + 15, frontier.after_route, frontier.after_order],
       );
       let last: { route: number; order_id: string } | undefined;

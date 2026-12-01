@@ -1,5 +1,6 @@
 import { type ZoneConfiguration } from '@rezics/composition';
 import type { Static, TLiteral, TOptional, TSchema, TUnion } from 'typebox';
+export declare function ZonePrimaryLanguageSchema(): TUnion<[TLiteral<"en">, TLiteral<"zh-Hant">, TLiteral<"zh-Hans">, TLiteral<"ja">, TLiteral<"ko">, TLiteral<"de">, TLiteral<"fr">, TLiteral<"es">]>;
 type OptionalLocaleProperties<Locales extends readonly string[], Value extends TSchema> = {
     [Locale in Locales[number]]: TOptional<Value>;
 };
@@ -186,6 +187,11 @@ export declare function ZoneCreateInputSchema(): import("typebox").TObject<{
     mounts: import("typebox").TArray<import("typebox").TString>;
     visibility: TUnion<[TLiteral<"private">, TLiteral<"unlisted">, TLiteral<"public">]>;
 }>;
+/** Duplication takes a new name. Only the source owner can supply the layout. */
+export declare function ZoneDuplicateInputSchema(): import("typebox").TObject<{
+    labels: import("typebox").TObject<OptionalLocaleProperties<readonly ["en", "zh-Hant", "zh-Hans", "ja", "ko", "de", "fr", "es"], import("typebox").TIntersect<[import("typebox").TString, import("typebox").TString]>>>;
+    primaryLanguage: TUnion<[TLiteral<"en">, TLiteral<"zh-Hant">, TLiteral<"zh-Hans">, TLiteral<"ja">, TLiteral<"ko">, TLiteral<"de">, TLiteral<"fr">, TLiteral<"es">]>;
+}>;
 /** Complete configure command input, before registry and saved-filter validation. */
 export declare function ZoneConfigureInputSchema(): import("typebox").TObject<{
     configuration: import("typebox").TUnsafe<ZoneConfiguration>;
@@ -195,6 +201,7 @@ export type ZonePublic = Static<ReturnType<typeof ZonePublicSchema>>;
 export type ZonePageRequest = Static<ReturnType<typeof ZonePageRequestSchema>>;
 export type ZonePageResponse = Static<ReturnType<typeof ZonePageResponseSchema>>;
 export type ZoneCreateInput = Static<ReturnType<typeof ZoneCreateInputSchema>>;
+export type ZoneDuplicateInput = Static<ReturnType<typeof ZoneDuplicateInputSchema>>;
 export type ZoneConfigureInput = Static<ReturnType<typeof ZoneConfigureInputSchema>>;
 export declare function ZoneOwnedSchema(): import("typebox").TObject<{
     id: import("typebox").TString;
@@ -369,6 +376,20 @@ export declare function ZoneListSchema(): import("typebox").TObject<{
     }>>;
     next: TUnion<[import("typebox").TString, import("typebox").TNull]>;
 }>;
+export declare function ZoneDirectorySchema(): import("typebox").TObject<{
+    zones: import("typebox").TArray<import("typebox").TObject<{
+        id: import("typebox").TString;
+        labels: import("typebox").TObject<OptionalLocaleProperties<readonly ["en", "zh-Hant", "zh-Hans", "ja", "ko", "de", "fr", "es"], import("typebox").TIntersect<[import("typebox").TString, import("typebox").TString]>>>;
+        primaryLanguage: TOptional<TUnion<[TUnion<[TLiteral<"en">, TLiteral<"zh-Hant">, TLiteral<"zh-Hans">, TLiteral<"ja">, TLiteral<"ko">, TLiteral<"de">, TLiteral<"fr">, TLiteral<"es">]>, import("typebox").TNull]>>;
+        introductions: TOptional<import("typebox").TObject<OptionalLocaleProperties<readonly ["en", "zh-Hant", "zh-Hans", "ja", "ko", "de", "fr", "es"], import("typebox").TIntersect<[import("typebox").TString, import("typebox").TString]>>>>;
+        sections: import("typebox").TArray<import("typebox").TObject<{
+            route: import("typebox").TString;
+            title: import("typebox").TUnsafe<string | Record<string, string>>;
+        }>>;
+    }>>;
+    next: TUnion<[import("typebox").TString, import("typebox").TNull]>;
+}>;
+export type ZoneDirectoryPage = Static<ReturnType<typeof ZoneDirectorySchema>>;
 export declare const ZonePublishInputSchema: import("typebox").TObject<{
     visibility: TUnion<[TLiteral<"private">, TLiteral<"unlisted">, TLiteral<"public">]>;
 }>;

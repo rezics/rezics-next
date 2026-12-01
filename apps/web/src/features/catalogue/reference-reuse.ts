@@ -1,5 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import { checkStatementInput } from '@rezics/definitions/validate';
+import { creationStatement } from './statement-edit-application';
 import type { SnakInput, StatementInput } from './statement-editor';
 import { factHolder, factWritable, type FactDraft } from './subject-facts';
 
@@ -34,6 +35,29 @@ export function referenceGroupFingerprint(group: ReferenceGroup | undefined): st
 
 export function completeReferenceGroup(group: ReferenceGroup | undefined): group is ReferenceGroup {
   return !!group && group.parts.length >= 1 && group.parts.length <= referenceGroupLimit;
+}
+
+/** Locate repeats in the current draft without changing their ordered parts or local holders. */
+export function duplicateReferenceGroups(draft: StatementInput, release: Pick<Release, 'properties'>) {
+  const duplicates = new Map<number, number>();
+  if (draft.references.length < 2) return duplicates;
+
+  const populated = new Set(creationStatement(draft).references.flatMap((group) => group.parts));
+  const invalid = new Set<number>();
+  for (const { pointer } of checkStatementInput(draft, release, { allowUnknownReferences: true }).violations) {
+    const group = /^\/statement\/references\/(\d+)(?:\/|$)/u.exec(pointer)?.[1];
+    if (group !== undefined) invalid.add(Number(group));
+  }
+  const firstByFingerprint = new Map<string, number>();
+  draft.references.forEach((group, index) => {
+    if (!completeReferenceGroup(group) || invalid.has(index) || group.parts.some((part) => !populated.has(part)))
+      return;
+    const fingerprint = referenceGroupFingerprint(group);
+    const first = firstByFingerprint.get(fingerprint);
+    if (first === undefined) firstByFingerprint.set(fingerprint, index);
+    else duplicates.set(index, first);
+  });
+  return duplicates;
 }
 
 export function reuseSourcePresent(draft: FactDraft | undefined, source: ReuseSource): boolean {

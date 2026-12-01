@@ -99,7 +99,7 @@ test('document availability is refreshed between prompts after a prior delivery'
       'owner-contract-decision-delivery',
     );
     const second = prepare([accepted, previousDelivery]);
-    expect(second.prompt).toContain(`Document reference pending and unavailable in the worker worktree: ${path}`);
+    expect(second.prompt).toContain(`Pending in this worktree: ${path}`);
     expect(second.delivery?.documentRefs).toEqual([{ path, status: 'pending' }]);
   } finally {
     directory.close();
@@ -137,9 +137,7 @@ test('a missing referenced document remains named and pending', () => {
     { taskId: 'task-a', attempt: 2 },
     'Continue.',
   );
-  expect(result.prompt).toContain(
-    'Document reference pending and unavailable in the worker worktree: docs/composition.md',
-  );
+  expect(result.prompt).toContain('Pending in this worktree: docs/composition.md');
   expect(result.delivery?.documentRefs).toEqual([{ path: 'docs/composition.md', status: 'pending' }]);
   expect(
     prepareOwnerDecisionPrompt(
@@ -192,7 +190,7 @@ test('the decision shares the total prompt budget and omitted references remain 
   const availableBudget = Math.min(MAX_WORKER_PROMPT_CHARACTERS, defaultPolicy.prompt.workerTotalBytes);
   const prepared = prepare('x'.repeat(availableBudget - 400));
   expect(prepared.prompt.length).toBeLessThanOrEqual(MAX_WORKER_PROMPT_CHARACTERS);
-  expect(prepared.prompt).toContain('1 document reference(s) remain pending');
+  expect(prepared.prompt).toContain('1 document reference(s) still pending at the prompt limit.');
   expect(prepared.delivery?.documentRefs).toEqual([]);
 });
 
@@ -212,7 +210,7 @@ test('a decision that does not fit the prompt is delivered as a pointer to its f
       );
     const accepted = event(1, body, body.createdAt);
     const prepared = prepare([accepted]);
-    expect(prepared.prompt).toContain('does not fit this prompt: read .temp/owner-decisions/1.md before continuing.');
+    expect(prepared.prompt).toContain('read .temp/owner-decisions/1.md before continuing.');
     expect(prepared.prompt).not.toContain('Use the current rule.');
     expect(prepared.delivery?.summaryDelivered).toBe(true);
     writeOwnerDecisionFile(worktree, prepared.file!);
@@ -248,7 +246,7 @@ test('a reference escaping through a parent symlink stays named and pending', ()
       { taskId: 'task-a', attempt: 2 },
       'Continue.',
     );
-    expect(result.prompt).toContain('pending and unavailable in the worker worktree: docs/outside.md');
+    expect(result.prompt).toContain('Pending in this worktree: docs/outside.md');
     expect(result.delivery?.documentRefs).toEqual([{ path: 'docs/outside.md', status: 'pending' }]);
   } finally {
     directory.close();
@@ -270,7 +268,7 @@ test('an omitted reference stays pending across attempts while delivered context
       { ownerDecisionEvents: () => [accepted] },
       task(directory.path),
       { taskId: 'task-a', attempt: 2 },
-      'x'.repeat(Math.min(MAX_WORKER_PROMPT_CHARACTERS, defaultPolicy.prompt.workerTotalBytes) - 400),
+      'x'.repeat(Math.min(MAX_WORKER_PROMPT_CHARACTERS, defaultPolicy.prompt.workerTotalBytes) - 300),
     );
     expect(first.delivery?.documentRefs).toEqual([]);
     const delivered = event(2, first.delivery, body.createdAt, 'owner-contract-decision-delivery');

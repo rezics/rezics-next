@@ -32,8 +32,9 @@ import { LiteraryFacts } from './facts';
 import { LiteraryStreams } from './streams';
 import { LiteraryOverviewDestinations } from './overview';
 import { literaryFields, literaryView, literaryVisibleFamily } from './presentation';
+import { EditionChoice } from './edition-choice';
 
-/** No read is started here. Metadata, assertions and windows all belong to the ordinary native page. */
+/** The opening reading uses the ordinary native page's metadata, assertions and windows. */
 export function LiteraryReaderEntry({
   work,
   related = {},
@@ -53,6 +54,7 @@ export function LiteraryReaderEntry({
   selectedStreamProperty,
   selectedStreamDirection,
   viewer = null,
+  compactContents = false,
 }: {
   work: Subject;
   related?: Related;
@@ -72,6 +74,7 @@ export function LiteraryReaderEntry({
   selectedStreamProperty?: string | undefined;
   selectedStreamDirection?: 'forward' | 'inverse' | undefined;
   viewer?: string | null;
+  compactContents?: boolean;
 }) {
   const overview = useOverview('');
   const value = overview?.value;
@@ -328,6 +331,7 @@ export function LiteraryReaderEntry({
       );
     };
   const [focusMissing, setFocusMissing] = useState(false);
+  const workIdentity = literaryWorkIdentity(work, locale);
   useEffect(() => {
     if (!requestedFocus || readingRetired || typeof document === 'undefined') {
       setFocusMissing(false);
@@ -344,10 +348,11 @@ export function LiteraryReaderEntry({
   return (
     <LiteraryReader
       key={captured.current.generation}
-      identity={literaryWorkIdentity(work, locale)}
+      identity={workIdentity}
       locale={locale}
       view={presentationView}
       composed={matching === true}
+      compactContents={compactContents}
       editionHref={editionHref ?? undefined}
       factsHref={factsHref ?? undefined}
       retired={readingRetired}
@@ -370,13 +375,15 @@ export function LiteraryReaderEntry({
           {presentationView === 'overview' && (
             <LiteraryOverviewDestinations
               subject={work.id}
+              label={workIdentity.title.text}
               locale={locale}
               context={context}
               realm={realm}
+              series={grain === 'series'}
               views={[
-                ...(activeMembers ? ['contents'] : []),
-                ...(activeEditions || editionHref ? ['editions'] : []),
-                ...(work.statements['rezics:crossMediaCounterpart']?.length ? ['relations'] : []),
+                ...(activeMembers ? [{ view: 'contents' } as const] : []),
+                ...(activeEditions || editionHref ? [{ view: 'editions' } as const] : []),
+                ...(work.statements['rezics:crossMediaCounterpart']?.length ? [{ view: 'relations' } as const] : []),
               ]}
             />
           )}
@@ -469,9 +476,31 @@ export function LiteraryReaderEntry({
                         previous: nextHistory,
                       })
                     : undefined;
+                  const comparison =
+                    current &&
+                    grain === 'work' &&
+                    view === 'editions' &&
+                    native.property === 'schema:exampleOfWork' &&
+                    native.direction === 'inverse' &&
+                    state === 'ready' &&
+                    digest ? (
+                      <EditionChoice
+                        work={work.id}
+                        rows={projected.rows.filter((row) => literaryGrain(row.type, definitions) === 'edition')}
+                        locale={locale}
+                        context={context}
+                        realm={realm}
+                        viewer={viewer}
+                        digest={digest}
+                        reader={reader}
+                        returnToFor={rowReturnTo}
+                        node={native.node}
+                      />
+                    ) : undefined;
                   return (
                     <LiteraryNativeWindow
                       key={`${native.node}:${native.property}:${native.direction}`}
+                      comparison={comparison}
                       window={projected}
                       definitions={definitions}
                       locale={locale}
@@ -492,6 +521,8 @@ export function LiteraryReaderEntry({
                       })}
                       previousHref={previousHref}
                       continued={view !== 'overview' && continuation?.node === native.node}
+                      showVolumeGaps={grain === 'series'}
+                      compact={compactContents}
                     />
                   );
                 };
@@ -503,6 +534,7 @@ export function LiteraryReaderEntry({
                     definitions={definitions}
                     locale={locale}
                     heading={heading}
+                    compact={compactContents}
                     stateFor={windowState}
                     hrefFor={(native, current) =>
                       addressFor(native, routeFor(native), current, current ? currentFocus : undefined)

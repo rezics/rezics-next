@@ -5,7 +5,7 @@ import { decodePreferenceValues } from '@rezics/client';
 import { PROBLEMS } from '../../../../services/kernel/src/http/problem-error.ts';
 import { LIBRARY_PAGE_LIMIT } from '../../src/library/reads.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { prepareLibraryDirectory } from './library-directory-readiness.ts';
+import { prepareEverythingSource, prepareLibraryDirectory } from './library-directory-readiness.ts';
 import { createLibraryEntry, prepareLibraryEntryCreator } from './library-navigation-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { observePersonalWebReturn, sampleLibraryKernelReturn } from './personal-web-return-observation.ts';
@@ -251,6 +251,7 @@ nativeTest(
     if (!everything) throw new Error('The native owner directory did not return Everything');
     expect(everything.curatorAccountId).toBe(owner.accountId);
     expect(everything.visibility).toBe('private');
+    await prepareEverythingSource(stack, owner.accountId, everything.id, signal);
     const collectionPath = `/en/collections/${encodeURIComponent(everything.id)}`;
     const membersPath = `/v1/collections/${encodeURIComponent(everything.id)}/members`;
     async function mountedMemberQuery(start: number, cursor: string | null) {

@@ -25,6 +25,21 @@ for (const vector of vectors.cases) {
   });
 }
 
+test('catalogue admits five roles for one action and refuses a sixth role', () => {
+  const roles = Array.from({ length: 6 }, (_, index) => ({
+    role: `content.scope${index}`,
+    actions: ['report:create'],
+  }));
+  const actions = [
+    { action: 'report:create', anonymous: true, authority: 'resource' as const, resourceTypes: [], globalReach: false },
+  ];
+  expect(compilePolicyCatalogue({ actions, roles: roles.slice(0, 5), resourceTypes: [] }).ok).toBe(true);
+  expect(compilePolicyCatalogue({ actions, roles, resourceTypes: [] })).toEqual({
+    ok: false,
+    errors: [{ code: 'too-many-role-references', index: 0 }],
+  });
+});
+
 test('catalogue rejects duplicates and unknown role actions before evaluation', () => {
   const duplicate = compilePolicyCatalogue({
     ...vectors.catalogue,

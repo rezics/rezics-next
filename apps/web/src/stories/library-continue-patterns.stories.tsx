@@ -8,6 +8,7 @@ import { ContinueExample, continueExamples } from './library-continue/example';
 import type { ContinueView } from '../library/continue-source';
 import { ContinueSection } from '../library/continue';
 import { continueCursorHref } from '../library/continue-address';
+import { expectCompactMiraTarget } from './mira-control-target';
 
 const meta = {
   title: 'Library/Continue/Continue Workflow',
@@ -236,8 +237,7 @@ export const WindowNavigation: Story = {
       [m.library_next_page(), 'next+/=='],
     ] as const) {
       const link = await view.findByRole('link', { name: label });
-      await expect(link).toHaveClass(/min-h-11/);
-      await expect(link).toHaveClass(/focus-visible:outline-2/);
+      expectCompactMiraTarget(link, 24);
       await expect(link).toHaveAttribute(
         'href',
         continueCursorHref(getLocale(), '?display=compact&tag=a&tag=b&cursor=current', '#resume', cursor),

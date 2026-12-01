@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { interval, loadAccess, parseChange, writeAccess, type Change } from '../src/accounts/resource-access/data';
 import { AccessRecovery } from '../src/accounts/resource-access/recovery';
-import { snapshot, resourceId, readerId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, resourceId, readerId } from '../src/stories/account/account-access/fixtures';
 
 const change: Omit<Change, 'key'> = {
   resourceId,

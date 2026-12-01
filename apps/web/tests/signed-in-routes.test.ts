@@ -311,6 +311,17 @@ lifetimeTest(
   },
 );
 
+test('returning to an offer waits for its current terms', async () => {
+  const offer = await Bun.file(join(app, 'src/routes/offers/$id.tsx')).text();
+  expect(offer).toMatch(/staleTime:\s*0\b/);
+  expect(offer).toMatch(/gcTime:\s*0\b/);
+  expect(offer).toMatch(/shouldReload:\s*true\b/);
+  expect(offer).toContain("staleReloadMode: 'blocking'");
+  const groupings = offer.match(/codeSplitGroupings:\s*([^\n]+)/)?.[1] ?? '';
+  expect(groupings).toContain("['component']");
+  expect(groupings).not.toContain("'loader'");
+});
+
 lifetimeTest(
   'private pages, My Realms and the public offer produce noindex, nofollow metadata through their route heads',
   async () => {

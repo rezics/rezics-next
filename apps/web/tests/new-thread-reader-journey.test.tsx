@@ -326,6 +326,120 @@ async function queryClientWith(
   return client;
 }
 
+test('the public discussion check hides a private same-title thread and keeps the unsent question', async () => {
+  const [{ boardOpeningCard, boardOpeningExample }, { questionCandidatesCopy }, { threadLocation }, kernel] =
+    await Promise.all([
+      import('../src/threads/board-opening-fixtures'),
+      import('../src/community/realm-latest/question-candidates-copy'),
+      import('../src/threads/thread-href'),
+      import('../src/kernel/client'),
+    ]);
+  const title = 'Shared question?';
+  const body = 'Unsent note.';
+  const topic = id(53);
+  const page = boardOpeningExample('current', 0);
+  const candidate = (index: number, candidateTitle: string) => {
+    const card = boardOpeningCard(index);
+    card.thread = { ...card.thread, title: candidateTitle };
+    card.comments = {
+      state: 'current',
+      cohort: 'public',
+      count: { kind: 'exact', value: 2 },
+      lastActivityAt: null,
+      source: { epoch: 2, position: '10' },
+    };
+    return card;
+  };
+  const exact = candidate(1, title);
+  const hidden = candidate(2, title);
+  hidden.thread = { ...hidden.thread, visibility: 'protected' };
+  const related = candidate(3, 'A different question');
+  related.thread = { ...related.thread, subjectIds: [topic] };
+  page.pinnedThreads = [hidden, related];
+  page.threads = [exact, candidate(4, 'Unrelated thread')];
+
+  const client = await queryClientWith(ownerA);
+  const original = await preparePage(client, {
+    boardId: page.board.id,
+    purpose: 'discussion',
+    readerSubject: ownerA.subject,
+    preparedSubject: ownerA.subject,
+  });
+  const browser = await mountCompositions(client, [
+    {
+      key: 'question',
+      page: { ...original.page, board: page.board },
+      presetSubject: topic,
+      presetSubjectTitle: 'Reading order',
+    },
+  ]);
+  const requests: { request: Request; credentials: RequestCredentials | undefined }[] = [];
+  const kernelRead = spyOn(kernel, 'kernelClient').mockImplementation((_locale, authorization) =>
+    createKernelClient('https://kernel.test', {
+      headers: authorization ? { authorization } : {},
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        if (new URL(request.url).pathname !== `/v1/boards/${page.board.id}/page`)
+          return new Response(null, { status: 404 });
+        // Bun's Request constructor reports include even when fetch receives omit.
+        requests.push({ request, credentials: init?.credentials });
+        return Response.json(page);
+      }) as typeof fetch,
+    }),
+  );
+  const button = (label: string) =>
+    [...browser.host.querySelectorAll('button')].find((item) => item.textContent === label);
+  const links = () =>
+    [...browser.host.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')].filter((link) =>
+      link.getAttribute('href')?.startsWith('/en/threads/'),
+    );
+  const draftKey = () => browser.host.querySelector<HTMLInputElement>('input[name="idempotency_key"]')!.value;
+  try {
+    await browser.render();
+    await browser.fill(title, body);
+    const originalKey = draftKey();
+    expect(requests).toHaveLength(0);
+    await act(async () => button(questionCandidatesCopy.en.check)!.click());
+    await browser.settle(() => links().length === 2);
+
+    expect(requests).toHaveLength(1);
+    const { request, credentials } = requests[0]!;
+    expect(request.method).toBe('GET');
+    expect(request.url).toBe(`https://kernel.test/v1/boards/${page.board.id}/page?sort=active`);
+    expect(request.headers.has('cookie')).toBe(false);
+    expect(request.headers.has('authorization')).toBe(false);
+    expect(credentials).toBe('omit');
+    expect(request.cache).toBe('no-store');
+    expect(request.redirect).toBe('manual');
+    expect(links().map((link) => link.getAttribute('href'))).toEqual([
+      threadLocation('en', exact.thread),
+      threadLocation('en', related.thread),
+    ]);
+
+    const selected = links()[0]!;
+    expect(selected.getAttribute('rel')).toBe('noopener noreferrer');
+    let activated = false;
+    selected.addEventListener('click', (event) => {
+      activated = true;
+      event.preventDefault();
+    });
+    await act(async () => selected.click());
+    expect(activated).toBe(true);
+    expect(browser.title()!.value).toBe(title);
+    expect(browser.editor()!.textContent).toBe(body);
+    expect(draftKey()).toBe(originalKey);
+    await act(async () => button(questionCandidatesCopy.en.continue)!.click());
+    expect(browser.window.document.activeElement).toBe(browser.title());
+    expect(links()).toHaveLength(0);
+    expect(browser.writes).toHaveLength(0);
+    expect(browser.navigation).toHaveLength(0);
+  } finally {
+    kernelRead.mockRestore();
+    await browser.dispose();
+    client.clear();
+  }
+}, 15_000);
+
 test('the production admission adapter binds prepared actual provenance and hydrates a null-CSRF reader read-only', async () => {
   const { dehydrate, hydrate, QueryClient } = await import('@tanstack/react-query');
   const { sessionQuery } = await import('../src/session/query');
@@ -771,3 +885,52 @@ test('final unmount retires an outstanding review read without restoring private
     client.clear();
   }
 });
+
+test('the discussion composer publishes a poll without fabricated commentary', async () => {
+  const client = await queryClientWith(ownerA);
+  const { page } = await preparePage(client, {
+    boardId: id(510),
+    purpose: 'discussion',
+    readerSubject: ownerA.subject,
+    preparedSubject: ownerA.subject,
+  });
+  const browser = await mountCompositions(client, [{ key: 'poll', page }]);
+  try {
+    await browser.render();
+    await browser.settle(() => !!browser.title());
+    const { default: userEvent } = await import(
+      createRequire(createRequire(import.meta.url).resolve('storybook/test')).resolve('@testing-library/user-event')
+    );
+    const user = userEvent.setup({ document: browser.window.document });
+    await act(async () => user.type(browser.title()!, 'Character discussion'));
+    await browser.submit();
+    expect(browser.writes).toHaveLength(0);
+    const add = [...browser.host.querySelectorAll('button')].find((button) => button.textContent === 'Add a poll');
+    expect(add).toBeDefined();
+    await act(async () => user.click(add!));
+    const field = [...browser.host.querySelectorAll('label')].find((label) => label.textContent === 'Poll question');
+    const question = browser.window.document.getElementById(field!.htmlFor)!;
+    await act(async () => {
+      await user.type(question, 'Who is your favourite character?');
+      await user.type(browser.host.querySelector('input[aria-label="Label for option 1"]')!, 'Haruko');
+      await user.type(browser.host.querySelector('input[aria-label="Label for option 2"]')!, 'Other');
+    });
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    expect(browser.writes[0]!.data).toMatchObject({
+      boardId: page.board.id,
+      poll: {
+        question: 'Who is your favourite character?',
+        options: [
+          { kind: 'text', label: 'Haruko' },
+          { kind: 'text', label: 'Other' },
+        ],
+      },
+    });
+    const { hasDocumentContent } = await import('@rezics/document');
+    expect(hasDocumentContent(browser.writes[0]!.data.body)).toBe(false);
+  } finally {
+    await browser.dispose();
+    client.clear();
+  }
+}, 15_000);

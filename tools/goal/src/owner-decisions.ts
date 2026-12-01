@@ -394,7 +394,7 @@ export function prepareOwnerDecisionPrompt(
   const remainingCharacters = policy.workerPrompt.characters - prompt.length - 2;
   const remainingBytes = policy.prompt.workerTotalBytes - Buffer.byteLength(prompt) - 2;
   const fits = (block: string) => block.length <= remainingCharacters && Buffer.byteLength(block) <= remainingBytes;
-  const header = `Owner decision ${decision.id} from authenticated manager ${decision.managerId}: this prompt carries the decision.`;
+  const header = `Owner decision ${decision.id} from authenticated manager ${decision.managerId}`;
   const summary = [
     `Decision: ${decision.summary}`,
     ...(decision.acceptedSuccessor
@@ -410,9 +410,7 @@ export function prepareOwnerDecisionPrompt(
   if (delivered.summaryDelivered) lines = [header];
   else if (fits([header, summary].join('\n'))) lines = [header, summary];
   else {
-    lines = [
-      `Owner decision from authenticated manager ${decision.managerId} does not fit this prompt: read ${pointer} before continuing.`,
-    ];
+    lines = [`Owner decision from authenticated manager ${decision.managerId}: read ${pointer} before continuing.`];
     file = { path: pointer, content: decisionFileContent(decision) };
   }
   // Do not acknowledge a decision the worker did not receive, or exceed either existing input limit.
@@ -425,8 +423,8 @@ export function prepareOwnerDecisionPrompt(
     const status = available ? 'delivered' : 'pending';
     const change = reference.change ? ` — ${reference.change}` : '';
     const line = available
-      ? `- Document reference delivered and available in the worker worktree: ${reference.path}${change}`
-      : `- Document reference pending and unavailable in the worker worktree: ${reference.path}${change}`;
+      ? `- Available in this worktree: ${reference.path}${change}`
+      : `- Pending in this worktree: ${reference.path}${change}`;
     if (!fits([...lines, line].join('\n'))) {
       omitted++;
       continue;
@@ -435,8 +433,7 @@ export function prepareOwnerDecisionPrompt(
     documentRefs.push({ path: reference.path, status });
   }
   if (omitted) {
-    const notice = () =>
-      `- ${omitted} document reference(s) remain pending because this prompt reached its total input limit.`;
+    const notice = () => `- ${omitted} document reference(s) still pending at the prompt limit.`;
     while (lines.length > fixed && !fits([...lines, notice()].join('\n'))) {
       lines.pop();
       documentRefs.pop();

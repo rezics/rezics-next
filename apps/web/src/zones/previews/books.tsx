@@ -1,152 +1,90 @@
-import { BookOpen } from 'lucide-react';
+import type { SubjectRead } from '@rezics/client';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@rezics/ui/shadcn/carousel';
+import { ArrowLeft, ArrowRight, BookOpen, LibraryBig } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
+import classics from '../../../../../fixtures/literature/classics.json';
+import { BookCard } from '../../books/book-card';
 import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
-import { SampleCataloguePage, sampleListPage, type SampleCatalogue } from './sample-catalogue';
+import { SampleCataloguePage, type SampleCatalogue } from './sample-catalogue';
 import {
+  rememberSectionHeading,
   sampleEntries,
+  sampleSectionAnchor,
+  SampleHeading,
+  sampleWorkAnchor,
   type SampleEntry,
   type SampleList,
   type SamplePage,
+  type SampleVisit,
   type SampleWork,
   type SampleZone,
 } from './sample-page';
+import './books-home.css';
 
-const topics = {
-  'city-at-night': 'Cities after dark',
-  'local-memory': 'Local memory',
-  'near-future': 'Near future',
-  'growing-up': 'Growing up',
+const topics: Record<string, string> = {
   family: 'Family relationships',
-  travel: 'Travel',
-} as const;
-
-type Book = Pick<SampleWork, 'id' | 'title' | 'creator' | 'summary'> & {
-  topic: keyof typeof topics;
-  cover?: number;
+  society: 'Society',
+  war: 'War',
+  city: 'City life',
 };
 
-const books: readonly Book[] = [
-  {
-    id: 'quiet-harbours',
-    title: 'The Quiet Harbours Atlas',
-    creator: 'Nao Mizuno',
-    topic: 'city-at-night',
-    summary: 'A night surveyor discovers that the tide has been quietly redrawing the old city.',
-    cover: 101,
-  },
-  {
-    id: 'after-midnight',
-    title: 'The Midnight Train',
-    creator: 'Alan Vale',
-    topic: 'city-at-night',
-    summary: 'The last train skips its stop, and three passengers recognize the same lighted window.',
-    cover: 103,
-  },
-  {
-    id: 'letters',
-    title: 'The Letter Ten Years Late',
-    creator: 'Qiu Lin',
-    topic: 'city-at-night',
-    summary: 'A letter sent into the future arrives in the same mailbox a decade later.',
-    cover: 107,
-  },
-  {
-    id: 'garden',
-    title: 'A Garden Planted for Rain',
-    creator: 'Layla Haddad',
-    topic: 'growing-up',
-    summary: 'Seeds left by three generations wake in the same rain.',
-    cover: 102,
-  },
-  {
-    id: 'repairs',
-    title: 'The Corner Repair Shop',
-    creator: 'Mara Chen',
-    topic: 'local-memory',
-    summary: 'A small repair shop helps neighbours keep hold of the everyday things most easily forgotten.',
-    cover: 104,
-  },
-  {
-    id: 'islands',
-    title: 'Blue Islands',
-    creator: 'Nao Mizuno',
-    topic: 'local-memory',
-    summary: 'A sailing journal records three islands whose names no one remembers.',
-    cover: 105,
-  },
-  {
-    id: 'lighthouse',
-    title: 'The Last Lighthouse',
-    creator: 'Qiu Lin',
-    topic: 'near-future',
-    summary: 'Someone leaves a lantern at a decommissioned lighthouse on the night of a blackout.',
-    cover: 106,
-  },
-  {
-    id: 'tidebound',
-    title: 'Letters on the Tide',
-    creator: 'Nao Mizuno',
-    topic: 'local-memory',
-    summary: 'The sea returns a misdelivered letter to two households that have not spoken in years.',
-    cover: 111,
-  },
-  {
-    id: 'orchard',
-    title: 'The Orchard Agreement',
-    creator: 'Ru Xu',
-    topic: 'growing-up',
-    summary: 'Before inheriting the old orchard, a woman must find an agreement that was never written down.',
-    cover: 112,
-  },
-  {
-    id: 'lantern',
-    title: 'The Lantern in the Gallery',
-    creator: 'Alan Vale',
-    topic: 'near-future',
-    summary: 'Every floor has a door, but a traveller can ask for directions only once.',
-    cover: 113,
-  },
-  {
-    id: 'paper-boats',
-    title: 'Paper Boats Come Home',
-    creator: 'Mara Chen',
-    topic: 'family',
-    summary: 'Two siblings follow a trail of paper boats to find the last photograph of their old home.',
-    cover: 114,
-  },
-  {
-    id: 'wind',
-    title: 'When the Wind Stops',
-    creator: 'Layla Haddad',
-    topic: 'travel',
-    summary: 'A stranded voyage turns into a series of visits along the coast.',
-  },
-];
+type SampleBookCover = NonNullable<NonNullable<SubjectRead['summary']>['cover']>;
+export type SampleBookWork = SampleWork & { subjectId: string; cover: SampleBookCover | null };
 
-const works = books.map(({ topic, cover, ...book }): SampleWork => ({
-  ...book,
-  intent: topic,
-  category: topics[topic],
-  modes: [],
-  ...(cover ? { art: coverSrc(`0193c000-0000-7000-8000-${String(cover).padStart(12, '0')}`, 'webp', 320) } : {}),
-}));
+const works = classics.works.map((work): SampleBookWork => {
+  const cover: SampleBookCover | null = work.cover
+    ? {
+        media: work.cover.media,
+        width: work.cover.width,
+        height: work.cover.height,
+        placeholder: { thumbhash: '', color: '#584231' },
+        variants: [
+          { format: 'webp', width: 320 },
+          { format: 'webp', width: 640 },
+        ],
+        focalPoint: null,
+        credit: work.cover.credit,
+      }
+    : null;
+  return {
+    id: work.key,
+    title: work.title.en,
+    creator: work.author.label.en,
+    summary: work.synopsis.en,
+    subjectId: work.id,
+    cover,
+    intent: work.topics[0]!,
+    intents: work.topics,
+    category: work.topics.map((topic) => topics[topic]).join(' · '),
+    modes: [],
+    ...(cover ? { art: coverSrc(cover.media, 'webp', 320) } : {}),
+  };
+});
+const redChamber = 'dream-of-the-red-chamber';
+const warAndPeace = 'war-and-peace';
+const lesMiserables = 'les-miserables';
+const ulysses = 'ulysses';
 const byId = new Map(works.map((work) => [work.id, work]));
 const topicOptions = Object.entries(topics).map(([id, label]) => ({ id, label }));
 const catalogue = {
   path: 'works',
   title: 'All Books',
-  description: 'Browse this fictional collection by title, creator or topic.',
+  description: 'Browse classic novels by title, author or topic.',
   works,
   intent: { label: 'Topic', options: topicOptions },
 } satisfies SampleCatalogue;
 const allBooks = { path: catalogue.path, label: catalogue.title };
+const chapterPath = 'works/short';
+const collectionPath = 'collections/way-home';
+const guidePath = 'guides/read-classics';
 
 const lists = new Map<string, SampleList>();
 for (const { id, label } of topicOptions) {
   lists.set(`works/${id}`, {
     title: label,
-    entries: sampleEntries(works.filter((work) => work.intent === id)),
-    fixedFilters: { intent: id },
+    entries: sampleEntries(works.filter((work) => work.intents?.includes(id))),
   });
 }
 
@@ -154,32 +92,41 @@ function bookEntries(...ids: string[]): SampleEntry[] {
   return sampleEntries(ids.map((id) => byId.get(id)!));
 }
 
-lists.set('works/new', { title: 'New arrivals', entries: bookEntries('orchard', 'paper-boats', 'wind') });
+lists.set('works/new', { title: 'New to this Zone', entries: bookEntries(ulysses, warAndPeace) });
 lists.set('works/updates', {
-  title: 'Serial updates',
+  title: 'Explore the contents',
   entries: [
-    { work: byId.get('after-midnight')!, note: 'Chapter 8 · The Last Ferry' },
-    { work: byId.get('letters')!, note: 'Chapter 5 · The Old Mailbox' },
+    { work: byId.get(redChamber)!, note: '120 chapters in the Cheng–Jia edition' },
+    { work: byId.get(ulysses)!, note: '18 episodes in the 1922 novel' },
   ],
 });
-lists.set('works/short', {
-  title: 'Read in one evening',
-  description: 'Completed works under 30,000 words.',
-  entries: bookEntries('repairs', 'lighthouse', 'garden'),
+lists.set(chapterPath, {
+  title: 'A chapter at a time',
+  entries: [
+    { work: byId.get(ulysses)!, note: 'Start with Telemachus, the first of 18 episodes.' },
+    { work: byId.get(lesMiserables)!, note: 'Start with Fantine, the first of five volumes.' },
+  ],
 });
-lists.set('works/finished', { title: 'Completed picks', entries: bookEntries('islands', 'orchard', 'quiet-harbours') });
-lists.set('collections/way-home', {
-  title: 'The Way Home',
-  description: 'Three ways of going home, chosen by a reader.',
-  entries: bookEntries('letters', 'repairs', 'paper-boats'),
+lists.set('works/finished', {
+  title: 'Completed works',
+  entries: bookEntries(redChamber, warAndPeace, lesMiserables, ulysses),
 });
-lists.set('guides/harbour', {
-  title: 'Where to start with the harbour stories',
+lists.set(collectionPath, {
+  title: 'Families and their cities',
+  description:
+    'Three novels about households shaped by the places around them, from the Jia estate to the streets of Paris and Dublin.',
+  entries: bookEntries(redChamber, lesMiserables, ulysses),
+});
+lists.set(guidePath, {
+  title: 'Explore the classics',
+  description:
+    'Follow a household, a pair of families or a single day in Dublin. Each entry in the guide gives you a thread to follow as you read.',
   ordered: true,
   entries: [
-    { work: byId.get('quiet-harbours')!, note: 'Start with the harbour and its surveyor.' },
-    { work: byId.get('tidebound')!, note: 'Follow the letters to see another side of the harbour.' },
-    { work: byId.get('islands')!, note: 'Follow the journal out to sea.' },
+    { work: byId.get(redChamber)!, note: 'Follow the Jia household through its family relationships.' },
+    { work: byId.get(warAndPeace)!, note: 'Follow the Rostovs and Bolkonskys through the Napoleonic wars.' },
+    { work: byId.get(lesMiserables)!, note: 'Trace the paths of Valjean, Cosette and Javert through France.' },
+    { work: byId.get(ulysses)!, note: 'Follow Bloom and Dedalus through Dublin on a single day.' },
   ],
 });
 
@@ -190,47 +137,332 @@ function shelf(path: string) {
 
 const feature = (id: string, path: string) => ({ work: byId.get(id)!, destination: shelf(path).destination });
 const featured = [
-  feature('quiet-harbours', 'guides/harbour'),
-  feature('after-midnight', 'works/updates'),
-  feature('orchard', 'works/new'),
+  feature(redChamber, guidePath),
+  feature(warAndPeace, 'works/finished'),
+  feature(lesMiserables, collectionPath),
 ];
 const categories = [
   ...topicOptions.map(({ id }) => shelf(`works/${id}`)),
-  shelf('works/short'),
-  shelf('collections/way-home'),
+  shelf(chapterPath),
+  shelf(collectionPath),
+  shelf(guidePath),
 ];
 const home = {
   title: 'Books',
   catalogue: catalogue.path,
   featured,
   daily: featured,
+  overview: {
+    title: 'Books catalogue',
+    description: 'Find books by title, author or topic.',
+    destination: { ...allBooks, label: 'Browse all books' },
+    icon: LibraryBig,
+  },
   categories,
   tabs: [
-    { ...shelf('works/new'), id: 'new', label: 'New arrivals' },
-    { ...shelf('works/updates'), id: 'updates', label: 'Serial updates' },
-    { ...shelf('works/short'), id: 'short', label: 'Short reads' },
-    { ...shelf('works/finished'), id: 'finished', label: 'Completed picks' },
+    { ...shelf('works/new'), id: 'new', label: 'New to this Zone' },
+    { ...shelf('works/updates'), id: 'updates', label: 'Contents' },
+    { ...shelf(chapterPath), id: 'short', label: 'Read by chapter' },
+    { ...shelf('works/finished'), id: 'finished', label: 'Completed works' },
   ],
 } satisfies DiscoveryHomeData;
-
-const pages = new Map<string, SamplePage>([
-  ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
-  [
-    catalogue.path,
-    { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
-  ],
-]);
 const homePaths = new Set([...categories, ...featured].map(({ destination }) => destination.path));
-for (const [path, list] of lists) pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
 
-export const booksPreview: SampleZone = {
-  name: 'Books',
-  slug: 'books',
-  icon: BookOpen,
-  pages,
-  menu: [
-    { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },
-    { label: 'Topics', links: topicOptions.map(({ id }) => shelf(`works/${id}`).destination) },
-    { label: 'Reading lists', links: [shelf('guides/harbour').destination, shelf('collections/way-home').destination] },
-  ],
-};
+function bookDetailPath(work: SampleWork): string {
+  return `works/book/${work.id}`;
+}
+
+function SampleBookCard({
+  work,
+  href,
+  layout,
+  note,
+}: {
+  work: SampleWork;
+  href?: string | undefined;
+  layout?: 'cover' | 'compact' | undefined;
+  note?: string | undefined;
+}) {
+  const book = byId.get(work.id);
+  return (
+    <BookCard
+      book={{ id: book?.subjectId ?? work.id, title: work.title, author: work.creator, cover: book?.cover ?? null }}
+      href={href}
+      layout={layout}
+      note={note}
+    />
+  );
+}
+
+function BookCatalogueResults({ entries }: { entries: readonly SampleEntry[] }) {
+  return (
+    <ul
+      role="list"
+      aria-label="Book results"
+      className="grid grid-cols-2 gap-4 @md:grid-cols-3 @2xl:grid-cols-4 @5xl:grid-cols-5"
+    >
+      {entries.map(({ work, href }) => (
+        <li
+          key={work.id}
+          id={sampleWorkAnchor(work.id)}
+          tabIndex={-1}
+          className="min-w-0 focus:outline-2 focus:outline-ring"
+        >
+          <SampleBookCard work={work} href={href} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BookTabCarousel({
+  works,
+  label,
+  hrefFor,
+}: {
+  works: readonly SampleWork[];
+  label: string;
+  hrefFor: (work: SampleWork) => string;
+}) {
+  return (
+    <Carousel aria-label={label} className="min-w-0" opts={{ align: 'start' }}>
+      <div className="mb-2 flex justify-end gap-2">
+        <CarouselPrevious className="static m-0" aria-label="Previous books" />
+        <CarouselNext className="static m-0" aria-label="Next books" />
+      </div>
+      <CarouselContent className="-ml-3 py-1 @md:-ml-4">
+        {works.map((work) => (
+          <CarouselItem
+            key={work.id}
+            className="basis-[44%] pl-3 @md:basis-1/3 @md:pl-4 @xl:basis-1/4 @3xl:basis-1/5 @5xl:basis-1/6"
+          >
+            <SampleBookCard work={work} href={hrefFor(work)} />
+          </CarouselItem>
+        ))}
+      </CarouselContent>
+    </Carousel>
+  );
+}
+
+function scopedBookHref(visit: SampleVisit, work: SampleWork, section = visit.path) {
+  const query = new URLSearchParams(visit.query);
+  query.set('from', visit.path || `home/${section}`);
+  return visit.href(bookDetailPath(work), query);
+}
+
+function BookReadingEntries({ list, visit, path }: { list: SampleList; visit: SampleVisit; path: string }) {
+  const List = list.ordered ? 'ol' : 'ul';
+  return (
+    <List role="list" className="divide-y divide-border border-y border-border">
+      {list.entries.map(({ work, note }) => (
+        <li
+          key={work.id}
+          id={visit.path ? sampleWorkAnchor(work.id) : undefined}
+          tabIndex={visit.path ? -1 : undefined}
+        >
+          <SampleBookCard work={work} href={scopedBookHref(visit, work, path)} layout="compact" note={note} />
+        </li>
+      ))}
+    </List>
+  );
+}
+
+function BookHomeLink({ visit, path, children }: { visit: SampleVisit; path: string; children: ReactNode }) {
+  return (
+    <a
+      id={sampleSectionAnchor(path)}
+      href={visit.href(path, visit.query)}
+      onClick={rememberSectionHeading}
+      className="inline-flex min-h-11 items-center gap-2"
+    >
+      {children}
+      <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+    </a>
+  );
+}
+
+function BookHomeSections({ visit }: { visit: SampleVisit }) {
+  const collection = lists.get(collectionPath)!;
+  const chapters = lists.get(chapterPath)!;
+  const guide = lists.get(guidePath)!;
+  return (
+    <>
+      <nav aria-labelledby="book-home-topics" className="books-home-topics">
+        <h2 id="book-home-topics">Browse by topic</h2>
+        <ul role="list" className="flex min-w-0 flex-wrap gap-2">
+          {topicOptions.map(({ id, label }) => (
+            <li key={id}>
+              <BookHomeLink visit={visit} path={`works/${id}`}>
+                {label}
+              </BookHomeLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <section aria-labelledby="book-home-selection" className="books-home-selection">
+        <div className="min-w-0 space-y-2">
+          <h2 id="book-home-selection">
+            <BookHomeLink visit={visit} path={collectionPath}>
+              {collection.title}
+            </BookHomeLink>
+          </h2>
+          <p>{collection.description}</p>
+        </div>
+        <ul role="list" className="grid min-w-0 grid-cols-3 gap-2 @2xl:gap-4">
+          {collection.entries.map(({ work }) => (
+            <li key={work.id} className="min-w-0">
+              <SampleBookCard work={work} href={scopedBookHref(visit, work, collectionPath)} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="books-home-reading">
+        <section aria-labelledby="book-home-chapters" className="min-w-0 space-y-2">
+          <h2 id="book-home-chapters">
+            <BookHomeLink visit={visit} path={chapterPath}>
+              {chapters.title}
+            </BookHomeLink>
+          </h2>
+          <BookReadingEntries list={chapters} visit={visit} path={chapterPath} />
+        </section>
+        <section aria-labelledby="book-home-guide" className="books-home-guide">
+          <h2 id="book-home-guide">
+            <BookHomeLink visit={visit} path={guidePath}>
+              {guide.title}
+            </BookHomeLink>
+          </h2>
+          <p>{guide.description}</p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit }) {
+  const back = homePaths.has(visit.path)
+    ? { label: 'Back to home', href: visit.href('', visit.query, sampleSectionAnchor(visit.path)) }
+    : undefined;
+  return (
+    <div className="zone-sample-reading">
+      <SampleHeading
+        title={list.title}
+        {...(list.description ? { subtitle: list.description } : {})}
+        {...(back ? { back } : {})}
+      />
+      {list.entries.some((entry) => entry.note) ? (
+        <BookReadingEntries list={list} visit={visit} path={visit.path} />
+      ) : (
+        <BookCatalogueResults entries={list.entries.map(({ work }) => ({ work, href: scopedBookHref(visit, work) }))} />
+      )}
+    </div>
+  );
+}
+
+type RenderBookOverview = (work: SampleBookWork) => ReactNode;
+
+function bookReturn(visit: SampleVisit, work: SampleWork) {
+  const query = new URLSearchParams(visit.query);
+  const from = query.get('from');
+  query.delete('from');
+  const homeSection = from?.startsWith('home/') ? from.slice(5) : undefined;
+  if (homeSection && homePaths.has(homeSection)) {
+    return { label: 'Back to Books home', href: visit.href('', query, sampleSectionAnchor(homeSection)) };
+  }
+  const list = from ? lists.get(from) : undefined;
+  if (from && list) return { label: `Back to ${list.title}`, href: visit.href(from, query, sampleWorkAnchor(work.id)) };
+  return { label: 'Back to Books catalogue', href: visit.href(catalogue.path, query, sampleWorkAnchor(work.id)) };
+}
+
+function BookDetail({
+  work,
+  visit,
+  renderOverview,
+}: {
+  work: SampleBookWork;
+  visit: SampleVisit;
+  renderOverview?: RenderBookOverview | undefined;
+}) {
+  const back = bookReturn(visit, work);
+  return (
+    <div className="zone-sample-reading">
+      <Button nativeButton={false} render={<a href={back.href} role="link" />} variant="link">
+        <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+        {back.label}
+      </Button>
+      <p className="text-muted-foreground mb-4 text-sm">
+        {work.creator} · {work.category}
+      </p>
+      {renderOverview ? (
+        renderOverview(work)
+      ) : (
+        <>
+          <SampleHeading title={work.title} />
+          <p>{work.summary}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZone {
+  const pages = new Map<string, SamplePage>([
+    [
+      '',
+      {
+        title: home.title,
+        render: (visit) => (
+          <DiscoveryHome
+            data={home}
+            visit={visit}
+            renderTabWorks={(works, label, hrefFor) => (
+              <BookTabCarousel works={works} label={label} hrefFor={hrefFor} />
+            )}
+          >
+            <BookHomeSections visit={visit} />
+          </DiscoveryHome>
+        ),
+      },
+    ],
+    [
+      catalogue.path,
+      {
+        title: catalogue.title,
+        render: (visit) => (
+          <SampleCataloguePage
+            catalogue={catalogue}
+            visit={visit}
+            detailPath={bookDetailPath}
+            results={BookCatalogueResults}
+          />
+        ),
+      },
+    ],
+  ]);
+  for (const work of works) {
+    pages.set(bookDetailPath(work), {
+      title: work.title,
+      render: (visit) => <BookDetail work={work} visit={visit} renderOverview={renderOverview} />,
+    });
+  }
+  for (const [path, list] of lists) {
+    pages.set(path, { title: list.title, render: (visit) => <BookListPage list={list} visit={visit} /> });
+  }
+  return {
+    name: 'Books',
+    slug: 'books',
+    icon: BookOpen,
+    pages,
+    menu: [
+      { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },
+      { label: 'Topics', links: topicOptions.map(({ id }) => shelf(`works/${id}`).destination) },
+      {
+        label: 'Reading lists',
+        links: [shelf(guidePath).destination, shelf(collectionPath).destination],
+      },
+    ],
+  };
+}
+
+export const booksPreview = createBooksPreview();

@@ -13,7 +13,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 
 const meta = {
-  title: 'Community/Moderation/Realm Bans Page',
+  title: 'Realms/Moderation/Manage Realm Bans',
   id: 'pages-community-realm-bans',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;

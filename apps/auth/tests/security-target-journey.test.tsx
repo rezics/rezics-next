@@ -1,8 +1,8 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { creationFixture, open, flush, button, leave, dom } from './creation-page-fixture';
 import { SecurityPage } from '../src/routes/security';
-import { initial } from '../src/stories/accounts-security/security/security.stories';
-import { populatedInventory } from '../src/stories/accounts-operations/story';
+import { initial } from '../src/stories/account/security/fixtures';
+import { populatedInventory } from '../src/stories/support/auth-story';
 import type {
   SecurityActionResult,
   SecurityReadback,

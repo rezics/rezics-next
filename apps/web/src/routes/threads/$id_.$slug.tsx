@@ -5,8 +5,9 @@ import { draftFetch, InlinePostEditor, SignInPrompt } from '../../threads/compos
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from '../../threads/actions';
 import type { ThreadSubject } from '../../threads/subjects';
 import type { VoteCitation } from '../../threads/post-writes';
-import { ConversationKind, ThreadReviewContext, publishedCitationForPost } from '../../threads/thread-reading-context';
+import { ConversationKind, ThreadReviewContext, publishedCitationsForPost } from '../../threads/thread-reading-context';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
+import { ReviewRatingSelection } from '../../threads/review-rating-selection';
 import { exactRevisionHref, exactRevisionRoute } from '../../threads/exact-revision-href';
 import { PostHistory } from '../../threads/post-history';
 import { FeedActionBar, feedFeedbackEntries } from '../../features/feed/action-bar';
@@ -39,7 +40,7 @@ import {
 } from 'react';
 import { QueryClientContext, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { m } from '../../paraglide/messages.js';
-import { deLocalizeUrl, getLocale } from '../../paraglide/runtime.js';
+import { deLocalizeUrl, extractLocaleFromUrl, getLocale } from '../../paraglide/runtime.js';
 import { threadPageQuery, threadPersonalQuery } from '../../threads/thread-queries';
 import { threadPageHead } from '../../threads/thread-head';
 import {
@@ -53,7 +54,7 @@ import {
 } from '../../threads/thread-href';
 import { BoardContext } from '../../threads/thread-context';
 import { ThreadSubjects } from '../../threads/thread-subjects';
-import { ThreadReading, type ThreadReadingPage } from '../../threads/thread-reading';
+import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from '../../threads/thread-reading';
 import {
   DiscussionPositionEntry,
   DiscussionPositionProvider,
@@ -523,8 +524,14 @@ function ThreadPage() {
     if (!isCallbackCurrent()) throw new ThreadPageCallerRetired();
   }
 
-  async function refreshThreadPage(recovery = false) {
+  async function refreshThreadPage(recovery = false, reason?: ThreadPageRefreshReason) {
     if (!recovery && (!isCallbackCurrent() || !caller || !callbackTicket)) throw new ThreadPageCallerRetired();
+    // An owner can edit from an anonymous SSR page before the signed-in reader connects.
+    const freshAdmission =
+      recovery ||
+      (reason === 'discussion-title' &&
+        activeAdmission.identity.credentialMode === 'anonymous' &&
+        session === 'signed-in');
     const currentCaller = caller;
     const currentTicket = callbackTicket;
     const read = currentRead.current;
@@ -544,7 +551,7 @@ function ThreadPage() {
     const nextCaller = ThreadPageCaller.capture(queryClient, nextIdentity, undefined, query.queryKey);
     let continuation: ThreadPageRefreshContinuation;
     try {
-      continuation = recovery
+      continuation = freshAdmission
         ? nextCaller.beginRefreshContinuation({ session: nextCaller.admission.session })
         : currentCaller!.beginRefreshContinuation(currentTicket!);
     } catch (error) {
@@ -586,15 +593,15 @@ function ThreadPage() {
       read.operation === operation &&
       router.state.location.pathname === location.pathname &&
       JSON.stringify(router.state.location.search) === routeSearch;
-    const sourceSession = recovery ? nextCaller.admission.session : currentTicket!.session;
-    const boundaryPeers = recovery ? [] : [nextCaller];
+    const sourceSession = freshAdmission ? nextCaller.admission.session : currentTicket!.session;
+    const boundaryPeers = freshAdmission ? [] : [nextCaller];
     const current = () =>
       routeIsCurrent() &&
       continuation.isCurrent() &&
       nextCaller.isRefreshContinuationCurrent({ session: sourceSession });
-    nextCaller.setRefreshGuard(() => routeIsCurrent() && (recovery || continuation.isCurrent()));
+    nextCaller.setRefreshGuard(() => routeIsCurrent() && (freshAdmission || continuation.isCurrent()));
     try {
-      if (recovery && !routeIsCurrent()) throw new ThreadPageCallerRetired();
+      if (freshAdmission && !routeIsCurrent()) throw new ThreadPageCallerRetired();
       await continuation.runOwnedCacheBoundary(
         'cancel',
         () => queryClient.cancelQueries({ queryKey: ['thread-page', id] }, { silent: true, revert: true }),
@@ -608,7 +615,7 @@ function ThreadPage() {
         boundaryPeers,
       );
       if (!current()) throw new Error('Thread reader changed');
-      continuation.handoffQueryAuthority(!recovery);
+      continuation.handoffQueryAuthority(!freshAdmission);
       const updated = await runThreadPageQuery(
         queryClient,
         nextCaller,
@@ -625,7 +632,7 @@ function ThreadPage() {
         { id: updated.thread.id, title: updated.thread.title },
         cursor,
         post,
-        undefined,
+        { token: search.historyReturn, revisionId: search.historyRevision },
         boardReturn,
       );
       if (!current()) throw new Error('Thread reader changed');
@@ -640,11 +647,12 @@ function ThreadPage() {
       if (mode === 'anonymous') rememberThreadSlug(updated.thread.id, updated.thread.title);
       if (!publicationCurrent()) throw new Error('Thread reader changed');
       const destinationLocation = deLocalizeUrl(new URL(destination, window.location.origin));
-      const currentLocation = deLocalizeUrl(new URL(location.pathname + location.search, window.location.origin));
-      if (destinationLocation.pathname !== currentLocation.pathname) {
+      if (destinationLocation.pathname !== location.pathname) {
         operation.navigationPath = destinationLocation.pathname;
+        const hash = location.hash.replace(/^#/, '') === 'reply' ? '#reply' : destinationLocation.hash;
         await router.navigate({
-          to: `${destinationLocation.pathname}${destinationLocation.search}${destinationLocation.hash}`,
+          to: `${destinationLocation.pathname}${destinationLocation.search}${hash}`,
+          replace: true,
         });
         if (
           !operation.navigationAuthorized ||
@@ -751,7 +759,7 @@ function ThreadPage() {
             />
           )}
           onMutation={refreshThreadQueries}
-          onPageRefresh={refreshThreadPage}
+          onPageRefresh={(reason) => refreshThreadPage(false, reason)}
           onPostIdsChange={setPostIds}
         />
       </DiscussionPositionProvider>
@@ -764,7 +772,8 @@ function postDeleteFailureText(failure: WriteFailure): string {
 }
 
 export function copyThreadPostLink(post: Pick<ThreadPost, 'id' | 'threadId'>): Promise<void> {
-  const href = threadLocation(getLocale(), { id: post.threadId }, undefined, post.id);
+  const locale = extractLocaleFromUrl(window.location.href) ?? getLocale();
+  const href = threadLocation(locale, { id: post.threadId }, undefined, post.id);
   return navigator.clipboard.writeText(new URL(href, window.location.origin).href);
 }
 
@@ -800,9 +809,12 @@ export function ThreadReadingPost({
   replyParentReader,
   replyPending,
   onReply,
+  acceptedAnswerAction,
+  acceptedAnswerFeedback,
   subjects,
   currentVote,
   review,
+  discussionTitle,
 }: {
   post: ThreadPost;
   pageIndex: number;
@@ -829,15 +841,18 @@ export function ThreadReadingPost({
   returnTo: string;
   verification: VerificationConfig;
   onMutation: () => Promise<void>;
-  onPageRefresh: () => Promise<ThreadReadingPage | undefined>;
+  onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onOpeningPostChange: (restored: boolean) => void;
   replyParents: ReplyParents;
   replyParentReader?: import('../../threads/reply-context').ReplyParentReader | undefined;
   replyPending: boolean;
   onReply: () => void;
+  acceptedAnswerAction?: ReactNode;
+  acceptedAnswerFeedback?: ReactNode;
   subjects: ThreadSubject[];
   currentVote: VoteCitation | undefined;
   review: boolean;
+  discussionTitle?: string | undefined;
 }) {
   const router = useRouter();
   const historyOriginHref = useRouterState({ select: (state) => state.location.publicHref });
@@ -850,7 +865,10 @@ export function ThreadReadingPost({
       threadPageOperation(composed, target, `${target.kind}.clear_reaction`, post) === 'available');
   const reactionsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
   const [editing, setEditing] = useState(false);
+  const [editSelectionLocked, setEditSelectionLocked] = useState(false);
+  const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
   const [editKey, setEditKey] = useState('');
+  const [titleReadback, setTitleReadback] = useState<{ owner: PostCommandLifetime; pending: boolean }>();
   const [restoreError, setRestoreError] = useState('');
   const [existingReviewId, setExistingReviewId] = useState<string>();
   const [, updateIntent] = useState(0);
@@ -947,6 +965,7 @@ export function ThreadReadingPost({
   const intent = lifetime.intent;
   const current = (owner = lifetime, ownerTicket = ticket) => owner.isCurrent(ownerTicket);
   const commandReady = (owner = lifetime, ownerTicket = ticket) => owner.isCommandReady(ownerTicket);
+  const titleReadbackCurrent = titleReadback?.owner === lifetime;
   const feedbackLifetime = useRef(lifetime);
   useEffect(() => {
     setRestoreError('');
@@ -998,6 +1017,17 @@ export function ThreadReadingPost({
     if (current()) restoreMenuFocus.current = true;
     editOwner.current = undefined;
     setEditing(false);
+  }
+
+  async function refreshRevisedTitle(owner: PostCommandLifetime, ownerTicket: number) {
+    if (!current(owner, ownerTicket)) return;
+    setTitleReadback({ owner, pending: true });
+    try {
+      await onPageRefresh('discussion-title');
+      if (current(owner, ownerTicket)) setTitleReadback(undefined);
+    } catch {
+      if (current(owner, ownerTicket)) setTitleReadback({ owner, pending: false });
+    }
   }
 
   async function refreshCurrentPost(owner = lifetime, ownerTicket = ticket) {
@@ -1255,7 +1285,7 @@ export function ThreadReadingPost({
                   currentVote={ownsPost ? (currentVote ?? null) : null}
                   review={review}
                   showLicence={false}
-                  publishedCitation={publishedCitationForPost(composed?.reviewContext, post)}
+                  publishedCitations={publishedCitationsForPost(composed?.reviewContext, post)}
                   reviewTarget={
                     composed?.reviewContext?.source.postId === post.id &&
                     composed.reviewContext.source.revisionId === post.revisionId
@@ -1325,7 +1355,7 @@ export function ThreadReadingPost({
           }
           reply={{ onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }}
           overflow={
-            editing ? (
+            editing || titleReadbackCurrent ? (
               <span />
             ) : ownsPost ? (
               <ContentActions
@@ -1337,6 +1367,8 @@ export function ThreadReadingPost({
                   if (!commandReady() || !ownsPost) return;
                   const key = crypto.randomUUID();
                   editOwner.current = { lifetime, ticket, key };
+                  setEditSelectionLocked(false);
+                  setEditCitations(undefined);
                   setEditKey(key);
                   setEditing(true);
                 }}
@@ -1354,7 +1386,9 @@ export function ThreadReadingPost({
             )
           }
         >
+          {editing ? null : acceptedAnswerAction}
           {editing ? null : <SaveDiscussionPosition postId={post.id} />}
+          {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
         </FeedActionBar>
       }
       context={
@@ -1362,58 +1396,92 @@ export function ThreadReadingPost({
       }
     >
       {editing ? (
-        <InlinePostEditor
-          initialBody={post.body}
-          initialMediaIds={post.mediaIds}
-          inspectionAdmission={{
-            authority: editOwner.current?.lifetime ?? lifetime,
-            current: () => {
+        <>
+          {review && post.subjectIds.length === 1 && composed?.reviewContext?.source.postId === post.id ? (
+            <ReviewRatingSelection
+              key={editKey}
+              disabled={editSelectionLocked}
+              subjectId={post.subjectIds[0]!}
+              initialQuestions={
+                publishedCitationsForPost(composed?.reviewContext, post)?.flatMap((citation) =>
+                  citation.state === 'available' && citation.currentQuestion ? [citation.currentQuestion] : [],
+                ) ?? []
+              }
+              value={editCitations ?? post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : [])}
+              onChange={(votes) => {
+                const owner = editOwner.current;
+                if (!editSelectionLocked && owner?.lifetime.isCommandReady(owner.ticket)) setEditCitations(votes);
+              }}
+            />
+          ) : null}
+          <InlinePostEditor
+            reviewSelectionKey={editCitations === undefined ? undefined : JSON.stringify(editCitations)}
+            onReviewSelectionLock={setEditSelectionLocked}
+            initialBody={post.body}
+            initialTitle={discussionTitle}
+            initialMediaIds={post.mediaIds}
+            inspectionAdmission={{
+              authority: editOwner.current?.lifetime ?? lifetime,
+              current: () => {
+                const owner = editOwner.current;
+                return !!owner && owner.lifetime.isCurrent(owner.ticket);
+              },
+            }}
+            revisionId={post.revisionId}
+            idempotencyKey={editKey}
+            containerId={post.threadId}
+            onCancel={cancelEdit}
+            onSubmit={async ({ body, title, revisionId, idempotencyKey, mediaIds }) => {
               const owner = editOwner.current;
-              return !!owner && owner.lifetime.isCurrent(owner.ticket);
-            },
-          }}
-          revisionId={post.revisionId}
-          idempotencyKey={editKey}
-          containerId={post.threadId}
-          onCancel={cancelEdit}
-          onSubmit={async ({ body, revisionId, idempotencyKey, mediaIds }) => {
-            const owner = editOwner.current;
-            if (
-              !owner ||
-              !owner.lifetime.isCommandReady(owner.ticket) ||
-              owner.lifetime.binding.postId !== post.id ||
-              owner.lifetime.binding.threadId !== post.threadId
-            )
-              return { ok: false, reason: 'unavailable' };
-            const command = {
-              postId: owner.lifetime.binding.postId,
-              body,
-              revisionId,
-              idempotencyKey,
-              mediaIds: [...mediaIds],
-              ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
-            };
-            if (!owner.lifetime.isCommandReady(owner.ticket)) return { ok: false, reason: 'unavailable' };
-            const result = await revisePost({
-              data: command,
-              headers: { 'X-CSRF-Token': owner.lifetime.csrfToken },
-              fetch: draftFetch(body),
-            });
-            if (!owner.lifetime.isCurrent(owner.ticket)) return { ok: false, reason: 'unavailable' };
-            return result;
-          }}
-          onSuccess={(updated) => {
-            const owner = editOwner.current;
-            if (!owner || !owner.lifetime.isCurrent(owner.ticket)) return;
-            editOwner.current = undefined;
-            setEditing(false);
-            if (!owner.lifetime.isCurrent(owner.ticket)) return;
-            onChange(updated);
-            if (owner.lifetime.isCurrent(owner.ticket)) void onMutation();
-          }}
-        />
+              if (
+                !owner ||
+                !owner.lifetime.isCommandReady(owner.ticket) ||
+                owner.lifetime.binding.postId !== post.id ||
+                owner.lifetime.binding.threadId !== post.threadId
+              )
+                return { ok: false, reason: 'unavailable' };
+              const command = {
+                postId: owner.lifetime.binding.postId,
+                body,
+                revisionId,
+                idempotencyKey,
+                mediaIds: [...mediaIds],
+                ...(title === undefined ? {} : { title }),
+                ...(discussionTitle === undefined ? {} : { readCurrentDiscussionTitle: true as const }),
+                ...(editCitations === undefined ? {} : { voteCitations: editCitations }),
+                ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
+              };
+              if (!owner.lifetime.isCommandReady(owner.ticket)) return { ok: false, reason: 'unavailable' };
+              const result = await revisePost({
+                data: command,
+                headers: { 'X-CSRF-Token': owner.lifetime.csrfToken },
+                fetch: draftFetch(body),
+              });
+              if (!owner.lifetime.isCurrent(owner.ticket)) return { ok: false, reason: 'unavailable' };
+              return result;
+            }}
+            onSuccess={(updated, title) => {
+              const owner = editOwner.current;
+              if (!owner || !owner.lifetime.isCurrent(owner.ticket)) return;
+              editOwner.current = undefined;
+              setEditing(false);
+              if (!owner.lifetime.isCurrent(owner.ticket)) return;
+              if (title !== undefined) {
+                void refreshRevisedTitle(owner.lifetime, owner.ticket);
+                return;
+              }
+              onChange(updated);
+              if (owner.lifetime.isCurrent(owner.ticket)) void onMutation();
+            }}
+          />
+        </>
       ) : (
         <>
+          {titleReadbackCurrent && titleReadback?.pending === false ? (
+            <Button type="button" variant="outline" onClick={() => void refreshRevisedTitle(lifetime, ticket)}>
+              {m.thread_post_refresh()}
+            </Button>
+          ) : null}
           <ThreadPostReadingBody
             post={post}
             pageIndex={pageIndex}

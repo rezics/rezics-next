@@ -20,6 +20,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CHECK_HOST_NAME_PATTERN } from './check-placement.ts';
 import { withCheckFence } from './check-custody.ts';
+import { REMOTE_TRANSPORT_FAILURE } from './check-source.ts';
 import {
   executionCancellation,
   parseRemotePhysicalRunReceipt,
@@ -174,6 +175,9 @@ export type CheckRunInvocationRecord = {
   finalCustody: CheckRunFinalCustody | null;
   failure: string | null;
   physicalCleanup?: CheckRunPhysicalCleanup;
+  /** The original controller returned from transport before entering the command runner. */
+  cancelledBeforeCommand?: true;
+  historicalSnapshotRetirement?: CheckRunHistoricalSnapshotRetirement;
 };
 
 export type CheckRunFinalCustodyObservation = {
@@ -255,7 +259,10 @@ export type CheckRunStateOptions = {
   removePrivateFile?: (path: string) => void;
 };
 
-export type CheckRunSnapshotReleaseKind = 'cancelled-before-start' | 'successful-delivered-no-artifacts';
+export type CheckRunSnapshotReleaseKind =
+  | 'cancelled-before-start'
+  | 'cancelled-before-command'
+  | 'successful-delivered-no-artifacts';
 
 /** A local discard decision pins the failed original; it never substitutes final or return evidence. */
 export type CheckRunFailedSnapshotDiscardDecision = {
@@ -264,6 +271,40 @@ export type CheckRunFailedSnapshotDiscardDecision = {
   physical: CheckRunPhysicalIdentity;
   native: NonNullable<CheckRunNativeDisposition>;
   finalSha256: string;
+  publishedSource?: string;
+};
+
+/** An operator's disposition of frozen source, separate from the original check outcome. */
+export type CheckRunHistoricalSnapshotRetirement = {
+  schema: 1;
+  invocationId: string;
+  nonce: string;
+  physical: CheckRunPhysicalIdentity;
+  bindingSha256: string;
+  sourceSha256: string;
+  executor: { threadId: string; turnId: string; itemId: string; exitCode: 75 | 124 | 129 | 130 | 143 };
+  sourceCoverage:
+    | {
+        kind: 'exact-history' | 'exact-cherry-pick' | 'reviewed-staged' | 'reviewed-return-source';
+        commit: string;
+        evidence: string;
+      }
+    | {
+        kind: 'reviewed-equivalent';
+        commit: string;
+        evidence: string;
+        paths: { original: string; replacements: { commit: string; path: string }[]; rationale: string }[];
+      }
+    | { kind: 'reviewed-working'; commit: string; evidence: string; working: { commit: string; paths: string[] }[] };
+  uploadTranscriptSha256?: string;
+  cancelledRunTranscriptSha256?: string;
+  unproducedReturns?: {
+    callerStateSha256: string;
+    callerState: string;
+    generatedCommit: string;
+    sourceSuccessor?: string;
+  };
+  unpublishedGit?: { ref: string; commit: string };
 };
 
 export type CheckRunInvocationPage = {
@@ -487,6 +528,185 @@ function validatePhysical(value: unknown): CheckRunPhysicalIdentity {
   const run = boundedText(item.run, 'physical run id', 96);
   if (!PHYSICAL_RUN.test(run)) throw new Error('check-run-settlement: invalid physical run id');
   return { host: item.host, run };
+}
+
+function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistoricalSnapshotRetirement {
+  const item = closedObjectWithOptional(
+    value,
+    ['schema', 'invocationId', 'nonce', 'physical', 'bindingSha256', 'sourceSha256', 'executor', 'sourceCoverage'],
+    ['unpublishedGit', 'uploadTranscriptSha256', 'cancelledRunTranscriptSha256', 'unproducedReturns'],
+    'historical snapshot retirement',
+  );
+  const executor = closedObject(item.executor, ['threadId', 'turnId', 'itemId', 'exitCode'], 'executor observation');
+  const source = closedObjectWithOptional(
+    item.sourceCoverage,
+    ['kind', 'commit', 'evidence'],
+    ['working', 'paths'],
+    'published source disposition',
+  );
+  const { threadId, turnId, itemId, exitCode } = executor;
+  const { kind, commit } = source;
+  const reviewedEquivalent = kind === 'reviewed-equivalent';
+  const evidence = boundedText(source.evidence, 'published source evidence', 1024);
+  const uploadTranscriptSha256 =
+    item.uploadTranscriptSha256 === undefined
+      ? undefined
+      : boundedHash(item.uploadTranscriptSha256, 'historical upload transcript hash');
+  const cancelledRunTranscriptSha256 =
+    item.cancelledRunTranscriptSha256 === undefined
+      ? undefined
+      : boundedHash(item.cancelledRunTranscriptSha256, 'historical cancelled run transcript hash');
+  const hasUnproducedReturns = item.unproducedReturns !== undefined;
+  const packingTimeout = uploadTranscriptSha256 !== undefined && exitCode === 124 && kind === 'reviewed-working';
+  if (
+    item.schema !== 1 ||
+    typeof item.invocationId !== 'string' ||
+    !UUID.test(item.invocationId) ||
+    typeof threadId !== 'string' ||
+    !UUID.test(threadId) ||
+    typeof turnId !== 'string' ||
+    !UUID.test(turnId) ||
+    typeof itemId !== 'string' ||
+    !itemId.startsWith('exec-') ||
+    !UUID.test(itemId.slice(5)) ||
+    (uploadTranscriptSha256 !== undefined && cancelledRunTranscriptSha256 !== undefined) ||
+    hasUnproducedReturns !== (kind === 'reviewed-return-source') ||
+    (kind !== 'reviewed-working' && source.working !== undefined) ||
+    reviewedEquivalent !== (source.paths !== undefined) ||
+    (cancelledRunTranscriptSha256
+      ? !(
+          ((exitCode === REMOTE_TRANSPORT_FAILURE || exitCode === 130) && kind === 'exact-history') ||
+          (exitCode === 143 && (kind === 'reviewed-working' || kind === 'reviewed-return-source'))
+        )
+      : uploadTranscriptSha256
+        ? !packingTimeout &&
+          (exitCode !== REMOTE_TRANSPORT_FAILURE ||
+            (kind !== 'exact-history' &&
+              kind !== 'exact-cherry-pick' &&
+              kind !== 'reviewed-return-source' &&
+              !reviewedEquivalent))
+        : (exitCode !== 129 &&
+            exitCode !== 130 &&
+            exitCode !== 143 &&
+            !(reviewedEquivalent && exitCode === REMOTE_TRANSPORT_FAILURE)) ||
+          (kind !== 'exact-history' && kind !== 'reviewed-staged' && !reviewedEquivalent)) ||
+    typeof commit !== 'string' ||
+    !REVISION.test(commit) ||
+    !evidence.trim()
+  )
+    throw new Error('check-run-settlement: invalid historical snapshot retirement');
+  let unproducedReturns: CheckRunHistoricalSnapshotRetirement['unproducedReturns'];
+  if (hasUnproducedReturns) {
+    const returns = closedObjectWithOptional(
+      item.unproducedReturns,
+      ['callerStateSha256', 'callerState', 'generatedCommit'],
+      ['sourceSuccessor'],
+      'historical unproduced returns',
+    );
+    const { generatedCommit, sourceSuccessor } = returns;
+    const callerState = boundedText(
+      returns.callerState,
+      'original caller return state',
+      CHECK_RUN_SETTLEMENT_MAX_BYTES,
+    );
+    const callerStateSha256 = boundedHash(returns.callerStateSha256, 'historical caller return state hash');
+    if (
+      (!uploadTranscriptSha256 && !cancelledRunTranscriptSha256) ||
+      createHash('sha256').update(callerState).digest('hex') !== callerStateSha256 ||
+      typeof generatedCommit !== 'string' ||
+      !REVISION.test(generatedCommit) ||
+      (sourceSuccessor !== undefined &&
+        (cancelledRunTranscriptSha256 || typeof sourceSuccessor !== 'string' || !REVISION.test(sourceSuccessor)))
+    )
+      throw new Error('check-run-settlement: invalid historical unproduced returns');
+    unproducedReturns = {
+      callerStateSha256,
+      callerState,
+      generatedCommit,
+      ...(sourceSuccessor === undefined ? {} : { sourceSuccessor }),
+    };
+  }
+  let sourceCoverage: CheckRunHistoricalSnapshotRetirement['sourceCoverage'];
+  if (reviewedEquivalent) {
+    if (
+      !Array.isArray(source.paths) ||
+      source.paths.length === 0 ||
+      source.paths.length > CHECK_RUN_SETTLEMENT_MAX_ITEMS
+    )
+      throw new Error('check-run-settlement: invalid reviewed equivalent paths');
+    const paths = source.paths.map((value) => {
+      const entry = closedObject(value, ['original', 'replacements', 'rationale'], 'reviewed equivalent path');
+      const original = validatePathList([entry.original], 'reviewed original path', true)[0]!;
+      const rationale = boundedText(entry.rationale, 'reviewed equivalent rationale', 512);
+      if (
+        !rationale.trim() ||
+        !Array.isArray(entry.replacements) ||
+        !entry.replacements.length ||
+        entry.replacements.length > 8
+      )
+        throw new Error('check-run-settlement: invalid reviewed equivalent path');
+      const replacements = entry.replacements.map((value) => {
+        const target = closedObject(value, ['commit', 'path'], 'reviewed replacement path');
+        const path = validatePathList([target.path], 'reviewed published path', true)[0]!;
+        if (typeof target.commit !== 'string' || !REVISION.test(target.commit))
+          throw new Error('check-run-settlement: invalid reviewed replacement commit');
+        return { commit: target.commit, path };
+      });
+      return { original, replacements, rationale };
+    });
+    validatePathList(
+      paths.map(({ original }) => original),
+      'reviewed original paths',
+      true,
+    );
+    sourceCoverage = { kind, commit, evidence, paths };
+  } else if (kind === 'reviewed-working') {
+    if (!Array.isArray(source.working) || source.working.length > 16)
+      throw new Error('check-run-settlement: invalid reviewed working coverage');
+    const working = source.working.map((value) => {
+      const group = closedObject(value, ['commit', 'paths'], 'published working source group');
+      const paths = validatePathList(group.paths, 'reviewed working paths', true);
+      if (typeof group.commit !== 'string' || !REVISION.test(group.commit) || paths.length === 0)
+        throw new Error('check-run-settlement: invalid reviewed working group');
+      return { commit: group.commit, paths };
+    });
+    const paths = working.flatMap((group) => group.paths);
+    if (paths.length > CHECK_RUN_SETTLEMENT_MAX_ITEMS || paths.length !== new Set(paths).size)
+      throw new Error('check-run-settlement: invalid reviewed working path coverage');
+    sourceCoverage = { kind, commit, evidence, working };
+  } else {
+    sourceCoverage = { kind, commit, evidence };
+  }
+  let unpublishedGit: CheckRunHistoricalSnapshotRetirement['unpublishedGit'];
+  if (item.unpublishedGit !== undefined) {
+    if (uploadTranscriptSha256 || cancelledRunTranscriptSha256 || reviewedEquivalent)
+      throw new Error('check-run-settlement: historical transport retirement cannot abandon Git publication custody');
+    const publication = closedObject(item.unpublishedGit, ['ref', 'commit'], 'historical unpublished Git journal');
+    const { ref, commit } = publication;
+    if (
+      typeof ref !== 'string' ||
+      !ref.startsWith('refs/checks/') ||
+      !UUID.test(ref.slice('refs/checks/'.length)) ||
+      typeof commit !== 'string' ||
+      !REVISION.test(commit)
+    )
+      throw new Error('check-run-settlement: invalid historical unpublished Git journal');
+    unpublishedGit = { ref, commit };
+  }
+  return {
+    schema: 1,
+    invocationId: item.invocationId.toLowerCase(),
+    nonce: boundedHash(item.nonce, 'historical retirement nonce'),
+    physical: validatePhysical(item.physical),
+    bindingSha256: boundedHash(item.bindingSha256, 'historical retirement binding hash'),
+    sourceSha256: boundedHash(item.sourceSha256, 'historical retirement frozen source hash'),
+    executor: { threadId, turnId, itemId, exitCode },
+    sourceCoverage,
+    ...(uploadTranscriptSha256 ? { uploadTranscriptSha256 } : {}),
+    ...(cancelledRunTranscriptSha256 ? { cancelledRunTranscriptSha256 } : {}),
+    ...(unproducedReturns ? { unproducedReturns } : {}),
+    ...(unpublishedGit ? { unpublishedGit } : {}),
+  };
 }
 
 function validateTransportChild(value: unknown): CheckRunTransportChildIdentity {
@@ -759,7 +979,7 @@ function validateStringList(value: unknown, label: string): string[] {
   return value.map((item) => boundedText(item, label));
 }
 
-function parseUniqueJson(raw: string): unknown {
+export function parseUniqueJson(raw: string): unknown {
   const source = raw;
   let index = 0;
   let nodes = 0;
@@ -1517,6 +1737,19 @@ export function checkRunSnapshotReleaseKind(record: CheckRunInvocationRecord): C
   )
     return 'cancelled-before-start';
 
+  if (
+    record.phase === 'unknown' &&
+    record.cancelledBeforeCommand &&
+    record.cancellation.requested &&
+    record.physicalCleanup?.reconciliationTransportChildReaped &&
+    !record.transportChild &&
+    !record.native &&
+    !record.final &&
+    record.returns.length === 0 &&
+    record.failure !== null
+  )
+    return 'cancelled-before-command';
+
   const final = record.final;
   const custody = record.finalCustody;
   if (!final || !custody || record.failure !== null || !record.physical) return null;
@@ -1790,7 +2023,16 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
       'final',
       'failure',
     ],
-    ['preparedExecution', 'descriptor', 'preparationIntent', 'snapshotCustody', 'finalCustody', 'physicalCleanup'],
+    [
+      'preparedExecution',
+      'descriptor',
+      'preparationIntent',
+      'snapshotCustody',
+      'finalCustody',
+      'physicalCleanup',
+      'cancelledBeforeCommand',
+      'historicalSnapshotRetirement',
+    ],
     'invocation record',
   );
   if (item.schema !== 1 || typeof item.invocationId !== 'string' || !UUID.test(item.invocationId))
@@ -1870,6 +2112,12 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
   const finalCustody = item.finalCustody == null ? null : validateFinalCustody(item.finalCustody);
   const physicalCleanup =
     item.physicalCleanup === undefined ? undefined : validatePhysicalCleanup(item.physicalCleanup);
+  const historicalSnapshotRetirement =
+    item.historicalSnapshotRetirement === undefined
+      ? undefined
+      : validateHistoricalSnapshotRetirement(item.historicalSnapshotRetirement);
+  if (item.cancelledBeforeCommand !== undefined && item.cancelledBeforeCommand !== true)
+    throw new Error('check-run-settlement: invalid pre-command cancellation observation');
   if (physicalCleanup)
     assertPhysicalCleanupBinding(
       {
@@ -1910,6 +2158,8 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     finalCustody,
     failure,
     ...(physicalCleanup ? { physicalCleanup } : {}),
+    ...(item.cancelledBeforeCommand ? { cancelledBeforeCommand: true } : {}),
+    ...(historicalSnapshotRetirement ? { historicalSnapshotRetirement } : {}),
   };
 }
 
@@ -2696,7 +2946,7 @@ export async function cancelCheckRunInvocation(
   if (![1, 2, 15].includes(signal)) throw new Error('check-run-settlement: invalid cancellation signal');
   return mutateRecord(invocationId, options, async (directory, record) => {
     if (record.nonce !== nonce) throw new Error('check-run-settlement: wrong invocation nonce');
-    if (record.final) return record;
+    if (record.final || record.cancelledBeforeCommand || record.historicalSnapshotRetirement) return record;
     const selectedSignal = record.cancellation.signal ?? signal;
     const next = await updateRecord(directory, record, {
       // Keep the terminal native observation's phase so a racing authenticated final can still be admitted.
@@ -2987,12 +3237,14 @@ export async function releaseCheckRunSnapshot(
   });
 }
 
-/** Explicitly abandon failed-return recovery without accepting or rewriting the failed original result. */
+/** Explicitly abandon failed-return recovery without rewriting the original result.
+ * The removal callback verifies the retained snapshot against the original binding.
+ */
 export async function discardCheckRunFailedSnapshot(
   invocationId: string,
   nonce: string,
   decision: CheckRunFailedSnapshotDiscardDecision,
-  remove: (record: CheckRunInvocationRecord) => void | Promise<void>,
+  verifyAndRemove: (record: CheckRunInvocationRecord) => void | Promise<void>,
   options: CheckRunStateOptions = {},
 ): Promise<CheckRunInvocationRecord> {
   return mutateRecord(invocationId, options, async (directory, record) => {
@@ -3015,13 +3267,37 @@ export async function discardCheckRunFailedSnapshot(
       !custody
     )
       throw new Error('check-run-settlement: failed snapshot has no exact retained terminal custody');
+    const sourceRejected =
+      final.cleanup.source === 'changed' &&
+      final.preparedInputs.status === 'verified' &&
+      final.failures.primary.length > 0;
+    const originalCleanupVerified = final.cleanup.remote === 'verified' && final.cleanup.transportChild === 'reaped';
+    const publishedSource = decision.publishedSource;
+    const canDiscard =
+      publishedSource === undefined
+        ? native && (native.exitCode !== 0 || (sourceRejected && final.returns.status === 'empty'))
+        : native?.exitCode === 0 &&
+          !native.lifetimeFailure &&
+          REVISION.test(publishedSource) &&
+          originalCleanupVerified &&
+          sourceRejected &&
+          final.preparedInputs.sourceSha256 === record.binding.sourceSha256 &&
+          final.cleanup.failures.length === 0 &&
+          final.failures.cleanup.length === 0 &&
+          final.returns.status === 'missing' &&
+          final.returns.entries.length === 0 &&
+          final.returns.failures.length === 0 &&
+          record.returns.length > 0 &&
+          final.returns.declarationsSha256 === record.binding.returnsSha256 &&
+          final.returns.declarationsSha256 === jsonSha256(record.returns) &&
+          final.returns.missing.length === record.returns.length &&
+          final.returns.missing.every((path) => record.returns.includes(path));
     if (
       boundedHash(decision.bindingSha256, 'discard binding hash') !== checkRunBindingHash(record.binding) ||
       physical.host !== record.physical.host ||
       physical.run !== record.physical.run ||
       !native ||
-      native.exitCode === 0 ||
-      record.native.exitCode === 0 ||
+      !canDiscard ||
       native.exitCode !== record.native.exitCode ||
       native.lifetimeFailure !== record.native.lifetimeFailure ||
       native.receiptSha256 !== record.native.receiptSha256 ||
@@ -3037,22 +3313,267 @@ export async function discardCheckRunFailedSnapshot(
       validateFinalCustodyIdentity(record, custody) !== ''
     )
       throw new Error('check-run-settlement: failed snapshot discard differs from the original binding or result');
-    const originalCleanupVerified = final.cleanup.remote === 'verified' && final.cleanup.transportChild === 'reaped';
     // A separate exact observation can settle physical custody while the failed final remains immutable.
     if (
       final.cleanup.disposition !== 'unknown' ||
       (!originalCleanupVerified && !record.physicalCleanup?.transportChildReaped) ||
-      final.cleanup.source !== 'verified' ||
+      (final.cleanup.source !== 'verified' && final.cleanup.source !== 'changed') ||
       final.cleanup.localWorktree !== 'retained' ||
       !['delivered', 'received', 'reconciled', 'not-required'].includes(custody.delivery)
     )
       throw new Error('check-run-settlement: failed snapshot remote, transport or source cleanup is unverified');
-    await remove(record);
+    await verifyAndRemove(record);
     const updated = await updateRecord(directory, record, { snapshotCustody: 'removed' });
     const cleaned = await cleanupPrivateReferencesUnderLock(directory, updated, options);
     if (cleaned.failure) throw cleaned.failure;
     return cleaned.record;
   });
+}
+
+type HistoricalTransportEvidence = { uploadTranscript?: Buffer; cancelledRunTranscript?: Buffer };
+
+/** Check the original invocation and transcript without changing the record. */
+export function verifyHistoricalSnapshotRetirement(
+  record: CheckRunInvocationRecord,
+  value: CheckRunHistoricalSnapshotRetirement,
+  options: HistoricalTransportEvidence = {},
+): CheckRunHistoricalSnapshotRetirement {
+  const decision = validateHistoricalSnapshotRetirement(value);
+  const prior = record.historicalSnapshotRetirement;
+  if (
+    record.invocationId !== decision.invocationId ||
+    record.nonce !== decision.nonce ||
+    record.physical?.host !== decision.physical.host ||
+    record.physical?.run !== decision.physical.run ||
+    checkRunBindingHash(record.binding) !== decision.bindingSha256 ||
+    record.binding.sourceSha256 !== decision.sourceSha256 ||
+    record.snapshot?.sourceSha256 !== decision.sourceSha256 ||
+    (prior && jsonSha256(prior) !== jsonSha256(decision))
+  )
+    throw new Error('check-run-settlement: historical retirement differs from the exact invocation or prior decision');
+  const upload = decision.uploadTranscriptSha256 !== undefined;
+  const packingTimeout = upload && decision.executor.exitCode === 124;
+  const preCommandCancellation =
+    upload && decision.unproducedReturns !== undefined && record.cancelledBeforeCommand === true;
+  if (
+    upload &&
+    !historicalPreCommandTransportFailureMatches(record, decision, preCommandCancellation, options.uploadTranscript)
+  )
+    throw new Error(
+      'check-run-settlement: historical upload retirement needs the original pre-command transport transcript',
+    );
+  const cancelledRun = decision.cancelledRunTranscriptSha256 !== undefined;
+  if (cancelledRun && !historicalCancelledRunMatches(record, decision, options.cancelledRunTranscript))
+    throw new Error('check-run-settlement: historical cancellation needs the original command-start transcript');
+  if (prior && record.snapshotCustody === 'removed') return decision;
+  const cancellation = record.cancellation;
+  const cleanup = record.physicalCleanup;
+  const reviewedEquivalent = decision.sourceCoverage.kind === 'reviewed-equivalent';
+  const reviewedLegacySlot = reviewedEquivalent && upload;
+  const reviewedCancellation = reviewedEquivalent && !reviewedLegacySlot;
+  const reviewedPreCommand = reviewedCancellation || packingTimeout;
+  const cleanupMatches = reviewedPreCommand
+    ? checkRunSnapshotReleaseKind(record) === 'cancelled-before-command' &&
+      cleanup?.remote.status === 'verified' &&
+      cancellation.signal !== null &&
+      (packingTimeout ||
+        decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
+        decision.executor.exitCode === 128 + cancellation.signal)
+    : cancelledRun
+      ? cancellation.requested &&
+        cancellation.signal !== null &&
+        record.transportChild &&
+        cleanup?.transportChildReaped &&
+        (decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
+          (decision.executor.exitCode === 128 + cancellation.signal &&
+            cleanup.transportIdentity === 'gone-or-replaced'))
+      : !record.transportChild &&
+        (upload && !preCommandCancellation
+          ? !cancellation.requested && cancellation.signal === null
+          : cancellation.requested &&
+            cancellation.signal !== null &&
+            (preCommandCancellation || decision.executor.exitCode === 128 + cancellation.signal));
+  if (
+    record.phase !== 'unknown' ||
+    (record.snapshotCustody !== 'owned' &&
+      !((decision.unproducedReturns || reviewedLegacySlot) && record.snapshotCustody === null)) ||
+    (reviewedLegacySlot && cleanup?.remote.status !== 'verified') ||
+    !record.candidateWorkspace ||
+    !cleanupMatches ||
+    !cleanup?.reconciliationTransportChildReaped ||
+    Boolean(record.cancelledBeforeCommand) !== (reviewedPreCommand || preCommandCancellation) ||
+    record.native ||
+    record.final ||
+    record.finalCustody ||
+    record.failure === null ||
+    Boolean(record.returns.length) !== Boolean(decision.unproducedReturns) ||
+    record.binding.returnsSha256 !== jsonSha256(record.returns)
+  )
+    throw new Error(
+      'check-run-settlement: historical retirement needs the original artifact-free interruption and verified cleanup',
+    );
+  return decision;
+}
+
+/** Retire reviewed local source without accepting a native result or revising physical cleanup. */
+export async function retireHistoricalCheckRunSnapshot(
+  value: CheckRunHistoricalSnapshotRetirement,
+  remove: (
+    record: CheckRunInvocationRecord,
+    approved: CheckRunHistoricalSnapshotRetirement,
+    pin: () => Promise<void>,
+  ) => Promise<void>,
+  options: CheckRunStateOptions & HistoricalTransportEvidence = {},
+): Promise<CheckRunInvocationRecord> {
+  const decision = validateHistoricalSnapshotRetirement(value);
+  return mutateRecord(decision.invocationId, options, async (directory, record) => {
+    verifyHistoricalSnapshotRetirement(record, decision, options);
+    if (record.historicalSnapshotRetirement && record.snapshotCustody === 'removed') return record;
+    await remove(record, decision, async () => {
+      if (!record.historicalSnapshotRetirement)
+        record = await updateRecord(directory, record, { historicalSnapshotRetirement: decision });
+    });
+    if (!record.historicalSnapshotRetirement)
+      throw new Error('check-run-settlement: historical removal needs a pinned decision');
+    const updated = await updateRecord(directory, record, { snapshotCustody: 'removed' });
+    return (await cleanupPrivateReferencesUnderLock(directory, updated, options)).record;
+  });
+}
+
+function historicalSlotTakeTimeoutMatches(
+  failure: string,
+  decision: CheckRunHistoricalSnapshotRetirement,
+  invocation: 'recorded' | 'legacy' | 'either',
+): boolean {
+  const { host, run } = decision.physical;
+  const prefix = `remote-check: connection to ${host} failed during slot take before a result; `;
+  if (!failure.startsWith(prefix)) return false;
+  try {
+    const diagnostic = closedObject(
+      parseUniqueJson(failure.slice(prefix.length)),
+      [
+        'kind',
+        'invocation',
+        'physicalRun',
+        'run',
+        'connection',
+        'pid',
+        'exitCode',
+        'signal',
+        'timeoutMs',
+        'stderrBytes',
+        'stderrTruncated',
+        'stderrTail',
+      ],
+      'historical slot take child diagnostic',
+    );
+    return (
+      diagnostic.kind === 'progress-timeout' &&
+      (invocation === 'legacy'
+        ? diagnostic.invocation === null
+        : diagnostic.invocation === decision.invocationId ||
+          (invocation === 'either' && diagnostic.invocation === null)) &&
+      diagnostic.physicalRun === null &&
+      diagnostic.run === run &&
+      diagnostic.connection === host &&
+      typeof diagnostic.pid === 'number' &&
+      Number.isSafeInteger(diagnostic.pid) &&
+      diagnostic.pid > 0 &&
+      diagnostic.exitCode === 255 &&
+      diagnostic.signal === null &&
+      diagnostic.timeoutMs === 120_000 &&
+      diagnostic.stderrBytes === 0 &&
+      diagnostic.stderrTruncated === false &&
+      diagnostic.stderrTail === ''
+    );
+  } catch {
+    return false;
+  }
+}
+
+function historicalPreCommandTransportFailureMatches(
+  record: CheckRunInvocationRecord,
+  decision: CheckRunHistoricalSnapshotRetirement,
+  preCommandCancellation: boolean,
+  transcript?: Buffer,
+): boolean {
+  if (!transcript || transcript.length > CHECK_RUN_SETTLEMENT_MAX_BYTES || !record.snapshot || record.failure === null)
+    return false;
+  if (createHash('sha256').update(transcript).digest('hex') !== decision.uploadTranscriptSha256) return false;
+  const output = transcript.toString('utf8').split(/\r\n|\r|\n/);
+  const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${record.snapshot.workspace} source-sha256=${decision.sourceSha256}`;
+  const lines = output.filter(Boolean);
+  const noCommandStart = !lines.some((line) => line.startsWith('remote-check: running on '));
+  if (decision.executor.exitCode === 124) {
+    const connection = /^remote-check: connection [0-9]+(?:\.[0-9]+)? s on (\S+)$/.exec(lines.at(-4) ?? '');
+    const wrapperExit = lines.at(-1) ?? '';
+    return (
+      noCommandStart &&
+      record.cancellation.signal === 15 &&
+      record.failure === 'check-git: native Git snapshot packing failed' &&
+      lines.at(-2) === record.failure &&
+      lines.at(-3) === frozen &&
+      connection?.[1] === decision.physical.host &&
+      /^error: script "[\w:-]+" exited with code 143$/.test(wrapperExit)
+    );
+  }
+  if (preCommandCancellation) return record.failure === '' && lines.at(-1) === frozen && noCommandStart;
+  const reaped =
+    /^remote-check: connection to ([^ ]+) failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after [1-9][0-9]* ms without increasing transfer bytes \(last observed byte count: (?:none|[0-9]+)\)$/.exec(
+      record.failure,
+    );
+  const baseLookup =
+    record.failure ===
+    `remote-check: connection to ${decision.physical.host} failed during base lookup before a result`;
+  const onlyLegacySlot = decision.sourceCoverage.kind === 'reviewed-equivalent';
+  const legacyCustody =
+    record.snapshotCustody === null ||
+    (record.snapshotCustody === 'removed' && record.historicalSnapshotRetirement !== undefined);
+  if (onlyLegacySlot && !legacyCustody) return false;
+  const slotTake = historicalSlotTakeTimeoutMatches(
+    record.failure,
+    decision,
+    onlyLegacySlot ? 'legacy' : decision.unproducedReturns !== undefined && legacyCustody ? 'either' : 'recorded',
+  );
+  if (onlyLegacySlot && !slotTake) return false;
+  if (
+    record.failure ===
+    `remote-check: connection to ${decision.physical.host} failed during workspace upload before a result`
+  ) {
+    // The launcher prints the transfer duration only after awaiting rsync and draining its output.
+    const transfer =
+      /^remote-check: rsync \d+\.\d{3} s on (\S+)(?:, \d+ bytes sent)?, \d+ files, (?:overlay after GitHub fetch|checksum copy-dest|full tree)$/.exec(
+        lines.at(-3) ?? '',
+      );
+    const exit = /^rsync error: .+ \(code (?:10|12|30|35|255)\) at \S+ \[\S+\]$/.test(lines.at(-4) ?? '');
+    return (
+      noCommandStart &&
+      exit &&
+      transfer?.[1] === decision.physical.host &&
+      lines.at(-2) === frozen &&
+      lines.at(-1) === record.failure
+    );
+  }
+  if (!baseLookup && !slotTake && reaped?.[1] !== decision.physical.host) return false;
+  if (baseLookup || slotTake) {
+    return lines.at(-2) === frozen && lines.at(-1) === record.failure && noCommandStart;
+  }
+  const retained = output.indexOf(frozen);
+  return retained >= 0 && output.indexOf(record.failure, retained + 1) >= 0;
+}
+
+function historicalCancelledRunMatches(
+  record: CheckRunInvocationRecord,
+  decision: CheckRunHistoricalSnapshotRetirement,
+  transcript?: Buffer,
+): boolean {
+  if (!transcript || transcript.length > CHECK_RUN_SETTLEMENT_MAX_BYTES || !record.snapshot || record.failure !== '')
+    return false;
+  if (createHash('sha256').update(transcript).digest('hex') !== decision.cancelledRunTranscriptSha256) return false;
+  const lines = transcript.toString('utf8').split(/\r\n|\r|\n/);
+  const started = lines.indexOf(`remote-check: running on ${decision.physical.host}`);
+  const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${record.snapshot.workspace} source-sha256=${decision.sourceSha256}`;
+  return started >= 0 && lines.indexOf(frozen, started + 1) >= 0;
 }
 
 export async function discardCheckRunPreparedExecution(
@@ -3126,12 +3647,29 @@ export async function setCheckRunUnknown(
   invocationId: string,
   nonce: string,
   reason: string,
-  options: CheckRunStateOptions = {},
+  options: CheckRunStateOptions & {
+    /** Supply only after the original controller has returned from its pre-command transport. */
+    preCommandPhysical?: CheckRunPhysicalIdentity;
+  } = {},
 ): Promise<CheckRunInvocationRecord> {
   return mutateRecord(invocationId, options, async (directory, record) => {
     if (record.nonce !== nonce) throw new Error('check-run-settlement: wrong invocation nonce');
     if (record.final && record.final.cleanup.disposition === 'settled') return record;
-    return updateRecord(directory, record, { phase: 'unknown', failure: boundedText(reason, 'failure detail') });
+    const beforeCommand = options.preCommandPhysical;
+    const observedCancellation =
+      beforeCommand &&
+      record.phase === 'cancel-requested' &&
+      record.cancellation.requested &&
+      record.physical?.host === beforeCommand.host &&
+      record.physical.run === beforeCommand.run &&
+      !record.transportChild &&
+      !record.native &&
+      !record.final;
+    return updateRecord(directory, record, {
+      phase: 'unknown',
+      failure: boundedText(reason, 'failure detail'),
+      ...(observedCancellation ? { cancelledBeforeCommand: true } : {}),
+    });
   });
 }
 
@@ -3163,8 +3701,11 @@ function usage(): string {
     '  bun scripts/check-run-settlement.ts cancel <invocation-id> [--signal 1|2|15] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile <invocation-id> [--cleanup-only] [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile --descriptor <absolute-private-json> [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
-    '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
-    '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--published-replay-base <full-commit-id>] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--published-source <full-commit-id>] [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json> [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision <absolute-private-json> --transcript <absolute-private-file> [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts retire-interrupted-run-snapshot --decision <absolute-private-json> --transcript <absolute-private-file> [--state-dir <absolute-dir>]',
   ].join('\n');
 }
 
@@ -3173,7 +3714,10 @@ async function main(): Promise<void> {
   const stateAt = args.indexOf('--state-dir');
   const stateDirectory = stateAt >= 0 ? args[stateAt + 1] : undefined;
   const stateOptions = stateDirectory ? { stateDirectory } : {};
+  const replayBaseFlag = '--published-replay-base';
   try {
+    if (operation !== 'maintain' && args.includes(replayBaseFlag))
+      throw new Error(`${replayBaseFlag} is only valid for maintain`);
     if (operation === 'register') {
       const bindingAt = args.indexOf('--binding');
       const file = bindingAt >= 0 ? args[bindingAt + 1] : undefined;
@@ -3220,36 +3764,88 @@ async function main(): Promise<void> {
             ...(cleanupOnly ? { cleanupOnly: true } : {}),
           });
       process.stdout.write(`${JSON.stringify(reconciled)}\n`);
-    } else if (operation === 'discard-failed-snapshot') {
+    } else if (
+      operation === 'retire-cancelled-snapshot' ||
+      operation === 'retire-upload-failed-snapshot' ||
+      operation === 'retire-interrupted-run-snapshot'
+    ) {
       const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
+      const decisionFile = selected[1];
+      const upload = operation === 'retire-upload-failed-snapshot';
+      const cancelledRun = operation === 'retire-interrupted-run-snapshot';
+      const usesTranscript = upload || cancelledRun;
+      const transcriptFile = usesTranscript ? selected[3] : undefined;
       if (
-        selected.length !== 4 ||
-        selected[1] !== '--nonce' ||
-        selected[3] !== '--abandon-returns' ||
+        selected.length !== (usesTranscript ? 4 : 2) ||
+        selected[0] !== '--decision' ||
+        !decisionFile ||
+        !isAbsolute(decisionFile) ||
+        (usesTranscript && (selected[2] !== '--transcript' || !transcriptFile || !isAbsolute(transcriptFile))) ||
         (stateAt >= 0 && (!stateDirectory || !isAbsolute(stateDirectory)))
       )
-        throw new Error('discard-failed-snapshot requires an id, original --nonce and --abandon-returns');
+        throw new Error(`${operation} requires absolute private evidence files`);
+      const bytes = readPrivateFile(
+        decisionFile,
+        CHECK_RUN_SETTLEMENT_MAX_BYTES,
+        'historical snapshot retirement decision',
+      );
+      const decision = validateHistoricalSnapshotRetirement(parseUniqueJson(bytes.toString('utf8')));
+      if (
+        upload !== (decision.uploadTranscriptSha256 !== undefined) ||
+        cancelledRun !== (decision.cancelledRunTranscriptSha256 !== undefined)
+      )
+        throw new Error('check-run-settlement: historical retirement evidence does not match the selected operation');
+      const transcript = transcriptFile
+        ? readPrivateFile(transcriptFile, CHECK_RUN_SETTLEMENT_MAX_BYTES, 'historical transport transcript')
+        : undefined;
+      const checkRun = await import('./check-run.ts');
+      const retired = await checkRun.retireRegisteredHistoricalCheckRunSnapshot(decision, {
+        ...stateOptions,
+        ...(upload && { uploadTranscript: transcript }),
+        ...(cancelledRun && { cancelledRunTranscript: transcript }),
+      });
+      const result = usesTranscript
+        ? { invocationId: retired.invocationId, snapshotCustody: retired.snapshotCustody }
+        : retired;
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+    } else if (operation === 'discard-failed-snapshot') {
+      const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
+      const publishedSource = selected[5];
+      if (
+        (selected.length !== 4 && (selected.length !== 6 || selected[4] !== '--published-source')) ||
+        selected[1] !== '--nonce' ||
+        selected[3] !== '--abandon-returns' ||
+        (publishedSource !== undefined && !REVISION.test(publishedSource)) ||
+        (stateAt >= 0 && (!stateDirectory || !isAbsolute(stateDirectory)))
+      )
+        throw new Error(
+          'discard-failed-snapshot requires an id, original --nonce and --abandon-returns; --published-source requires a full commit ID',
+        );
       const checkRun = await import('./check-run.ts');
       const discarded = await checkRun.discardRegisteredCheckRunFailedSnapshot(
         selected[0]!,
         selected[2]!,
         true,
-        stateOptions,
+        publishedSource === undefined ? stateOptions : { ...stateOptions, publishedSource },
       );
       process.stdout.write(`${JSON.stringify(discarded)}\n`);
     } else if (operation === 'maintain') {
       const cursorAt = args.indexOf('--cursor');
       const limitAt = args.indexOf('--limit');
       const removalsAt = args.indexOf('--max-removals');
+      const replayBaseAt = args.indexOf(replayBaseFlag);
       const cursor = cursorAt < 0 ? null : args[cursorAt + 1]!;
       const limit = limitAt < 0 ? 32 : Number(args[limitAt + 1]);
       const maxRemovals = removalsAt < 0 ? 2 : Number(args[removalsAt + 1]);
+      const publishedReplayBase = replayBaseAt < 0 ? undefined : args[replayBaseAt + 1];
       if (
         (cursorAt >= 0 && !cursor) ||
         (limitAt >= 0 && (!Number.isSafeInteger(limit) || limit < 1 || limit > CHECK_RUN_SETTLEMENT_MAX_ITEMS)) ||
         (removalsAt >= 0 && (!Number.isSafeInteger(maxRemovals) || maxRemovals < 0 || maxRemovals > 2))
       )
         throw new Error('maintain needs a valid cursor, a page limit from 1-64, and a removal limit from 0-2');
+      if (replayBaseAt >= 0 && (!publishedReplayBase || args.lastIndexOf(replayBaseFlag) !== replayBaseAt))
+        throw new Error(`maintain needs one ${replayBaseFlag} commit`);
       const checkRun = await import('./check-run.ts');
       const report = await checkRun.maintainCheckRunSnapshots({
         ...stateOptions,
@@ -3257,6 +3853,7 @@ async function main(): Promise<void> {
         limit,
         maxRemovals,
         apply: args.includes('--apply'),
+        ...(publishedReplayBase === undefined ? {} : { publishedReplayBase }),
       });
       process.stdout.write(`${JSON.stringify(report)}\n`);
     } else {

@@ -75,6 +75,7 @@ export const LINKS_PROJECTED = 'com.rezics.semantic.links.projected.v1' as const
 export const IDENTITY_SCOPE_RETIREMENT = 'com.rezics.semantic.identity-scope.retirement.v1' as const;
 export const IDENTITY_SCOPE_NATIVE_ASSOCIATED = 'com.rezics.semantic.identity-scope.native-associated.v1' as const;
 export const IDENTITY_SCOPE_DIRECTORY_ENROLLED = 'com.rezics.semantic.identity-scope.directory-enrolled.v1' as const;
+export const IDENTITY_SCOPE_PREARM_RECEIVED = 'com.rezics.semantic.identity-scope.prearm-received.v1' as const;
 export const IDENTITY_EPOCH_ADMITTED = 'com.rezics.semantic.identity-epoch.admitted.v1' as const;
 export const IDENTITY_EPOCH_HOME_AVAILABLE = 'com.rezics.semantic.identity-epoch.home-available.v1' as const;
 export const IDENTITY_EPOCH_PROGRESS = 'com.rezics.semantic.identity-epoch.progress.v1' as const;
@@ -128,6 +129,14 @@ const publicationComponent = Type.Object(
   { kind: Type.Union(['label', 'fact', 'cover', 'relation'].map((value) => Type.Literal(value))), key: Type.String() },
   { additionalProperties: false },
 );
+
+/** These events fence Source custody. Receivers advance from the exact native receipts. */
+export const IDENTITY_SCOPE_PREARM_EVENTS = {
+  [IDENTITY_SCOPE_PREARM_RECEIVED]: Type.Object(
+    { captureId: UUID, disposition: Type.Union([Type.Literal('unsafe'), Type.Literal('cancelled')]) },
+    { additionalProperties: false },
+  ),
+} as const;
 
 /** Closed semantic event catalogue. Envelope identity and ordering belong to the kernel. */
 export const SEMANTIC_EVENTS = {
@@ -260,6 +269,7 @@ export const SEMANTIC_EVENTS = {
   ),
   [RECORD_DELETED]: Type.Union([contextLifecycle, candidateLifecycle]),
   [RECORD_RESTORED]: Type.Union([contextLifecycle, candidateLifecycle]),
+  'com.rezics.source-update.reported.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.source-record.metadata-changed.v1': Type.Object(
     {
       source: Type.String({ pattern: '^[a-z][a-z0-9_-]{0,31}$' }),

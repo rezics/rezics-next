@@ -1,10 +1,10 @@
-import { createImportCliApplication } from './cli-application.ts';
-import { type ImportCliOptions, type ImportCliResult } from './cli-contract.ts';
-import { bindImportCliProcess, createImportCliHost, writeImportCliProcessResult } from './cli-host.ts';
+import { createImportCliApplication } from './cli/cli-application.ts';
+import { type ImportCliOptions, type ImportCliResult } from './cli/cli-contract.ts';
+import { bindImportCliProcess, createImportCliHost, writeImportCliProcessResult } from './cli/cli-host.ts';
 
-export type { ImportCliObserver, ImportCliOptions, ImportCliResult } from './cli-contract.ts';
-export { createImportCliApplication } from './cli-application.ts';
-export { createImportCliHost, bindImportCliProcess } from './cli-host.ts';
+export type { ImportCliObserver, ImportCliOptions, ImportCliResult } from './cli/cli-contract.ts';
+export { createImportCliApplication } from './cli/cli-application.ts';
+export { createImportCliHost, bindImportCliProcess } from './cli/cli-host.ts';
 
 /** Parse and run one real importer acquisition without import-time work. */
 export async function runImportCli(argv: readonly string[], options: ImportCliOptions = {}): Promise<ImportCliResult> {

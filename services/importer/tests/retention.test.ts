@@ -3,10 +3,14 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync,
 import { join, resolve } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { parseRetentionArgs } from '../src/retention-cli.ts';
-import { RETENTION_DELETE_PHASES, applyRetentionPlan, type RetentionDeletePhase } from '../src/retention.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { parseRetentionArgs } from '../src/ops/retention/retention-cli.ts';
+import {
+  RETENTION_DELETE_PHASES,
+  applyRetentionPlan,
+  type RetentionDeletePhase,
+} from '../src/ops/retention/retention.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const source = 'wikidata';

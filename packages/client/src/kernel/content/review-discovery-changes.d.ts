@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { ReviewDiscoveryOrigin } from './review-discovery-events.ts';
 import type { IndexedReview, ReviewDiscoverySource } from './review-discovery.ts';
 /** A receiving position orders invalidations, never native content revisions. */
@@ -27,6 +27,8 @@ export type ReviewDiscoveryRefresh = Readonly<{
     reviews: readonly IndexedReview[];
     removed: readonly string[];
 }>;
+/** Recovery scheduling hint. An actual receive revalidates the partition and journal cut. */
+export declare function readReviewDiscoveryJournalHeads(client: PoolClient, first: number, end: number): Promise<Map<number, bigint>>;
 /** Exact sparse identity journal. This is not another native population page or census.
  * A complete page proves receiving progress only, not that upstream effects are drained. */
 export declare function readReviewDiscoveryChanges(pool: Pool, partition: number, after?: bigint, limit?: number, through?: bigint): Promise<ReviewDiscoveryChangePage>;

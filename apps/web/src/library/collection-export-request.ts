@@ -1,5 +1,5 @@
 import type { FilterDocument } from '@rezics/filter';
-import type { CollectionPageResult, CollectionReadProvenance } from './collection-load';
+import { collectionRenderPolicy, type CollectionPageResult, type CollectionReadProvenance } from './collection-load';
 import type { CollectionPublicContext } from './collection-public-document';
 import { LIBRARY_PAGE_LIMIT } from './reads';
 import { validatePublicOrigin } from '../shell/origin';
@@ -17,6 +17,7 @@ export type CollectionExportCapture = Readonly<{
   population: ExportPopulation;
 }>;
 export type CollectionExportFile = { filename: string; mediaType: string; text: string };
+export type CollectionExportFormat = 'item-list' | 'markdown';
 export type CollectionExportResult =
   | { state: 'complete'; file: CollectionExportFile }
   | { state: 'unavailable' | 'changed' | 'preparation-required' | 'cancelled' };
@@ -126,38 +127,58 @@ function matches(capture: CollectionExportCapture, page: CollectionPageResult): 
   return current !== null && JSON.stringify(current) === JSON.stringify(capture);
 }
 
+function markdownLinkLabel(title: string): string {
+  // Keep each occurrence on its own checklist line and every punctuation mark literal.
+  return title.replace(/\r\n|[\r\n\u2028\u2029]/gu, ' ').replace(/[!-\/:-@\[-`{-~]/g, '\\$&');
+}
+
 /** Two bounded native FULL reads: admission and terminal disclosure. No stored allow or partial file. */
 export async function finishCollectionExport(
   capture: CollectionExportCapture,
   context: CollectionPublicContext,
   read: CollectionExportRead,
+  format: CollectionExportFormat = 'item-list',
 ): Promise<CollectionExportResult> {
+  const markdown = format === 'markdown';
+  if (markdown && (capture.provenance.mode !== 'anonymous' || capture.provenance.viewerId !== null))
+    return { state: 'unavailable' };
+
   try {
     const admitted = await read(capture);
+    if (markdown && !collectionRenderPolicy(admitted).completeItemList) return { state: 'unavailable' };
     if (!matches(capture, admitted)) return { state: 'changed' };
     const terminal = await read(capture);
+    if (markdown && !collectionRenderPolicy(terminal).completeItemList) return { state: 'unavailable' };
     if (!matches(capture, terminal)) return { state: 'changed' };
     const origin = validatePublicOrigin(context.origin);
+    const filename = `collection-${capture.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)}`;
+    const links = terminal.members.map((member) => {
+      const subject = member.subject!;
+      const title = pageText(libraryTitleValue(subject.label), context.locale).text;
+      const href = subjectHref({ id: subject.id, label: title }, context.locale).href;
+      return { title, url: new URL(href, origin).href };
+    });
+    if (markdown)
+      return {
+        state: 'complete',
+        file: {
+          filename: `${filename}.md`,
+          mediaType: 'text/markdown',
+          text: links.map(({ title, url }) => `- [ ] [${markdownLinkLabel(title)}](<${url}>)`).join('\n'),
+        },
+      };
+
     const items = terminal.members.map((member, index) => ({
       '@type': 'ListItem',
       ...(!capture.dynamic ? { identifier: capture.population[index]!.id } : {}),
       position: index + 1,
       ...(!capture.dynamic && 'note' in member && member.note !== null ? { description: member.note } : {}),
-      url: new URL(
-        subjectHref(
-          {
-            id: member.subject!.id,
-            label: pageText(libraryTitleValue(member.subject!.label), context.locale).text,
-          },
-          context.locale,
-        ).href,
-        origin,
-      ).href,
+      url: links[index]!.url,
     }));
     return {
       state: 'complete',
       file: {
-        filename: `collection-${capture.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)}.jsonld`,
+        filename: `${filename}.jsonld`,
         mediaType: 'application/ld+json',
         text: JSON.stringify({
           '@context': 'https://schema.org',

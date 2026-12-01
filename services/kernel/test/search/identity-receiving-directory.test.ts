@@ -209,6 +209,20 @@ function expectWriterProgress(result: SearchWriterPreparation, transactionId: st
 test.each([
   { label: 'selects the initial merge key', intent: 'merge', resumed: false, mode: 'input' },
   { label: 'dispatches and settles the exact accepted removal', intent: 'merge', resumed: false, mode: 'dispatch' },
+  {
+    label: 'retains the original bulk response after receipt serialization rollback',
+    intent: 'merge',
+    resumed: false,
+    mode: 'dispatch',
+    receiptFailure: 'serialization',
+  },
+  {
+    label: 'keeps the original dispatch uncertain after an unknown receipt commit',
+    intent: 'merge',
+    resumed: false,
+    mode: 'dispatch',
+    receiptFailure: 'unknown-commit',
+  },
   { label: 'retains a lost response as uncertain without resubmission', intent: 'merge', resumed: false, mode: 'lost' },
   { label: 'proves an original first absence under its own close', intent: 'unmerge', resumed: false, mode: 'first' },
   { label: 'hands off a released original during unmerge', intent: 'unmerge', resumed: false, mode: 'handoff' },
@@ -288,7 +302,7 @@ test.each([
   { label: 'refuses a moved input control home', intent: 'merge', resumed: true, mode: 'moved' },
   { label: 'refuses an unproved empty directory', intent: 'merge', resumed: false, mode: 'empty' },
   { label: 'refuses replacement of the checkpoint during sealing', intent: 'merge', resumed: true, mode: 'changed' },
-])('installed Search directory $label', async ({ intent: initialIntent, resumed, mode }) => {
+])('installed Search directory $label', async ({ intent: initialIntent, resumed, mode, receiptFailure }) => {
   let intent = initialIntent;
   let directoryScope = 'd'.repeat(64);
   const sameHomeMerge = mode === 'same-home-merge';
@@ -517,6 +531,8 @@ test.each([
   let receiptText: string | undefined;
   let writingBulk: { kind: string; transaction: string; bulk: unknown } | undefined;
   let retainedBulk: typeof writingBulk;
+  let rolledBackBulkReceipt: typeof writingBulk;
+  let bulkReceiptAttempts = 0;
   let bulkCalls = 0;
   let hold: HoldRow | undefined;
   let commonPlan:
@@ -1484,6 +1500,7 @@ test.each([
           committedOperation?.writer_token,
         ]);
         writingBulk = JSON.parse(String(values[7]));
+        bulkReceiptAttempts++;
         expect(writingBulk?.kind).toBe('identity-original-bulk');
         rows = [{}];
       } else if (sql === readSearchIdentityBulkResponseSql) {
@@ -1928,6 +1945,8 @@ test.each([
         event.armed = true;
         rows = [{ ordinal }];
       } else if (sql === 'COMMIT') {
+        if (receiptFailure === 'unknown-commit' && writingBulk)
+          throw new Error('Synthetic receipt COMMIT response lost');
         for (const event of captureQueue) expect(event.armed).toBe(true);
         capturedEvents.push(...captureQueue.splice(0));
         captureRole = undefined;
@@ -1965,11 +1984,17 @@ test.each([
         writingOperation = undefined;
         writingSearchAck = undefined;
         rows = [];
+      } else if (sql === 'ROLLBACK' && writingBulk) {
+        rolledBackBulkReceipt = writingBulk;
+        writingBulk = undefined;
+        return { command: 'ROLLBACK', rows: [], rowCount: 0 };
       } else if (sql === nativeCommit.sql) rows = [{}];
       else if (actorId && sql.startsWith('SELECT l.account_id::text,l.role FROM semantic.identity_epoch_job j'))
         rows = [{ account_id: actorId, role: 'actor' }];
       else if (sql === commandNoEffect['~standard'].query.text) rows = [['1', nativePosition()]];
       else if (sql === commandFence['~standard'].query.text) {
+        if (receiptFailure === 'serialization' && writingBulk && !rolledBackBulkReceipt)
+          throw Object.assign(new Error('could not serialize access due to concurrent update'), { code: '40001' });
         const partition = Number(values[commandFence.params.indexOf('partition_no')]);
         if (captureRoleTransaction) {
           const transaction = values[commandFence.params.indexOf('transaction_id')];
@@ -2019,6 +2044,7 @@ test.each([
         writing = undefined;
         writingOperation = undefined;
         writingSearchAck = undefined;
+        writingBulk = undefined;
       }
     },
   };
@@ -2458,6 +2484,17 @@ test.each([
             frontier: staged.frontier,
           };
           dispatchRequestPosition = String(request.native.position);
+          if (receiptFailure === 'unknown-commit') {
+            await expect(prepare(pool, request)).rejects.toThrow('Synthetic receipt COMMIT response lost');
+            expect(bulkReceiptAttempts).toBe(1);
+            expect(rolledBackBulkReceipt).toBeUndefined();
+            expect(retainedBulk).toBeUndefined();
+            expect(committedOperation?.state).toBe('dispatched');
+            await expect(prepare(pool, request)).rejects.toThrow('awaits the original uncertain dispatch result');
+            expect(bulkCalls).toBe(1);
+            expect(bulkReceiptAttempts).toBe(1);
+            return;
+          }
           if (mode === 'lost') {
             await expect(prepare(pool, request)).rejects.toThrow('Synthetic transport response lost');
             await expect(prepare(pool, request)).rejects.toThrow('awaits the original uncertain dispatch result');
@@ -2519,6 +2556,12 @@ test.each([
             const captured = await prepare(pool, request);
             expectWriterProgress(captured, retainedBulk?.transaction);
             expect(committedOperation?.state).toBe('dispatched');
+            if (receiptFailure === 'serialization') {
+              expect(bulkReceiptAttempts).toBe(2);
+              expect(rolledBackBulkReceipt?.bulk).toEqual(retainedBulk?.bulk);
+              expect(rolledBackBulkReceipt?.transaction).not.toBe(retainedBulk?.transaction);
+              expect(bulkCalls).toBe(1);
+            }
             expect(receiptText).toBeUndefined();
             expect(retainedBulk?.bulk).toEqual({
               errors: false,

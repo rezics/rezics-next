@@ -65,6 +65,7 @@ export {
   parseUpdate,
   parseCopyRestore,
   subjectId as copySubjectId,
+  copyLocationValue,
   vocabularyValue as copyVocabularyValue,
   revisionValue as copyRevisionValue,
   parseCopyConditionFields,

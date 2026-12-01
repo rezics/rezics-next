@@ -1,9 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { act, createElement as h, useState } from 'react';
+import { act, createElement as h } from 'react';
+import type { ChangesRead } from '../src/features/catalogue/subject-changes';
 import type { OverviewValue, Section } from '../src/features/pages/overview';
 import type { RelationGroupRequest } from '../src/features/pages/relation-stream-query';
-import type { RelationHistorySelection } from '../src/features/pages/subject-history';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 
@@ -21,15 +21,23 @@ test('relation readers and history keep exact selection across continuation keyb
     Element: window.Element,
     Node: window.Node,
     getComputedStyle: window.getComputedStyle.bind(window),
+    scrollTo: window.scrollTo.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const held: { request: RelationGroupRequest; resolve(value: Section): void; reject(error: Error): void }[] = [];
+  const history: { input: unknown; resolve(value: ChangesRead): void }[] = [];
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
+  mock.module('../src/features/catalogue/subject-changes-actions', () => ({
+    loadSubjectChanges: (input: unknown) => new Promise<ChangesRead>((resolve) => history.push({ input, resolve })),
+    loadSubjectChange: () => {
+      throw new Error('The embedded reading has no detail command');
+    },
+  }));
   const { relationGroupKey } = await import('../src/features/pages/relation-stream-query');
   mock.module('../src/features/pages/relation-stream-query', () => ({
     relationGroupKey,
@@ -41,7 +49,9 @@ test('relation readers and history keep exact selection across continuation keyb
     { QueryClient, QueryClientProvider },
     routing,
     { RelationStream },
-    { RelationHistorySelectionView },
+    { RelationHistorySlot },
+    { SubjectChangesSession },
+    { PageVisitBinding },
     { defaultReader },
     { sessionQuery },
     { setLocale },
@@ -52,6 +62,8 @@ test('relation readers and history keep exact selection across continuation keyb
     import('@tanstack/react-router'),
     import('../src/features/pages/relation-stream'),
     import('../src/features/pages/subject-history-view'),
+    import('../src/features/catalogue/subject-changes-session'),
+    import('../src/subject/page-visit-binding'),
     import('../src/subject/reader'),
     import('../src/session/query'),
     import('../src/paraglide/runtime.js'),
@@ -61,16 +73,6 @@ test('relation readers and history keep exact selection across continuation keyb
   const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testingLibrary));
   setLocale('zh-Hans', { reload: false });
   const subject = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
-  const selection: RelationHistorySelection = {
-    subject,
-    label: '旅程的作品',
-    locale: 'zh-Hans',
-    view: 'relations',
-    node: 'appearances',
-    property: 'ex:appearance',
-    direction: 'forward',
-    cursor: 'page-two',
-  };
   const value = {
     subject,
     subjectLabel: '旅程的作品',
@@ -124,21 +126,16 @@ test('relation readers and history keep exact selection across continuation keyb
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null });
+  const currentHref = `/zh-Hans/subjects/${subject}/work/relations`;
+  const reading = page(['人物0', '人物1', '人物2', '人物3', '人物4'], 'page-two');
   const route = routing.createRootRoute({
-    component: () => {
-      const [reading, setReading] = useState(() => page(['人物0', '人物1', '人物2', '人物3', '人物4'], 'page-two'));
-      const [history, setHistory] = useState({
-        revisions: [
-          { revision: 1, kind: 'create' },
-          { revision: 2, kind: 'propose' },
-          { revision: 3, kind: 'accept' },
-          { revision: 4, kind: 'adopt' },
-        ],
-        next: 'history-two',
-      });
-      return h(
-        'div',
-        { className: 'space-y-8' },
+    component: () =>
+      h(
+        RelationHistorySlot.Provider,
+        {
+          value: (relationSelection) =>
+            h(SubjectChangesSession, { id: subject, locale: 'zh-Hans', currentHref, relationSelection }),
+        },
         h(RelationStream, {
           value,
           section: reading,
@@ -146,34 +143,11 @@ test('relation readers and history keep exact selection across continuation keyb
           view: 'relations',
           title: '関係',
         }),
-        h(RelationHistorySelectionView, {
-          selection: { ...selection, cursor: reading.ok ? (reading.body.next as string | null) : selection.cursor },
-          returned: reading.ok ? (reading.body.relations as unknown[]).length : 0,
-          revisions: history.revisions,
-          next: history.next,
-          locale: 'zh-Hans',
-          onRetry: (href: string, event: { preventDefault(): void }) => {
-            event.preventDefault();
-            setReading(page(['人物5', '人物6', '人物7', '人物8', '人物9'], null));
-            void href;
-          },
-          onMoreHistory: (cursor: string) => {
-            expect(cursor).toBe('history-two');
-            setHistory({
-              revisions: [
-                { revision: 5, kind: 'propose' },
-                { revision: 6, kind: 'adopt' },
-              ],
-              next: null,
-            });
-          },
-        }),
-      );
-    },
+      ),
   });
   const router = routing.createRouter({
     routeTree: route,
-    history: routing.createMemoryHistory({ initialEntries: ['/zh-Hans/subjects/work/relations'] }),
+    history: routing.createMemoryHistory({ initialEntries: [currentHref] }),
   });
   await router.load();
   const host = window.document.createElement('main');
@@ -181,13 +155,32 @@ test('relation readers and history keep exact selection across continuation keyb
   const root = createRoot(host as unknown as HTMLElement);
   const user = userEvent.setup({ document: window.document });
   const render = () =>
-    act(async () => root.render(h(QueryClientProvider, { client }, h(routing.RouterProvider, { router }))));
+    act(async () =>
+      root.render(
+        h(QueryClientProvider, { client }, h(PageVisitBinding, { children: h(routing.RouterProvider, { router }) })),
+      ),
+    );
   const flush = () =>
     act(async () => {
       await Bun.sleep(0);
     });
   try {
     await render();
+    const historyPage = (revision: number, next: string | null): ChangesRead => ({
+      kind: 'ready',
+      session: 'history-session',
+      page: {
+        id: subject,
+        title: { text: '旅程的作品', lang: 'zh-Hans' },
+        typeLabel: { text: '', lang: undefined },
+        href: currentHref,
+        revisions: [{ revision, kind: 'adopt' }],
+        next,
+      },
+    });
+    expect(history[0]!.input).toMatchObject({ data: { id: subject, expectedReader: null, cursor: undefined } });
+    await act(async () => history[0]!.resolve(historyPage(4, 'history-two')));
+    expect(history).toHaveLength(1);
     expect(host.querySelector('[data-slot="subject-history-count"]')?.textContent?.trim()).toBe('');
     expect(host.querySelector('[data-slot="subject-history-stream"]')?.textContent).toContain('appearances');
     expect(host.querySelector('[data-slot="subject-history-stream"]')?.textContent).toContain('forward');
@@ -197,6 +190,7 @@ test('relation readers and history keep exact selection across continuation keyb
     expect(window.document.activeElement).toBe(more);
     await act(async () => user.keyboard('{Enter}'));
     await flush();
+    expect(history).toHaveLength(1);
     expect(held[0]!.request).toMatchObject({
       subject,
       locale: 'zh-Hans',
@@ -206,18 +200,37 @@ test('relation readers and history keep exact selection across continuation keyb
     });
     held[0]!.resolve(page(['人物5', '人物6', '人物7', '人物8', '人物9'], null));
     await flush();
-    expect([...host.querySelectorAll('article')].some((row) => row.textContent?.includes('人物5'))).toBe(true);
+    expect(host.textContent).toContain('人物6');
     expect(host.querySelector('[data-slot="continue-group"]')).toBeNull();
+    expect(history).toHaveLength(1);
+    const changes = host.querySelector<HTMLAnchorElement>('[data-slot="subject-history-changes"]')!;
+    const via = new URL(changes.href).searchParams.get('via')!;
+    expect(new URL(via, window.location.origin).searchParams.get('cursor')).toBe('page-two');
+    expect(host.querySelector('[data-slot="subject-history-stream"]')?.textContent).not.toContain('page-two');
     const historyMore = host.querySelector<HTMLButtonElement>('[data-slot="subject-history-more"]')!;
     historyMore.focus();
     await act(async () => user.keyboard('{Enter}'));
     await flush();
+    const continued = {
+      data: { id: subject, expectedReader: null, cursor: 'history-two', session: 'history-session' },
+    };
+    expect(history[1]!.input).toMatchObject(continued);
+    await act(async () => history[1]!.resolve({ kind: 'unavailable' }));
+    expect(host.querySelector('[data-slot="subject-history-revisions"]')?.textContent).toContain('4');
+    const historyRetry = host.querySelector<HTMLButtonElement>('[data-changes-focus="failure"] button')!;
+    await act(async () => user.click(historyRetry));
+    expect(history[2]!.input).toMatchObject(continued);
+    await act(async () => history[2]!.resolve(historyPage(5, 'history-three')));
     expect(host.querySelector('[data-slot="subject-history-revisions"]')?.textContent).toContain('5');
-    expect(host.querySelector('[data-slot="subject-history-more"]')).toBeNull();
+    await act(async () => user.click(host.querySelector<HTMLButtonElement>('[data-slot="subject-history-more"]')!));
+    expect(history[3]!.input).toMatchObject({ data: { cursor: 'history-three' } });
+    await act(async () => client.removeQueries({ queryKey: sessionQuery.queryKey }));
+    await act(async () => history[3]!.resolve(historyPage(6, null)));
+    expect(host.querySelector('[data-slot="subject-history-revisions"]')).toBeNull();
     const retry = host.querySelector<HTMLAnchorElement>('[data-slot="subject-history-retry"]')!;
     expect(new URL(retry.href).searchParams.get('node')).toBe('appearances');
     expect(new URL(retry.href).searchParams.get('streamDirection')).toBe('forward');
-    window.resizeTo(1280, 800);
+    window.happyDOM.setWindowSize({ width: 1280, height: 800 });
     expect(window.innerWidth).toBe(1280);
     expect(retry.className).toContain('hitbox-[9px]');
     expect(retry.className).toContain('min-h-7');

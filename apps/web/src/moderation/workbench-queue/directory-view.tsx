@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { moderationDirectoryPage, type ModerationDirectoryPage } from './directory';
-import { workbenchDirectorySearch, workbenchSearch, type WorkbenchSearch } from './scope';
+import { workbenchDirectorySearch, workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './scope';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start';
 
@@ -102,45 +102,69 @@ export function ModerationDirectory({
                 ) : null}
               </div>
               <div className="flex min-w-0 flex-wrap gap-2">
-                {entry.queues.map((queue) => (
-                  <Button
-                    key={queue}
-                    data-moderation-scope
-                    type="button"
-                    variant="outline"
-                    className={`${control} flex-1 justify-start`}
-                    disabled={!allowed}
-                    aria-describedby={!allowed ? `${key}-advice` : undefined}
-                    aria-label={`${entry.label}: ${
-                      queue === 'appeals'
-                        ? m.moderation_workbench_queue_appeals()
-                        : queue === 'resolved'
-                          ? m.moderation_workbench_queue_resolved()
-                          : m.moderation_workbench_queue_reports()
-                    }`}
-                    onClick={() => {
-                      if (!allowed || !live()) return;
-                      onSearch(
-                        workbenchSearch({
-                          queue,
-                          order: 'newest',
-                          directory: true,
-                          directoryCursor: search.directoryCursor,
-                          directoryRealm: search.realm,
-                          ...(scope.kind === 'board'
-                            ? { board: scope.id, ...(entry.parent ? { realm: entry.parent.id } : {}) }
-                            : { scope: 'catalogue' }),
-                        }),
-                      );
-                    }}
-                  >
-                    {queue === 'appeals'
+                {entry.queues.map((queue) => {
+                  const label =
+                    queue === 'appeals'
                       ? m.moderation_workbench_queue_appeals()
                       : queue === 'resolved'
                         ? m.moderation_workbench_queue_resolved()
-                        : m.moderation_workbench_queue_reports()}
-                  </Button>
-                ))}
+                        : m.moderation_workbench_queue_reports();
+                  const name = `${entry.label}: ${label}`;
+                  const className = `${control} flex-1 justify-start`;
+                  if (!allowed)
+                    return (
+                      <Button
+                        key={queue}
+                        data-moderation-scope
+                        type="button"
+                        variant="outline"
+                        className={className}
+                        disabled
+                        aria-describedby={`${key}-advice`}
+                        aria-label={name}
+                      >
+                        {label}
+                      </Button>
+                    );
+                  const next = workbenchSearch({
+                    queue,
+                    order: 'newest',
+                    directory: true,
+                    directoryCursor: search.directoryCursor,
+                    directoryRealm: search.realm,
+                    ...(scope.kind === 'board'
+                      ? { board: scope.id, ...(entry.parent ? { realm: entry.parent.id } : {}) }
+                      : { scope: 'catalogue' }),
+                  });
+                  return (
+                    <a
+                      key={queue}
+                      data-moderation-scope
+                      aria-label={name}
+                      className={buttonVariants({ variant: 'outline', className })}
+                      href={localizeHref(workbenchQueueHref(next))}
+                      onClick={(event) => {
+                        if (!live()) {
+                          event.preventDefault();
+                          return;
+                        }
+                        if (
+                          event.defaultPrevented ||
+                          event.button !== 0 ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return;
+                        event.preventDefault();
+                        onSearch(next);
+                      }}
+                    >
+                      {label}
+                    </a>
+                  );
+                })}
               </div>
               {!allowed ? (
                 <p id={`${key}-advice`} role="status">

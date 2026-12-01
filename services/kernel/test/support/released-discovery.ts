@@ -1,14 +1,14 @@
-import { createImportTransport } from '../../../importer/src/import-client.ts';
-import type { ReviewedCandidatePage } from '../../../importer/src/import-client.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import type { ReviewedCandidatePage } from '../../../importer/src/api/import-client.ts';
 import type { BatchWriteRequest, BatchWriteResult, Source } from '@rezics/definitions/bulk';
 import type { PublicFilterDependency } from '../../src/semantic/public-filter-source-contract.ts';
-import { Importer, type ImporterOptions } from '../../../importer/src/importer.ts';
+import { Importer, type ImporterOptions } from '../../../importer/src/runtime/importer.ts';
 import {
   seedReviewedCatalogue,
   readReviewedBangumiBinding,
   createReviewedCatalogueLookup,
-} from '../../../importer/src/reviewed-catalogue.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+} from '../../../importer/src/ops/review/reviewed-catalogue.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import pinnedBangumi from '../../../../specs/fixtures/imports/bangumi/public-book-meta-tags.json';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -38,7 +38,8 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { bindLibraryDomain, peekLibraryDomain, unbindLibraryDomain } from '../../src/library/domain-binding.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { readOwnerIndexFrontier, type OwnerIndexFrontier } from '../../src/library/owner-index.ts';
+import { CANONICAL_SOURCE_WORKFLOW } from '../../src/library/canonical-source-store.ts';
+import { readOwnerIndexWorkFrontier, type OwnerIndexWorkFrontier } from '../../src/library/owner-index.ts';
 import { nextOwnerPin } from '../../src/library/owner-index-metadata.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
@@ -220,7 +221,7 @@ export interface ReleasedDiscoveryFixture {
     dietTime: Filter;
   }>;
   catchUp(subjects: readonly CreatedSubject[]): Promise<void>;
-  /** Run the installed owner-index workflow to the current native frontier for one named account. */
+  /** Run the installed owner-index workflow and native Everything capture for one named account. */
   prepareOwnerIndex(persona: DiscoveryAccountName): Promise<void>;
   /** Existing native grant administration, for current-disclosure acceptance controls. */
   grant(persona: Persona, actions: string[], resourceId: string): Promise<void>;
@@ -261,12 +262,18 @@ export async function createReleasedDiscoveryFixture(
     kernelPool?: (url: string) => Pool | Promise<Pool>;
     search?: 'native';
     searchWorker?: 'owned-child';
+    subjectSubscriptionProtocol?: 1;
     writeRateOverrides?: string;
   } = {
     version: releasedDiscoveryVersion,
   },
 ): Promise<ReleasedDiscoveryFixture> {
   if (options.version !== releasedDiscoveryVersion) throw new Error('Unsupported released discovery fixture version');
+  if (
+    options.subjectSubscriptionProtocol === 1 &&
+    (options.search !== 'native' || options.searchWorker !== 'owned-child')
+  )
+    throw new TypeError('Held Subject subscription requires the owned native Search fixture');
   let closed = false;
   let closeDeadline: number | undefined;
   const requireOpen = () => {
@@ -306,7 +313,10 @@ export async function createReleasedDiscoveryFixture(
   };
   const native =
     options.search === 'native'
-      ? releasedDiscoveryRuntime(options.searchWorker === 'owned-child' ? undefined : options.kernelPool)
+      ? releasedDiscoveryRuntime(
+          options.searchWorker === 'owned-child' ? undefined : options.kernelPool,
+          options.subjectSubscriptionProtocol,
+        )
       : undefined;
   const onClockChange = (instant: Date) => {
     native?.onClockChange(instant);
@@ -430,13 +440,12 @@ export async function createReleasedDiscoveryFixture(
     const ownerIndexPool = () => installedKernelPool ?? driver.fixtures.pool;
     const readOwnerIndexControl = async (accountId: string) =>
       withConnection(ownerIndexPool(), async (client) => {
-        const frontier = await readOwnerIndexFrontier(client, accountId);
+        const frontier = await readOwnerIndexWorkFrontier(client, accountId);
         const result = await client.query<{
-          phase: string;
           chronology_ready: boolean;
           activity_after_subject: string | null;
         }>(
-          `SELECT phase, chronology_ready, activity_after_subject
+          `SELECT chronology_ready, activity_after_subject
            FROM library.owner_index_control WHERE route=$1 AND account_id=$2`,
           [routeOf(accountId), accountId],
         );
@@ -448,22 +457,53 @@ export async function createReleasedDiscoveryFixture(
           activityAfter: control.activity_after_subject,
         };
       });
-    const runOwnerIndexPage = async (accountId: string, frontier: OwnerIndexFrontier | null, metadata: boolean) => {
+    const runOwnerIndexPage = async (accountId: string, frontier: OwnerIndexWorkFrontier | null, metadata: boolean) => {
       const work = await ownerIndexClient();
       const workflowID = `${OWNER_INDEX_WORKFLOW}:released-discovery:${randomUUID()}`;
       const handle = await work.enqueue(
-        { workflowName: OWNER_INDEX_WORKFLOW, workflowID, queueName: 'maintenance' },
+        // Drive this fixture's exact native owner work without waiting behind unrelated startup maintenance.
+        { workflowName: OWNER_INDEX_WORKFLOW, workflowID, queueName: 'workflows' },
         { accounts: [accountId], frontier, metadata },
       );
       await handle.getResult();
+    };
+    const prepareOwnerSource = async (accountId: string) => {
+      const source = await withConnection(ownerIndexPool(), async (client) => {
+        const { rows } = await client.query<{ collectionId: string }>(
+          `SELECT collection_id AS "collectionId" FROM library.logical_everything_source
+           WHERE route=$1 AND account_id=$2`,
+          [routeOf(accountId), accountId],
+        );
+        return rows[0];
+      });
+      if (!source) return;
+      const work = await ownerIndexClient();
+      // One admitted writer change can restart the raw capture from its actual beginning.
+      for (let turn = 0; turn < 24; turn++) {
+        const handle = await work.enqueue(
+          {
+            workflowName: CANONICAL_SOURCE_WORKFLOW,
+            workflowID: `${CANONICAL_SOURCE_WORKFLOW}:released-discovery:${randomUUID()}`,
+            queueName: 'workflows',
+          },
+          { accounts: [accountId], collectionId: source.collectionId },
+        );
+        const state = await handle.getResult();
+        if (state === 'ready') return;
+        if (state !== 'more') throw new Error(`Native fixture Everything preparation returned ${state}`);
+      }
+      throw new Error('Native fixture Everything preparation did not converge');
     };
     const prepareOwnerIndex: ReleasedDiscoveryFixture['prepareOwnerIndex'] = async (persona) => {
       requireOpen();
       const accountId = personas[persona].accountId;
       let control = await readOwnerIndexControl(accountId);
       while (control === null || control.frontier?.phase !== 'ready') {
-        await runOwnerIndexPage(accountId, control?.frontier ?? null, false);
+        const previous = control?.frontier ?? null;
+        await runOwnerIndexPage(accountId, previous, false);
         control = await readOwnerIndexControl(accountId);
+        if (isDeepStrictEqual(control?.frontier ?? null, previous))
+          throw new Error('Owner index workflow did not advance its native work frontier');
       }
       if (control === null) throw new Error('Owner index workflow did not create its native control row');
       while (!control.chronologyReady) {
@@ -483,6 +523,7 @@ export async function createReleasedDiscoveryFixture(
           throw new Error('Owner pin metadata workflow did not settle its native pin');
         pin = next;
       }
+      await prepareOwnerSource(accountId);
     };
     const active = await request('anonymous', 'GET', '/v1/definitions/active');
     expectStatus(active, 200, 'Read actual active release');
@@ -1237,6 +1278,8 @@ export async function createReleasedDiscoveryFixture(
       },
     };
     if (native) {
+      if (options.subjectSubscriptionProtocol === 1)
+        await driver.fixtures.pool.query('SELECT core.enable_subject_retention_v1()');
       nativeStart = native.start(driver.fixtures.runtime, (path, body) =>
         request('anonymous', body === undefined ? 'GET' : 'POST', path, body),
       );

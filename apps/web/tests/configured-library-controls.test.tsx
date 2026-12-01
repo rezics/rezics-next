@@ -3,13 +3,15 @@ import { dirname } from 'node:path';
 import { act, createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { KernelClient } from '@rezics/client';
+import { createKernelClient, type KernelClient } from '@rezics/client';
 import type { LibraryProfile } from '@rezics/definitions';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Release } from '../src/subject/definitions';
 import type { ConfiguredLibraryVisit, VisitProgress } from '../src/library/configured-profile-controls/visit';
 import {
   CONFIGURED_PAGE_ROW_CAP,
   CONFIGURED_VISIT_NATIVE_CALLS,
+  observeLibraryWork,
 } from '../src/library/configured-profile-controls/cost';
 import * as start from '../.storybook/react-start';
 
@@ -20,6 +22,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/session/request', () => ({
   prepareSession: async () => false,
   viewerCredential: (request: Request) => request.headers.get('authorization'),
+  requestCsrfToken: (request: Request) => request.headers.get('x-csrf-token'),
   sessionSubject: () => 'owner-1',
 }));
 mock.module('../src/library/copies-actions', () => ({
@@ -35,21 +38,27 @@ mock.module('../src/library/copies-page', () => ({
 }));
 mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'X-CSRF-Token': 'csrf' }) }));
 mock.module('../src/threads/authoring-departure', () => ({ useAuthoringDeparture() {} }));
+let copyListAllowed = true;
+const allowed = (operation: string) => operation !== 'copy.list' || copyListAllowed;
 mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children),
-  useOperation: () => true,
+  useOperation: allowed,
 }));
 mock.module('../src/library/library-workspace-admission', () => ({
-  useLibraryWorkspaceAdmission: () => ({ store: { allowed: () => true } }),
+  useLibraryWorkspaceAdmission: () => ({ store: { allowed } }),
 }));
 
+const startCalls: { data: unknown; headers: unknown }[] = [];
 const recordCalls: unknown[] = [];
 let startResult: { ok: true; id: string } | { ok: false; reason: string } = { ok: false, reason: 'unavailable' };
 let recordResult:
   | { ok: true; session: { id: string; revision: number; amount: string } }
   | { ok: false; reason: string } = { ok: false, reason: 'conflict' };
 mock.module('../src/library/progress-server', () => ({
-  startProgressSession: async () => startResult,
+  startProgressSession: async (input: { data: unknown; headers: unknown }) => {
+    startCalls.push(input);
+    return startResult;
+  },
   recordProgressSession: async (input: { data: unknown; headers: unknown }) => {
     recordCalls.push(input);
     return recordResult;
@@ -68,6 +77,28 @@ const { ConfiguredProgressPanel } = await import('../src/library/configured-prof
 const { createGuardedCommand, dispatchGuardedCommand, progressWriteOutcome } =
   await import('../src/library/configured-profile-controls/commands');
 const { m } = await import('../src/paraglide/messages.js');
+
+test('counting an installed client call preserves the exact Library request', async () => {
+  const calls: string[] = [];
+  const requests: Request[] = [];
+  const native = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      requests.push(new Request(input, init));
+      return Response.json({ copies: [], next: null });
+    },
+  });
+  const client = observeLibraryWork(native, (name) => calls.push(name));
+  const response = await client.copies.get({
+    query: { limit: '20', subjectId: id(1) },
+    headers: { authorization: 'Bearer owner-token' },
+  });
+  expect(response.status).toBe(200);
+  expect(calls).toEqual(['copies.get']);
+  expect(requests).toHaveLength(1);
+  expect(new URL(requests[0]!.url).pathname).toBe('/v1/copies');
+  expect(new URL(requests[0]!.url).searchParams.get('subjectId')).toBe(id(1));
+  expect(requests[0]!.headers.get('authorization')).toBe('Bearer owner-token');
+});
 
 const SERIES = id(1);
 const VOLUME = id(2);
@@ -398,6 +429,62 @@ test('zero amount, absent amount and absent session are distinct single-manual m
   if (absent.state === 'ready' && absent.progress.meaning === 'absent') expect(absent.progress.session).toBeUndefined();
 });
 
+test('released work profiles keep their exact manual Progress choices', () => {
+  const releasedPairs = [
+    ['wd:Q689445', 'percent'],
+    ['schema:TVSeries', 'episode'],
+    ['schema:Book', 'page'],
+  ] as const;
+  for (const [type, unitId] of releasedPairs) {
+    expect(readConfiguredProfileCapabilities(bundledRelease, type, 'en')).toMatchObject({
+      state: 'ready',
+      identity: null,
+      measure: { mode: 'scalar_amount', unit: { id: unitId } },
+    });
+  }
+  expect(readConfiguredProfileCapabilities(bundledRelease, 'schema:Person', 'en')).toEqual({
+    state: 'unsupported',
+    identity: null,
+  });
+});
+
+test('released Subject Progress loads and links the exact session without Copy admission', async () => {
+  const store = populate(0, {
+    copies: [copyRow(1, SERIES)],
+    sessions: [sessionRow(1, SERIES, '12', 'percent')],
+    entryState: 'in_progress',
+  });
+  const type = 'wd:Q689445';
+  const load = (subjectType: string) =>
+    loadConfiguredLibraryVisit(
+      kernel(store),
+      request(),
+      {},
+      { subjectId: SERIES, type: subjectType, locale: 'en', scope: 'progress' },
+      bundledRelease,
+    );
+  const loaded = await load(type);
+  expect(loaded).toMatchObject({
+    state: 'ready',
+    identity: null,
+    entry: { meaning: 'current', state: 'in_progress' },
+    progress: { meaning: 'recorded', session: { id: id(201), unit: 'percent' } },
+    work: { nativeCalls: ['libraryEntries.get', 'progressSessions.get'], nativeCallCount: 2 },
+  });
+  expect(await load('schema:Person')).toMatchObject({ state: 'unsupported', work: { nativeCallCount: 0 } });
+
+  copyListAllowed = false;
+  try {
+    const html = markup(loaded, { id: SERIES, type, label: 'A visual novel' });
+    expect(html).toContain(m.library_configured_progress_heading());
+    expect(html).toContain(`href="/en/library/progress/${id(201)}"`);
+    expect(html).not.toContain(m.library_configured_series());
+    expect(html).not.toContain('data-copy-form');
+  } finally {
+    copyListAllowed = true;
+  }
+});
+
 test('a completed occurrence never receives the next reread value', async () => {
   const completed = { ...sessionRow(1, SERIES, '24', 'chapter'), state: 'completed' as const };
   const reread = sessionRow(2, SERIES, '0', 'chapter');
@@ -448,7 +535,7 @@ test('unavailable retry keeps sender, credential, key and operands; conflict doe
   expect(conflict.response).toBeUndefined();
 });
 
-test('conflict keeps the draft and the next save uses a new key', async () => {
+test('refresh updates pristine Progress, preserves local edits, and keeps exact command recovery', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -492,20 +579,42 @@ test('conflict keeps the draft and the next save uses a new key', async () => {
   const host = window.document.createElement('div');
   window.document.body.appendChild(host);
   const root = createRoot(host);
-  await act(async () => {
-    root.render(
-      createElement(ConfiguredProgressPanel, {
-        subjectId: SERIES,
-        type: MANGA_SERIES_TYPE,
-        locale: 'en',
-        release,
-        progress,
-        credential: 'csrf',
-        current: () => true,
-        onAcknowledged() {},
-      }),
-    );
-  });
+  let current = true;
+  const read = mock(() => {});
+  const panel = (snapshot: VisitProgress, key?: string) =>
+    createElement(ConfiguredProgressPanel, {
+      key,
+      subjectId: SERIES,
+      type: MANGA_SERIES_TYPE,
+      locale: 'en',
+      release,
+      progress: snapshot,
+      credential: 'csrf',
+      current: () => current,
+      onAcknowledged() {},
+      refresh: { pending: false, read },
+    });
+  await act(async () => root.render(panel(progress)));
+  const refresh = [...host.querySelectorAll('button')].find(
+    (button) => button.textContent === m.library_progress_index_refresh(),
+  )!;
+  const amount = () => host.querySelector('input')!;
+  const editAmount = async (value: string) => {
+    const input = amount();
+    const propsKey = Object.keys(input).find((key) => key.startsWith('__reactProps$'))!;
+    await act(async () => Reflect.get(input, propsKey).onChange({ currentTarget: { value } }));
+  };
+  current = false;
+  await act(async () => refresh.click());
+  expect(read).toHaveBeenCalledTimes(0);
+  current = true;
+  await act(async () => refresh.click());
+  expect(read).toHaveBeenCalledTimes(1);
+  const refreshed = { ...progress, session: { ...progress.session, revision: 4, amount: '18' } };
+  await act(async () => root.render(panel(refreshed)));
+  expect(amount().value).toBe('18');
+  await act(async () => root.render(panel(progress)));
+  expect(amount().value).toBe('12');
   const save = [...host.querySelectorAll('button')].find(
     (button) => button.textContent === m.library_configured_record_progress(),
   );
@@ -539,30 +648,47 @@ test('conflict keeps the draft and the next save uses a new key', async () => {
       .click();
   });
   expect((recordCalls[2] as { data: unknown }).data).toMatchObject({ measureId: 'chapter', clear: true });
-  startResult = { ok: true, id: id(10) };
+  await act(async () => root.render(panel(progress, 'edited')));
+  await editAmount('9');
+  await act(async () => root.render(panel(refreshed, 'edited')));
+  expect(amount().value).toBe('9');
+  const replacement = { ...refreshed, session: { ...refreshed.session, id: id(11), amount: '21' } };
+  await act(async () => root.render(panel(replacement, 'edited')));
+  expect(amount().value).toBe('21');
+
+  startCalls.length = 0;
+  startResult = { ok: false, reason: 'unavailable' };
   await act(async () =>
-    root.render(
-      createElement(ConfiguredProgressPanel, {
-        key: 'reread',
-        subjectId: SERIES,
-        type: MANGA_SERIES_TYPE,
-        locale: 'en',
-        release,
-        progress: { meaning: 'absent', measure: progress.measure, rules: progress.rules },
-        credential: 'csrf',
-        current: () => true,
-        onAcknowledged() {},
-      }),
-    ),
+    root.render(panel({ meaning: 'absent', measure: progress.measure, rules: progress.rules }, 'reread')),
   );
-  const input = host.querySelector('input')!;
-  const propsKey = Object.keys(input).find((key) => key.startsWith('__reactProps$'))!;
-  await act(async () => Reflect.get(input, propsKey).onChange({ currentTarget: { value: '3' } }));
+  await editAmount('3');
   await act(async () => {
     [...host.querySelectorAll('button')]
       .find((button) => button.textContent === m.library_configured_start_progress())!
       .click();
   });
+  expect(startCalls).toHaveLength(1);
+  expect(startCalls[0]).toMatchObject({
+    data: { subjectId: SERIES, mode: 'scalar_amount', unit: 'chapter', idempotencyKey: expect.any(String) },
+    headers: { 'X-CSRF-Token': 'csrf' },
+  });
+  expect(recordCalls).toHaveLength(3);
+  await act(async () => root.render(panel(refreshed, 'reread')));
+  expect(amount().disabled).toBe(true);
+  expect(amount().value).toBe('3');
+  expect(
+    [...host.querySelectorAll('button')].find((button) => button.textContent === m.library_progress_index_refresh())
+      ?.disabled,
+  ).toBe(true);
+  const retry = [...host.querySelectorAll('button')].find(
+    (button) => button.textContent === m.library_configured_retry(),
+  );
+  expect(retry).toBeDefined();
+  startResult = { ok: true, id: id(10) };
+  await act(async () => retry!.click());
+  expect(startCalls).toHaveLength(2);
+  expect(startCalls[1]).toEqual(startCalls[0]);
+  expect(recordCalls).toHaveLength(4);
   expect((recordCalls[3] as { data: unknown }).data).toMatchObject({
     sessionId: id(10),
     revision: 1,

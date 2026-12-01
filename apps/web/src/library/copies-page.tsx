@@ -3,24 +3,26 @@ import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useLayoutEffect, useId, useState, useRef, type FormEvent, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { getLocale } from '../paraglide/runtime.js';
 import { Exposure, type GatedOperation } from '../kernel/exposure';
-import { coverSubject, rowRatio, SubjectCover } from './subject-row';
+import { rowRatio, SubjectCover } from './subject-row';
 import { displayLibraryTitle } from './title';
 import { PageHeading } from '../shell/page-heading';
 import { csrfHeaders } from '../threads/composer';
 import { createCopy, deleteCopy, updateCopy, readCopySubject, readCopyDetail } from './copies-actions';
 import { copyStatusChange, type CopiesPageData, type CopyItem } from './copies-read';
+import { CopyLabel } from './copy-reading-context/copy-label';
 import { CopyReadingContextView } from './copy-reading-context/view';
 import { copyInventoryReturnHref } from './copy-reading-context/navigation';
 import { subjectHref } from '../subject/subject-href';
 import { withSubjectVisitReturn } from '../features/pages/subject-visit-navigation';
 import { Alert } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Menu } from '@rezics/ui/menu';
 import { EllipsisIcon } from 'lucide-react';
 
@@ -54,6 +56,7 @@ import { useCopyInventoryReview } from './copy-inventory-review/selection';
 import { CopyInventorySelect } from './copy-inventory-review/select';
 import { CopyInventoryHistory, hasUnresolvedHistory } from './copy-inventory-review/history';
 import { CopyInventoryFilters } from './copy-inventory-filters';
+import { copiesLocationSearch, copiesSubjectId, matchesCopiesLocation } from './copies-query';
 export { CopiesFallback } from './copies-fallback';
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const locale = () => getLocale();
@@ -283,7 +286,7 @@ export function CopyForm({
           ? result.copy.id === copy.id
             ? { state: 'ready', copy: result.copy }
             : { state: 'unavailable' }
-          : { state: result.reason === 'closed' ? 'unavailable' : result.reason },
+          : { state: result.reason },
       );
     } catch {
       if (current('copy.get') && request === lookup.current) setReview({ state: 'unavailable' });
@@ -906,12 +909,14 @@ export function CopyRow({
   onEdit,
   ratio,
   returnTo,
+  showReadingContext = true,
   comparison,
 }: {
   copy: CopyItem;
-  onEdit: (launcher: HTMLButtonElement | null) => void;
+  onEdit?: (launcher: HTMLButtonElement | null) => void;
   ratio: CoverRatio;
   returnTo?: string | undefined;
+  showReadingContext?: boolean;
   comparison?: {
     controlId: string;
     selected: boolean;
@@ -959,7 +964,10 @@ export function CopyRow({
               ]}
             />
           </p>
-          <CopyReadingContextView context={copy.readingContext} returnTo={returnTo} locale={pageLocale} />
+          <CopyLabel copyId={copy.id} />
+          {showReadingContext ? (
+            <CopyReadingContextView context={copy.readingContext} returnTo={returnTo} locale={pageLocale} />
+          ) : null}
           {copy.acquiredOn ? (
             <p className="text-sm text-muted-foreground">
               <span>{m.library_copy_acquired()}: </span>
@@ -1012,28 +1020,30 @@ export function CopyRow({
       trailing={
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
           {comparison ? <CopyInventorySelect {...comparison} title={title} /> : null}
-          <Menu
-            title={m.library_copy_more_actions()}
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={m.library_copy_more_actions()}
-                ref={launcher}
-                data-copy-edit-id={copy.id}
-              >
-                <EllipsisIcon aria-hidden="true" />
-              </Button>
-            }
-            entries={[
-              {
-                type: 'item',
-                label: m.library_copy_edit(),
-                onSelect: () => onEdit(launcher.current),
-              },
-            ]}
-          />
+          {onEdit ? (
+            <Menu
+              title={m.library_copy_more_actions()}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={m.library_copy_more_actions()}
+                  ref={launcher}
+                  data-copy-edit-id={copy.id}
+                >
+                  <EllipsisIcon aria-hidden="true" />
+                </Button>
+              }
+              entries={[
+                {
+                  type: 'item',
+                  label: m.library_copy_edit(),
+                  onSelect: () => onEdit(launcher.current),
+                },
+              ]}
+            />
+          ) : null}
         </div>
       }
     />
@@ -1068,6 +1078,55 @@ export function CopiesPage({
   );
 }
 
+function CopyIdIntake({ current }: { current: () => boolean }) {
+  const navigate = useNavigate();
+  const fieldId = useId();
+  const errorId = `${fieldId}-error`;
+  const input = useRef<HTMLInputElement>(null);
+  const [invalid, setInvalid] = useState(false);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!current()) return;
+    const control = input.current;
+    const id = copiesSubjectId(control?.value.trim());
+    if (!id) {
+      setInvalid(true);
+      control?.focus();
+      return;
+    }
+    void navigate({ to: '/library/copies/$id', params: { id: id.toLowerCase() } });
+  }
+
+  return (
+    <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
+      <div className="min-w-0 grow basis-64 space-y-1 sm:max-w-sm">
+        <label htmlFor={fieldId} className="text-sm font-medium">
+          {m.library_loans_copy_id()}
+        </label>
+        <Input
+          ref={input}
+          id={fieldId}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={() => setInvalid(false)}
+        />
+      </div>
+      <Button type="submit" variant="outline" className={controlWrap}>
+        {m.library_copy_open_exact()}
+      </Button>
+      {invalid ? (
+        <p id={errorId} role="alert" className="basis-full text-sm text-destructive">
+          {m.library_copy_exact_invalid()}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 function LoadedCopiesPage({
   page,
   failure,
@@ -1083,11 +1142,13 @@ function LoadedCopiesPage({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [copies, setCopies] = useState(page.copies);
+  const locationSearch = copiesLocationSearch(page);
   const returnTo = copyInventoryReturnHref(
     {
       subjectId: page.subjectId,
       kind: page.kind ?? null,
       status: page.status ?? null,
+      ...locationSearch,
       cursor: page.requestedCursor ?? null,
     },
     locale(),
@@ -1147,6 +1208,8 @@ function LoadedCopiesPage({
       page.subjectId,
       page.kind ?? null,
       page.status ?? null,
+      page.location ?? null,
+      page.locationState ?? null,
       page.requestedCursor ?? null,
       page.inventoryState ?? null,
     ]),
@@ -1222,16 +1285,28 @@ function LoadedCopiesPage({
         setDetailState(isPlatformClosedError(error) ? 'closed' : 'unavailable');
     }
   }
+  function replaceCopyInInventory(next: CopyItem) {
+    if (matchesCopiesLocation(next.location, page)) {
+      setCopies((current) => current.map((item) => (item.id === next.id ? next : item)));
+    } else {
+      setChanged(true);
+      setCopies((current) => current.filter((item) => item.id !== next.id));
+    }
+  }
   const filteredLabel = page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
   const filteredTitle = filteredLabel ? displayLibraryTitle(filteredLabel, locale()).text : undefined;
   const predicateFilters = [
     ...(page.kind ? [`${m.library_copy_kind()}: ${page.kind}`] : []),
     ...(page.status ? [`${m.library_copy_status()}: ${page.status}`] : []),
+    ...(page.location !== undefined || page.locationState
+      ? [`${m.library_copy_location()}: ${page.locationState ? m.catalogue_terms_absent() : page.location || '“”'}`]
+      : []),
   ];
   const firstPageSearch = {
     ...(page.subjectId ? { subjectId: page.subjectId } : {}),
     ...(page.kind ? { kind: page.kind } : {}),
     ...(page.status ? { status: page.status } : {}),
+    ...locationSearch,
   };
   const firstPageEmpty = !page.requestedCursor && !page.next && !page.copies.length && !changed;
   const recoverable = Boolean(page.requestedCursor) || (!copies.length && !firstPageEmpty);
@@ -1278,6 +1353,11 @@ function LoadedCopiesPage({
           ) : null}
         </div>
       </header>
+      {originating && currentPage('copy.get') ? (
+        <Exposure operation="copy.get">
+          <CopyIdIntake current={() => currentPage('copy.get')} />
+        </Exposure>
+      ) : null}
       {page.cursorRestarted ? <p role="status">{m.library_copies_address_cursor_restarted()}</p> : null}
       {failure ? (
         <p role="alert">{failure === 'unsupported' ? m.library_copy_unsupported() : m.library_copy_failure()}</p>
@@ -1290,12 +1370,13 @@ function LoadedCopiesPage({
       <noscript>
         {page.inventoryState === 'forbidden' ? null : <CopiesFallback page={page} csrfToken={page.csrfToken} />}
       </noscript>
-      {page.filterOptions || page.kind || page.status ? (
+      {page.filterOptions || page.kind || page.status || page.location !== undefined || page.locationState ? (
         <Exposure operation="copy.list">
           <CopyInventoryFilters
             subjectId={page.subjectId}
             kind={page.kind ?? null}
             status={page.status ?? null}
+            shelf={locationSearch}
             filterOptions={page.filterOptions}
             current={() => currentPage('copy.list')}
           />
@@ -1319,6 +1400,7 @@ function LoadedCopiesPage({
                   search={{
                     ...(page.kind ? { kind: page.kind } : {}),
                     ...(page.status ? { status: page.status } : {}),
+                    ...locationSearch,
                   }}
                 />
               }
@@ -1536,7 +1618,7 @@ function LoadedCopiesPage({
               if (!result.ok && result.reason !== 'unavailable' && restoreIntent.current === captured)
                 restoreIntent.current = null;
               if (!currentPage('copy.update') || !result.ok || result.copy.id !== removed.copy.id) return false;
-              if (page.inventoryState !== 'forbidden') {
+              if (page.inventoryState !== 'forbidden' && matchesCopiesLocation(result.copy.location, page)) {
                 setChanged(true);
                 setCopies((current) => [
                   { ...removed.copy, ...result.copy, idempotencyKey: crypto.randomUUID() },
@@ -1591,7 +1673,7 @@ function LoadedCopiesPage({
           }}
           onCreated={(copy) => {
             if (!currentEditor()) return;
-            if (page.inventoryState !== 'forbidden') {
+            if (page.inventoryState !== 'forbidden' && matchesCopiesLocation(copy.location, page)) {
               setChanged(true);
               setCopies((current) => [
                 ...current,
@@ -1604,12 +1686,10 @@ function LoadedCopiesPage({
             }
           }}
           onSaved={(next) => {
-            if (currentEditor('copy.update') && page.inventoryState !== 'forbidden')
-              setCopies((current) => current.map((item) => (item.id === next.id ? next : item)));
+            if (currentEditor('copy.update') && page.inventoryState !== 'forbidden') replaceCopyInInventory(next);
           }}
           onReviewed={(next) => {
-            if (currentEditor('copy.get'))
-              setCopies((current) => current.map((item) => (item.id === next.id ? next : item)));
+            if (currentEditor('copy.get')) replaceCopyInInventory(next);
           }}
           onRemoved={(id, result, deadline) => {
             if (!currentEditor('copy.delete')) return;

@@ -33,7 +33,7 @@ Eliminated ambient sites: Profile/avatar, Watches, verification, notifications, 
 
 **Decision:** Collection privacy page reads, row Saves and current reads each use the existing ten-second managed deadline independently. A page timeout keeps the current window and exact failed cursor; Retry repeats that request and Restart stays cursor-free. A Save timeout leaves the immutable original uncertain without proving cancellation or commitment. A valid replay receipt permanently settles that original, and a timed-out current read stays read-only recovery. Late timed-out results cannot acknowledge, replace a later window, clear a successor loading flag, bypass unresolved-row protection or start follow-up IO.
 
-**Decision:** Deliberate Collection privacy drafts survive current reads, including preexisting review, conflict and refusal intent. Clean fields adopt native values. A validated receipt consumes the acknowledged original and keeps only later edits. Explicit Use current retires local intent; a denied read withdraws native advice without substituting a default visibility or converting an unknown command into cancellation.
+**Decision:** Deliberate Collection privacy drafts survive current reads, including preexisting review, conflict and refusal intent. Clean fields adopt native values. A validated receipt consumes the acknowledged original and keeps only later edits. A denied read withdraws native advice while the exact row remains available for deliberate reload. Use current or Discard local choice retires only the draft. Only an explicit Save submits the reviewed choice against current advice.
 
 **Decision:** Collection privacy pins stalled Save and page deadlines, late-result isolation, retained drafts and receipt consumption in the existing focused tests. Conflict reload now reviews the kept choice; Use current discards it.
 
@@ -266,6 +266,19 @@ Keep the existing thread watch toggle on the thread page. Settings does not add 
 
 **Cost:** One accepted page is limited to 20 rows and 262,144 UTF-8 JSON bytes. The active cursor and next cursor are each at most 4,096 UTF-16 code units; the previous-address stack retains at most eight such cursor strings (65,536 UTF-16 payload bytes), and the private same-tab return receipt is capped at 65,536 UTF-8 JSON bytes. Each page action makes at most one native request with limit 20. One controller keeps one active read, one accepted page and one unresolved original command; no earlier page bodies or background requests are retained. Native SQL and history growth are owned by Content. Browser growth coverage varies unrelated watches across 1, 10 and 100 sequential visits while checking request counts, retained rows and bytes, active controller release and command attempts.
 
+## Muted discussions
+
+The signed-in viewer can open Muted discussions in `/settings#watches`. Showing the inventory makes one private,
+no-store request for up to 20 rows. Each page replaces the previous page. Next and Previous use the current account's
+opaque cursors in memory. Refresh rereads the requested page and an expired cursor offers a return to the first page.
+Available discussions use the current localized thread route. A withheld row receives a generic label and the mute
+identity needed for its Unmute action.
+
+Unmute submits one exact mute episode with the prepared Settings session and its CSRF token. The native receipt confirms
+the request and the panel rereads its current page. If the command response is lost, the panel reports that it could
+not confirm the result and refreshes separately. The observed account, its credential and all pending responses retire
+together. Content owns the delivery cutoff and which notification producers are affected by a conversation mute.
+
 ## Layout defaults by type
 
 The existing shelf editor adds exact type-URI layouts to its versioned dirty-field draft. Global and type layout controls share the current native `shelfAdvice.supported.layouts` and parent label formatter; edit callbacks and dispatch recheck changed choices against current advice. Unsupported stored layouts remain labeled and removable, and untouched values survive unrelated valid edits. Display reads the native preference-page `shelfAdvice` on the same envelope as Reading: current viewer, shared read/update actions, stored-value catalogues, empty native defaults, 32-scope limits and the effective stored shelf. Missing, malformed or stale shelf advice is unavailable for editing; independently valid saved values stay inspectable. Native stored choices such as rating or creator stay distinct from Library execution. A bounded Library owner-index page supplies released type choices and batch-localized names; unavailable discovery never means an empty library and never erases valid global advice. Stored scopes absent from that page remain inspectable and removable, with their original URI and no invented name. Keys longer than the owner-returned preference limit cannot create an override. The merged layout map remains within the owner-returned maximum. Single-type removal sends `{ layouts: { [type]: null } }`; the existing global reset still sends `shelf: null`. Conflict reload refreshes clean fields and advice together and preserves dirty ones for review, including choices no longer admitted. Unknown outcomes keep the original payload and command key until replay and current readback resolve them. A later catalogue cannot rewrite that original. Installed account/credential ownership retires private choices, drafts, advice and late completions on replacement. The Library resolver and score currentness fence remain shared.
@@ -400,6 +413,9 @@ The shared Profile owner contract is `ports/profile-editor.ts`; presentation is 
 delegated journey consumes that narrow command/read contract and receives the actual cards and navigation from its route.
 Confirmation, immutable command custody, original retry, private advice preflight and current readback retain their
 existing owner semantics. Profile address construction is a separate leaf and does not load an editor.
+
+Both profile routes group display name, biography and avatar together and present public links as separate editable
+rows. The save area carries local draft feedback while field and validation-summary links retain their focus targets.
 
 **Verification choice:** Extend the existing managed-session, managed-action/detail, rename and delegated Profile suites
 with composed-capability coverage, retain their behavior assertions and existing named stories, and add no story states.

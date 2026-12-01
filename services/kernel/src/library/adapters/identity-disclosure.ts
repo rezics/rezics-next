@@ -11,6 +11,7 @@ type IdentityMapping = Awaited<ReturnType<typeof readIdentityMappings>>[number];
 
 export type IdentityDisclosureAdapterPorts = Readonly<{
   readRelease: NativeReleasedDefinitions['read'];
+  readBaseReleases: NativeReleasedDefinitions['readBase'];
   readActiveRelease: NativeReleasedDefinitions['active'];
   readIdentityMappings: typeof readIdentityMappings;
   durableInitiatorCommitment: typeof durableInitiatorCommitment;
@@ -27,6 +28,16 @@ export function createIdentityDisclosureAdapter(input: {
       const nativeSource = source ?? pool;
       if (!nativeSource) return Promise.resolve(null);
       return ports.readRelease(nativeSource as Parameters<typeof ports.readRelease>[0], digest, options);
+    },
+    readBaseReleases(source, digests, maxColdBodies) {
+      const nativeSource = source ?? pool;
+      if (!nativeSource) return Promise.resolve(new Map());
+      return ports.readBaseReleases(
+        nativeSource as Parameters<typeof ports.readBaseReleases>[0],
+        digests,
+        false,
+        maxColdBodies,
+      );
     },
     async readActiveRelease(source) {
       const nativeSource = source ?? pool;

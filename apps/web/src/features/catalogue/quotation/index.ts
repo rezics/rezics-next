@@ -420,10 +420,10 @@ function pageDocumentBody(documents: unknown, subjectId: string, statement: Stat
     document.candidateId !== statement.id ||
     document.digest !== content.digest ||
     document.language !== content.language ||
-    !['available', 'erased'].includes(String(document.availability))
+    document.availability !== 'available'
   )
     return candidateFailure(503);
-  if (document.availability === 'available' && !checkDocument(document.body)) return candidateFailure(400);
+  if (!checkDocument(document.body)) return candidateFailure(400);
   return { ok: true, document: document as AuthoredDocument };
 }
 

@@ -12,6 +12,7 @@ export type EmptyStateProps = {
   tone?: 'default' | 'attention';
   /** Only the explanation is live. Controls remain outside the live region. */
   role?: 'status' | 'alert';
+  busy?: boolean;
   className?: string;
 };
 
@@ -25,6 +26,7 @@ export function EmptyState({
   density = 'page',
   tone = 'default',
   role,
+  busy,
   className,
 }: EmptyStateProps) {
   const id = useId();
@@ -42,7 +44,7 @@ export function EmptyState({
             {icon}
           </EmptyMedia>
         ) : null}
-        <div role={role} aria-atomic={role ? true : undefined} className="min-w-0 space-y-2">
+        <div role={role} aria-busy={busy} aria-atomic={role ? true : undefined} className="min-w-0 space-y-2">
           <Heading
             id={`${id}-title`}
             className="text-balance text-lg font-semibold tracking-tight [overflow-wrap:anywhere]"

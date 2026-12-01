@@ -193,13 +193,13 @@ export function WorkContextView({
 }) {
   if (!context || context.state === 'unavailable')
     return (
-      <li
+      <div
         data-slot="discovery-work-context"
         data-state="unavailable"
-        className="ml-6 list-none rounded-md border px-3 py-2 text-sm"
+        className="ml-6 rounded-md border px-3 py-2 text-sm"
       >
         {m.discovery_work_context_unavailable({}, messageOptions(locale))}
-      </li>
+      </div>
     );
 
   const options = messageOptions(locale);
@@ -210,11 +210,11 @@ export function WorkContextView({
         ? m.discovery_work_context_kind_release({}, options)
         : m.discovery_work_context_kind_recording({}, options);
   return (
-    <li
+    <div
       data-slot="discovery-work-context"
       data-state="current"
       data-kind={context.kind}
-      className="ml-6 list-none rounded-md border px-3 py-2 text-sm"
+      className="ml-6 rounded-md border px-3 py-2 text-sm"
     >
       <p className="mb-2 font-medium">
         {m.discovery_work_context_heading({}, options)} · {kind}
@@ -239,6 +239,6 @@ export function WorkContextView({
           subjectHrefFor={subjectHrefFor}
         />
       </div>
-    </li>
+    </div>
   );
 }

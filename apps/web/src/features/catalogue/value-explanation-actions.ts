@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { readValueExplanation, valueRequest, type ValueRead } from './value-explanation';
+import { readAnonymousValueSubject, readValueExplanation, valueRequest, type ValueRead } from './value-explanation';
 
 export const loadValueExplanation = createServerFn({ method: 'POST', strict: false })
   .validator(valueRequest)
@@ -24,6 +24,12 @@ export const loadValueExplanation = createServerFn({ method: 'POST', strict: fal
     const client = kernelClient(data.locale);
     return readValueExplanation(client, data, {
       ...(authorization ? { authorization } : {}),
+      ...(data.expectedReader !== undefined && {
+        readAnonymousSubject: async (id: string) => {
+          const { anonymousPreviewFetch } = await import('../pages/presentation-preview');
+          return readAnonymousValueSubject(kernelClient(data.locale, undefined, anonymousPreviewFetch), id);
+        },
+      }),
       reader: loadReader(client, request, env as Partial<import('../../session/client').SessionEnv>),
     });
   });

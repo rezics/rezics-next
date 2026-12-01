@@ -54,6 +54,7 @@ export type { SemanticTitleInputEntry, SemanticTitleInputs, SemanticTitleInputsO
 export {
   createLibrarySubjectIdentityAdapter,
   observeLibrarySubjectSummaries,
+  readExactLibrarySubjectReference,
   readLibraryIdentityMappings,
 } from './library-presentation.ts';
 export type { LibrarySubjectIdentityAdapter, LibrarySubjectReferenceResult } from './library-presentation.ts';

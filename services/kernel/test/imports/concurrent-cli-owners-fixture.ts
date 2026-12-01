@@ -8,7 +8,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { BatchCommand, BatchStatement, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { converter_revision } from '../../../../packages/conversion/src/open-library.ts';
 import { runImportCli, type ImportCliResult } from '../../../importer/src/cli.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { linkProjection } from '../../src/semantic/links.ts';

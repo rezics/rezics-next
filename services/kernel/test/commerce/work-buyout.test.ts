@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { decodeWorkBuyoutTerms, sameWorkBuyoutRelease, workBuyoutAcquisitionKey } from '../../src/commerce/work-buyout.ts';
+import {
+  decodeWorkBuyoutTerms,
+  sameWorkBuyoutRelease,
+  workBuyoutAcquisitionKey,
+} from '../../src/commerce/work-buyout.ts';
 
 const id = (n: number, route = '0002') => `00000000-0000-8000-8000-${route}${n.toString(16).padStart(8, '0')}`;
 const scope = { workId: id(1), programmeId: id(2) };
@@ -40,4 +44,27 @@ test('a current translation or future chapter may share acquisition scope but mu
   expect(sameWorkBuyoutRelease(scope, original, { ...original, workId: id(3) })).toBe(false);
   expect(sameWorkBuyoutRelease(scope, original, { ...original, programmeId: id(3) })).toBe(false);
   expect(sameWorkBuyoutRelease(scope, original, { ...original, occurrenceId: id(99) })).toBe(false);
+});
+
+test('identical reference claims cannot bypass the native publication and source route requirements', () => {
+  const selected = {
+    ...scope,
+    catalogueId: id(10, '0011'),
+    publicationRevisionId: id(11, '0011'),
+    occurrenceId: id(12, '0011'),
+    targetPostId: id(13, '0091'),
+    targetRevisionId: id(14, '0091'),
+    targetSha256: 'a'.repeat(64),
+  };
+  // Catalogue and source need not share either the Work route or one another's route.
+  expect(sameWorkBuyoutRelease(scope, selected, { ...selected })).toBe(true);
+  for (const conflicting of [
+    { publicationRevisionId: id(11, '0012') },
+    { occurrenceId: id(12, '0012') },
+    { targetRevisionId: id(14, '0092') },
+  ]) {
+    const impossible = { ...selected, ...conflicting };
+    // A Work and Content adapter returning the same impossible tuple is still not valid evidence.
+    expect(sameWorkBuyoutRelease(scope, impossible, { ...impossible })).toBe(false);
+  }
 });

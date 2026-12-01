@@ -6,11 +6,14 @@ import type { SourceRecord } from '@rezics/conversion';
 import type { ReviewedPersonRead } from '@rezics/client';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import type { MediaVariantDecision, ReviewedSubjectRead } from '../src/import-client.ts';
-import { ImportTransportError } from '../src/import-client.ts';
-import { GLOBAL_CONTEXT, PublicSubjectGetUnavailable, ReviewedSubjectNotReady } from '../src/public-bulk-client.ts';
-import { bangumiVoiceDraft, deliverBangumiCreatorCredits } from '../src/bangumi-creator-credits.ts';
-import { planCrossMediaSeed, type CrossMediaTables } from '../src/cross-media-seed.ts';
+import type { MediaVariantDecision, ReviewedSubjectRead } from '../src/api/import-client.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
+import { GLOBAL_CONTEXT, PublicSubjectGetUnavailable, ReviewedSubjectNotReady } from '../src/api/public-bulk-client.ts';
+import {
+  bangumiVoiceDraft,
+  deliverBangumiCreatorCredits,
+} from '../src/dev-fixtures/showcase/bangumi/bangumi-creator-credits.ts';
+import { planCrossMediaSeed, type CrossMediaTables } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   characterIdentityForSource,
   importProducerPhase,
@@ -24,9 +27,9 @@ import {
   type BoundPersonIdentity,
   type PersonReviewSource,
   type ReviewedPersonMergeTransport,
-} from '../src/showcase-person-identity.ts';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
-import { planShowcaseVndbCredits } from '../src/showcase-vndb-credits.ts';
+} from '../src/dev-fixtures/showcase/showcase-person-identity.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import { planShowcaseVndbCredits } from '../src/dev-fixtures/showcase/vndb/showcase-vndb-credits.ts';
 import { reviewedStatementFixture, reviewedSubjectFixture } from './transport-driver.ts';
 
 const bangumiOriginal = '00000000-0000-4000-8000-00000000000a';

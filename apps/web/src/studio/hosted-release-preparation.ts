@@ -69,7 +69,7 @@ export class HostedReleasePreparationVisit {
   private request: AbortController | null = null;
   private selectionWindow: HostedReleaseSelectionWindow | null = null;
   private retired = false;
-  private running = false;
+  private advanceRun: symbol | null = null;
 
   constructor(private readonly options: Options) {
     this.origin = options.source.read();
@@ -126,7 +126,7 @@ export class HostedReleasePreparationVisit {
   private retire(reason: 'session' | 'denied' = 'session') {
     if (this.retired) return;
     this.retired = true;
-    this.running = false;
+    this.advanceRun = null;
     this.request?.abort();
     this.request = null;
     this.closeSelection();
@@ -177,7 +177,7 @@ export class HostedReleasePreparationVisit {
     if (this.state.kind === 'active' && this.state.phase === 'unknown') await this.perform('retry');
   };
   readProgress = async () => {
-    if (this.state.kind === 'active' && this.state.stageId && this.state.phase !== 'unknown' && !this.running)
+    if (this.state.kind === 'active' && this.state.stageId && this.state.phase !== 'unknown' && !this.advanceRun)
       await this.perform('progress');
   };
   choosePlacement = (occurrenceId: string) => {
@@ -208,7 +208,7 @@ export class HostedReleasePreparationVisit {
       await this.perform('freeze');
   };
   seal = async () => {
-    if (this.state.kind === 'active' && this.state.phase === 'ready' && !this.running) await this.perform('seal');
+    if (this.state.kind === 'active' && this.state.phase === 'ready' && !this.advanceRun) await this.perform('seal');
   };
   cancel = async () => {
     if (
@@ -217,35 +217,43 @@ export class HostedReleasePreparationVisit {
       !this.state.progress ||
       this.state.phase === 'unknown' ||
       ['prepared', 'expired', 'cancelled', 'failed'].includes(this.state.phase) ||
-      this.running
+      this.advanceRun
     )
       return;
     await this.perform('cancel');
   };
   pause = () => {
-    this.running = false;
+    this.advanceRun = null;
     if (this.state.kind === 'active') this.update({ ...this.state, running: false });
   };
   resume = async () => {
     if (
       !this.idle() ||
-      this.running ||
+      this.advanceRun ||
       this.state.kind !== 'active' ||
       this.state.phase !== 'paused' ||
       !this.state.progress
     )
       return;
-    this.running = true;
+    const run = Symbol();
+    this.advanceRun = run;
     this.update({ ...this.state, running: true });
     try {
-      while (this.running && this.current() && this.state.kind === 'active' && this.state.phase === 'paused') {
+      while (
+        this.advanceRun === run &&
+        this.current() &&
+        this.state.kind === 'active' &&
+        this.state.phase === 'paused'
+      ) {
         await this.perform('advance');
         // Yield between bounded native requests so pause, navigation and session changes can interrupt the loop.
-        if (this.running) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (this.advanceRun === run) await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
     } finally {
-      this.running = false;
-      if (this.state.kind === 'active') this.update({ ...this.state, running: false });
+      if (this.advanceRun === run) {
+        this.advanceRun = null;
+        if (this.state.kind === 'active') this.update({ ...this.state, running: false });
+      }
     }
   };
 
@@ -387,7 +395,7 @@ export class HostedReleasePreparationVisit {
       if (!this.current(request)) return;
       const active = this.state as Extract<ReleaseState, { kind: 'active' }>;
       if (!result.ok) {
-        this.running = false;
+        this.advanceRun = null;
         if (result.error.kind === 'denied') {
           this.retire('denied');
           return;
@@ -422,7 +430,7 @@ export class HostedReleasePreparationVisit {
           : readiness === 'advance'
             ? 'paused'
             : readiness;
-      if (phase !== 'paused') this.running = false;
+      if (phase !== 'paused') this.advanceRun = null;
       if (phase !== 'selecting') this.closeSelection();
       this.update({
         ...active,
@@ -431,7 +439,7 @@ export class HostedReleasePreparationVisit {
         pending: null,
         selection: phase === 'selecting' ? active.selection : null,
         busy: false,
-        running: this.running,
+        running: this.advanceRun !== null,
         phase,
         error: null,
       });
@@ -444,7 +452,7 @@ export class HostedReleasePreparationVisit {
 
   /** Restart obtains fresh owner admission first; an unresolved command must be replayed before discarding it. */
   refreshReview = async () => {
-    if (!this.idle() || this.running || this.state.kind !== 'active' || this.state.phase === 'unknown') return;
+    if (!this.idle() || this.advanceRun || this.state.kind !== 'active' || this.state.phase === 'unknown') return;
     const state = this.state;
     const request = new AbortController();
     this.request = request;

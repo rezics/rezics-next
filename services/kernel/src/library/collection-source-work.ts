@@ -27,10 +27,19 @@ import {
   beginCanonicalSourceRepair,
   repairCanonicalSourceStep,
   publishCanonicalSourceRepair,
+  publishForeignIdentityCanonicalSource,
   CANONICAL_SOURCE_WORKFLOW,
   type CanonicalAllowance,
 } from './canonical-source-store.ts';
-import { CANONICAL_SOURCE_REPAIR_STEP, canonicalSourceCallAllowance } from './canonical-source-bounds.ts';
+import {
+  CANONICAL_SOURCE_IDENTITY_PUBLICATION_STEP,
+  CANONICAL_SOURCE_REPAIR_STEP,
+  canonicalSourceCallAllowance,
+} from './canonical-source-bounds.ts';
+import { builtinCollectionId } from './builtin-identity.ts';
+import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
+import { releaseForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard-release.ts';
+import { ownerPublicationCandidateSQL } from './identity-native-planner-statements.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import { COLLECTION_PUBLICATION_WORKFLOW } from './contract/index.ts';
 import publicationRecoverySQL from './collection-publication-recovery.sql';
@@ -110,6 +119,20 @@ async function advanceSourceStep(
   }
   const ready = await readCanonicalSourceState(context.pool, call);
   if (ready.state === 'ready') return 'ready';
+  if (
+    input.collectionId === builtinCollectionId(input.accounts[0], { kind: 'everything' }) &&
+    (await publishForeignIdentityCanonicalSource(context.pool, {
+      ...call,
+      basis: observed.basis,
+      allowance: {
+        reservationId: randomUUID(),
+        ...canonicalSourceCallAllowance(CANONICAL_SOURCE_IDENTITY_PUBLICATION_STEP()),
+      },
+    }))
+  ) {
+    const installed = await readCanonicalSourceState(context.pool, call);
+    return installed.state === 'ready' ? 'ready' : 'more';
+  }
   const started = await beginCanonicalSourceRepair(context.pool, { ...call, basis: observed.basis });
   if (started.state !== 'working') return 'unavailable';
   const next = await repairCanonicalSourceStep(context.pool, {
@@ -291,8 +314,17 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
       // Without a row cursor, seek past the greatest key of the preceding route.
       const afterRoute = input.route ?? input.partition * 16 - 1;
       const { rows } = await withConnection(context.pool, (client) =>
-        client.query<{ route: number; collection: string; owner: string | null; builtin: string | null }>(
-          `SELECT c.route,c.collection_id::text AS collection,a.account_id::text AS owner,c.builtin_kind AS builtin
+        client.query<{
+          route: number;
+          collection: string;
+          owner: string | null;
+          builtin: string | null;
+          owner_publication: boolean;
+          writer_guard: boolean;
+        }>(
+          `SELECT c.route,c.collection_id::text AS collection,a.account_id::text AS owner,c.builtin_kind AS builtin,
+                  COALESCE(publication.pending,false) AS owner_publication,
+                  writer.identity_writer_guard IS NOT NULL AS writer_guard
        FROM (
          (SELECT route,collection_id,curator_account_id,builtin_kind,0 AS priority FROM library.collection
           WHERE (route,collection_id)>($1,COALESCE($2::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
@@ -303,9 +335,41 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
           ORDER BY route,everything_id LIMIT 1)
          ORDER BY route,collection_id,priority LIMIT 1
        ) c
+       LEFT JOIN LATERAL (
+         SELECT true AS pending WHERE c.builtin_kind='logical_everything' AND EXISTS (
+           ${ownerPublicationCandidateSQL('c.route', 'c.collection_id', 'c.curator_account_id')}
+         )
+       ) publication ON true
+       LEFT JOIN library.native_source_fence writer
+         ON c.builtin_kind='logical_everything'
+         AND (writer.route,writer.kind,writer.owner_id)=(c.route,'account',c.curator_account_id)
        LEFT JOIN access.account a ON (a.route,a.account_id)=(c.route,c.curator_account_id)
          AND a.state='active' AND NOT a.authn_fenced
-         AND (c.builtin_kind IS DISTINCT FROM 'logical_everything' OR EXISTS (
+         AND (c.builtin_kind IS DISTINCT FROM 'logical_everything' OR writer.identity_writer_guard IS NOT NULL
+           OR publication.pending OR EXISTS (
+           SELECT 1 FROM library.canonical_source_generation serving
+           WHERE (serving.route,serving.collection_id,serving.logical_owner_id)=
+             (c.route,c.collection_id,c.curator_account_id) AND serving.state='working'
+             AND serving.source_exhausted AND serving.driver='done' AND serving.basis ? 'identityPlan'
+         ) OR EXISTS (
+           -- The native writer head stays dirty even after the last positive support disappears.
+           SELECT 1
+           FROM library.canonical_source_head head
+           JOIN library.canonical_source_generation published
+             ON (published.route,published.collection_id,published.generation)=(head.route,head.collection_id,head.generation)
+           JOIN library.canonical_source_scope previous
+             ON (previous.route,previous.collection_id,previous.source_fence)=
+               (head.route,head.collection_id,COALESCE(published.serving_basis,published.basis)->>'sourceFence')
+             AND (previous.capture_id,previous.committed_revision)=(published.query_capture_id,published.query_capture_revision)
+           JOIN library.fact_source_head writer
+             ON (writer.route,writer.account_id)=(head.route,previous.logical_owner_id)
+           WHERE (head.route,head.collection_id)=(c.route,c.collection_id)
+             AND previous.logical_owner_id=c.curator_account_id
+             AND published.logical_owner_id=c.curator_account_id
+             AND published.state='complete' AND published.source_exhausted AND published.driver='done'
+             AND CASE WHEN previous.identity->>'generation' ~ '^(0|[1-9][0-9]{0,18})$'
+               THEN (previous.identity->>'generation')::numeric < writer.generation END
+         ) OR EXISTS (
            SELECT 1 FROM library.owner_member_support support
            WHERE support.route=c.route AND support.account_id=c.curator_account_id))`,
           [afterRoute, input.collection],
@@ -319,8 +383,23 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
         if ((await advanceFrozenCollection(context, row)) !== 'waiting') return input;
         await retireSupersededPublication(context, row);
       }
-      if (row.owner) await page({ accounts: [row.owner], collectionId: row.collection });
-      return { ...input, partition: partitionOf(row.route), route: row.route, collection: row.collection };
+      const next = { ...input, partition: partitionOf(row.route), route: row.route, collection: row.collection };
+      if (row.owner) {
+        if (
+          row.writer_guard &&
+          (await releaseForeignLibrarySourceWriterGuard(context, row.owner, 'source')) === 'waiting'
+        )
+          return next;
+        const advanced =
+          row.owner_publication &&
+          (await advanceScheduledLibraryIdentityOwnerPublication(context, {
+            route: row.route,
+            collectionId: row.collection,
+            accountId: row.owner,
+          }));
+        if (!advanced) await page({ accounts: [row.owner], collectionId: row.collection });
+      }
+      return next;
     },
     { name: 'library.canonicalSourceSweepPage', ...COMMAND_STEP_RETRIES },
   );

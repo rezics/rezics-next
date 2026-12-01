@@ -130,6 +130,16 @@ export async function readCollectionSourceMembers(
     const source = runtime.native;
     const filtered = input.query ? await runtime.filter(input.query.filter, input.query.releaseDigest) : null;
     const observed = prepared.observation;
+    let continuationBasis = observed.basis.digest;
+    if (logicalFilter && prepared.queryCapture && filtered) {
+      // The Collection capture and current Search preparation can advance independently.
+      const basis = filtered.prepared.basis;
+      if (!basis || typeof basis !== 'object' || !('query' in basis) || typeof basis.query !== 'string')
+        throw new ProblemError('semantic_not_ready');
+      continuationBasis = createHash('sha256')
+        .update(JSON.stringify([continuationBasis, basis.query]))
+        .digest('hex');
+    }
     const version =
       previousVersion ?? (prepared.queryCapture ? observed.sourceIdentity.generation : await input.readSourceVersion());
     if (
@@ -143,7 +153,7 @@ export async function readCollectionSourceMembers(
       if (
         position.epoch !== observed.stamp.epoch ||
         position.after[0] !== observed.incarnation ||
-        position.after[1] !== observed.basis.digest ||
+        position.after[1] !== continuationBasis ||
         position.after[2] !== version
       )
         throw new ProblemError('stale_cursor');
@@ -266,7 +276,7 @@ export async function readCollectionSourceMembers(
         members.length > shown.length
           ? {
               epoch: observed.stamp.epoch,
-              after: [observed.incarnation, observed.basis.digest, version, shown.at(-1)!.subjectId],
+              after: [observed.incarnation, continuationBasis, version, shown.at(-1)!.subjectId],
             }
           : null,
         clock,
@@ -410,7 +420,7 @@ export async function readCollectionSourceMembers(
       members.length > input.limit
         ? {
             epoch: observed.stamp.epoch,
-            after: [observed.incarnation, observed.basis.digest, version, shown.at(-1)!.subjectId],
+            after: [observed.incarnation, continuationBasis, version, shown.at(-1)!.subjectId],
           }
         : null,
       clock,

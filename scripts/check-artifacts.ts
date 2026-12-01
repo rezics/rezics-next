@@ -191,6 +191,17 @@ function publicationPaths(paths: readonly string[]): string[] {
     : declarations;
 }
 
+function addArtifactContent(hash: ReturnType<typeof createHash>, path: string, fileDigest?: string): void {
+  hash.update(`${path}\0${fileDigest === undefined ? 'directory' : 'file'}\0`);
+  if (fileDigest !== undefined) hash.update(fileDigest);
+}
+
+export function artifactFileContentSha256(bytes: Uint8Array): string {
+  const hash = createHash('sha256');
+  addArtifactContent(hash, '', createHash('sha256').update(bytes).digest('hex'));
+  return hash.digest('hex');
+}
+
 /** Fingerprint caller ownership separately from fresh physical output evidence. */
 function publicationState(
   root: string,
@@ -214,8 +225,8 @@ function publicationState(
       throw new Error('check-artifacts: unsafe caller output');
     const before = stamp(file);
     identity.update(`${relativePath}\0${before}\0`);
-    content.update(`${relativePath}\0${stat.isDirectory() ? 'directory' : 'file'}\0`);
     if (stat.isDirectory()) {
+      addArtifactContent(content, relativePath);
       for (const child of readdirSync(file).sort())
         visit(join(file, child), `${relativePath}/${child}`.replace(/^\//, ''));
     } else {
@@ -228,7 +239,7 @@ function publicationState(
         throw new Error('check-artifacts: caller output exceeds artifact bounds');
       const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
       identity.update(digest);
-      content.update(digest);
+      addArtifactContent(content, relativePath, digest);
     }
     if (before !== stamp(file)) throw new Error('check-artifacts: caller output changed while fingerprinting');
   };

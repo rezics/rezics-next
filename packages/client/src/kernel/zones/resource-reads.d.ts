@@ -1,15 +1,13 @@
 import type { Pool } from 'pg';
-import type { CompositionDocument } from '@rezics/composition';
-import type { ZoneOwned, ZonePublic } from './contract.ts';
+import type { ZoneOwned } from './contract.ts';
 import { type ZoneHead } from './resource-store.ts';
 import { type ZoneAccessHandle, type ZoneAccountActor, type ZoneActor, type ZoneQueryClient, type ZoneResourceAccessPort, type ZoneResourceRuntimeDependencies } from './resource-access-port.ts';
+export { zonePublic } from './resource-projection.ts';
 export declare function requireZoneAccount(actor: ZoneActor): asserts actor is ZoneAccountActor;
 export declare function zoneIdentity(id: string): {
     route: number;
     id: string;
 };
-/** Only the explicitly closed shell crosses the metadata boundary. */
-export declare function zonePublic(row: ZoneHead): ZonePublic;
 export declare function zoneOwned(row: ZoneHead): ZoneOwned;
 export type ZoneCollectionBasis = {
     mounts: string[];
@@ -191,7 +189,7 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
                 route: string;
             }[];
         };
-        document: CompositionDocument | null;
+        document: import("@rezics/composition").CompositionDocument | null;
         sources: {
             scopes: string[];
             mounts: string[];

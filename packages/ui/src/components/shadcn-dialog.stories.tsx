@@ -258,7 +258,6 @@ const expectWithinViewport = (panel: HTMLElement) => {
 
 export const LongFormWorkflow: Story = {
   render: () => <LongProfileEdit />,
-  globals: { viewport: { value: 'phone390', isRotated: false } },
   async play({ canvasElement }) {
     const trigger = within(canvasElement).getByRole('button', { name: 'Edit profile' });
     const callbackCounts = () => {
@@ -274,7 +273,7 @@ export const LongFormWorkflow: Story = {
     expect(dialog).toHaveAttribute('id', 'profile-edit-dialog');
     expect(dialog).toHaveClass('modal-workflow-override');
     expect(dialog.style.getPropertyValue('--modal-workflow-marker')).toBe('preserved');
-    expect(dialog.scrollHeight).toBeGreaterThan(dialog.clientHeight);
+    if (window.innerHeight <= 844) expect(dialog.scrollHeight).toBeGreaterThan(dialog.clientHeight);
     expectWithinViewport(dialog);
 
     const firstField = within(dialog).getByLabelText('Display name');

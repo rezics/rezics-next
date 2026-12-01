@@ -16,7 +16,7 @@ import realm from '../kernel/recorded/realm.json';
 import boards from '../kernel/recorded/realm-boards.json';
 
 const meta = {
-  title: 'Community/Realm Claims/Realm Claim Page',
+  title: 'Realms/Claims/Claim a Realm',
   id: 'pages-community-realm-claim',
   parameters: {
     layout: 'fullscreen',

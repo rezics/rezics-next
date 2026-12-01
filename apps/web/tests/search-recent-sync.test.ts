@@ -103,6 +103,49 @@ test('one existing local store serves PhoneShell Recent and History, hydrates na
   adapter.dispose();
 });
 
+test('native readback preserves the local query for each syntax independently', async () => {
+  const storage = memory();
+  const now = Date.now();
+  const entries = rememberRecent(
+    rememberRecent([], '  title:book', undefined, now),
+    'title:book  ',
+    undefined,
+    now + 1,
+    undefined,
+    'advanced',
+  );
+  local(storage, entries);
+  const rows: RecentItem[] = [];
+  const adapter = createRecentSearchSyncAdapter({
+    accountId,
+    bucket,
+    currentBucket: () => bucket,
+    storage,
+    transport: {
+      read: async () => ({ accountId, page: { revision: rows.length, next: null, recentSearches: [...rows] } }),
+      write: async ({ pending }) => {
+        if (pending.change.kind !== 'use' || pending.change.entry.kind !== 'query')
+          throw new Error('Expected a recent query visit');
+        const entry = { ...pending.change.entry, text: pending.change.entry.text.trim() };
+        const item = {
+          ...remote(entry.text),
+          id: crypto.randomUUID(),
+          revision: rows.length + 1,
+          entry,
+          display: { name: entry.text, href: recentReplayDestination(entry)!, avatar: null },
+        };
+        rows.unshift(item);
+        return { ok: true, value: { id: item.id, revision: item.revision, lastUsed: item.lastUsed } };
+      },
+    },
+  });
+  await adapter.sync(entries, signal());
+
+  const history = readRecentHistory(storage, bucket);
+  expect(history.find((entry) => entry.syntax === undefined)?.query).toBe('  title:book');
+  expect(history.find((entry) => entry.syntax === 'advanced')?.query).toBe('title:book  ');
+});
+
 test('ordered language selections stay distinct through local sync and resume with the same scoped search; old entries keep locale fallback', async () => {
   const storage = memory(),
     now = Date.now(),
@@ -191,12 +234,26 @@ test('ordered language selections stay distinct through local sync and resume wi
   };
   const markup = renderToStaticMarkup(createElement(RecentHistoryView, { ...history, history: true }));
   expect(markup).toContain(
-    `/en${recentReplayDestination({ kind: 'query', text: 'same query', languages: ['fr', 'en'], scope: { kind: 'collection', id: collectionId } })!.replaceAll('&', '&amp;')}`,
+    `/en#search${recentReplayDestination({
+      kind: 'query',
+      text: 'same query',
+      languages: ['fr', 'en'],
+      scope: { kind: 'collection', id: collectionId },
+    })!
+      .slice('/search'.length)
+      .replaceAll('&', '&amp;')}`,
   );
   expect(markup).toContain(
-    `/en${recentReplayDestination({ kind: 'query', text: 'same query', languages: ['ja'], scope: { kind: 'collection', id: collectionId } })!.replaceAll('&', '&amp;')}`,
+    `/en#search${recentReplayDestination({
+      kind: 'query',
+      text: 'same query',
+      languages: ['ja'],
+      scope: { kind: 'collection', id: collectionId },
+    })!
+      .slice('/search'.length)
+      .replaceAll('&', '&amp;')}`,
   );
-  expect(markup).toContain('/en/search?q=old%20query');
+  expect(markup).toContain('/en#search?q=old%20query');
   expect(markup).not.toContain('old%20query&amp;language=');
 
   const resumed = new URL(

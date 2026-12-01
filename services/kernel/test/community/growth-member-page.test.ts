@@ -156,7 +156,7 @@ test.serial(
     for (const index of [
       'realm_member_open',
       'realm_membership_proof_published_current',
-      'realm_ban_current',
+      'realm_ban_pkey',
       'current_resource_role_key_pkey',
       'resource_role_grant_erasure_key_key',
       'resource_grant_point_lookup',

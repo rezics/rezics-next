@@ -90,6 +90,26 @@ function commandStatementCosts(): readonly (readonly [string, Cost])[] {
   ];
 }
 
+/** A receipt updates only Search writer custody, the native commit and the event fence.
+ * None enqueues a receiving capture, so the required pre-COMMIT scan is one empty seek.
+ */
+export function searchOriginalResponseReceiptStatements(receipt: string): readonly string[] {
+  return [
+    'BEGIN ISOLATION LEVEL SERIALIZABLE',
+    searchReceivingCaptureStatements.enable,
+    "SET LOCAL lock_timeout = '200ms'",
+    "SET LOCAL statement_timeout = '<remaining>ms'",
+    commandTime['~standard'].query.text,
+    receipt,
+    nativeCommit.sql,
+    "SET LOCAL statement_timeout = '<remaining>ms'",
+    commandFence['~standard'].query.text,
+    searchReceivingCaptureStatements.next,
+    'COMMIT',
+    'ROLLBACK',
+  ];
+}
+
 /** Exact Semantic Source SQL reached while a fixed Search participant proves original custody. */
 function sourceStatementCosts(): readonly (readonly [string, Cost])[] {
   return memoizedValue(

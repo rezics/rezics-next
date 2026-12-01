@@ -11,7 +11,7 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const VNDB_CHARS_COLUMNS = [

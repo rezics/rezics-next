@@ -41,7 +41,7 @@ export function followsPoint(client: KernelClient, targetId: string): FollowsPoi
 }
 
 export function followWriteHeaders(authorization: string, idempotencyKey: string): FollowWriteHeaders {
-  return { authorization, 'idempotency-key': idempotencyKey };
+  return { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) };
 }
 
 export function followListQuery(
@@ -61,11 +61,12 @@ export function getFollowList(
   client: KernelClient,
   authorization: string,
   query: NonNullable<FollowListQuery>,
+  signal?: AbortSignal,
 ): Promise<ListCall> {
   return followsList(client).get({
     query,
     headers: { authorization },
-    fetch: noStore,
+    fetch: signal ? { ...noStore, signal } : noStore,
   });
 }
 

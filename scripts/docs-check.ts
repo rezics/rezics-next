@@ -31,12 +31,14 @@ const RESEARCHER_SUFFIXES = [
   'sol',
 ];
 
-function runGit(root: string, args: string[]): string {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-}
-
-function runGitInput(root: string, args: string[], input: string): string {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] });
+function runGit(root: string, args: string[], input?: string): string {
+  return execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+    ...(input === undefined ? {} : { input }),
+  });
 }
 
 function splitGitPaths(value: string): string[] {
@@ -465,7 +467,7 @@ export async function runDocsCheck(
       .map((entry) => entry.match(/^\d+ ([0-9a-f]+) \d+\t/)?.[1])
       .filter((value): value is string => Boolean(value));
     if (objectIds.length) {
-      const objectSizes = runGitInput(
+      const objectSizes = runGit(
         root,
         ['cat-file', '--batch-check=%(objectname) %(objectsize)'],
         `${objectIds.join('\n')}\n`,

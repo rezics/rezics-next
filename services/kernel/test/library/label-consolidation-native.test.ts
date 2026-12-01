@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { PlatformClosedError } from '../../src/access/contract/errors.ts';
 import { createPersonalLabelCommands } from '../../src/library/label-commands.ts';
 import { createLabelAssignmentCommands } from '../../src/library/label-assignment-commands.ts';
 import { ownedQueries } from '../../src/library/erasure-owned-queries.ts';
 import { purgeExpiredLabelConsolidations } from '../../src/library/label-consolidation.ts';
+import type { LabelConsolidationReview } from '../../src/library/label-consolidation-review.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
@@ -44,7 +46,7 @@ async function review(
   const path = `/v1/libraryLabels/${source.id}:reviewConsolidation`;
   let cursor: string | null = null;
   let first: any;
-  const reviewed: unknown[] = [];
+  const reviewed: LabelConsolidationReview['items'] = [];
   do {
     const response = await f.send('owner', 'POST', path, {
       targetLabelId: target.id,
@@ -80,6 +82,73 @@ async function readAssignments(labelId: string) {
     revision: number;
   }>;
 }
+
+test('native consolidation effects re-admit exposure while their exact receipts still replay', async () => {
+  const source = await label('Exposure source');
+  const target = await label('Exposure target');
+  const assigned = await select(source.id, await f.createSubject('unprofiled'));
+  const pendingTarget = await select(source.id, await f.createSubject('unprofiled'));
+  const pendingSource = await select(source.id, await f.createSubject('unprofiled'));
+  const reviewed = await review(source, target, [assigned, pendingTarget, pendingSource]);
+  const binding = (subjectId: string) => ({
+    selection: reviewed.selection,
+    subjectBinding: reviewed.items.find((item) => item.selected.subjectId === subjectId)?.subjectBinding ?? undefined,
+  });
+  const commands = assignments();
+  const assign = (item: typeof assigned, key: string) =>
+    commands.assignLabelForConsolidation(
+      f.owner.actor,
+      target.id,
+      { subjectId: item.subjectId },
+      target.revision,
+      { labelId: source.id, assignmentId: item.assignmentId, revision: item.revision, labelRevision: source.revision },
+      null,
+      key,
+      binding(item.subjectId),
+    );
+  const unassign = (item: typeof assigned, assignedTarget: { id: string; revision: number }, key: string) =>
+    commands.unassignLabelAtRevision(
+      f.owner.actor,
+      source.id,
+      item,
+      source.revision,
+      key,
+      {
+        labelId: target.id,
+        assignmentId: assignedTarget.id,
+        revision: assignedTarget.revision,
+        labelRevision: target.revision,
+      },
+      binding(item.subjectId),
+    );
+  const originalAssignKey = entryKey();
+  const originalUnassignKey = entryKey();
+  const originalTarget = await assign(assigned, originalAssignKey);
+  const originalSource = await unassign(assigned, originalTarget.value.assignment, originalUnassignKey);
+  const pendingSourceTarget = await assign(pendingSource, entryKey());
+  const pendingAssignKey = entryKey();
+  const pendingUnassignKey = entryKey();
+
+  await f.setLibraryOpen(false);
+  try {
+    await expect(assign(pendingTarget, pendingAssignKey)).rejects.toBeInstanceOf(PlatformClosedError);
+    await expect(
+      unassign(pendingSource, pendingSourceTarget.value.assignment, pendingUnassignKey),
+    ).rejects.toBeInstanceOf(PlatformClosedError);
+    expect(await assign(assigned, originalAssignKey)).toEqual({ ...originalTarget, replayed: true });
+    expect(await unassign(assigned, originalTarget.value.assignment, originalUnassignKey)).toEqual({
+      ...originalSource,
+      replayed: true,
+    });
+  } finally {
+    await f.setLibraryOpen(true);
+  }
+
+  expect((await assign(pendingTarget, pendingAssignKey)).replayed).toBe(false);
+  expect((await unassign(pendingSource, pendingSourceTarget.value.assignment, pendingUnassignKey)).replayed).toBe(
+    false,
+  );
+}, 120000);
 
 test('confirmed selected moves reopen through both native readers and preserve already-on-target identity', async () => {
   const source = await label('Move source ' + crypto.randomUUID()),
@@ -187,6 +256,37 @@ test('changed evidence, renamed or recreated parents, and changed Subject exposu
   ).not.toBeNull();
 }, 120_000);
 
+test('a readable Subject security successor requires a new review and blocks fresh native effects', async () => {
+  const source = await label('Subject security source');
+  const target = await label('Subject security target');
+  const item = await select(source.id, await f.createSubject('unprofiled'));
+  const path = `/v1/subjects/${item.subjectId}`;
+  const nextSecurityRevision = async () => {
+    for (const action of ['hide', 'restore'])
+      expect(
+        (await f.send('steward', 'POST', `${path}:${action}`, { reason: 'Advance Subject security' })).status,
+      ).toBe(200);
+  };
+  const previous = await review(source, target, [item]);
+  await nextSecurityRevision();
+  expect((await confirm(source.id, previous)).status).toBe(409);
+  const current = await review(source, target, [item]);
+  expect(current.items[0]!.outcome).toBe('movable');
+  expect(current.items[0]!.subjectBinding).not.toBe(previous.items[0]!.subjectBinding);
+  const unbound = { ...current, items: current.items.map(({ subjectBinding: _binding, ...rest }) => rest) };
+  expect((await confirm(source.id, unbound)).status).toBe(409);
+  const confirmed = await confirm(source.id, current);
+  expect(confirmed.status).toBe(201);
+  await nextSecurityRevision();
+  const applied = await f.send('owner', 'POST', `/v1/libraryLabels/${source.id}:applyConsolidation`, {
+    confirmationId: (await confirmed.json()).confirmationId,
+  });
+  expect(applied.status).toBe(200);
+  expect((await applied.json()).items[0].status).toBe('changed');
+  expect(await readAssignments(source.id)).toContainEqual(expect.objectContaining({ id: item.assignmentId }));
+  expect(await readAssignments(target.id)).toEqual([]);
+}, 120_000);
+
 test('native assignment admission refuses full capacity and reclaims only a deleted-parent reservation', async () => {
   const source = await label('Full source ' + crypto.randomUUID()),
     target = await label('Full target ' + crypto.randomUUID()),
@@ -283,6 +383,7 @@ test('original target replay, cancellation, finite undo, owner erasure and expir
     { labelId: source.id, assignmentId: first.assignmentId, revision: first.revision, labelRevision: source.revision },
     null,
     item.target_request_key,
+    { selection: evidence.selection, subjectBinding: evidence.items[0]!.subjectBinding ?? undefined },
   );
   const targetEventCount = async () =>
     Number(
@@ -342,6 +443,8 @@ test('original target replay, cancellation, finite undo, owner erasure and expir
       revision: originalTarget.value.assignment.revision,
       labelRevision: target.revision,
     },
+    // An accepted receipt is independent of a fresh Subject binding.
+    { selection: evidence.selection, subjectBinding: undefined },
   );
   expect(replayedSource.value.revision).toBe(sourceBefore.revision);
   const sourceAfterReplay = (
@@ -392,6 +495,7 @@ test('original target replay, cancellation, finite undo, owner erasure and expir
     },
     null,
     guardedKeys.target_request_key,
+    { selection: guardedEvidence.selection, subjectBinding: guardedEvidence.items[0]!.subjectBinding ?? undefined },
   );
   await assignments().unassignLabel(
     f.owner.actor,

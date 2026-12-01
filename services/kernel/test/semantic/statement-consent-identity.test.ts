@@ -25,7 +25,7 @@ test('The real mounted candidate read gives the authorized target account readab
     const moderator = await f.person('consent_identity_moderator');
     await f.grantAccount(owner, ['subject:create', 'statement:propose']);
     await f.grantAccount(other, ['subject:create', 'statement:propose']);
-    await f.grantAccount(moderator, ['moderation:hide']);
+    await f.grantAccount(moderator, ['moderation:hide', 'statement:propose']);
     const target = (
       await ensureAccountAgent(f.pool, {
         account: owner.accountId,
@@ -64,6 +64,28 @@ test('The real mounted candidate read gives the authorized target account readab
     const candidate = proposal.body.candidate as string;
     const address = { id, property, candidate, slot: { target } };
     const path = `/v1/subjects/${id}/candidates?property=${encodeURIComponent(property)}&target=${target}`;
+    const advice = (subject = id, exactTarget = target) =>
+      `/v1/statements/${candidate}/consent?${new URLSearchParams({ subject, property, target: exactTarget })}`;
+    const privateAdvice = await f.send(owner, 'GET', advice());
+    expect(privateAdvice.status, JSON.stringify(privateAdvice.body)).toBe(200);
+    expect(privateAdvice.headers.get('cache-control')).toBe('private, no-store');
+    expect(privateAdvice.body).toEqual({
+      state: 'available',
+      disclosed: false,
+      operations: ['statement.disclose', 'statement.retract'],
+    });
+    for (const [reader, url] of [
+      [null, advice()],
+      [other, advice()],
+      [moderator, advice()],
+      [owner, advice(target)],
+      [owner, advice(id, id)],
+    ] as const) {
+      const response = await f.send(reader, 'GET', url);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(response.body).toEqual({ state: 'refused' });
+    }
     const client = createKernelClient('http://kernel.test', {
       fetch: ((input, init) => kernel.handle(new Request(input, init))) as typeof fetch,
     });
@@ -94,6 +116,14 @@ test('The real mounted candidate read gives the authorized target account readab
       key: randomUUID(),
     });
     expect(denied).toEqual({ ok: false, reason: 'denied' });
+
+    const disclosed = await f.send(owner, 'POST', `/v1/statements/${candidate}/disclose`, undefined, key());
+    expect(disclosed.status, JSON.stringify(disclosed.body)).toBe(200);
+    expect((await f.send(owner, 'GET', advice())).body).toEqual({
+      state: 'available',
+      disclosed: true,
+      operations: ['statement.retract'],
+    });
 
     const hidden = await f.send(
       moderator,
@@ -126,6 +156,8 @@ test('The real mounted candidate read gives the authorized target account readab
     const terminalPage = await f.send(owner, 'GET', path);
     expect(terminalPage.status).toBe(200);
     expect(JSON.stringify(terminalPage.body)).not.toContain('consentIdentity');
+    expect((await f.send(owner, 'GET', advice())).body).toEqual({ state: 'terminal' });
+    expect((await f.send(moderator, 'GET', advice())).body).toEqual({ state: 'refused' });
   } finally {
     await driver.close();
   }

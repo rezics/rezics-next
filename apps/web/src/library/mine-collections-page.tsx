@@ -2,7 +2,7 @@ import { admitMineCollectionsAddress, type MineCollectionsAddressError } from '.
 import { MineCollectionsAddressRecovery } from './mine-collections-address-recovery';
 import { Exposure, useOperation, useOperationAdmission } from '../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -414,48 +414,48 @@ export function MineCollectionsPageView({
         <p role="status">{m.library_collections_cursor_reset()}</p>
       ) : null}
       {!page.signedIn ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyDescription>{m.library_sign_in()}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
+        <EmptyState
+          title={m.library_sign_in()}
+          actions={
             <a
               href={`/auth/sign-in?return_to=${encodeURIComponent(currentHref)}`}
               className={buttonVariants({ variant: 'outline' })}
             >
               {m.account_sign_in()}
             </a>
-          </EmptyContent>
-        </Empty>
+          }
+        />
       ) : !loaded ? (
-        <Empty data-collections-state={page.state}>
-          <EmptyHeader>
-            <EmptyDescription role={page.state === 'error' || page.state === 'unavailable' ? 'alert' : 'status'}>
-              {page.state === 'preparing'
+        <div data-collections-state={page.state}>
+          <EmptyState
+            title={
+              page.state === 'preparing'
                 ? m.library_collections_preparing()
                 : page.state === 'denied'
                   ? m.library_collections_denied()
                   : page.state === 'error'
                     ? m.library_collections_read_failed()
-                    : m.library_collections_unavailable()}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            {page.state === 'denied' ? (
-              <a href={exploreHref} className={buttonVariants({ variant: 'outline' })}>
-                {exploreLabel}
-              </a>
-            ) : onRetry ? (
-              <Button type="button" variant="outline" onClick={(event) => onRetry(event.currentTarget)}>
-                {m.library_collections_retry()}
-              </Button>
-            ) : (
-              <a href={currentHref} className={buttonVariants({ variant: 'outline' })}>
-                {m.library_collections_retry()}
-              </a>
-            )}
-          </EmptyContent>
-        </Empty>
+                    : m.library_collections_unavailable()
+            }
+            role={page.state === 'error' || page.state === 'unavailable' ? 'alert' : 'status'}
+            tone={page.state === 'preparing' ? 'default' : 'attention'}
+            actions={
+              page.state === 'denied' ? (
+                <a href={exploreHref} className={buttonVariants({ variant: 'outline' })}>
+                  {exploreLabel}
+                </a>
+              ) : onRetry ? (
+                <Button type="button" variant="outline" onClick={(event) => onRetry(event.currentTarget)}>
+                  {m.library_collections_retry()}
+                </Button>
+              ) : (
+                <a href={currentHref} className={buttonVariants({ variant: 'outline' })}>
+                  {m.library_collections_retry()}
+                </a>
+              )
+            }
+          />
+        </div>
       ) : (
         <div
           ref={collectionRegion}
@@ -473,20 +473,16 @@ export function MineCollectionsPageView({
                 <PinControl collectionId={collection.id} pins={pins} mode="collection" origin={pinsOrigin} />
               )}
             />
-          ) : (
-            <Empty>
-              <EmptyHeader>
-                <EmptyDescription>
-                  {firstPageEmpty ? m.library_collections_empty() : m.library_collections_page_empty()}
-                </EmptyDescription>
-                {firstPageEmpty ? (
-                  <EmptyDescription>
-                    {canCreate ? m.library_collections_start() : m.library_collections_start_unavailable()}
-                  </EmptyDescription>
-                ) : null}
-              </EmptyHeader>
-            </Empty>
-          )}
+          ) : page.collections.length === 0 ? (
+            <EmptyState
+              title={firstPageEmpty ? m.library_collections_empty() : m.library_collections_page_empty()}
+              density={firstPageEmpty ? 'page' : 'compact'}
+              role="status"
+              {...(firstPageEmpty
+                ? { description: canCreate ? m.library_collections_start() : m.library_collections_start_unavailable() }
+                : {})}
+            />
+          ) : null}
         </div>
       )}
       {loaded && (canPrevious || canFirst || page.next) ? (

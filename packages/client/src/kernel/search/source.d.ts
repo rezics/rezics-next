@@ -38,10 +38,18 @@ export type CompleteWorkLinkReservation = Readonly<{
     operations: number;
     keys: number;
 }>;
+type QuantityFacetValue = {
+    kind: 'quantity';
+    amount: number;
+    unit: string;
+} | {
+    kind: 'quantity-unproven';
+    unit: string;
+};
 /**
  * Filterable form of a statement value.
  * Time keeps its astronomical year and only the month/day represented by native precision.
- * `amount` is the decimal amount of a quantity.
+ * A quantity without an exact point projection preserves its unit as current evidence.
  * A code value is the statement `value`.
  */
 export type FacetValue = {
@@ -51,10 +59,8 @@ export type FacetValue = {
 } | ({
     kind: 'time';
 } & CalendarDate) | {
-    kind: 'quantity';
-    amount: number;
-    unit: string;
-};
+    kind: 'time-unproven';
+} | QuantityFacetValue;
 /** One adopted statement value. The semantic source fills `facet` and `qualifiers`. */
 export type IndexedStatement = {
     property: string;
@@ -69,9 +75,7 @@ export type IndexedStatement = {
     qualifiers?: {
         property: string;
         value: string;
-        facet?: Extract<FacetValue, {
-            kind: 'quantity';
-        }>;
+        facet?: QuantityFacetValue;
     }[];
 };
 export type IndexedSubject = {
@@ -111,6 +115,13 @@ export type SubjectSnapshot = {
     /** Complete creator projections are attached only by the private index-input read. */
     creditSearch?: ReadonlyMap<string, CreditSearchIndexProjection>;
 };
+export declare const SUBJECT_CANDIDATE_BATCH = 256;
+export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
+export type SubjectAnchorSnapshot = Readonly<{
+    partition: number;
+    position: bigint;
+    subjects: readonly SubjectAnchor[];
+}>;
 /** A page retains its source cuts and complete per-pool authorization until disclosure finishes. */
 export type RetainedRelationFacetPage = Readonly<{
     bounds: readonly Readonly<{
@@ -123,6 +134,10 @@ export type RetainedRelationFacetPage = Readonly<{
 export interface SubjectSource {
     /** Unknown ids are omitted. Every id must route to `partition`. */
     read(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
+    /** Exact current identity and source position, without presentation or ranking data. */
+    readAnchors?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
+    /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
+    readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
     /** Current text and presentation of a catalogue candidate. Null requests full hydration. */
     readCatalogueTextCandidate?(id: string): Promise<SubjectSnapshot | null>;
     /** Exact current name projection for installed Book TypeLists. Null requests full Source hydration. */
@@ -172,3 +187,4 @@ export interface SubjectListingSource {
 }
 /** Returns the partition selected by the route in UUID bytes 10–11. */
 export declare function subjectPartition(id: string): number;
+export {};

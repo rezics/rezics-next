@@ -172,17 +172,9 @@ const text = (html: string) =>
 const counts = (html: string) =>
   [...html.matchAll(/<span\b[^>]*data-slot="count"[^>]*>([\s\S]*?)<\/span>/g)].map((match) => text(match[1]!));
 
-/** The phone rows and the grids of one section: each row comes first and is hidden from sm up. */
-function layouts(html: string) {
-  const found = { row: '', grid: '' };
-  const starts = [...html.matchAll(/data-slot="cover-(row|grid)"/g)];
-  for (const [index, match] of starts.entries()) {
-    if (match.index === undefined) continue;
-    const start = html.lastIndexOf('<', match.index);
-    const end = starts[index + 1]?.index ?? html.length;
-    found[match[1] as 'row' | 'grid'] += html.slice(start, end);
-  }
-  return found;
+function coverPreview(html: string) {
+  const marker = html.indexOf('data-slot="cover-preview"');
+  return marker === -1 ? '' : html.slice(html.lastIndexOf('<', marker));
 }
 const cards = (html: string) =>
   html
@@ -205,8 +197,8 @@ test('subject previews render as cover cards: the cover first and edge to edge, 
   const html = renderSubject(subjectPage());
   for (const slot of previewSlots) {
     const body = section(html, slot);
-    expect(body).toContain('data-slot="cover-grid"');
-    for (const card of cards(layouts(body).grid)) {
+    expect(body).toContain('data-slot="cover-preview"');
+    for (const card of cards(coverPreview(body))) {
       // The cover is the card's top, drawn by the shared Cover without a frame of its own, then the title link.
       expect(card).toMatch(/^[^>]*>\s*<[^>]*data-slot="(?:cover|aspect-ratio)"/);
       expect(card).toMatch(/<a\b[^>]*href="\/en\/subjects\//);
@@ -217,19 +209,19 @@ test('subject previews render as cover cards: the cover first and edge to edge, 
 
   // The secondary line is the relation label with the year, the role, or the edition year; never more than one line.
   const relationGroups = section(html, 'relation-groups');
-  const sequel = cards(layouts(relationGroups).grid).find((card) => titleOf(card) === 'Holder 6')!;
+  const sequel = cards(coverPreview(relationGroups)).find((card) => titleOf(card) === 'Holder 6')!;
   expect(secondaryOf(sequel)).toBe('Sequel · 2012');
   expect(secondaryMarkupOf(sequel)).toMatch(/<span\b[^>]*aria-hidden="true"[^>]*>·<\/span>/);
-  const editions = cards(layouts(section(html, 'subject-list')).grid);
+  const editions = cards(coverPreview(section(html, 'subject-list')));
   expect(editions).toHaveLength(3);
   expect(editions.filter((card) => card.includes('<img') && card.includes('src="/media/'))).toHaveLength(3);
   expect(titleOf(editions[0]!)).toBe('Holder 1');
   expect(secondaryOf(editions[0]!)).toBe('2011');
-  const fox = cards(layouts(section(html, 'appearances')).grid)[0]!;
+  const fox = cards(coverPreview(section(html, 'appearances')))[0]!;
   expect(titleOf(fox)).toBe('The Fox');
   expect(secondaryOf(fox)).toBe('Supporting');
   for (const slot of previewSlots)
-    for (const card of cards(layouts(section(html, slot)).grid))
+    for (const card of cards(coverPreview(section(html, slot))))
       expect((card.match(/line-clamp-1/g) ?? []).length).toBeLessThanOrEqual(1);
 
   // Headings, counts and See all links stay as they were.
@@ -238,7 +230,7 @@ test('subject previews render as cover cards: the cover first and edge to edge, 
   expect(parts).toContain(
     `href="/en/subjects/${subjectId}/${slug('The Little Prince')}/relations?property=schema%3AisPartOf"`,
   );
-  expect(cards(layouts(parts!).grid)).toHaveLength(2);
+  expect(cards(coverPreview(parts!))).toHaveLength(2);
   expect(text(relationGroups)).toContain('Sequel');
   expect(text(relationGroups)).toContain('Adaptations');
 });
@@ -246,63 +238,44 @@ test('subject previews render as cover cards: the cover first and edge to edge, 
 test('one ratio is shared by the covers of a list', () => {
   const html = renderSubject(subjectPage());
   for (const slot of previewSlots) {
-    const grid = layouts(section(html, slot)).grid;
-    const ratios = new Set([...grid.matchAll(/data-slot="cover"[^>]*data-ratio="([\d:]+)"/g)].map((match) => match[1]));
+    const preview = coverPreview(section(html, slot));
+    const ratios = new Set(
+      [...preview.matchAll(/data-slot="cover"[^>]*data-ratio="([\d:]+)"/g)].map((match) => match[1]),
+    );
     expect(ratios.size).toBe(1);
   }
 });
 
-test('below sm a preview is one snapping row of at least two and a half cards at 390 wide; from sm up it is a grid', () => {
+test('each preview renders one named list with a snapping row and desktop grid', () => {
   const html = renderSubject(subjectPage());
   for (const slot of previewSlots) {
-    const body = section(html, slot);
-    const { row, grid } = layouts(body);
-    // The row is shown on a phone only and the grid from sm up.
-    expect(body).toMatch(
-      /class="[^"]*\bsm:hidden\b[^"]*"[^>]*data-layout="cover-row"|data-layout="cover-row"[^>]*class="[^"]*\bsm:hidden\b/,
-    );
-    expect(body).toMatch(
-      /class="[^"]*\bhidden sm:block\b[^"]*"[^>]*data-layout="cover-grid"|data-layout="cover-grid"[^>]*class="[^"]*\bhidden sm:block\b/,
-    );
-    expect(row).toMatch(/role="region"/);
-    expect(row).toMatch(/\boverflow-x-auto\b/);
-    expect(row).toMatch(/\bsnap-x\b/);
-    expect(row).toMatch(/\[&amp;(?:&gt;|>)\*\]:snap-start/);
-    expect(cards(row).length).toBe(cards(grid).length);
-
-    // The visible part of the row at 390 wide, inside the page's 16 px side padding.
-    const width = Number(/\[&amp;(?:&gt;|>)\*\]:w-\[([\d.]+)rem\]/.exec(row)?.[1]) * 16;
-    const gap = Number(/\bgap-(\d+)\b/.exec(row)?.[1]) * 4;
-    expect(width).toBeGreaterThan(0);
-    const visible = (390 - 32 + gap) / (width + gap);
-    expect(visible).toBeGreaterThanOrEqual(2.5);
-    // More cards than fit, so the row scrolls.
-    if (cards(row).length >= 5) expect(cards(row).length * (width + gap)).toBeGreaterThan(390);
-
-    // The grid is the shared one: two columns on a phone-width container, auto-fill from a wider one.
-    expect(grid).toMatch(/repeat\(auto-fill,minmax\(8\.75rem,1fr\)\)/);
+    const preview = coverPreview(section(html, slot));
+    const container = preview.slice(0, preview.indexOf('>'));
+    expect(container).toContain('role="list"');
+    expect(container).toMatch(/aria-label="[^"]+"/);
+    expect(container).toContain('max-sm:overflow-x-auto');
+    expect(container).toContain('max-sm:snap-x');
+    expect(container).toContain('max-sm:[&amp;&gt;*]:snap-start');
+    expect(container).toContain('grid-cols-[repeat(auto-fill,minmax(min(100%,8.75rem),1fr))]');
+    expect(preview).not.toContain('data-slot="cover-grid"');
   }
 });
 
-test('every card is one link named by the subject title, and the row is reachable and scrollable by keyboard', () => {
+test('every preview card is one link named by the subject title', () => {
   const html = renderSubject(subjectPage());
   for (const slot of previewSlots) {
-    const body = section(html, slot);
-    const { row, grid } = layouts(body);
-    for (const part of [row, grid]) {
-      for (const card of cards(part)) {
-        const anchors = [...card.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)];
-        expect(anchors).toHaveLength(1);
-        expect(text(anchors[0]![1]!).length).toBeGreaterThan(0);
-        // The cover repeats the title, so it is decorative and adds no second name.
-        expect(card).not.toMatch(/<img[^>]*\balt="[^"]+"/);
-      }
+    const preview = coverPreview(section(html, slot));
+    for (const card of cards(preview)) {
+      const anchors = [...card.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)];
+      expect(anchors).toHaveLength(1);
+      expect(text(anchors[0]![1]!).length).toBeGreaterThan(0);
+      expect(card).not.toMatch(/<img[^>]*\balt="[^"]+"/);
     }
-    expect(row).toMatch(/role="region"[^>]*aria-label="[^"]+"|aria-label="[^"]+"[^>]*role="region"/);
-    expect(row).toMatch(/tabindex="0"/);
   }
-  const editions = layouts(section(html, 'subject-list')).row;
-  expect(hrefsOf(editions)).toEqual([1, 2, 3].map((n) => `/en/subjects/${row(n)}/${slug(`Holder ${n}`)}`));
+  const editions = coverPreview(section(html, 'subject-list'));
+  expect(cards(editions).flatMap(hrefsOf)).toEqual(
+    [1, 2, 3].map((n) => `/en/subjects/${row(n)}/${slug(`Holder ${n}`)}`),
+  );
 });
 
 test('a spoiler-hidden item keeps its reveal control on the card', () => {
@@ -310,14 +283,12 @@ test('a spoiler-hidden item keeps its reveal control on the card', () => {
   const characters = section(html, 'appearances');
   expect(characters).toContain('The Fox');
   expect(characters).not.toContain('The Snake');
-  for (const part of Object.values(layouts(characters))) {
-    // The hero polish keeps the reveal text and adds a decorative icon inside the button.
-    const controls = part.match(/<button\b[^>]*data-slot="collapsible-trigger"[^>]*>[\s\S]*?<\/button>/g) ?? [];
-    expect(controls).toHaveLength(1);
-    expect(controls[0]).toContain('aria-expanded="false"');
-    expect(controls[0]).toMatch(/<svg[^>]*aria-hidden="true"/);
-    expect(text(controls[0]!).trim()).toBe('Show or hide spoilers');
-  }
+  const controls =
+    coverPreview(characters).match(/<button\b[^>]*data-slot="collapsible-trigger"[^>]*>[\s\S]*?<\/button>/g) ?? [];
+  expect(controls).toHaveLength(1);
+  expect(controls[0]).toContain('aria-expanded="false"');
+  expect(controls[0]).toMatch(/<svg[^>]*aria-hidden="true"/);
+  expect(text(controls[0]!).trim()).toBe('Show or hide spoilers');
 });
 
 test('the full relations view uses the responsive cover grid and keeps its continuation link', () => {
@@ -350,7 +321,7 @@ test('the full relations view uses the responsive cover grid and keeps its conti
       },
     } as never),
   );
-  expect(html).not.toContain('data-slot="cover-row"');
+  expect(html).not.toContain('data-slot="cover-preview"');
   expect(html.match(/data-slot="cover-grid"/g)).toHaveLength(2);
   expect(html.match(/<article/g)).toHaveLength(7);
   expect(html).not.toMatch(/<(?:ul|ol|li)\b/);
@@ -433,13 +404,11 @@ test('agent pages show works and characters as cover cards', async () => {
       renderJsonLd: false,
     } as never),
   );
-  const rows = html.match(/data-slot="cover-row"/g) ?? [];
-  expect(rows.length).toBeGreaterThanOrEqual(1);
-  expect(html.match(/data-slot="cover-grid"/g)).toHaveLength(rows.length);
+  expect(html).toContain('data-slot="cover-preview"');
   for (const title of ['River Atlas', 'Salt Roads', 'Captain Ume']) {
     expect(html).toContain(title);
     const link = new RegExp(`<a\\b[^>]*href="/en/subjects/[^"]+"[^>]*>${title}</a>`, 'g');
-    expect(html.match(link)).toHaveLength(2);
+    expect(html.match(link)).toHaveLength(1);
   }
   // The works are no longer a vertical list with the cover beside the title.
   expect(html).not.toMatch(/<li\b[^>]*>\s*<div class="flex min-w-0 items-center gap-3">/);

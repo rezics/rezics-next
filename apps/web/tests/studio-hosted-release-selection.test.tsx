@@ -12,7 +12,8 @@ import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
-const { getByRole, queryByRole, getByText } = await import('@testing-library/dom');
+const { getByRole, queryByRole, getByText, waitFor } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
 afterAll(() => dom.restore());
 const id = (n: number) => `00000000-0000-8000-8000-12ab${String(n).padStart(8, '0')}`;
@@ -118,8 +119,18 @@ function pages(): HostedOutlineWindowNative {
                   availability: 'available',
                   title: 'Tide pools',
                   target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+                  selectedLanguage: 'fr',
                 },
                 { occurrenceId: id(62), kind: 'chapter', parentId: id(60), position: 1, availability: 'unavailable' },
+                {
+                  occurrenceId: id(63),
+                  kind: 'chapter',
+                  parentId: id(60),
+                  position: 2,
+                  availability: 'available',
+                  title: 'The quiet bay',
+                  target: { threadId: id(73), postId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) },
+                },
               ],
         nextCursor: cursor === null ? 'exact-page-two' : null,
       },
@@ -137,7 +148,8 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     readOwn: mock(async () => ({ ok: true, value: owner })),
     command: createReleaseCommand(
       createKernelClient('https://kernel.test', {
-        fetch: (async (request: Request) => {
+        fetch: (async (input, init) => {
+          const request = new Request(input, init);
           const url = request.url;
           const body = (await request.json()) as Record<string, unknown>;
           const key = request.headers.get('idempotency-key');
@@ -185,10 +197,20 @@ test('author adds two exact pages, replays the identical lost batch and explicit
   document.body.append(container);
   const root = createRoot(container);
   const copy = releaseSelectionCopy.en;
+  const user = userEvent.setup({ document });
   try {
     await act(async () => root.render(<HostedReleasePreparationView visit={visit} locale="en" />));
     await act(async () => getByRole(container, 'button', { name: releaseCopy.en.confirm }).click());
-    await act(async () => getByRole(container, 'button', { name: copy.start }).click());
+    await act(async () => {
+      getByRole(container, 'button', { name: copy.start }).click();
+      await waitFor(() =>
+        expect(visit.snapshot()).toMatchObject({
+          phase: 'selecting',
+          busy: false,
+          selection: { outline: { kind: 'ready' } },
+        }),
+      );
+    });
     expect(calls[0]!.body).toMatchObject({
       mode: 'selection',
       expectedRevisionId: id(4),
@@ -197,10 +219,16 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     await act(async () => visit.freezeSelection());
     expect(calls).toHaveLength(1);
     expect(getByRole(container, 'button', { name: copy.freeze }).hasAttribute('disabled')).toBe(true);
-    await act(async () => getByRole(container, 'checkbox', { name: /Northern coast/ }).click());
-    await act(async () => getByRole(container, 'button', { name: copy.add }).click());
-    const pending = visit.snapshot();
-    expect(pending).toMatchObject({ phase: 'unknown', pending: { kind: 'append', body: { occurrenceIds: [id(60)] } } });
+    await act(async () => user.click(getByRole(container, 'checkbox', { name: /Northern coast/ })));
+    await act(async () => {
+      getByRole(container, 'button', { name: copy.add }).click();
+      await waitFor(() =>
+        expect(visit.snapshot()).toMatchObject({
+          phase: 'unknown',
+          pending: { kind: 'append', body: { occurrenceIds: [id(60)] } },
+        }),
+      );
+    });
     await act(async () => {
       await visit.freezeSelection();
       await visit.loadSelectionPage('next');
@@ -209,21 +237,42 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     });
     expect(calls).toHaveLength(2);
     expect(selectionNative.readOutlineWindow).toHaveBeenCalledTimes(1);
-    await act(async () => getByRole(container, 'button', { name: releaseCopy.en.retry }).click());
+    await act(async () => {
+      getByRole(container, 'button', { name: releaseCopy.en.retry }).click();
+      await waitFor(() =>
+        expect(visit.snapshot()).toMatchObject({
+          phase: 'selecting',
+          selection: { occurrenceIds: [] },
+          progress: { stage: { inputCount: '1' } },
+        }),
+      );
+    });
     expect(calls[2]).toEqual(calls[1]);
     expect(String(calls[1]!.body.batchId).slice(24, 28)).toBe('12ab');
-    expect(visit.snapshot()).toMatchObject({
-      phase: 'selecting',
-      selection: { occurrenceIds: [] },
-      progress: { stage: { inputCount: '1' } },
-    });
     await act(async () => getByRole(container, 'button', { name: copy.next }).click());
     expect(queryByRole(container, 'checkbox', { name: /Northern coast/ })).toBeNull();
-    expect(getByRole(container, 'checkbox', { name: /Unavailable placement/ }).hasAttribute('disabled')).toBe(true);
-    await act(async () => getByRole(container, 'checkbox', { name: /Tide pools/ }).click());
+    expect(getByText(container, copy.languageScope)).toBeDefined();
+    const chapter = getByRole(container, 'checkbox', { name: /Tide pools/ });
+    const unlabelled = getByRole(container, 'checkbox', { name: /The quiet bay/ });
+    const unavailable = getByRole(container, 'checkbox', { name: /Unavailable placement/ });
+    expect(getByText(chapter.closest('li')!, 'fr')).toBeDefined();
+    expect(getByText(chapter.closest('li')!, `Pinned version: ${id(72)}`)).toBeDefined();
+    expect(getByText(unlabelled.closest('li')!, copy.unlabelledLanguage)).toBeDefined();
+    expect(unavailable.getAttribute('aria-disabled')).toBe('true');
+    expect(unavailable.closest('li')!.textContent).not.toContain(copy.defaultLanguage);
+    await act(async () => user.click(chapter));
     await act(async () => visit.freezeSelection());
     expect(calls).toHaveLength(3);
-    await act(async () => getByRole(container, 'button', { name: copy.add }).click());
+    await act(async () => {
+      getByRole(container, 'button', { name: copy.add }).click();
+      await waitFor(() =>
+        expect(visit.snapshot()).toMatchObject({
+          phase: 'selecting',
+          selection: { occurrenceIds: [] },
+          progress: { stage: { inputCount: '2' } },
+        }),
+      );
+    });
     expect(calls.at(-1)!.body.occurrenceIds).toEqual([id(61)]);
     await act(async () => getByRole(container, 'button', { name: copy.freeze }).click());
     expect(calls.at(-1)!.url).toEndWith(':freezeSelection');

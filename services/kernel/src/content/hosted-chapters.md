@@ -119,6 +119,11 @@ retarget that default, infer translations, create another document model or copy
 Ordinary Post editing, revisions, authorship, licence and source consent retain their existing owners.
 
 A binding change uses the expected draft head and the existing chapter-target attachment/authority machinery.
+An explicit release selection chooses an ancestor-closed set of occurrences. Each selected chapter carries its
+canonical body and every live association at the pinned draft revision. To release the default and omit an
+alternative, the author explicitly clears that association before creating a new preparation. Earlier editions
+keep their own exact binding and current disclosure checks. Stage-local language filtering requires a distinct
+frozen selection contract. The canonical body remains part of each selected chapter.
 Publication atomically freezes the selected language bindings, default and TOC under one release. Each selected
 alternative passes its own exact source eligibility; selecting a language grants no additional draft or direct
 Post visibility. Later private body edits or association changes cannot replace a frozen target. Every public
@@ -141,6 +146,17 @@ committed publication descriptor, not a guessed namespace ID or a complete stage
 addressable by that exact publication, including older releases after withdrawal, and survive ordinary staging
 cleanup. Cleanup follows that retained publication identity rather than only the current publication pointer. Reused point-publication chapters may retain their existing immutable public namespace rather than copying
 or consulting a private temporal source. There is no post-activation copying or finalization window.
+
+The author reviews changes with `GET /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}/comparison`.
+Supply `candidateGenerationId`, and supply `expectedPublicationId` when a current release exists. Each request
+rechecks native catalogue edit authority, the initiating account epoch, the live sealed stage and generation, and
+the pinned draft and publication pointers. A stale review returns 412. Continue with the same binding and the
+opaque `nextCursor`, including after an empty page. Each page examines at most 20 placements and language keys
+combined, plus bounded continuation lookahead and matching exact point reads. Changes are keyed by occurrence and
+language, using null for an undeclared canonical language. A replacement changes the exact target, title or default
+role. Each side returns title, default role and exact target identity only while its source metadata is currently
+admitted. A withheld change is neutral with neither language nor source metadata. The comparison includes no
+document bodies and does not attest to activation eligibility.
 
 Public language/title/body selection reads the retained publication namespace, not a temporal private binding at
 an old version frontier. Private language facts therefore redact independently through the existing terminal
@@ -328,6 +344,47 @@ Decision: persist the existing Access client identity rule (1–1024 printable n
 provenance transaction IDs are not Content-route resource IDs; only source-local resource IDs retain route equality.
 PostgreSQL limits POSIX repetition bounds to 255 ([documentation](https://www.postgresql.org/docs/current/functions-matching.html#POSIX-MATCHING));
 rollback refuses to restore the unusable `{1,1024}` expression or reject valid non-local principals and transactions.
+
+### Private Work placement and reading
+
+The internal private Work reader selects one published occurrence on the catalogue home by catalogue,
+publication revision, occurrence and canonical body language. The retained placement fixes the Work programme
+and exact source thread, Post, revision and digest. Withdrawal is terminal for this placement key. A new
+publication receives its own placement. Private placement is separate from the public Book manifest and does
+not publish the underlying draft Thread or Post.
+
+Catalogue and source reads use ordinary Content Access checks. The private audience operand applies only to the
+selected draft opening and the authenticated buyer admitted by Commerce. Source consent must match that opening's
+current incarnation inside the same snapshot as the exact revision body. Hard revision restrictions, takedown,
+erasure and independent Board and Realm checks still run. Foreign owner reads happen on released connections.
+Content checks the canonical bytes and revisits placement, source consent and Commerce's live buyer and programme
+authority before returning a document.
+
+The private witness provisions placement, assignment and source consent around native authored openings.
+The buyer's right comes from the settled checkout. No author writer or public reader is mounted for this
+composition. The author workflow and its owner-issued rights remain separate work.
+
+### Purchased chapter evidence
+
+The private `createHostedChapterPurchaseReader` takes the captured Post or fixed Edition benefit, its
+seller and target Subject, the expected Work and programme, and the request's authoritative time and
+deadline. An explicit Content binding selects one canonical chapter and one current Hosted publication
+occurrence, language, and exact opening revision and digest. A Post purchase keeps its stable Post key.
+A fixed Edition also matches the captured immutable revision and digest and current Edition sale authority.
+Explicit bindings can point two translations to the same canonical chapter. A shared title, Work
+association, occurrence, or digest never creates that equivalence.
+
+The pilot prepares ordinary anonymous disclosure for the exact public Hosted opening and source and
+rechecks the catalogue's current publication pointer. It uses the existing native sale checks and a
+separate Work-owner assignment read. It returns the benefit, seller, Work, programme, canonical chapter
+ID, and an opaque revision. That revision includes the binding revision, current Content opening and
+Edition authority revisions, and exact Work assignment version. Withdrawal removes the observation.
+Rebinding, restoring a withdrawn binding, or reinstating its Work assignment changes the evidence
+revision even if a prior selection is restored.
+
+One indexed benefit key and exact source, occurrence and assignment reads bound the operation. This
+pilot provisions bindings in a native fixture. It mounts no HTTP route, author command or buyer grant.
+Commerce retains order, entitlement, settlement, deduplication and consumption authority.
 
 ## Prepared Book publication
 
@@ -675,6 +732,14 @@ the default response and every other reader schema keep their existing shape. Th
 `hostedCatalogues({ id }).get` query and strict `HostedRevision` decoder must opt in and accept `title` before the
 mounted reader uses it. This projection adds no native read and selects no chapter body.
 
+The anonymous author Atom endpoint at `/feeds/authors/{accountId}/releases.atom` considers at most five
+current public discussion openings from the native author window. It requests the ordinary Hosted publication
+read with `includeTitle=1` and the public account ID in `rezics-release-author`. The result carries
+`rezics-release-published-at` only when the final native opening observation matches the author and the exact
+selected release is still the current nonempty publication. The timestamp comes from the committed revision.
+Web rechecks the same anonymous author window before emitting titles and exact reader links. Release IDs
+remain stable across fetches, and the response uses no-store.
+
 `hosted_catalogue.for_subject` lists current public publications associated with an
 existing Subject. Candidates come from indexed `subject_thread` rows and same-route
 published catalogue-post subject references. Each page inspects at most 21 raw
@@ -721,6 +786,17 @@ catalogue, original selector, selected immutable revision, kind, parent/origin, 
 client, delegation, authentication epoch and scope ceiling. They retain the original partition epoch, navigation
 origin and 15-minute lifetime. A later release or draft edit does not move a continuing page to another revision.
 Changed query bindings, invalid tokens and replaced partition epochs return 400.
+
+### Dormant stage-review preview
+
+The stage-review projection pairs one Content-owned passage and review opening with Library's current exact
+self checkpoint. It requires the same Edition, publication, occurrence, language, document and block, with the
+checkpoint at or past the passage end. After the first admitted opening it checks the checkpoint again and
+revalidates the current opening before deriving the excerpt. A withheld result carries no preview fields.
+
+Activation requires a retained Content association that keeps stage opinions outside the Global aggregate,
+the Library self-only checkpoint adapter, and a private authorization boundary. The ordinary review and
+Hosted reading routes retain their existing contracts.
 
 ## Author outline
 

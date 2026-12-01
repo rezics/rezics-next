@@ -28,12 +28,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const RatingSummary = ({ dark = false, hasRatings = true }: { dark?: boolean; hasRatings?: boolean }) => (
-  <section
-    className={
-      dark ? 'rounded-2xl bg-background p-6 text-foreground' : 'rounded-2xl border border-border/60 bg-card p-6'
-    }
-  >
+const RatingSummary = ({ hasRatings = true }: { hasRatings?: boolean }) => (
+  <section className="rounded-2xl border border-border/60 bg-card p-6 text-foreground">
     <h2 className="font-semibold text-foreground">《三体》 community rating</h2>
     <Show
       fallback={
@@ -56,4 +52,3 @@ export const Empty: Story = {
     await expect(canvas.getByText('No member ratings yet. Be the first to rate this Work.')).toBeVisible();
   },
 };
-export const DarkMode: Story = { globals: {}, render: () => <RatingSummary dark /> };

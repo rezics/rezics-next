@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { createContentReadingCardBatch, type SelectedReadingCardReference } from '../../src/content/reading-page.ts';
+import { locateThreadPost } from '../../src/content/post-location.ts';
 import { listThreadPosts } from '../../src/content/reads.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -76,6 +77,7 @@ test('mounted personas retain exact opening/reply revisions, cursor, guest contr
 test('native signed reply cursors bind account, client and authentication epoch', async () => {
   const thread = await f.thread();
   await f.post(thread.id, 'Cursor remainder');
+  const target = await f.post(thread.id, 'Located reply');
   const actor = f.system.actors.author.actor;
   const clientId = `reading-page-${crypto.randomUUID()}`;
   await f.system.nativeAuth.internal.registerClient({
@@ -112,6 +114,13 @@ test('native signed reply cursors bind account, client and authentication epoch'
     1,
   );
   expect(resumed.entries).toHaveLength(1);
+  for (const viewer of [actor, anonymous]) {
+    const context = { actor: viewer, deadline: deadline() };
+    const location = await locateThreadPost(f.dependencies, thread.id, target.id, context);
+    expect(location.value.cursor).not.toBeNull();
+    const located = await listThreadPosts(f.dependencies, thread.id, context, location.value.cursor!, 1);
+    expect(located.entries[0]?.id).toBe(target.id);
+  }
 });
 
 test('selected exact cards detect ancestor changes and keep original keys on retry', async () => {
@@ -175,6 +184,42 @@ test('mounted withheld and erased replies disclose no protected body, identity o
   expect(JSON.stringify(page.value)).not.toContain('Hidden reply bytes');
   expect(JSON.stringify(page.value)).not.toContain('Erased reply bytes');
 });
+
+test('an off-page parent point read and its reply respect a branch takedown', async () => {
+  const thread = await f.thread();
+  const parent = await f.post(thread.id, 'Earlier parent writing');
+  const child = await f.post(thread.id, 'Later child writing', parent.id);
+  const replies = `/v1/threads/${thread.id}/posts?limit=2`;
+  const first = await f.call('GET', replies);
+  expect(first.response.status, first.text).toBe(200);
+  expect(first.value.posts).toMatchObject([{ id: thread.firstPost.id }, { id: parent.id }]);
+  const cursor = first.value.next;
+  expect(cursor).toEqual(expect.any(String));
+  const continuation = await f.call('GET', `${replies}&cursor=${encodeURIComponent(cursor)}`);
+  expect(continuation.response.status, continuation.text).toBe(200);
+  expect(continuation.value.posts).toMatchObject([{ id: child.id, parentId: parent.id }]);
+  const path = `/v1/posts/${parent.id}`;
+  const childPath = `/v1/posts/${child.id}`;
+  const disclosed = await f.call('GET', path);
+  expect(disclosed.response.status, disclosed.text).toBe(200);
+  expect(disclosed.value.post).toMatchObject({ id: parent.id, threadId: thread.id, revisionId: parent.revisionId });
+  expect(disclosed.text).toContain('Earlier parent writing');
+  await f.checked('GET', childPath, {}, 200);
+
+  const moderator = f.system.actors.moderator;
+  await f.grant(parent.id, moderator.actor.accountId, ['moderation:takedown']);
+  await f.checked(
+    'POST',
+    `${path}:takeDown`,
+    { bearer: moderator.bearer, body: { reason: 'Withdraw parent disclosure' } },
+    200,
+  );
+  const hidden = await f.call('GET', path);
+  expect(hidden.response.status).toBe(404);
+  expect(hidden.value.code).toBe('not_found');
+  expect(hidden.text).not.toContain('Earlier parent writing');
+  expect(await f.checked('GET', childPath, {}, 404)).toMatchObject({ code: 'not_found' });
+}, 240_000);
 
 test('a raw invisible candidate inserted during hydration cannot certify a different original frontier', async () => {
   const now = Date.now() + 10 * 60_000;

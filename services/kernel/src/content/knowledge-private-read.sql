@@ -1,4 +1,4 @@
-SELECT n.route, n.notebook_id, n.owner_account_id, n.subject_id, n.structure_revision_id,
+SELECT n.route, n.notebook_id, n.owner_account_id, n.subject_id, n.title AS notebook_title, n.structure_revision_id,
        d.document_id, d.head_revision_id, d.current_publication_id, r.revision_id,
        p.placement_id, p.parent_id,
        r.title, r.language, r.canonical_bytes, r.body_sha256, r.licence, r.subject_ids, r.author_account_id, r.reference_manifest, r.copy_provenance

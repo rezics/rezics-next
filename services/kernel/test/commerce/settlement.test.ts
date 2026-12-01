@@ -6,7 +6,12 @@ import type {
   SettlementState,
   StripeTransaction,
 } from '../../src/commerce/model.ts';
-import { CheckoutMismatchError, decideCheckout, MovementIntegrityError } from '../../src/commerce/settlement.ts';
+import {
+  CheckoutMismatchError,
+  decideCheckout,
+  decideCheckoutWithPaidDisposition,
+  MovementIntegrityError,
+} from '../../src/commerce/settlement.ts';
 
 const time = (second: number) => `2026-10-25T00:00:${String(second).padStart(2, '0')}.000Z`;
 
@@ -238,6 +243,38 @@ test('wrong session throws even when stale; paid identity and price mismatches t
   }
 });
 
+test('a paid order rejects refund evidence with a changed binding even when the Session is no longer complete', () => {
+  const state = paid();
+  state.order.amountTaxMinor = 100;
+  const current = snapshot({
+    status: 'expired',
+    paymentStatus: 'unpaid',
+    observedAt: time(2),
+    refunds: [{ id: 're_exact', status: 'succeeded', amountMinor: 1100 }],
+  });
+  for (const changed of [
+    { metadataOrderId: 'another-order' },
+    { clientReferenceId: null },
+    { currency: 'eur' },
+    { amountSubtotalMinor: 999, amountTaxMinor: 101 },
+    { amountTaxMinor: 101, amountTotalMinor: 1101, chargeAmountMinor: 1101 },
+  ])
+    expect(() => decideCheckout(state, { ...current, ...changed })).toThrow(CheckoutMismatchError);
+  expect(decideCheckout(state, current)).toMatchObject({
+    settlement: 'paid',
+    entitlement: { kind: 'revoke', reason: 'refund' },
+  });
+});
+
+test('a pending order retains no movements from a Checkout snapshot bound to another order', () => {
+  const state = initial();
+  const mismatch = snapshot({ metadataOrderId: 'another-order' });
+  expect(decideCheckout(state, mismatch)).toMatchObject({ settlement: 'unknown', newTransactions: [] });
+  expect(() => decideCheckout(state, { ...mismatch, transactions: [transaction('txn_foreign')] })).toThrow(
+    CheckoutMismatchError,
+  );
+});
+
 const refundCases = [
   // https://docs.stripe.com/api/refunds/object.md — pending.
   { status: 'pending', amount: 1100, revoked: true },
@@ -289,6 +326,45 @@ test('a refund before the first paid snapshot never grants', () => {
   );
   expect(decision).toMatchObject({ settlement: 'paid', entitlement: { kind: 'none' } });
   expect(apply(initial(), decision).entitlement).toBeNull();
+});
+
+test('verified paid disposition remains available without a benefit change', () => {
+  const state = paid();
+  expect(decideCheckoutWithPaidDisposition(state, snapshot({ observedAt: time(2) }))).toEqual({
+    decision: { changed: false },
+    paidDisposition: 'confirmed',
+  });
+  expect(
+    decideCheckoutWithPaidDisposition(
+      state,
+      snapshot({ observedAt: time(2), status: 'expired', paymentStatus: 'unpaid' }),
+    ).paidDisposition,
+  ).toBeNull();
+});
+
+test('the complete paid disposition preserves refund precedence and the admitted refresh fence', () => {
+  const state = paid();
+  const activeDispute = { id: 'du_one', status: 'under_review', amountMinor: 1100 };
+  const adverse = snapshot({
+    observedAt: time(0),
+    refunds: [{ id: 're_one', status: 'pending', amountMinor: 1100 }],
+    disputes: [activeDispute],
+  });
+  expect(decideCheckoutWithPaidDisposition(state, adverse)).toEqual({
+    decision: { changed: false },
+    paidDisposition: null,
+  });
+  expect(decideCheckoutWithPaidDisposition(state, adverse, 'admitted-revision').paidDisposition).toBe('refund');
+  expect(
+    decideCheckoutWithPaidDisposition(state, { ...adverse, observedAt: time(2), refunds: [] }).paidDisposition,
+  ).toBe('dispute');
+  expect(() =>
+    decideCheckoutWithPaidDisposition(state, {
+      ...adverse,
+      observedAt: time(2),
+      disputes: [{ ...activeDispute, status: 'new_provider_status' }],
+    }),
+  ).toThrow(StripeUnavailableError);
 });
 
 const disputeCases = [

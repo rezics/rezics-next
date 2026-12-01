@@ -261,7 +261,7 @@ test('public account readers retire old admissions across sign-out, replacement,
     import('../src/features/pages/agent-queries'),
     import('../src/features/pages/agent-reader'),
     import('../src/features/pages/subject'),
-    import('../src/stories/pages/accounts-public-profile/fixtures'),
+    import('../src/stories/account/profile/fixtures'),
     import('../src/features/pages/route-support'),
   ]);
 

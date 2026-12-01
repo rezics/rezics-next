@@ -1,11 +1,11 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
-import type { ClassificationAssociation } from '../../../importer/src/import-contract.ts';
+import type { ClassificationAssociation } from '../../../importer/src/api/import-contract.ts';
 import {
   classificationObservation as importedObservation,
   classificationPayload,
   type IntendedClassification,
-} from '../../../importer/src/source-classification.ts';
+} from '../../../importer/src/runtime/source-classification.ts';
 import { classificationObservation } from '../../src/rating/source-classification-contract.ts';
 
 const association = {
@@ -15,7 +15,7 @@ const association = {
   targetId: '00000000-0000-4000-8000-000000000203',
   property: 'wdt:P136',
   revision: 1,
-  release: 'a'.repeat(64),
+  release: `sha256:${'a'.repeat(64)}`,
   qualifiersDigest: 'b'.repeat(64),
 };
 const intended: IntendedClassification = {
@@ -38,11 +38,16 @@ test('importer classification digests are the mounted classificationObservation 
   expect(importedObservation(association, payload).digest).toBe(classificationObservation(association, payload).digest);
 });
 
-test('generated KernelClient mounts source-classifications read, put and clear', () => {
+test('generated KernelClient mounts source-classifications routes and DTOs', () => {
   type Client = ReturnType<KernelClient['subjects']>['source-classifications'];
+  type Put = Parameters<Client['$put']['post']>[0];
+  type Read = NonNullable<Awaited<ReturnType<Client['$read']['post']>>['data']>;
+  expectTypeOf<Exclude<keyof Client, '~path'>>().toEqualTypeOf<'$read' | '$put' | '$clear'>();
   expectTypeOf<Client['$read']['post']>().toBeFunction();
   expectTypeOf<Client['$put']['post']>().toBeFunction();
   expectTypeOf<Client['$clear']['post']>().toBeFunction();
-  expectTypeOf<Parameters<Client['$put']['post']>[0]['expectedObservation']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Parameters<Client['$put']['post']>[0]['association']>().toEqualTypeOf<ClassificationAssociation>();
+  expectTypeOf<Put['expectedObservation']>().toEqualTypeOf<string | null>();
+  expectTypeOf<Put['association']>().toEqualTypeOf<ClassificationAssociation>();
+  expectTypeOf<Put['association']['qualifiersDigest']>().toEqualTypeOf<string>();
+  expectTypeOf<Read['items'][number]['state']>().toEqualTypeOf<'available' | 'unavailable'>();
 });

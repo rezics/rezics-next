@@ -45,6 +45,12 @@ confirmation, affected identity, warnings and truthful outcomes together inside 
 native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
 remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
 
+An exhausted empty first members page shows the Collection or filter empty state. An empty continuing or
+later page reports page-local absence and retains the available continuation. A later page can restart at
+the first members page while preserving layout and accepted filters. Preparing, failed and unavailable reads
+have their own status and recovery. An owned collection window filled with saved queries shows those queries
+through the owner directory.
+
 Disclosures add no reads, scans, hydration or command paths. Signed-out readers can browse without entering the
 bulk forms; opening a form never grants authority or replaces native unavailable text. Closing and reopening retains
 the original draft, frozen review and uncertain intent. Native summaries support pointer and keyboard activation
@@ -138,6 +144,14 @@ amount text, identifies unavailable unit meaning and omits the visual share. Mai
 `/library` route with a coherent member population, first use and source-local recovery. Focused acceptance is authored for the deferred verifier;
 the source attempt runs only the final workspace typecheck under the closing verification instruction.
 
+Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
+the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
+and survive that presentation change. The Library Entries stories exercise three entries and 257 entries, with
+separate interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
+Activity dates stay intact in table rows while nearby actions wrap. Status labels wrap at word boundaries.
+An exhausted first page with an active Type or state filter offers the corresponding clear action in its
+empty panel. Each action resets the cursor and keeps the other filter and explicit sort and display choices.
+
 Library presentation resolves explicit valid URL choices first, then the current account's native shelf defaults, then
 the existing application defaults. Layouts use an exact absolute-IRI type scope when the address type is an IRI and
 otherwise use `all`. Settings edits `all` and individual admitted types. Grid sizes map `small`/`medium`/`large` to the current `s`/`m`/`l`
@@ -229,6 +243,23 @@ consumers retain their public contract. Base UI remains the interaction foundati
 Each FULL copy row carries its own bounded native context from the same page request. Commerce continues to own copy revisions, profile meaning, private source/location/acquisition-date/note fields and allowed actions. Web renders `available`, `unsupported`, `scope`, `withheld`, `missing` and `unavailable` as distinct states. It shows selected property-keyed facts for `unsupported`, but only `available` supplies Work links. Qualified `schema:datePublished` values retain their recorded calendar precision; `schema:author` remains an author fact, `acquiredOn` remains private acquisition metadata, and a profile release digest is never an edition fact. Context does not change copy readability or authority, and the page does not hydrate Subjects per row. Work destinations return to the same localized inventory address using only its subject filter and opaque cursor.
 
 Decision: Render every native context state separately; only available Work identities are linked, while unsupported property-keyed facts remain visible without asserting a Work or edition association.
+
+## Reopen an exact Copy
+
+Owners can enter a Copy ID from a physical label in Copies or open an available holding from a Loans row.
+`/library/copies/$id` is a private localized destination. It requests the exact Copy through the existing
+`copy.get` FULL point read after current viewer admission. Opening and retrying the address require no inventory
+window or edition lookup. Missing and concealed point reads share the native permission outcome, and Loans
+keeps its explicit deleted and missing copy states.
+
+The point result must match the requested Copy ID, locale and viewer. An address, credential or read-admission
+replacement retires the displayed details and pending controls. The existing editor uses the point revision and
+current native command guards for editing, conflict review, deletion and Undo. Loans links carry the current
+filter, direction, due-through day and opaque cursor. Returning rereads that window through Loans under current
+authority, including its existing cursor recovery.
+
+[Mounted Copy route](../../tests/library-copy-exact.test.tsx) and [Loans links](../../tests/loan-controls.test.tsx)
+cover the exact handoff, update and return, failure recovery, and viewer retirement.
 
 # Library selection review
 

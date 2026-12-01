@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { isNotFound, useRouter, useRouterState } from '@tanstack/react-router';
 import { getLocale, locales } from '../../paraglide/runtime.js';
+import type { PagePaths } from '../head';
 import { isSameLocaleVisit, type Locale, type LocaleNavigationLocation } from './routing';
 
 type LocaleDepartureBlocker = () => boolean | Promise<boolean>;
@@ -18,6 +19,7 @@ type RouterSnapshot = {
     status: string;
     error?: unknown;
     _notFound?: boolean;
+    loaderData?: unknown;
   }[];
 };
 
@@ -42,6 +44,11 @@ function routeLocation(state: RouterSnapshot): LocaleNavigationLocation {
     (match) => match._notFound === true || match.status === 'notFound' || isNotFound(match.error),
   );
   const recognized = state.location.pathname === '/' || state.matches.some((match) => match.routeId !== '__root__');
+  const current = state.matches.at(-1);
+  const subjectPaths =
+    current?.status === 'success' && current.routeId.startsWith('/subjects/')
+      ? (current.loaderData as { paths?: Partial<PagePaths> } | undefined)?.paths
+      : undefined;
   const routeState = state.location.state;
   const key =
     routeState !== null && typeof routeState === 'object' && '__TSR_key' in routeState
@@ -54,6 +61,7 @@ function routeLocation(state: RouterSnapshot): LocaleNavigationLocation {
     locale: readLocale(),
     visitKey: typeof key === 'string' ? key : state.location.href,
     supported: recognized && !notFound,
+    ...(subjectPaths ? { subjectPaths } : {}),
   };
 }
 

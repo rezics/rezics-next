@@ -442,7 +442,7 @@ export async function readNativeOwnerFilterClosure(
               },
               {
                 nativeRows: 32 * remaining + 32,
-                nativePoints: 6,
+                nativePoints: 8,
                 candidateKeys: remaining,
                 witnessKeys: remaining,
                 bytes: 256 * remaining,

@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 
 const nativeCalls: { locale: string; query: unknown; cache: string }[] = [];
 let receivedSignal: AbortSignal | undefined;
+const serverRequest = new Request('https://rezics.test/zh-Hant/search');
 
 function createServerFn() {
   let validate: (value: unknown) => unknown = (value) => value;
@@ -22,6 +23,7 @@ function createServerFn() {
 }
 
 mock.module('@tanstack/react-start', () => ({ createServerFn }));
+mock.module('@tanstack/react-start/server', () => ({ getRequest: () => serverRequest }));
 mock.module('../src/kernel/client', () => ({
   kernelClient(locale: string) {
     return {

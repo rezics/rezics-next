@@ -6,7 +6,7 @@ import type {
   ImportBatchResult,
   ImportTransport,
   SourceRegistration,
-} from '../src/import-contract.ts';
+} from '../src/api/import-contract.ts';
 
 const portableSource: Source = {
   source: 'openlibrary',
@@ -89,6 +89,6 @@ test('private importer contract retains the portable bulk and source types', asy
 });
 
 test('importing the contract has no runtime network, database, or converter work', async () => {
-  const module = await import('../src/import-contract.ts');
+  const module = await import('../src/api/import-contract.ts');
   expect(Object.keys(module)).toEqual([]);
 });

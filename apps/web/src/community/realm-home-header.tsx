@@ -15,10 +15,14 @@ export function RealmHomeHeader({
   realm,
   participation,
   space,
+  spaceActions,
+  realmActions,
 }: {
   realm: RealmHome;
   participation?: ReactNode;
   space?: { title: string; summary: string };
+  spaceActions?: ReactNode;
+  realmActions?: ReactNode;
 }) {
   const presentationId = useId();
   const headingId = `${presentationId}-realm-heading`;
@@ -62,7 +66,10 @@ export function RealmHomeHeader({
     >
       {distinctSpace ? (
         <aside className="min-w-0 space-y-1 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
-          <h1 className="min-w-0 max-w-full text-base leading-snug font-semibold">{space.title}</h1>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h1 className="min-w-0 max-w-full text-base leading-snug font-semibold">{space.title}</h1>
+            {spaceActions}
+          </div>
           <p className="text-xs text-muted-foreground">
             {m.community_space_context({ realm: m.space_realm_heading() })}
           </p>
@@ -79,7 +86,11 @@ export function RealmHomeHeader({
           <div className="flex min-w-0 items-start gap-4">
             <CommunityAvatar avatar={avatar} name={name} realmId={realm.id} />
             <div className="min-w-0 space-y-3 pt-1">
-              {title}
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {title}
+                {realmActions}
+                {distinctSpace ? null : spaceActions}
+              </div>
               {description ? (
                 <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">{description}</p>
               ) : null}

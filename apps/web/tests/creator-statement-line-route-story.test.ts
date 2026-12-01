@@ -21,6 +21,7 @@ mock.module('@tanstack/react-start/server', () => ({
 const { loadCreatorStatement } = await import('../src/checkout/creator-statements');
 const { CreatorStatementPage } = await import('../src/checkout/creator-statement-page');
 const { m } = await import('../src/paraglide/messages.js');
+const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 
 const laterCursor = 'story-lines-next';
 const listFrom = 'story-statements-next';
@@ -51,7 +52,11 @@ function client() {
 
 async function html(page: ReactElement): Promise<string> {
   const root = createRootRoute({ component: () => page });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: ['/en'] }),
+    rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
+  });
   await router.load();
   return renderToString(createElement(RouterProvider, { router }));
 }
@@ -118,7 +123,7 @@ test('later line stale and empty keep the admitted paid statement while global p
     selectCreatorStatementStory('later-empty-lines');
     expect(await answer('/v1/payoutStatements')).toMatchObject({
       status: 200,
-      payoutStatements: [{ id: creatorStatementFixture.id }],
+      payoutStatements: [{ id: creatorStatementFixture.id }, { currency: 'eur' }],
       next: listFrom,
     });
     expect(await answer(`/v1/payoutStatements?cursor=${listFrom}`)).toEqual({
@@ -175,8 +180,14 @@ test('later line stale and empty keep the admitted paid statement while global p
 });
 
 test('detail page stories map later line recovery through PageStory without rewriting point refusal', () => {
-  const story = readFileSync(new URL('../src/stories/creator-statement.stories.tsx', import.meta.url), 'utf8');
-  expect(story).toContain('<PageStory visitor="Signed In" path={`/creator/statements/${id}${search}`} />');
+  const story = readFileSync(
+    new URL('../src/stories/commerce/creator-earnings/statement-details.stories.tsx', import.meta.url),
+    'utf8',
+  );
+  expect(story).toMatch(/<PageStory\s+visitor="Signed In"/);
+  expect(story).toContain('path={`/creator/statements/${id}${search}`}');
+  expect(story).toContain('accountId={creatorStatementFixture.creatorAccountId}');
+  expect(story).toContain('credentialMode="session"');
   expect(story).toContain("render('later-stale-lines', paidCreatorStatementFixture.id, laterLineSearch)");
   expect(story).toContain("render('later-empty-lines', paidCreatorStatementFixture.id, laterLineSearch)");
   expect(story).toContain('cursor=story-lines-next&from=story-statements-next');

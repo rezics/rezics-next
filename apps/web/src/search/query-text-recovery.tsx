@@ -10,7 +10,7 @@ import {
 } from '../../../../packages/search-text/src/index.ts';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
-import { useSearchRetryWait } from './search-recovery-retry';
+import { useRetryWait } from '../kernel/use-retry-wait';
 
 type Options = { locale: (typeof locales)[number] };
 
@@ -67,7 +67,7 @@ export function QueryTextRecovery({
   const currentDraft = useRef(draft);
   currentDraft.current = draft;
   const frame = useRef<number | undefined>(undefined);
-  const waiting = useSearchRetryWait(retryAt);
+  const waiting = useRetryWait(retryAt);
   useEffect(
     () => () => {
       if (frame.current !== undefined) cancelAnimationFrame(frame.current);

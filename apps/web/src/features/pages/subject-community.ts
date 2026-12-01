@@ -1,6 +1,6 @@
 import { planReads, platformRegistry, type CompositionDocument, type PageRead } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
-import { checkDocument, documentText, type DocumentNode } from '@rezics/document';
+import { attachedDocumentPhotoAlts, checkDocument, documentText } from '@rezics/document';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import type { ReactionKind } from '../../threads/reaction-request';
@@ -292,26 +292,20 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
   if (typeof post.licence !== 'string' || post.licence.length < 1 || post.licence.length > 128) return null;
   const citationPresent = Object.hasOwn(post, 'voteCitation');
   if (citationPresent && post.voteCitation !== null && !communityCitation(post.voteCitation)) return null;
-  const referencedMedia = new Map<string, string>();
-  function collectImages(node: DocumentNode) {
-    if (node.type === 'image' && typeof node.attrs?.src === 'string')
-      referencedMedia.set(
-        node.attrs.src,
-        typeof node.attrs.alt === 'string' ? node.attrs.alt.slice(0, COMMUNITY_TEXT_LIMIT) : '',
-      );
-    for (const child of node.content ?? []) collectImages(child);
-  }
-  // Only a supplied extension needs media inspection; ordinary ThreadView stays text-only.
-  if (thread.card !== undefined) collectImages(post.body.doc);
+  const mediaIds = Array.isArray(post.mediaIds)
+    ? post.mediaIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const referencedMedia =
+    thread.card === undefined ? new Map<string, string>() : attachedDocumentPhotoAlts(post.body.doc, mediaIds, true);
   const card = projectCommunityCard(historicalCardInput(thread), {
     id: thread.id,
     postRevisionId: post.revisionId,
-    mediaIds: Array.isArray(post.mediaIds) ? post.mediaIds.filter((id) => referencedMedia.has(id)) : [],
+    mediaIds: [...referencedMedia.keys()],
     citation: citationPresent ? (post.voteCitation as CommunityVoteCitation | null) : undefined,
   });
   const nativeCard = projectNativeCommunityCard(thread.card, {
-    postId: post.id,
-    mediaIds: Array.isArray(post.mediaIds) ? post.mediaIds : [],
+    threadId: thread.id,
+    mediaIds,
     images: referencedMedia,
   });
   if (isRecord(thread.card) && 'state' in thread.card && !nativeCard) return null;
@@ -354,7 +348,11 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
 }
 
 function regionAuthorIds(region: CommunityRegion): string[] {
-  return region.state === 'ready' ? region.threads.map((thread) => thread.authorId) : [];
+  return region.state === 'ready'
+    ? region.threads
+        .filter((thread) => !thread.nativeCard || thread.nativeCard.author !== null)
+        .map((thread) => thread.authorId)
+    : [];
 }
 
 /** One native page per placed region and one shared public identity batch; continuations are never drained. */

@@ -1,0 +1,34 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as DiscoveryCard from './discovery-card.stories';
+
+<Meta of={DiscoveryCard} />
+
+# Discovery Card
+
+Use `DiscoveryCard` to present a public Realm or Zone that a reader can open. Supply its disclosed title, destination,
+and any available introduction or presentation media. The caller selects language and supplies the authorized destination
+and image variants. Media uses the site's guarded derivative route.
+
+Realm discovery results and Search use the compact row with a primary title link and an optional avatar with an
+initials fallback. The Zone directory uses the tile with a labelled Open Zone action and independent links to
+admitted sections. Introduction and section links appear when the caller supplies them.
+
+Each directory resolves access and availability before rendering a card. Review both routed placements and the
+Realm list's continuation and recovery states.
+
+- <a href="/?path=/story/zones-realm-directory--public-home" target="_parent">
+    Realm directory
+  </a>
+- <a href="/?path=/story/zones-zone-directory--public-home" target="_parent">
+    Zone directory
+  </a>
+- <a href="/?path=/docs/patterns-community-realm-discovery--realm-discovery" target="_parent">
+    Realm discovery results
+  </a>
+
+These examples use the recorded Little Prince Readers identity with a sample avatar and authored Zone fixtures.
+
+<Canvas of={DiscoveryCard.Realm} />
+<Canvas of={DiscoveryCard.RealmWithoutAvatar} />
+<Canvas of={DiscoveryCard.Zone} />
+<Canvas of={DiscoveryCard.ZoneWithoutIntroduction} />

@@ -28,11 +28,16 @@ export type SecurityPageEnvelope = {
   viewer: { account_id: string; session_id: string; client_id: string };
   sessions: SecurityPageInventory<SecurityPageSession>;
   passkeys: SecurityPageInventory<SecurityPagePasskey>;
-  actions: { change_password: SecurityAdvice; register_passkey: SecurityAdvice };
+  actions: {
+    change_password: SecurityAdvice;
+    register_passkey: SecurityAdvice;
+    revoke_other_sessions: 'allowed' | 'step-up-required' | 'unavailable';
+  };
 };
 type Viewer = SecurityPageEnvelope['viewer'] & {
   fresh: boolean;
   credentialScope: boolean;
+  sessionRevokeScope: boolean;
   credentialCommands: boolean;
   passwordCommands: boolean;
   now: number;
@@ -66,6 +71,7 @@ export async function composeSecurityPage(database: Pool, viewer: Viewer): Promi
     actions: {
       change_password: viewer.passwordCommands ? (credentialReady ? 'allowed' : 'step-up-required') : 'unavailable',
       register_passkey: 'unavailable',
+      revoke_other_sessions: 'unavailable',
     },
   };
   // Separate failures retain the usable section. No exception fabricates an empty inventory.
@@ -73,8 +79,9 @@ export async function composeSecurityPage(database: Pool, viewer: Viewer): Promi
     const { rows } = await database.query(
       `SELECT s.id,s."clientId" AS client_id,
               CASE WHEN c.display_name_writer=1 AND NOT c.erasure_fenced THEN c.display_name END AS client_display_name,
-              s."createdAt" AS created_at,s."expiresAt" AS expires_at,s."userAgent" AS user_agent
-       FROM session s LEFT JOIN auth_client c ON c.client_id=s."clientId"
+              s."createdAt" AS created_at,s."expiresAt" AS expires_at,s."userAgent" AS user_agent,
+              u.sessions_bounded
+       FROM session s JOIN "user" u ON u.id=s."userId" LEFT JOIN auth_client c ON c.client_id=s."clientId"
        WHERE s."userId"=$1 AND s.id>$2 ORDER BY s.id LIMIT 65`,
       [viewer.account_id, ''],
     );
@@ -110,6 +117,8 @@ export async function composeSecurityPage(database: Pool, viewer: Viewer): Promi
     // Keep the current session recognizable even on a legacy oversized owner.
     if (!visible.some((row) => row.current)) throw new Error('Current session outside window');
     page.sessions = { kind: 'ready', rows: visible, limit: 64, truncated: valid.length > 64 };
+    if (rows.length <= 64 && rows[0]?.sessions_bounded === true)
+      page.actions.revoke_other_sessions = viewer.fresh && viewer.sessionRevokeScope ? 'allowed' : 'step-up-required';
   } catch {
     /* Keep explicit unavailable. */
   }

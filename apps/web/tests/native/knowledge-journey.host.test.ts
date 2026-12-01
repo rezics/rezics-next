@@ -3,7 +3,7 @@ import type { Page } from 'playwright';
 import { knowledgeMediaSource, parseKnowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 import { lanternFerryCoverPng } from './hosted-book-journey-fixture';
 import { expect } from 'playwright/test';
-import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import {
   isKnowledgeJourneyId,
   knowledgeJourneyClick,
@@ -28,13 +28,6 @@ afterAll(async () => {
   await fixture?.close();
 }, 240_000);
 nativeAfterAll(lifecycle, 240_000);
-
-async function authorPage(): Promise<Page> {
-  const journey = await fixture.auth.signIn('alice', { returnTo: fixture.createHref });
-  const page = journey.continueOnPage();
-  page.setDefaultTimeout(60_000);
-  return page;
-}
 
 async function expectAbsent(page: Page, ...values: string[]): Promise<void> {
   const body = await page.locator('body').innerText();
@@ -81,18 +74,58 @@ nativeTest(
   'an author publishes one exact nested revision, public reading stays frozen, and reuse copies that revision into a second notebook',
   600_000,
   async () => {
-    const page = await authorPage();
+    const author = await fixture.auth.signIn('alice', { returnTo: fixture.createHref });
+    let page = author.continueOnPage();
+    page.setDefaultTimeout(60_000);
+    const newAuthorPage = async () => {
+      const next = await author.context.newPage();
+      next.setDefaultTimeout(60_000);
+      return next;
+    };
     const alice = fixture.alice.accountId;
     const bob = fixture.bob.accountId;
     const subjectId = fixture.subject.id;
     expect(isKnowledgeJourneyId(subjectId)).toBe(true);
 
     fixture.evidence.stage = 'private-save';
-    await fixture.open(page, fixture.createHref);
+    await expect(page).toHaveURL(new URL(fixture.createHref, fixture.stack.web).href);
     await expect(page.getByLabel(copy.notebookTitle, { exact: true })).toBeVisible();
     await fixture.fillTitle(page, copy.notebookTitle, text.notebook);
-    await knowledgeJourneyClick(page, copy.createNotebook);
-    await fixture.waitStatus(page, copy.notebookAcknowledged);
+    try {
+      await knowledgeJourneyClick(page, copy.createNotebook);
+      await fixture.waitStatus(page, copy.notebookAcknowledged);
+    } catch (cause) {
+      const [form] = await Promise.all([
+        settledWithin(
+          page.getByLabel(copy.notebookTitle, { exact: true }).evaluate(
+            (element, title) => {
+              const field = element as HTMLInputElement;
+              return {
+                titleMatches: field.value === title,
+                titleDisabled: field.disabled,
+                submitDisabled: field.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled,
+              };
+            },
+            text.notebook,
+            { timeout: 1_000 },
+          ),
+          1_200,
+        ).catch(() => undefined),
+        settledWithin(fixture.stack.refreshKernelRequests(), 1_200).catch(() => undefined),
+      ]);
+      const requests = fixture.stack.kernelRequests().flatMap((request) => {
+        const path = new URL(request.url, fixture.stack.kernelOrigin).pathname;
+        if (request.fixtureRequest) return [];
+        if (
+          (request.method === 'GET' && path === '/v1/platform/exposure') ||
+          (request.method === 'POST' && path === '/v1/knowledge/notebooks')
+        )
+          return [{ path, method: request.method, status: request.responseStatus, authenticated: !!request.authorization }];
+        return [];
+      });
+      console.info('Knowledge notebook admission', JSON.stringify({ form: form ?? null, requests: requests.slice(-8) }));
+      throw cause;
+    }
     const sourceNotebookId = await fixture.readNotebookId(page);
     expect(isKnowledgeJourneyId(sourceNotebookId)).toBe(true);
     fixture.evidence.sourceNotebookId = sourceNotebookId;
@@ -121,24 +154,31 @@ nativeTest(
     fixture.evidence.parent = parent;
 
     await fixture.open(page, fixture.createHref);
-    await knowledgeJourneyClick(page, copy.existingNotebook);
+    const existingNotebook = page.getByRole('button', { name: copy.existingNotebook, exact: true });
+    await existingNotebook.click();
+    await expect(existingNotebook).toHaveAttribute('aria-pressed', 'true');
     await knowledgeJourneyClick(page, copy.openNotebooks);
-    await expect(page.getByText(text.notebook)).toBeVisible();
-    await expect(page.getByText(sourceNotebookId)).toBeVisible();
-    await page
-      .locator('li')
-      .filter({ hasText: text.notebook })
-      .getByRole('button', { name: copy.useNotebook, exact: true })
+    const notebookPicker = page.getByRole('region', { name: copy.chooseNotebook, exact: true });
+    const notebookRow = notebookPicker
+      .getByRole('listitem')
+      .filter({ has: page.getByText(sourceNotebookId, { exact: true }) });
+    await expect(notebookRow.getByText(text.notebook, { exact: true })).toBeVisible();
+    await notebookRow
+      .locator('summary')
+      .and(page.getByText(copy.notebookDetails, { exact: true }))
       .click();
+    await expect(notebookRow.getByText(sourceNotebookId, { exact: true })).toBeVisible();
+    await notebookRow.getByRole('button', { name: copy.useNotebook, exact: true }).click();
     await knowledgeJourneyClick(page, copy.openOutline);
-    await expect(page.getByText(text.parentTitle)).toBeVisible();
-    await page
-      .locator('li')
-      .filter({ hasText: text.parentTitle })
-      .getByRole('button', { name: copy.openParent, exact: true })
-      .click();
+    const outline = page.getByRole('region', { name: copy.outlineDestination, exact: true });
+    const parentPlacement = outline
+      .getByRole('listitem')
+      .filter({ has: page.getByText(text.parentTitle, { exact: true }) });
+    await parentPlacement.getByRole('button', { name: copy.openParent, exact: true }).click();
     await knowledgeJourneyClick(page, copy.placeHere);
-    await expect(page.getByText(text.parentTitle)).toBeVisible();
+    const placementReview = page.getByRole('region', { name: copy.reviewPlacement, exact: true });
+    await expect(placementReview.getByText(text.parentTitle, { exact: true })).toBeVisible();
+    await expect(placementReview.getByText(sourceNotebookId, { exact: true })).toBeVisible();
     await fixture.fillTitle(page, copy.documentTitle, text.firstTitle);
     await fixture.fillBody(page, text.firstBody);
     await fixture.waitEnabled(page, copy.createDocument);
@@ -200,8 +240,8 @@ nativeTest(
 
     fixture.evidence.stage = 'publication';
     await knowledgeJourneyClick(page, copy.reviewPublication);
-    await expect(page.getByText(text.selectedTitle)).toBeVisible();
     const publicationReview = page.getByRole('region', { name: copy.reviewPublication, exact: true });
+    await expect(publicationReview.getByText(text.selectedTitle, { exact: true })).toBeVisible();
     await expect(publicationReview.getByText(text.selectedBody, { exact: true })).toBeVisible();
     const previewImage = publicationReview.getByRole('img', { name: imageAlt, exact: true });
     await expect(previewImage).toBeVisible();
@@ -212,7 +252,8 @@ nativeTest(
         ),
       )
       .toBe(true);
-    await expect(publicationReview.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    const reviewedRevision = publicationReview.getByText(copy.revisionId, { exact: true }).locator('xpath=..');
+    await expect(reviewedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
     await expectAbsent(page, text.parentBody, text.firstBody, text.laterBody);
     await knowledgeJourneyClick(page, copy.publishExact);
     await fixture.waitStatus(page, copy.publicationAcknowledged);
@@ -230,7 +271,11 @@ nativeTest(
       throw new Error(`publication private read omitted publication identity: ${JSON.stringify(publishedPrivate)}`);
     expect(publishedPrivate.body).toBe(selectedBody);
     fixture.evidence.selectedPublicationId = publicationId;
-    await expect(page.getByText(publicationId)).toBeVisible();
+    const publicReading = page.getByRole('navigation', { name: copy.publicationLinks, exact: true });
+    const publicationReceipt = publicReading.locator('xpath=..').locator('details');
+    await publicationReceipt.locator('summary').click();
+    await expect(publicationReceipt.getByText(publicationId, { exact: true })).toBeVisible();
+    await expect(publicationReceipt.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
     const nativePublication = await fixture.requirePublicDocument(
       'publication',
       firstHead.documentId,
@@ -260,12 +305,17 @@ nativeTest(
     });
 
     fixture.evidence.stage = 'public-read';
+    await page.close();
     const anonymous = await fixture.auth.newContext('anonymous');
-    const publicPage = await anonymous.newPage();
-    publicPage.setDefaultTimeout(60_000);
+    const newPublicPage = async () => {
+      const next = await anonymous.newPage();
+      next.setDefaultTimeout(60_000);
+      return next;
+    };
+    let publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.liveHref(firstHead.documentId));
     await expect(publicPage.getByText(copy.liveKind)).toBeVisible();
-    await expect(publicPage.getByRole('heading', { name: text.selectedTitle })).toBeVisible();
+    await expect(publicPage.getByRole('heading', { name: text.selectedTitle, level: 1, exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     const publicImage = publicPage.getByRole('img', { name: imageAlt, exact: true });
     await expect(publicImage).toBeVisible();
@@ -286,8 +336,10 @@ nativeTest(
     await expectPrivateTextsAbsent(publicPage, [text.firstTitle, text.parentTitle, text.laterTitle]);
     await fixture.open(publicPage, fixture.exactHref(firstHead.documentId, selectedHead.revisionId));
     await expect(publicPage.getByText(copy.exactKind)).toBeVisible();
+    await expect(publicPage.getByRole('heading', { name: text.selectedTitle, level: 1, exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectPrivateTextsAbsent(publicPage, [text.firstTitle, text.laterTitle]);
+    await publicPage.close();
 
     const anonymousLive = await fixture.requirePublicDocument('public-read', firstHead.documentId);
     expect(anonymousLive.revisionId).toBe(selectedHead.revisionId);
@@ -331,7 +383,7 @@ nativeTest(
       parent.documentId,
       [404],
     );
-    const bobJourney = await fixture.auth.signIn('bob');
+    const bobJourney = await fixture.auth.signIn('bob', { returnTo: fixture.liveHref(firstHead.documentId) });
     const bobPage = bobJourney.continueOnPage();
     bobPage.setDefaultTimeout(60_000);
     await fixture.open(bobPage, fixture.privateHref(sourceNotebookId, firstHead.documentId));
@@ -342,6 +394,7 @@ nativeTest(
     await expectAbsent(bobPage, text.parentBody, text.firstBody, text.laterBody);
     await bobPage.close();
 
+    page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.getByText(copy.currentHead)).toBeVisible();
     await fixture.fillTitle(page, copy.documentTitle, text.laterTitle);
@@ -349,7 +402,11 @@ nativeTest(
     await fixture.waitEnabled(page, copy.save);
     await knowledgeJourneyClick(page, copy.save);
     await fixture.waitStatus(page, copy.readbackConfirmed);
-    await expect(page.getByText(copy.newerDraft)).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: copy.publicationHeading, exact: true })
+        .getByText(copy.publicationSelected, { exact: true }),
+    ).toBeVisible();
     const laterHead = await fixture.requirePrivateDocument(
       'public-read',
       'alice',
@@ -358,13 +415,16 @@ nativeTest(
       firstHead.documentId,
     );
     expect(laterHead.title).toBe(text.laterTitle);
-    expect(laterHead.body).toBe(text.laterBody);
+    expect(laterHead.body.trim()).toBe([text.laterBody, imageAlt].join('\n'));
+    expect(laterHead.mediaSources).toEqual(selectedHead.mediaSources);
     expect(laterHead.revisionId).not.toBe(selectedHead.revisionId);
     expect(laterHead.publicationId).toBe(publicationId);
     fixture.evidence.laterRevisionId = laterHead.revisionId;
     const frozenPublic = await fixture.requirePublicDocument('public-read', firstHead.documentId);
     expect(frozenPublic.revisionId).toBe(selectedHead.revisionId);
-    expect(frozenPublic.body).toBe(text.selectedBody);
+    expect(frozenPublic.body).toBe(selectedBody);
+    expect(frozenPublic.sha256).toBe(nativePublication.sha256);
+    expect(frozenPublic.mediaSources).toEqual(nativePublication.mediaSources);
     expect(frozenPublic.publicationId).toBe(publicationId);
     const laterPublic = await fixture.readPublicDocument(
       'public-read',
@@ -374,9 +434,13 @@ nativeTest(
       404,
     );
     expect('status' in laterPublic && laterPublic.status).toBe(404);
+    await page.close();
+    publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.liveHref(firstHead.documentId));
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectAbsent(publicPage, text.laterBody, text.laterTitle, text.firstBody, text.parentBody);
+    await publicPage.close();
+    page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.locator('.ProseMirror')).toContainText(text.laterBody);
     await expect(page.getByLabel(copy.documentTitle, { exact: true })).toHaveValue(text.laterTitle);
@@ -386,6 +450,8 @@ nativeTest(
     );
 
     fixture.evidence.stage = 'reuse';
+    await page.close();
+    page = await newAuthorPage();
     await fixture.open(page, fixture.createHref);
     await fixture.fillTitle(page, copy.notebookTitle, text.reuseNotebook);
     await knowledgeJourneyClick(page, copy.createNotebook);
@@ -414,8 +480,11 @@ nativeTest(
     await page.getByRole('button', { name: text.reuseNotebook, exact: true }).click();
     await expect(page.getByText(text.reuseSeedTitle)).toBeVisible();
     await knowledgeJourneyClick(page, copy.reviewDestination);
-    await expect(page.getByText(reuseNotebookId)).toBeVisible();
-    await knowledgeJourneyClick(page, copy.confirmCopy);
+    const confirmCopy = page.getByRole('button', { name: copy.confirmCopy, exact: true });
+    const destinationReview = confirmCopy.locator('xpath=..');
+    await expect(destinationReview.getByText(reuseNotebookId, { exact: true })).toBeVisible();
+    await expect(destinationReview.getByText(reuseRoot.structureRevisionId, { exact: true })).toBeVisible();
+    await confirmCopy.click();
     await fixture.waitStatus(page, copy.copied);
     const openCopy = page.getByRole('link', { name: copy.openCopy, exact: true });
     await expect(openCopy).toBeVisible();
@@ -440,7 +509,8 @@ nativeTest(
     expect(copied.title).toBe(text.selectedTitle);
     expect(copied.body).toBe(selectedBody);
     expect(copied.mediaSources).toEqual(nativePublication.mediaSources);
-    expect(copied.sha256).toBe(nativePublication.sha256);
+    // The copy has its own block IDs and retains the selected text and image authority.
+    expect(copied.sha256).not.toBe(nativePublication.sha256);
     expect(copied.body).not.toBe(text.laterBody);
     fixture.evidence.copy = copied;
     await openCopy.click();
@@ -454,6 +524,7 @@ nativeTest(
     );
     expect(reopened.revisionId).toBe(copied.revisionId);
     expect(reopened.body).toBe(selectedBody);
+    expect(reopened.sha256).toBe(copied.sha256);
     await fixture.requireUnauthorizedPrivate(
       'reuse',
       'bob copied private document',
@@ -482,12 +553,11 @@ nativeTest(
 
     fixture.evidence.stage = 'withdrawal';
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
-    await knowledgeJourneyClick(page, 'Review withdrawal');
-    await knowledgeJourneyClick(page, 'Withdraw this publication');
-    await fixture.waitStatus(
-      page,
-      'The native withdrawal command was acknowledged. This document has no selected publication.',
-    );
+    await knowledgeJourneyClick(page, copy.reviewWithdrawal);
+    await knowledgeJourneyClick(page, copy.confirmWithdrawal);
+    await fixture.waitStatus(page, copy.withdrawn);
+    await page.close();
+    publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.exactHref(firstHead.documentId, selectedHead.revisionId));
     await expect(publicPage.getByRole('main')).not.toContainText(text.selectedBody);
     await expect(publicPage.locator('img')).toHaveCount(0);
@@ -501,6 +571,7 @@ nativeTest(
     });
     expect(presented.status).toBe(200);
     expect(((await presented.json()) as { images: unknown[] }).images).toEqual([]);
+    page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(reuseNotebookId, copiedDocumentId));
     await expect(page.locator('.ProseMirror')).toContainText(text.selectedBody);
     await expect(page.locator('.ProseMirror img')).toHaveCount(0);

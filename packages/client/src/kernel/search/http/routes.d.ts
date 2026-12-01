@@ -1149,6 +1149,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         incarnationId: string | null;
                                         entryState: string | null;
                                         revision: number;
+                                        bookCompleted?: true;
                                     } | {
                                         state: "absent";
                                     } | {

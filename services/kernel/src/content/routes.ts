@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
 import { readEditionSourceIdentity } from './edition-reads.ts';
-import { readNativeModerationDirectory } from './moderation-directory.ts';
+import { readNativeModerationDirectory, type ModerationDirectoryDependencies } from './moderation-directory.ts';
 import {
   ModerationDirectoryPageSchema,
   ModerationDirectoryQuerySchema,
@@ -70,6 +70,7 @@ import {
   createThread,
   ReviewConflictError,
   RevisionPreconditionError,
+  reapplyPostBlock,
   revisePost,
   type ContentCommandDependencies,
 } from './commands.ts';
@@ -83,6 +84,14 @@ import { clearReaction, setReaction, type ReactionKind } from './reactions.ts';
 import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
 import { readThreadReadingPosition, setThreadReadingPosition } from './thread-reading-position.ts';
+import { ACCEPTED_ANSWER_ACTION, readAcceptedAnswer, setAcceptedAnswer } from './accepted-answer.ts';
+import {
+  COMMUNITY_POLL_CLOSE_ACTION,
+  COMMUNITY_POLL_VOTE_ACTION,
+  mutateThreadCommunityPoll,
+  readThreadCommunityPoll,
+} from './community-poll.ts';
+import { CommunityPollBallotInputSchema, CommunityPollResponseSchema } from './community-poll-schemas.ts';
 import type { ContentRuntime } from './runtime.ts';
 import {
   readContentReadingPage,
@@ -91,6 +100,7 @@ import {
   READING_PAGE_REQUEST_BYTES,
 } from './reading-page.ts';
 import { readContentHistoryPage } from './history-page-context.ts';
+import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 import { listPostRevisionHeaders } from './post-history-metadata.ts';
 import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { sourceFenceGovernanceRoutes } from './source-fence-governance-routes.ts';
@@ -166,12 +176,21 @@ import {
 export type Dependencies = ContentCommandDependencies &
   ContentBoardDependencies &
   ContentRuntime &
+  Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> &
   Readonly<{
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
     now: () => number;
     id: () => string;
   }>;
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
+const answerSelectionId = t.Union([t.String({ format: 'uuid' }), t.Null()]);
+const answerReference = t.Union([
+  t.Object(
+    { postId: t.String({ format: 'uuid' }), revisionId: t.String({ format: 'uuid' }) },
+    { additionalProperties: false },
+  ),
+  t.Null(),
+]);
 function readFailures() {
   return memoizedValue(readFailures, () => ({
     400: problemSchema('invalid_request'),
@@ -255,6 +274,20 @@ function postInput() {
 }
 function revisionInput() {
   return memoizedValue(revisionInput, () => strictContentSchema(RevisionInputSchema()));
+}
+function blockRevisionInput() {
+  return memoizedValue(blockRevisionInput, () =>
+    strictContentSchema(
+      t.Object(
+        {
+          baseRevisionId: t.String({ format: 'uuid' }),
+          sourceRevisionId: t.String({ format: 'uuid' }),
+          blockId: t.String({ minLength: 1, maxLength: 256 }),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  );
 }
 function threadResponse() {
   return memoizedValue(threadResponse, () => strictContentSchema(ThreadResponseSchema()));
@@ -1443,6 +1476,55 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         );
       },
     )
+    .post(
+      customMethod('/v1/posts/:id', 'reapplyBlock'),
+      {
+        params,
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        headers: commandHeaders(),
+        body: blockRevisionInput(),
+        response: {
+          200: withHeaders(postResponse(), sessionHeader()),
+          ...writeFailures(),
+          409: problemSchema('media_unavailable'),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'post.reapply_block',
+          description: 'Reapply an exact saved top-level block to the owning draft if that block is unchanged.',
+          'x-resource-types': ['content.post'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'post:revise',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, body, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const context = requestContext(request, job.deadline, dependencies);
+        return contentOperation((applied) =>
+          admission.run('normal', job, async () => {
+            const readContext = { actor, deadline: job.deadline };
+            const threadId = await containingThread(id, readContext);
+            const result = await reapplyPostBlock(dependencies, actor, { threadId, itemId: id, block: body }, context);
+            applied();
+            const post = await exactPost(
+              result.value.threadId,
+              result.value.itemId,
+              readContext,
+              result.value.revisionId,
+              result.replayed ? result.value.revisionId : undefined,
+            );
+            session.record(result);
+            session.record(sessionComponent(post.anchor));
+            return { post: post.value };
+          }),
+        );
+      },
+    )
     .get(
       '/v1/posts/:id/revisions',
       {
@@ -1465,7 +1547,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           admission.run('normal', job, async () => {
             set.headers['cache-control'] = 'private, no-store';
             const context = { actor, deadline: job.deadline };
-            const threadId = await containingThread(id, context);
+            const threadId = await measurePostHistoryPhase('containing_thread', () => containingThread(id, context));
             const page = await readContentHistoryPage(
               dependencies,
               threadId,
@@ -1590,6 +1672,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             return {
               pinnedThreads: [...page.pinnedThreads] as ThreadView[],
               threads: [...page.entries] as ThreadView[],
+              ...(page.questions === undefined ? {} : { questions: [...page.questions] }),
               next: page.nextCursor,
               rankRefreshedAt: page.rankRefreshedAt,
             };
@@ -1634,8 +1717,10 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               throw error;
             }
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+            const { questions, ...opening } = page;
             const response = {
-              ...page,
+              ...opening,
+              ...(questions === undefined ? {} : { questions: [...questions] }),
               pinnedThreads: page.pinnedThreads.map((card) => ({
                 ...card,
                 media: {
@@ -1824,6 +1909,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               { actor, deadline: job.deadline },
               {
                 kind: query.kind ?? 'discussion',
+                ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
               },
@@ -1860,6 +1946,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               accountId,
               { actor, deadline: job.deadline },
               {
+                ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
               },
@@ -2105,6 +2192,185 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
     );
 
   return routes
+    .get(
+      '/v1/threads/:id/poll',
+      {
+        params,
+        response: { 200: withHeaders(CommunityPollResponseSchema, sessionHeader()), ...readFailures() },
+        detail: {
+          operationId: 'thread.read_poll',
+          'x-resource-types': ['content.thread'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'thread:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readThreadCommunityPoll(dependencies, id, actor, job.deadline);
+            session.record(sessionComponent(result.anchor));
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/threads/:id/poll/ballot',
+      {
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(CommunityPollBallotInputSchema),
+        response: {
+          204: withHeaders(t.Void(), sessionHeader()),
+          ...writeFailures(),
+          409: problemSchema('conflict'),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'thread.set_poll_ballot',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': COMMUNITY_POLL_VOTE_ACTION,
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        await contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await mutateThreadCommunityPoll(
+              dependencies,
+              id,
+              actor,
+              body,
+              requestContext(request, job.deadline, dependencies),
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/threads/:id/poll', 'close'),
+      {
+        params,
+        headers: commandHeaders(),
+        response: { 204: withHeaders(t.Void(), sessionHeader()), ...writeFailures() },
+        detail: {
+          operationId: 'thread.close_poll',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': COMMUNITY_POLL_CLOSE_ACTION,
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        await contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await mutateThreadCommunityPoll(
+              dependencies,
+              id,
+              actor,
+              null,
+              requestContext(request, job.deadline, dependencies),
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
+    .get(
+      '/v1/threads/:id/accepted-answer',
+      {
+        params,
+        response: {
+          200: withHeaders(
+            t.Object({ selectionId: answerSelectionId, answer: answerReference }, { additionalProperties: false }),
+            sessionHeader(),
+          ),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'thread.accepted_answer',
+          description: 'Read the accepted reply revision under current discussion disclosure.',
+          'x-resource-types': ['content.thread'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'thread:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readAcceptedAnswer(dependencies, id, actor, job.deadline);
+            session.record(sessionComponent(result.anchor));
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/threads/:id/accepted-answer',
+      {
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(
+          t.Object(
+            { expectedSelectionId: answerSelectionId, answer: answerReference },
+            { additionalProperties: false },
+          ),
+        ),
+        response: {
+          204: withHeaders(t.Void(), sessionHeader()),
+          ...writeFailures(),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'thread.set_accepted_answer',
+          description:
+            'Choose an exact current reply revision or withdraw the observed selection as the author or moderator.',
+          'x-authority-resource-types': ['content.thread'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': ACCEPTED_ANSWER_ACTION,
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        await contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await setAcceptedAnswer(
+              dependencies,
+              id,
+              actor,
+              body,
+              requestContext(request, job.deadline, dependencies),
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
     .get(
       '/v1/threads/:id/reading-position',
       {

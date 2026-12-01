@@ -79,8 +79,16 @@ async function followArchiveMenu(canvasElement: HTMLElement, entry: string, ...b
   await userEvent.click(await menuPanel(canvasElement).findByRole('link', { name: entry }));
 }
 
+export const Home: Story = {};
+
+export const WikiDirectory: Story = {
+  name: 'Wiki directory',
+  args: { initialPath: cataloguePath },
+};
+
 export const ExploreArchive: Story = {
-  name: 'Home',
+  name: 'Archive Navigation',
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: seriesTitle });
@@ -163,6 +171,7 @@ export const ExploreArchive: Story = {
 };
 
 export const ArchiveToRezicsHome: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Open Rezics Home from the archive',
   args: { initialPath: cataloguePath },
   play: async ({ canvasElement }) => {
@@ -185,13 +194,13 @@ export const ArchiveToRezicsHome: Story = {
   },
 };
 
-export const WikiDirectory: Story = {
-  name: 'Wiki directory',
-  args: { initialPath: cataloguePath },
-};
-
 export const CharacterCategory: Story = {
   name: 'Character category',
+  args: { initialPath: categoryPath('characters') },
+};
+
+export const CharacterCategoryJourney: Story = {
+  tags: ['!dev', 'interaction'],
   args: { initialPath: categoryPath('characters') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -225,6 +234,7 @@ export const CharacterArticle: Story = {
 };
 
 export const SearchArchivePages: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Find an archive page in the top bar',
   args: { initialPath: cataloguePath },
   play: async ({ canvasElement }) => {
@@ -251,7 +261,12 @@ function captureArchiveSearchVisit(context: PageStoryContext) {
 }
 
 export const ArchiveCatalogueQuery: Story = {
-  name: 'Edit the archive’s preset catalogue query',
+  name: 'Archive catalogue search',
+  args: { initialPath: cataloguePath, catalogueSearch: true },
+};
+
+export const ArchiveCatalogueQueryJourney: Story = {
+  tags: ['!dev', 'interaction'],
   args: { initialPath: cataloguePath, catalogueSearch: true },
   render: (args) => <SiltglassEncyclopedia {...args} onReady={captureArchiveSearchVisit} />,
   play: async ({ canvasElement }) => {
@@ -401,6 +416,7 @@ export const AutoHideArchiveHeader: Story = {
 };
 
 export const TracePlaceHistory: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Trace an event from a place',
   args: { initialPath: cataloguePath },
   play: async ({ canvasElement }) => {

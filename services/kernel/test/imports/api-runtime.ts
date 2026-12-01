@@ -11,13 +11,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { rateIdentity } from '../../src/access/write-rate-identity.ts';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { SourceRecord } from '../../../../packages/conversion/src/index.ts';
-import { Importer } from '../../../importer/src/importer.ts';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
-import { createMediaResolver } from '../../../importer/src/media-resolver.ts';
-import { readDump } from '../../../importer/src/dumps.ts';
-import { createDumpCounters } from '../../../importer/src/dumps-bytes.ts';
-import { VndbTablesStore } from '../../../importer/src/vndb-tables.ts';
+import { Importer } from '../../../importer/src/runtime/importer.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
+import { createMediaResolver } from '../../../importer/src/runtime/media-resolver.ts';
+import { readDump } from '../../../importer/src/providers/dumps/dumps.ts';
+import { createDumpCounters } from '../../../importer/src/providers/dumps/dumps-bytes.ts';
+import { VndbTablesStore } from '../../../importer/src/providers/vndb/vndb-tables.ts';
 import type { DriverOptions, Dump, Exchange, ImportApiDriver, Run } from '../../../../specs/imports-api-driver.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createAccess } from '../../src/access/index.ts';
@@ -41,6 +41,7 @@ import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createMediaBoundary } from './media-boundary.ts';
 import { createApiCapture } from './api-capture.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import '../support/native-history-composition.ts';
 
@@ -485,10 +486,20 @@ export async function openApiRuntime(
         principal_id: string;
         command_kind: string;
         idempotency_key: string;
+        transaction_id: string;
       }>(
-        'SELECT partition_no,principal_kind,principal_id,command_kind,idempotency_key FROM core.receipt WHERE partition_no=$1 AND principal_kind=$2 AND principal_id=$3 AND command_kind=$4 AND idempotency_key=$5',
-        [partitionOf(route), 'account', known.actor, kind, key],
+        `SELECT partition_no,principal_kind,principal_id,command_kind,idempotency_key,transaction_id FROM core.receipt
+         WHERE partition_no=$1 AND principal_kind=$2 AND principal_id=$3 AND command_kind=$4
+           AND idempotency_key=ANY($5::text[])`,
+        [
+          partitionOf(route),
+          'account',
+          known.actor,
+          kind,
+          nativeReceiptKeyCandidates(database.pool, kind, known.actor, key),
+        ],
       );
+      if (found.rows.length > 1) throw new Error('More than one native receipt matches the imported command');
       return found.rows[0] ? JSON.stringify(found.rows[0]) : null;
     }
 

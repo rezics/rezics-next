@@ -9,8 +9,11 @@ import {
   importNetworkCode,
   importOperationError,
   type ImportOperation,
-} from '../../services/importer/src/import-fetch.ts';
-import { observeSeedPreparation, type EnterSeedPreparation } from '../../services/importer/src/seed-preparation.ts';
+} from '../../services/importer/src/api/import-fetch.ts';
+import {
+  observeSeedPreparation,
+  type EnterSeedPreparation,
+} from '../../services/importer/src/dev-fixtures/seed/seed-preparation.ts';
 import { reclaimInactiveFileCache, releaseWalkFileCache } from '../walk-memory.ts';
 
 export const CROSS_MEDIA_DUMP_CACHE_ENV = 'REZICS_DATASETS_DUMP_CACHE';
@@ -98,7 +101,6 @@ export const VNDB_DUMP_TABLES = [
   'vn_extlinks',
   'vn_relations',
   'vn_seiyuu',
-  'vn_extlinks',
   'vn_staff',
   'vn_titles',
 ];

@@ -1,8 +1,22 @@
+import type { PendingLibrarySourceClaim } from '../semantic/identity-pending-library-source.ts';
 import type { IdentityChange, IdentityFrontier } from '../semantic/identity-epoch-contract.ts';
-import type { LibraryScopeEffectsKey } from './identity-scope-effects.ts';
+import type { LibraryScopeEffectSeal, LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 import type { CanonicalRawKey } from './canonical-source-store.ts';
 import type { NativeSourceFrontier } from './native-source-custody.ts';
 import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
+
+export const libraryIdentityLabelReferenceEncoding = 'native-assignment-v1';
+
+/** Verified only after the released job copy and the live Source command both agree. */
+export type ForeignLibraryPlanClaim = Readonly<{
+  sourceRegistration: Readonly<{ key: string; registration: string; captureId: string }>;
+  pendingSourceClaim: PendingLibrarySourceClaim;
+}>;
+
+export type ForeignLibraryReceivingSource = Readonly<{
+  claim: ForeignLibraryPlanClaim;
+  seal: LibraryScopeEffectSeal;
+}>;
 
 /** Native maintenance only. Neither a Source reader nor receiving application authority. */
 export type LibraryIdentityPlanInput = LibraryScopeEffectsKey &
@@ -10,6 +24,9 @@ export type LibraryIdentityPlanInput = LibraryScopeEffectsKey &
     allowance: WorkAllowance;
     deadline: number;
     limit: number;
+    /** Exact existing Source registration selected by the ordinary pre-arm repair. */
+    sourceRegistration?: Readonly<{ key: string; registration: string; captureId: string }>;
+    pendingSourceClaim?: PendingLibrarySourceClaim;
   }>;
 export type LibraryIdentityPlanResult = Readonly<{
   status: 'pending' | 'sealed' | 'unavailable';
@@ -49,7 +66,12 @@ export type LibraryIdentityPlan = {
 };
 export type LibraryIdentityPlannedOriginal = Readonly<{
   key: CanonicalRawKey;
+  labelReference?: LibraryIdentityLabelReference;
   change: IdentityChange | null;
   terminal: string;
   mappingEpoch: string | null;
 }>;
+
+export type LibraryIdentityLabelReference =
+  | Readonly<{ kind: 'assignment'; assignmentId: string }>
+  | Readonly<{ kind: 'deleted-without-assignment' }>;

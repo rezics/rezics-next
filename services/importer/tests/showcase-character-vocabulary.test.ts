@@ -10,24 +10,24 @@ import {
   planCrossMediaSeed,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
 import {
   composeVndbCharacterVocabularyBindings,
   planShowcaseCharacterVocabulary,
   prepareShowcaseCharacterVocabulary,
   profileFromCharacterVocabularyBindings,
   readShowcaseCharacterVocabulary,
-} from '../src/showcase-character-vocabulary.ts';
-import { importVndbCharacterTraits } from '../src/selected-import.ts';
+} from '../src/dev-fixtures/showcase/showcase-character-vocabulary.ts';
+import { importVndbCharacterTraits } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
   appearanceRoleTaxonomy,
   appearanceRoleSchemeUri,
   characterTraitConceptUri,
   characterTraitSchemeUri,
-} from '../src/vndb-character-traits.ts';
+} from '../src/dev-fixtures/showcase/vndb/vndb-character-traits.ts';
 
 const evidence = (content: unknown, rank: 'normal' | 'preferred' | 'deprecated' = 'normal') => ({
   rank,

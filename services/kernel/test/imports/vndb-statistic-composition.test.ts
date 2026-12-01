@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import vndb from '../../../../specs/fixtures/imports/vndb/record.json';
 import { GLOBAL } from '../../../../specs/imports-identity-driver.ts';
-import { VNDB_IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { VNDB_IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { accessCheck } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';

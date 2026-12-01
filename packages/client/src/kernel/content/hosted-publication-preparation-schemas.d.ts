@@ -1,3 +1,4 @@
+import type { TNever } from 'typebox';
 export declare function HostedPublicationPreparationStartSchema(): import("typebox").TObject<{
     stageId: import("typebox").TString;
     expectedRevisionId: import("typebox").TString;
@@ -12,6 +13,7 @@ export declare function HostedPublicationPreparationAdvanceSchema(): import("typ
     stepId: import("typebox").TString;
 }>;
 export declare function HostedPublicationPreparationEmptySchema(): import("typebox").TObject<{}>;
+export declare function HostedPublicationActivationEmptySchema(): import("typebox").TObject<Record<string, TNever>>;
 /** New progress adds only immutable source/publication IDs; optional binding fields keep older receipts replayable. */
 export declare function HostedPublicationPreparationProgressSchema(): import("typebox").TObject<{
     catalogueId: import("typebox").TString;

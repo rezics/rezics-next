@@ -93,6 +93,8 @@ export declare function reject(deps: PublicationDependencies, actor: Actor, inpu
     subjectRevisionId: null;
     publishedAt: string;
 }>>>;
+/** Compose the Realm governance lock and exact original Subject read for publication commands. */
+export declare function publicationAuthorization(deps: PublicationDependencies, actor: Actor, input: PublicationInput, context: PublicationContext, realmRoute: number): import("../command/command.ts").CommandAuthorization;
 export declare function readPublication(deps: PublicationDependencies, realmId: string, subjectId: string, context: PublicationReadContext): Promise<PublicationHead | null>;
 export declare function listPublications(deps: PublicationDependencies, realmId: string, context: PublicationReadContext, query?: PublicationQuery): Promise<PublicationPage | null>;
 /** Release the origin connection before a consumer hydrates selected Subjects.

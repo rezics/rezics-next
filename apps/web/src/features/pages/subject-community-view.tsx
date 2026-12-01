@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
@@ -243,7 +244,7 @@ export function SubjectCommunityRegion({
       data-slot={review ? 'review-list' : 'thread-list'}
       data-state={state}
       aria-labelledby={`${id}-title`}
-      className="min-w-0 space-y-4"
+      className={cn('min-w-0', review ? 'space-y-5' : 'space-y-4')}
       onClickCapture={(event) => {
         // A queued private command cannot outlive its observation; public body links remain usable.
         const target = event.target;
@@ -332,16 +333,30 @@ export function SubjectCommunityRegion({
         </div>
       )}
       {threads.length > 0 && (
-        <ul key={reading.key} className={!compact ? 'min-w-0' : 'min-w-0 divide-y divide-border'}>
+        <ul
+          key={reading.key}
+          className={cn('min-w-0', (compact || review) && 'divide-y divide-border', review && 'border-y border-border')}
+        >
           {rows.map(({ thread, key }) => {
             const threadHref = threadLocation(locale, thread);
             const reader = community?.reader ?? null;
             return (
               <li key={key} data-row-key={key} className="min-w-0">
-                <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
+                <ContentItemFrame
+                  as={review ? 'article' : 'div'}
+                  className={cn(
+                    'min-w-0',
+                    review
+                      ? 'space-y-3 py-5 sm:py-7 [&_[data-content-item-slot=preview]]:max-w-prose [&_[data-content-item-slot=preview]]:text-base [&_[data-content-item-slot=preview]]:leading-relaxed [&_[data-content-item-slot=preview]]:text-foreground'
+                      : 'space-y-3 py-3 sm:py-4',
+                  )}
+                >
                   <ContentItemHeading
                     level={3}
-                    className="min-w-0 text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-lg md:text-xl"
+                    className={cn(
+                      'min-w-0 leading-snug font-semibold [overflow-wrap:anywhere]',
+                      review ? 'text-xl tracking-tight sm:text-2xl' : 'text-[17px] sm:text-lg md:text-xl',
+                    )}
                   >
                     <ContentItemTitleLink
                       className={`${linkClass} block content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
@@ -378,6 +393,7 @@ export function SubjectCommunityRegion({
                       summary={thread.summary}
                       locale={locale}
                       now={now}
+                      href={threadHref}
                       retryHref={retryHref}
                     />
                   ) : (
@@ -390,7 +406,9 @@ export function SubjectCommunityRegion({
                       </p>
                     )
                   )}
-                  {thread.card ? <CommunityCardPresentation card={thread.card} locale={locale} now={now} /> : null}
+                  {thread.card ? (
+                    <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
+                  ) : null}
                   <SubjectCommunityPreview
                     kind={kind}
                     thread={thread}

@@ -130,6 +130,21 @@ test('Subject lists expose readable native cards and keep writes unavailable wit
   expect(new URL(threadReads(requests)[0]!.url).searchParams.get('cursor')).toBe('community-next');
 });
 
+test('Reviews omit the licence in the preview and full list while Discussions retain their attribution', async () => {
+  const { client } = fixture();
+  for (const [view, title, showsLicence] of [
+    ['overview', 'A small book with lasting questions', false],
+    ['reviews', 'A small book with lasting questions', false],
+    ['discussion', 'What does the fox teach the prince?', true],
+  ] as const) {
+    const loaded = await withSubjectCommunity(client, await loadSubjectPage(client, communitySubject.id, view), view);
+    if (loaded.kind !== 'page') throw new Error('Expected subject page');
+    const html = pageHtml(loaded.page);
+    expect(html).toContain(title);
+    expect(html.includes('data-slot="community-licence"')).toBe(showsLicence);
+  }
+});
+
 test('current hidden, unavailable and closed reads are distinct from empty, and empty pages retain their native continuation', async () => {
   for (const status of [404, 503, 403]) {
     const { client, requests } = fixture((request) =>

@@ -5,6 +5,7 @@ import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import { createLibraryObservationApplication } from '../semantic/index.ts';
 import {
   createLibrarySubjectIdentityAdapter,
+  readExactLibrarySubjectReference,
   observeLibrarySubjectSummaries,
   readLibraryIdentityMappings,
 } from '../semantic/adapters/index.ts';
@@ -160,6 +161,7 @@ function nativeIdentityDisclosurePorts(): IdentityDisclosureAdapterPorts {
   const definitions = nativeReleasedDefinitions();
   return {
     readRelease: definitions.read,
+    readBaseReleases: definitions.readBase,
     readActiveRelease: definitions.active,
     readIdentityMappings,
     durableInitiatorCommitment,
@@ -316,6 +318,7 @@ function nativeLibraryPresentation(semanticObservations: LibraryCapabilities['se
     semanticObservations,
     cursors: { decode: decodeCursor, encode: encodeCursor },
     identity: createLibrarySubjectIdentityAdapter(semanticObservations),
+    readExactSubjectReference: readExactLibrarySubjectReference,
     readMappings: (pool, ids) => readLibraryIdentityMappings(semanticObservations, pool, ids),
     accountEligibility: createLibraryAccountEligibilityAdapter(),
     createResourcePublicEligibility,

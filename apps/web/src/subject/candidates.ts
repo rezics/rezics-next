@@ -175,10 +175,11 @@ export async function readCandidateAuthority(
       }),
     );
     const viewerActions = { context: contextActions, subjects: subjectActions };
-    if (contextActions.state !== 'available') return { ...unavailable, viewerActions };
     const unreadable = Object.values(subjectActions).some(
       (actions) => actions.state === 'unavailable' && actions.reason === 'not-found',
     );
+    if (contextActions.state !== 'available')
+      return { ...unavailable, viewerActions, disclosure: unreadable ? 'unreadable' : 'unavailable' };
     const subjectUnavailable = Object.values(subjectActions).some(
       (actions) => actions.state === 'unavailable' && actions.reason !== 'not-found',
     );

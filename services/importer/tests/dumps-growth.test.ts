@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { SourceId } from '@rezics/conversion';
-import { readDump } from '../src/dumps';
-import { createDumpCounters, observeDumpRetention, type DumpRetention } from '../src/dumps-bytes';
+import { readDump } from '../src/providers/dumps/dumps';
+import { createDumpCounters, observeDumpRetention, type DumpRetention } from '../src/providers/dumps/dumps-bytes';
 
 const encoder = new TextEncoder();
 const sources: SourceId[] = ['bangumi', 'vndb', 'openlibrary', 'wikidata'];

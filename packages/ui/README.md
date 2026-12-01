@@ -23,9 +23,14 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 
 - The shadcn CLI owns `src/shadcn/`. Import them as `@rezics/ui/shadcn/<name>`; the package root is empty and consumers use explicit component entries.
 - `src/components/` holds only what shadcn does not offer: the site's components (`Cover`, `Reactions`, `ContentActions`, `ReportDialog`, the rating components, `MediaImage`, `EntityPicker`) and a few small helpers and display pieces with no shadcn counterpart. A component there never wraps a control that shadcn provides.
+- `src/patterns/` holds shared compositions for arranging fields and actions, selecting files, and revealing
+  details. Export each pattern through its own `@rezics/ui/<name>` entry. Patterns use the shared theme and base
+  controls. Product forms supply localized copy, field values, validation, permissions, and submission.
 - Official Neutral tokens live in `src/styles.css`. Rezics keeps font stacks, CJK fallbacks, system and explicit dark handling, animation hooks still required by custom components, safe-area and scroll behavior, the hitbox utility, logo identity, and minimal aliases so those components keep working. The aliases point at official surfaces and tokens. They do not recreate a palette, radius scale, shadow language or control-state theme. `aura-canvas` and `aura-surface` are flat official surfaces. Domain status colors are semantic aliases of official tokens.
-- Stories for shadcn components are `src/components/shadcn-<name>.stories.tsx`, titled `shadcn/<Name>`.
+- Stories for shadcn components live in `src/components/shadcn-<name>.stories.tsx`, beside other stories
+  outside the CLI-owned source directory. Browse them by use in the [UI Library](../../apps/web/.storybook/README.md#ui-library).
 - `shadcn-sync.json` records the last successful sync time and CLI version. The daily GitHub check opens one shared `shadcn-sync` issue when that sync is more than seven days old; it never syncs components. Anyone with repository issue access can also run `bun run shadcn:sync-check` in this directory.
+  The workflow uses the repository's `shadcn-sync` label and the built-in GitHub Actions token.
 - Whoever takes the issue runs `bun run shadcn:sync` here as an ordinary task. It re-adds every cloned component from `shadcn@latest`, refreshes `shadcn-registry.json` and `SHADCN.md` with `scripts/shadcn-index.ts`, pins dependencies exactly, updates the sync record and shows the diff. Review all changes and run `bun run check` before committing. Include `Closes #<issue-number>` in the sync commit message; the issue closes when the commit reaches the default branch. The sync never runs automatically, so people do not redo it in parallel.
 - To refresh only the capability index outside a sync, run `bun scripts/shadcn-index.ts`; `--offline` regenerates `SHADCN.md` from the committed registry snapshot.
 
@@ -34,6 +39,18 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 Maia gives catalogue pages open spacing, rounded controls and lightly outlined surfaces. Use its standard Button for ordinary actions, `lg` for the main action, `sm` for repeated row controls and `xs` for inline tools. Use the matching icon size with an accessible name. Links styled with `buttonVariants` share these choices. Let controls with long translated labels wrap, and provide room for touch actions in the layouts that need it.
 
 ## Form fields
+
+Compose `FormSection`, `FormFields`, and `FormActions` from `@rezics/ui/form-layout` for forms that need a
+labelled section, fields that stack on a phone, or a wrapping action row. Hosts supply section headings and
+localized help. Compose shadcn `Field` controls inside the layout and keep submission, errors, and field names
+with their owning form.
+
+Use `FileDropzone` from `@rezics/ui/file-dropzone` for a native file field that also takes dropped files.
+Supply localized instructions and drop errors, a field label, and the accepted types. The caller owns file reads,
+validation for submission, and upload. The native input carries the selected files for both interactions.
+
+Use `NativeDisclosure` from `@rezics/ui/native-disclosure` for inline details that need to work before hydration.
+The browser handles summary activation and the expanded state. Hosts provide the label and panel content.
 
 Fixed-choice fields and toolbar selectors default to `Select` from `@rezics/ui/shadcn/select`. Use a labelled
 `SelectTrigger`, `SelectValue`, and `SelectItem`s inside a `SelectGroup`. For a form, use `Field` and `FieldLabel`
@@ -70,9 +87,10 @@ requested interface locale. No request leaves the application for a lookup, and 
 does not store any account preference or visit. Hosts receive only `{ kind: 'emoji', emoji }`.
 The normal platform emoji font renders the selection.
 
-`@rezics/ui/icon-picker` supplies `IconPicker` and `defineIconCatalogue`. Define a small
-catalogue of installed glyph components with stable, unique IDs, localized labels and optional
-keywords. The picker returns `{ kind: 'icon', id }` from that catalogue. Use the same catalogue's
+`@rezics/ui/icon-picker` supplies `IconPicker` and `defineIconCatalogue`. Define a catalogue of installed glyph
+components with stable, unique IDs, localized labels and optional keywords. Search ranks the complete local catalogue
+and mounts at most 24 options. Each page is replaceable and editing the query returns to the first page.
+The picker returns `{ kind: 'icon', id }` from that catalogue. Use the same catalogue's
 `resolve` at readback to reject unknown IDs; it never interprets an ID as CSS, HTML or a URL.
 Neither picker owns rendering of a stored avatar, document mutation, media, persistence,
 confirmation or authorization. Compose the existing host dialog/sheet and lifecycle for those.
@@ -155,6 +173,9 @@ React label and the compact control size; chip presentations retain the text tri
 `Reactions`, `ContentActions`, `ReportDialog` and the rating components use the shared `Menu` for choices and overflow actions, with shadcn primitives for buttons, confirmations, dialogs, fields, textareas, sliders and badges.
 
 - On a detail page the reaction cluster sits top right and reporting lives in the `ContentActions` overflow menu; there is no visible report button.
+- `ReportDialog` groups the reason choices and additional details in consecutive form sections. The selected reason
+  has a visible row state, and the character count sits beside the details hint when space permits. The verification
+  slot and submission actions follow the fields within the dialog's scroll area.
 - `Reactions` offers upvote, downvote, like, love, laugh, insightful and sad unless the caller narrows the permitted kinds. Each reader has one slot per target. `disabled` turns the chips and the React trigger off until the page has hydrated.
 - `RatingSummary` takes the aggregates the rating module returns (count, sum and histogram per population, plus the threshold) and never shows a score without its population and count. The headline is the page's own population; every other population is a labelled list and is never averaged or substituted; imported source scores follow, labelled with their source and scale. Below the threshold it shows the count, the votes still needed and why the distribution is hidden; with no votes it draws nothing.
 - `RatingInput` is one slider over the question's scale plus a clear button. It works in displayed points and reports stored units, saves optimistically and rolls back with an announced message when saving fails.
@@ -394,22 +415,24 @@ it never rewrites a member's actual Type. Rows use 72/96 px portrait and square 
 configured landscape frames on phone/desktop, with a common radius and wrapping attached title. Artwork keeps
 its own dimensions and fit independently of the frame. Standalone `Cover` accepts list presentation when passed.
 
-The complete behavior folder is `Data Display/List Presentation`, with attached docs, keyboard focus, actual menu
-interaction and suitability reveal. Hand off every same ID below for **both phone 390 and desktop 1280**, with
-`en`/`zh-Hans` locale globals and light/dark theme globals. Width, locale and theme are not separate behavior states.
+Review the [List Presentation docs](https://storybook.rezics.com/ui/?path=/docs/data-display-list-presentation--docs)
+for the component contract and examples. Use the same IDs at phone 390 and desktop 1280 with the locale and theme toolbars.
 
-| State         | Story ID                                        |
-| ------------- | ----------------------------------------------- |
-| Book          | `data-display-list-presentation--book`          |
-| Video         | `data-display-list-presentation--video`         |
-| Anime         | `data-display-list-presentation--anime`         |
-| Music         | `data-display-list-presentation--music`         |
-| Recipe        | `data-display-list-presentation--recipe`        |
-| Mixed         | `data-display-list-presentation--mixed`         |
-| Missing image | `data-display-list-presentation--missing-image` |
-| Withheld      | `data-display-list-presentation--withheld`      |
-| Key facts     | `data-display-list-presentation--key-facts`     |
-| Unknown Type  | `data-display-list-presentation--unknown-type`  |
+| State                             | Story ID                                                  |
+| --------------------------------- | --------------------------------------------------------- |
+| Book                              | `data-display-list-presentation--book`                    |
+| Film                              | `data-display-list-presentation--video`                   |
+| Anime                             | `data-display-list-presentation--anime`                   |
+| Music                             | `data-display-list-presentation--music`                   |
+| Recipe                            | `data-display-list-presentation--recipe`                  |
+| Mixed cards                       | `data-display-list-presentation--mixed`                   |
+| Missing image                     | `data-display-list-presentation--missing-image`           |
+| Suitability withheld              | `data-display-list-presentation--withheld`                |
+| Key facts                         | `data-display-list-presentation--key-facts`               |
+| Member row with facts and actions | `data-display-list-presentation--integrated-member`       |
+| Inspect a list member             | `data-display-list-presentation--collection-reading-list` |
+| Inspect a grid member             | `data-display-list-presentation--collection-reading-grid` |
+| Unknown Type                      | `data-display-list-presentation--unknown-type`            |
 
 ## Metadata lines
 
@@ -444,35 +467,22 @@ Home uses this port now. Board can optionally adopt it while retaining its page-
 
 ## Shelves
 
-A person's library follows what mature shelf apps share ([research](../../docs/research/library-shelves.md)). Work on
-the shelf or its cover tiles starts by reading the reference source kept in the main checkout's `.reference/shelves/`
-(index in `.reference/INDEX.md`): Readest `apps/readest-app/src/app/library/components/` (`BookItem.tsx`,
-`Bookshelf.tsx`, `ReadingProgress`), Koodo Reader `src/components/bookCoverItem/` and `bookCardItem/`, Kavita
-`UI/Web/src/app/cards/`, Komga `next-ui/src/components/book/card/BookCard.vue` and Stump
-`packages/browser/src/components/book/BookCard.tsx`. Learn the density, spacing and progress placement there and
-implement them in this stack.
+The UI Library groups reusable shelf components under `Data Display / Shelves`. The Web catalogue owns complete
+Library and Collection routes. Their owner document covers membership, route state, permissions and persistence.
+[Library and Collections](../../docs/library-and-collections.md)
 
-- **Structure.** Continue appears above Collection shortcuts and one paged list of tracked entries. Each tile shows a
-  status chip when web knows its label; state filters the same list. A type filter row (books, anime, …) appears when
-  the library holds more than one type. Collection shortcuts show the first eight owner Collections and link to All
-  Collections.
-- **Layouts.** Grid (default), List, and Table on wide screens; on narrow screens Table shows as List. The grid has
-  three sizes (small, medium by default, large), each with a minimum card width. Columns follow the container width
-  as [Cover cards](#cover-cards) describes; at wide widths small fits more cards and large fits fewer.
-- **Grid.** [Cover cards](#cover-cards) with the [progress row](#progress) for items in progress; the secondary line
-  shows the active sort key ("Finished 3 days ago"); a badge counts new episodes or chapters past the reader's
-  progress.
-- **List.** Thumbnail, title, a status chip that opens the status menu, the progress row with a −/+ step, relative
-  last activity, and the item menu.
-- **Table.** Status, progress and rating editable in place, a column picker, a sticky header and sorting by column.
-- **Controls.** Each tab offers the sorts that suit it (Completed defaults to date finished, Planned to date added);
-  active filters show as removable chips with Clear filters; selection by a Select button, a visible checkbox, a
-  long press or shift-click ranges, with a bottom bar for Select all matching, status, collections and remove.
-- **Persistence.** Tab, sort, filters, layout and position live in the URL; layout, sort and grid size are also saved
-  to the reader's account and follow them across devices; a URL value wins.
-- **Phone.** Sort, filter and display share one bottom sheet; menus open as bottom sheets; nothing depends on hover.
-- **Empty and dates.** "Nothing here yet" (with Browse and Import) is distinct from "nothing matches these filters"
-  (with Clear filters); dates are relative within a week, with the exact time on hover.
+- `ShelfList` supplies list semantics. Each `ShelfListRow` displays one supplied entry with independent links,
+  progress, selection and actions. [List row](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-list-row--independent-controls)
+- `ShelfTable` renders supplied cells, sortable headers and selection. `ShelfColumnPicker` changes the caller's
+  column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
+- `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes. The toolbar groups
+  sort, filter and display in the phone View sheet. `LayoutSelect` can be used on its own for a bounded set of layouts.
+  [Toolbar](https://storybook.rezics.com/ui/?path=/story/data-display-shelf-page--configurable)
+- `ShelfEmpty` displays supplied copy and recovery actions for a new shelf, an empty status or a filtered result.
+  `SelectionBar` keeps secondary actions in the phone More sheet when the caller supplies them.
+  [Empty state](https://storybook.rezics.com/ui/?path=/docs/feedback-shelf-empty--docs)
+
+Browse each example at both toolbar widths. [Cover cards](#cover-cards) explains the tile and container contract.
 
 ## Media image
 
@@ -492,8 +502,12 @@ The content-owned `NativeDocumentImage` keeps its wrapper where derivative failu
 `EntityPicker` chooses subjects by searching. Import it from `@rezics/ui/entity-picker`. The site passes `search(text, signal)`, which resolves `{ id, title, types, typeLabel, year?, cover }[]`, and the `src` builder `Cover` needs.
 
 - It searches as the person types, after a pause (`debounce`, 250 ms by default), and aborts the search a newer keystroke makes stale. Results of an aborted search are never shown.
+- Escape closes the results and aborts a pending search.
 - Each result shows a small cover, the title, and the type label and year. The `id` is passed back through `onValueChange` and never rendered. The cover is `Cover` at `xs`, so a subject with no image shows its placeholder; rows share one frame ratio so covers align. `cover` is the `Cover` summary.
 - Arrow keys move through the results and Enter selects, as in the shadcn `combobox` it builds on. `multiple` keeps the chosen subjects listed below the search box, each with a remove button.
+- `preserveSelectionOnSearch` keeps the single selection while the search text changes. Callers using it
+  provide an explicit remove action. In multiple mode, the remove buttons return to the Tab order when the
+  results popup closes.
 - An empty answer says nothing matches the text. A failed search says so in words and offers Try again. While a search is running the earlier results stay but cannot be chosen.
 - Long result and selected titles wrap to at most two lines; type metadata clips to one line. Status text wraps,
   the popup fits the available viewport, and selected rows reserve space for their remove control. A disabled

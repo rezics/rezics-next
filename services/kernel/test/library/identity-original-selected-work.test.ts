@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { EventEmitter } from 'node:events';
 import type { Pool, PoolClient } from 'pg';
+import { withConnection } from '../../src/database/pool.ts';
 import * as installed from '../../src/library/collection-source-work.ts';
 import {
   assembleLibraryIdentityOriginalComponents,
@@ -179,4 +180,58 @@ test('a delegated body observer ends before executor controls without becoming p
     ),
   ).rejects.toThrow();
   expect(calls).toEqual([sql, 'COMMIT']);
+});
+
+test('a reserved native Source statement crosses a delegated verifier once and still requires its parent policy', async () => {
+  const [partition] = declareNativeIdentitySourceBasisStatements();
+  if (!partition) throw new Error('Missing native Source partition declaration');
+  const { sql, values, work: price } = partition;
+  const withCheckout = { ...price, nativePoints: price.nativePoints + 1 };
+  for (const accept of [true, false]) {
+    const physicalCalls: string[] = [];
+    const physical = {
+      query: async (text: string) => {
+        physicalCalls.push(text);
+        return { rows: [], rowCount: 0 };
+      },
+      release: () => undefined,
+    } as unknown as PoolClient;
+    const pool = Object.assign(new EventEmitter(), { connect: async () => physical }) as unknown as Pool;
+    const work = new installed.NativeCollectionWork(
+      { reservationId: 'delegated-source-basis', remaining: withCheckout },
+      Date.now() + 5000,
+    );
+    const dispatched = installed.instrumentNativeCollectionWork(
+      pool,
+      work,
+      accept ? nativeIdentitySourceBasisFootprint : () => undefined,
+      () =>
+        withConnection(pool, async (client) => {
+          const tx = { query: client.query.bind(client) };
+          return installed.instrumentNativeCollectionWork(
+            pool,
+            work,
+            nativeIdentitySourceBasisFootprint,
+            async () => {
+              const held = work.reserve(price);
+              held.dispatch();
+              try {
+                await held.query(() => tx.query(sql, [...values]));
+              } finally {
+                held.settle();
+              }
+            },
+            tx,
+          );
+        }),
+    );
+    if (accept) {
+      await dispatched;
+      expect(physicalCalls).toEqual([sql]);
+      expect(work.receipt().used).toEqual(withCheckout);
+    } else {
+      await expect(dispatched).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect(physicalCalls).toEqual([]);
+    }
+  }
 });

@@ -4,6 +4,28 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from './home-feed-read';
 
+type FollowingCollection = Extract<FeedItem, { source: 'following'; destination: { kind: 'collection' } }>;
+
+export function isHomeFollowingCollection(item: FeedItem): item is FollowingCollection {
+  const { key, destination, summary } = item;
+  return (
+    item.source === 'following' &&
+    key.owner === 'library' &&
+    key.kind === 'collection' &&
+    destination.kind === 'collection' &&
+    key.id === destination.id &&
+    summary.id === destination.id &&
+    'title' in summary &&
+    summary.title === destination.title
+  );
+}
+
+export function homeFollowingCollectionCover(item: FeedItem) {
+  if (!isHomeFollowingCollection(item)) return;
+  const summary = item.summary;
+  if (summary.cover && (summary.coverSource === 'owner' || summary.coverSource === 'member')) return summary;
+}
+
 export function homeFeedTitle(item: FeedItem, locale: string): string {
   if ('label' in item.summary)
     return item.summary.label?.value || m.subject_value_unlabelled({}, { locale: locale as Locale });

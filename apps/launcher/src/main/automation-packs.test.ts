@@ -146,6 +146,13 @@ test.skipIf(process.platform === 'win32')(
         source: { kind: 'file', file: update },
         target: { kind: 'existing', instanceId },
       });
+      expect(replace.preview.update).toMatchObject({
+        installed: { versionId: 'Original' },
+        added: [{ path: 'mods/next.jar', bytes: Buffer.byteLength(bytes.get(next.href)!) }],
+        changed: [],
+        removed: [{ path: 'mods/first.jar' }],
+        downloadBytes: Buffer.byteLength(bytes.get(next.href)!),
+      });
       block = true;
       const attempt = await call('install-minecraft-pack', replace);
       await Promise.race([
@@ -166,6 +173,7 @@ test.skipIf(process.platform === 'win32')(
       block = false;
       expect((await cli('install-minecraft-pack', replace)).id).toBe(instanceId);
       expect((await cli('minecraft-pack', instanceId)).versionId).toBe('Updated');
+      await cli('install-minecraft-pack', replace, /Preview the pack again/);
       expect(await readFile(settings, 'utf8')).toBe('settings edited by player');
       expect(await readFile(join(game, 'mods', 'independent.jar'), 'utf8')).toBe('independent mod');
 

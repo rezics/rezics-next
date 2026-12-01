@@ -24,6 +24,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'commerce.order.create': 1003,
   'library.collectionBulk.target': 4000,
   'content.authored_field.erase': 2000,
+  'content.thread.community_poll.ballot': 2001,
   'context.create': 3000,
   'context:delete': 3001,
   'context:restore': 3002,
@@ -42,9 +43,11 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'subject.batch_propose': 3025,
   'subject.batch_retract': 3026,
   'subject.terms': 3027,
+  'subject.report_source_update': 3028,
   'library.collection.publication.begin': 4001,
   'library.collection.publish-selected': 4002,
   'library.collection.publication.activate': 4003,
+  'community.realm.claim-withdraw': 5001,
 });
 export type CommandHistoryKind = string;
 export type CommandHistoryScopes = Readonly<{ response: HistoryScope; events: readonly HistoryScope[] }>;

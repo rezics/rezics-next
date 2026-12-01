@@ -1,0 +1,25 @@
+{
+  "name": "@rezics/desktop",
+  "version": "0.1.0",
+  "description": "REZICS desktop client",
+  "productName": "REZICS Desktop",
+  "desktopName": "rezics-desktop.desktop",
+  "private": true,
+  "type": "module",
+  "main": ".temp/app/main.mjs",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "dev": "bun run build --dev && electron .",
+    "package": "bun run build && bun scripts/package.ts",
+    "package:dev": "bun run build --dev && bun scripts/package.ts --dev",
+    "accept:linux": "bun scripts/accept-linux.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "bun test tests",
+    "check": "oxfmt --check . && bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0"
+  }
+}

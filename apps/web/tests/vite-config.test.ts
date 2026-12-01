@@ -630,7 +630,7 @@ test('SSR optimizeDeps keeps explicit Worker include, noDiscovery, calendar excl
   expect(result.exitCode).toBe(0);
 }, 60_000);
 
-test('Workers resolve both share-card public Wasm exports through the installed dependency links', async () => {
+test('Workers resolve the share-card public Wasm exports through the installed dependency links', async () => {
   // Cloudflare's TypeScript config loader requires Node, as used by the real Vite CLI.
   const result = Bun.spawnSync({
     cmd: [
@@ -646,7 +646,7 @@ test('Workers resolve both share-card public Wasm exports through the installed 
         assert.equal(config.environments.ssr.resolve.noExternal, true);
         const resolveId = config.createResolver();
         const importer = resolve('src/media/share-card.worker.ts');
-        for (const exported of ['satori/layout.wasm', '@resvg/resvg-wasm/index_bg.wasm']) {
+        for (const exported of ['satori/yoga.wasm', '@resvg/resvg-wasm/index_bg.wasm', '@jsquash/webp/codec/dec/webp_dec.wasm']) {
           const local = realpathSync(resolve('node_modules', exported));
           for (const query of ['', '?module'])
             assert.equal(await resolveId(exported + query, importer, false, true), local + query);

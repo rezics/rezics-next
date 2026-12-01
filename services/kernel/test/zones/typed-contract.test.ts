@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import type { PageRead } from '@rezics/composition';
 import { Compile } from 'typebox/compile';
-import { ZonePageRequestSchema, ZonePublicSchema } from '../../src/zones/contract.ts';
+import { observeComposedSlot } from '../../src/presentation/http/slot-observed.ts';
+import { ZonePageRequestSchema, ZonePublicSchema, ZoneSubjectListResponseSchema } from '../../src/zones/contract.ts';
 
 const id = '019a1b2c-3d4e-7f00-8a00-6a0010000001';
 test('Zone page request is a closed route-or-subject target with the shared view vocabulary', () => {
@@ -30,4 +32,56 @@ test('public Zone schema cannot serialize private owner mount or scope descripto
   expect(check.Check({ ...visible, appearance: { css: 'secret' } })).toBe(false);
   expect(check.Check({ ...visible, appearance: { density: 'invented' } })).toBe(false);
   expect(check.Check({ ...visible, revision: 1 })).toBe(false);
+});
+
+test('both Zone subject list shapes retain the selected localized cover and a coverless companion', () => {
+  const check = Compile(ZoneSubjectListResponseSchema());
+  const type = 'schema:Book';
+  const coverless = {
+    id: '019a1b2c-3d4e-7f00-8a00-6a0010000002',
+    type,
+    types: [type],
+    label: { language: 'en', value: 'Another book' },
+    creativeWork: true,
+    cover: null,
+  };
+  for (const [language, title, media] of [
+    ['en', 'Harbour Letters', '019a1b2c-3d4e-7f00-8a00-6a0010000003'],
+    ['zh-Hant', '港灣書信', '019a1b2c-3d4e-7f00-8a00-6a0010000004'],
+  ] as const) {
+    const covered = {
+      ...coverless,
+      id,
+      label: { language, value: title },
+      cover: {
+        media,
+        width: 640,
+        height: 960,
+        placeholder: { thumbhash: '3PcNNYSFeXh/b4B8d3h4eoiHCHxIB3AA', color: '#5a4632' },
+        variants: [{ format: 'webp', width: 640 }],
+        focalPoint: null,
+        credit: {
+          rightsHolder: 'Cover artist',
+          via: { name: 'Fixture imprint', url: 'https://example.org/credit' },
+          license: 'CC-BY-4.0',
+          obligations: ['cc:Attribution'],
+        },
+      },
+    };
+    const body = {
+      subjects: [covered, coverless].map((summary) => ({
+        id: summary.id,
+        type: summary.type,
+        labels: { [summary.label.language]: summary.label.value },
+        summary,
+      })),
+      next: null,
+    };
+    expect(check.Check(body)).toBe(true);
+    const typeList = {
+      kind: 'search',
+      body: { filter: { type: { in: [type] } }, sort: 'name', limit: 2 },
+    } satisfies PageRead;
+    expect(observeComposedSlot(typeList, { status: 200, body })?.body).toEqual(body);
+  }
 });

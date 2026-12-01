@@ -11,7 +11,7 @@ export type LoanCounterparty = Readonly<{
     personId: string;
 }>;
 export type LoanDirection = 'lent' | 'borrowed';
-export type LoanState = 'overdue' | 'due' | 'undated' | 'returned';
+export type LoanState = 'overdue' | 'due' | 'undated' | 'returned' | 'voided';
 export type LoanCreate = Readonly<{
     copyId: string;
     copyRevision: number;
@@ -28,6 +28,9 @@ export type LoanReturn = Readonly<{
     revision: number;
     returnedOn: string;
 }>;
+export type LoanVoid = Readonly<{
+    revision: number;
+}>;
 /** Native identity has an owner route and points to one exact copy, independently of its work. */
 export type Loan = Readonly<{
     id: string;
@@ -38,11 +41,12 @@ export type Loan = Readonly<{
     startedOn: string;
     dueOn: string | null;
     returnedOn: string | null;
+    voidedOn?: string;
     revision: number;
 }>;
 export declare class LoanConflictError extends Error {
-    readonly reason: 'stale_revision' | 'returned' | 'revision_exhausted' | 'copy_unavailable';
-    constructor(reason: 'stale_revision' | 'returned' | 'revision_exhausted' | 'copy_unavailable');
+    readonly reason: 'stale_revision' | 'returned' | 'voided' | 'revision_exhausted' | 'copy_unavailable';
+    constructor(reason: 'stale_revision' | 'returned' | 'voided' | 'revision_exhausted' | 'copy_unavailable');
 }
 export declare class LoanNotFoundError extends Error {
     constructor();
@@ -51,6 +55,7 @@ export declare class LoanNotFoundError extends Error {
 export declare function parseLoanCreate(input: unknown): LoanCreate;
 export declare function parseLoanExtend(input: unknown): LoanExtend;
 export declare function parseLoanReturn(input: unknown): LoanReturn;
+export declare function parseLoanVoid(input: unknown): LoanVoid;
 /** Conceal foreign identities before comparing revisions. Equal routes alone never establish ownership. */
 export declare function assertLoanOwner(accountId: string, loan: Pick<Loan, 'id' | 'accountId' | 'copyId'>): void;
 /** This is an operand check, not copy eligibility or authorization. The native command must lock the live copy. */
@@ -70,4 +75,6 @@ export declare function createLoanRecord(identity: Readonly<{
 export declare function extendLoanRecord(current: Loan, input: LoanExtend): Loan;
 /** Record the actual return day, including early return. A receipt replay must return its stored original result. */
 export declare function returnLoanRecord(current: Loan, input: LoanReturn, boundary: LoanDueBoundary): Loan;
-export declare function loanState(loan: Pick<Loan, 'dueOn' | 'returnedOn'>, boundary: LoanDueBoundary): LoanState;
+/** Correct an erroneous record without recording a return or changing the loan's original facts. */
+export declare function voidLoanRecord(current: Loan, input: LoanVoid, boundary: LoanDueBoundary): Loan;
+export declare function loanState(loan: Pick<Loan, 'dueOn' | 'returnedOn' | 'voidedOn'>, boundary: LoanDueBoundary): LoanState;

@@ -22,7 +22,9 @@ function links(file: string): string[] {
 }
 
 test('the development workflow and every Goal definition are tracked documents, linked from AGENTS.md', () => {
-  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0'));
+  const tracked = new Set(
+    execFileSync('git', ['ls-files', '-z', '--', ...documents], { cwd: root, encoding: 'utf8' }).split('\0'),
+  );
   const reachable = new Set<string>();
   const pending = ['AGENTS.md'];
   while (pending.length > 0) {

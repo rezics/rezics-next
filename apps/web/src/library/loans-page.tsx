@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { Exposure } from '../kernel/exposure';
 import type { LoansPageData } from './loans-read';
-import type { LoansAddress } from './loans-query';
+import { loansFirstSearch, sameLoansAddress, type LoansAddress } from './loans-query';
+import { loansFilterCopy } from './loans-filter-copy';
+import { loanVoidCopy } from './loans-void-copy';
 import type { LoansOrigin } from './loan-intent';
 import { LoanControls } from './loan-controls';
 import { LoanFacts, LoanIdentity, loanButton, loanQuiet, type LoanItem } from './loan-reading';
+import { CalendarDayField } from './calendar-day-field';
 export type { LoansOrigin } from './loan-intent';
 
 type Selection = { item: LoanItem; expanded: boolean; trigger: HTMLButtonElement };
@@ -59,9 +64,7 @@ export function LoansPage({
     if (!pending) return;
     if (
       pending.guard !== originating.isCurrent ||
-      pending.address.filter !== address.filter ||
-      pending.address.cursor !== address.cursor ||
-      pending.address.locale !== address.locale ||
+      !sameLoansAddress(pending.address, address) ||
       !originating.isCurrent('copy.list')
     ) {
       refreshFocus.current = null;
@@ -96,10 +99,23 @@ export function LoansPage({
           ? null
           : address.cursor
             ? m.library_loans_page_empty()
-            : address.filter === 'history'
-              ? m.library_loans_history_empty()
-              : m.library_loans_empty();
-  const firstSearch = address.filter === 'history' ? { filter: 'history' as const } : {};
+            : address.direction || address.dueThrough
+              ? loansFilterCopy(address.locale).noMatches
+              : address.filter === 'history'
+                ? loanVoidCopy(address.locale).historyEmpty
+                : m.library_loans_empty();
+  const firstSearch = loansFirstSearch(address);
+  const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
+  const copyLinksAllowed = !page.inventoryState && canOpenCopy();
+  const copyReturnSearch = {
+    loanFilter: address.filter,
+    ...(address.direction ? { loanDirection: address.direction } : {}),
+    ...(address.dueThrough ? { loanDueThrough: address.dueThrough } : {}),
+    ...(address.cursor ? { loanCursor: address.cursor } : {}),
+  };
+  const guardCopyLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!canOpenCopy()) event.preventDefault();
+  };
   return (
     <div className="max-w-4xl space-y-6 text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -112,7 +128,7 @@ export function LoansPage({
         <nav className="flex flex-wrap gap-3" aria-label={m.library_loans_heading()}>
           <Link
             to="/library/loans"
-            search={{}}
+            search={loansFirstSearch(address, 'open')}
             aria-current={address.filter === 'open' ? 'page' : undefined}
             className={address.filter === 'open' ? loanButton : loanQuiet}
             onClick={(event) => {
@@ -123,7 +139,7 @@ export function LoansPage({
           </Link>
           <Link
             to="/library/loans"
-            search={{ filter: 'history' }}
+            search={loansFirstSearch(address, 'history')}
             aria-current={address.filter === 'history' ? 'page' : undefined}
             className={address.filter === 'history' ? loanButton : loanQuiet}
             onClick={(event) => {
@@ -133,6 +149,13 @@ export function LoansPage({
             {m.library_loans_filter_history()}
           </Link>
         </nav>
+        {page.inventoryState !== 'forbidden' ? (
+          <LoanFilterForm
+            key={JSON.stringify(firstSearch)}
+            address={address}
+            isCurrent={() => originating.isCurrent('copy.list')}
+          />
+        ) : null}
       </Exposure>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
@@ -140,7 +163,7 @@ export function LoansPage({
           tabIndex={-1}
           className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {address.filter === 'history' ? m.library_loans_history() : m.library_loans_open()}
+          {address.filter === 'history' ? m.library_loans_filter_history() : m.library_loans_open()}
         </h2>
         {address.filter === 'open' ? (
           <Link to="/library/copies" className={loanQuiet}>
@@ -169,16 +192,34 @@ export function LoansPage({
             <li key={item.loan.id} className="min-w-0 space-y-4 rounded-xl border border-border p-4 sm:p-5">
               <LoanIdentity item={item} />
               <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
-              <Button
-                type="button"
-                variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
-                aria-expanded={selected?.item === item && selected.expanded}
-                disabled={!current || (locked && selected?.item !== item)}
-                onClick={(event) => select(item, event.currentTarget)}
-              >
-                {m.library_loans_inspect()}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-7 max-w-full whitespace-normal"
+                  aria-expanded={selected?.item === item && selected.expanded}
+                  disabled={!current || (locked && selected?.item !== item)}
+                  onClick={(event) => select(item, event.currentTarget)}
+                >
+                  {m.library_loans_inspect()}
+                </Button>
+                {copyLinksAllowed && item.copy.state === 'available' && item.copy.id === item.loan.copyId ? (
+                  <Exposure operation="copy.get">
+                    <Link
+                      to="/library/copies/$id"
+                      params={{ id: item.loan.copyId }}
+                      search={copyReturnSearch}
+                      preload={false}
+                      className={loanQuiet}
+                      onClick={guardCopyLink}
+                      onAuxClick={guardCopyLink}
+                      onContextMenu={guardCopyLink}
+                    >
+                      {m.library_copy_open_exact()}
+                    </Link>
+                  </Exposure>
+                ) : null}
+              </div>
               {selected?.item === item ? (
                 <SelectedLoan
                   item={item}
@@ -223,6 +264,68 @@ export function LoansPage({
         </nav>
       ) : null}
     </div>
+  );
+}
+
+function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurrent: () => boolean }) {
+  const id = useId();
+  const [dueThrough, setDueThrough] = useState(address.dueThrough ?? '');
+  const current = isCurrent();
+  return (
+    <form
+      method="get"
+      action={`/${encodeURIComponent(address.locale)}/library/loans`}
+      aria-label={m.collection_filter_apply()}
+      className="grid min-w-0 gap-3 sm:grid-cols-2"
+      onSubmit={(event) => {
+        if (!isCurrent()) event.preventDefault();
+      }}
+    >
+      {address.filter === 'history' ? <input type="hidden" name="filter" value="history" /> : null}
+      <Field className="min-w-0">
+        <FieldLabel htmlFor={`${id}-direction`}>{m.library_loans_direction()}</FieldLabel>
+        <NativeSelect
+          id={`${id}-direction`}
+          name="direction"
+          defaultValue={address.direction ?? ''}
+          disabled={!current}
+          className="w-full"
+        >
+          <NativeSelectOption value="">{m.library_copy_filter_any()}</NativeSelectOption>
+          <NativeSelectOption value="borrowed">{m.library_loans_borrowed()}</NativeSelectOption>
+          <NativeSelectOption value="lent">{m.library_loans_lent()}</NativeSelectOption>
+        </NativeSelect>
+      </Field>
+      {address.filter === 'open' ? (
+        <CalendarDayField
+          id={`${id}-due-through`}
+          name="dueThrough"
+          label={loansFilterCopy(address.locale).dueThrough}
+          value={dueThrough}
+          disabled={!current}
+          onChange={(value) => {
+            if (isCurrent()) setDueThrough(value);
+          }}
+        />
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <Button type="submit" variant="outline" disabled={!current}>
+          {m.collection_filter_apply()}
+        </Button>
+        {address.direction || address.dueThrough ? (
+          <Link
+            to="/library/loans"
+            search={loansFirstSearch({ filter: address.filter })}
+            className={loanQuiet}
+            onClick={(event) => {
+              if (!isCurrent()) event.preventDefault();
+            }}
+          >
+            {m.collection_filter_clear()}
+          </Link>
+        ) : null}
+      </div>
+    </form>
   );
 }
 

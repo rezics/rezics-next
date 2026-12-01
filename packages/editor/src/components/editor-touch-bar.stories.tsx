@@ -132,11 +132,30 @@ export const FormatSelection: Story = {
 };
 
 export const KeepsFocus: Story = {
-  render: () => <keepsFocus.Demo />,
+  beforeEach() {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = (query) => matchMedia.call(window, query === '(pointer: coarse)' ? '(min-width: 0px)' : query);
+    return () => {
+      window.matchMedia = matchMedia;
+    };
+  },
+  render: () => (
+    <div className="max-w-56">
+      <keepsFocus.Demo />
+    </div>
+  ),
   async play({ canvasElement }) {
-    const { canvas, textbox } = await selectText(canvasElement);
-    const toolbar = within(await canvas.findByRole('toolbar', { name: 'Formatting toolbar' }));
-    await userEvent.click(toolbar.getByRole('button', { name: 'Italic' }));
+    const element = await within(canvasElement).findByRole('toolbar', { name: 'Formatting toolbar' });
+    const toolbar = within(element);
+    const undo = toolbar.getByRole('button', { name: 'Undo' });
+    const italic = toolbar.getByRole('button', { name: 'Italic' });
+    expect(italic.getBoundingClientRect().top).toBeGreaterThan(undo.getBoundingClientRect().bottom);
+    const { textbox } = await selectText(canvasElement);
+    await waitFor(() => {
+      expect(element).toHaveStyle({ position: 'fixed' });
+      expect(element.firstElementChild).toHaveStyle({ flexWrap: 'nowrap', overflowX: 'auto' });
+    });
+    await userEvent.click(italic);
     await waitFor(() => expect(checked(keepsFocus.latest.current)?.content?.[0]?.marks?.[0]?.type).toBe('italic'));
     expect(textbox).toHaveFocus();
     expect(window.getSelection()?.toString()).toBe('Touch formatting');

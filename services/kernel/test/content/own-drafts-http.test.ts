@@ -98,7 +98,8 @@ test('erasure after body hydration conceals exact resume and its acknowledged by
 // When the author lists it, resumes the exact body, saves and retries, then publishes.
 // Then the original save replays, a competing revision is refused, and only the author can resume until publication.
 test('acknowledged native draft returns privately, resumes exact bytes, conflicts, recovers and publishes once', async () => {
-  const thread = await f.thread('draft');
+  const openingBody = fromPlainText('Opening');
+  const thread = await f.thread('draft', openingBody);
   const post = thread.firstPost;
   await deliver(post.id);
   const second = await f.system.auth.issue({
@@ -134,26 +135,83 @@ test('acknowledged native draft returns privately, resumes exact bytes, conflict
   expect(selected.status).toBe(200);
   expect(selected.value.post).toMatchObject({
     revisionId: post.revisionId,
-    body: fromPlainText('Opening'),
+    body: openingBody,
     licence: 'MIT',
   });
   expect((await f.call('GET', resume, undefined, { other: true })).status).toBe(404);
   const key = crypto.randomUUID();
-  const input = { body: fromPlainText('Acknowledged second-device edit'), visibility: 'draft' };
+  const input = {
+    body: fromPlainText('Acknowledged second-device edit'),
+    title: 'Retitled private draft',
+    visibility: 'draft',
+  };
   const saved = await f.revise(post, input, { key });
   expect(saved.status).toBe(200);
   expect((await f.revise(post, input, { key })).value.post).toEqual(saved.value.post);
-  expect((await f.revise(post, { body: fromPlainText('Concurrent device') })).status).toBe(412);
-  expect((await f.call('GET', resume)).value.post).toEqual(saved.value.post);
-  await deliver(post.id);
-  expect((await f.call('GET', home())).value.drafts.find((item: any) => item.id === post.id).revisionId).toBe(
-    saved.value.post.revisionId,
+  expect((await f.revise(post, { body: fromPlainText('Concurrent device'), title: 'Stale draft title' })).status).toBe(
+    412,
   );
-  const published = await f.revise(saved.value.post, { body: input.body, visibility: 'published' });
+  expect((await f.call('GET', resume)).value.post).toEqual(saved.value.post);
+  expect((await f.call('GET', `/v1/threads/${thread.id}`, undefined, { anonymous: true })).status).toBe(404);
+  await deliver(post.id);
+  expect((await f.call('GET', home())).value.drafts.find((item: { id: string }) => item.id === post.id)).toMatchObject({
+    threadId: thread.id,
+    title: input.title,
+    revisionId: saved.value.post.revisionId,
+  });
+  const published = await f.revise(saved.value.post, {
+    body: input.body,
+    title: 'Title chosen at publication',
+    visibility: 'published',
+  });
   expect(published.status).toBe(200);
+  const visible = await f.call('GET', `/v1/threads/${thread.id}`, undefined, { anonymous: true });
+  expect(visible.status).toBe(200);
+  expect(visible.value.thread).toMatchObject({
+    id: thread.id,
+    title: 'Title chosen at publication',
+    firstPost: { id: post.id, revisionId: published.value.post.revisionId, body: input.body },
+  });
   await deliver(post.id);
   expect((await f.call('GET', home())).value.drafts.some((item: any) => item.id === post.id)).toBe(false);
   expect((await f.call('GET', resume)).status).toBe(404);
+});
+
+test('only the published opening author can retitle the discussion from its current revision', async () => {
+  const body = fromPlainText('Keep these opening bytes');
+  const thread = await f.thread('published', body);
+  const opening = thread.firstPost;
+  const reply = await f.reply(thread.id, 'published', opening.id);
+  const input = { body, title: 'Retitled published discussion' };
+  const key = crypto.randomUUID();
+  const saved = await f.revise(opening, input, { key });
+  expect(saved.status).toBe(200);
+  const current = saved.value.post;
+  expect(current).toMatchObject({ id: opening.id, threadId: thread.id, body });
+  expect(current.revisionId).not.toBe(opening.revisionId);
+
+  const openingState = await f.state(opening.id);
+  const openingEvents = await f.evidence(opening.id);
+  expect((await f.revise(opening, input, { key })).value.post).toEqual(current);
+  const refused = { body: fromPlainText('Refused revision bytes'), title: 'Refused title' };
+  expect((await f.revise(opening, refused)).status).toBe(412);
+  expect((await f.call('POST', `/v1/posts/${opening.id}/revisions`, refused)).status).toBe(412);
+  expect((await f.revise(current, refused, { other: true })).status).toBe(403);
+  expect(await f.state(opening.id)).toEqual(openingState);
+  expect(await f.evidence(opening.id)).toEqual(openingEvents);
+
+  const replyState = await f.state(reply.id);
+  expect((await f.revise(reply, refused)).status).toBe(400);
+  expect(await f.state(reply.id)).toEqual(replyState);
+  expect((await f.revise(reply, { body: fromPlainText('Reply body edit remains available') })).status).toBe(200);
+
+  const visible = await f.call('GET', `/v1/threads/${thread.id}`, undefined, { anonymous: true });
+  expect(visible.status).toBe(200);
+  expect(visible.value.thread).toMatchObject({
+    id: thread.id,
+    title: input.title,
+    firstPost: { id: opening.id, revisionId: current.revisionId, body },
+  });
 });
 
 test('private inventory denies anonymous and unrelated actors and never widens public author lists', async () => {

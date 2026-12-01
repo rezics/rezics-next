@@ -1,6 +1,34 @@
 # Importer
 
-Importer owns bounded source acquisition, run and record journals, candidate preparation, replay, media integration and cost. It calls ordinary permissioned APIs; Kernel owns authorization, execution, acceptance and readback. Conversion is pure and owns provider mappings and value fidelity ([contract](../../packages/conversion/README.md)); user cases and evidence limits are in [Imports capability acceptance](../../docs/goals/imports.capabilities.md).
+Importer lets a contributor, script or personal agent acquire an external record and submit a cited REZICS edit. The catalogue, provenance, candidate review and selection live in Kernel. [Conversion](../../packages/conversion/README.md) owns pure provider mappings. The provider-dump CLI and development fixtures are tools for explicitly chosen jobs.
+
+## On-demand contribution
+
+Use `@rezics/importer/on-demand` in a workspace script, or run the on-demand CLI from the repository root. Acquisition reads one HTTPS URL or one local regular file and returns the UTF-8 text, citation and SHA-256. A file needs an explicit public evidence URL. Acquisition uses no REZICS credentials. Apply the source's access and reuse terms to the chosen evidence and any copied content.
+
+```sh
+bun services/importer/src/on-demand/cli.ts acquire --url https://publisher.example/works/novel
+bun services/importer/src/on-demand/cli.ts lookup --api https://api.rezics.example --isbn 9780140328721
+bun services/importer/src/on-demand/cli.ts prepare --subject <rezics-subject-uuid> \
+  --statement <statement.json> --cite https://publisher.example/works/novel --key <idempotency-key>
+bun services/importer/src/on-demand/cli.ts submit --api https://api.rezics.example --proposal <proposal.json>
+```
+
+Inspect the acquisition before constructing the native statement. Save the `prepare` JSON output, then pass that file to `submit`. Set `REZICS_IMPORTER_TOKEN` in the caller's environment for authenticated operations. The caller selects the exact Subject UUID. ISBN lookup can offer existing Edition candidates. Other records can use a Subject selected by the caller after an ordinary catalogue search or read. The proposal includes a grouped `schema:url` reference and retains the caller's key. A successful response identifies a pending candidate. Use the same prepared artifact, API origin and caller if delivery is uncertain. Editors can inspect the candidate under ordinary policy and separately accept and select it.
+
+Source update reports are independent of candidate submission. An authorized contributor can use `POST /v1/subjects/:id/source-updates` to report the date displayed at an external evidence URL. A later contributor can read the reports with `GET` and decide whether to propose a change. The [Source contract](../kernel/src/semantic/README.md) owns the report. Scheduled retrieval and synchronization belong to an independent Task Hub when adopted.
+
+## File organization
+
+| Path                        | Responsibility                                                        |
+| --------------------------- | --------------------------------------------------------------------- |
+| `src/on-demand/`            | Single-record acquisition, exact lookup and cited proposal submission |
+| `src/cli.ts` and `src/cli/` | Retained provider-dump entry and CLI composition                      |
+| `src/api/`                  | Authenticated API transport and request limits                        |
+| `src/providers/`            | Registration, acquisition and dump readers                            |
+| `src/runtime/`              | Bounded provider runs, staging, journals and record bindings          |
+| `src/ops/`                  | Operator inspection, backup, retention and recovery commands          |
+| `src/dev-fixtures/`         | Development seed, showcase and acceptance walk composition            |
 
 ## Sources, mapping and writes
 
@@ -21,7 +49,7 @@ Decision: `importCommandPages` isolates every identity create in a singleton req
 
 Decision: ordinary provider CLI and VNDB statistics writes use transport `batches`, preserving the identity-create singleton boundary across the full caller. The VNDB archive CLI requests exactly the seven `VNDB_IMPORTER_SCOPES`; only source-observation resolution adds `subject:read` for current-head reads. Auth client allowlists may be broader, but importer credentials request only the scopes required by that operation and retain real Auth and Access checks.
 
-Decision: bulk command problems carry the required retryability classification; the importer keeps successful receipts and retries only the original pending key/body subset within its attempt, wait and request-start deadline bounds. Bulk request deadlines begin immediately before the first upstream API call, after body and account-token preparation, and each retry uses the remaining time.
+Decision: bulk command problems carry the required retryability classification. The importer keeps successful receipts from validated pages, including when a later page fails at the HTTP boundary. Retry and reopen use only the unresolved keys and original bodies. Bulk request deadlines begin immediately before the first upstream API call, after body and account-token preparation, and each retry uses the remaining attempt, wait and time limits.
 
 Decision: admitted provider registrations are declared typed values (`registration-contract.ts`). The ordinary CLI and fresh seed bind them through `bindSourceRegistration`; identity, revision, rights, bounds and converter references stay off acquisition and publication. Shared manifest, digest, empty-plan, limit, review-port and source-match values live in `showcase-contract.ts` so producer modules do not import the composing seed, manifest or publication. Acquisition wrappers take the seed function as an argument and are bound once in `selected-import.ts`. Composition regression is pinned by `tests/source-registration.test.ts`, `tests/showcase-registration.test.ts` and `tests/showcase-manifest.test.ts`; unchanged fixture comparisons keep existing importer and conversion cases.
 
@@ -85,7 +113,6 @@ Relative paths resolve beside the manifest. Admission caps the manifest at 64 Ki
 bytes; reserved paths, duplicates, URLs, expansions and symlink/special-file members are refused before capture.
 The ordinary import and preview paths share this admission and read each member sequentially with the existing
 whole-set decode budget, exact original-byte member digests, file-change checks and cancellation cleanup.
-
 
 Single-source and batch CLI share one Import application. The process entry binds clock, fetch, stdin, progress,
 identity and factories once per attempt. Batch uses the same single-source executor, and nested jobs keep the
@@ -211,11 +238,11 @@ Creator/voice candidates retain exact source relationships, Person identity, rol
 
 Decision: anime 233's Work journey checks episodes through inverse `schema:isPartOf`, voice cast through `wdt:P725`, and staff through released Bangumi credit properties; every displayed endpoint keeps its exact current identity, source citation and return address. Both BookSeries journeys check their publisher links, while series-grain author and illustrator facts remain exact `property_not_admitted` gaps. The journey runs as the command of `dev-stack.ts walk`, which owns its bounded slot, ports, database, search and attempt cleanup. The stack starts the issuer and Pages with the workflow worker, waits for that DBOS initialization before Kernel, then starts Web after Kernel readiness. The driver runs `persona` and `scripts/datasets/cross-media-seed.ts --dev`, then asserts public reads of anime 233, BookSeries 499 and 2815 and volumes 26, 5329 and 10862, including current `wdt:P179`, publisher and `rezics:crossMediaCounterpart` links plus exact `und` aliases on phone and desktop. Its target list is `journeyTargets`; a missing or duplicated published target fails before any browser effect.
 
-The [first-public qualification](../../docs/goals/imports.capabilities.md#first-public-catalogue-qualification) uses the same admitted stack.
+The [operator and showcase qualification](../../docs/goals/imports.capabilities.md#operator-and-showcase-qualification) uses the same admitted stack.
 
 ```sh
-bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/imports-public-journey.ts --scope operators
-bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/imports-public-journey.ts --scope catalogue
+bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts --scope operators
+bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts --scope catalogue
 ```
 
 Omit `--scope` or use `--scope all` for I01–I12. The catalogue reads and mounted visits use the first published
@@ -401,14 +428,14 @@ Acquisition and staging are linear in supplied bytes; per-record conversion/publ
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | CLI/preflight                 | O(A+K), A and owner key ≤16 KiB; one owned stream, no full-file materialization.                                                                         | `tests/cli-outcomes.test.ts`, `specs/imports-cli.test.ts`, `tests/diagnostics-cli.test.ts`, `tests/cli-application.test.ts` |
 | gzip transform                | Member-framed CRC/ISIZE/EOF; concatenated members; O(C+U), 256 KiB windows, one-window overshoot under 256 GiB default.                                  | `tests/compressed-dump-growth.test.ts`, `tests/compressed-dump.test.ts`, `tests/compressed-dump-cli.test.ts`                |
-| zstd transform                | One trusted child, O(C+U), parent windows ≤256 KiB, stderr ≤8 KiB, memory ≤128 MiB.                                                                      | `tests/zstd-input.test.ts`, `tests/cli-zstd.test.ts`                                                                         |
+| zstd transform                | One trusted child, O(C+U), parent windows ≤256 KiB, stderr ≤8 KiB, memory ≤128 MiB.                                                                      | `tests/zstd-input.test.ts`, `tests/cli-zstd.test.ts`                                                                        |
 | Dump parse                    | One bounded line at a time; O(M), live input O(window+record).                                                                                           | `tests/dumps-growth.test.ts`                                                                                                |
 | Pure conversion               | One record, O(M), no SQL/network/file I/O; Bangumi/VNDB 64 KiB, Open Library 2 MiB, Wikidata 128 KiB.                                                    | `packages/conversion/tests/{bangumi,vndb,open-library,wikidata}-growth.test.ts`                                             |
 | VNDB COPY chunks/archive      | Full backing admitted first; row ≤65,536 bytes, 1 MiB hard chunk ceiling; ≤32 spooled rows.                                                              | `tests/vndb-chunk-growth.test.ts`, `tests/vndb-tables-growth.test.ts`, `tests/vndb-archive-limits.test.ts`                  |
 | VNDB validate/project/cleanup | PK keyset pages ≤32 plus bounded terminal ranges; work follows selected keys, no history scan.                                                           | `tests/vndb-tables-growth.test.ts`                                                                                          |
 | Conversion diagnostics        | Exact generation/record/phase keys; ≤4 statements per record plus 2 transaction controls.                                                                | `tests/conversion-diagnostics-growth.test.ts`                                                                               |
-| Retire complete generations   | Indexed source/run prefix, pages ≤100, ≤100 explicitly selected generations.                                                                            | `tests/retention-growth.test.ts`                                                                                            |
-| Retire unpublished staging    | One exact generation, indexed cleanup pages ≤100, O(D) cleanup for selected rows.                                                                       | `tests/staging-retirement-growth.test.ts`                                                                                    |
+| Retire complete generations   | Indexed source/run prefix, pages ≤100, ≤100 explicitly selected generations.                                                                             | `tests/retention-growth.test.ts`                                                                                            |
+| Retire unpublished staging    | One exact generation, indexed cleanup pages ≤100, O(D) cleanup for selected rows.                                                                        | `tests/staging-retirement-growth.test.ts`                                                                                   |
 | Diagnostic/binding inspection | Exact source/generation/owner points; keyset P≤100, diagnostic lookahead P+1, bounded request.                                                           | `tests/diagnostics-cli-growth.test.ts`, `tests/binding-inspection-growth.test.ts`                                           |
 | Fetch request                 | Exact request/response bytes; 3 attempts default, ≤5, unsafe writes once; O(aM) transmitted.                                                             | `tests/import-fetch-growth.test.ts`, `specs/imports-cli.test.ts`                                                            |
 | Run controls/disappearance    | Indexed generation/lease, ≤3 statements/control; disappearance exact header and L≤101 including continuation.                                            | `tests/run-store-growth.test.ts`, `tests/disappearance-review-growth.test.ts`                                               |
@@ -421,7 +448,7 @@ Acquisition and staging are linear in supplied bytes; per-record conversion/publ
 | Bindings/candidate pages      | Exact source/external ID/journal/group keys; candidate pages ≤100 and projection bounded by M.                                                           | `tests/bindings-growth.test.ts`                                                                                             |
 | Binding writes/takedown       | Exact owner/media/group keys; receipt/candidate mutations bounded; prepare ≤4 points, accept/observe ≤3 plus controls.                                   | `tests/bindings-growth.test.ts`                                                                                             |
 | Media journals/resolver       | ≤64 assets; each snapshot ≤65,536 bytes, depth ≤32 and 65,536 nodes.                                                                                     | `tests/bindings-growth.test.ts`, `tests/media-resolver-outcomes.test.ts`                                                    |
-| Staging checkpoint resume     | Hash complete local bytes; indexed prefix/checkpoint per accepted record; replay follows bytes and keys.                                                 | `tests/staging-checkpoint.test.ts`, `tests/staging-checkpoint-compressed.test.ts`                                             |
+| Staging checkpoint resume     | Hash complete local bytes; indexed prefix/checkpoint per accepted record; replay follows bytes and keys.                                                 | `tests/staging-checkpoint.test.ts`, `tests/staging-checkpoint-compressed.test.ts`                                           |
 | VNDB table resume             | Hash original regular file; accepted COPY/spool/header effects resume from bounded pages of 32.                                                          | `tests/vndb-acquisition-growth.test.ts`                                                                                     |
 | Coordinator                   | Acquire/convert/stage once to EOF before effects, seal with prefix pages of 100, then keyset reconcile: O(input bytes+S log R).                          | `tests/importer-reconciliation-growth.test.ts`, `tests/importer-growth.test.ts`                                             |
 | Session ownership             | Exact source lease; acquire ≤2 point statements, busy ≤1 plus transaction controls.                                                                      | `tests/importer-reconciliation-growth.test.ts`, `tests/import-session.test.ts`                                              |

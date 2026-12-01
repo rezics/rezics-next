@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchStatement } from '@rezics/definitions/bulk';
-import { createImportTransport, ImportTransportError } from '../src/import-client.ts';
+import { createImportTransport, ImportTransportError } from '../src/api/import-client.ts';
 import {
   currentSourceRead,
   publicHasCitation,
@@ -11,16 +11,16 @@ import {
   readCurrentCandidatePages,
   safeCandidatePage,
   type CandidateRead,
-} from '../src/showcase-current-reads.ts';
-import { MAX_IMPORT_ATTEMPTS } from '../src/import-fetch.ts';
-import { remainingRequestFromTransport } from '../src/seed-remaining-request.ts';
-import { ShowcaseJournal } from '../src/showcase-journal.ts';
+} from '../src/dev-fixtures/showcase/showcase-current-reads.ts';
+import { MAX_IMPORT_ATTEMPTS } from '../src/api/import-fetch.ts';
+import { remainingRequestFromTransport } from '../src/dev-fixtures/seed/seed-remaining-request.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-journal.ts';
 import {
   admitSelectedSynopsisSupport,
   createPublicBulkClient,
   GLOBAL_CONTEXT,
   selectedSynopsisQueryFromPublic,
-} from '../src/public-bulk-client.ts';
+} from '../src/api/public-bulk-client.ts';
 
 const original = '019a1b2c-3d4e-7f00-8a00-000000000001';
 const canonical = '019a1b2c-3d4e-7f00-8a00-000000000002';

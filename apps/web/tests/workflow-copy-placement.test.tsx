@@ -57,8 +57,7 @@ const { CopyEditionPicker } = await import('../src/library/copy-edition-picker')
 const { ProgressSessionPage } = await import('../src/library/progress-session');
 const { EditionPublication } = await import('../src/content-editions/edition-create-view');
 const { CreatorStatementPage } = await import('../src/checkout/creator-statement-page');
-const { publicationFixture, editionId } =
-  await import('../src/stories/patterns/edition-publication/edition-publication-fixtures');
+const { publicationFixture, editionId } = await import('../src/stories/content/editions/edition-publication-fixtures');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();

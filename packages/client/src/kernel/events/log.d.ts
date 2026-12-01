@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 export { EVENT_TYPES } from './catalogue.ts';
 export declare const BATCH_ENVELOPES = 64;
 export type CloudEvent = {
@@ -62,6 +62,28 @@ export type ProjectionProgress = {
     blocked?: ReturnType<typeof logPoint>;
     reason?: StopReason;
 };
+/** Observe the normal projection path without selecting the diagnostic read path. */
+export type ProjectionTrace = {
+    phase: 'read' | 'read_busy' | 'apply' | 'apply_complete' | 'checkpoint' | 'checkpoint_busy' | 'checkpoint_advanced';
+} | {
+    phase: 'read_complete';
+    checkpointBefore: string;
+    checkpointEpoch: number | null;
+    firstValidated: string | null;
+    validatedThrough: string;
+    validatedEpoch: number | null;
+    envelopes: number;
+    fastCheckpointCommitted: boolean;
+    reason?: StopReason;
+};
+export type ProjectionSuffix = {
+    partition: number;
+    epoch: number;
+    after: bigint;
+    through: bigint;
+};
+/** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
+export declare function readUnaffectingProjectionSuffixes(client: Pick<PoolClient, 'query'>, suffixes: readonly ProjectionSuffix[], noEffects: (envelopes: readonly Envelope[]) => boolean): Promise<boolean>;
 /**
  * Reads and applies one short transactional batch. `apply` runs inside the open transaction, whose
  * session becomes idle in a transaction after five seconds, so effects should only record or enqueue work.
@@ -79,6 +101,7 @@ export declare function projectBatch(pool: Pool, options: {
     apply: (envelopes: readonly Envelope[]) => Promise<void>;
     envelopes?: number;
     observe?: (progress: ProjectionProgress) => void;
+    trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
 }): Promise<BatchResult>;

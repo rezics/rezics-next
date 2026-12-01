@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('the owner Collection editor joins the browse route in AppShell and keeps pattern stories for detail cases', () => {
-  const story = source('../src/stories/library-collection-editor.stories.tsx');
+  const story = source('../src/stories/library/collections/collection-editor.stories.tsx');
   const page = source('../src/stories/page.tsx');
   const root = source('../.storybook/route-root.tsx');
 
   expect(story).toContain("title: 'Library/Collections/Collection Editor'");
   expect(page).toContain("import '../../.storybook/route-root'");
-  expect(root).toContain('return <AppShell>{children}</AppShell>');
-  expect(story).not.toContain("import { AppShell } from '../shell/shell'");
+  expect(root).toContain('return <ApplicationShell>');
+  expect(story).not.toContain('import { ApplicationShell }');
 
   const exports = [...story.matchAll(/export const (\w+): Story =/g)];
   const scenarios = Object.fromEntries(
@@ -32,6 +32,8 @@ test('the owner Collection editor joins the browse route in AppShell and keeps p
   expect(scenarios.OwnerEdit).not.toContain('<CollectionPage');
   expect(scenarios.Details).toContain('renderEditor()');
   expect(scenarios.Reordering).toContain('renderEditor()');
+  expect(scenarios.OwnerAddsOccurrence).toContain("supplyAddOccurrence('accepted')");
+  expect(scenarios.LongSubjectAndNote).toContain('renderAddOccurrence(true)');
   expect(story).toContain('<PatternStory visitor="Signed In" path={pagePaths[\'library-collection\']}>');
 
   expect(story).toContain("window.matchMedia('(max-width: 767px)').matches");

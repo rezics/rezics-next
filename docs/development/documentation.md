@@ -1,167 +1,104 @@
 # Instructions and documentation
 
-This document owns how agent instructions are organized and how documents stay small and authoritative. Agents act on
-what they receive at session start, so every instruction has one authority and every layer has a size budget.
-Long, append-only documents dilute the current rules.
+Give each instruction one owner. Keep session openings small and load the owner section needed for the current decision.
 
 ## Instruction layers
 
-| Layer       | Holds                                                                                           | Single authority                                                         | Delivered                                           | Budget as received                                  |
-| ----------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | --------------------------------------------------- |
-| Global      | Precedence, language, one authority, legacy, temporary files, IDs, where each role's text lives | `AGENTS.md`                                                              | Loaded natively by Codex, Claude Code and Cursor    | 3,000 bytes                                         |
-| Role        | Worker, execution-unit and research procedure; ownership                                        | Active `tools/goal/prompts/` templates; [direct ownership](ownership.md) | Only the assigned role; no domain-manager bundle    | [Prompt policy](../../tools/goal/README.md#prompts) |
-| Condition   | Text for one mode: retry, rebase, proof run, shared workspace, deferred checks                  | `tools/goal/prompts/conditions/<id>.md`                                  | Added by the control plane when the condition holds | [Prompt policy](../../tools/goal/README.md#prompts) |
-| Goal        | Outcome, Done when, scope, ownership, links to adopted decisions                                | `docs/goals/<goal>.md`                                                   | Goal authoring and native unit consumption          | 12,000                                              |
-| Goal state  | Native Goal progress, open decisions and next actions; no rules                                 | Native session and short local continuation                              | Unit continuation and resident scheduling           | 8,000                                               |
-| Task        | Outcome, paths, acceptance, decisions made for this task, owner sections                        | The brief                                                                | Worker prompt                                       | 12,288                                              |
-| Reference   | Owner documents, module READMEs, runbooks, skill stages                                         | Tracked files                                                            | Read on demand, by section                          | [Budgets](#budgets)                                 |
-| Local state | Runtime identities, panes, worktrees, allowances and credential pointers; no rules              | Private controller configuration and state                               | Read only for the assigned operation                | No default context loading                          |
+| Layer       | Content and authority                                                                       | When used                                        |
+| ----------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Global      | Repository-wide rules in [AGENTS.md](../../AGENTS.md)                                       | Loaded natively by Codex, Claude Code and Cursor |
+| Role        | Role templates and [direct ownership](ownership.md)                                         | Only the assigned role                           |
+| Condition   | One mode per fragment under `tools/goal/prompts/conditions/`                                | Only when the condition holds                    |
+| Goal        | Outcome, Done when, scope, owner and decisions in `docs/goals/<goal>.md`                    | Goal authoring and native units                  |
+| Goal state  | Progress, decisions still open and next actions in the native session or short continuation | Resuming a Goal                                  |
+| Task        | Outcome, paths, acceptance, task decisions and owner sections in the brief                  | Worker opening                                   |
+| Reference   | Tracked owner documents, module READMEs, runbooks and skills                                | On demand, by section                            |
+| Local state | Private runtime configuration and operating facts                                           | Only for the assigned operation                  |
 
-Keep start prompts small. [Goal tooling](../../tools/goal/README.md#prompts) documents the rendered budgets
-and overhead controlled by `tools/goal/defaults.json`. Load owner sections when the current decision needs them.
+Use the rendered limits in [Goal defaults](../../tools/goal/defaults.json) and the checked-in [documentation budgets](../../docs/budgets.json).
+[Prompt policy](../../tools/goal/README.md#prompts)
 
 ### Rules
 
-- **One authority per instruction.** Other layers link it; they never restate it. Numbers such as limits and caps live
-  in `tools/goal/defaults.json` and fill the templates and documentation tables.
-- **No silent overrides.** The control plane resolves conflicts before dispatch, so no rendered prompt holds two
-  contradictory instructions. Which checks run, where, and whether they are required or deferred is a typed check plan
-  in the task. A condition fragment cannot override the brief.
-- **No history in instructions.** Local working files are not an instruction layer. Durable decisions go to owner
-  documents, Done when goes to the Goal and live state stays with the native session or short continuation. Rewrite
-  changed rules and remove obsolete prompts, instructions and broken references in the same change; Git keeps history.
-  A unit loads its Goal and linked owner sections, not former domain-manager prompts, inboxes or backlog duties.
-- **Prose becomes a check.** When the input, the violation and the recovery can be stated without judgment, the rule
-  becomes a check at the boundary nearest the effect: dispatch, launch or landing. The prose is then deleted.
-  A hook gives early feedback, but it cannot be the only enforcement, because other engines bypass it.
-- **Visible rollout.** A long-lived process reports the configuration and prompt revision it runs. Writing a file
-  does not prove a change is live.
+- Link the instruction owner. Keep durable rules separate from assignment data so stable instructions can form a reusable
+  prefix where the interface supports it. Describe the required outcome, essential constraints and evidence. Add prompt
+  guidance for observed failures. [OpenAI prompting guidance](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices)
+- Resolve instruction conflicts before dispatch. The typed task check plan owns required and deferred checks and their
+  placement. Condition fragments follow the brief.
+- Replace obsolete rules and references in the same change. Keep Done when in the Goal and live progress in the
+  native session or short continuation. A unit reads its Goal and linked owner sections on demand.
+- When the violation and recovery are deterministic, enforce the rule at dispatch, launch or landing and remove duplicate
+  prose. An optional hook can provide earlier feedback.
+- A long-lived process reports its active prompt and configuration revisions. Verify rollout separately from editing files.
 
 ### Measuring instruction changes
 
-Every attempt records a prompt manifest: each layer's source path, hash and rendered size, plus the model, effort
-and tier. Prompt sources are versioned in Git and tested on their rendered output. Compare old and new instructions on comparable work using the same model, effort and tier:
+Record each layer's source path, hash and rendered size, plus model, effort and tier in the attempt manifest. Test
+rendered prompts. Compare old and new on matched work using the same profile:
 
-- accepted attempts per attempt and time to first useful source;
-- rendered opening bytes, on-demand reads and total model usage;
-- landed product lines per allowance;
-- questions whose answer was in the supplied context;
-- policy failures: stale authority, a conflicting check plan, a lost requirement, or false completion.
+- Accepted attempts per attempt, time to first useful source and landed product lines per allowance.
+- Opening bytes, on-demand reads and total model usage.
+- Questions answered by supplied context and failures involving stale authority, conflicting check plans, lost
+  requirements or false completion.
 
-Roll a template back when the accepted-attempt rate falls by more than 5 points, or landed lines per allowance fall by
-more than 10%.
+Roll back when acceptance falls by more than five percentage points or landed lines per allowance fall by more than 10%.
 
 ## Documents
 
 ### Owner documents
 
-Owner documents are authoritative, tracked and budgeted:
+Owner documents are `AGENTS.md`, architecture and scope, product and development contracts, Goal definitions, role
+prompts, the Goal runbook, module READMEs and the workflow skill. Keep them tracked, budgeted and current. Keep dated
+history, private working state and live task identities outside them. Research and reports are evidence. A brief
+cites the owner as authority. Runbooks may use temporary paths in command examples.
 
-- `AGENTS.md`;
-- `docs/architecture.md` and `docs/scope.md`;
-- product owner documents `docs/<capability>.md`;
-- Goal definitions `docs/goals/<goal>.md`;
-- development workflow documents in this directory;
-- role prompts under `tools/goal/prompts/`;
-- the control-plane runbook `tools/goal/README.md`;
-- module READMEs, which hold current contracts and cost bounds;
-- the workflow skill, which holds procedures that link the rules.
+After incident review, keep only lessons that change a future action. State the trigger, action and observable result
+in the existing owner document. Preserve useful evidence separately and replace superseded instructions.
 
-Research reports, `tools/goal/reports/`, `.temp/` and memory are not owners.
-
-Owner documents state current rules and contracts, without dated history, receipts or live task identities.
-They do not rely on private temporary state as authority. Runbook commands may show temporary output paths and
-protocol examples. Briefs cite owner documents as authority and research only as background.
-
-During closeout or incident review, keep a lesson only if it changes what someone should do in a future case.
-Write the rule, when it applies, and how to recognize success in the existing owner document. Replace obsolete
-guidance. The rule must make sense without the incident's date, participants or transcript; retain any useful
-evidence separately. Do not turn a pending task or a past result into policy.
-
-Source-mapping and value-fidelity contracts belong in the conversion module
-README. When a mapping also needs selected-record acquisition, native proposals,
-current vocabulary publication or independent native reads, the importer README
-owns that path and its separate cost. The capability document owns the acceptance
-story and evidence limits; other owners link these contracts instead of repeating
-them.
+Use the conversion README for source mapping and value fidelity. The importer README owns acquisition, native
+proposals, vocabulary publication, independent native reads and their costs. The capability owner document owns the
+acceptance story and evidence limits. Link those contracts from adjacent owners.
 
 ### Research
 
-[Agent conduct](agent-conduct.md#research) says when research is commissioned.
-
-- **Records.** Each report is `docs/research/<topic>-<researcher>.md`. The report stays unchanged: a valuable report
-  is kept exactly as written, and nothing loads it by default. Its state lives in `docs/research/registry.json`:
-  path, topic, researcher, state (`open`, `adopted` or `rejected`) and the owner section that records the decision.
-- **Adoption.** The owner records the decision in the owner document and links the reports, in one change.
-- **Deletion.** A rejected or superseded report, or one with no lasting value, is deleted in the change that decides
-  it. Never delete by file-name suffix. For the existing `-current`, `-deep` and `-independent` families, the topic
-  owner compares the findings, keeps every report that holds independent evidence, and deletes the rest.
-- **Living specifications.** A report that briefs use as a specification is converted: its decisions move into the
-  owner document, and briefs link that document.
-- **Size.** A new report is at most 100,000 bytes. Bulk data goes in structured files beside it, not in prose tables.
-  Existing reports keep their size.
+- Record a report at `docs/research/<topic>-<researcher>.md` and register its path, topic, researcher, state
+  (`open`, `adopted` or `rejected`) and owner section in `docs/research/registry.json`. Keep useful reports
+  verbatim and out of default context. [When to commission](agent-conduct.md#research)
+- Adopt a finding by recording the decision and linking its evidence in the owner document in the same change.
+  Move decisions from any report used as a living specification into the owner document and update briefs.
+- Delete obsolete reports when deciding the topic, preserving independent evidence. Compare existing research
+  variants by their findings and evidence.
+- Use structured files for bulk data. Existing reports keep their size. [Documentation budgets](../../docs/budgets.json)
 
 ### Task notes and state
 
-Continuations, working notes, screenshots and raw run results are local state. Keep `.temp/` untracked, including
-continuations. Preserve historical evidence separately; curate decisions into owner documents instead of moving
-the notes. Workers read the owning document or the necessary text in their brief, not main-checkout private state.
-
-Untracking local state changes the Git index only; preserve existing working files.
+Keep continuations, working notes, screenshots and raw runs untracked in `.temp/`. Untracking changes the index only.
+Give workers the owning section or required facts in their brief. Store reusable decisions in the owner document.
 
 ### Budgets
 
-Budget rules use versioned path, kind and byte entries; the baseline maps those paths or globs to observed bytes.
-Generated blocks use standalone `<!-- generated: path -->` and `<!-- /generated -->` lines outside code examples;
-their body matches the source bytes. Combined condition budgets apply to rendered prompts, checked by the existing
-prompt tests, rather than the sum of every condition template. Research registration preserves adopted decisions.
+File and directory caps come from [documentation budgets](../../docs/budgets.json). The baseline records over-cap
+paths or globs. Lower the baseline as files shrink. A baseline increase requires a `Budget-Raise:` commit trailer giving
+the reason. The combined condition limit applies to each rendered prompt and is covered by prompt tests.
 
-Budgets are bytes. A file or directory already over its cap is recorded in the baseline. It may not grow, and
-shrinking it lowers the baseline. Raising a baseline requires a `Budget-Raise:` commit trailer giving the reason.
-
-| Path                                       |                           Per file | Per directory |
-| ------------------------------------------ | ---------------------------------: | ------------: |
-| `AGENTS.md`                                |                              3,000 |               |
-| `docs/development/*.md`                    |                             16,000 |       120,000 |
-| `docs/goals/<goal>.md`                     |                             12,000 |               |
-| `docs/goals/*.capabilities.*`              |                             40,000 |       300,000 |
-| `docs/*.md` product owners                 |                             40,000 |               |
-| Module `README.md` and its contract leaves |                             40,000 |               |
-| `tools/goal/README.md`                     |                             80,000 |               |
-| `tools/goal/prompts/**`                    |                      Prompt policy |        30,000 |
-| New `docs/research/*.md`                   |                            100,000 |               |
-| `.agents/skills/**`                        | `SKILL.md` 5,000; references 6,000 |        30,000 |
-| Tracked `.temp/**`                         |                                  0 |             0 |
+Mark generated text with standalone `<!-- generated: path -->` and `<!-- /generated -->` lines outside examples.
+The enclosed content must match its source bytes.
 
 ### The documentation check
 
-`bun scripts/docs-check.ts [--changed <base>]` is advisory. It reports, in about two seconds, on changes that touch
-`**/*.md`, `tools/goal/prompts/**` or `tools/goal/defaults.json`; it never blocks a landing, and workers do not trim
-or rewrite documents to satisfy it. The affected owners review findings and decide which fixes are worth making. It checks:
+`bun scripts/docs-check.ts [--changed <base>]` reports caps, registry validity, owner-document hygiene, relative
+links, generated text and tracked `.temp/` files. It is advisory for Markdown, prompt and Goal-default changes.
+Owners decide which findings warrant a change. Baseline shrinkage, untracked reports and links unavailable in historical
+reports are informational. Keep original research evidence intact.
 
-- the caps and the baseline;
-- a valid research registry;
-- owner-document hygiene: no dated history, task IDs or dependencies on private temporary state;
-- relative links that resolve, including links into a deleted file;
-- generated blocks that equal their render;
-- no tracked `.temp/` files.
-
-Shrinking a baseline, pending registration of untracked reports and unavailable links in historical reports are
-informational. Current-document links and tracked research registration still report defects. Preserve historical
-reports rather than rewriting their original evidence; update baselines only for reviewed changes.
-
-The same module checks briefs at dispatch:
-
-- at most 12,288 bytes;
-- no reads of `.temp/goal/` or of absolute main-checkout paths;
-- no research cited as authority.
+Dispatch uses the same policy to check brief size, references to private Goal state or absolute main-checkout paths,
+and research presented as authority.
 
 ### Local operating state
 
-Runtime sessions, termspaces panes, unit worktrees, allowance readings and private account configuration stay in
-untracked controller state. A native unit identity is not a managed-task record. Do not place rules, lessons or
-product decisions in agent memory; record them in the existing repository owner. Keep only the local facts needed
-for the current operation, and do not load historical manager continuations by default.
+Keep sessions, panes, worktrees, allowance and account configuration in untracked controller state. Native unit
+identities and managed tasks are distinct. Keep only facts needed for the current operation and load historical
+continuations only when relevant. Put durable policy and decisions in their existing owner documents.
 
 ## Research behind this decision
 

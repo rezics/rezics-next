@@ -143,7 +143,7 @@ test('explicit Space unfollow survives visible leave and rejoin; membership neve
         expect(path).toBe(`/v1/follows/${spaceId}`);
         if (next.method !== 'GET') {
           followWrites.push(next.method);
-          expect(next.headers.get('idempotency-key')).toBe(idempotencyKey);
+          expect(next.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
           explicitlyUnfollowed = next.method === 'DELETE';
           following = next.method === 'PUT';
         }

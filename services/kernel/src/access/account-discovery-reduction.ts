@@ -343,7 +343,7 @@ export async function enrollAccountDiscoveryHome(
                UPDATE semantic.public_filter_privacy_head SET enrollment_generation=enrollment_generation+1
                WHERE partition_no=$1 RETURNING enrollment_generation
              ), edges AS (
-               INSERT INTO semantic.public_filter_key_enrollment
+               INSERT INTO semantic.public_filter_individual_key_enrollment
                  (partition_no,input_key,registration_partition,registration,bootstrap,enrollment_generation)
                SELECT $1,k,$2,$3,$4,generation.enrollment_generation FROM generation CROSS JOIN unnest($5::text[]) k
                ON CONFLICT DO NOTHING
@@ -535,34 +535,35 @@ export async function enrollNewAccountDiscoveryHomes(
           return { partition, epoch, creation, account: account!, claim: claim!, source: source!, enqueue, receipt };
         });
         const enrollmentInputs = count * (6 + 2 * keys.length);
-        // Require every original receipt to be inserted before advancing the Source key generations.
+        // The held Source heads allocate one distinct generation per home. A missing
+        // receipt rolls back every allocation, pin and membership in the group.
         const enrolled = await client.query(
           `/* semantic.native-keyed:${enrollmentInputs}:${enrollmentInputs}:${count * (2 + keys.length)} */
-           WITH enrollment AS (
+           WITH generation AS (
+             UPDATE semantic.public_filter_privacy_head SET enrollment_generation=enrollment_generation+1
+             WHERE partition_no=ANY($11::integer[]) RETURNING partition_no,enrollment_generation
+           ), enrollment AS (
              INSERT INTO semantic.public_filter_home_enrollment
                (partition_no,bootstrap,registration_partition,registration,read_definition,owner_epoch,
                 source_position,native_revision,native_claim_revision,key_digest,creation_consumer,
-                key_after,complete,creation_position,native_enqueue_revision,receipt)
+                key_after,complete,creation_position,native_enqueue_revision,receipt,key_generation)
              SELECT h.partition,$2,$3,$4,$5::text::uuid,h.epoch,h.source,
                CASE WHEN $9::boolean THEN h.account END,CASE WHEN $9::boolean THEN h.claim END,$6,$7,$8,
-               true,h.creation,h.enqueue,h.receipt
+               true,h.creation,h.enqueue,h.receipt,g.enrollment_generation
              FROM jsonb_to_recordset($1::jsonb)
                h(partition integer,epoch integer,source bigint,account bigint,claim bigint,
                  creation bigint,enqueue bigint,receipt text)
+             JOIN generation g ON g.partition_no=h.partition
              WHERE $5::text::uuid::text=$5::text
-             ON CONFLICT (partition_no,bootstrap) DO NOTHING RETURNING 1
-           ), generation AS (
-             UPDATE semantic.public_filter_privacy_head SET enrollment_generation=enrollment_generation+1
-             WHERE partition_no=ANY($12::integer[])
-               AND (SELECT count(*) FROM enrollment)=$11::integer
-             RETURNING partition_no,enrollment_generation
-           ), edges AS (
-             INSERT INTO semantic.public_filter_key_enrollment
-               (partition_no,input_key,registration_partition,registration,bootstrap,enrollment_generation)
-             SELECT partition_no,k,$3,$4,$2,enrollment_generation FROM generation CROSS JOIN unnest($10::text[]) k
-             ON CONFLICT DO NOTHING
+             ON CONFLICT (partition_no,bootstrap) DO NOTHING RETURNING partition_no,key_generation
+           ), marks AS (
+             INSERT INTO semantic.public_filter_enrollment_word AS w(partition_no,input_key,generation_block,members)
+             SELECT partition_no,k,key_generation/64,set_bit(0::bit(64),(key_generation%64)::int,1)
+             FROM enrollment CROSS JOIN unnest($10::text[]) k
+             ON CONFLICT (partition_no,input_key,generation_block)
+               DO UPDATE SET members=w.members | EXCLUDED.members
            )
-           SELECT partition_no FROM generation`,
+           SELECT partition_no FROM enrollment`,
           [
             JSON.stringify(rows),
             input.bootstrap,
@@ -574,7 +575,6 @@ export async function enrollNewAccountDiscoveryHomes(
             keys.at(-1) ?? null,
             accounts,
             keys,
-            count,
             partitions,
           ],
         );

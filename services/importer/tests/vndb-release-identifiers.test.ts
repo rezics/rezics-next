@@ -9,10 +9,10 @@ import {
   convertCrossMediaEntity,
   decodeVndbReleaseGtin,
 } from '@rezics/conversion/cross-media-entities';
-import { CrossMediaDumpFiles } from '../src/cross-media-seed.ts';
+import { CrossMediaDumpFiles } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
-import { planVndbReleaseIdentifiers } from '../src/vndb-release-identifiers.ts';
-import { importVndbReleaseIdentifiers } from '../src/selected-import.ts';
+import { planVndbReleaseIdentifiers } from '../src/dev-fixtures/showcase/vndb/vndb-release-identifiers.ts';
+import { importVndbReleaseIdentifiers } from '../src/dev-fixtures/seed/selected-import.ts';
 
 const supported = '4580123456789';
 const changed = '4901234567894';

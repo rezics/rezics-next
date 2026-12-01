@@ -1,2 +1,3 @@
 export { BookCataloguePage } from './page';
-export { loadBookCatalogue } from './server';
+export { loadBookCatalogue, readBookIsbn } from './server';
+export type { ReadBookIsbn } from './isbn-intake';

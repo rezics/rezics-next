@@ -1,4 +1,4 @@
-import type { KernelClient } from '@rezics/client';
+import type { KernelClient, NoticeInboxItem } from '@rezics/client';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -7,13 +7,16 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
   decodeInboxPage,
+  decodeInboxNotice,
   decodeUnreadCount,
+  detailNoticeId,
   InboxReadError,
   isInboxSelection,
   isRecord,
   nativeFailure,
   noticeId,
   resolveInboxItems,
+  type InboxKindFilter,
   type InboxSelection,
   type NativeInboxFailure,
   type ResolvedInboxPage,
@@ -37,6 +40,7 @@ export {
   noticeId,
   readyInboxPage,
   resolveInboxItems,
+  type InboxKindFilter,
   type InboxNotice,
   type InboxPageActions,
   type InboxPageMarkSeen,
@@ -60,6 +64,7 @@ export type InboxPage =
       next: string | null;
       viewer: ResolvedInboxPage['viewer'];
       selection: InboxSelection;
+      kind?: InboxKindFilter;
       actions: ResolvedInboxPage['actions'];
     }
   | {
@@ -104,7 +109,7 @@ function authHeaders(authorization: string) {
   return { authorization };
 }
 
-export type InboxPageQuery = { selection: InboxSelection; cursor?: string };
+export type InboxPageQuery = { selection: InboxSelection; kind?: InboxKindFilter; cursor?: string };
 
 async function readNoticePage(
   client: Pick<KernelClient, 'accounts'>,
@@ -118,6 +123,7 @@ async function readNoticePage(
     query: {
       limit: INBOX_PAGE_SIZE,
       selection: query.selection,
+      ...(query.kind === undefined ? {} : { kind: query.kind }),
       ...(query.cursor ? { cursor: query.cursor } : {}),
     },
     headers: authHeaders(authorization),
@@ -125,7 +131,9 @@ async function readNoticePage(
   });
   if (result.error || result.status !== 200)
     throw new InboxReadError(transportFailure(result.error, result.status, result.headers, mediaFailure));
-  return decodeInboxPage(result.data, accountId);
+  const page = decodeInboxPage(result.data, accountId);
+  if (page.selection !== query.selection || page.kind !== query.kind) throw new InboxReadError({ status: 200 });
+  return page;
 }
 
 async function inboxSessionEnv(): Promise<Partial<SessionEnv>> {
@@ -142,7 +150,7 @@ async function inboxKernelClient() {
 function inboxPageQueryOf(value: InboxPageQuery | string | undefined): InboxPageQuery {
   if (value === undefined) return { selection: 'all' };
   if (typeof value === 'string') return { selection: 'all', cursor: value };
-  return { selection: value.selection, ...(value.cursor ? { cursor: value.cursor } : {}) };
+  return value;
 }
 
 /** One native page contains all current disclosure and exact admitted destinations. */
@@ -176,8 +184,11 @@ export const readInboxPage = createServerFn({ method: 'GET' })
       throw new Error('Invalid inbox cursor');
     const selection = value.selection === undefined ? 'all' : value.selection;
     if (!isInboxSelection(selection)) throw new Error('Invalid inbox selection');
+    const kind = value.kind;
+    if (kind !== undefined && kind !== 'mention') throw new Error('Invalid inbox notice kind');
     return {
       selection,
+      ...(kind === undefined ? {} : { kind }),
       ...(typeof value.cursor === 'string' && value.cursor ? { cursor: value.cursor } : {}),
     };
   })
@@ -202,6 +213,41 @@ export const readInboxPage = createServerFn({ method: 'GET' })
       };
     } catch (error) {
       const { inboxMediaFailure } = await import('./adapters/content');
+      return inboxReadFailure(error, inboxMediaFailure);
+    }
+  });
+
+export type InboxNoticeDetail =
+  | { signedIn: false }
+  | { signedIn: true; state: 'ready'; accountId: string; notice: NoticeInboxItem }
+  | Extract<InboxPage, { failure: NativeInboxFailure }>;
+
+export const readInboxNoticeDetail = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => {
+    if (!detailNoticeId(input)) throw new Error('Invalid inbox notice');
+    return input;
+  })
+  .handler(async ({ data }): Promise<InboxNoticeDetail> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { inboxMediaFailure } = await import('./adapters/content');
+    try {
+      const request = getRequest();
+      await prepareSession(request, await inboxSessionEnv());
+      const accountId = sessionSubject(request);
+      const authorization = viewerCredential(request);
+      if (!accountId || !authorization) return { signedIn: false };
+      const { client } = await inboxKernelClient();
+      const result = await client
+        .accounts({ accountId })
+        .notifications({ noticeId: data })
+        .get({
+          headers: authHeaders(authorization),
+          fetch: { signal: request.signal },
+        });
+      if (result.error || result.status !== 200)
+        throw new InboxReadError(transportFailure(result.error, result.status, result.headers, inboxMediaFailure));
+      return { signedIn: true, state: 'ready', accountId, notice: decodeInboxNotice(result.data, accountId, data) };
+    } catch (error) {
       return inboxReadFailure(error, inboxMediaFailure);
     }
   });

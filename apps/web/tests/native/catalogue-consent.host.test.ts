@@ -1,6 +1,7 @@
 import { afterAll, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect } from 'playwright/test';
+import en from '../../messages/en.json';
 import {
   startCatalogueConsentFixture,
   type CatalogueConsentAddress,
@@ -53,6 +54,22 @@ function posts(requests: readonly NativeKernelRequest[], path: string): NativeKe
   );
 }
 
+function adviceRequests(
+  requests: readonly NativeKernelRequest[],
+  address: CatalogueConsentAddress,
+): NativeKernelRequest[] {
+  return requests.filter((request) => {
+    const url = new URL(request.url, 'http://kernel.test');
+    return (
+      request.method === 'GET' &&
+      url.pathname === `/v1/statements/${address.candidate}/consent` &&
+      url.searchParams.get('subject') === address.id &&
+      url.searchParams.get('property') === address.property &&
+      url.searchParams.get('target') === address.slot.target
+    );
+  });
+}
+
 async function publicStatement(id: string, property: string, candidate: string): Promise<unknown> {
   const response = await fixture!.stack.kernel(`/v1/subjects/${id}`);
   expect(response.status).toBe(200);
@@ -62,7 +79,7 @@ async function publicStatement(id: string, property: string, candidate: string):
 
 async function confirm(page: Page, operation: 'Share consent' | 'Retract assertion'): Promise<void> {
   await page.getByRole('button', { name: operation, exact: true }).click();
-  await page.getByRole('checkbox', { name: 'This assertion targets the agent linked to my current account.' }).click();
+  await page.getByRole('checkbox', { name: en.statement_consent_own, exact: true }).click();
   await serverAction(page, () => page.getByRole('button', { name: 'Confirm', exact: true }).click());
 }
 
@@ -87,14 +104,17 @@ test('website consent discloses and terminally retracts an unsourced assertion t
   );
 
   await openConsent(page, current.own);
+  const beforeReview = (await kernelNow()).length;
   await serverAction(page, () => page.getByRole('button', { name: 'Open private review', exact: true }).click());
   await expect(page.getByText('River Ink', { exact: true })).toBeVisible();
   await expect(page.getByText(current.alice.agent.label, { exact: true })).toBeVisible();
-  await expect(page.getByText('Eligibility is not supplied', { exact: false })).toBeVisible();
-  await expect(
-    page.getByText('The current public read does not include this assertion', { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByText(en.statement_consent_share_available, { exact: true })).toBeVisible();
+  await expect(page.getByText(en.statement_consent_absent, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share consent', exact: true })).toBeVisible();
+  const advice = adviceRequests((await kernelNow()).slice(beforeReview), current.own);
+  expect(advice).toHaveLength(1);
+  expect(advice[0]?.responseStatus).toBe(200);
+  expect(advice[0]?.authorization).toMatch(/^Bearer /);
 
   const beforeShare = (await kernelNow()).length;
   await confirm(page, 'Share consent');
@@ -128,7 +148,7 @@ test('website consent discloses and terminally retracts an unsourced assertion t
   const otherRetract = other.getByRole('button', { name: 'Retract assertion', exact: true });
   if ((await otherRetract.count()) > 0) {
     await confirm(other, 'Retract assertion');
-    await expect(other.getByText('not permitted for the current account', { exact: false })).toBeVisible();
+    await expect(other.getByText(en.statement_consent_denied, { exact: true })).toBeVisible();
   } else {
     await expect(other.getByRole('button', { name: 'Share consent', exact: true })).toHaveCount(0);
   }
@@ -136,11 +156,10 @@ test('website consent discloses and terminally retracts an unsourced assertion t
 
   const beforeRetract = (await kernelNow()).length;
   await confirm(page, 'Retract assertion');
-  await expect(page.getByText('terminally retracted', { exact: false })).toBeVisible();
-  await expect(page.getByText('no undo', { exact: false })).toBeVisible();
+  await expect(page.getByText(en.statement_consent_terminal, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share consent', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retract assertion', exact: true })).toHaveCount(0);
-  expect(await page.content()).not.toContain(current.own.slot.target);
+  await expect(page.locator('[data-consent-part="assertion"]')).toHaveCount(0);
   const retractPath = `/v1/statements/${current.own.candidate}/retract`;
   expect(posts((await kernelNow()).slice(beforeRetract), retractPath)).toHaveLength(1);
   expect(await publicStatement(current.own.id, current.own.property, current.own.candidate)).toBeNull();
@@ -152,14 +171,75 @@ test('website consent discloses and terminally retracts an unsourced assertion t
 
   await openConsent(page, current.sourced);
   await serverAction(page, () => page.getByRole('button', { name: 'Open private review', exact: true }).click());
-  await expect(page.getByText('ordinary sourced review', { exact: false })).toBeVisible();
+  await expect(page.getByText(en.statement_consent_sourced, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share consent', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retract assertion', exact: true })).toHaveCount(0);
 });
 
 test('an uncertain website consent command retries the same native operation and key', async () => {
   const current = fixture!;
-  const disclosePath = `/v1/statements/${current.uncertain.candidate}/disclose`;
+  const address = current.uncertain;
+  const statementPath = `/v1/statements/${address.candidate}`;
+  const disclosePath = `${statementPath}/disclose`;
+  const alice = await current.auth.signIn('alice', { context: await current.auth.newContext('alice') });
+  const page = alice.context.pages()[0] ?? (await alice.context.newPage());
+  page.setDefaultTimeout(30_000);
+  await openConsent(page, address);
+  const review = page.getByRole('button', { name: en.statement_consent_open, exact: true });
+  const share = page.getByRole('button', { name: en.statement_consent_share, exact: true });
+  const retract = page.getByRole('button', { name: en.statement_consent_retract, exact: true });
+  const confirmShare = page.getByRole('button', { name: en.statement_consent_confirm, exact: true });
+  await current.stack.injectKernelFailureOnce({
+    method: 'GET',
+    path: `${statementPath}/consent`,
+    status: 503,
+    body: JSON.stringify({
+      type: 'https://rezics.com/problems/unavailable',
+      title: 'Unavailable',
+      status: 503,
+      code: 'unavailable',
+      request_id: crypto.randomUUID(),
+      retryable: true,
+      effect_status: 'none',
+    }),
+  });
+  const beforeFailedAdvice = (await kernelNow()).length;
+  await serverAction(page, () => review.click());
+  const assertion = page.locator('[data-consent-part="assertion"]');
+  await expect(assertion.getByText('Ink River Uncertain', { exact: true })).toBeVisible();
+  await expect(assertion.getByText(current.alice.agent.label, { exact: true })).toBeVisible();
+  await expect(page.getByText(en.statement_consent_actions_unavailable, { exact: true })).toBeVisible();
+  await expect(share).toHaveCount(0);
+  await expect(retract).toHaveCount(0);
+  const failedAdviceTraffic = (await kernelNow()).slice(beforeFailedAdvice);
+  const failedAdvice = adviceRequests(failedAdviceTraffic, address);
+  expect(failedAdvice).toHaveLength(1);
+  expect(failedAdvice[0]?.failure?.status).toBe(503);
+  expect(posts(failedAdviceTraffic, disclosePath)).toHaveLength(0);
+  expect(posts(failedAdviceTraffic, `${statementPath}/retract`)).toHaveLength(0);
+
+  await openConsent(page, address);
+  await serverAction(page, () => review.click());
+  await share.click();
+  const ownership = page.getByRole('checkbox', { name: en.statement_consent_own, exact: true });
+  await ownership.click();
+  await expect(confirmShare).toBeEnabled();
+  await current.setStatementProposal(false);
+  try {
+    const beforeRevokedSubmit = (await kernelNow()).length;
+    await serverAction(page, () => confirmShare.click());
+    await expect(page.getByText(en.statement_consent_denied, { exact: true })).toBeVisible();
+    const denied = posts((await kernelNow()).slice(beforeRevokedSubmit), disclosePath);
+    expect(denied).toHaveLength(1);
+    expect(denied[0]?.authorization).toMatch(/^Bearer /);
+    expect(denied[0]?.responseStatus).toBe(403);
+    await expect(page.locator('[data-consent-part="confirmation"]')).toHaveCount(0);
+    await expect(assertion).toHaveCount(0);
+    expect(await publicStatement(address.id, address.property, address.candidate)).toBeNull();
+  } finally {
+    await current.setStatementProposal(true);
+  }
+
   await current.stack.injectKernelFailureOnce({
     method: 'POST',
     path: disclosePath,
@@ -174,11 +254,8 @@ test('an uncertain website consent command retries the same native operation and
       effect_status: 'unknown',
     }),
   });
-  const alice = await current.auth.signIn('alice', { context: await current.auth.newContext('alice') });
-  const page = alice.context.pages()[0] ?? (await alice.context.newPage());
-  page.setDefaultTimeout(30_000);
-  await openConsent(page, current.uncertain);
-  await serverAction(page, () => page.getByRole('button', { name: 'Open private review', exact: true }).click());
+  await openConsent(page, address);
+  await serverAction(page, () => review.click());
   const before = (await kernelNow()).length;
   await confirm(page, 'Share consent');
   await expect(page.getByText('The response is uncertain', { exact: false })).toBeVisible();

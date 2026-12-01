@@ -56,12 +56,38 @@ export type PublicFilterSourceDefinition = Readonly<{
 export type PublicFilterBindingFailure = Readonly<{
     status: 'unready' | 'unavailable';
     reason: SourceBindingFailureReason;
+    /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+    withdrawalGate?: string;
     cost: PublicFilterCost;
 }>;
 export type PublicFilterSourceBinding = Readonly<{
     /** Older basic bindings have no repair producer. Native bootstrap bindings always provide this method. */
     readRepairStep?(request: NativeSourceRepairStepRead, context: PublicFilterConsumerContext): Promise<NativeSourceRepairStepVerification>;
     readRepairReceipt?(request: NativeSourceRepairRead, context: PublicFilterConsumerContext): Promise<NativeSourceRepairVerification>;
+    beginTerminalDiscovery?(request: Readonly<{
+        source: PublicFilterSource;
+        meaning: PublicFilterProjectionMeaning;
+        capture: DiscoveryConsumerCaptureInput;
+        target: string;
+        incarnation: string;
+        allocation: string;
+        pinnedBootstrap?: string;
+    }>, context: PublicFilterConsumerContext): Promise<Readonly<{
+        start: object;
+        directory: string;
+        observe(receipt: object): Promise<(() => Promise<boolean>) | undefined>;
+    }> | undefined>;
+    beginTerminalSubject?(request: Readonly<{
+        source: PublicFilterSource;
+        meaning: PublicFilterProjectionMeaning;
+        capture: PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput;
+        scopedSuggestion?: true;
+        target: string;
+        incarnation: string;
+    }>, context: PublicFilterConsumerContext): Promise<Readonly<{
+        start: object;
+        observe(receipt: object): Promise<(() => Promise<boolean>) | undefined>;
+    }> | undefined>;
     /** Read an already retained definition through the current Source owner. */
     readDefinition?(request: Readonly<{
         source: PublicFilterSource;
@@ -408,6 +434,8 @@ export declare function withNativePublicFilterRepairReadBatch<T>(binding: Public
 export declare function joinNativePublicFilterRepair(binding: PublicFilterSourceBinding, request: Parameters<PublicFilterSourceBinding['join']>[0], context: PublicFilterConsumerContext): Promise<Readonly<{
     status: 'unready' | 'unavailable';
     reason: SourceBindingFailureReason;
+    /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+    withdrawalGate?: string;
     cost: PublicFilterCost;
 }> | Readonly<{
     status: 'joined';

@@ -62,3 +62,14 @@ export function publishedCitationForPost(
   );
   return selected?.citation;
 }
+
+export function publishedCitationsForPost(
+  context: ThreadReviewContext | undefined,
+  post: ThreadPost,
+): readonly ThreadPublishedCitation[] | undefined {
+  if (!context || post.threadId !== context.source.threadId) return;
+  const entry = context.citations.items.find(
+    (item) => item.postId === post.id && item.sourceRevisionId === ('revisionId' in post ? post.revisionId : null),
+  );
+  return entry?.citations ?? (entry ? [entry.citation] : undefined);
+}

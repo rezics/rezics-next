@@ -33,6 +33,7 @@ export declare const WALLET_BALANCE_PAGE_LIMIT = 100;
 export type WalletEntry = Readonly<{
     position: string;
     operationId: string;
+    relatedOperationId?: string;
     kind: 'issue' | 'transfer' | 'reserve' | 'capture' | 'release' | 'expire' | 'deposit' | 'withdrawal' | 'withdrawal_return' | 'chargeback' | 'withdrawal_refusal' | 'redeem' | 'credit_expiry';
     postedDelta: string;
     heldDelta: string;
@@ -62,7 +63,7 @@ type WalletCommand = WalletKey & Readonly<{
 type WalletHold = WalletCommand & Readonly<{
     holdId: string;
 }>;
-export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal';
+export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal' | 'prediction_position';
 export type HoldAllocationKey = WalletKey & Readonly<{
     holdId: string;
     purpose: HoldAllocationPurpose;
@@ -86,10 +87,18 @@ export type SpotTrade = Readonly<{
     quoteUnits: string;
     settledAt: string;
 }>;
+export declare const SPOT_DEPTH_LEVEL_LIMIT = 5;
+/** Outstanding lots across all resting orders at one native price. */
+export type SpotDepthLevel = Readonly<{
+    price: string;
+    remainingLots: string;
+}>;
 export type SpotQuote = Readonly<{
     revision: string;
     bestBid: string | null;
     bestAsk: string | null;
+    bids: SpotDepthLevel[];
+    asks: SpotDepthLevel[];
     latestTrade: SpotTrade | null;
 }>;
 /** Native keyset position with sub-millisecond precision. */
@@ -105,6 +114,10 @@ export type SpotOrderFill = Readonly<Omit<SpotTrade, 'settledAt'> & {
 } | {
     status: 'settled';
     settledAt: string;
+    statementOperations: Readonly<{
+        base: string;
+        quote: string;
+    }>;
 })>;
 export type SpotOrderFillsPage = Readonly<{
     fills: SpotOrderFill[];
@@ -149,6 +162,9 @@ export interface EconomyWalletPort {
         before?: string;
         limit: number;
     }>): Promise<EconomyResult<WalletStatement>>;
+    readStatementEntry(input: WalletKey & Readonly<{
+        transactionId: string;
+    }>): Promise<EconomyResult<WalletEntry | null>>;
     transfer(input: WalletCommand & Readonly<{
         recipientId: string;
         amount: string;
@@ -168,6 +184,7 @@ export interface EconomyLedger extends EconomyWalletPort {
         issuanceSource: string;
         sourceReference: string;
         amount: string;
+        sourceWitness?: string;
     }>): Promise<EconomyResult<EconomyReceipt>>;
     redeemProgramUnits(input: WalletKey & Readonly<{
         amount: string;

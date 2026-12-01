@@ -5,7 +5,9 @@ import type { AccessClient, AccountActor, AccessContext, Resource } from '../../
 import { isExposureGroup } from '@rezics/access';
 export declare const GLOBAL_CONTEXT: Resource;
 export { isExposureGroup };
-/** Economy remains a private beta for accounts with its exact platform grant. */
+export declare const CHECKIN_GLOBAL_XP_GATE = "checkin_global_xp";
+export declare const CHECKIN_SPACE_XP_GATE = "checkin_space_xp";
+/** Private reward and contribution groups require the account's exact platform grant. */
 export declare function requiresExplicitExposureGrant(group: string): boolean;
 export declare function gateAuthorityActions(group: string): readonly string[];
 export declare function readExplicitExposureGrant(client: AccessClient, group: string, accountId: string, at?: string): Promise<boolean>;
@@ -13,6 +15,15 @@ export type ExposureState = {
     open: boolean;
     at: string;
 };
+/**
+ * Read a bounded page of temporal openings with its Global partition witness.
+ * The caller owns the native time through the end of the snapshot.
+ */
+export declare function readExposureGroups(pool: Pool, groups: readonly string[], time: AuthoritativeTime, deadline: number): Promise<{
+    group: string;
+    at: string;
+    open: boolean;
+}[]>;
 /** The exposure read is a single temporal primary-key probe at the kernel's request T. */
 export declare function readExposure(pool: Pool, group: string, at: Date | AuthoritativeTime, deadline: number, work?: AccessWorkAccounting, time?: AuthoritativeTime): Promise<ExposureState>;
 export type ExposureMutationContext = AccessContext & {

@@ -490,7 +490,9 @@ test('Book Overview puts the admitted rating and reading action by identity, the
   expect(html).toContain('Antoine de Saint-Exupéry');
   expect(html).toContain('8.4');
   expect(html).toContain('12');
-  expect(html.indexOf('data-slot="book-identity-ratings"')).toBeLessThan(html.indexOf('data-slot="reading-action"'));
+  const ratingsOffset = html.indexOf('data-slot="work-ratings"');
+  expect(ratingsOffset).toBeGreaterThan(html.indexOf(synopsis));
+  expect(ratingsOffset).toBeLessThan(html.indexOf('Admitted review 0'));
   expect(html.indexOf('data-slot="reading-action"')).toBeLessThan(html.indexOf(synopsis));
   expect(html.indexOf(synopsis)).toBeLessThan(html.indexOf('Admitted review 0'));
   expect(html).not.toContain('data-slot="summary-disclosure"');

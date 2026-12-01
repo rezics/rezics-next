@@ -4,6 +4,8 @@ The adopted [catalogue editorial journey](research/catalogue-editorial-journey-d
 to the current Subject reader and explains an individual change without inventing a historical Item. Imports
 owns browser binding. Semantic owns these native contracts. Subject creation, proposal, acceptance and adoption
 keep their existing APIs and authority. A selected scalar `schema:name` statement is independent of labels.
+Scripts and agents can use the [on-demand importer](../services/importer/README.md#on-demand-contribution)
+to submit a cited candidate through the same native proposal API.
 
 ## Browser flow: direct generic identity intake
 
@@ -26,6 +28,12 @@ private related-work handoff keep their existing routes and writers.
 Decision: after unavailable discovery, direct generic creation may continue only with an explicit unverified-search acknowledgement; the failure never counts as no matches or as creation authority.
 Decision: catalogue identity creation eligibility is the current Global Context `subject.create` viewer-action observation, independent of suggestion status; guest is session-derived.
 
+The generic and related-work Type picker renders one directory page of up to 20 results. Next, Previous and First
+read the admitted query with an exact cursor, keeping up to eight predecessor addresses and one page of result
+records. A failed read leaves the current page usable and retries the same cursor. Sparse pages keep navigation.
+Directory traversal preserves the selected current descriptor and the contributor's draft. The Create Subject
+Storybook includes one-result pages and an illustrative directory of 240 results.
+
 ## Browser flow: original licensed catalogue text
 
 The authenticated Subject authored visit reads the current public selected document independently from native
@@ -45,6 +53,11 @@ against a newer release. Public selected text comes only from an independent cur
 Decision: the authored visit keeps public selected-text reading independent from exact native proposal and editorial permissions; unavailable permission reads block commands while retaining safe local text.
 
 ### Prepare and recover an authored contribution
+
+Authors can find their own withdrawn proposals under **Settings → Account → Withdrawn catalogue proposals**.
+The private list shows the current Subject name and the original property, withdrawal time and recovery deadline.
+Open a row to confirm the existing exact restore action. Current authority and the recovery deadline still apply.
+The public Changes view and selected facts keep their existing disclosure rules.
 
 - Touches: one current Subject, admitted release, selected public document read, one fixed Global Context action projection and the exact candidate comparison with bounded document disclosure.
 - Bound: preserve the existing two-MiB document preview/body ceiling, candidate-page cap, and native command limits; no cited-content fetching, paragraph permission reads, or candidate-history enumeration. Local draft and preview bytes are bounded independently from database plans.

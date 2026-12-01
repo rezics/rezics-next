@@ -13,15 +13,20 @@ import {
 } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { zoneCursorFailure, zoneDigest, zoneUnavailable, type ZoneWork } from './membership.ts';
-import type { ZoneUnionPosition } from './union.ts';
+import type { ZoneReplayPosition, ZoneUnionPosition } from './union.ts';
 import read from './page-work-read.sql';
 import save from './page-work-save.sql';
 import remove from './page-work-delete.sql';
 
-export type ZonePagePosition = {
-  reads: Record<string, ZoneUnionPosition>;
-  predecessor?: { generation: string; revision: string };
+export type ZonePagePosition = { reads: Record<string, ZoneUnionPosition> };
+type Locator = { generation: string; revision: string };
+type RetainedWindow = {
+  locator: Locator;
+  key: string;
+  position: ZoneReplayPosition;
+  next: string | null;
 };
+type StoredPosition = ZonePagePosition & { predecessor?: Locator; anchor?: Locator; replay?: RetainedWindow };
 
 export type ZonePageWorkInput = {
   id: string;
@@ -34,9 +39,10 @@ export type ZonePageWorkInput = {
   profile?: ListCursorProfile;
   query?: ListCursorBinding['query'];
   unusable?: 'restart' | 'stale';
+  retainCompleted?: boolean;
 };
 
-function storedPosition(value: unknown): ZonePagePosition {
+function storedPosition(value: unknown): StoredPosition {
   return Value.Decode(ZonePagePositionSchema, value);
 }
 
@@ -69,71 +75,93 @@ export async function zonePageWork(deps: { pool: Pool; tokens: KeyRing; clock: (
   const retained = await input.work.bounded({ statements: 1, nativePoints: 1, nativeRows: 1, bytes: 1049600 }, () =>
     read.run(deps.pool, key),
   );
-  const current =
+  const bound =
     decoded?.ok &&
     decoded.epoch === 1 &&
     decoded.after.length === 3 &&
     decoded.after[0] === input.basis &&
     retained?.request === request &&
-    retained.basis === input.basis &&
-    decoded.after[1] === retained.generation &&
-    decoded.after[2] === retained.revision;
+    retained.basis === input.basis;
   const stored = retained ? storedPosition(retained.position) : undefined;
-  const predecessor =
-    decoded?.ok &&
-    stored?.predecessor &&
-    decoded.epoch === 1 &&
-    decoded.after.length === 3 &&
-    decoded.after[0] === input.basis &&
-    retained?.request === request &&
-    retained.basis === input.basis &&
-    decoded.after[1] === stored.predecessor.generation &&
-    decoded.after[2] === stored.predecessor.revision;
-  const usable = Boolean(current || predecessor);
+  const matches = (locator?: Locator) =>
+    bound && locator && decoded.after[1] === locator.generation && decoded.after[2] === locator.revision;
+  const current = matches(retained ?? undefined);
+  const predecessor = matches(stored?.predecessor);
+  const replay =
+    input.retainCompleted && stored?.replay && (matches(stored.replay.locator) || predecessor)
+      ? stored.replay
+      : undefined;
+  const usable = Boolean(current || predecessor || replay || (input.retainCompleted && matches(stored?.anchor)));
   if (input.cursor && input.unusable === 'stale' && decoded?.ok && !usable) zoneCursorFailure('stale');
   const generation = usable ? retained!.generation : randomUUID();
   const position: ZonePagePosition = usable ? { reads: stored!.reads } : { reads: {} };
   const revision = retained?.revision;
+  const anchor =
+    input.retainCompleted && usable && bound
+      ? (stored?.anchor ?? { generation: String(decoded.after[1]), revision: String(decoded.after[2]) })
+      : undefined;
+  const previous = usable && retained ? { generation: retained.generation, revision: retained.revision } : undefined;
+  const nextRevision = String(BigInt(revision ?? '0') + 1n);
+  const token = () =>
+    encodeListCursor(deps.tokens, binding, { epoch: 1, after: [input.basis, generation, nextRevision] }, deps.clock(), {
+      profile,
+    });
+
+  async function store(next: StoredPosition) {
+    input.work.select('control', 'id', 1);
+    const [saved] = await input.work.bounded({ statements: 1, nativePoints: 2, nativeRows: 3, bytes: 1049600 }, () =>
+      save.run(deps.pool, {
+        ...key,
+        request,
+        basis: input.basis,
+        generation,
+        expected: revision ?? '0',
+        position: jsonParameter(next),
+      }),
+    );
+    if (saved?.revision !== nextRevision) return zoneUnavailable();
+  }
+
+  async function progress(next: ZonePagePosition) {
+    if (zoneDigest(next.reads) === zoneDigest(position.reads)) return zoneUnavailable();
+    await store({ reads: next.reads, ...(previous ? { predecessor: previous } : {}), ...(anchor ? { anchor } : {}) });
+    return token();
+  }
+
+  async function finish() {
+    if (!previous) return;
+    input.work.select('control', 'id', 1);
+    await input.work.bounded({ statements: 1, nativePoints: 1, nativeRows: 1 }, () =>
+      remove.run(deps.pool, { ...key, ...previous }),
+    );
+  }
+
   return {
     position,
     usable,
-    async progress(next: ZonePagePosition) {
-      const writes = { reads: next.reads };
-      if (zoneDigest(writes) === zoneDigest({ reads: position.reads })) return zoneUnavailable();
-      input.work.select('control', 'id', 1);
-      const [saved] = await input.work.bounded({ statements: 1, nativePoints: 2, nativeRows: 3, bytes: 1049600 }, () =>
-        save.run(deps.pool, {
-          ...key,
-          request,
-          basis: input.basis,
-          generation,
-          expected: revision ?? '0',
-          position: jsonParameter({
-            ...writes,
-            ...(usable && retained
-              ? { predecessor: { generation: retained.generation, revision: retained.revision } }
-              : {}),
-          }),
-        }),
-      );
-      if (!saved) return zoneUnavailable();
-      return encodeListCursor(
-        deps.tokens,
-        binding,
-        {
-          epoch: 1,
-          after: [input.basis, generation, saved.revision],
+    replay,
+    progress,
+    finish,
+    async complete(key: string, read: ZoneReplayPosition, following?: ZonePagePosition) {
+      if (replay) return replay.next;
+      if (!anchor) {
+        if (following) return progress(following);
+        await finish();
+        return null;
+      }
+      const next = following ? await token() : null;
+      const { basis, rows, exhausted } = read;
+      await store({
+        reads: following?.reads ?? {},
+        ...(previous ? { predecessor: previous } : {}),
+        replay: {
+          locator: anchor,
+          key,
+          position: { basis, rows: rows.map(({ id, source }) => ({ id, source })), exhausted },
+          next,
         },
-        deps.clock(),
-        { profile },
-      );
-    },
-    async finish() {
-      input.work.select('control', 'id', 1);
-      if (usable)
-        await input.work.bounded({ statements: 1, nativePoints: 1, nativeRows: 1 }, () =>
-          remove.run(deps.pool, { ...key, generation, revision: retained!.revision }),
-        );
+      });
+      return next;
     },
   };
 }

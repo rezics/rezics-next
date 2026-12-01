@@ -4,19 +4,22 @@ import { currentCommand, currentCommandResources, noEffect, type CommandTransact
 import { partitionOf } from '../route/route.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from './collection-native-work.ts';
 import { identityJobPartition } from '../semantic/identity-adapters/index.ts';
+import { recheckPendingLibrarySourceClaim } from '../semantic/identity-pending-library-source.ts';
 import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import {
   currentLibraryIdentityPlan,
+  currentForeignLibraryIdentityPlan,
   equalLibraryIdentityValue,
   libraryIdentityCommand,
   readLibraryIdentityPlan,
   validateLibraryIdentityPlanKey,
 } from './identity-native-planner.ts';
-import type { LibraryIdentityPlan } from './identity-native-planner-types.ts';
+import type { ForeignLibraryPlanClaim, LibraryIdentityPlan } from './identity-native-planner-types.ts';
 import {
   allowance as remainingAllowance,
   bindLibraryIdentityPrepaidWork,
   bindLibraryIdentityDeadline,
+  bounded,
   currentLibraryIdentityWork,
   libraryIdentityFootprint,
   withLibraryIdentityWork,
@@ -80,6 +83,7 @@ export function readLibraryScopeEffectsPage<Source extends NativeSourceIdentity>
       limit: number;
       allowance: WorkAllowance;
       deadline: number;
+      foreignClaim?: ForeignLibraryPlanClaim;
     }>,
 ): Promise<
   | Exclude<LibraryScopeEffectsPage, { status: 'sealed' }>
@@ -96,6 +100,7 @@ export async function readLibraryScopeEffectsPage(
       limit: number;
       allowance: WorkAllowance;
       deadline: number;
+      foreignClaim?: ForeignLibraryPlanClaim;
     }>,
 ): Promise<LibraryScopeEffectsPage> {
   if (isPrepaidIdentitySourceConsumerMaintenance(pool))
@@ -111,6 +116,7 @@ export type LibraryScopeEffectsPageInput<Source extends NativeSourceIdentity = N
       after: LibraryExpectedEffectAfter | null;
       limit: number;
       deadline: number;
+      foreignClaim?: ForeignLibraryPlanClaim;
     }>;
 export type LibraryScopeEffectsPageFor<Source extends NativeSourceIdentity> =
   | Exclude<LibraryScopeEffectsPage, { status: 'sealed' }>
@@ -163,6 +169,7 @@ async function readPage(
     limit: number;
     allowance: WorkAllowance;
     deadline: number;
+    foreignClaim?: ForeignLibraryPlanClaim;
   },
   l: NativeCollectionWork,
 ): Promise<LibraryScopeEffectsPage> {
@@ -177,7 +184,12 @@ async function readPage(
     return { status: 'unavailable', work: l.receipt() };
   validateLibraryIdentityPlanKey(input);
   const sourceIdentity = input.sourceIdentity;
-  if (sourceIdentity.scope === 'public_output' || identityJobPartition(input.job) !== partitionOf(sourceIdentity.route))
+  const foreign = identityJobPartition(input.job) !== partitionOf(sourceIdentity.route);
+  const claim = foreign ? input.foreignClaim : undefined;
+  if (
+    sourceIdentity.scope === 'public_output' ||
+    (foreign && (!claim || input.limit !== 1 || isPrepaidIdentitySourceConsumerMaintenance(pool)))
+  )
     return { status: 'unavailable', work: l.receipt() };
   if (
     input.after &&
@@ -188,11 +200,27 @@ async function readPage(
     throw new TypeError('Invalid native expected-effects continuation');
   const limit = Math.min(input.limit, l.available('candidateKeys'));
   if (limit < 1) return { status: 'pending', rows: [], after: input.after, work: l.receipt() };
+  if (
+    claim &&
+    !(await bounded(l, () =>
+      recheckPendingLibrarySourceClaim(pool, claim.pendingSourceClaim, {
+        ...claim.sourceRegistration,
+        job: input.job,
+        sourceIdentity,
+        scope: input.scope,
+        deadline: input.deadline,
+      }),
+    ))
+  )
+    return { status: 'unavailable', work: l.receipt() };
   const page = await libraryIdentityCommand(pool, l, partitionOf(input.sourceIdentity.route), async (tx) => {
     const plan = await readLibraryIdentityPlan(tx, input, true);
-    if (!plan || plan.state !== 'sealed' || !(await currentLibraryIdentityPlan(tx, input, plan, l)))
-      return noEffect(null);
-    const receipt = await nativeSealReceipt(tx, plan);
+    if (!plan || plan.state !== 'sealed') return noEffect(null);
+    const current = claim
+      ? await currentForeignLibraryIdentityPlan(tx, input, plan, l, claim)
+      : await currentLibraryIdentityPlan(tx, input, plan, l);
+    if (!current) return noEffect(null);
+    const receipt = await readNativeLibraryScopeSealReceipt(tx, plan);
     if (!receipt) return noEffect(null);
     const rows = (
       await tx.query<{ effect_key: string; disposition: IdentityReceivingDisposition; original: string }>(
@@ -238,7 +266,7 @@ async function readPage(
   return page ? { ...page, work: l.receipt() } : { status: 'pending', rows: [], after: input.after, work: l.receipt() };
 }
 
-async function nativeSealReceipt(
+export async function readNativeLibraryScopeSealReceipt(
   tx: CommandTransaction,
   plan: LibraryIdentityPlan,
 ): Promise<IdentityNativeReceipt | null> {
@@ -257,25 +285,28 @@ export async function verifyLibraryScopeEffectsSeal(
   tx: CommandTransaction,
   key: LibraryScopeEffectsKey,
   seal: LibraryScopeEffectSeal,
+  foreignClaim?: ForeignLibraryPlanClaim,
 ): Promise<boolean> {
   const command = currentCommand(tx);
+  const foreign = identityJobPartition(key.job) !== command.partition;
   if (!seal || !seal.key || !seal.receipt || !seal.frontier) return false;
   if (
     command.partition !== partitionOf(key.sourceIdentity.route) ||
-    identityJobPartition(key.job) !== command.partition ||
+    foreign !== !!foreignClaim ||
     !equalLibraryIdentityValue({ job: key.job, sourceIdentity: key.sourceIdentity, scope: key.scope }, seal.key)
   )
     return false;
   const ledger = currentLibraryIdentityWork(tx);
   if (!ledger) return false;
   const resources = currentCommandResources(tx);
+  if (foreign && isPrepaidIdentitySourceConsumerMaintenance(resources.pool)) return false;
   consumeLibraryIdentitySelectedCall(resources.pool, ledger, 'verification');
   return withLibraryIdentityWork(resources.pool, ledger, () =>
     instrumentNativeCollectionWork(
       resources.pool,
       ledger,
       (sql, values) => libraryIdentityFootprint(sql, values, ledger),
-      () => verifyCurrentSeal(tx, key, seal, ledger),
+      () => verifyCurrentSeal(tx, key, seal, ledger, foreignClaim),
       tx,
     ),
   );
@@ -285,6 +316,7 @@ async function verifyCurrentSeal(
   key: LibraryScopeEffectsKey,
   seal: LibraryScopeEffectSeal,
   ledger: NativeCollectionWork,
+  foreignClaim?: ForeignLibraryPlanClaim,
 ): Promise<boolean> {
   const plan = await readLibraryIdentityPlan(tx, key, true);
   if (
@@ -295,7 +327,9 @@ async function verifyCurrentSeal(
     !equalLibraryIdentityValue(plan.frontier, seal.frontier)
   )
     return false;
-  const receipt = await nativeSealReceipt(tx, plan);
+  const receipt = await readNativeLibraryScopeSealReceipt(tx, plan);
   if (!receipt || !equalLibraryIdentityValue(receipt, seal.receipt)) return false;
-  return currentLibraryIdentityPlan(tx, key, plan, ledger);
+  return foreignClaim
+    ? currentForeignLibraryIdentityPlan(tx, key, plan, ledger, foreignClaim)
+    : currentLibraryIdentityPlan(tx, key, plan, ledger);
 }

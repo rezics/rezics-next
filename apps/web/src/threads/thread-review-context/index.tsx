@@ -1,3 +1,4 @@
+import { citationLabel, citationScore } from '../review-rating-display';
 import type { ReadingPageResponse } from '@rezics/client';
 import { slug } from '@rezics/definitions/slug';
 import { exactRevisionHref } from '../exact-revision-href';
@@ -85,7 +86,8 @@ export function ThreadReviewContext({
               readablePost && item.sourceRevisionId !== null && readablePost.revisionId === item.sourceRevisionId
                 ? readablePost
                 : undefined;
-            const citation = item.citation;
+            const citations = item.citations ?? [item.citation];
+            const available = exactPost ? citations.filter((entry) => entry.state === 'available') : [];
             return (
               <li
                 key={`${item.postId}:${item.sourceRevisionId ?? 'unknown'}`}
@@ -93,40 +95,88 @@ export function ThreadReviewContext({
                 data-review-citation-revision={exactPost?.revisionId}
                 className="min-w-0"
               >
-                {citation.state === 'available' && exactPost ? (
-                  <div className="min-w-0 space-y-1">
-                    <p data-cited-value={citation.units} className="font-medium">
-                      {m.home_feed_review_cited_units(
-                        { units: new Intl.NumberFormat(locale).format(citation.units) },
-                        options,
-                      )}
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {m.search_review_historical_question_unavailable({}, options)}
-                    </p>
+                {available.length && exactPost ? (
+                  <div className="space-y-2">
+                    <ul className="flex flex-wrap gap-2" aria-label={m.thread_provenance_rating({}, options)}>
+                      {available.map((citation) => {
+                        const named = citation.currentQuestion || available.length > 1;
+                        const label = citationLabel(
+                          citation.currentQuestion,
+                          citation.questionId === '00000000-0000-7000-8000-000000000001'
+                            ? m.review_rating_global({}, options)
+                            : m.thread_provenance_rating({}, options),
+                        );
+                        const score = citationScore(
+                          { questionId: citation.questionId, units: citation.units, revision: citation.voteRevision },
+                          citation.currentQuestion,
+                          locale,
+                        );
+                        return (
+                          <li
+                            key={citation.questionId}
+                            data-cited-value={citation.units}
+                            className={
+                              available.length > 1
+                                ? 'flex min-w-0 items-baseline gap-2 rounded-md bg-background px-2.5 py-1 text-sm'
+                                : 'font-medium'
+                            }
+                          >
+                            {named ? (
+                              <>
+                                <span className="break-words">{label}</span>
+                                <strong className="whitespace-nowrap tabular-nums">
+                                  {score ??
+                                    m.discussion_provenance_details_rating_units(
+                                      { units: new Intl.NumberFormat(locale).format(citation.units) },
+                                      options,
+                                    )}
+                                </strong>
+                              </>
+                            ) : (
+                              m.home_feed_review_cited_units(
+                                { units: new Intl.NumberFormat(locale).format(citation.units) },
+                                options,
+                              )
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {available.length === 1 ? (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {m.search_review_historical_question_unavailable({}, options)}
+                      </p>
+                    ) : null}
                     <ConversationInspection label={m.conversation_inspect_citation({}, options)}>
+                      {available.length > 1 ? (
+                        <p>{m.search_review_historical_question_unavailable({}, options)}</p>
+                      ) : null}
                       <a
                         href={exactRevisionHref({ postId: item.postId, revisionId: exactPost.revisionId }, locale)}
                         className="inline-flex max-w-full items-center underline underline-offset-4"
                       >
                         {m.post_history_citation_identity({}, options)}
                       </a>
-                      <p>
-                        <span>{m.post_history_citation_identity({}, options)}: </span>
-                        <bdi dir="ltr" className="select-all font-mono text-xs">
-                          {citation.questionId}
-                        </bdi>
-                        {' / '}
-                        <span>{m.thread_history_version({ number: citation.voteRevision }, options)}</span>
-                      </p>
+                      {available.map((citation) => (
+                        <p key={citation.questionId}>
+                          <span>
+                            {citation.currentQuestion?.label || m.post_history_citation_identity({}, options)}:{' '}
+                          </span>
+                          <bdi dir="ltr" className="select-all font-mono text-xs">
+                            {citation.questionId}
+                          </bdi>
+                          {' / '}
+                          <span>{m.thread_history_version({ number: citation.voteRevision }, options)}</span>
+                        </p>
+                      ))}
                     </ConversationInspection>
                   </div>
                 ) : (
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span>
-                      {citation.state === 'absent'
+                      {item.citation.state === 'absent'
                         ? m.thread_review_citation_absent({}, options)
-                        : citation.state === 'withheld'
+                        : item.citation.state === 'withheld'
                           ? m.post_history_score_concealed({}, options)
                           : m.post_history_context_failed({}, options)}
                     </span>

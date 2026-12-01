@@ -283,12 +283,9 @@ export async function maintainPublicFilterCoverageHome(
         await client.query<Enrollment>(
           `SELECT e.enrollment_generation::text,e.registration_partition,e.registration,e.bootstrap::text,h.read_definition::text,
        h.owner_epoch,h.source_position::text,h.native_revision::text,h.native_claim_revision::text,h.complete,h.receipt
-     FROM semantic.public_filter_key_enrollment e
-     JOIN semantic.public_filter_home_enrollment h USING(partition_no,bootstrap)
-     WHERE e.partition_no=$1 AND e.input_key=$2
-       AND e.enrollment_generation<=$3::bigint
-       AND (e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap)>($4::bigint,$5,$6,$7::uuid)
-     ORDER BY e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap LIMIT $8`,
+     FROM semantic.public_filter_enrollment_page($1,$2,$3,$4,$5,$6,$7,$8) e
+     JOIN semantic.public_filter_home_enrollment h ON (h.partition_no,h.bootstrap)=($1,e.bootstrap)
+     ORDER BY e.enrollment_generation,e.registration_partition,e.registration COLLATE "C",e.bootstrap`,
           [partition, captured.input_key, captured.captured_enrollment_generation, ...keyset, limit],
         )
       ).rows,

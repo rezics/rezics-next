@@ -91,6 +91,67 @@ async function adoptInContext(holder: CreatedSubject, statement: StatementInput,
   return candidate;
 }
 
+test('native selected Follows inherits, suppresses and restores the same sourced edge in a Context', async () => {
+  const follows = 'wdt:P155';
+  expect(fixture.release.definition.properties[follows]?.relation).toMatchObject({
+    inverse: 'wdt:P156',
+    acyclic: true,
+  });
+  const earlier = await fixture.createSubject('wd:Q20631656', 'Selected Follows predecessor');
+  const later = await fixture.createSubject('wd:Q20631656', 'Selected Follows successor');
+  const assertion = discoveryStatement(follows, earlier.id);
+  const selected = await fixture.adopt(later, assertion);
+  const selectedEdge = {
+    forward: [
+      {
+        target: earlier.id,
+        statement: { id: selected.candidate, property: { id: follows }, references: assertion.references },
+      },
+    ],
+    inverse: [{ subject: later.id, statement: selected.candidate }],
+  };
+  const selectedContext = await context('Selected Follows overlay');
+  const catchUp = () => fixture.catchUp([earlier, later]);
+
+  async function readEdges(contextId: string) {
+    const query = new URLSearchParams({ property: follows, context: contextId, limit: '10' });
+    const forward = body(await fixture.request('acceptor', 'GET', `/v1/subjects/${later.id}/relations?${query}`));
+    const inverse = body(await fixture.request('acceptor', 'GET', `/v1/subjects/${earlier.id}/links?${query}`));
+    return { forward: forward.relations, inverse: inverse.links };
+  }
+
+  async function editOverlay(mode: 'suppress' | 'inherit', expectedHead: number | null) {
+    const result = body(
+      await fixture.request(
+        'acceptor',
+        'POST',
+        `/v1/subjects/${later.id}:adopt`,
+        {
+          context: selectedContext,
+          property: follows,
+          target: earlier.id,
+          mode,
+          selection: [],
+          expected_head: expectedHead,
+        },
+        discoveryKey(),
+      ),
+    );
+    return (result.adoption as { head: number }).head;
+  }
+
+  await catchUp();
+  expect(await readEdges(selectedContext)).toMatchObject(selectedEdge);
+  const head = await editOverlay('suppress', null);
+  await catchUp();
+  expect(await readEdges(selectedContext)).toEqual({ forward: [], inverse: [] });
+  expect(await readEdges(GLOBAL_CONTEXT)).toMatchObject(selectedEdge);
+
+  await editOverlay('inherit', head);
+  await catchUp();
+  expect(await readEdges(selectedContext)).toMatchObject(selectedEdge);
+});
+
 test('native release supersession keeps direction, chronology, Context, source evidence and page composition', async () => {
   expect(fixture.release.definition).toEqual(bundledRelease);
   expect(fixture.release.digest).toBe(bundledDigest);

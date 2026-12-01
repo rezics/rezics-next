@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'bun:test';
-import { importRequestFailure } from '../../services/importer/src/import-fetch.ts';
+import { importRequestFailure } from '../../services/importer/src/api/import-fetch.ts';
 import {
   cacheDumpAsset,
   fetchVndbDump,
@@ -63,6 +63,7 @@ async function tempCache(): Promise<{ cacheRoot: string; dispose: () => Promise<
 }
 
 test('VNDB dump cache requires admitted character-name, external-link, and release-classification tables with exact COPY headers', () => {
+  expect(new Set(VNDB_DUMP_TABLES).size).toBe(VNDB_DUMP_TABLES.length);
   expect(VNDB_DUMP_TABLES).toContain('releases_titles');
   expect(VNDB_DUMP_TABLES).toEqual(
     expect.arrayContaining(['chars_names', 'chars_alias', 'releases_media', 'releases_platforms']),
@@ -345,6 +346,7 @@ test('`task seed:dev` documentation distinguishes its pinned snapshot from rotat
   expect(docs).toContain(DEVELOPMENT_VNDB_PIN.sha256);
   expect(docs).toContain(DEVELOPMENT_VNDB_PIN.timestamp);
   expect(docs).toContain('does not continue with Bangumi alone');
-  expect(docs).toContain('/srv/rezics-check/datasets/dumps');
-  expect(docs).toContain('Timestamp-verified extracted tables');
+  expect(docs).toContain('exact timestamp before recording');
+  const checkHostDocs = await readFile(resolve(import.meta.dir, '../README.md'), 'utf8');
+  expect(checkHostDocs).toContain('/srv/rezics-check/datasets/dumps');
 });

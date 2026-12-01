@@ -5,12 +5,15 @@ import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import type { VerificationConfig } from '../report/turnstile';
+import { reportVerificationConfig } from '../report/verification-config';
+import { readReportQueueTargets } from '../moderation/community/admission';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { kernelClient } from '../kernel/client';
 import { threadTitle } from './thread-href';
 import { loadBoardPageWithAuthors, loadThreadPageWithAuthors } from '../identity/page-loaders';
+import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
 import type { PageAuthors } from '../identity/read';
 import type { BoardRealm } from './board-context';
 import type { ThreadSubject } from './subjects';
@@ -42,7 +45,10 @@ export type BoardPageReaderOrigin =
   | { kind: 'unavailable' };
 
 export type BoardPageRead = {
-  page: Awaited<ReturnType<typeof loadBoardPageWithAuthors>>;
+  page: Awaited<ReturnType<typeof loadBoardPageWithAuthors>> & {
+    reportVerification?: VerificationConfig;
+    canReviewReports?: boolean;
+  };
   readerOrigin: BoardPageReaderOrigin;
 };
 
@@ -58,6 +64,7 @@ type PageInput = {
   cursor?: string;
   post?: string;
   sort?: 'hot' | 'new';
+  questionStatus?: BoardQuestionStatus;
   expectedSlug?: string;
   expectedReaderSubject?: string;
   credentialMode?: ReadCredentialMode;
@@ -72,6 +79,7 @@ function validatePageInput(input: unknown): PageInput {
     ('cursor' in input && input.cursor !== undefined && typeof input.cursor !== 'string') ||
     ('post' in input && input.post !== undefined && (typeof input.post !== 'string' || input.post.length > 128)) ||
     ('sort' in input && input.sort !== undefined && input.sort !== 'hot' && input.sort !== 'new') ||
+    ('questionStatus' in input && input.questionStatus !== undefined && !boardQuestionStatus(input.questionStatus)) ||
     ('expectedSlug' in input && input.expectedSlug !== undefined && typeof input.expectedSlug !== 'string') ||
     ('expectedReaderSubject' in input &&
       input.expectedReaderSubject !== undefined &&
@@ -86,11 +94,13 @@ function validatePageInput(input: unknown): PageInput {
       input.credentialMode !== 'session')
   )
     throw notFound();
+  const questionStatus = 'questionStatus' in input ? boardQuestionStatus(input.questionStatus) : undefined;
   return {
     id: input.id,
     ...('cursor' in input && typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...('post' in input && typeof input.post === 'string' ? { post: input.post } : {}),
     ...('sort' in input && (input.sort === 'hot' || input.sort === 'new') ? { sort: input.sort } : {}),
+    ...(questionStatus === undefined ? {} : { questionStatus }),
     ...('expectedSlug' in input && typeof input.expectedSlug === 'string' ? { expectedSlug: input.expectedSlug } : {}),
     ...('expectedReaderSubject' in input && typeof input.expectedReaderSubject === 'string'
       ? { expectedReaderSubject: input.expectedReaderSubject }
@@ -150,8 +160,27 @@ export const readBoardPage = createServerFn({ method: 'GET' })
         : subject
           ? { kind: 'session', subject, csrfFingerprint: await pageReadCsrfFingerprint(csrfToken) }
           : { kind: 'unavailable' };
-    const page = await loadBoardPageWithAuthors(kernelClient(), data, authorization);
-    return { page, readerOrigin };
+    const client = kernelClient();
+    const page = await loadBoardPageWithAuthors(client, data, authorization);
+    const canReviewReports =
+      authorization !== null &&
+      readerOrigin.kind === 'session' &&
+      (
+        await readReportQueueTargets(
+          client,
+          authorization,
+          [{ kind: 'board', id: page.board.id }],
+          request.signal,
+        ).catch(() => [])
+      ).length === 1;
+    return {
+      page: {
+        ...page,
+        canReviewReports,
+        reportVerification: reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]),
+      },
+      readerOrigin,
+    };
   });
 
 async function pageReadCsrfFingerprint(token: string | null): Promise<string> {
@@ -338,7 +367,6 @@ export const readThreadPage = createServerFn({ method: 'GET' })
   .validator(validatePageInput)
   .handler(async ({ data }): Promise<import('./thread-reading').ThreadReadingPage | ThreadSlugRedirect> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
     const request = getRequest();
     const client = kernelClient();
     const page = await loadThreadPageWithAuthors(
@@ -346,12 +374,7 @@ export const readThreadPage = createServerFn({ method: 'GET' })
       request,
       env as Partial<SessionEnv>,
       data,
-      {
-        sitekey: config.TURNSTILE_SITE_KEY ?? '',
-        scriptUrl:
-          (import.meta.env.DEV && config.TURNSTILE_SCRIPT_URL) ||
-          'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
-      },
+      reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]),
       data.credentialMode ?? 'anonymous',
     );
     if ('redirect' in page) return page;

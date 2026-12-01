@@ -4,6 +4,8 @@ For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
 Decision: `bun run dev` starts the product app on loopback; `bun run storybook` remains the separate interface catalogue.
+Set `REZICS_WEB_SUPERVISED_RESTART=1` with `bun run dev` to replace the process after Vite accepts a full
+configuration restart. Ordinary file edits keep the serving process. The launcher allows three replacements per session.
 
 Use the Bun version pinned by the root `packageManager` and installed dependencies (`bun install --frozen-lockfile`
 from the repository root when preparing a fresh checkout). With dependencies already installed, select the installed
@@ -248,6 +250,11 @@ Bun options and operands carried to its per-file test command. From the reposito
 file stays in its existing lane. Repository-relative `apps/web/...`, Web-relative `tests/...`, absolute in-workspace
 files and quoted globs are supported. Option values that resemble test paths remain option values.
 
+For the first-public personal browser fixtures, set `NATIVE_WEB_BUNDLED_CLIENT=prebuild` on the selected host check
+to compile the production Worker and browser assets before starting native services. Preview supplies the owning
+fixture's current bindings to the emitted Worker. Use fixture-owned builds for cases with a different Worker
+entrypoint or compile-time bindings.
+
 Decision: explicit test files run one per fresh runtime, because Bun module mocks otherwise survive across file
 boundaries. A focused command that needs the shared dev server is wrapped per runtime by `scripts/with-dev-server.ts`, which
 reuses the warmed dependency cache; `--private-network` applies inside that wrapper, not outside it. Each focused
@@ -311,6 +318,8 @@ workspace typing is the permitted verification and does not establish those outc
 
 `bun run test` runs tests in a private network namespace containing only loopback, so host interface changes do not interrupt browsers.
 Tests needing the host network, such as a container's published port, are named `*.host.test.ts` and run on the host through `bun run test:host`; never put a browser in one.
+In a mixed focused `--private-network` run, explicitly selected host files use the host network. The other
+selected files use the private namespace.
 The host command routes `auth-binding.host.test.ts` through Auth's existing placed database lane. From the repository root,
 run only that fixture with `bun apps/web/scripts/check.ts --auth-binding-host`.
 
@@ -486,24 +495,11 @@ Draft/withdrawn or malformed metadata stops after the first read; unconfigured
 delivery issues no native edition requests. Identity calls cannot authorize bytes. Native bounds remain owned by the source producer;
 there are no lists, page walks or per-reference fanouts. Local validation/rendering is linear in the one document.
 
-The reusable `stories/patterns/content-edition` folder and Page stories use the same served reading component and
-explicit constructed exact API responses inside AppShell for Pages. Web scheduled review and Commerce handoff IDs are:
-
-- `patterns-commerce-contenteditionreader--published`
-- `patterns-commerce-contenteditionreader--publishedimages`
-- `patterns-commerce-contenteditionreader--missingimage`
-- `patterns-commerce-contenteditionreader--longtext`
-- `patterns-commerce-contenteditionreader--loading`
-- `patterns-commerce-contenteditionreader--unavailable`
-- `patterns-commerce-contenteditionreader--refused`
-- `patterns-commerce-contenteditionreader--withdrawn`
-- `patterns-commerce-contenteditionreader--versionmismatch`
-- The same suffixes with prefix `pages-commerce-contenteditionreader--`.
-
-The new Page IDs are `pages-commerce-contenteditionreader--publishedimages` and
-`pages-commerce-contenteditionreader--missingimage`. Their source is
-`src/stories/content-edition.stories.tsx`, reusing
-`src/stories/patterns/content-edition/content-edition.stories.tsx` and `content-edition-fixtures.tsx` in that folder.
+Open **Content → Editions → Edition Reader** to review the actual route component in AppShell with constructed exact
+API responses. The continuing story IDs use the `pages-commerce-contenteditionreader--` prefix. The illustrated
+image and missing-image outcomes are `pages-commerce-contenteditionreader--publishedimages` and
+`pages-commerce-contenteditionreader--missingimage`. Their source and guide live in `src/stories/content/editions/`.
+Earlier reports can still open the shell-free URLs with prefix `patterns-commerce-contenteditionreader--`.
 Use Web's normal 390/1280 light/dark review with existing locale/theme/viewport globals; there are no new width,
 theme or locale story exports. Published checks fixed attribution and keyboard navigation; Publishedimages supplies
 an independent native-shaped image response and document illustration with actual 320/640 WebP fixture derivatives.
@@ -769,15 +765,13 @@ account authority, and no bearer is injected into a browser.
 
 ### Storybook and page recordings
 
-Decision: the canonical Book product showcase lives at **Library/Books**, with stable
-`pages-library-books--*` IDs; `pages-subjects-subject--*` retains generic Subject coverage. Its comprehensive,
-coherent synthetic bibliography combines invented works, editions, series, people and community activity. This
-provenance appears in story documentation once; these fixtures are neither API recordings nor native acceptance.
-The showcase uses the application shell, released Book composition, real router and existing fake transport.
-Every applicable released tab must have a served direct entry and preserve viewer, context and related identity
-through navigation and return. Hosted chapter reading remains a separate destination. Shared locale, viewport and
-theme globals cover responsive and multilingual review without duplicated or locked stories. Web's existing
-publisher owns deployment and TG delivery of these stable entries.
+Decision: the single-work Book showcase lives at **Book → Details → Work Page**, with stable
+`pages-library-books--*` IDs. The main reader and Books Zone use the shared
+[classics fixture](../../fixtures/literature/README.md). The showcase uses the application shell, released Book
+composition, real router and development fake transport. Named synthetic cases cover large catalogues and
+uncommon states, including 1,000 nested Web chapters, published volumes, manga chapters, shared chapter Posts
+and an independently navigable volume Subject. Shared locale, viewport and theme globals cover multilingual and
+responsive review. Web's existing publisher owns deployment and TG delivery of these entries.
 
 Decision: ordinary review entries render their named initial state and stay still until the reviewer acts.
 Their `play` functions only observe readiness and state; they do not navigate, paginate, retry, write, focus or resize.
@@ -793,14 +787,16 @@ Canonical entries for the existing publisher:
 - `pages-library-books--rich-member` is the main Book overview; `pages-library-books--rich-signed-out` is its public visit.
 - Direct tabs: `pages-library-books--editions`, `--contents`, `--characters`, `--credits`, `--relations`,
   `--reviews`, `--discussion`, `--lists` and `--details` (each suffix uses the same `pages-library-books` prefix).
-- Connected identity returns: `pages-library-books--edition-return` and `pages-library-books--series-return`.
+- The edition return is `pages-library-books--edition-return`. The series return opens under
+  **Subjects → Book Series → Reading Visit** at `pages-library-books--series-return`.
 - Named states: `pages-library-books--sparse-data`, `--section-retry`, `--permission-limited`,
   `--long-multilingual-text` and `--member-readback` (the same prefix applies).
-- Complete lists: `pages-books-catalogue--complete-book-list`, `pages-collections-showcase--books` and
-  `pages-collections-showcase--mixed-media`. These use the installed Search/Collection readers and matching Subject
-  destinations, with empty, sparse continuation and unavailable/retry entries. See the
-  [Book catalogue owner](src/books/catalogue/README.md) and [Collection presentation owner](src/library/showcase-collection/README.md)
-  for stable IDs, fixture provenance and the source-only verification decision.
+- The Books Zone index is `pages-books-catalogue--anonymous-browse`. Global Book results are under
+  **Discover → Search → Book Results** at `pages-books-catalogue--complete-book-list`. The Book Library visit
+  opens under **Library → Reading**. [Book catalogue owner](src/books/catalogue/README.md)
+- Complete Collection lists are `pages-collections-showcase--books` and `pages-collections-showcase--mixed-media`.
+  They use the installed Collection reader and matching Subject destinations.
+  [Collection presentation owner](src/library/showcase-collection/README.md)
 - Scripted scenarios: `pages-library-books--tab-navigation-interaction`, `--signed-out-navigation-interaction`,
   `--editions-pagination-interaction`, `--review-return-interaction`, `--edition-return-interaction`,
   `--series-return-interaction`, `--section-retry-interaction`, `--permission-limited-interaction` and
@@ -827,13 +823,13 @@ their preserved continuation and retry assertions run in `pages-discovery-home--
 Ordinary Library Following and Progress readiness also leaves focus, menus and pointer state alone. Following's
 keyboard menu assertions live at `pages-library-following--keyboard-menu-interaction`; its action-specific menu
 and removal examples retain their named workflows.
-`src/stories/book-showcase.stories.tsx` retains complete tab navigation, Back/Forward, continuation, identity
+`src/stories/book/details/book-showcase.stories.tsx` retains complete tab navigation, Back/Forward, continuation, identity
 returns, failed-section retry and personal readback in its interaction scenarios. `tests/book-showcase.test.ts`
 pins transport, released views, locale readback and isolation across retired visits. The dev verifier runs these
 acceptance assertions and manual keyboard, phone and desktop review after landing; source work does not run browsers,
 screenshots or a navigation/resize matrix.
 
-The canonical Anime showcase lives at **Library/Anime**, with stable `pages-library-anime--*` IDs.
+The canonical Anime showcase lives at **Subjects → Screen Works → Anime Series Page**, with stable `pages-library-anime--*` IDs.
 Its invented production, The Last Observatory, has three exact Season identities, 28 exact Episode identities,
 a companion film, people, characters, original local vector/WebP art and synthetic community writing. All fixtures
 illustrate installed contracts; none is a provider recording or native API acceptance. Every entry shares canonical
@@ -861,7 +857,7 @@ keyboard and phone/desktop acceptance and capture sweeps to the dev verifier. Ex
 
 #### Game product review
 
-The canonical Game product visit is `pages-library-games--main` in `src/stories/game-showcase.stories.tsx`.
+The canonical Game product visit is `pages-library-games--main` in `src/stories/subjects/games/game-showcase.stories.tsx`.
 Harbour Lights is a synthetic CC0 catalogue with original local covers, six distinct software releases, native
 exact/partial/TBA dates, creators, characters, story acts, related games, community reviews and collections.
 Every installed tab uses the released composition and ordinary application loaders. The existing `PageStory`
@@ -1308,9 +1304,9 @@ Each server render and browser session has its own query cache. Public reads sta
 - A removable scope chip needs an existing localized scoped search action before it can submit. Unsupported scope
   labels stay unavailable, including suggestions; empty-input Backspace and the remove button explicitly return
   to global search. The global suggestion operation never receives scoped text. The named `slots.ask` slot is empty.
-- [Header Search states](src/stories/header-search/README.md) lists every exact Patterns ID and the pending Root
-  review matrix for phone390/desktop1280, en/zh-Hans and light/dark. `search-field.stories.tsx` retains an import
-  compatibility entry. The stack-free presenter/request regressions live in `tests/header-search-panel.test.ts`.
+- [Header Search states](src/stories/discover/search/header-search/README.md) lists the canonical stories and review matrix for
+  phone390/desktop1280, en/zh-Hans and light/dark. The stack-free presenter/request regressions live in
+  `tests/header-search-panel.test.ts`.
 - **Touches:** A nonce-bearing inline head script applies theme and navigation cookies before first paint. The
   shell renders three fixed destinations, header controls and one navigation column; the column background and
   link underlines are CSS. The account slot reserves the same space while session state is unknown
@@ -1341,10 +1337,10 @@ announce failure without exposing diagnostics. Leaving the route or replacing th
 loader/session owners retain authority over current private data. Same-address retries preserve focus; navigation
 continues to focus the existing skip target. Controls wrap long strings and retain 44px phone targets.
 
-Prepared interaction stories live in `15-route-state-recovery.stories.tsx`; ordinary recorded loader recovery also
-remains in `shell-errors.stories.tsx`. The bounded fixtures cover direct entry, contextual loading, missing/closed,
-failed retry, recovery and leaving a pending visit, including account replacement. Tests live in
-`tests/15-route-state-recovery.test.tsx` and the existing shell pending and page-head regressions.
+The [prepared route stories](src/stories/site-shell/recovery/prepared-route-states.stories.tsx) open in their
+loading state. The [route error stories](src/stories/site-shell/recovery/route-errors.stories.tsx) exercise the
+ordinary offer route with simulated responses for missing, closed and retryable errors. The
+[route recovery test](tests/15-route-state-recovery.test.tsx) also covers leaving a pending visit and account replacement.
 
 ### Session state
 
@@ -2267,7 +2263,7 @@ contract, media import credit type and the existing Worker `coverSrc` route.
 Local verification: `bun run --cwd apps/web typecheck` passed with no type errors in 1,146 files. Acceptance,
 native, browser and screenshot checks were not run under the minimal verification contract.
 
-The reusable [Moderation report queue](src/stories/patterns/board-report-queue/board-report-queue.mdx) is the
+The reusable [Moderation report queue](src/moderation/board-report-queue.mdx) is the
 actual report review region. It separates submitted evidence, the exact ordinarily readable revision and the
 current target. Review actions open on demand; one nonempty takedown reason is capped at 1,024 characters, while
 dismissal needs no reason. Failed commands keep the draft and unchanged command intent. Pending and confirmed
@@ -2882,9 +2878,9 @@ review toolbar globals. No export encodes locale, width or theme.
 | Collection Preview | `patterns-collection-preview--members`, `patterns-collection-preview--empty`, `patterns-collection-preview--unavailable`                                                                                                                                                                                                              |
 | Collection Editor  | `patterns-collection-editor--details`, `patterns-collection-editor--members`, `patterns-collection-editor--selection`, `patterns-collection-editor--reordering`, `patterns-collection-editor--note`, `patterns-collection-editor--save-pending`, `patterns-collection-editor--save-error`, `patterns-collection-editor--dynamic-rule` |
 
-The owner browse-route editor join is `apps/web/src/stories/library-collection-editor.stories.tsx#OwnerEdit` through
-PageStory and AppShell. Canonical Storybook IDs for that export stay unconfirmed until an admitted index names them;
-retain the Pattern IDs above for visual review.
+The [owner browse-route interaction](https://storybook.rezics.com/?path=/story/patterns-collection-editor--owner-edit)
+opens through the Collection route and AppShell. The [Collection Editor stories](src/stories/library/collections/collection-editor.stories.tsx)
+include the workbench and add-occurrence outcomes under one catalogue entry.
 
 `Pages/Library/Collections` and Collection page stories remain actual component compositions. Menu Edit, keyboard
 reorder, selection, note, Save, Cancel and shared filter opening use real play interactions. Dynamic Rule demonstrates
@@ -3071,6 +3067,13 @@ reference-project source was needed for these existing controls and command surf
 
 ## Thread reading
 
+`GET /boards/<id>/atom.xml` subscribes to one public Board. The public Board page advertises the feed in
+its alternate link metadata. Both `GET` and `HEAD` check current anonymous visibility. The Worker reads
+the exact Board and the first newest native thread page at a limit of 20. That page considers at most 200
+ordinary candidates and up to five admitted pins. The Worker orders both groups by creation time, then
+publishes up to 20 titles, canonical thread links and creation times for available published threads with
+available published opening posts. The response uses `no-store` and the configured canonical origin.
+
 Canonical thread links retain `?post=<id>#post-<id>` through both redirects. A linked post takes precedence over a
 supplied cursor: one private native `post.locate` read supplies a signed predecessor cursor, then the existing post
 page independently admits current content. There is no page scan or exact-body fallback. An unavailable or
@@ -3147,7 +3150,7 @@ their accessible alternative; delivered credit remains visible after a byte fail
 retains independent current media authorization, and media metadata grants no document or paid-content rights.
 Exact revisions, history and editions can reuse these same exports with their own independent document authority.
 
-Review `src/stories/thread-media.stories.tsx`: `pages-community-thread--available`,
+Review `src/stories/community/threads/thread-media.stories.tsx`: `pages-community-thread--available`,
 `pages-community-thread--unavailable`, `pages-community-thread--overflow` and
 `pages-community-thread--image-failure`. These mount the actual thread reading region and post component in
 the existing AppShell, using normal 390/1280 light/dark globals. They are constructed interface DTO examples using
@@ -3293,7 +3296,7 @@ protocols remain unchanged.
 
 Web's ordinary 390/1280 light/dark review inputs use these exact CSF sources and IDs:
 
-- `src/stories/board-community-pages.stories.tsx`: `pages-community-community-board--space-home-signed-out`,
+- `src/stories/community/spaces/space-home-archive.stories.tsx`: `pages-community-community-board--space-home-signed-out`,
   `--space-home-member`, `--space-home-source-unavailable`, `--space-home-membership-unavailable`.
 - `src/stories/realm-home-presentation.stories.tsx`: `patterns-community-realm-home-presentation--available`,
   `--without-images`, `--optional-unavailable`, `--source-unavailable`, `--current-denied`.
@@ -3512,30 +3515,9 @@ binding already calls real native operations when those resources are present; g
 isolated transport when delivered. Native refusal or missing original authorship remains a refusal. These interface
 fixtures do not prove native availability, disclosure, physical growth, publisher receipts or buyer delivery.
 
-The reusable EditionPublication Pattern and actual creator-route Pages expose these exact review IDs:
-
-- `patterns-content-editionpublication--selection`
-- `patterns-content-editionpublication--draft`
-- `patterns-content-editionpublication--published`
-- `patterns-content-editionpublication--refused`
-- `patterns-content-editionpublication--conflict`
-- `patterns-content-editionpublication--uncertain`
-- `patterns-content-editionpublication--resumed-draft`
-- `patterns-content-editionpublication--reloaded-published`
-- `patterns-content-editionpublication--resumed-conflict`
-- `patterns-content-editionpublication--uncertain-publish`
-- `patterns-content-editionpublication--image-preview-unavailable`
-- `pages-content-editionpublication--selection`
-- `pages-content-editionpublication--draft`
-- `pages-content-editionpublication--published`
-- `pages-content-editionpublication--refused`
-- `pages-content-editionpublication--conflict`
-- `pages-content-editionpublication--uncertain`
-- `pages-content-editionpublication--resumed-draft`
-- `pages-content-editionpublication--reloaded-published`
-- `pages-content-editionpublication--resumed-conflict`
-- `pages-content-editionpublication--uncertain-publish`
-- `pages-content-editionpublication--image-preview-unavailable`
+Open **Content → Editions → Edition Publication Page** for the creator route and its recovery states. The continuing
+story IDs use the `pages-content-editionpublication--` prefix. Earlier reports can still open the shell-free URLs
+with prefix `patterns-content-editionpublication--`. Source, fixtures and guidance live in `src/stories/content/editions/`.
 
 Selection and Uncertain retain their focused interaction cases. ResumedDraft reads a saved wire resource into a new
 controller and confirms publication of that same ID without source reconstruction. ReloadedPublished reads current
@@ -3582,13 +3564,13 @@ Cost: create, publish, review and uncertain retry
 ## Public Realm discovery
 
 `community/realm-discovery/index.ts` exports the sole `RealmDiscoverySection`, `loadRealmDiscovery` and the adopted
-`RealmDiscoverySort`, `RealmDiscoveryCard`, `RealmDiscoveryState` and `RealmDiscoverySectionProps` types. Search and
-Web import this same module for their existing placements; this delivery adds no page, shell or source caller.
+`RealmDiscoverySort`, `RealmDiscoveryEntry`, `RealmDiscoveryState` and `RealmDiscoverySectionProps` types. Search and
+the public Realm directory use this module.
 The section consumes only public state, locale and optional continue/retry callbacks. It never fetches.
 
 `loadRealmDiscovery(client, { sort, cursor?, limit? })` calls the installed generated
 `client.realms.discovery.get` once for each valid page request. Its strict closed response is `realms` plus `next`.
-It validates the native card shape and the selected image summary from `threads/board-community-source`, including
+It validates each entry and the selected image summary from `threads/board-community-source`, including
 the exact Realm/container binding and at most twelve published derivatives. The installed native response supplies
 the selected same-Realm image summary or `null`; both are accepted without extra lookups. Rows use the existing
 guarded `MediaImage` and derivative site route, or initials. No account avatar, external image, count, score or
@@ -3603,11 +3585,10 @@ state and deduplicate Realm IDs if accumulating multiple pages. Both installed c
 rows and the exact cursor on a failed continuation, retry that page manually and allow only one pending page;
 `platform_closed` still clears prior rows. Sparse pages advance only through their returned continuation.
 
-The attached [Realm discovery Pattern](src/stories/patterns/realm-discovery/realm-discovery.mdx) has the shared IDs
-`patterns-community-realm-discovery--available`, `--image`, `--initials`, `--sparse`, `--empty`, `--loading`,
-`--unavailable` and `--closed`. Sparse continues the returned page; Unavailable retries the real adapter. The fixtures
-use recorded Realm metadata and explicit source-contract responses, without claiming native rank qualification.
-They do not establish native or visual approval. Search/Web own their actual Pages IDs and placement review.
+The [Realm discovery results stories](src/stories/patterns/realm-discovery/realm-discovery.mdx) cover the section's
+returned rows, continuation, empty, loading, unavailable and closed outcomes with source-contract fixtures.
+The [Discovery Card](src/discovery/discovery-card.mdx) documents the presentation used by these rows and the public
+Zone directory. Each caller supplies its own admitted entries and destinations.
 
 Cost: public Realm discovery
 

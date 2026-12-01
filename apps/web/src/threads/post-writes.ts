@@ -5,6 +5,7 @@ import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request.ts';
 import { readDraftMediaStates } from './media-state';
 import type { EditFailure, RevisedPost, WriteFailure } from './actions';
+import type { CommunityPollInput } from './community-poll-draft';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
 type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
@@ -22,12 +23,21 @@ type StartThreadBase = {
 export type VoteCitation = { questionId: string; units: number; revision: number };
 export type StartThreadInput = StartThreadBase &
   (
-    | { kind: 'review'; subjectId: string; subjectIds?: never; voteCitation?: VoteCitation }
+    | {
+        kind: 'review';
+        subjectId: string;
+        subjectIds?: never;
+        voteCitation?: VoteCitation;
+        voteCitations?: VoteCitation[];
+      }
     | { kind: 'rules'; licence: 'LicenseRef-rezics-terms'; subjectIds?: never; subjectId?: never; voteCitation?: never }
-    | ({ kind?: undefined; voteCitation?: undefined; licence?: string; visibility?: 'published' | 'draft' } & (
-        | { subjectIds: string[]; subjectId?: never }
-        | { subjectId?: string; subjectIds?: never }
-      ))
+    | ({
+        kind?: undefined;
+        voteCitation?: undefined;
+        licence?: string;
+        visibility?: 'published' | 'draft';
+        poll?: CommunityPollInput;
+      } & ({ subjectIds: string[]; subjectId?: never } | { subjectId?: string; subjectIds?: never }))
   );
 
 /** Validate without coercion, deduplication or truncation; order is part of the command intent. */
@@ -85,9 +95,10 @@ export async function startThreadRequest(
           ? {
               kind: 'review' as const,
               subjectIds,
+              ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
               ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
             }
-          : { subjectIds }),
+          : { subjectIds, ...(input.kind === undefined && input.poll ? { poll: input.poll } : {}) }),
         visibility: input.kind === undefined ? (input.visibility ?? 'published') : 'published',
         ...(input.mediaIds === undefined || input.mediaIds.length === 0 ? {} : { mediaIds: input.mediaIds }),
       },
@@ -119,6 +130,8 @@ export async function startThreadRequest(
 }
 
 export type RevisePostInput = {
+  voteCitations?: VoteCitation[];
+  voteCitation?: VoteCitation;
   postId: string;
   revisionId: string;
   body: import('@rezics/document').DocumentSnapshot;
@@ -129,6 +142,7 @@ export type RevisePostInput = {
   boardId?: string;
   title?: string;
   visibility?: 'draft' | 'published';
+  readCurrentDiscussionTitle?: true;
 };
 
 export type ErasePostInput = { postId: string; idempotencyKey: string };
@@ -153,6 +167,8 @@ export async function revisePostRequest(
     const result = await client.posts({ id: input.postId }).revisions.post(
       {
         body: input.body,
+        ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
+        ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
         mediaIds: input.mediaIds ?? [],
         ...(input.licence === undefined ? {} : { licence: input.licence }),
         ...(input.subjectIds === undefined ? {} : { subjectIds: input.subjectIds }),
@@ -173,10 +189,29 @@ export async function revisePostRequest(
         const current = await client.posts({ id: input.postId }).get({ headers: { authorization } });
         if (!current.error && current.data) {
           const etag = new Headers(current.headers).get('etag')?.replace(/^"|"$/g, '');
+          const post = etag ? { ...current.data.post, revisionId: etag } : current.data.post;
+          const revisionId = post.availability === 'available' ? post.revisionId : undefined;
+          const threadRead =
+            input.readCurrentDiscussionTitle && typeof revisionId === 'string'
+              ? await client
+                  .threads({ id: post.threadId })
+                  .get({ headers: { authorization } })
+                  .catch(() => undefined)
+              : undefined;
+          const thread = threadRead?.data?.thread;
+          const title =
+            thread?.id === post.threadId &&
+            thread.kind === 'discussion' &&
+            thread.firstPost.id === post.id &&
+            thread.firstPost.availability === 'available' &&
+            thread.firstPost.revisionId === revisionId
+              ? thread.title
+              : undefined;
           return {
             ok: false,
             reason: 'stale',
-            currentPost: etag ? { ...current.data.post, revisionId: etag } : current.data.post,
+            currentPost: post,
+            ...(typeof title === 'string' ? { currentTitle: title } : {}),
           };
         }
         return { ok: false, reason: 'stale' };

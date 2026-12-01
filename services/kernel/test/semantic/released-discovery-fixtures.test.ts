@@ -226,18 +226,23 @@ test('released word count admits nonnegative integer unit one and Book facet whi
     unit: '1',
   });
   const before = subject(await fixture.read(book));
-  for (const content of [
-    { amount: '-1', unit: '1' },
-    { amount: '+1.5', unit: '1' },
-    { amount: '+1', unit: fixture.meaning.minuteStorage },
+  const wordCount = 'schema:wordCount';
+  const exact = { amount: '+1', unit: '1' };
+  for (const statement of [
+    discoveryStatement(wordCount, { amount: '-1', unit: '1' }),
+    discoveryStatement(wordCount, { amount: '+1.5', unit: '1' }),
+    discoveryStatement(wordCount, { amount: '+1', unit: fixture.meaning.minuteStorage }),
+    discoveryStatement(wordCount, { ...exact, lowerBound: '+0', upperBound: '+2' }),
+    {
+      ...discoveryStatement(wordCount, exact),
+      qualifiers: [{ property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'en' } }],
+    },
   ]) {
     const response = await fixture.request(
       'editor',
       'POST',
       `/v1/subjects/${book.id}/candidates`,
-      {
-        statement: discoveryStatement('schema:wordCount', content),
-      },
+      { statement },
       discoveryKey(),
     );
     problem(response, 400, 'invalid_request');
@@ -266,6 +271,22 @@ test('Book public facts distinguish strict million threshold, unknown evidence, 
   expect(edition.type).toBe('bf:Instance');
   expect(fact(edition, 'schema:numberOfPages').value.content).toEqual({ amount: '+1400000', unit: '1' });
   expect(edition.statements['schema:wordCount'] ?? []).toEqual([]);
+  for (const [holder, property] of [
+    [b.edition, 'schema:wordCount'],
+    [b.subjects['B-characters'], 'rezics:characterCount'],
+  ] as const) {
+    const before = subject(await fixture.read(holder));
+    const response = await fixture.request(
+      'editor',
+      'POST',
+      `/v1/subjects/${holder.id}/candidates`,
+      { statement: discoveryStatement(property, { amount: '+1200001', unit: '1' }) },
+      discoveryKey(),
+    );
+    problem(response, 400, 'invalid_request');
+    expect(response.body.effect_status).toBe('not_applied');
+    expect(subject(await fixture.read(holder))).toEqual(before);
+  }
   // Character property and measurement association are explicit producer prerequisites in this version.
   // This case proves only the facts above; it cannot certify a character or measurement producer.
 }, 120_000);

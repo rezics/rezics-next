@@ -1,5 +1,6 @@
 import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useMemo } from 'react';
+import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 import { browserObservation } from '../../session/observation';
 import { routeHistoryCoordinates } from '../../moderation/reporter-history/coordinates';
 import { reporterHistoryFocusFor } from '../../moderation/reporter-history/focus';
@@ -33,7 +34,7 @@ export const Route = createFileRoute('/moderation/reports/')({
       (data) => readReporterHistory({ data }),
       abortController.signal,
     );
-    return Object.assign(visit, { navigationKey: location.state.__TSR_key ?? location.href });
+    return { ...visit, readNavigation: privateReaderRouteCoordinates(location) };
   },
   pendingMs: 0,
   pendingMinMs: 0,
@@ -67,8 +68,9 @@ function ReporterHistoryRoute() {
     });
   }
   const navigationKey = location.state.__TSR_key ?? location.href;
-  const navigation = useMemo(
-    () => ({
+  const navigation = useMemo(() => {
+    const matches = bindPrivateReaderRoute(router, initial);
+    return {
       coordinates,
       request: async (query: Parameters<typeof reporterHistoryQuery>[0]) => {
         const operands = reporterHistoryQuery(query);
@@ -84,7 +86,7 @@ function ReporterHistoryRoute() {
         focus.requestStatus(reportId);
         await router.navigate({ href: reporterHistoryStatusHref(reportId, cursor) });
       },
-      isCurrent: () => (router.state.location.state.__TSR_key ?? router.state.location.href) === initial.navigationKey,
+      isCurrent: () => matches(router.state.location),
       subscribe: (retire: () => void) => {
         const leave = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
           try {
@@ -99,7 +101,7 @@ function ReporterHistoryRoute() {
           } catch {
             focus.cancel();
           }
-          if ((toLocation.state.__TSR_key ?? toLocation.href) !== initial.navigationKey) retire();
+          if (!matches(toLocation)) retire();
         });
         const reload = router.subscribe('onBeforeLoad', retire);
         return () => {
@@ -107,9 +109,8 @@ function ReporterHistoryRoute() {
           reload();
         };
       },
-    }),
-    [router, initial.navigationKey, initial.generation, focus, coordinates],
-  );
+    };
+  }, [router, initial, focus, coordinates]);
   return (
     <ReporterHistoryCurrent
       key={`${initial.generation}:${navigationKey}`}

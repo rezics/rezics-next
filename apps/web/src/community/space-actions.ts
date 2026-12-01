@@ -64,6 +64,7 @@ import { validateRealmClaimInput, type RealmClaimInput } from './realm-claim';
 import { readSetupContextDirectory, setupContextDirectorySchema } from './setup-context-native';
 import { boardChoiceReadSchema, readNativeBoardChoices } from './setup-board-native';
 import { requestLanguages } from '../kernel/languages';
+import { reportVerificationConfig } from '../report/verification-config';
 import { parseRulesAuthoringResponse } from './realm-rules-authoring/contract';
 
 const idempotencyKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -178,6 +179,7 @@ export const readSpacePage = createServerFn({ method: 'GET' })
     );
     return {
       ...(await namePublishedTypes(result.value, requestLocale(request) ?? 'en')),
+      reportVerification: reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]),
       readerOrigin: result.readerOrigin,
     };
   });
@@ -198,7 +200,10 @@ export const locateRealmPage = createServerFn({ method: 'GET' })
     return located.kind === 'page'
       ? {
           ...located,
-          page: await namePublishedTypes(located.page, requestLocale(request) ?? 'en'),
+          page: {
+            ...(await namePublishedTypes(located.page, requestLocale(request) ?? 'en')),
+            reportVerification: reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]),
+          },
           readerOrigin: result.readerOrigin,
         }
       : { ...located, readerOrigin: result.readerOrigin };

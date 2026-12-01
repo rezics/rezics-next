@@ -1,6 +1,6 @@
 /** Library-owned discovery producer entry. Search adapts these ports without taking Collection authority. */
 export type { FollowDiscovery } from './follow-discovery.ts';
-export { prepareViewerFacts, readViewerFacts, readViewerFactsPage, viewerFactsCurrent, viewerFactsResponseSchema, } from './viewer-facts.ts';
+export { prepareViewerFacts, prepareViewerFactsForRecheck, readViewerFacts, readViewerFactsPage, viewerFactsCurrent, viewerFactsResponseSchema, } from './viewer-facts.ts';
 export type { PreparedViewerFacts, ViewerFact, ViewerFactInput, ViewerQuestion } from './viewer-facts.ts';
 export type { ViewerFactsPage, ViewerPersonalActionsPage, PublicCollectionDiscoverySummary } from './contract/index.ts';
 export type { ViewerPersonalActionsReader } from './viewer-personal-actions.ts';

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
-import { VndbTablesStore } from '../src/vndb-tables.ts';
-import { MAX_DUMP_CHUNK_BYTES } from '../src/dumps-bytes.ts';
+import { VndbTablesStore } from '../src/providers/vndb/vndb-tables.ts';
+import { MAX_DUMP_CHUNK_BYTES } from '../src/providers/dumps/dumps-bytes.ts';
 
 const names = ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta'];
 async function* fixture() {

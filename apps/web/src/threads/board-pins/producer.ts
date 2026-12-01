@@ -33,7 +33,9 @@ export const productionBoardPinProducer: BoardPinProducer = Object.freeze({
         boardId: query.boardId,
         ...(query.sort ? { sort: query.sort } : {}),
         ...(query.cursor ? { cursor: query.cursor } : {}),
+        ...(query.questionStatus ? { questionStatus: query.questionStatus } : {}),
       },
+      signal: query.signal,
     });
   },
   async change(command: BoardPinCommand): Promise<BoardPinCommandResult> {

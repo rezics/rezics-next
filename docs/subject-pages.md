@@ -153,6 +153,24 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
+The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
+stay grouped. Sharing, reactions, following, reporting and footprint recording open from More actions.
+Escape closes an open More actions disclosure and returns focus to its summary. Nested dialogs, menus and
+disclosures retain their own Escape behavior.
+Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
+The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
+
+Contents shows published volumes and hosted Web catalogues for literary series. Manga uses volumes (collected
+books) and chapters (serialized installments, 話 in Japanese). A plain Book can browse its native parts and
+hosted Web publication. Each volume in an admitted inverse series membership links to its own Subject page.
+Expanding it reads the volume's public hosted catalogue and keeps the reader in the parent Contents view.
+The current released membership statement supplies the relationship, title admission and ordinal.
+
+Hosted Contents uses native discovery and child pages with the current reader. It keeps one 20-row window per
+expanded level and one open sibling per level. Each expansion or continuation loads one branch. Multiple
+available publications require a selection. A chapter link carries the exact occurrence and disclosed native
+Post, revision and digest. Multiple placements can share that chapter Post. Chapter bodies load when opened.
+
 The ordinary Subject page recognizes released `schema:Book`, `schema:BookSeries` and `bf:Instance` identities,
 including delivered descendants. Type names, multilingual terms and property labels come from the current native
 descriptor. A Book's actual directed series membership and supplied position remain attached to that statement;
@@ -167,7 +185,7 @@ Decision: Literary facts include the released work form, tag (`schema:keywords`)
 
 Decision: Generic Recipe and software-release templates have no Statements node; the overview projects those released facts from the current anonymous page so visible copy, sharing metadata and JSON-LD stay the same. Anonymous Game work overviews SSR admitted work facts from that same page; edition destinations stay the existing inverse window. SoftwareApplication pages overlay `schema:sameAs` and `schema:url`; Person and Organization keep their existing overviews. Route pages use that same current catalogue release so home TypeList selectors stay admitted.
 
-Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve the existing mounted route choices and supplied rating populations; absent results stay absent. Tab customization remains the existing Subject-shell TODO.
+Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga navigation gives Overview, Contents and Reviews primary positions when offered. Reach other views from More and their contextual links.
 
 Every supplied membership and Edition window is discoverable in native order within its detailed destination,
 labelled by its released property and direction. Contents retains one membership page; Editions retains one Edition
@@ -909,6 +927,13 @@ Library state, reader preferences, own reactions, own ratings and imported sugge
 preparation and hydration; their requests use the existing private BFF and `no-store`. Anonymous HTML and its
 dehydrated data carry no private values. Public failure never initiates a privileged fallback.
 
+Desktop Subject pins use a credential-free, rate-limited `HEAD /_desktop/public-subject/{locale}/{id}` before
+storing or reopening a pin. The current anonymous Global `pages.read` must resolve that exact Subject and its
+planned Subject body. `204` admits that identity. Concealment and identity redirects return `404`. Both outcomes
+echo the exact ID and locale in `X-Rezics-Public-Subject` and `X-Rezics-Public-Locale`, with `private, no-store`.
+An unclassified response can be retried. The ordinary localized Subject route still resolves the current slug
+and reads current disclosure when opened.
+
 ### Selected-fact sources
 
 The overview's Sources entry also opens `/subjects/{id}/{slug}/sources`, a companion reader outside the
@@ -977,6 +1002,15 @@ successful runtime fallback. Definition labels use the existing locale fallback,
 ### Reading ownership and evidence
 
 Web owns rendering, navigation grammar and the outer return. Semantic owns native relation evidence and node continuation; Search owns its admitted index and composition plans. Content owns the public document schema, mapper, and native disclosure and erasure. This page consumes those contracts without adding hydration or authorization paths.
+
+In a Global forward Relations window, an exact disclosed relation offers its competing candidates. The read uses the
+current Subject, property, target and released slot key when present. It shows native decisions, ranks, qualifiers
+and citations and advances on its own cursor. Closing the pane returns to the same relation window. A transient
+failure keeps the current candidates and retries the original cursor. A refusal or stale selection clears the evidence.
+
+The selected Global forward relation window also shows the Subject's Changes list. Its native revision cursor and
+session belong to Changes. The full Changes page returns to the same relation node, property, direction and cursor,
+including after paging the relation list in place.
 
 Character document bodies must match the exact document, holder Subject, candidate, digest and language, and be available under current Content disclosure. A mismatch, erased or invalid body is unreadable; the page never substitutes supplied biography text. Direct native Character reads opt into document previews; aggregate pages retain their dependent document plan.
 
@@ -1470,6 +1504,12 @@ replaces only that target/key slot with one normal or preferred selection. Retra
 cannot be selected. Each confirmation has its own idempotency key; uncertain retries keep the exact request and key.
 A 409 retains both draft and comparison, requires a reread and another explicit confirmation, and never silently
 resubmits against a new head. Current denial removes review data from display; missing or hidden remains concealed.
+
+An Edition date's rejected Global proposal can supply a fresh correction draft once its exact contribution
+lifecycle confirms the original author. The draft copies the submitted date and citations beside the current
+selection, and the rejected decision remains in its original review. Sending requires the changed-set review.
+A newer Subject revision or changed date slot refreshes that comparison and requires another explicit review
+while preserving the author's draft.
 
 Successful commands reread the ordinary public subject with session continuity. Only the exact candidate in that
 slot at an admitted selected rank confirms public selection. A committed adoption with no confirmed public result
@@ -2839,6 +2879,19 @@ The About section for Visual Novels (wd:Q689445), anime films/series (schema:Mov
 Keep each selected document bound under statementDocument to Subject, candidate, document ID/digest, exact language and availability. A filled body needs no request; selecting a missing body or retrying makes one readPublicSubjectDocument request whose fresh result repeats the binding. Empty is success; unavailable references, missing bodies and failed reads stay distinct. Short-description fallback stays labeled. Qualifiers/references stay with the assertion, never a page source record; text and evidence share the whole-association spoiler gate.
 
 Summary Retry owns an AbortSignal. Reader/session, Subject, Context/Realm, release, locale, selection, navigation or unmount retires the attempt; unique identity blocks A/B/A revival and late results even if abort is ignored. Same-language candidates stay separate in native order unless disclosed citation metadata distinguishes them. General Sources and authored-field correction retain only selection, expansion, safe focus and bounded via intent for the current candidate, digest, language, Subject Context, Realm, locale and observed release: at most 2,048 characters and UTF-8 bytes. Store no prose, body, credential or editor state; restore only an exact current candidate. General Sources is independent; exact selected-synopsis Sources carries the original selection through native admission and the mounted Sources visit below.
+
+### Upstream updates on Subject Sources
+
+On the ordinary Global Sources visit, current readers can open the exact evidence URL and source date from the
+most recent upstream reports for the displayed Subject. The report list uses a separate current native read.
+The page keeps selected facts and their existing correction actions available when the report read is unavailable.
+
+Signed-in readers with current Global permission for `subject.report_source_update` can submit the public
+evidence URL and the date shown there. A submission records an observation. Catalogue corrections still use the
+ordinary cited proposal and adoption journey. The author sees success after a native receipt, and the report
+list uses a fresh native read. An unconfirmed submission can be retried with its original URL, date, and key
+during the same visit. Changing the Subject, locale, or reader retires that visit. Exact synopsis evidence and
+Realm Sources keep their own scope. [Native report contract](../services/kernel/src/semantic/README.md#external-source-update-reports)
 
 ### Exact selected-synopsis Sources contract
 

@@ -11,7 +11,7 @@ import {
   type ModerationDirectoryPage,
 } from '../../src/content/moderation-directory-schemas.ts';
 import { readNativeModerationDirectory } from '../../src/content/moderation-directory.ts';
-import { testKernel } from '../support/test-kernel.ts';
+import { testKernel, testTokens } from '../support/test-kernel.ts';
 
 const now = Date.parse('2026-11-04T00:00:00Z');
 const catalogue = {
@@ -80,6 +80,23 @@ test('public advice distinguishes sparse continuation and complete empty from un
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 afterAll(() => pool.end());
+test('an account credential without report scope is denied before directory coverage', async () => {
+  const forbidden = (): never => {
+    throw new Error('Directory coverage must not be consulted');
+  };
+  const dependencies = {
+    pool,
+    access: { authenticate: forbidden, authorize: forbidden },
+    tokens: testTokens(),
+    clock: forbidden,
+  };
+  expect(await readNativeModerationDirectory(actor, { limit: 20 }, dependencies)).toEqual({
+    state: 'denied',
+    items: [],
+    next: null,
+  });
+});
+
 test('native mounted source is an authenticated public publisher input', async () => {
   const app = testKernel({ pool });
   const operation = openApiDocument(app).paths['/v1/me/moderation-directory']?.get;

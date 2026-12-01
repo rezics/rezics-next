@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { finalizeOptionalNotice } from '../../src/content/notices.ts';
+import {
+  deleteExpiredNoticesPage,
+  eraseAccountNoticesPage,
+  finalizeOptionalNotice,
+} from '../../src/content/notices.ts';
+import { createModerationDecisionEffect } from '../../src/content/moderation-decisions.ts';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
+import { readDueContentRetention } from '../../src/content/retention-routes.ts';
 import { postReadableByAccount } from '../../src/content/reads.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createContentNotificationDriver } from './notification-driver.ts';
@@ -23,6 +29,205 @@ const mentions = (...accounts: string[]) => ({
     ],
   },
 });
+
+type ManagedMutePage = {
+  viewer: { accountId: string };
+  items: {
+    id: string;
+    target: { state: 'available'; threadId: string; title: string | null } | { state: 'withheld' };
+  }[];
+  next: string | null;
+};
+
+test('discussion mute gates exact optional delivery, preserves moderation and retires its private rows', async () => {
+  const f = await replyNoticeFixture();
+  try {
+    const { recipient, actor, principal, access, grant } = f.accounts;
+    const route = routeOf(recipient)!;
+    const target = await f.thread();
+    const other = await f.thread();
+    const listPath = `/v1/accounts/${recipient}/notification-mutes`;
+    const otherAccountPath = `/v1/accounts/${actor}/notification-mutes`;
+    const clearPath = `${listPath}:clear`;
+    const mutePath = `${listPath}/${target.id}`;
+    const mute = (muted: boolean) => f.call(recipient, 'PUT', mutePath, { muted });
+    const clear = (muteId: string) => f.call(recipient, 'POST', clearPath, { muteId });
+    const list = (query = '') => f.call(recipient, 'GET', `${listPath}${query}`);
+    const reply = createReplyNoticeEffect(f.db.pool, access);
+    const deliver = async (postId: string) => reply.run((await f.envelope(postId)).events.find(Boolean)!);
+
+    expect(await f.call(null, 'GET', listPath)).toMatchObject({ status: 401 });
+    expect(await f.call(actor, 'GET', listPath)).toMatchObject({ status: 404 });
+    expect(await list()).toMatchObject({
+      status: 200,
+      value: { viewer: { accountId: recipient }, items: [], next: null },
+    });
+    expect(await f.call(actor, 'GET', mutePath)).toMatchObject({ status: 404 });
+    expect(await f.call(actor, 'PUT', mutePath, { muted: true })).toMatchObject({ status: 404 });
+    expect(await f.call(recipient, 'GET', mutePath)).toMatchObject({ status: 200, value: { muted: false } });
+    expect(await mute(true)).toMatchObject({ status: 200, value: { muted: true } });
+    expect((await f.call(recipient, 'GET', mutePath)).headers.get('cache-control')).toBe('private, no-store');
+    const mutedPost = await f.post(target.id);
+    const otherPost = await f.post(other.id);
+    const late = await f.post(target.id);
+    await deliver(mutedPost.id);
+    await deliver(otherPost.id);
+    expect(await f.notices(mutedPost.id)).toEqual([]);
+    expect(await f.notices(otherPost.id)).toEqual([
+      expect.objectContaining({ kind: 'reply', recipient_id: recipient }),
+    ]);
+
+    expect(await f.call(recipient, 'PUT', `${listPath}/${other.id}`, { muted: true })).toMatchObject({ status: 200 });
+    const first = await list('?limit=1');
+    expect(first.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('private, no-store');
+    const firstPage = first.value as ManagedMutePage;
+    expect(firstPage.viewer).toEqual({ accountId: recipient });
+    expect(firstPage.items).toHaveLength(1);
+    expect(firstPage.next).toEqual(expect.any(String));
+    const cursorParameter = `&cursor=${encodeURIComponent(firstPage.next!)}`;
+    const second = await list(`?limit=1${cursorParameter}`);
+    expect(second).toMatchObject({ status: 200, value: { viewer: { accountId: recipient }, next: null } });
+    const secondPage = second.value as ManagedMutePage;
+    expect(secondPage.items).toHaveLength(1);
+
+    const items = [...firstPage.items, ...secondPage.items];
+    const targetMute = items.find((item) => item.target.state === 'available' && item.target.threadId === target.id)!;
+    const otherMute = items.find((item) => item.target.state === 'available' && item.target.threadId === other.id)!;
+    expect(targetMute).toEqual({
+      id: expect.any(String),
+      target: { state: 'available', threadId: target.id, title: 'Reply notices' },
+    });
+    expect(otherMute).toEqual({
+      id: expect.any(String),
+      target: { state: 'available', threadId: other.id, title: 'Reply notices' },
+    });
+    expect(targetMute.id).not.toBe(target.id);
+    expect(otherMute.id).not.toBe(other.id);
+    expect(otherMute.id).not.toBe(targetMute.id);
+
+    const newDevice = await f.newReadClient(recipient);
+    expect(await newDevice(listPath)).toMatchObject({ status: 200, value: { items, next: null } });
+    expect(await newDevice(`${listPath}?limit=1${cursorParameter}`)).toMatchObject({
+      status: 400,
+      value: { code: 'invalid_cursor' },
+    });
+    expect(await list(`?limit=2${cursorParameter}`)).toMatchObject({ status: 400, value: { code: 'invalid_cursor' } });
+    expect(await f.call(actor, 'GET', otherAccountPath)).toMatchObject({
+      status: 200,
+      value: { viewer: { accountId: actor }, items: [], next: null },
+    });
+    expect(await f.call(actor, 'GET', `${otherAccountPath}?limit=1${cursorParameter}`)).toMatchObject({
+      status: 400,
+      value: { code: 'invalid_cursor' },
+    });
+    expect(await f.call(actor, 'POST', clearPath, { muteId: targetMute.id })).toMatchObject({ status: 404 });
+    expect(await clear(otherMute.id)).toMatchObject({ status: 204 });
+    expect(await mute(true)).toMatchObject({ status: 200, value: { muted: true } });
+    expect(await list()).toMatchObject({ status: 200, value: { items: [targetMute], next: null } });
+
+    expect(await clear(targetMute.id)).toMatchObject({ status: 204 });
+    expect(await clear(targetMute.id)).toMatchObject({ status: 204 });
+    await deliver(late.id);
+    await deliver(mutedPost.id);
+    expect(await f.notices(late.id)).toEqual([]);
+    expect(await f.notices(mutedPost.id)).toEqual([]);
+    const subsequent = await f.post(target.id);
+    await deliver(subsequent.id);
+    expect(await f.notices(subsequent.id)).toEqual([
+      expect.objectContaining({ kind: 'reply', recipient_id: recipient }),
+    ]);
+
+    expect(await mute(true)).toMatchObject({ status: 200, value: { muted: true } });
+    const remuted = await list();
+    expect(remuted).toMatchObject({ status: 200, value: { next: null } });
+    const remutedPage = remuted.value as ManagedMutePage;
+    expect(remutedPage.items).toHaveLength(1);
+    const replacement = remutedPage.items[0]!;
+    expect(replacement.target).toEqual(targetMute.target);
+    expect(replacement.id).not.toBe(targetMute.id);
+    expect(await clear(targetMute.id)).toMatchObject({ status: 204 });
+    expect(await f.call(recipient, 'GET', mutePath)).toMatchObject({ status: 200, value: { muted: true } });
+    await grant(principal, 'moderation:takedown', { route: routeOf(target.firstPost.id)!, id: target.firstPost.id });
+    expect(
+      await f.call(principal, 'POST', `/v1/posts/${target.firstPost.id}:takeDown`, { reason: 'Opening unavailable' }),
+    ).toMatchObject({ status: 200 });
+    const type = 'com.rezics.content.moderation.takedown.v1';
+    const [decision] = (
+      await f.db.admin.query("SELECT * FROM core.outbox WHERE type=$1 AND data->>'targetId'=$2", [
+        type,
+        target.firstPost.id,
+      ])
+    ).rows;
+    expect(decision).toBeDefined();
+    await createModerationDecisionEffect(f.db.pool).run({
+      specversion: '1.0',
+      id: decision.id,
+      source: `urn:rezics:log:${decision.partition_no}.${decision.epoch}`,
+      type,
+      time: new Date(decision.recorded_at).toISOString(),
+      datacontenttype: 'application/json',
+      sequence: String(decision.position).padStart(19, '0'),
+      subject: decision.subject,
+      data: decision.data,
+    });
+    const inbox = await f.call(recipient, 'GET', `/v1/accounts/${recipient}/notifications`);
+    expect(inbox.value.items).toContainEqual(expect.objectContaining({ kind: 'moderation_decision' }));
+    expect(await f.call(recipient, 'GET', mutePath)).toMatchObject({ status: 404 });
+    expect(await mute(true)).toMatchObject({ status: 404 });
+    const concealed = await newDevice(listPath);
+    expect(concealed.status).toBe(200);
+    expect(concealed.value).toEqual({
+      viewer: { accountId: recipient },
+      items: [{ id: replacement.id, target: { state: 'withheld' } }],
+      next: null,
+    });
+    const concealedJson = JSON.stringify(concealed.value);
+    expect(concealedJson).not.toContain(target.id);
+    expect(concealedJson).not.toContain(target.firstPost.id);
+    expect(concealedJson).not.toContain('Reply notices');
+    expect(await clear(replacement.id)).toMatchObject({ status: 204 });
+    expect(await clear(replacement.id)).toMatchObject({ status: 204 });
+    expect(await newDevice(listPath)).toMatchObject({ status: 200, value: { items: [], next: null } });
+    expect(await mute(false)).toMatchObject({ status: 200, value: { muted: false } });
+    expect(
+      await f.call(recipient, 'PUT', `/v1/accounts/${recipient}/notification-mutes/${newId(route)}`, { muted: false }),
+    ).toMatchObject({ status: 200, value: { muted: false } });
+    expect(
+      (
+        await f.db.admin.query(
+          'SELECT thread_id FROM content.conversation_notice_mute WHERE route=$1 AND account_id=$2 ORDER BY thread_id',
+          [route, recipient],
+        )
+      ).rows,
+    ).toEqual([target.id, other.id].sort().map((thread_id) => ({ thread_id })));
+
+    const idleRoute = (route + 1) % 65_536;
+    await f.db.admin.query(
+      "INSERT INTO content.conversation_notice_mute(route,account_id,thread_id,unmuted_at) VALUES ($1,$2,$3,'2000-01-01T00:00:00Z')",
+      [idleRoute, newId(idleRoute), target.id],
+    );
+    const cutoff = '2000-01-02T00:00:00Z';
+    const due = await readDueContentRetention(f.db.pool, 'notice', cutoff, {});
+    expect(due.work.flatMap(({ routes }) => routes)).toEqual([idleRoute]);
+    expect(await deleteExpiredNoticesPage(f.db.pool, idleRoute, new Date(cutoff))).toBe(1);
+
+    let next: string | null = null;
+    do {
+      ({ next } = await eraseAccountNoticesPage({ pool: f.db.pool }, recipient, next));
+    } while (next !== null);
+    expect(
+      (
+        await f.db.admin.query('SELECT 1 FROM content.conversation_notice_mute WHERE route=$1 AND account_id=$2', [
+          route,
+          recipient,
+        ])
+      ).rows,
+    ).toEqual([]);
+  } finally {
+    await f.close();
+  }
+}, 120_000);
 
 test('a published opening delivers mentions once and required outcomes survive optional toggles', async () => {
   const driver = await createContentNotificationDriver();

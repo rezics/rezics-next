@@ -321,6 +321,30 @@ END $$;
 
 
 --
+-- Name: append_individual_enrollment_key(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.append_individual_enrollment_key() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM semantic.public_filter_home_enrollment h JOIN semantic.public_filter_enrollment_word w
+      ON (w.partition_no,w.input_key,w.generation_block)=(h.partition_no,NEW.input_key,h.key_generation/64)
+      AND get_bit(w.members,(h.key_generation%64)::integer)=1
+    WHERE (h.partition_no,h.bootstrap,h.registration_partition,h.registration)=
+      (NEW.partition_no,NEW.bootstrap,NEW.registration_partition,NEW.registration)
+  ) THEN RETURN NULL; END IF;
+  INSERT INTO semantic.public_filter_individual_key_enrollment
+    (partition_no,input_key,registration_partition,registration,bootstrap,enrollment_generation)
+  VALUES (NEW.partition_no,NEW.input_key,NEW.registration_partition,NEW.registration,NEW.bootstrap,NEW.enrollment_generation)
+  ON CONFLICT DO NOTHING;
+  IF FOUND THEN RETURN NEW; END IF;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: append_record_source_set(integer, uuid, integer, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -2372,6 +2396,24 @@ BEGIN
  
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: capture_source_update_report_basis(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.capture_source_update_report_basis() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE basis_key bigint;
+BEGIN
+  INSERT INTO semantic.erasure_provenance(partition_no, transaction_id)
+  VALUES (NEW.partition_no, NEW.id)
+  RETURNING record_key INTO basis_key;
+  PERFORM semantic.capture_erasure_roles(NEW.partition_no, 'write_basis', basis_key, NEW.id);
+  RETURN NEW;
+END;
+$$;
 
 
 --
@@ -4455,6 +4497,30 @@ END; $$;
 
 
 --
+-- Name: preserve_library_pending_scope_claim(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.preserve_library_pending_scope_claim() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.library_pending_claim_transaction_id IS NOT NULL THEN
+    IF (NEW.library_pending_claim_transaction_id,NEW.library_pending_claim_digest)
+       IS DISTINCT FROM (OLD.library_pending_claim_transaction_id,OLD.library_pending_claim_digest) THEN
+      RAISE EXCEPTION 'identity_scope_pending_claim_immutable' USING ERRCODE='23514';
+    END IF;
+    NEW.library_pending_claim_xid := COALESCE(OLD.library_pending_claim_xid,OLD.xmin);
+  ELSIF NEW.library_pending_claim_transaction_id IS NOT NULL THEN
+    NEW.library_pending_claim_xid := pg_current_xact_id()::xid;
+  ELSE
+    NEW.library_pending_claim_xid := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: prevent_fact_mutation(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -4766,6 +4832,41 @@ BEGIN
     RETURN NEXT h;
   END LOOP;
 END $$;
+
+
+--
+-- Name: public_filter_enrollment_page(integer, text, bigint, bigint, integer, text, uuid, integer); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_enrollment_page(home integer, wanted_key text, cutoff bigint, after_generation bigint, after_home integer, after_registration text, after_bootstrap uuid, page_size integer) RETURNS TABLE(enrollment_generation bigint, registration_partition integer, registration text, bootstrap uuid)
+    LANGUAGE sql STABLE ROWS 100
+    AS $_$
+WITH words AS MATERIALIZED (
+  SELECT w.generation_block,w.members FROM semantic.public_filter_enrollment_word w
+  WHERE (w.partition_no,w.input_key)=($1,$2) AND w.generation_block BETWEEN $4/64 AND $3/64
+  ORDER BY w.generation_block LIMIT ($8+2)
+), marked AS MATERIALIZED (
+  SELECT w.generation_block*64+bit_no AS generation
+  FROM words w CROSS JOIN generate_series(0,63) bit_no
+  WHERE get_bit(w.members,bit_no)=1 AND w.generation_block*64+bit_no BETWEEN $4 AND $3
+  ORDER BY generation LIMIT ($8+1)
+), compact AS (
+  SELECT h.key_generation,h.registration_partition,h.registration,h.bootstrap
+  FROM marked m CROSS JOIN LATERAL (
+    SELECT h.key_generation,h.registration_partition,h.registration,h.bootstrap
+    FROM semantic.public_filter_home_enrollment h WHERE (h.partition_no,h.key_generation)=($1,m.generation)
+    LIMIT 1
+  ) h WHERE (h.key_generation,h.registration_partition,h.registration,h.bootstrap)>($4,$5,$6 COLLATE "C",$7)
+), individual AS (
+  SELECT e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap
+  FROM semantic.public_filter_individual_key_enrollment e
+  WHERE (e.partition_no,e.input_key)=($1,$2) AND e.enrollment_generation<=$3
+    AND (e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap)>($4,$5,$6 COLLATE "C",$7)
+  ORDER BY e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap LIMIT $8
+)
+SELECT all_keys.* FROM (SELECT * FROM individual UNION ALL SELECT * FROM compact) all_keys
+ORDER BY all_keys.enrollment_generation,all_keys.registration_partition,all_keys.registration COLLATE "C",all_keys.bootstrap LIMIT $8
+$_$;
 
 
 --
@@ -5613,6 +5714,22 @@ BEGIN
  IF NEW.state='deleted' AND OLD.state='active' THEN NEW.deletion_generation:=gen_random_uuid(); END IF;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: retain_complete_enrollment_keys(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.retain_complete_enrollment_keys() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' OR (OLD.partition_no,OLD.key_generation,OLD.bootstrap,OLD.registration_partition,OLD.registration)
+    IS DISTINCT FROM (NEW.partition_no,NEW.key_generation,NEW.bootstrap,NEW.registration_partition,NEW.registration) THEN
+    RAISE EXCEPTION 'Original Source key enrollment is immutable' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
 
 
 --
@@ -8795,7 +8912,9 @@ CREATE TABLE semantic.identity_epoch_job (
     prearm_phase text DEFAULT 'prearm-open'::text NOT NULL,
     prearm_transaction_id uuid,
     cancellation_transaction_id uuid,
+    follows_hold uuid[],
     CONSTRAINT identity_epoch_job_epoch_check CHECK ((epoch > 0)),
+    CONSTRAINT identity_epoch_job_follows_hold_check CHECK (((follows_hold IS NULL) OR ((cardinality(follows_hold) >= 1) AND (cardinality(follows_hold) <= 40)))),
     CONSTRAINT identity_epoch_job_prearm_phase_check CHECK ((prearm_phase = ANY (ARRAY['prearm-open'::text, 'prearm-sealed'::text, 'claiming'::text]))),
     CONSTRAINT identity_epoch_job_remainder_check CHECK (((remainder_terminal IS NULL) OR (((intent ->> 'kind'::text) = ANY (ARRAY['repoint'::text, 'unmerge'::text])) AND ((remainder_terminal)::text <> (intent ->> 'original'::text))))),
     CONSTRAINT identity_epoch_job_state_check CHECK ((state = ANY (ARRAY['preparing'::text, 'pending'::text, 'cancelling'::text, 'cancelled'::text, 'published'::text])))
@@ -8884,6 +9003,8 @@ CREATE TABLE semantic.identity_epoch_mapping_head (
     outputs jsonb NOT NULL,
     transaction_id uuid NOT NULL,
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
+    follow_enrolled_through integer,
+    CONSTRAINT identity_epoch_mapping_head_follow_range CHECK (((follow_enrolled_through IS NULL) OR ((follow_enrolled_through >= 0) AND (follow_enrolled_through <= unit)))),
     CONSTRAINT identity_epoch_mapping_head_frontier_check CHECK (((jsonb_array_length((frontier -> 'after'::text)) <= 8) AND (octet_length((frontier)::text) <= 2048))),
     CONSTRAINT identity_epoch_mapping_head_outputs_check CHECK ((jsonb_array_length(outputs) <= 2)),
     CONSTRAINT identity_epoch_mapping_head_payload_check CHECK ((octet_length((payload)::text) <= 4096)),
@@ -8915,7 +9036,12 @@ CREATE TABLE semantic.identity_epoch_mapping_plan (
     unit integer NOT NULL,
     plan_digest text NOT NULL,
     home integer NOT NULL,
-    erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL
+    erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
+    follow_classified boolean DEFAULT false NOT NULL,
+    follow_original uuid,
+    follow_previous_terminal uuid,
+    follow_terminal uuid,
+    CONSTRAINT identity_epoch_mapping_plan_follow_shape CHECK ((((follow_original IS NULL) AND (follow_previous_terminal IS NULL) AND (follow_terminal IS NULL)) OR (follow_classified AND (follow_original IS NOT NULL) AND (follow_previous_terminal IS NOT NULL) AND (follow_terminal IS NOT NULL) AND (home = (((get_byte(uuid_send(follow_original), 10) * 256) + get_byte(uuid_send(follow_original), 11)) / 16)))))
 );
 
 
@@ -10212,8 +10338,14 @@ CREATE TABLE semantic.identity_scope_completion (
     after_key jsonb,
     version bigint DEFAULT 1 NOT NULL,
     complete boolean DEFAULT false NOT NULL,
+    library_pending_claim_digest text,
+    library_pending_claim_transaction_id uuid,
+    library_pending_claim_xid xid,
+    foreign_driver_manifest jsonb,
     CONSTRAINT identity_scope_completion_after_key_check CHECK ((octet_length((after_key)::text) <= 512)),
     CONSTRAINT identity_scope_completion_attempt_check CHECK ((octet_length((attempt)::text) <= 1024)),
+    CONSTRAINT identity_scope_completion_foreign_driver_manifest_check CHECK (((foreign_driver_manifest IS NULL) OR ((jsonb_typeof(foreign_driver_manifest) = 'object'::text) AND (octet_length((foreign_driver_manifest)::text) <= 2048) AND COALESCE((jsonb_array_length((foreign_driver_manifest -> 'drivers'::text)) = 6), false)))),
+    CONSTRAINT identity_scope_completion_library_pending_claim_check CHECK ((((library_pending_claim_digest IS NULL) AND (library_pending_claim_transaction_id IS NULL)) OR ((library_pending_claim_digest IS NOT NULL) AND (library_pending_claim_transaction_id IS NOT NULL) AND (library_pending_claim_digest ~ '^[0-9a-f]{64}$'::text)))),
     CONSTRAINT identity_scope_completion_seal_check CHECK ((octet_length((seal)::text) <= 4096)),
     CONSTRAINT identity_scope_completion_version_check CHECK ((version > 0))
 );
@@ -10285,7 +10417,9 @@ CREATE TABLE semantic.identity_scope_forward (
     directory_home integer,
     directory_generation uuid,
     directory_group uuid,
+    directory_reroute boolean DEFAULT false NOT NULL,
     CONSTRAINT identity_scope_directory_intent CHECK ((((directory_home IS NULL) AND (directory_generation IS NULL) AND (directory_group IS NULL)) OR ((directory_home IS NOT NULL) AND (directory_generation IS NOT NULL) AND (directory_group IS NOT NULL)))),
+    CONSTRAINT identity_scope_directory_reroute_check CHECK (((NOT directory_reroute) OR ((original IS NOT NULL) AND (ticket IS NULL) AND sending_known AND (directory_home IS NOT NULL)))),
     CONSTRAINT identity_scope_forward_directory_home_check CHECK (((directory_home >= 0) AND (directory_home <= 4095)))
 );
 
@@ -10763,6 +10897,21 @@ CREATE TABLE semantic.public_filter_bootstrap_account (
 
 
 --
+-- Name: public_filter_enrollment_word; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.public_filter_enrollment_word (
+    partition_no integer NOT NULL,
+    input_key text NOT NULL COLLATE pg_catalog."C",
+    generation_block bigint NOT NULL,
+    members bit(64) NOT NULL,
+    CONSTRAINT public_filter_enrollment_word_generation_block_check CHECK ((generation_block >= 0)),
+    CONSTRAINT public_filter_enrollment_word_members_check CHECK ((members <> (0)::bit(64)))
+)
+WITH (fillfactor='80');
+
+
+--
 -- Name: public_filter_home_enrollment; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -10783,7 +10932,9 @@ CREATE TABLE semantic.public_filter_home_enrollment (
     key_digest text,
     receipt text,
     creation_consumer text,
+    key_generation bigint,
     CONSTRAINT public_filter_home_enrollment_check CHECK (((native_revision IS NULL) = (native_claim_revision IS NULL))),
+    CONSTRAINT public_filter_home_enrollment_check1 CHECK (((key_generation > 0) AND complete AND (receipt IS NOT NULL))),
     CONSTRAINT public_filter_home_enrollment_creation_consumer_check CHECK ((creation_consumer ~ '^public_filter_[0-9a-f]{32}$'::text)),
     CONSTRAINT public_filter_home_enrollment_creation_position_check CHECK ((creation_position >= 0)),
     CONSTRAINT public_filter_home_enrollment_key_digest_check CHECK ((key_digest ~ '^[0-9a-f]{64}$'::text)),
@@ -10796,18 +10947,41 @@ CREATE TABLE semantic.public_filter_home_enrollment (
 
 
 --
--- Name: public_filter_key_enrollment; Type: TABLE; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment; Type: TABLE; Schema: semantic; Owner: -
 --
 
-CREATE TABLE semantic.public_filter_key_enrollment (
-    partition_no integer NOT NULL,
-    input_key text NOT NULL COLLATE pg_catalog."C",
-    registration_partition integer NOT NULL,
-    registration text NOT NULL COLLATE pg_catalog."C",
-    bootstrap uuid NOT NULL,
-    enrollment_generation bigint NOT NULL,
+CREATE TABLE semantic.public_filter_individual_key_enrollment (
+    partition_no integer CONSTRAINT public_filter_key_enrollment_partition_no_not_null NOT NULL,
+    input_key text CONSTRAINT public_filter_key_enrollment_input_key_not_null NOT NULL COLLATE pg_catalog."C",
+    registration_partition integer CONSTRAINT public_filter_key_enrollment_registration_partition_not_null NOT NULL,
+    registration text CONSTRAINT public_filter_key_enrollment_registration_not_null NOT NULL COLLATE pg_catalog."C",
+    bootstrap uuid CONSTRAINT public_filter_key_enrollment_bootstrap_not_null NOT NULL,
+    enrollment_generation bigint CONSTRAINT public_filter_key_enrollment_enrollment_generation_not_null NOT NULL,
     CONSTRAINT public_filter_key_enrollment_enrollment_generation_check CHECK ((enrollment_generation >= 0))
 );
+
+
+--
+-- Name: public_filter_key_enrollment; Type: VIEW; Schema: semantic; Owner: -
+--
+
+CREATE VIEW semantic.public_filter_key_enrollment AS
+ SELECT public_filter_individual_key_enrollment.partition_no,
+    public_filter_individual_key_enrollment.input_key,
+    public_filter_individual_key_enrollment.registration_partition,
+    public_filter_individual_key_enrollment.registration,
+    public_filter_individual_key_enrollment.bootstrap,
+    public_filter_individual_key_enrollment.enrollment_generation
+   FROM semantic.public_filter_individual_key_enrollment
+UNION ALL
+ SELECT h.partition_no,
+    w.input_key,
+    h.registration_partition,
+    h.registration,
+    h.bootstrap,
+    h.key_generation AS enrollment_generation
+   FROM (semantic.public_filter_home_enrollment h
+     JOIN semantic.public_filter_enrollment_word w ON (((w.partition_no = h.partition_no) AND (w.generation_block = (h.key_generation / 64)) AND (get_bit(w.members, ((h.key_generation % (64)::bigint))::integer) = 1))));
 
 
 --
@@ -11648,6 +11822,24 @@ CREATE TABLE semantic.source_record (
 
 
 --
+-- Name: source_update_report; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.source_update_report (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route / 16)) STORED NOT NULL,
+    id uuid NOT NULL,
+    evidence_url text NOT NULL,
+    source_modified_on date NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT source_update_report_evidence_url_check CHECK (((char_length(evidence_url) >= 1) AND (char_length(evidence_url) <= 2048))),
+    CONSTRAINT source_update_report_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT source_update_report_source_modified_on_check CHECK (((source_modified_on >= '0001-01-01'::date) AND (source_modified_on <= '9999-12-31'::date)))
+);
+
+
+--
 -- Name: statement_disclosure; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -11991,6 +12183,19 @@ CREATE TABLE semantic.title_input_home_revision (
     writer_xid xid8,
     CONSTRAINT title_input_home_revision_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT title_input_home_revision_revision_check CHECK ((revision >= 0))
+);
+
+
+--
+-- Name: withdrawn_proposal; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.withdrawn_proposal (
+    account_id uuid NOT NULL,
+    purge_after timestamp with time zone NOT NULL,
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    candidate_id uuid NOT NULL
 );
 
 
@@ -13651,6 +13856,14 @@ ALTER TABLE ONLY semantic.public_filter_bootstrap
 
 
 --
+-- Name: public_filter_enrollment_word public_filter_enrollment_word_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.public_filter_enrollment_word
+    ADD CONSTRAINT public_filter_enrollment_word_pkey PRIMARY KEY (partition_no, input_key, generation_block);
+
+
+--
 -- Name: public_filter_home_enrollment public_filter_home_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -13659,10 +13872,10 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment public_filter_key_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.public_filter_key_enrollment
+ALTER TABLE ONLY semantic.public_filter_individual_key_enrollment
     ADD CONSTRAINT public_filter_key_enrollment_pkey PRIMARY KEY (partition_no, input_key, registration_partition, registration, bootstrap);
 
 
@@ -14083,6 +14296,14 @@ ALTER TABLE ONLY semantic.source_record
 
 
 --
+-- Name: source_update_report source_update_report_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.source_update_report
+    ADD CONSTRAINT source_update_report_pkey PRIMARY KEY (partition_no, id);
+
+
+--
 -- Name: statement_disclosure statement_disclosure_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -14275,6 +14496,14 @@ ALTER TABLE ONLY semantic.title_input_home_revision
 
 
 --
+-- Name: withdrawn_proposal withdrawn_proposal_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.withdrawn_proposal
+    ADD CONSTRAINT withdrawn_proposal_pkey PRIMARY KEY (route, subject_id, candidate_id);
+
+
+--
 -- Name: acceptance_current_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -14338,6 +14567,13 @@ CREATE UNIQUE INDEX candidate_erasure_key ON semantic.candidate USING btree (era
 
 
 --
+-- Name: candidate_isbn_edition_lookup; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX candidate_isbn_edition_lookup ON semantic.candidate USING btree (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((property = 'schema:isbn'::text) AND (((statement -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
+
+
+--
 -- Name: candidate_page; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -14356,6 +14592,13 @@ CREATE INDEX candidate_revision_detail ON semantic.candidate USING btree (route,
 --
 
 CREATE INDEX candidate_scope_leaf_pair ON semantic.candidate USING btree (route, subject_id, property, (((statement -> 'value'::text) ->> 'content'::text)), candidate_id) WHERE ((((statement -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (((statement -> 'value'::text) ->> 'content'::text) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text));
+
+
+--
+-- Name: candidate_selected_follows_slots; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX candidate_selected_follows_slots ON semantic.candidate USING btree (route, subject_id, slot_id) WHERE ((property = 'wdt:P155'::text) AND (((statement -> 'value'::text) ->> 'type'::text) = 'value'::text));
 
 
 --
@@ -14667,6 +14910,13 @@ CREATE UNIQUE INDEX fact_erasure_key ON semantic.fact USING btree (route, erasur
 
 
 --
+-- Name: fact_isbn_edition_lookup; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX fact_isbn_edition_lookup ON semantic.fact USING btree (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (property = 'schema:isbn'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
+
+
+--
 -- Name: fact_label; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -14692,6 +14942,13 @@ CREATE INDEX fact_publication_relations ON semantic.fact USING btree (route, sub
 --
 
 CREATE INDEX fact_scope_leaf_pair ON semantic.fact USING btree (route, subject_id, property, (((body -> 'value'::text) ->> 'content'::text)), erasure_key) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (((body -> 'value'::text) ->> 'content'::text) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text));
+
+
+--
+-- Name: fact_selected_follows_slots; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX fact_selected_follows_slots ON semantic.fact USING btree (route, subject_id, slot_id) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (property = 'wdt:P155'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
 
 
 --
@@ -14842,6 +15099,13 @@ CREATE UNIQUE INDEX identity_epoch_input_erasure_key ON semantic.identity_epoch_
 
 
 --
+-- Name: identity_epoch_job_active_follows_hold; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX identity_epoch_job_active_follows_hold ON semantic.identity_epoch_job USING gin (follows_hold) WHERE ((follows_hold IS NOT NULL) AND (state = ANY (ARRAY['preparing'::text, 'pending'::text, 'cancelling'::text])));
+
+
+--
 -- Name: identity_epoch_job_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -14951,6 +15215,13 @@ CREATE UNIQUE INDEX identity_epoch_mapping_payload_erasure_key ON semantic.ident
 --
 
 CREATE UNIQUE INDEX identity_epoch_mapping_plan_erasure_key ON semantic.identity_epoch_mapping_plan USING btree (partition_no, erasure_key);
+
+
+--
+-- Name: identity_epoch_mapping_plan_follow_originals; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX identity_epoch_mapping_plan_follow_originals ON semantic.identity_epoch_mapping_plan USING btree (partition_no, job_id, unit) WHERE (follow_original IS NOT NULL);
 
 
 --
@@ -15119,6 +15390,13 @@ CREATE INDEX identity_epoch_source_hold_key ON semantic.identity_epoch_admission
 --
 
 CREATE UNIQUE INDEX identity_epoch_step_erasure_key ON semantic.identity_epoch_step USING btree (partition_no, erasure_key);
+
+
+--
+-- Name: identity_epoch_step_library_admitted_directory; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE UNIQUE INDEX identity_epoch_step_library_admitted_directory ON semantic.identity_epoch_step USING btree (partition_no, job_id, job_epoch, ((((frontier -> 'after'::text) ->> 3))::numeric)) WHERE ((step = 'library-private-follow-counts'::text) AND (state = 'more'::text) AND (version = 1) AND (((frontier -> 'after'::text) ->> 0) = 'library-prearm-directory'::text));
 
 
 --
@@ -15521,10 +15799,17 @@ CREATE INDEX public_filter_bootstrap_queried_observation ON semantic.public_filt
 
 
 --
+-- Name: public_filter_complete_key_generation; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE UNIQUE INDEX public_filter_complete_key_generation ON semantic.public_filter_home_enrollment USING btree (partition_no, key_generation) WHERE (key_generation IS NOT NULL);
+
+
+--
 -- Name: public_filter_key_enrollment_window; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX public_filter_key_enrollment_window ON semantic.public_filter_key_enrollment USING btree (partition_no, input_key, enrollment_generation, registration_partition, registration, bootstrap);
+CREATE INDEX public_filter_key_enrollment_window ON semantic.public_filter_individual_key_enrollment USING btree (partition_no, input_key, enrollment_generation, registration_partition, registration, bootstrap);
 
 
 --
@@ -15864,6 +16149,13 @@ CREATE INDEX source_record_tuple_point ON semantic.source_record USING hash ((((
 
 
 --
+-- Name: source_update_report_recent; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX source_update_report_recent ON semantic.source_update_report USING btree (route, subject_id, recorded_at DESC, id DESC);
+
+
+--
 -- Name: statement_disclosure_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -15959,6 +16251,13 @@ CREATE INDEX subject_retention_privacy_pin ON semantic.public_filter_home_enroll
 --
 
 CREATE INDEX term_head_active ON semantic.term_head USING btree (route, subject_id, kind, language) WHERE active;
+
+
+--
+-- Name: withdrawn_proposal_account_page; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX withdrawn_proposal_account_page ON semantic.withdrawn_proposal USING btree (account_id, purge_after, subject_id, candidate_id);
 
 
 --
@@ -16183,6 +16482,41 @@ CREATE CONSTRAINT TRIGGER definition_activation_erasure_capture AFTER INSERT OR 
 --
 
 CREATE CONSTRAINT TRIGGER definition_release_erasure_capture AFTER INSERT OR UPDATE ON semantic.definition_release DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_definition_release_erasure();
+
+
+--
+-- Name: public_filter_bootstrap discovery_receiver_bootstrap; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_bootstrap AFTER INSERT OR DELETE OR UPDATE OF state, queried, owner_epoch, coverage_generation, coverage_root, coverage_sealed, account_after, coverage_after, publication_job, coverage_publication, read_definition, consumer, snapshot_kind ON semantic.public_filter_bootstrap FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_receiver_change();
+
+
+--
+-- Name: public_filter_home_enrollment discovery_receiver_enrollment_retention; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_enrollment_retention AFTER DELETE OR UPDATE OF partition_no, bootstrap, registration_partition, registration, read_definition, owner_epoch, source_position, native_revision, native_claim_revision, complete, creation_position, native_enqueue_revision, receipt, creation_consumer ON semantic.public_filter_home_enrollment FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_repair_retention_change();
+
+
+--
+-- Name: public_filter_repair_step discovery_receiver_terminal_step; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_terminal_step AFTER INSERT OR DELETE OR UPDATE OF ack_after, verified_root, verified_next ON semantic.public_filter_repair_step FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_receiver_change();
+
+
+--
+-- Name: public_filter_privacy_head discovery_replacement_privacy_head; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_replacement_privacy_head AFTER INSERT OR DELETE OR UPDATE OF partition_no, "position", owner_epoch, population_fenced ON semantic.public_filter_privacy_head FOR EACH ROW EXECUTE FUNCTION search.advance_discovery_privacy_revision();
+
+
+--
+-- Name: public_filter_privacy_pending discovery_replacement_privacy_pending; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_replacement_privacy_pending AFTER INSERT OR DELETE OR UPDATE OF partition_no, input_key, owner_epoch, through_position, enqueue_revision, native_revision, native_claim_revision, live ON semantic.public_filter_privacy_pending FOR EACH ROW EXECUTE FUNCTION search.advance_discovery_privacy_revision();
 
 
 --
@@ -17809,6 +18143,13 @@ CREATE TRIGGER identity_scope_consumer_summary_guard BEFORE INSERT OR DELETE OR 
 
 
 --
+-- Name: identity_scope_completion identity_scope_pending_claim_provenance; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER identity_scope_pending_claim_provenance BEFORE INSERT OR UPDATE ON semantic.identity_scope_completion FOR EACH ROW EXECUTE FUNCTION semantic.preserve_library_pending_scope_claim();
+
+
+--
 -- Name: identity_epoch_source_consumer_terminal identity_source_consumer_binding_fence; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -17928,6 +18269,13 @@ CREATE TRIGGER public_filter_ack_privacy_loss AFTER DELETE ON semantic.public_fi
 
 
 --
+-- Name: public_filter_key_enrollment public_filter_append_individual_key; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_append_individual_key INSTEAD OF INSERT ON semantic.public_filter_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.append_individual_enrollment_key();
+
+
+--
 -- Name: public_filter_bootstrap public_filter_bootstrap_baseline_seal; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -17977,10 +18325,17 @@ CREATE TRIGGER public_filter_home_receipt_immutable BEFORE UPDATE ON semantic.pu
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_generation_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+-- Name: public_filter_home_enrollment public_filter_keep_complete_enrollment_keys; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER public_filter_key_generation_immutable BEFORE UPDATE ON semantic.public_filter_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_key_generation();
+CREATE TRIGGER public_filter_keep_complete_enrollment_keys BEFORE DELETE OR UPDATE OF partition_no, key_generation, bootstrap, registration_partition, registration ON semantic.public_filter_home_enrollment FOR EACH ROW WHEN ((old.key_generation IS NOT NULL)) EXECUTE FUNCTION semantic.retain_complete_enrollment_keys();
+
+
+--
+-- Name: public_filter_individual_key_enrollment public_filter_key_generation_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_key_generation_immutable BEFORE UPDATE ON semantic.public_filter_individual_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_key_generation();
 
 
 --
@@ -18268,6 +18623,13 @@ CREATE TRIGGER selection_state_search_canonical_generation AFTER INSERT OR DELET
 --
 
 CREATE CONSTRAINT TRIGGER source_candidate_erasure_capture AFTER INSERT OR UPDATE ON semantic.source_candidate DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_source_candidate_erasure();
+
+
+--
+-- Name: source_update_report source_update_report_basis_capture; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER source_update_report_basis_capture AFTER INSERT ON semantic.source_update_report DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_source_update_report_basis();
 
 
 --
@@ -19793,6 +20155,14 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
+-- Name: public_filter_enrollment_word public_filter_enrollment_word_partition_no_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.public_filter_enrollment_word
+    ADD CONSTRAINT public_filter_enrollment_word_partition_no_fkey FOREIGN KEY (partition_no) REFERENCES core.partition(partition_no);
+
+
+--
 -- Name: public_filter_home_enrollment public_filter_home_enrollment_partition_no_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -19801,10 +20171,10 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_enrollment_partition_no_bootstrap_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment public_filter_key_enrollment_partition_no_bootstrap_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.public_filter_key_enrollment
+ALTER TABLE ONLY semantic.public_filter_individual_key_enrollment
     ADD CONSTRAINT public_filter_key_enrollment_partition_no_bootstrap_fkey FOREIGN KEY (partition_no, bootstrap) REFERENCES semantic.public_filter_home_enrollment(partition_no, bootstrap);
 
 
@@ -20097,6 +20467,22 @@ ALTER TABLE ONLY semantic.source_candidate
 
 
 --
+-- Name: source_update_report source_update_report_partition_no_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.source_update_report
+    ADD CONSTRAINT source_update_report_partition_no_id_fkey FOREIGN KEY (partition_no, id) REFERENCES editorial.write_basis(partition_no, transaction_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: source_update_report source_update_report_route_subject_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.source_update_report
+    ADD CONSTRAINT source_update_report_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id) ON DELETE CASCADE;
+
+
+--
 -- Name: statement_disclosure statement_disclosure_route_subject_id_candidate_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -20150,6 +20536,14 @@ ALTER TABLE ONLY semantic.subject_source_step_v1
 
 ALTER TABLE ONLY semantic.term_head
     ADD CONSTRAINT term_head_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id);
+
+
+--
+-- Name: withdrawn_proposal withdrawn_proposal_route_subject_id_candidate_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.withdrawn_proposal
+    ADD CONSTRAINT withdrawn_proposal_route_subject_id_candidate_id_fkey FOREIGN KEY (route, subject_id, candidate_id) REFERENCES semantic.record_lifecycle(route, subject_id, candidate_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
 
 
 --

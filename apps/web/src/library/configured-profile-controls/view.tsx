@@ -8,11 +8,10 @@ import { csrfHeaders } from '../../threads/composer';
 import type { useSession } from '../../session';
 import type { Release } from '../../subject/definitions';
 import type { CopyItem, CopyRemoved } from '../copies-read';
-import { isMangaLibrarySubject } from './capabilities';
 import { readConfiguredLibraryVisit } from './actions';
 import { ConfiguredCopyPanel, configuredCopyOrigin } from './copy-panel';
 import { ConfiguredProgressPanel } from './progress-panel';
-import type { ConfiguredLibraryVisit } from './visit';
+import type { ConfiguredLibraryVisit, ConfiguredVisitInput } from './visit';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 type ReaderSession = ReturnType<typeof useSession>;
@@ -30,7 +29,6 @@ const operations = [
   'progress_session.changes',
 ] as const;
 
-const target = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const quiet = `shrink-0`;
 const linkClass = buttonVariants({
   variant: 'link',
@@ -65,10 +63,11 @@ export function configuredLibraryVisitQuery(
   copyCursor: string | null,
   ready: boolean,
   lifetime: string,
+  scope?: ConfiguredVisitInput['scope'],
 ) {
   return queryOptions({
     ...personalRead,
-    queryKey: ['configured-library-visit', subjectId, type, locale, copyCursor, lifetime] as const,
+    queryKey: ['configured-library-visit', subjectId, type, locale, copyCursor, lifetime, scope] as const,
     queryFn: () =>
       readConfiguredLibraryVisit({
         data: {
@@ -76,6 +75,7 @@ export function configuredLibraryVisitQuery(
           type,
           locale,
           ...(copyCursor ? { copyCursor } : {}),
+          ...(scope ? { scope } : {}),
         },
       }),
     enabled: personalRead.enabled && ready,
@@ -86,10 +86,8 @@ export function configuredLibraryVisitQuery(
   });
 }
 
-function identityLabel(identity: 'series' | 'volume' | null): string {
-  if (identity === 'series') return m.library_configured_series();
-  if (identity === 'volume') return m.library_configured_volume();
-  return m.library_configured_heading();
+function identityLabel(identity: 'series' | 'volume'): string {
+  return identity === 'series' ? m.library_configured_series() : m.library_configured_volume();
 }
 
 function VisitBody({
@@ -100,8 +98,11 @@ function VisitBody({
   credential,
   current,
   returnTo,
+  copyListAdmitted,
+  progressListAdmitted,
   onCopyPage,
   onRefresh,
+  progressRefresh,
 }: {
   visit: ConfiguredLibraryVisit;
   subject: { id: string; type: string; label: string };
@@ -110,8 +111,11 @@ function VisitBody({
   credential: string;
   current: (operation?: GatedOperation) => boolean;
   returnTo: string;
+  copyListAdmitted: boolean;
+  progressListAdmitted: boolean;
   onCopyPage: (cursor: string) => void;
   onRefresh: () => void;
+  progressRefresh?: { pending: boolean; read: () => void };
 }) {
   const [copies, setCopies] = useState(visit.state === 'ready' ? visit.copies.items : []);
   const visitKey = visit.state === 'ready' ? visit.copies.addKey : '';
@@ -122,17 +126,17 @@ function VisitBody({
   }
   const origin = useMemo(
     () =>
-      visit.state === 'ready'
+      visit.state === 'ready' && copyListAdmitted
         ? configuredCopyOrigin({
-            isCurrent: current,
-            headers: (operation) => (current(operation) ? csrfHeaders() : null),
+            isCurrent: (operation) => current('copy.list') && current(operation ?? 'copy.list'),
+            headers: (operation) => (current('copy.list') && current(operation ?? 'copy.list') ? csrfHeaders() : null),
             profile: visit.copies.profile,
             subjectId: subject.id,
             subjectLabel: subject.label,
             subjectType: subject.type,
           })
         : undefined,
-    [visit, subject, current],
+    [visit, subject, current, copyListAdmitted],
   );
 
   if (visit.state === 'signed-out') return null;
@@ -176,7 +180,7 @@ function VisitBody({
     <div className="h-auto mt-4 min-w-0 space-y-6 border-t border-border pt-4 [overflow-wrap:anywhere]">
       <div className="min-w-0 space-y-2">
         <h2 className="text-lg font-medium">{m.library_configured_heading()}</h2>
-        <p className="text-sm text-muted-foreground">{identityLabel(visit.identity)}</p>
+        {visit.identity && <p className="text-sm text-muted-foreground">{identityLabel(visit.identity)}</p>}
         {visit.entry.meaning === 'absent' ? (
           <p className="text-sm text-muted-foreground">{m.library_configured_absent_state()}</p>
         ) : visit.entry.meaning === 'historical' ? (
@@ -211,16 +215,19 @@ function VisitBody({
           onRemoved={onRemoved}
         />
       ) : null}
-      <ConfiguredProgressPanel
-        subjectId={subject.id}
-        type={subject.type}
-        locale={locale}
-        release={release}
-        progress={visit.progress}
-        credential={credential}
-        current={current}
-        onAcknowledged={onRefresh}
-      />
+      {progressListAdmitted && (
+        <ConfiguredProgressPanel
+          subjectId={subject.id}
+          type={subject.type}
+          locale={locale}
+          release={release}
+          progress={visit.progress}
+          credential={credential}
+          current={() => current('progress_session.list')}
+          onAcknowledged={onRefresh}
+          refresh={progressRefresh}
+        />
+      )}
       <Exposure operation="library_entry.get">
         <a className={linkClass} href={returnTo}>
           {m.library_configured_return()}
@@ -230,7 +237,7 @@ function VisitBody({
   );
 }
 
-/** Mounted owner-private manga Library visit: profile, copies, one manual measure, result and return. */
+/** Mounted owner-private Library visit using the current released Subject profile. */
 export function ConfiguredProfileControls({
   subject,
   locale,
@@ -251,6 +258,8 @@ export function ConfiguredProfileControls({
   const { store: admission } = useLibraryWorkspaceAdmission(operations);
   const [copyCursor, setCopyCursor] = useState<string | null>(null);
   const lifetime = useRef({ id: crypto.randomUUID(), active: true });
+  const latestSession = useRef(session);
+  latestSession.current = session;
   useEffect(
     () => () => {
       lifetime.current.active = false;
@@ -261,28 +270,35 @@ export function ConfiguredProfileControls({
     session.state === 'signed-in' &&
     !!session.subject &&
     !!session.csrfToken &&
-    copyListAdmitted &&
-    progressListAdmitted &&
-    isMangaLibrarySubject(subject.type);
+    (copyListAdmitted || progressListAdmitted);
   const isCurrent = (operation?: GatedOperation) => {
-    if (!lifetime.current.active || session.state !== 'signed-in' || !session.subject) return false;
-    const gate = operation ?? 'copy.list';
-    if (!(operations as readonly string[]).includes(gate)) return false;
-    return admission.allowed(gate as (typeof operations)[number]);
+    if (
+      !lifetime.current.active ||
+      session.state !== 'signed-in' ||
+      !session.subject ||
+      latestSession.current.state !== 'signed-in' ||
+      latestSession.current.subject !== session.subject ||
+      latestSession.current.csrfToken !== session.csrfToken
+    )
+      return false;
+    if (!operation) return admission.allowed('copy.list') || admission.allowed('progress_session.list');
+    if (!(operations as readonly string[]).includes(operation)) return false;
+    return admission.allowed(operation as (typeof operations)[number]);
   };
+  const scope = copyListAdmitted ? (progressListAdmitted ? undefined : 'copies') : 'progress';
   const query = configuredLibraryVisitQuery(
     subject.id,
     subject.type,
     locale,
-    copyCursor,
+    copyListAdmitted ? copyCursor : null,
     ready && !supplied,
     lifetime.current.id,
+    scope,
   );
   const loaded = useQuery(query);
   const visit = supplied ?? loaded.data;
-  if (!isMangaLibrarySubject(subject.type) || session.state === 'signed-out') return null;
+  if (!ready || (visit && 'viewer' in visit && visit.viewer !== session.subject)) return null;
   if (!visit) {
-    if (!ready || supplied) return null;
     return loaded.isError ? (
       <ConfiguredRetry
         message={m.library_configured_unavailable()}
@@ -300,11 +316,23 @@ export function ConfiguredProfileControls({
       credential={session.csrfToken ?? ''}
       current={isCurrent}
       returnTo={returnTo}
+      copyListAdmitted={copyListAdmitted}
+      progressListAdmitted={progressListAdmitted}
       onCopyPage={(cursor) => isCurrent('copy.list') && setCopyCursor(cursor)}
       onRefresh={() => {
         if (supplied || !isCurrent()) return;
         void loaded.refetch();
       }}
+      progressRefresh={
+        supplied
+          ? undefined
+          : {
+              pending: loaded.isFetching,
+              read: () => {
+                if (isCurrent('progress_session.list')) void loaded.refetch();
+              },
+            }
+      }
     />
   );
 }

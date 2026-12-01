@@ -95,6 +95,7 @@ export type EventClassification = Readonly<{
 export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.board.watch.changed.v1': EventClassification;
     'com.rezics.content.watch.removed.v1': EventClassification;
+    'com.rezics.content.thread.reading-position.changed.v1': EventClassification;
     'com.rezics.access.account-display-name-changed.v1': EventClassification;
     'com.rezics.access.account-handle-published.v1': EventClassification;
     'com.rezics.access.account-tombstoned.v1': EventClassification;
@@ -170,6 +171,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.access.organization-created.v1': EventClassification;
     'com.rezics.access.organization-handle-published.v1': EventClassification;
     'com.rezics.access.rating-counter.changed.v1': EventClassification;
+    'com.rezics.access.realm.claim.approve.v1': EventClassification;
     'com.rezics.access.registration-expired.v1': EventClassification;
     'com.rezics.access.registration-handle-released.v1': EventClassification;
     'com.rezics.access.role-grant.change.v1': EventClassification;
@@ -213,11 +215,32 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
+    'com.rezics.community.publication-subject-candidate.projected.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-intent.opened.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-intent.aborted.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-subject-reservation.recorded.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-subject-reservation.dispatched.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.community.realm.ban.v1': EventClassification;
     'com.rezics.community.realm.board-scheme.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
+    'com.rezics.community.realm.claim-withdrawn.v1': EventClassification;
     'com.rezics.community.realm.created.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];
@@ -271,6 +294,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.edition.unpublished.v1': EventClassification;
     'com.rezics.content.edition.creator-indexed.v1': EventClassification;
     'com.rezics.content.knowledge.notebook.created.v1': EventClassification;
+    'com.rezics.content.knowledge.notebook.renamed.v1': EventClassification;
     'com.rezics.content.knowledge.document.created.v1': EventClassification;
     'com.rezics.content.knowledge.document.revised.v1': EventClassification;
     'com.rezics.content.knowledge.publication.changed.v1': EventClassification;
@@ -300,6 +324,11 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.post.created.v1': EventClassification;
     'com.rezics.content.post.erased.v1': EventClassification;
     'com.rezics.content.reaction.changed.v1': EventClassification;
+    'com.rezics.content.community-poll.ballot-changed.v1': EventClassification;
+    'com.rezics.content.community-poll.closed.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.content.report-reporter.erased.v1': EventClassification;
     'com.rezics.content.report-reporter.projected.v1': EventClassification;
     'com.rezics.content.catalogue-report.projected.v1': EventClassification;
@@ -307,6 +336,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.report.created.v1': EventClassification;
     'com.rezics.content.report.evidence-erased.v1': EventClassification;
     'com.rezics.content.report.resolved.v1': EventClassification;
+    'com.rezics.content.report.withdrawn.v1': EventClassification;
     'com.rezics.content.revision.created.v1': EventClassification;
     'com.rezics.content.source_fence.taken_down.v1': EventClassification;
     'com.rezics.content.subject-thread.projected.v1': Readonly<{
@@ -477,6 +507,10 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         roles: readonly [];
     }>;
     'com.rezics.subject.merged.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.source-update.reported.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;

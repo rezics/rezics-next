@@ -38,6 +38,7 @@ import { ComposerAttachmentEpisode } from './thread-upload-episode/attachments';
 import { ComposerAttachmentRow } from './thread-upload-episode/attachment-row';
 import { ExistingReviewNotice } from './write-prompts';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
+import { threadTitleCodeUnitLimit } from './authoring-limits';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-departure';
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
@@ -70,7 +71,7 @@ type WritingRequest<Result, Value> = {
 
 // Deliberate form actions only; the rich editor owns its formatting and image controls.
 const authoringActionClassName =
-  'h-auto min-h-7 max-w-full shrink leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'h-auto min-h-7 max-w-full shrink leading-snug whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 pointer-coarse:min-h-11';
 
 function writingActionLabel(action: WritingAction): string {
   switch (action) {
@@ -133,7 +134,10 @@ function WritingRequestRecovery({
         <p className="text-sm text-muted-foreground">{m.thread_recovery_revision({ revision: request.revisionId })}</p>
       ) : null}
       <details className="min-w-0 rounded-lg border border-border bg-background p-3">
-        <summary className={`${authoringActionClassName} cursor-pointer rounded-md`} aria-controls={reader}>
+        <summary
+          className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}
+          aria-controls={reader}
+        >
           {m.thread_recovery_submitted()}
         </summary>
         <section id={reader} aria-label={m.thread_recovery_submitted()} className="min-w-0 space-y-3 pt-3">
@@ -676,6 +680,8 @@ type PostComposerProps<T, Context> = {
   initialKey: string;
   initialBody?: DocumentSnapshot;
   titleRequired?: boolean;
+  allowEmptyBody?: boolean;
+  renderTitleSuggestions?: ((title: string, focusTitle: () => void) => ReactNode) | undefined;
   localDraft?: boolean;
   canSubmit?: boolean;
   /** Current advice gates new drafts without retiring an immutable uncertain command. */
@@ -712,6 +718,8 @@ function PostComposerContent<T, Context = undefined>({
   initialKey,
   initialBody,
   titleRequired = false,
+  allowEmptyBody = false,
+  renderTitleSuggestions,
   localDraft = true,
   canSubmit = true,
   canStart = true,
@@ -803,7 +811,7 @@ function PostComposerContent<T, Context = undefined>({
     canStart &&
     canSubmit &&
     snapshotPhase === 'ready' &&
-    bodyCanSend &&
+    (bodyCanSend || allowEmptyBody) &&
     (!titleRequired || Boolean(title.trim())) &&
     !draftHasMediaIssues(failure, body) &&
     !replyIntent.current.unresolved &&
@@ -1215,7 +1223,7 @@ function PostComposerContent<T, Context = undefined>({
         replyIntent.current.unresolved ||
         pendingRef.current > 0 ||
         snapshotPhaseRef.current !== 'ready' ||
-        !hasDocumentContent(bodyRef.current) ||
+        (!hasDocumentContent(bodyRef.current) && !allowEmptyBody) ||
         !ready
       )
         return;
@@ -1361,7 +1369,11 @@ function PostComposerContent<T, Context = undefined>({
       </p>
     );
 
-  const bodyLabel = titleRequired ? m.thread_new_body_label() : m.thread_reply_label();
+  const bodyLabel = allowEmptyBody
+    ? m.thread_poll_optional_commentary()
+    : titleRequired
+      ? m.thread_new_body_label()
+      : m.thread_reply_label();
   const editorSize = titleRequired ? 'thread-opening-editor' : 'thread-reply-editor';
   const fallbackSize = titleRequired ? 'thread-opening-fallback' : 'thread-reply-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
@@ -1420,6 +1432,9 @@ function PostComposerContent<T, Context = undefined>({
               }}
               autoComplete="off"
             />
+            {!submitting && !replyIntent.current.unresolved && !acknowledged
+              ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
+              : null}
           </div>
         ) : null}
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
@@ -1551,7 +1566,7 @@ function PostComposerContent<T, Context = undefined>({
       ) : null}
       {writing || inspection ? (
         <details className="mt-4 min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {[writing ? m.thread_portable_heading() : null, inspection ? m.thread_inspection_open() : null]
               .filter(Boolean)
               .join(' · ')}
@@ -1607,6 +1622,9 @@ export function postEditFailureText(failure: EditFailure): string {
 
 type InlinePostEditorProps = {
   initialBody: DocumentSnapshot;
+  initialTitle?: string | undefined;
+  reviewSelectionKey?: string | undefined;
+  onReviewSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
   ownDraftContext?: Readonly<{
@@ -1623,19 +1641,21 @@ type InlinePostEditorProps = {
   containerId: string;
   onSubmit: (input: {
     body: DocumentSnapshot;
+    title?: string;
     revisionId: string;
     idempotencyKey: string;
     mediaIds: string[];
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onPublish?: (input: {
     body: DocumentSnapshot;
+    title?: string;
     revisionId: string;
     idempotencyKey: string;
     mediaIds: string[];
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onCancel: () => void;
   onRevisionReplacement?: () => void;
-  onSuccess: (post: RevisedPost) => void;
+  onSuccess: (post: RevisedPost, title?: string) => void;
 };
 
 export function InlinePostEditor(props: InlinePostEditorProps) {
@@ -1648,7 +1668,10 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 
 function InlinePostEditorContent({
   initialBody,
+  initialTitle,
   initialMediaIds = [],
+  reviewSelectionKey,
+  onReviewSelectionLock,
   allowPublish = false,
   ownDraftContext,
   inspectionAdmission,
@@ -1668,6 +1691,10 @@ function InlinePostEditorContent({
   const locale = getLocale();
   const labels = useMemo(() => editorLabels(), [locale]);
   const [body, setBody] = useState(initialBody);
+  const titleId = useId();
+  const [title, setTitle] = useState(initialTitle);
+  const titleRef = useRef(title);
+  const initialTitleRef = useRef(initialTitle);
   const initialBodyRef = useRef(initialBody);
   const bodyRef = useRef(body);
   const writingRevision = useRef(0);
@@ -1692,16 +1719,30 @@ function InlinePostEditorContent({
   const editIntent = useRef(new ReplyIntent(idempotencyKey));
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
+  const citationLocked = submitting || editIntent.current.unresolved || Boolean(acknowledged);
+  useLayoutEffect(() => {
+    onReviewSelectionLock?.(citationLocked);
+  }, [onReviewSelectionLock, citationLocked]);
   const commandContext = (action: 'save' | 'publish') =>
-    JSON.stringify([containerId, revisionId, session?.subject, session?.csrfToken, action]);
+    JSON.stringify([
+      containerId,
+      revisionId,
+      session?.subject,
+      session?.csrfToken,
+      action,
+      ...(reviewSelectionKey !== undefined ? [reviewSelectionKey] : []),
+    ]);
   const uncertainChanged = !editIntent.current.canPrepare(
-    { title: '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
+    { title: title ?? '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
     null,
     commandContext(commandAction),
   );
   const ready =
     snapshotPhase === 'ready' &&
     hasDocumentContent(body) &&
+    (title === undefined ||
+      title === initialTitleRef.current ||
+      (title.trim().length > 0 && title.length <= threadTitleCodeUnitLimit)) &&
     !draftHasMediaIssues(failure, body) &&
     !editIntent.current.unresolved &&
     !acknowledged;
@@ -1727,6 +1768,8 @@ function InlinePostEditorContent({
     const host = liveEditorHost();
     if (host && hostText(host) !== initialHostText()) liveHostDirtyRef.current = true;
     if (
+      reviewSelectionKey !== undefined ||
+      titleRef.current !== initialTitleRef.current ||
       liveHostDirtyRef.current ||
       JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
       snapshotPhaseRef.current !== 'ready' ||
@@ -1737,7 +1780,9 @@ function InlinePostEditorContent({
     return host !== null && hostText(host) !== initialHostText();
   }
   const departureSignature = JSON.stringify([
+    title,
     bodyRef.current,
+    reviewSelectionKey,
     revisionId,
     pendingRef.current,
     submitting,
@@ -1749,7 +1794,11 @@ function InlinePostEditorContent({
       lifetime.current() &&
       (liveDraftDirty() ||
         !editIntent.current.canPrepare(
-          { title: '', body: bodyRef.current, mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)) },
+          {
+            title: titleRef.current ?? '',
+            body: bodyRef.current,
+            mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)),
+          },
           null,
           commandContext(commandAction),
         )),
@@ -1776,7 +1825,7 @@ function InlinePostEditorContent({
     current: () => lifetime.current() && (inspectionAdmission?.current() ?? true),
     revision: () => writingRevision.current,
     snapshot: () => ({ body: bodyRef.current, phase: snapshotPhaseRef.current }),
-    title: () => null,
+    title: () => titleRef.current ?? null,
     facts: () => ({
       pendingUploads: pendingRef.current,
       attachmentIssues: failure?.reason === 'media-unavailable' ? (failure.media ?? []) : [],
@@ -1963,21 +2012,23 @@ function InlinePostEditorContent({
         setUploadNotice(m.editor_image_limit());
         return;
       }
-      const draft = { title: '', body: bodyRef.current, mediaIds: mediaIdsFromSources(sources) };
+      const draft = { title: titleRef.current ?? '', body: bodyRef.current, mediaIds: mediaIdsFromSources(sources) };
       const submitter = (event?.nativeEvent as SubmitEvent | undefined)?.submitter;
       const action = submitter instanceof HTMLButtonElement && submitter.value === 'publish' ? 'publish' : 'save';
       const sender = action === 'publish' ? onPublish : onSubmit;
       if (!sender || !editIntent.current.canPrepare(draft, null, commandContext(action))) return;
       const command = editIntent.current.prepare(draft, null, commandContext(action));
+      const submittedTitle = titleRef.current === initialTitleRef.current ? undefined : command.title;
       const input = {
         body: command.body,
+        ...(submittedTitle === undefined ? {} : { title: submittedTitle }),
         revisionId,
         idempotencyKey: command.idempotencyKey,
         mediaIds: command.mediaIds,
       };
       delivery = {
         send: () => sender(input),
-        finish: onSuccess,
+        finish: submittedTitle === undefined ? onSuccess : (post) => onSuccess(post, submittedTitle),
         workingRevision: writingRevision.current,
         credential: sessionCsrfToken(),
         locale,
@@ -2021,7 +2072,8 @@ function InlinePostEditorContent({
       }
       editIntent.current.settle(true);
       const acceptedPost = result.post;
-      const submittedBody = editIntent.current.original()!.body;
+      const submitted = editIntent.current.original()!;
+      const submittedBody = submitted.body;
       const complete = () => {
         if (!current() || request.current !== original) return;
         request.current = null;
@@ -2033,6 +2085,11 @@ function InlinePostEditorContent({
         updatePending();
         initialBodyRef.current = submittedBody;
         bodyRef.current = submittedBody;
+        if (initialTitleRef.current !== undefined) {
+          initialTitleRef.current = submitted.title;
+          titleRef.current = submitted.title;
+          setTitle(submitted.title);
+        }
         liveHostDirtyRef.current = false;
         setBody(submittedBody);
         snapshotPhaseRef.current = 'ready';
@@ -2084,6 +2141,12 @@ function InlinePostEditorContent({
     editorPendingRef.current = 0;
     updatePending();
     initialBodyRef.current = current.body;
+    if (initialTitleRef.current !== undefined) {
+      // The exact Post read alone cannot supply its current discussion title.
+      initialTitleRef.current = failure.currentTitle;
+      titleRef.current = failure.currentTitle;
+      setTitle(failure.currentTitle);
+    }
     snapshotPhaseRef.current = 'ready';
     setSnapshotPhase('ready');
     invalidateInspection();
@@ -2116,7 +2179,10 @@ function InlinePostEditorContent({
     <div
       ref={editorRoot}
       className="min-w-0 space-y-4 rounded-xl border border-border/70 bg-card p-5 [overflow-wrap:anywhere]"
-      onBeforeInputCapture={noteLiveHostInput}
+      onBeforeInputCapture={(event) => {
+        if (event.target instanceof HTMLElement && event.target.closest('[contenteditable="true"]'))
+          noteLiveHostInput();
+      }}
       onInputCapture={captureEditorInput}
       onKeyDownCapture={(event) => {
         if (event.key !== 'Escape' || submittingRef.current) return;
@@ -2148,6 +2214,24 @@ function InlinePostEditorContent({
         className="min-w-0 space-y-4 rounded-xl border border-border/60 bg-background/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
         onSubmit={submit}
       >
+        {title === undefined ? null : (
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor={titleId}>{m.thread_title_label()}</Label>
+            <Input
+              id={titleId}
+              value={title}
+              maxLength={threadTitleCodeUnitLimit}
+              autoComplete="off"
+              onChange={(event) => {
+                if (!lifetime.current()) return;
+                const next = event.currentTarget.value;
+                titleRef.current = next;
+                setTitle(next);
+                invalidateInspection();
+              }}
+            />
+          </div>
+        )}
         <p className="text-sm font-medium">{m.thread_reply_body_label()}</p>
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
@@ -2258,7 +2342,7 @@ function InlinePostEditorContent({
       </form>
       {inspection ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.thread_inspection_edit_target({ target: containerId, revision: revisionId })}
           </summary>
           <div className="mt-3 min-w-0 space-y-3">
@@ -2274,7 +2358,7 @@ function InlinePostEditorContent({
       ) : null}
       {ownDraftContext ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.own_drafts_edit_context()}
           </summary>
           <div className="mt-3 min-w-0 space-y-1 text-sm text-muted-foreground">

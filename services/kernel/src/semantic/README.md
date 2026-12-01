@@ -597,6 +597,29 @@ Semantic writes use the route action and authority below. When the authority and
 
 `POST /v1/subjects` keeps that Global Context command anchor and advertises the same parent to `viewerActions` through `x-authority-resource-types: semantic.context` and `x-authority-resource-id` of the seeded Global Context. Created subject and revision resource types remain the command products. A type label or subject read does not grant creation.
 
+## External source update reports
+
+`POST /v1/subjects/:id/source-updates` records a contributor's report that an external record was modified on a
+given day. Supply the existing Subject ID, an exact public HTTP(S) evidence URL in `evidenceUrl`, a calendar-valid
+`sourceModifiedOn` in `YYYY-MM-DD` format, and the ordinary quoted `Idempotency-Key`. Kernel stores the URL
+as supplied and returns `201 {id, recordedAt}` with the server command time. The native write basis records the
+verified actor, client and any delegated requester. The existing Global `statement:propose` grant and current
+`subject:read` eligibility both apply before receipt lookup. The ordinary account-agent write restriction also
+applies. An authorized exact retry returns the original acknowledgement.
+
+`GET /v1/subjects/:id/source-updates` returns `{reports: [{id, evidenceUrl, sourceModifiedOn, recordedAt}]}` to a
+current `subject:read` reader. It examines up to 20 latest submissions in recorded-time and ID order and omits
+those whose reporter is fenced or inactive. Reporter identity stays in native authorship. The exact original Subject
+must remain visible and unredirected. Receipt, event and write basis use native account-erasure custody, and removal
+of the write basis removes the report. The response contains no freshness verdict and the report causes no
+catalogue revision, proposal, selection, polling or automatic action. A reader can use the evidence in an
+independent ordinary proposal.
+
+The report insertion and read address the Subject's home. The read uses one indexed Subject window and at most
+20 exact write-basis and Account probes, with one bounded snapshot. The write uses one native command, exact
+Subject authorization and one report, receipt and event. The mounted test exercises independent reporter and editor
+sessions, replay, revocation, withholding and rejection of invalid input.
+
 ## Identity references
 
 `readSubjectReference(pool: Pool, id: string, authorize: (client: PoolClient) => Promise<boolean>, requestDeadline?: number): Promise<{ id: string; component: SubjectComponent } | null>`
@@ -787,6 +810,12 @@ The work is bounded by the existing page limit (1–100) and at most two address
 redirects also revalidate the original after reading the survivor. Account candidate responses use `private, no-store`;
 anonymous payloads and `no-cache` caching stay unchanged.
 
+The consent page reads `GET /v1/statements/:id/consent` with the exact source Subject, property and relation slot.
+It returns private, non-cacheable action advice for the current target owner with native Global proposal authority.
+A result can permit disclosure and retraction, limit an already disclosed assertion to retraction, or report a
+terminal retraction. Refused and temporarily unavailable responses carry no candidate or target details. The
+commands independently recheck current authority and retain their existing receipt semantics.
+
 The consent adapter and screen use only this identity and pinned property labels for the private assertion, with
 `pickText` locale fallback. Missing names are explicitly unavailable, with reload before fresh confirmation;
 this is a display guard, not a new native permission. Retraction retains its native owner admission and exact-key
@@ -831,6 +860,43 @@ references and history when checking for self-loops and cycles.
 selections. Native enforcement still requires one atomic boundary for the affected selection, overlay and identity
 owners. Native acceptance must cover sequential and concurrent closing edges, inherited edges with local overrides,
 and cycles or self-loops introduced by identity merges.
+
+The [explicit native witness](../../test/semantic/selected-follows-native.witness.ts) captures those cases through
+mounted selection and identity operations. It retains the operation outcomes, original candidate references, and
+independent forward and inverse reads over the three Subjects. In a provisioned Kernel test environment, run
+`bun test ./test/semantic/selected-follows-native.witness.ts` from `services/kernel`. Run it explicitly while the
+atomic boundary is pending so its unresolved outcomes stay visible without failing unrelated routine checks.
+
+The witness discovers original Follows slots before resolving their selected statements and the current canonical
+map. It checks the native graph and compares known statements against both projected directions. This snapshot
+observation requires all 4,096 active owners on one node and exhausts the indexed native slot keys with a
+sixteen-slot cap. Missing or moved owners, overflow and unsettled identities remain indeterminate. The addressed
+slot reader by itself has partial graph and owner coverage. An observed graph describes the specified Context and
+current release in that snapshot. A later mutation still needs an atomic reservation.
+
+The explicit reservation witness enables the staged guard on its isolated pool. Authorized adoption,
+Context reaccept at the current rejected head, creation with compact Follows, and candidate restoration lock
+native topology and read the slot and Context predicates before writing. The same transaction checks the
+resulting graph before committing. A Global write includes Contexts registered on other Follows slots, up to
+eight distinct Contexts. Authored creation pins the Global layer. Imported creation pins its installed base
+release and checks selection under the current Global layer. Moderation and contribution restoration check
+scopes where the exact restored statement becomes effective. The staged identity admission check uses the
+native mapping transform and the affected components of the current selected graph in each Context. It
+checks a Subject receipt before claiming binding custody and again before reserving the identity home.
+The synchronous Subject store uses the same check for a released binding or a fresh same-home admission.
+Successful admission retains the current and proposed weak graph components, their selected original endpoints,
+and the exact input identities on that immutable native job. An original split off during a required reversal
+remains held until the overlapping job settles, even after it becomes its own terminal.
+Staged Account verification checks the current graph release while retaining the original Accounts receipt
+and its historical release. A proven new cycle before the binding claim is a typed verification refusal.
+An overlapping hold, incomplete graph, or cycle found after the binding claim remains retryable.
+Mechanical Account reversal retains its existing privacy-completion path.
+Staged selection writes check the original and canonical endpoints of the slot they can add against
+intersecting holds. A hold applies through preparing, pending and cancelling, and leaves the active index
+only at native publication or terminal cancellation. A live hold pins the Global base definition digest.
+Global and Context extensions preserve the base Follows property and add only new term keys. The witness
+refuses an endpoint merge that closes a two-edge path, checks for absent custody, and retries the same request after removing one edge. After
+admission it checks that restoring the edge waits on the hold, then conflicts with the published quotient.
 
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 
@@ -1178,8 +1244,10 @@ Partition summaries carry committed scoped reader revisions, never max allocated
 `repair` and `retire` declarations in `identity-scope-types.ts`. Registration retains complete Source capture
 frontiers and inverse enrollment; pre-arm receiving commits the exact attempt obligation and reader revision
 together. The existing maintenance queue revisits one pending scope per selected home, with retained circular
-cursors so an unavailable scope does not prevent another scope's repair. Public structural capture is owned
-by `identity-scoped-public-source.ts`; the opaque handle only locates its committed native records.
+cursors so an unavailable scope does not prevent another scope's repair. Each scheduled turn opens the existing
+Source maintenance frame for that scope's native association and seal revalidation. Its Library plan and page
+keep their separate declared step allowance. Public structural capture is owned by `identity-scoped-public-source.ts`;
+the opaque handle only locates its committed native records.
 
 Library completion pages the original `library/identity-scope-effects.ts` native expected selections, one
 bounded page per step. Caller `records`/`receiving` arrays are optional lookup hints. Each selected committed
@@ -2426,6 +2494,18 @@ The global Context is inserted once by migration; native Context reads and disco
 - Touches: per changed statement, `1 + distinct values across both filter qualifiers` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue paged re-emission, with O(page) work per relay step and O(degree) work spread across steps. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. A Global change also probes the override index for its changed keys and adjusts those Context deltas; Global adoption reconciles the Contexts registered for that slot, so its work also includes the affected Context rows.
 - Growth check: `test/semantic/growth-inverse-pages.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
+
+### Adopted contribution evidence
+
+The private Achievement receiver resolves one exact Global adoption revision. It compares the
+candidate IDs with the immediately preceding slot head and checks that each new candidate remains
+in the latest Global selection. Rank-only edits contribute no new candidate. A missing or suppressed
+predecessor at a later head withholds evidence.
+
+Only an ordinary proposal with its original account write basis and authorship enrollment can
+qualify. Imported candidates and concealed, retracted or inactive contributions are withheld. The
+reader uses one snapshot, the keyed current and preceding heads, and at most 32 candidate probes.
+Achievement owns replay and retention of committed awards.
 
 ### Native lifecycle evidence
 

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { stepOwnerChronology } from './owner-index-continue.ts';
 import { hasLiveOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
 import { routeOf } from '../route/route.ts';
@@ -7,6 +8,7 @@ import type { LibraryProfilePin } from './profile.ts';
 import type { CanonicalRawKey } from './canonical-source-store.ts';
 import nativeFacts from './collection-source-native-facts.sql';
 import labelOriginals from './owner-index-native-label-originals.sql';
+import identityLabelOriginals from './identity-native-label-originals.sql';
 import { newestEntryState, type EntryStateCandidate } from './entry-clear-state.ts';
 
 type Client = Pick<PoolClient, 'query'>;
@@ -23,6 +25,7 @@ export async function readOwnerNativeFactPage(
   driver: OwnerNativeFactDriver,
   after: CanonicalRawKey | null,
   limit: number,
+  projectLabelAssignments = false,
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Owner fact limit must be 1..100');
   if (!['entry', 'label', 'session', 'copy'].includes(driver)) throw new TypeError('Invalid owner fact driver');
@@ -38,13 +41,29 @@ export async function readOwnerNativeFactPage(
   };
   // The native assignment PK includes legacy/unreserved and retained excluded originals too. Its label
   // key is structural coverage only; the filter later reads current full-key label truth independently.
-  const rows = driver === 'label' ? await labelOriginals.run(client, input) : await nativeFacts.run(client, input);
-  const keys = rows.map(({ storedSubjectId, factId }): CanonicalRawKey => {
+  const factKey = ({
+    storedSubjectId,
+    factId,
+  }: {
+    storedSubjectId: string | null;
+    factId: string | null;
+  }): CanonicalRawKey => {
     if (storedSubjectId === null || factId === null || routeOf(storedSubjectId) === null || routeOf(factId) === null)
       throw new TypeError('Invalid native owner fact key');
     return { driver, storedSubjectId, factId };
-  });
-  return { rows: keys.map((key) => ({ key })), after: keys.at(-1) ?? after, exhausted: keys.length < limit };
+  };
+  const facts: { key: CanonicalRawKey; assignment?: { id: string | null; deleted: boolean } }[] =
+    driver === 'label' && projectLabelAssignments
+      ? (await nativeSourceQuery(client, identityLabelOriginals, input, 'compiled')).map((row) => ({
+          key: factKey(row),
+          assignment: { id: row.assignmentId, deleted: row.deleted === true },
+        }))
+      : (
+          await (driver === 'label'
+            ? nativeSourceQuery(client, labelOriginals, input, 'compiled')
+            : nativeSourceQuery(client, nativeFacts, input, 'compiled'))
+        ).map((row) => ({ key: factKey(row) }));
+  return { rows: facts, after: facts.at(-1)?.key ?? after, exhausted: facts.length < limit };
 }
 export type OwnerIndexPhase = 'entry' | 'session' | 'copy' | 'label' | 'ready';
 export type OwnerIndexFrontier = Readonly<{ phase: OwnerIndexPhase; subject: string | null; fact: string | null }>;
@@ -300,50 +319,53 @@ export async function readOwnerOriginalPrefix(client: Client, accountId: string,
   return rows.map((row) => row.subjectId);
 }
 
-/** Native independent supports. Label parent liveness is checked even if directory cleanup is delayed. */
-export async function readOwnerOriginalTruth(client: Client, accountId: string, original: string) {
-  const { rows } = await client.query<{
-    entry: boolean;
-    label: boolean;
-    labelUnready: boolean;
-    session: boolean;
-    copy: boolean;
-    state: string | null;
-    sequence: string | null;
-    clearSequence: string | null;
-    pin: unknown;
-  }>(
-    `SELECT (EXISTS(SELECT 1 FROM library.entry WHERE route=$1 AND account_id=$2 AND subject_id=$3) OR
+const ownerEntryTruthColumns = (
+  pinProjection: string,
+) => `e.state, e.owner_write_seq::text AS sequence, ${pinProjection} AS pin,
+    c.owner_write_seq::text AS "clearSequence"`;
+const ownerEntryTruthTables = `FROM (VALUES(1)) anchor(n)
+    LEFT JOIN library.entry e ON e.route=$1 AND e.account_id=$2 AND e.subject_id=$3
+    LEFT JOIN library.entry_clear c ON c.route=$1 AND c.account_id=$2 AND c.subject_id=$3`;
+const boundedOwnerPin = 'CASE WHEN octet_length(e.library_profile_pin::text)<=8192 THEN e.library_profile_pin END';
+const ownerOriginalTruthSQL = (
+  pinProjection: string,
+) => `SELECT (EXISTS(SELECT 1 FROM library.entry WHERE route=$1 AND account_id=$2 AND subject_id=$3) OR
       EXISTS(SELECT 1 FROM library.entry_personal_fact p WHERE p.route=$1 AND p.account_id=$2 AND p.subject_id=$3
         AND (p.note IS NOT NULL OR p.priority IS NOT NULL OR EXISTS(SELECT 1 FROM library.entry_source_observation o
           WHERE o.route=p.route AND o.account_id=p.account_id AND o.subject_id=p.subject_id)))) AS entry,
-    EXISTS(SELECT 1 FROM library.label_assignment x WHERE x.route=$1 AND x.account_id=$2 AND x.subject_id=$3
-      AND x.deleted_at IS NULL AND x.slot_no IS NOT NULL AND x.assignment_id IS NOT NULL AND EXISTS(SELECT 1 FROM library.personal_label l
-        WHERE l.route=$1 AND l.account_id=$2 AND l.label_id=x.label_id AND l.deleted_at IS NULL)) AS label,
+    EXISTS(SELECT 1 FROM (
+      SELECT x.label_id FROM library.label_assignment x WHERE x.route=$1 AND x.account_id=$2 AND x.subject_id=$3
+        AND x.deleted_at IS NULL AND x.slot_no IS NOT NULL AND x.assignment_id IS NOT NULL
+      -- The reserved-slot range and unique index admit at most 32 candidates, including dormant parents.
+      ORDER BY x.label_id LIMIT 32
+    ) x WHERE EXISTS(SELECT 1 FROM library.personal_label l
+      WHERE l.route=$1 AND l.account_id=$2 AND l.label_id=x.label_id AND l.deleted_at IS NULL)) AS label,
     EXISTS(SELECT 1 FROM library.label_assignment x WHERE x.route=$1 AND x.account_id=$2 AND x.subject_id=$3
       AND x.deleted_at IS NULL AND (x.slot_no IS NULL OR x.assignment_id IS NULL)) AS "labelUnready",
     EXISTS(SELECT 1 FROM library.progress_session WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND state <> 'retired') AS session,
     EXISTS(SELECT 1 FROM library.copy WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND deletion_id IS NULL) AS copy,
-    e.state, e.owner_write_seq::text AS sequence, e.library_profile_pin AS pin,
-    c.owner_write_seq::text AS "clearSequence"
-    FROM (VALUES(1)) anchor(n)
-    LEFT JOIN library.entry e ON e.route=$1 AND e.account_id=$2 AND e.subject_id=$3
-    LEFT JOIN library.entry_clear c ON c.route=$1 AND c.account_id=$2 AND c.subject_id=$3`,
-    [...key(accountId), original],
-  );
-  const row = rows[0]!;
+    ${ownerEntryTruthColumns(pinProjection)}
+    ${ownerEntryTruthTables}`;
+
+const OWNER_ORIGINAL_TRUTH_SQL = ownerOriginalTruthSQL('e.library_profile_pin');
+/** Private verification requires a wire-bounded pin. A larger live pin remains unproven. */
+export const BOUNDED_OWNER_ORIGINAL_TRUTH_SQL = ownerOriginalTruthSQL(boundedOwnerPin);
+export const BOUNDED_OWNER_ENTRY_WINNER_SQL = `SELECT ${ownerEntryTruthColumns(boundedOwnerPin)}
+    ${ownerEntryTruthTables}`;
+
+type OwnerEntryTruthRow = {
+  state: string | null;
+  sequence: string | null;
+  clearSequence: string | null;
+  pin: unknown;
+};
+
+function ownerEntryTruth(original: string, row: OwnerEntryTruthRow) {
   const clear: { clear?: { sequence: bigint } } =
     row.clearSequence == null ? {} : { clear: { sequence: BigInt(row.clearSequence) } };
   return {
     original,
     ...clear,
-    presence: row.entry || row.label || row.session || row.copy || (row.labelUnready ? null : false),
-    families: {
-      entry: row.entry,
-      label: row.label || (row.labelUnready ? null : false),
-      session: row.session,
-      copy: row.copy,
-    },
     state:
       row.state === null
         ? null
@@ -354,10 +376,45 @@ export async function readOwnerOriginalTruth(client: Client, accountId: string, 
           },
   };
 }
+
+/** The independent foreign RAW replay already proves the other families. The winner pass reads
+ * the actual Entry, pin and ordered clear from their owning tables. */
+export async function readOwnerEntryWinnerTruth(client: Client, accountId: string, original: string) {
+  const { rows } = await client.query<OwnerEntryTruthRow>(BOUNDED_OWNER_ENTRY_WINNER_SQL, [
+    ...key(accountId),
+    original,
+  ]);
+  return ownerEntryTruth(original, rows[0]!);
+}
+
+/** Native independent supports. Label parent liveness is checked even if directory cleanup is delayed. */
+export async function readOwnerOriginalTruth(
+  client: Client,
+  accountId: string,
+  original: string,
+  options?: { readonly boundedPin: true },
+) {
+  const { rows } = await client.query<
+    OwnerEntryTruthRow & { entry: boolean; label: boolean; labelUnready: boolean; session: boolean; copy: boolean }
+  >(options?.boundedPin ? BOUNDED_OWNER_ORIGINAL_TRUTH_SQL : OWNER_ORIGINAL_TRUTH_SQL, [...key(accountId), original]);
+  const row = rows[0]!;
+  const { state, ...identity } = ownerEntryTruth(original, row);
+  return {
+    ...identity,
+    presence: row.entry || row.label || row.session || row.copy || (row.labelUnready ? null : false),
+    families: {
+      entry: row.entry,
+      label: row.label || (row.labelUnready ? null : false),
+      session: row.session,
+      copy: row.copy,
+    },
+    state,
+  };
+}
 export type OwnerOriginalTruth = Awaited<ReturnType<typeof readOwnerOriginalTruth>>;
 
 /** Clear is reduction evidence, independent of presence. Preserve every original live conflict. */
-export function currentOwnerState(originals: readonly OwnerOriginalTruth[]):
+export function currentOwnerState(originals: readonly ReturnType<typeof ownerEntryTruth>[]):
   | { status: 'unready'; reason: 'unsequenced' | 'unpinned' }
   | {
       status: 'complete';

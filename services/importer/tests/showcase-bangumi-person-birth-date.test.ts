@@ -6,15 +6,15 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { converter_revision as bangumiRevision } from '@rezics/conversion/bangumi';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { crossMediaAliases, emptyCrossMediaPlan } from '../src/cross-media-seed.ts';
-import { acquireBangumiPersonSources } from '../src/showcase-bangumi-people.ts';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
+import { crossMediaAliases, emptyCrossMediaPlan } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { acquireBangumiPersonSources } from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-people.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   createSelectedFamilySourceRegistration,
   createSourceRegistration,
   crossMediaBangumiRevision,
-} from '../src/source-registry.ts';
-import { readDump } from '../src/dumps.ts';
+} from '../src/providers/source-registry.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
 
 const pinned = JSON.parse(
   readFileSync(new URL('./fixtures/bangumi-person-birth-date.json', import.meta.url), 'utf8'),

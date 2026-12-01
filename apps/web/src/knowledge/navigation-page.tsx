@@ -29,6 +29,7 @@ export type KnowledgeNavigationAccess = 'available' | 'preparing' | 'denied' | '
 export type KnowledgeNavigationOperations = Readonly<{
   read: KnowledgeNavigationReader;
   organization?: OrganizationOperations;
+  canCreateChild?: boolean;
   current?: () => boolean;
   subscribeRetirement?: (retire: () => void) => () => void;
 }>;
@@ -48,11 +49,13 @@ function NavigationFrame({
   children,
   outline,
   notebookId,
+  actions,
 }: {
   locale: string;
   children: React.ReactNode;
   outline: boolean;
   notebookId?: string | undefined;
+  actions?: React.ReactNode;
 }) {
   const options = { locale: locale as never };
   return (
@@ -73,6 +76,7 @@ function NavigationFrame({
           </dl>
         </KnowledgeDetails>
       )}
+      {actions}
       {children}
     </div>
   );
@@ -89,6 +93,7 @@ export function KnowledgeNavigationEntry({
   retryAccess,
   embedded = false,
   selectedDocumentId,
+  actions,
 }: {
   address: KnowledgeNavigationAddress;
   locale: string;
@@ -99,6 +104,7 @@ export function KnowledgeNavigationEntry({
   retryAccess?: () => void;
   embedded?: boolean;
   selectedDocumentId?: string | undefined;
+  actions?: React.ReactNode;
 }) {
   const options = { locale: locale as never };
   const owner = JSON.stringify([address, locale, binding, access, sourceId(operations)]);
@@ -151,6 +157,7 @@ export function KnowledgeNavigationEntry({
       locale={locale}
       outline={address.kind === 'outline'}
       notebookId={address.kind === 'outline' ? address.notebookId : undefined}
+      actions={actions}
     >
       {content}
     </NavigationFrame>
@@ -385,6 +392,7 @@ function KnowledgeOutlineOwner({
           restored={restored}
           embedded={embedded}
           selectedDocumentId={selectedDocumentId}
+          canCreateChild={operations.canCreateChild === true}
         />
       ) : (
         <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>
@@ -425,6 +433,7 @@ function KnowledgeOutlineRows({
   ...props
 }: {
   reading: KnowledgeOutlineReading;
+  canCreateChild: boolean;
   locale: string;
   binding: string;
   returning?: KnowledgeNavigationReturn | undefined;
@@ -456,8 +465,10 @@ function KnowledgeOutlineBranchRows({
   restored,
   embedded,
   selectedDocumentId,
+  canCreateChild,
 }: {
   reading: KnowledgeOutlineReading;
+  canCreateChild: boolean;
   snapshot: KnowledgeOutlineSnapshot;
   parent: string | null;
   regionPrefix: string;
@@ -581,6 +592,28 @@ function KnowledgeOutlineBranchRows({
                         : m.knowledge_navigation_children({}, options)}
                       <span className="sr-only">: {row.title}</span>
                     </Button>
+                    {canCreateChild &&
+                    branch.state === 'ready' &&
+                    supplied.frontier.structureRevisionId &&
+                    supplied.frontier.breadcrumbs.length < 31 ? (
+                      <Link
+                        to="/knowledge/new"
+                        search={{
+                          notebookId: branch.frontier.request.notebookId,
+                          parentDocumentId: row.documentId,
+                          parentPlacementId: row.placementId,
+                          structureRevisionId: supplied.frontier.structureRevisionId,
+                        }}
+                        preload={false}
+                        className={knowledgeNavigationLink}
+                        onClick={(event) => {
+                          if (!reading.remember(parent, branch, supplied)) event.preventDefault();
+                        }}
+                      >
+                        {m.knowledge_navigation_create_child({}, options)}
+                        <span className="sr-only">: {row.title}</span>
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
                 <div id={regionId} hidden={!expanded} className="min-w-0 border-l border-border pl-3 sm:pl-4">
@@ -595,6 +628,7 @@ function KnowledgeOutlineBranchRows({
                       returning={returning}
                       embedded={embedded}
                       selectedDocumentId={selectedDocumentId}
+                      canCreateChild={canCreateChild}
                     />
                   )}
                 </div>

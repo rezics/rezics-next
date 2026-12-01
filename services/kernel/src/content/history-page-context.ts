@@ -1,7 +1,9 @@
+import { citationFields, MAX_REVIEW_CITATIONS, revisionCitations } from './review-citations.ts';
 import { readAccountDiscoverySummaries, readViewerActions } from './access-port.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
+import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
 import { readVisibleRatingQuestion, ratingQuestionView } from '../rating/question-directory.ts';
@@ -27,7 +29,7 @@ const HISTORY_AUTHOR_LIMIT = HISTORY_REVISION_LIMIT + 2;
 const HISTORY_MENTION_LIMIT = 100;
 const HISTORY_SUBJECT_LIMIT = 4;
 const HISTORY_MEDIA_PER_REVISION = 32;
-const HISTORY_QUESTION_LIMIT = HISTORY_REVISION_LIMIT;
+const HISTORY_QUESTION_LIMIT = HISTORY_REVISION_LIMIT * MAX_REVIEW_CITATIONS;
 const ACCOUNT_SUMMARY_BATCH_LIMIT = 100;
 const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 const MAX_AUTHOR_DISPLAY_BYTES = 32 * 1024;
@@ -251,7 +253,13 @@ type HistoryActionReference =
   | Readonly<{ type: 'content.thread'; id: string }>
   | Readonly<{ type: 'content.post'; id: string; sourceRevisionId: string }>;
 type HistoryReviewItem =
-  | Readonly<{ revisionId: string; state: 'available'; citation: ReviewCitation; question: RatingQuestionView }>
+  | Readonly<{
+      revisionId: string;
+      state: 'available';
+      citation: ReviewCitation;
+      question: RatingQuestionView;
+      citations?: { citation: ReviewCitation; question: RatingQuestionView }[];
+    }>
   | Readonly<{ revisionId: string; state: 'unavailable'; citation: null; question: null }>;
 
 function reviewItems(
@@ -260,13 +268,23 @@ function reviewItems(
   readableSubjects: ReadonlySet<string>,
   unavailable = false,
 ): HistoryReviewItem[] {
-  return posts.map((post) => {
-    const citation = post.voteCitation;
-    const question = citation ? questions.get(citation.questionId) : null;
+  return posts.map<HistoryReviewItem>((post) => {
     const subjectId = post.subjectIds[0];
-    return !unavailable && citation && question && subjectId && readableSubjects.has(subjectId)
-      ? { revisionId: post.revisionId, state: 'available' as const, citation, question }
-      : { revisionId: post.revisionId, state: 'unavailable' as const, citation: null, question: null };
+    const admitted =
+      !unavailable && subjectId && readableSubjects.has(subjectId)
+        ? revisionCitations(post).flatMap((citation) => {
+            const question = questions.get(citation.questionId);
+            return question ? [{ citation, question }] : [];
+          })
+        : [];
+    return admitted[0]
+      ? {
+          revisionId: post.revisionId,
+          state: 'available',
+          ...admitted[0],
+          ...(admitted.length > 1 ? { citations: admitted } : {}),
+        }
+      : { revisionId: post.revisionId, state: 'unavailable', citation: null, question: null };
   });
 }
 
@@ -276,7 +294,7 @@ async function readReviewQuestions(
   posts: readonly ItemView[],
   deadline: number,
 ): Promise<ReadonlyMap<string, RatingQuestionView | null>> {
-  const ids = [...new Set(posts.flatMap((post) => (post.voteCitation ? [post.voteCitation.questionId] : [])))];
+  const ids = [...new Set(posts.flatMap((post) => revisionCitations(post).map((citation) => citation.questionId)))];
   if (ids.length > HISTORY_QUESTION_LIMIT) throw new RangeError('History question bound exceeded');
   const questions = await Promise.all(
     ids.map(async (id) => {
@@ -348,12 +366,15 @@ async function readHistoryActions(
       ))
   )
     return { state: 'unavailable' as const, retryable: true, references: [] as const };
+  const access = { pool: dependencies.pool, ...runtime };
   try {
-    const result = await readViewerActions(
-      { pool: dependencies.pool, ...runtime },
-      actor,
-      refs.map(({ type, id }) => ({ type, id })),
-      deadline,
+    const result = await measureHistory('actions', () =>
+      readViewerActions(
+        access,
+        actor,
+        refs.map(({ type, id }) => ({ type, id })),
+        deadline,
+      ),
     );
     return {
       state: 'current' as const,
@@ -377,12 +398,16 @@ export async function readContentHistoryPage(
   limit = 20,
 ) {
   const readContext: ReadContext = { actor, deadline };
-  const selected = await listPostRevisions(dependencies, threadId, postId, readContext, cursor, limit);
+  const selected = await measureHistory('revision_selection', () =>
+    listPostRevisions(dependencies, threadId, postId, readContext, cursor, limit),
+  );
   if (selected.currentHead.availability === 'withheld') throw new ContentNotFoundError();
-  const firstThread: Anchored<ThreadView | null> = await readThread(dependencies, threadId, readContext);
+  const firstThread: Anchored<ThreadView | null> = await measureHistory('thread', () =>
+    readThread(dependencies, threadId, readContext),
+  );
   const initialThread = firstThread.value;
   if (!initialThread) throw new ContentNotFoundError();
-  const firstBoard = await readBoard(dependencies, initialThread.boardId, readContext);
+  const firstBoard = await measureHistory('board', () => readBoard(dependencies, initialThread.boardId, readContext));
   if (!firstBoard.value) throw new ContentNotFoundError();
 
   const authors = identityIds(selected.posts, selected.currentHead, initialThread.authorId);
@@ -397,7 +422,9 @@ export async function readContentHistoryPage(
   let identitySummaries: AccountSummaryMap = new Map();
   if (identityKeys.length) {
     try {
-      identitySummaries = await loadIdentitySummaries(dependencies, actor, identityKeys, deadline);
+      identitySummaries = await measureHistory('identity', () =>
+        loadIdentitySummaries(dependencies, actor, identityKeys, deadline),
+      );
       if (identityViews(authors, identitySummaries).some((author) => responseBytes(author) > MAX_AUTHOR_DISPLAY_BYTES))
         identityState = 'unavailable';
     } catch (error) {
@@ -410,9 +437,11 @@ export async function readContentHistoryPage(
   let subjectObservation: Awaited<ReturnType<typeof readSubjectSummaryObservation>> | undefined;
   if (subjects.length) {
     try {
-      subjectObservation = await readSubjectSummaryObservation(
-        { pool: dependencies.pool, routeKey: dependencies.routeKey, access: dependencies.access, actor, deadline },
-        subjects,
+      subjectObservation = await measureHistory('subjects', () =>
+        readSubjectSummaryObservation(
+          { pool: dependencies.pool, routeKey: dependencies.routeKey, access: dependencies.access, actor, deadline },
+          subjects,
+        ),
       );
       if (responseBytes(subjectViews(subjects, subjectObservation.summaries)) > MAX_SUBJECT_DISPLAY_BYTES)
         subjectState = 'unavailable';
@@ -426,7 +455,7 @@ export async function readContentHistoryPage(
   let mediaImages: readonly DocumentImagePresentation[] = [];
   if (media.length) {
     try {
-      mediaImages = await loadMedia(dependencies, actor, media, deadline);
+      mediaImages = await measureHistory('media', () => loadMedia(dependencies, actor, media, deadline));
       if (responseBytes(mediaImages) > MAX_MEDIA_DISPLAY_BYTES) {
         mediaState = 'unavailable';
         mediaImages = [];
@@ -441,7 +470,9 @@ export async function readContentHistoryPage(
   let questions: ReadonlyMap<string, RatingQuestionView | null> = new Map();
   if (initialThread.kind === 'review') {
     try {
-      questions = await readReviewQuestions(dependencies, actor, selected.posts, deadline);
+      questions = await measureHistory('ratings', () =>
+        readReviewQuestions(dependencies, actor, selected.posts, deadline),
+      );
       if (
         reviewItems(selected.posts, questions, new Set()).some((item) => responseBytes(item) > MAX_REVIEW_DISPLAY_BYTES)
       )
@@ -458,7 +489,9 @@ export async function readContentHistoryPage(
   // optional owner is explicitly unavailable; it is never serialized as a confirmed absence.
   if (identityState === 'current' && identityKeys.length) {
     try {
-      const current = await loadIdentitySummaries(dependencies, actor, identityKeys, deadline);
+      const current = await measureHistory('identity', () =>
+        loadIdentitySummaries(dependencies, actor, identityKeys, deadline),
+      );
       if (
         JSON.stringify(identityViews(identityKeys, identitySummaries)) !==
         JSON.stringify(identityViews(identityKeys, current))
@@ -477,8 +510,9 @@ export async function readContentHistoryPage(
     }
   }
   if (subjectState === 'current' && subjectObservation) {
+    const observed = subjectObservation;
     try {
-      if (!(await subjectObservation.current())) subjectState = 'unavailable';
+      if (!(await measureHistory('subjects', () => observed.current()))) subjectState = 'unavailable';
       else if (responseBytes(subjectViews(subjects, subjectObservation.summaries)) > MAX_SUBJECT_DISPLAY_BYTES)
         subjectState = 'unavailable';
     } catch (error) {
@@ -488,7 +522,7 @@ export async function readContentHistoryPage(
   }
   if (mediaState === 'current' && media.length) {
     try {
-      const current = await loadMedia(dependencies, actor, media, deadline);
+      const current = await measureHistory('media', () => loadMedia(dependencies, actor, media, deadline));
       if (JSON.stringify(mediaImages) !== JSON.stringify(current) || responseBytes(current) > MAX_MEDIA_DISPLAY_BYTES)
         mediaState = 'unavailable';
       else mediaImages = current;
@@ -499,7 +533,9 @@ export async function readContentHistoryPage(
   }
   if (reviewState === 'current' && questions.size) {
     try {
-      const current = await readReviewQuestions(dependencies, actor, selected.posts, deadline);
+      const current = await measureHistory('ratings', () =>
+        readReviewQuestions(dependencies, actor, selected.posts, deadline),
+      );
       if (
         JSON.stringify([...questions]) !== JSON.stringify([...current]) ||
         reviewItems(selected.posts, current, new Set()).some((item) => responseBytes(item) > MAX_REVIEW_DISPLAY_BYTES)
@@ -513,15 +549,17 @@ export async function readContentHistoryPage(
   }
   if (subjectState === 'unavailable' && initialThread.kind === 'review') reviewState = 'unavailable';
 
-  const finalThread = await readThread(dependencies, threadId, readContext);
+  const finalThread = await measureHistory('thread_currentness', () => readThread(dependencies, threadId, readContext));
   const finalConversation = finalThread.value;
-  const finalBoard = finalConversation ? await readBoard(dependencies, finalConversation.boardId, readContext) : null;
+  const finalBoard = finalConversation
+    ? await measureHistory('board_currentness', () => readBoard(dependencies, finalConversation.boardId, readContext))
+    : null;
   if (
     !finalConversation ||
     !finalBoard?.value ||
     threadWitness(initialThread) !== threadWitness(finalConversation) ||
     boardWitness(firstBoard.value) !== boardWitness(finalBoard.value) ||
-    !(await selected.revalidate())
+    !(await measureHistory('revision_currentness', () => selected.revalidate()))
   )
     throw new ContentNotFoundError();
 
@@ -547,14 +585,16 @@ export async function readContentHistoryPage(
     reviewState = 'unavailable';
     reviewItemsForPage = reviewItems(selected.posts, questions, readableSubjects, true);
   }
-  const visibleCitationIds = new Set(
-    reviewItemsForPage.flatMap((item) => (item.state === 'available' ? [item.revisionId] : [])),
-  );
-  const outputRevisions = selected.posts.map((post) =>
-    initialThread.kind === 'review' && post.voteCitation && !visibleCitationIds.has(post.revisionId)
-      ? { ...post, voteCitation: null }
-      : post,
-  );
+  const scoresByRevision = new Map(reviewItemsForPage.map((item) => [item.revisionId, item]));
+  const outputRevisions = selected.posts.map((post) => {
+    if (initialThread.kind !== 'review') return post;
+    const item = scoresByRevision.get(post.revisionId);
+    const visible =
+      item?.state === 'available' ? (item.citations?.map((entry) => entry.citation) ?? [item.citation]) : [];
+    const clean = { ...post, ...citationFields(visible) };
+    if (visible.length < 2) delete clean.voteCitations;
+    return clean;
+  });
   const review =
     initialThread.kind === 'review'
       ? {

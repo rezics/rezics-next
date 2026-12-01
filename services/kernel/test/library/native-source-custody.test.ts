@@ -196,6 +196,34 @@ async function command<T>(
   );
 }
 
+test('A native capture replays the exact committed dependency page after a lost consumer checkpoint', async () => {
+  const { identity, subjectId } = await make();
+  const first = await custody.capturePage({ ...work(), identity, frontier: null, limit: 1 });
+  if (first.status !== 'pending') throw new Error('Missing first native dependency page');
+  const next = { identity, frontier: first.frontier, limit: 1 } as const;
+  const committed = await custody.capturePage({ ...work(), ...next });
+  if (committed.status !== 'pending') throw new Error('Missing committed native dependency page');
+  expect(committed.rows).toHaveLength(1);
+  expect(committed.rows[0]?.subjectId).toBe(subjectId);
+  expect(await custody.capturePage({ ...work(), ...next })).toMatchObject({
+    status: 'unavailable',
+    reason: 'binding',
+  });
+  expect(await custody.capturePage({ ...work(), ...next, limit: 2, replayCommittedPage: true })).toMatchObject({
+    status: 'unavailable',
+    reason: 'binding',
+  });
+  expect(await custody.capturePage({ ...work(), ...next, replayCommittedPage: true })).toMatchObject({
+    status: 'pending',
+    frontier: committed.frontier,
+    rows: committed.rows,
+  });
+  expect(await custody.capturePage({ ...work(), identity, frontier: committed.frontier, limit: 1 })).toMatchObject({
+    status: 'pending',
+    frontier: { version: committed.frontier.version + 1 },
+  });
+});
+
 test('Native source capture binds complete raw dependency coverage and read-held custody to committed owner records and rejects stale source or writer fences', async () => {
   const source = await make();
   const { identity, subjectId } = source;

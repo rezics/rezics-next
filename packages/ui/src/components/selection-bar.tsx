@@ -28,6 +28,7 @@ export function SelectionBar({
   ariaLabel,
   bottomOffset,
 }: SelectionBarProps) {
+  const hasSecondaryActions = actions != null && typeof actions !== 'boolean';
   return (
     <div
       role={ariaLabel ? 'region' : undefined}
@@ -52,15 +53,17 @@ export function SelectionBar({
       </ButtonGroup>
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:hidden">
         {primaryAction}
-        <Menu
-          title={moreLabel}
-          content={actions}
-          trigger={
-            <Button variant="outline" size="icon" aria-label={moreLabel}>
-              <EllipsisIcon aria-hidden="true" />
-            </Button>
-          }
-        />
+        {hasSecondaryActions && (
+          <Menu
+            title={moreLabel}
+            content={actions}
+            trigger={
+              <Button variant="outline" size="icon" aria-label={moreLabel}>
+                <EllipsisIcon aria-hidden="true" />
+              </Button>
+            }
+          />
+        )}
         <Button variant="outline" onClick={onCancel}>
           {cancelLabel}
         </Button>

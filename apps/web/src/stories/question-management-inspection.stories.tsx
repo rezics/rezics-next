@@ -107,7 +107,7 @@ const captionHistory: QuestionManagementHistoryRead = {
 };
 
 const meta = {
-  title: 'Community/Realm Membership/Realm Question Management',
+  title: 'Realms/Membership/Manage Questions',
   id: 'ratings-realm-question-management',
   component: QuestionManagementContent,
   parameters: {

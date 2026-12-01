@@ -380,7 +380,7 @@ test('admitted walk commands are distinct from other unknown Bun scripts', () =>
       'walk',
       '--',
       'bun',
-      'services/importer/src/imports-public-journey.ts',
+      'services/importer/src/dev-fixtures/walk/imports-public-journey.ts',
     ]),
   ).toBe(true);
   expect(isWalkStackCommand(['bun', 'services/auth/scripts/dev-stack.ts', 'start'])).toBe(false);
@@ -391,7 +391,7 @@ test('admitted walk commands are distinct from other unknown Bun scripts', () =>
     'walk',
     '--',
     'bun',
-    'services/importer/src/imports-public-journey.ts',
+    'services/importer/src/dev-fixtures/walk/imports-public-journey.ts',
   ];
   expect(classifyCheck(walk, repository)).toEqual({
     placement: 'local',

@@ -342,6 +342,14 @@ export declare function economySpotRoutes(app: ReturnType<typeof createApp>, dep
                                     revision: string;
                                     bestBid: string | null;
                                     bestAsk: string | null;
+                                    bids: {
+                                        price: string;
+                                        remainingLots: string;
+                                    }[];
+                                    asks: {
+                                        price: string;
+                                        remainingLots: string;
+                                    }[];
                                     latestTrade: {
                                         price: string;
                                         lots: string;
@@ -856,6 +864,10 @@ export declare function economySpotRoutes(app: ReturnType<typeof createApp>, dep
                                                 quoteFeeUnits: string;
                                                 status: "settled";
                                                 settledAt: string;
+                                                statementOperations: {
+                                                    base: string;
+                                                    quote: string;
+                                                };
                                             })[];
                                             next: string | null;
                                         };

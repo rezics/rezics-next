@@ -28,14 +28,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const LocaleSummary = ({ dark = false }: { dark?: boolean }) => {
+const LocaleSummary = () => {
   const { locale } = useLocale();
   return (
-    <div
-      className={
-        dark ? 'rounded-2xl bg-background p-6 text-foreground' : 'rounded-2xl border border-border/60 bg-card p-6'
-      }
-    >
+    <div className="rounded-2xl border border-border/60 bg-card p-6 text-foreground">
       <p className="text-sm text-muted-foreground">Current catalogue locale</p>
       <p className="mt-1 font-mono font-semibold text-foreground">{locale}</p>
       <p className="mt-3 text-lg text-foreground" lang={locale}>
@@ -66,13 +62,4 @@ export const SimplifiedChinese: Story = {
     await expect(title).toBeVisible();
     await expect(title.closest('[lang]')).toHaveAttribute('lang', 'zh-CN');
   },
-};
-
-export const DarkMode: Story = {
-  globals: { theme: 'dark' },
-  render: () => (
-    <LocaleProvider locale="zh-CN">
-      <LocaleSummary dark />
-    </LocaleProvider>
-  ),
 };

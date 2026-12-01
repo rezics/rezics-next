@@ -45,3 +45,11 @@ export async function readPartitions(
     position: BigInt(row.position),
   }));
 }
+
+/** Point witness for one complete, active and co-located native partition source. */
+export async function readNativePartitionCoverage(client: Queryable): Promise<string | null> {
+  const result = await client.query<{ generation: string }>(
+    'SELECT generation::text AS generation FROM core.partition_coverage WHERE singleton AND ready',
+  );
+  return result.rows[0]?.generation ?? null;
+}

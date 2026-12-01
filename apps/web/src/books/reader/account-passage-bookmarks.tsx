@@ -1,0 +1,228 @@
+import { Bookmark, ChevronDown, Trash2 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import {
+  readAccountPassageBookmarks,
+  writeAccountPassageBookmark,
+  type PassageBookmarkCommand,
+  type PassageBookmarkRead,
+} from './native-passage-bookmarks';
+import type { CheckpointPosition } from './checkpoint-position';
+import { passageBookmarkNameLimit, type PassageBookmarkChapter, type PassageBookmark } from './passage-bookmarks';
+
+type Ready = Extract<PassageBookmarkRead, { state: 'ready' }>;
+type Intent = { command: PassageBookmarkCommand; key: string; csrfToken: string };
+
+/** The account list is deliberately opened, authorized and mutated independently of device storage. */
+export function AccountPassageBookmarks({
+  chapter,
+  viewer,
+  locale,
+  isCurrent,
+  position,
+}: {
+  chapter: PassageBookmarkChapter;
+  viewer: string;
+  locale: Locale;
+  isCurrent: () => boolean;
+  position: CheckpointPosition;
+}) {
+  const [observation, setObservation] = useState<Ready | null>(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [retryIntent, setRetryIntent] = useState<Intent | null>(null);
+  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | null>(null);
+  const active = useRef(false);
+  const running = useRef<AbortController | null>(null);
+  const options = { locale };
+  const controls = useRef<HTMLDetailsElement>(null);
+
+  useLayoutEffect(() => {
+    active.current = true;
+    setObservation(null);
+    setName('');
+    setBusy(false);
+    setRetryIntent(null);
+    setFeedback(null);
+    return () => {
+      active.current = false;
+      running.current?.abort();
+      running.current = null;
+    };
+  }, [isCurrent, viewer, locale]);
+
+  async function request(intent?: Intent) {
+    if (!active.current || !isCurrent() || running.current) return;
+    if (navigator.onLine === false) {
+      setObservation(null);
+      setRetryIntent(intent ?? null);
+      setFeedback('unavailable');
+      return;
+    }
+    const controller = new AbortController();
+    running.current = controller;
+    const ownsRequest = () => active.current && isCurrent() && running.current === controller;
+    const data = { viewer, locale, chapter };
+    const signal = controller.signal;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      if (!intent) {
+        setObservation(null);
+        const result = await readAccountPassageBookmarks({ data, signal });
+        if (!ownsRequest()) return;
+        setObservation(result.state === 'ready' ? result : null);
+        if (result.state !== 'ready') setFeedback('unavailable');
+        return;
+      }
+      const result = await writeAccountPassageBookmark({
+        data: { ...data, command: intent.command, key: intent.key },
+        headers: { 'X-CSRF-Token': intent.csrfToken },
+        signal,
+      });
+      if (!ownsRequest()) return;
+      if ('observation' in result) {
+        setObservation(result.observation);
+        setRetryIntent(null);
+        if (result.state === 'limit') setFeedback('limit');
+        else if (intent.command.kind === 'save') setName('');
+      } else {
+        setObservation(null);
+        setRetryIntent(result.state === 'uncertain' ? intent : null);
+        setFeedback('unavailable');
+      }
+    } catch {
+      if (ownsRequest()) {
+        setObservation(null);
+        setRetryIntent(intent ?? null);
+        setFeedback('unavailable');
+      }
+    } finally {
+      if (running.current === controller) {
+        running.current = null;
+        if (active.current && isCurrent()) setBusy(false);
+      }
+    }
+  }
+
+  function change(command: PassageBookmarkCommand) {
+    if (!observation || retryIntent || !isCurrent()) return;
+    void request({ command, key: crypto.randomUUID(), csrfToken: observation.csrfToken });
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!observation || !name.trim() || !isCurrent()) return;
+    const captured = position.capture(controls.current);
+    if (!captured || !position.hasAnchor(captured)) {
+      setFeedback('position');
+      return;
+    }
+    change({ kind: 'save', name: name.trim(), position: { blockId: captured.blockId, offset: 0 } });
+  }
+
+  function open(bookmark: PassageBookmark) {
+    if (!isCurrent()) return;
+    if (!position.reveal(bookmark.address.documentPosition, controls.current, { focus: true })) setFeedback('position');
+    else setFeedback(null);
+  }
+
+  const message =
+    feedback === 'position'
+      ? m.book_reader_bookmarks_position_unavailable({}, options)
+      : feedback === 'limit'
+        ? m.book_reader_bookmarks_limit({}, options)
+        : feedback === 'unavailable'
+          ? m.feed_action_unavailable({}, options)
+          : null;
+
+  return (
+    <details
+      ref={controls}
+      className="group/account min-w-0 rounded-md border bg-background px-3 py-1"
+      onToggle={(event) => {
+        if (event.currentTarget.open && !retryIntent) void request();
+      }}
+    >
+      <summary className="flex min-h-8 w-fit cursor-pointer items-center gap-2 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <Bookmark className="size-4 shrink-0" aria-hidden="true" />
+        {m.book_reader_bookmarks({}, options)}
+        <ChevronDown className="size-4 shrink-0 group-open/account:rotate-180" aria-hidden="true" />
+      </summary>
+      <div aria-busy={busy} className="grid max-h-48 min-w-0 gap-2 overflow-y-auto py-2">
+        {observation ? (
+          <>
+            <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
+              <label className="grid min-w-0 flex-1 gap-1 text-sm">
+                {m.book_reader_bookmarks_name({}, options)}
+                <Input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  maxLength={passageBookmarkNameLimit}
+                />
+              </label>
+              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+                {m.book_reader_bookmarks_save({}, options)}
+              </Button>
+            </form>
+            {observation.rows.length ? (
+              <ul className="min-w-0 divide-y">
+                {observation.rows.map((bookmark) => (
+                  <li key={bookmark.id} className="flex min-w-0 items-center justify-between gap-2 py-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto min-w-0 justify-start whitespace-normal break-all text-start"
+                      disabled={busy}
+                      onClick={() => open(bookmark)}
+                    >
+                      <bdi>{bookmark.name}</bdi>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0"
+                      aria-label={m.book_reader_bookmarks_remove({ name: bookmark.name }, options)}
+                      disabled={busy}
+                      onClick={() => change({ kind: 'remove', id: bookmark.id })}
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{m.book_reader_bookmarks_empty({}, options)}</p>
+            )}
+          </>
+        ) : null}
+        {busy ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.candidate_loading({}, options)}
+          </p>
+        ) : null}
+        {message ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {message}
+          </p>
+        ) : null}
+        {!busy && !observation && feedback === 'unavailable' ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="w-fit"
+            onClick={() => void request(retryIntent ?? undefined)}
+          >
+            {retryIntent ? m.access_retry_operation({}, options) : m.library_follow_retry({}, options)}
+          </Button>
+        ) : null}
+      </div>
+    </details>
+  );
+}

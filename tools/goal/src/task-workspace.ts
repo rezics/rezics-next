@@ -23,6 +23,7 @@ import {
 } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { controlPlaneReleaseBrief } from './briefs.ts';
+import type { GateOutcome, LandingRequest } from './contracts.ts';
 import { frozenFile, parseFrozenFiles, type FrozenFile } from './frozen.ts';
 import { acquireDirectoryLeaseWaiting } from './lease.ts';
 import { gitOutputError } from './merge.ts';
@@ -368,24 +369,149 @@ export function prepareSharedFrozen(settings: Settings, store: WorkerStore, task
   reportFrozenFormatError(frozen.formatterError);
 }
 
+const commitId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+
+function releasedDevSource(settings: Settings, store: WorkerStore, task: Task, pageDataRepair: boolean) {
+  if (
+    !task.currentAttempt ||
+    task.brief.kind === 'verification' ||
+    task.state === 'cancelled' ||
+    task.branch !== settings.branchPrefix + task.id
+  )
+    throw new Error('Missing task branch has no eligible published dev source: ' + task.branch);
+
+  const read = (...args: string[]) =>
+    git(settings.mainCheckout, ['--no-replace-objects', ...args], settings.policy?.merge);
+  const row = store.db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='landing_queue'").get()
+    ? (store.db
+        .query('SELECT request, outcome, candidate, delivered FROM landing_queue WHERE task=? AND attempt=?')
+        .get(task.id, task.currentAttempt) as {
+        request: string;
+        outcome: string | null;
+        candidate: string | null;
+        delivered: number;
+      } | null)
+    : null;
+  let head = task.integratedCommit;
+  let acknowledged = head;
+  if (row) {
+    const request = JSON.parse(row.request) as LandingRequest;
+    const outcome = row.outcome ? (JSON.parse(row.outcome) as GateOutcome) : null;
+    if (
+      row.delivered !== 1 ||
+      !row.candidate ||
+      !commitId.test(row.candidate) ||
+      request.taskId !== task.id ||
+      request.attempt !== task.currentAttempt ||
+      request.branch !== task.branch ||
+      request.worktree !== task.worktree ||
+      outcome?.taskId !== task.id ||
+      outcome.attempt !== task.currentAttempt ||
+      outcome.passed !== true ||
+      outcome.stage !== 'merge' ||
+      !outcome.mergedCommit ||
+      !commitId.test(outcome.mergedCommit) ||
+      (head && head !== row.candidate && head !== outcome.mergedCommit)
+    )
+      throw new Error('Missing task branch has no exact delivered dev landing: ' + task.branch);
+    head = row.candidate;
+    acknowledged = outcome.mergedCommit;
+  }
+  if (!head || !commitId.test(head) || !acknowledged || !commitId.test(acknowledged))
+    throw new Error('Missing task branch has no recorded dev landing: ' + task.branch);
+
+  const ref = `refs/heads/${settings.integrationBranch}`;
+  const [published, advertised] = read('ls-remote', '--exit-code', '--refs', 'origin', ref).split('\t');
+  if (!published || !commitId.test(published) || advertised !== ref)
+    throw new Error('Origin did not advertise an exact dev head');
+  try {
+    read('cat-file', '-e', published + '^{commit}');
+  } catch {
+    read(
+      'fetch',
+      '--no-tags',
+      '--no-prune',
+      '--no-recurse-submodules',
+      '--no-write-fetch-head',
+      '--refmap=',
+      'origin',
+      ref,
+    );
+  }
+  read('merge-base', '--is-ancestor', head, acknowledged);
+  read('merge-base', '--is-ancestor', acknowledged, published);
+  const integration = read('rev-parse', '--verify', ref);
+  read('merge-base', '--is-ancestor', head, integration);
+
+  if (!pageDataRepair) {
+    const reversal = store
+      .events(task.id, task.currentAttempt)
+      .findLast((event) => event.kind === 'promotion-landing-reverted');
+    if (reversal) {
+      const { landing, revert } = JSON.parse(reversal.body) as { landing: string; revert: string };
+      if ((landing !== head && landing !== acknowledged) || !commitId.test(revert))
+        throw new Error('Promotion reversal does not match the published task');
+      read('merge-base', '--is-ancestor', head, revert);
+      read('merge-base', '--is-ancestor', revert, integration);
+      const base = task.integratedBase;
+      if (!base || !commitId.test(base)) throw new Error('Promotion retry requires its recorded task integration base');
+      read('merge-base', '--is-ancestor', base, head);
+      if (
+        task.integratedCommits &&
+        read('rev-list', '--reverse', base + '..' + head) !== task.integratedCommits.join('\n')
+      )
+        throw new Error('Promotion retry landing range differs from its recorded commits');
+      // The original commit is already an ancestor of the reverted dev. Give the existing retry rebase an
+      // independent copy of its exact landed delta so it can restore the work for repair.
+      const tree = read('rev-parse', head + '^{tree}');
+      return { base, head: read('commit-tree', tree, '-p', base, '-m', 'Reopen ' + task.id + ' from ' + head) };
+    }
+  }
+  return { base: head, head };
+}
+
 /** Recreate a finished task's removed checkout while holding its task lease. */
-export function ensureWorktree(settings: Settings, task: Task): void {
-  if (existsSync(task.worktree)) return;
+export function ensureWorktree(settings: Settings, store: WorkerStore, task: Task, pageDataRepair: boolean): Task {
+  const ordinaryDev = !task.workspace && task.brief.target === undefined;
+  if (existsSync(task.worktree)) {
+    if (ordinaryDev && !existsSync(join(task.worktree, '.git')))
+      throw new Error('Task path has remaining files without a Git worktree: ' + task.worktree);
+    return task;
+  }
   const lease = acquireDirectoryLeaseWaiting(
     join(settings.stateDirectory, 'leases', 'dispatch'),
     (settings.policy ?? defaultPolicy).leases.dispatchWaitMs,
     settings.policy?.leases,
   );
   try {
+    let source = task.branch;
+    let create: string[] = [];
+    if (ordinaryDev) {
+      try {
+        git(
+          settings.mainCheckout,
+          ['show-ref', '--verify', '--quiet', 'refs/heads/' + task.branch],
+          settings.policy?.merge,
+        );
+      } catch (error) {
+        if (!(error instanceof GitCommandError) || error.status !== 1) throw error;
+        const recovered = releasedDevSource(settings, store, task, pageDataRepair);
+        task = store.recordReleasedRetryBase({ taskId: task.id, attempt: task.currentAttempt }, recovered.base);
+        source = recovered.head;
+        create = ['-b', task.branch];
+      }
+    }
     mkdirSync(dirname(task.worktree), { recursive: true });
     try {
-      git(settings.mainCheckout, ['worktree', 'add', task.worktree, task.branch], settings.policy?.merge);
-    } catch {
+      git(settings.mainCheckout, ['worktree', 'add', ...create, task.worktree, source], settings.policy?.merge);
+    } catch (error) {
+      if (create.length) throw error;
       git(settings.mainCheckout, ['worktree', 'prune'], settings.policy?.merge);
       git(settings.mainCheckout, ['worktree', 'add', task.worktree, task.branch], settings.policy?.merge);
     }
     if (task.brief.kind !== 'verification' && !sourceOnlyDependencyInstallCanBeSkipped(settings, task))
       installWorktreeDependencies(task.worktree, settings);
+    return task;
   } finally {
     lease.release();
   }

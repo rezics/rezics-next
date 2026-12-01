@@ -1,7 +1,8 @@
 # Personal list import
 
 Web provides signed-in visits for a person's own VNDB XML, [AniList JSON](personal-anilist-import.md),
-[MAL XML](personal-mal-import.md) and [Bangumi export](personal-bangumi-import.md). This guide owns shared review,
+[MAL XML](personal-mal-import.md), [Bangumi export](personal-bangumi-import.md) and
+[Goodreads CSV](../../../../docs/library-import-goodreads.md). This guide owns shared review,
 consent and retry admission; those provider guides retain their format-specific presentation and native bounds.
 Each visit binds its installed typed `libraryImports` provider methods. Native owners supply parsing, bounds,
 matching, review, apply and retention. The visits show bounded native pages, match states and private source evidence;
@@ -19,6 +20,12 @@ and retire late reads, including independent score reads from a replaced upload.
 First, Previous, Next in keyboard order; each successful read focuses its page status, including a same-page retry.
 Failed movement leaves explicit retry and recovery controls. No prefetch or ordinal
 arithmetic supplies a predecessor.
+
+Goodreads uses the same bounded coordinate history and reads the addressed page from its in-memory CSV through the
+generated native preview. A new page retires local review authority, and confirmation includes only its explicitly
+reviewed rows. Skip, retain and acknowledged results follow the current file by source row. While confirmation is
+uncertain, the visit offers only the frozen apply request for retry. The shared browser-observation lifecycle retires
+the file and unacknowledged choices on departure, credential change or locale change.
 
 Navigation design sources: this owner; the declared AniList/Bangumi controllers and all three page/review owners;
 their port contracts and installed native page adapters (`anilist({importId}).get`, `bangumi({uploadId}).get`,
@@ -162,6 +169,14 @@ current page admitted by the existing browser; exact failed cursors and departur
 There is no inspection I/O: one FULL page of at most eight, O(N) projection and one selected detail. The existing
 VNDB return regression and original Results/LibraryReturn stories cover shared-family placement, table semantics,
 native facts, keyboard/pointer behavior and retirement as source; compiler, test and browser acceptance are deferred.
+
+Decision: the VNDB Results action downloads one local version-1 JSON reconciliation file from the same projection
+that renders the current effects. The file carries each source ordinal (zero-based), effect kind, review ID,
+disclosed target ID or null, and the exact result or pending state. Multiple reviewed effects for one ordinal stay
+separate. Applying, uncertain, refused and unattempted remain distinct; stopped outcome and scope are explicit.
+The click rechecks the current account, operation admissions, mounted address and effect projection. It reads no
+additional provider rows and retains only the current view and one transient local download. Source XML, titles,
+notes, vote values, private upload addresses and native command operands stay out of the file.
 
 Selecting another catalogue target reads that owner's current Entry before replacement consent. The extra cost is
 one authenticated point read per selection and one eight-row native page refresh after a changed-target review.

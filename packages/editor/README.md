@@ -46,8 +46,11 @@ styling, media and opaque components fall outside the editable projection.
 
 Run `bun run storybook` to use the existing shared UI Storybook on port 6007. Follow the shared
 [sidebar](../../apps/web/.storybook/README.md#sidebar-organization) and [source layout](../../apps/web/.storybook/README.md#source-layout) conventions.
-The composed published review entry is `/ui/?path=/story/editor-overview--catalogue`; it links the
-implemented editor review states. Host save, publication and native acceptance remain separately scheduled.
+The [Editor overview](https://storybook.rezics.com/ui/?path=/story/editor-overview--catalogue) links concrete
+writing, reading and preferences examples. Open `Editor/Writing/Rich Text Editor` for the component,
+`Editor/Writing/Presets` for interactive chapter, knowledge and reply examples, and
+`Editor/Writing/Editor Interactions` for scripted keyboard, save and preference scenarios.
+The Web Storybook's `Content/Studio/Studio Entry` and `Content/Knowledge/Workspace` show the surrounding author workflow.
 Build with `bun run --cwd packages/editor storybook:build`. Publish a source-only development snapshot with
 `bun run --cwd packages/editor storybook:deploy -- --local --source-only`. Both call the existing Web scripts;
 the combined Web and `/ui/` output already includes Editor. Extra arguments are forwarded.

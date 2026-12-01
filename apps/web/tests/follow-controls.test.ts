@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, PlatformClosedError, withPlatformClosedRecognition } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FollowControl, followAction } from '../src/library/follow-control';
@@ -9,6 +9,7 @@ import {
   writeFollowRecord,
   type FollowTargetType,
 } from '../src/library/follow-records';
+import { getFollowPoint } from '../src/library/follow-transport';
 
 const targetId = '01a17a3b-70ea-712a-9ff7-81fc6a9381b6';
 const idempotencyKey = '123e4567-e89b-42d3-a456-426614174000';
@@ -21,6 +22,27 @@ const follow = (following: boolean, targetType: FollowTargetType = 'subject') =>
   state: following ? 'following' : 'unfollowed',
   reason: 'explicit',
   updatedAt: '2026-10-31T07:00:00Z',
+});
+
+test('raw and wrapped Follow clients distinguish platform closure from target denial', async () => {
+  for (const wrapped of [false, true]) {
+    for (const code of ['platform_closed', 'forbidden']) {
+      const raw = createKernelClient('https://kernel.example.test', {
+        fetch: async () => Response.json({ code }, { status: 403 }),
+      });
+      const client = wrapped ? withPlatformClosedRecognition(raw) : raw;
+      const reason = code === 'platform_closed' ? 'closed' : 'forbidden';
+      if (wrapped && reason === 'closed')
+        await expect(getFollowPoint(client, targetId, authorization)).rejects.toBeInstanceOf(PlatformClosedError);
+      expect(await readFollowRecord(client, targetId, authorization)).toEqual({ state: reason });
+      for (const following of [true, false]) {
+        expect(await writeFollowRecord(client, request(), {}, { targetId, following, idempotencyKey })).toEqual({
+          ok: false,
+          reason,
+        });
+      }
+    }
+  }
 });
 
 test('the complete assigned visible journey uses actual current native data and preserves its privacy failure and request bounds', async () => {
@@ -38,7 +60,9 @@ test('the complete assigned visible journey uses actual current native data and 
           ? Response.json({ follow: follow(true) })
           : Response.json({ code: 'not_found' }, { status: 404 });
       }
-      expect(next.headers.get('idempotency-key')).toBe(next.method === 'PUT' ? followIdempotencyKey : idempotencyKey);
+      expect(next.headers.get('idempotency-key')).toBe(
+        JSON.stringify(next.method === 'PUT' ? followIdempotencyKey : idempotencyKey),
+      );
       following = next.method === 'PUT';
       return Response.json({ follow: follow(following) });
     },
@@ -89,7 +113,10 @@ test('delete-only removal of a known unavailable edge never reads or replaces it
   const input = { targetId, following: false, idempotencyKey };
   expect(await writeFollowRecord(client, request(), {}, input)).toEqual({ ok: false, reason: 'unavailable' });
   expect(await writeFollowRecord(client, request(), {}, input)).toEqual({ ok: true, following: false });
-  expect(requests.map((item) => item.headers.get('idempotency-key'))).toEqual([idempotencyKey, idempotencyKey]);
+  expect(requests.map((item) => item.headers.get('idempotency-key'))).toEqual([
+    JSON.stringify(idempotencyKey),
+    JSON.stringify(idempotencyKey),
+  ]);
 });
 
 test('dependency, concealed target, revocation, key conflict and CSRF failures remain failures', async () => {

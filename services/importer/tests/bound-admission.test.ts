@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { admitBoundProposals, createSourceRegistration } from '../src/source-registry.ts';
+import { admitBoundProposals, createSourceRegistration } from '../src/providers/source-registry.ts';
 import pinned from '../../kernel/test/imports/showcase-books-source.json';
 
 const alias = 'bangumi_cross_media';

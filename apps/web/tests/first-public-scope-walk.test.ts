@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { GLOBAL_CONTEXT } from '../../../services/importer/src/ordinary-owner-grants.ts';
+import { GLOBAL_CONTEXT } from '../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import { checkpointWebFixturePersonas, seedCommunityEntities } from '../scripts/first-public-scope-fixture.ts';
 import { selectFirstPublicPaths } from '../scripts/first-public-scope-walk.ts';
 import type { KernelCall } from '../scripts/semantic-first-public-native.ts';
-import { FIRST_PUBLIC_SCOPE_PATHS } from '../scripts/first-public-scope-paths.ts';
+import { FIRST_PUBLIC_SCOPE_PATHS, firstPublicAcceptanceCommand } from '../scripts/first-public-scope-paths.ts';
 
 const capabilities = resolve(import.meta.dir, '../../../docs/goals/web.capabilities.md');
 const stackHost = resolve(import.meta.dir, './native/stack.host.test.ts');
@@ -50,6 +50,8 @@ test('historical web.capabilities evidence retains every original active path', 
 test('external paths retain their exact native/browser suites without claiming a seeded-walk pass', () => {
   const external = FIRST_PUBLIC_SCOPE_PATHS.flatMap((path) => ('nativeHost' in path ? [path] : []));
   expect(external.map(({ id, nativeHost }) => [id, nativeHost])).toEqual([
+    ['W12', 'tests/native/first-public-home-account-actions.host.test.ts'],
+    ['W13', 'tests/native/first-public-home-filters.host.test.ts'],
     ['W14', 'tests/native/first-public-personal.host.test.ts'],
     ['W15', 'tests/native/first-public-personal.host.test.ts'],
     ['W16', 'tests/native/native-curated-collections.host.test.ts'],
@@ -77,6 +79,18 @@ test('external paths retain their exact native/browser suites without claiming a
       expect(source).toContain('nativeBeforeAll(');
     }
   }
+  const w17 = FIRST_PUBLIC_SCOPE_PATHS.find((path) => path.id === 'W17')!;
+  expect(firstPublicAcceptanceCommand(w17)).toEqual([
+    'env',
+    'NATIVE_WEB_COLLECTION_FILTERS=1',
+    'NATIVE_WEB_BUNDLED_CLIENT=prebuild',
+    'bun',
+    'apps/web/scripts/check.ts',
+    '--host',
+    '--test-name-pattern',
+    '^W17',
+    'tests/native/first-public-personal.host.test.ts',
+  ]);
   const walk = readFileSync(resolve(import.meta.dir, '../scripts/first-public-scope-walk.ts'), 'utf8');
   expect(walk).toContain("if ('nativeHost' in path)");
   expect(walk).toContain('acceptanceCommand');

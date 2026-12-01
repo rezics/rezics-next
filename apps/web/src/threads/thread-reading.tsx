@@ -35,10 +35,13 @@ import { replyToThread } from './actions';
 import { csrfHeaders, draftFetch } from './composer';
 import { ThreadReplyComposer } from './reply-context-composer';
 import { AuthorErasureEntry } from './author-erasure-entry';
-import { authorErasureSessionSource } from './author-erasure-lifetime';
+import { authorErasureSessionIsReady, authorErasureSessionSource } from './author-erasure-lifetime';
 import { ThreadActivity } from './thread-activity/view';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
+import { AcceptedAnswerCard } from './accepted-answer-card';
+import { CommunityPoll } from './community-poll';
+import { useAcceptedAnswerCommand } from './accepted-answer-command';
 
 export type ThreadReadingPage = LoadedThreadPage & {
   authors: PageAuthors;
@@ -47,6 +50,7 @@ export type ThreadReadingPage = LoadedThreadPage & {
   now: string;
 };
 export type ThreadReadingPersonal = Awaited<ReturnType<typeof readThreadPersonal>> & { idempotencyKey: string };
+export type ThreadPageRefreshReason = 'discussion-title';
 
 export function focusThreadPostLocation(
   hash: string,
@@ -148,6 +152,9 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     documentMentions: _documentMentions,
     composed: _composed,
     conversationActivity: _activity,
+    acceptedAnswer: _acceptedAnswer,
+    hasPoll: _hasPoll,
+    acceptedAnswerSelection: _acceptedAnswerSelection,
     ...safePage
   } = page;
   void [
@@ -160,6 +167,9 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     _documentMentions,
     _composed,
     _activity,
+    _acceptedAnswer,
+    _hasPoll,
+    _acceptedAnswerSelection,
   ];
   return {
     ...safePage,
@@ -210,7 +220,7 @@ export function ThreadReading({
   returnTo: string;
   renderHeader: (title: string | null, page: ThreadReadingPage) => ReactNode;
   onMutation: () => Promise<void>;
-  onPageRefresh: () => Promise<ThreadReadingPage | undefined>;
+  onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onPostIdsChange?: (ids: string[]) => void;
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
@@ -256,7 +266,24 @@ export function ThreadReading({
   }, [location]);
   const displayTitle = thread.title;
   function setPosts(update: (posts: ThreadReadingPage['posts']) => ThreadReadingPage['posts']) {
-    setReading((current) => ({ ...current, page: { ...current.page, posts: update(current.page.posts) } }));
+    setReading((current) => {
+      const { acceptedAnswer, acceptedAnswerSelection, ...page } = current.page;
+      const posts = update(page.posts);
+      const removed = posts.posts.some(
+        (post) =>
+          post.availability !== 'available' &&
+          (post.id === page.thread.firstPost.id || post.id === acceptedAnswer?.postId),
+      );
+      return {
+        ...current,
+        page: {
+          ...page,
+          posts,
+          ...(acceptedAnswer && !removed ? { acceptedAnswer } : {}),
+          ...(acceptedAnswerSelection && !removed ? { acceptedAnswerSelection } : {}),
+        },
+      };
+    });
   }
   const [replyTarget, setReplyTarget] = useState<{ parentId: string | null; focusRequest: number }>({
     parentId: null,
@@ -434,16 +461,49 @@ export function ThreadReading({
     if (!isPageCallbackCurrent()) return;
     setPosts((current) => ({ ...current, posts: current.posts.map((item) => (item.id === post.id ? post : item)) }));
   }
-  async function refreshPage() {
+  async function refreshPage(reason?: ThreadPageRefreshReason) {
     if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
     const scope = currentRefresh.current;
-    const updated = await onPageRefresh();
+    const updated = await onPageRefresh(reason);
     if (!mounted.current || currentRefresh.current !== scope || !isPageCallbackCurrent())
       throw new Error('Thread reader changed');
     if (!updated) throw new Error('Current thread page unavailable');
     setReading({ source: sourcePage, page: updated, redacted: false });
     return updated;
   }
+
+  const selection = page.acceptedAnswerSelection;
+  const answerViewer =
+    pageCurrent && observationMatches && signedInViewer === page.viewerId ? signedInViewer : undefined;
+  const answerSession = observation.read();
+  const answerCsrf = authorErasureSessionIsReady(answerSession, answerViewer) ? answerSession.csrfToken : undefined;
+  const answerOwner = useMemo(
+    () =>
+      selection && answerViewer && answerCsrf
+        ? { selection, threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf }
+        : undefined,
+    [selection, answerViewer, answerCsrf, thread.id, readAuthority, sessionRevision, pageCallbackRevision],
+  );
+  const pollReader =
+    pageCurrent &&
+    page.hasPoll &&
+    observationMatches &&
+    thread.kind === 'discussion' &&
+    thread.firstPost.availability === 'available'
+      ? answerViewer && answerCsrf
+        ? { threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf }
+        : session === 'signed-out' && (!client || answerSession?.state === 'signed-out')
+          ? { threadId: thread.id, viewerId: null }
+          : null
+      : null;
+  const answerCommand = useAcceptedAnswerCommand(
+    answerOwner,
+    () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
+    refreshPage,
+  );
+  const answerFeedbackAtReply = posts.posts.some(
+    (post) => post.id === answerCommand.feedbackPost && post.availability === 'available',
+  );
 
   return (
     <article data-slot="thread-reading" className="mx-auto w-full min-w-0 text-foreground [overflow-wrap:anywhere]">
@@ -456,6 +516,33 @@ export function ThreadReading({
       >
         <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-5">
           {renderHeader(displayTitle, page)}
+          {pollReader ? (
+            <CommunityPoll
+              key={JSON.stringify([thread.id, pageCallbackRevision, sessionRevision, pollReader.viewerId])}
+              owner={pollReader}
+              isCurrent={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
+            />
+          ) : null}
+          {pageCurrent && page.acceptedAnswer ? (
+            <AcceptedAnswerCard
+              answer={page.acceptedAnswer}
+              locale={getLocale()}
+              action={
+                answerOwner?.selection.answer ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-auto min-h-7 max-w-full whitespace-normal"
+                    disabled={answerCommand.disabled}
+                    onClick={() => void answerCommand.send(null)}
+                  >
+                    {m.thread_answer_clear()}
+                  </Button>
+                ) : null
+              }
+            />
+          ) : null}
+          {answerFeedbackAtReply ? null : answerCommand.feedback}
           <ThreadActivity
             key={pageCallbackRevision}
             activity={page.conversationActivity}
@@ -487,6 +574,13 @@ export function ThreadReading({
                 renderPost={(row) => {
                   const post = posts.posts[row.index]!;
                   const firstPost = post.id === thread.firstPost.id;
+                  const reply =
+                    !firstPost && post.availability === 'available' && post.revisionId
+                      ? { postId: post.id, revisionId: post.revisionId }
+                      : undefined;
+                  const selected = selection?.answer;
+                  const alreadyAccepted =
+                    selected?.postId === reply?.postId && selected?.revisionId === reply?.revisionId;
                   const reactionSource = firstPost ? thread : post;
                   const personalReaction = currentPersonal?.reactions[firstPost ? thread.id : post.id];
                   const composedReactionAvailable =
@@ -558,9 +652,28 @@ export function ThreadReading({
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}
                       onReply={() => selectReplyParent(post.id)}
+                      acceptedAnswerAction={
+                        answerOwner && reply && !alreadyAccepted ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-auto min-h-7 max-w-full whitespace-normal"
+                            disabled={answerCommand.disabled}
+                            onClick={() => void answerCommand.send(reply)}
+                          >
+                            {selected ? m.thread_answer_replace() : m.thread_answer_accept()}
+                          </Button>
+                        ) : null
+                      }
+                      acceptedAnswerFeedback={post.id === answerCommand.feedbackPost ? answerCommand.feedback : null}
                       subjects={provenanceSubjects}
                       currentVote={currentPersonal?.reviewVotes[post.id]}
                       review={firstPost && thread.kind === 'review'}
+                      discussionTitle={
+                        firstPost && thread.kind === 'discussion' && thread.visibility === 'published'
+                          ? (thread.title ?? undefined)
+                          : undefined
+                      }
                     />
                   );
                 }}

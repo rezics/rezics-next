@@ -8,6 +8,7 @@ import {
   type BookOrganizerPort,
   type BookStructure,
   type BookStructureChange,
+  type DraftBlockReapply,
   type DraftSave,
   type ExactDocument,
   type PublicationRecord,
@@ -41,6 +42,7 @@ export type WorkingDocument = Readonly<{
   title: string;
   body: DocumentSnapshot;
   dirty: boolean;
+  conflicted: boolean;
   snapshotPending: boolean;
   invalid: boolean;
   uploading: boolean;
@@ -206,6 +208,7 @@ function working(source: StudioSelection, generation = 0): WorkingDocument {
     body: workingBody(source, source.revision.body),
     title: source.revision.title,
     dirty: false,
+    conflicted: false,
     snapshotPending: false,
     invalid: false,
     uploading: false,
@@ -231,6 +234,7 @@ export class StudioController {
   private editorSequence = 0;
   private workingSequence = 0;
   private saveAttempt: DraftSave | null = null;
+  private reapplyAttempt: DraftBlockReapply | null = null;
   private createAttempt: { projectId: string; title: string; idempotencyKey: string } | null = null;
   private nativeCreateAttempt: (NativeDraftCreate & { projectId: string; idempotencyKey: string }) | null = null;
   private organizeAttempt: Parameters<BookOrganizerPort['change']>[0] | null = null;
@@ -306,8 +310,14 @@ export class StudioController {
   }
   hasUnresolvedCommand = (): boolean =>
     Boolean(
-      this.saveAttempt || this.createAttempt || this.nativeCreateAttempt || this.organizeAttempt || this.publishAttempt,
+      this.saveAttempt ||
+      this.reapplyAttempt ||
+      this.createAttempt ||
+      this.nativeCreateAttempt ||
+      this.organizeAttempt ||
+      this.publishAttempt,
     );
+  hasPendingDraftBlock = (): boolean => this.reapplyAttempt !== null;
   canOrganize = (): boolean => Boolean(this.bookPort && this.state.structure?.canOrganize);
   canBindChapterLanguage = (): boolean => this.canOrganize() && this.bookPort?.canBindChapterLanguage?.() === true;
   createBookSourceConsent = (document: ExactDocument, signal: AbortSignal) =>
@@ -328,7 +338,13 @@ export class StudioController {
       const result = await action(request.signal);
       if (!this.current() || request.signal.aborted || this.request !== request) return false;
       if (!result.ok) {
-        this.patch({ issue: result.error });
+        const selected = this.state.selected;
+        this.patch({
+          issue: result.error,
+          ...(operation === 'save' && result.error.kind === 'stale' && selected && this.port.readCurrentDraft
+            ? { selected: { ...selected, conflicted: true } }
+            : {}),
+        });
         return false;
       }
       apply(result.value);
@@ -418,6 +434,37 @@ export class StudioController {
       review: null,
     });
   };
+  readConflictRevision = async (signal: AbortSignal): Promise<StudioResult<StudioRevision>> => {
+    const selected = this.state.selected;
+    if (signal.aborted || !this.current() || !selected?.conflicted || !this.port.readCurrentDraft)
+      return { ok: false, error: failure('unavailable') };
+    const source = selected.source;
+    const { postId, revisionId } = source.revision.exact;
+    const threadId = source.native?.threadId ?? null;
+    const current = () =>
+      !signal.aborted &&
+      this.isEditorCurrent(postId, selected.editorGeneration) &&
+      this.state.selected?.source === source &&
+      this.state.selected.conflicted;
+    try {
+      const result = await this.port.readCurrentDraft({ projectId: this.input.projectId, postId, threadId }, signal);
+      if (!current()) return { ok: false, error: failure('unavailable') };
+      if (!result.ok) return result;
+      const latest = result.value;
+      if (
+        !latest.permissions.edit ||
+        (latest.native?.threadId ?? null) !== threadId ||
+        latest.revision.exact.postId !== postId ||
+        latest.revision.exact.revisionId === revisionId ||
+        !(await validRevision(latest.revision))
+      )
+        return { ok: false, error: failure('unavailable') };
+      if (!current()) return { ok: false, error: failure('unavailable') };
+      return { ok: true, value: latest.revision };
+    } catch {
+      return { ok: false, error: failure('unavailable') };
+    }
+  };
   createDraft = async (title: string): Promise<boolean> => {
     if (
       !this.current() ||
@@ -470,6 +517,7 @@ export class StudioController {
       !this.current() ||
       this.state.operation ||
       !selected?.source.permissions.edit ||
+      selected.conflicted ||
       (this.hasUnresolvedCommand() && !this.saveAttempt)
     )
       return false;
@@ -676,6 +724,77 @@ export class StudioController {
         return result;
       },
       (historical) => this.patch({ historical }),
+    );
+  };
+  reapplyVersionBlock = async (change: Pick<DraftBlockReapply, 'base' | 'source' | 'blockId'>): Promise<boolean> => {
+    const { selected, historical } = this.state;
+    const native = selected?.source.native;
+    if (
+      !this.canMutate() ||
+      !this.port.reapplyDraftBlock ||
+      !historical ||
+      !selected?.source.permissions.edit ||
+      selected.source.visibility !== 'draft' ||
+      !native ||
+      selected.dirty ||
+      selected.conflicted ||
+      selected.invalid ||
+      selected.snapshotPending ||
+      selected.uploading ||
+      !change.blockId ||
+      change.blockId.length > 256 ||
+      change.base.postId !== change.source.postId ||
+      sameExact(change.base, change.source) ||
+      !sameExact(change.base, selected.source.revision.exact) ||
+      !sameExact(change.source, historical.exact)
+    )
+      return false;
+    this.reapplyAttempt = {
+      ...change,
+      projectId: this.input.projectId,
+      threadId: native.threadId,
+      title: selected.source.revision.title,
+      idempotencyKey: crypto.randomUUID(),
+    };
+    return this.sendBlockReapply();
+  };
+  private sendBlockReapply = async (): Promise<boolean> => {
+    const attempt = this.reapplyAttempt;
+    const reapply = this.port.reapplyDraftBlock?.bind(this.port);
+    if (!attempt || !reapply) return false;
+    return this.run<StudioSelection>(
+      'reapply-block',
+      async (signal) => {
+        const result = await reapply(attempt, signal);
+        if (!result.ok) {
+          if (result.error.kind !== 'uncertain') this.reapplyAttempt = null;
+          return result;
+        }
+        const { revision, native, visibility, permissions } = result.value;
+        if (
+          revision.exact.postId !== attempt.base.postId ||
+          revision.exact.revisionId === attempt.base.revisionId ||
+          native?.threadId !== attempt.threadId ||
+          visibility !== 'draft' ||
+          !permissions.edit ||
+          !(await validRevision(revision))
+        )
+          return { ok: false, error: failure('uncertain') };
+        return result;
+      },
+      (selection) => {
+        this.reapplyAttempt = null;
+        const live = this.state.selected!;
+        const newer = live.dirty || live.invalid || live.snapshotPending || live.uploading;
+        // Retain an intervening edit on its original base so a later save cannot replace newer saved siblings.
+        this.complete(newer ? 'saved-newer' : 'saved', {
+          selected: newer ? { ...live, conflicted: true } : working(selection, ++this.editorSequence),
+          documents: this.updateSummary(selection),
+          versionCopyReview: null,
+          review: null,
+        });
+      },
+      true,
     );
   };
   isVersionCopyReviewCurrent = (review = this.state.versionCopyReview): boolean =>
@@ -984,6 +1103,7 @@ export class StudioController {
   };
   retry = async () => {
     if (this.saveAttempt) return this.save();
+    if (this.reapplyAttempt) return this.sendBlockReapply();
     if (this.createAttempt) return this.createDraft(this.createAttempt.title);
     if (this.nativeCreateAttempt) return this.createNativeDraft(this.nativeCreateAttempt);
     if (this.state.failedDocumentCursor) return this.loadDocuments();

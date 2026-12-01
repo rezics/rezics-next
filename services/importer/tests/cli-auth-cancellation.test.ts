@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { createAccountTokenProvider, CredentialServiceError } from '../src/credentials.ts';
+import { createAccountTokenProvider, CredentialServiceError } from '../src/api/credentials.ts';
 
 async function world() {
   const dir = await mkdtemp(join(tmpdir(), 'imports-auth-cancel-'));

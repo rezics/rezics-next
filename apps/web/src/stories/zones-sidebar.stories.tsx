@@ -110,7 +110,7 @@ function prepareSidebarFixture() {
 }
 
 const meta = {
-  title: 'Zones/Sidebar',
+  title: 'Zones/Navigation/Sidebar',
   id: 'zones-sidebar',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;

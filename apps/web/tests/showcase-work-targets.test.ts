@@ -54,6 +54,27 @@ const familyDefinitions: Record<string, RelationDefinition> = {
   'schema:isPartOf': { label: 'has part', forwardLabel: 'part of', group: 'membership', symmetric: false },
 };
 
+test('a merged cast target keeps its original assertion and admits only its named survivor', () => {
+  const original = id(30);
+  const statement = assertion('schema:actor', original, 31);
+  const display = summary(voice, 'schema:Person', { language: 'und', value: 'Surviving Performer' });
+  const row = { target: original, statement, summary: display, related: {} };
+  const read = (related: Record<string, unknown>) =>
+    directedWorkRelations(anime, 'schema:actor', 'out', { relations: [{ ...row, related }] });
+  expect(read({})).toBeUndefined();
+  expect(read({ [original]: { ...display, redirect: original } })).toBeUndefined();
+  expect(read({ [original]: { ...display, id: original, redirect: voice } })).toBeUndefined();
+  const related = { [original]: { ...display, redirect: voice } };
+  expect(read(related)).toMatchObject([
+    {
+      id: original,
+      holder: anime,
+      statement,
+      related: { [original]: { labels: { und: 'Surviving Performer' }, redirect: voice } },
+    },
+  ]);
+});
+
 test('released staff, cast, episode and publisher targets keep their kinds, exact und names and citations', () => {
   const actor = assertion('schema:actor', voice, 20);
   const credited = directedWorkRelations(anime, 'schema:actor', 'out', {

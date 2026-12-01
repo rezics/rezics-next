@@ -263,6 +263,15 @@ for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
   test(`${store}.${role}: indexed native discovery preserves the row and all payload`, async () => {
     const id = await obligation();
     await residue(store, role, id, routing);
+    if (store === 'resource_initialization') {
+      // Populate the same route so a point lookup can be distinguished from a table scan.
+      const route = routing === 'owner' ? routeOf(id)! : 1;
+      await db.admin.query(
+        `INSERT INTO access.resource_initialization (route,resource_id,resource_type,creator_id,initialized_at)
+         SELECT $1,neighbor,'account',neighbor,$2 FROM unnest($3::uuid[]) neighbor`,
+        [route, at, Array.from({ length: 512 }, () => newId(route))],
+      );
+    }
     const snapshot = async () =>
       (await db.admin.query(`SELECT to_jsonb(t) AS row FROM access.${store} t WHERE ${role}=$1`, [id])).rows;
     const before = await snapshot();

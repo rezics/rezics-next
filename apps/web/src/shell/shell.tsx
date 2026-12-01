@@ -33,6 +33,7 @@ import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shel
 import { hasArrivedInboxReturn } from '../inbox/inbox-return';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
 import {
+  CalendarCheck,
   Folders,
   Globe,
   Library,
@@ -57,6 +58,7 @@ import {
 import { FeatureSlotsProvider } from './feature-slots';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { useSession } from '../session/query';
+import { websiteAccountSwitchHref } from '../session/return-target';
 import manropeFontUrl from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import { resolveAccountSecurity } from './account-menu-security';
 import { PhoneNavigationClearance } from './phone-navigation-clearance';
@@ -290,7 +292,8 @@ export function AccountMenu({
       variant="ghost"
       className={`${phoneTabClass} h-auto min-h-7 shrink whitespace-normal`}
       aria-current={
-        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/settings', 'prefix')
+        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/settings', 'prefix') ||
+        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/check-in', 'exact')
           ? 'page'
           : undefined
       }
@@ -379,6 +382,10 @@ export function AccountMenu({
                 {m.library_nav_following()}
               </a>
             ) : null}
+            <Link to="/check-in" className={accountMenuLinkClass}>
+              <CalendarCheck aria-hidden="true" />
+              {m.checkin_title()}
+            </Link>
             <Link to="/my/footprints" className={accountMenuLinkClass}>
               {m.footprint_title()}
             </Link>
@@ -400,6 +407,10 @@ export function AccountMenu({
               <Users aria-hidden="true" className="size-3.5" />
               {m.av_accounts()}
             </a>
+            <Link to="/platform/staff" className={accountMenuLinkClass}>
+              <ShieldCheck aria-hidden="true" className="size-3.5" />
+              {m.staff_tools_title()}
+            </Link>
             {securitySettingsHref ? (
               <a
                 href={securitySettingsHref}
@@ -424,6 +435,10 @@ export function AccountMenu({
                 {m.account_security_unavailable()}
               </span>
             )}
+            <a href={websiteAccountSwitchHref(location.publicHref)} className={accountMenuLinkClass}>
+              <LogIn aria-hidden="true" className="size-3.5" />
+              {m.account_switch()}
+            </a>
             <form method="post" action="/auth/sign-out" className="m-0">
               <input type="hidden" name="csrf_token" value={csrfToken ?? ''} />
               <Button type="submit" variant="ghost" className="h-auto min-h-7 w-full justify-start whitespace-normal">

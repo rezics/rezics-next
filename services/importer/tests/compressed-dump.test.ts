@@ -10,9 +10,14 @@ import {
   DEFAULT_DECODED_DUMP_BYTES,
   gunzipDumpChunks,
   parseDumpCompression,
-} from '../src/compressed-dump.ts';
-import { DumpInputError, fileChunks, openDump, type DumpInputFailureIdentity } from '../src/dump-input.ts';
-import { readDump } from '../src/dumps.ts';
+} from '../src/providers/dumps/compressed-dump.ts';
+import {
+  DumpInputError,
+  fileChunks,
+  openDump,
+  type DumpInputFailureIdentity,
+} from '../src/providers/dumps/dump-input.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
 
 const encode = (text: string) => new TextEncoder().encode(text);
 const ol = (key: number, title: string, revision = 7) =>

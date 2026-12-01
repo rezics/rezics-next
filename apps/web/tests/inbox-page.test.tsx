@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { getByRole, getByText, queryByRole } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, type MouseEvent } from 'react';
 import * as start from '../.storybook/react-start';
@@ -14,6 +15,7 @@ import { createBrowserInboxAmbient } from '../src/inbox/adapters/ambient.ts';
 import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view.tsx';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient.ts';
 import { SettingsAmbientProvider } from '../src/settings/adapters/ambient-view.tsx';
+import type { NotificationPatch } from '../src/settings/preferences';
 
 const inboxAmbient = createBrowserInboxAmbient();
 const settingsAmbient = createBrowserSettingsAmbient();
@@ -103,6 +105,9 @@ spyOn(reads, 'markInboxSeen').mockImplementation(async ({ data }) => {
   return { signedIn: true } satisfies InboxSeenResult;
 });
 const { InboxPageView } = await import('../src/inbox/inbox-page');
+const { NotificationsCard } = await import('../src/settings/notifications');
+const { notificationPreferenceTarget } = await import('../src/settings/notification-target');
+const { settingsPreferencePage } = await import('../src/kernel/fake/settings-notifications');
 const { inboxContent } = await import('../src/inbox/adapters/presentation');
 const { UnreadBadge } = await import('../src/inbox/unread-badge');
 const { fetchInboxUnreadCount, inboxViewerQueryKey, unreadCountQueryFor } = await import('../src/inbox/inbox-query');
@@ -210,6 +215,7 @@ async function mount(
 async function mountRouted(
   loadPage: (query: InboxPageQuery) => Promise<InboxPage>,
   acknowledgeNotice?: (attempt: InboxNoticeSeenAttempt, csrfToken: string) => Promise<void>,
+  additionalNotices?: string,
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, {
@@ -235,6 +241,7 @@ async function mountRouted(
         loadPage,
         content: inboxContent,
         historyKey,
+        ...(additionalNotices ? { additionalNotices } : {}),
         ...(acknowledgeNotice ? { acknowledgeNotice } : {}),
       });
     },
@@ -244,8 +251,35 @@ async function mountRouted(
     path: '/threads/$threadId',
     component: () => createElement('h1', null, 'Thread destination'),
   });
+  const preferenceWrites: NotificationPatch[] = [];
+  const originalPreferences = { reply: true, mention: true, thread_watch: true, board_activity: true };
+  const settingsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/en/settings',
+    component: () => {
+      const href = useRouterState({ select: (state) => state.location.href });
+      return createElement(NotificationsCard, {
+        initial: settingsPreferencePage(originalPreferences, 1),
+        version: 1,
+        csrfToken: 'original-token',
+        action: '/en/settings',
+        focusKind: notificationPreferenceTarget(href),
+        onVersionChange: () => undefined,
+        io: {
+          read: async () => {
+            throw new Error('Unexpected preference read');
+          },
+          save: async (change) => {
+            preferenceWrites.push(change.notifications);
+            const notifications = { ...originalPreferences, mention: false };
+            return { ok: true, notifications, version: 2, page: settingsPreferencePage(notifications, 2) };
+          },
+        },
+      });
+    },
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([inboxRoute, threadRoute]),
+    routeTree: rootRoute.addChildren([inboxRoute, threadRoute, settingsRoute]),
     history: createMemoryHistory({ initialEntries: ['/en/inbox'] }),
   });
   const host = document.createElement('div');
@@ -290,6 +324,7 @@ async function mountRouted(
     host,
     client,
     router,
+    preferenceWrites,
     click,
     settle,
     unmount: async () => {
@@ -352,6 +387,10 @@ test('switching to Unread keeps keyboard focus while retiring the old page', asy
     await tick();
     expect(document.activeElement).toBe(unread);
     expect(view.host.textContent).not.toContain(m.inbox_loading());
+    expect(view.host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(
+      m.inbox_triage_no_unread_loaded(),
+    );
+    expect(view.host.textContent).not.toContain(m.inbox_empty());
   } finally {
     await view.unmount();
   }
@@ -545,17 +584,18 @@ test('a failed unread summary stays unavailable on a usable page, and Retry-Afte
     await tick();
     expect(countReads).toBe(2);
     expect(pageReads).toBe(1);
-    expect(view.host.textContent).toContain(m.inbox_unread_count({ count: '4' }));
-    expect(
-      [...view.host.querySelectorAll('[aria-label]')].some(
-        (node) => node.getAttribute('aria-label') === m.inbox_unread_count({ count: '4' }),
-      ),
-    ).toBe(true);
+    const countText = m.inbox_unread_count({ count: '4' });
+    const summary = getByRole(view.host, 'status', { name: m.inbox_unread_summary() });
+    expect(summary.textContent).toContain(countText);
+    const badgeText = getByText(view.host, countText, { selector: '.sr-only' });
+    expect(badgeText.closest('[aria-hidden="true"]')).toBeNull();
     expect(seenCommands).toHaveLength(0);
-    view.client.setQueryData(sessionQuery.queryKey, {
-      state: 'signed-in',
-      subject: 'bob',
-      csrfToken: 'original-token',
+    await act(async () => {
+      view.client.setQueryData(sessionQuery.queryKey, {
+        state: 'signed-in',
+        subject: 'bob',
+        csrfToken: 'original-token',
+      });
     });
     await expect(fetchInboxUnreadCount(viewer, inboxAmbient.now)).rejects.toThrow('Inbox viewer changed');
   } finally {
@@ -678,6 +718,295 @@ test('Previous and browser return re-admit the exact unread address and restore 
     expect(seenCommands).toEqual([]);
   } finally {
     stopReturnEvents();
+    await view.unmount();
+  }
+});
+
+test('Mention follows a sparse page and returns to the exact filtered cursor', async () => {
+  const queries: InboxPageQuery[] = [];
+  let nextReads = 0;
+  const view = await mountRouted(
+    async (query) => {
+      queries.push(query);
+      if (query.kind === undefined) return readyInboxPage([notice('unfiltered')], null, 'alice', query.selection);
+      if (!query.cursor) return readyInboxPage([], 'mention-older', 'alice', query.selection, query.kind);
+      const text = ++nextReads === 1 ? 'Selected mention' : 'Current mention';
+      const item = { ...notice('older-mention', true, { text }), kind: 'mention' };
+      return readyInboxPage([item], null, 'alice', query.selection, query.kind);
+    },
+    undefined,
+    'Achievement notices',
+  );
+  try {
+    await view.settle(() => view.host.textContent?.includes('unfiltered') === true);
+    expect(view.host.textContent).toContain('Achievement notices');
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    expect(view.host.textContent).not.toContain('Achievement notices');
+    await view.click(m.inbox_next_page());
+    await view.settle(() => view.host.textContent?.includes('Selected mention') === true);
+    expect(view.host.textContent).not.toContain(m.inbox_triage_mark_help());
+    const destination = view.host.querySelector<HTMLAnchorElement>('[data-notice-id="older-mention"] a[href]');
+    expect(destination).not.toBeNull();
+    await act(async () => {
+      destination!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
+    });
+    await view.settle(() => view.host.textContent?.includes('Thread destination') === true);
+    await act(async () => view.router.history.back());
+    await view.settle(() => view.host.textContent?.includes('Current mention') === true);
+    expect(view.host.textContent).toContain(m.inbox_return_notice_restored());
+    expect(document.activeElement).toBe(
+      view.host.querySelector('[data-notice-id="older-mention"] [data-inbox-notice-action]'),
+    );
+    await view.click(m.inbox_triage_filter_unread());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => view.host.textContent?.includes('unfiltered') === true);
+    expect(view.host.textContent).toContain('Achievement notices');
+    expect(queries).toEqual([
+      { selection: 'all' },
+      { selection: 'all', kind: 'mention' },
+      { selection: 'all', kind: 'mention', cursor: 'mention-older' },
+      { selection: 'all', kind: 'mention', cursor: 'mention-older' },
+      { selection: 'unread', kind: 'mention' },
+      { selection: 'unread' },
+    ]);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('Inbox catches up on one exact conversation and acknowledges only the selected notice', async () => {
+  const attempts: InboxNoticeSeenAttempt[] = [];
+  const acknowledged = new Set<string>();
+  const fromThread = (id: string, threadId: string, kind = 'reply') => {
+    const reportId = kind === 'moderation_decision' ? 'private-report' : null;
+    return {
+      id,
+      kind,
+      createdAt: '2026-10-29T10:00:00.000Z',
+      unread: !acknowledged.has(id),
+      actorId: reportId ? null : 'actor',
+      actor: reportId
+        ? { state: 'system', displayName: 'Moderation team', handle: null, avatar: null, avatarUrl: null }
+        : {
+            state: 'available',
+            accountId: 'actor',
+            displayName: 'Momo',
+            handle: null,
+            avatar: null,
+            avatarUrl: null,
+            automated: false,
+          },
+      threadId,
+      postId: id,
+      decisionId: null,
+      reportId,
+      target: {
+        state: 'available',
+        threadId,
+        postId: id,
+        boardId: 'board',
+        threadTitle: 'Shared title',
+        boardTitle: null,
+      },
+      summary: 'Discussion activity',
+      actions: {
+        open: reportId ? { kind: 'report_outcome', reportId } : { kind: 'thread_post', threadId, postId: id },
+        markSeen: { method: 'POST', path: `/v1/accounts/alice/notifications/${id}:markSeen` },
+      },
+    };
+  };
+  const view = await mountRouted(
+    async ({ selection, kind }) => {
+      const rows = [
+        fromThread('chosen', 'thread'),
+        fromThread('other-thread', 'different'),
+        fromThread('sibling', 'thread'),
+        fromThread('private-outcome', 'thread', 'moderation_decision'),
+        fromThread('board-update', 'thread', 'board_activity'),
+      ];
+      const page = reads.decodeInboxPage(
+        reads.nativeInboxEnvelope(kind ? [] : rows, null, 'alice', selection, kind),
+        'alice',
+      );
+      const resolved = await reads.resolveInboxItems(page, (_, { id, postId }) => `/threads/${id}#post-${postId}`);
+      return { signedIn: true, state: 'ready', ...resolved };
+    },
+    async (attempt) => {
+      attempts.push(attempt);
+      acknowledged.add(attempt.noticeId);
+    },
+  );
+  const group = () => view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]');
+  const row = (id: string) => view.host.querySelector<HTMLElement>(`[data-notice-id="${id}"]`);
+  const action = () => row('chosen')?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]');
+  try {
+    await view.settle(() => !!group());
+    expect(view.host.querySelectorAll('details[data-inbox-conversation]')).toHaveLength(1);
+    expect(group()?.open).toBe(false);
+    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
+    expect(
+      [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),
+    ).toEqual(['chosen', 'sibling']);
+    for (const id of ['other-thread', 'private-outcome', 'board-update'])
+      expect(row(id)?.closest('details[data-inbox-conversation]')).toBeNull();
+
+    await act(async () => {
+      group()!.open = true;
+      row('chosen')!
+        .querySelector('a[href]')!
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
+    });
+    await view.settle(() => view.router.state.location.pathname === '/threads/thread');
+    expect(attempts).toEqual([]);
+    await act(async () => view.router.history.back());
+    await view.settle(() => !!action() && document.activeElement === action());
+    expect(group()?.open).toBe(true);
+
+    await act(async () => action()!.click());
+    await view.settle(() => row('chosen')?.dataset.unread === 'false');
+    expect(attempts.map(({ accountId, noticeId }) => [accountId, noticeId])).toEqual([['alice', 'chosen']]);
+    expect(row('sibling')?.dataset.unread).toBe('true');
+    expect(row('other-thread')?.dataset.unread).toBe('true');
+    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_notice_unread());
+
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => !row('chosen') && !group());
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a grouped Inbox notice can read, set and clear the exact conversation mute', async () => {
+  const threadId = '019b0000-0000-7000-8000-000000000001';
+  const rows = ['selected', 'sibling', 'moderation'].map((id) => {
+    const reportId = id === 'moderation' ? 'private-report' : null;
+    return {
+      ...notice(id),
+      kind: reportId ? 'moderation_decision' : 'reply',
+      threadId,
+      reportId,
+      href: reportId ? `/en/moderation/reports/${reportId}` : `/threads/${threadId}#post-${id}`,
+      target: {
+        state: 'available' as const,
+        threadId,
+        postId: id,
+        boardId: 'board',
+        threadTitle: 'Current discussion',
+        boardTitle: null,
+      },
+      actions: {
+        open: reportId
+          ? { kind: 'report_outcome' as const, reportId }
+          : { kind: 'thread_post' as const, threadId, postId: id },
+        markSeen: { method: 'POST' as const, path: `/v1/accounts/alice/notifications/${id}:markSeen` },
+      },
+    };
+  });
+  const muteTransport = await import('../src/inbox/conversation-mute-transport');
+  const preferencesTransport = await import('../src/settings/actions');
+  let muted = false;
+  const requestMute = spyOn(muteTransport, 'requestConversationMute').mockImplementation(async ({ data }) => {
+    muted = data.muted ?? muted;
+    return { kind: 'current', muted };
+  });
+  const savePreferences = spyOn(preferencesTransport, 'saveNotifications').mockImplementation(async () => {
+    throw new Error('Unexpected account-wide preference write');
+  });
+  const acknowledge = mock(async () => {});
+  const originalMarkPageCalls = seenCommands.length;
+  const view = await mountRouted(async () => readyInboxPage(rows, null, 'alice'), acknowledge);
+  const group = () => view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]');
+  try {
+    await view.settle(() => !!group());
+    const selected = group()!.querySelector<HTMLElement>('[data-notice-id="selected"]')!;
+    const moderation = view.host.querySelector<HTMLElement>('[data-notice-id="moderation"]')!;
+    const options = { name: m.inbox_conversation_mute_options() };
+    expect(queryByRole(moderation, 'button', options)).toBeNull();
+    expect(requestMute).not.toHaveBeenCalled();
+
+    await act(async () => {
+      group()!.open = true;
+      getByRole(selected, 'button', options).click();
+    });
+    const choice = (name: string) => queryByRole(selected, 'button', { name });
+    await view.settle(() => !!choice(m.inbox_conversation_mute()));
+    await act(async () => choice(m.inbox_conversation_mute())!.click());
+    await view.settle(() => !!choice(m.inbox_conversation_unmute()));
+    await act(async () => choice(m.inbox_conversation_unmute())!.click());
+    await view.settle(() => !!choice(m.inbox_conversation_mute()));
+
+    expect(requestMute.mock.calls.map(([request]) => request.data)).toEqual([
+      { viewerId: 'alice', threadId },
+      { viewerId: 'alice', threadId, muted: true },
+      { viewerId: 'alice', threadId, muted: false },
+    ]);
+    expect(requestMute.mock.calls.map(([request]) => new Headers(request.headers).get('X-CSRF-Token'))).toEqual(
+      Array.from({ length: 3 }, () => 'original-token'),
+    );
+    expect(view.host.querySelectorAll('[data-notice-id][data-unread="true"]')).toHaveLength(3);
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(seenCommands).toHaveLength(originalMarkPageCalls);
+    expect(savePreferences).not.toHaveBeenCalled();
+    expect(view.preferenceWrites).toEqual([]);
+  } finally {
+    await view.unmount();
+    requestMute.mockRestore();
+    savePreferences.mockRestore();
+  }
+});
+
+test('a Mention reason opens its exact preference and returns to the fresh filtered row', async () => {
+  seenCommands.length = 0;
+  const queries: InboxPageQuery[] = [];
+  const acknowledgements: InboxNoticeSeenAttempt[] = [];
+  const view = await mountRouted(
+    async (query) => {
+      queries.push(query);
+      if (query.kind === undefined) return readyInboxPage([notice('ordinary-reply')], null, 'alice');
+      if (!query.cursor) return readyInboxPage([], 'mention-preferences', 'alice', query.selection, query.kind);
+      const chosen = { ...notice('selected-mention'), kind: 'mention' };
+      return readyInboxPage([chosen], null, 'alice', query.selection, query.kind);
+    },
+    async (attempt) => {
+      acknowledgements.push(attempt);
+    },
+  );
+  const preferenceLink = () =>
+    view.host.querySelector<HTMLAnchorElement>('[data-notice-id="selected-mention"] [data-inbox-notice-preference]');
+  try {
+    const selected = '/en/settings?notification=mention#notifications';
+    expect(notificationPreferenceTarget('/en/settings?notification=moderation_decision#notifications')).toBeUndefined();
+    expect(
+      notificationPreferenceTarget('/en/settings?notification=mention&notification=reply#notifications'),
+    ).toBeUndefined();
+    await view.settle(() => view.host.textContent?.includes('ordinary-reply') === true);
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    await view.click(m.inbox_next_page());
+    await view.settle(() => preferenceLink() !== null);
+    expect(preferenceLink()?.getAttribute('href')).toBe(selected);
+    expect(view.host.textContent).toContain(m.inbox_notice_reason_mention());
+    await act(async () => {
+      preferenceLink()!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
+    });
+    await view.settle(() => view.router.state.location.href === selected);
+    const mention = getByRole(view.host, 'switch', { name: m.settings_notification_mention() });
+    expect(document.activeElement).toBe(mention);
+    await act(async () => mention.click());
+    await view.settle(() => view.preferenceWrites.length === 1);
+    expect(view.preferenceWrites).toEqual([{ mention: false }]);
+    expect(getByRole(view.host, 'switch', { name: m.settings_notification_reply() }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    await act(async () => view.router.history.back());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_return_notice_restored()) === true);
+    expect(document.activeElement).toBe(preferenceLink());
+    expect(queries.at(-1)).toEqual({ selection: 'all', kind: 'mention', cursor: 'mention-preferences' });
+    expect(acknowledgements).toEqual([]);
+    expect(seenCommands).toEqual([]);
+  } finally {
     await view.unmount();
   }
 });

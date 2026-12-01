@@ -74,7 +74,7 @@ export async function consult(tasks: WorkerTasks, ref: AttemptRef, directory: st
   );
   const contract = readFileSync(join(directory, 'contract.md'), 'utf8');
   const prompt = [
-    'Use only this evidence. Do not read the project, run tools, wait, or edit files. Give one answer: the root cause, the smallest correction, and whether the acceptance is inconsistent.',
+    'Use only the evidence below. Do not access the project, call tools, wait or edit files. Report the root cause, smallest correction and any acceptance inconsistency.',
     ...['contract.md', 'diff.patch', 'failure.json', 'approaches.json'].map(
       (name) => `${name}:\n${name === 'contract.md' ? contract : readFileSync(join(directory, name), 'utf8')}`,
     ),

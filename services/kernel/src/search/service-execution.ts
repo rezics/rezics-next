@@ -48,7 +48,7 @@ import {
 import { analyzeInstalledMany } from './engine-analysis.ts';
 import { admitFacetCreditQualifiers, admitFacets, validateFacets, type FacetRequest } from './facets.ts';
 import { compileFilter } from './filter.ts';
-import { createFreshness } from './freshness.ts';
+import { createFreshness, readFreshness } from './freshness.ts';
 import { searchObservation } from './search-context.ts';
 import { admitProperties, projectFacts, projectHit, validateHitOptions } from './hits.ts';
 import {
@@ -61,7 +61,7 @@ import {
   subjectGenerations,
   subjectIndexName,
 } from './indices.ts';
-import type { CalendarPhysicalIdentity } from './release-search-calendar.ts';
+import { CALENDAR_INDEX_FORMAT, type CalendarPhysicalIdentity } from './release-search-calendar.ts';
 import type { ReleaseSearchCandidateReservation } from './release-search-native-stream.ts';
 import {
   RELEASE_GROUPING_LIMITS,
@@ -76,6 +76,8 @@ import { ReleaseSearchCursorInvalid } from './release-search-cursor.ts';
 import { OpenSearchError, type OpenSearch } from './opensearch.ts';
 import { publicHitFigures } from './public-figures.ts';
 import { installTemplates, searchSubjectHits, suggestSubjects, type SubjectHit, type SearchPlan } from './query.ts';
+import { assertCompleteSearch } from './complete-search.ts';
+import { admitHitPayload } from './query-payload.ts';
 import { observeSearchIdentityEpoch, pairedCanonicalKeyset, resolveCanonicalKeyset } from './canonical-keyset.ts';
 import { decodeRatingCursor, encodeRatingCursor, type RatingPhase } from './rating-cursor.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
@@ -131,6 +133,10 @@ export type SearchServiceModules = Readonly<{
   cursor: SearchCursorPlanner;
   result: SearchResultAssembler;
 }>;
+
+const EDITION_TITLE_CANDIDATE_LIMIT = 8;
+const EDITION_TITLE_MAX_BYTES = 4_096;
+const EDITION_TITLE_QUERY_BYTES = 16 * 1024;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -670,7 +676,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     const calendarFormat = precise
       ? await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation))
       : null;
-    if (precise && calendarFormat !== 1) throw indexNotReady();
+    if (precise && calendarFormat === null) throw indexNotReady();
     const index = subjectIndexName(prefix, generation);
     const indexUuid = await indexRequest(() => discoveryIndexUuid(client, index));
     const physical: CalendarPhysicalIdentity = { generation, indexUuid, incarnation: indexUuid };
@@ -779,7 +785,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       await assertPhysical();
       const population = await sourceRequest(() => source.canonicalNames!.observe({ deadline }));
       const ready = await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation));
-      if (precise && ready !== 1) throw new ReleaseGroupingRestartRequired();
+      const calendarReady = ready === CALENDAR_INDEX_FORMAT;
+      if (precise && !calendarReady) throw new ReleaseGroupingRestartRequired();
       await assertRelease();
       await assertPhysical();
       const epochValue = canonicalize({
@@ -787,14 +794,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         releaseHead: releaseHead ?? null,
         physical,
         population,
-        calendarReady: ready === 1,
+        calendarReady,
       });
       if (epochValue === undefined) throw new ReleaseGroupingUnavailable();
       return {
         releaseDigest,
         physical,
         epoch: createHash('sha256').update(epochValue).digest('hex'),
-        calendarReadyFor: ready === 1 ? physical : null,
+        calendarReadyFor: calendarReady ? physical : null,
       };
     };
     const relationRelease = async () => {
@@ -897,6 +904,50 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   const service = {
     releaseGroups: groupedReleaseSearch,
     savedCatalogueMembers,
+    readEditionTitleCandidates(title: string, deadline: number) {
+      const operand = title.normalize('NFC').trim();
+      if (!operand || Buffer.byteLength(operand) > EDITION_TITLE_MAX_BYTES)
+        return Promise.resolve({ ids: [], complete: false });
+
+      const until = Math.min(deadline, deadlineFor(10_000));
+      return withRequestDeadline(until, () =>
+        requestStep(async () => {
+          const generation = await freshAliasGeneration();
+          const incarnation = await readSubjectIndexUuid(client, prefix, generation);
+          const observed = await readFreshness(pool, subjectConsumer(prefix, generation), { deadline: until });
+          const size = EDITION_TITLE_CANDIDATE_LIMIT + 1;
+          // The indexed name_key normalizer accepts the literal directly. Reading the physical
+          // target needs no stored template installation, public Search capture, or repair.
+          const { body } = await client.request<{ hits: { hits: { _id: string }[] } }>(
+            'POST',
+            `/${subjectIndexName(prefix, generation)}/_search`,
+            {
+              query: { bool: { filter: [{ term: { type: 'bf:Instance' } }, { term: { 'names.exact': operand } }] } },
+              _source: ['partition', 'security_revision'],
+              size,
+              sort: [{ id: 'asc' }],
+              track_total_hits: false,
+            },
+            {
+              query: { allow_partial_search_results: false },
+              work: { bytes: EDITION_TITLE_QUERY_BYTES, deadline: until, settle() {} },
+            },
+          );
+          assertCompleteSearch(body);
+          admitHitPayload(body, { size, sort: 'id', generation }, prefix);
+          const { hits } = body.hits;
+          if (
+            (await freshAliasGeneration()) !== generation ||
+            (await readSubjectIndexUuid(client, prefix, generation)) !== incarnation
+          )
+            throw indexNotReady();
+          return {
+            ids: hits.slice(0, EDITION_TITLE_CANDIDATE_LIMIT).map(({ _id }) => _id),
+            complete: observed.behind === 0 && hits.length <= EDITION_TITLE_CANDIDATE_LIMIT,
+          };
+        }, until),
+      );
+    },
     async search(
       principal: 'anonymous' | `account:${string}`,
       request: SearchRequest,

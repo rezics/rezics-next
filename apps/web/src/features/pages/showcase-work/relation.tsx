@@ -1,8 +1,10 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { subjectHref } from '../../../subject/subject-href';
+import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
+import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../data';
 import { CoverList } from '../cover-list';
+import { relationTargetHref } from '../edition-work';
 import type { Item, OverviewValue } from '../overview';
 import { isRecord, pageText, spoilerLevel, type Snak } from '../shared';
 import { SpoilerGate } from '../values';
@@ -71,7 +73,7 @@ export function WorkRelation({
   }, [restoreFocus]);
   const o = { locale: value.locale as never };
   const holderLabel = relation.direction === 'in' ? relation.label : (value.subjectLabel ?? value.unlabelled);
-  const holderHref = subjectHref({ id: relation.holder, label: holderLabel }, value.locale).href;
+  const holder = subjectHref({ id: relation.holder, label: holderLabel }, value.locale);
   const BaseLink = value.link;
   const EndpointLink: PageLink = (props) => <BaseLink {...props} />;
   const evidenceReturn = returnToFor?.('evidence') ?? returnHref;
@@ -83,7 +85,7 @@ export function WorkRelation({
   );
   const HolderLink = relation.direction === 'in' ? EndpointLink : Link;
   const metadata: unknown = Reflect.get(relation.statement, 'rezics');
-  const related = {
+  const related: Related = {
     ...relation.related,
     ...(relation.direction === 'in' && value.subject
       ? {
@@ -91,6 +93,8 @@ export function WorkRelation({
         }
       : {}),
   };
+  const target = related[relation.id];
+  const targetLabel = pageText(target?.labels, value.locale);
   const propertyLabel = (property: string) => {
     const released = value.candidatePropertyLabel?.(property);
     return (
@@ -123,9 +127,16 @@ export function WorkRelation({
           items={[
             {
               ...item,
-              label: pageText(related[relation.id]?.labels, value.locale).text
-                ? pageText(related[relation.id]?.labels, value.locale)
-                : item.label,
+              label: targetLabel.text ? targetLabel : item.label,
+              ...(target?.redirect
+                ? {
+                    href: relationTargetHref(
+                      { id: target.redirect, label: targetLabel.text || item.label.text },
+                      value.locale,
+                      value.context,
+                    ),
+                  }
+                : {}),
               qualified: [],
               gated: false,
             },
@@ -158,7 +169,7 @@ export function WorkRelation({
           {label}
         </h4>
         <p>
-          <HolderLink href={holderHref} className={action}>
+          <HolderLink href={holder.href} className={action}>
             {holderLabel}
           </HolderLink>
         </p>
@@ -207,12 +218,12 @@ export function WorkRelation({
           </p>
         </details>
         <nav className="flex min-w-0 flex-wrap gap-3" aria-labelledby={heading}>
-          <HolderLink href={`${holderHref}/details`} className={action}>
+          <Link href={subjectUrlForView(holder, 'details')} className={action}>
             {m.subject_details({}, o)}
-          </HolderLink>
-          <HolderLink href={`${holderHref}/sources`} className={action}>
+          </Link>
+          <Link href={`${holder.href}/sources`} className={action}>
             {m.subject_sources({}, o)}
-          </HolderLink>
+          </Link>
           <ValueExplanationEntry
             link={Link}
             {...(evidenceReturn ? { returnTo: evidenceReturn } : {})}

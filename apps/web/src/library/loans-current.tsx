@@ -1,6 +1,7 @@
 import { LibraryPageStatus } from './page-status';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useSession } from './application';
 import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
 import { personalRead } from '../session/reading-policy';
@@ -8,12 +9,20 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { LoansPage, type LoansOrigin } from './loans-page';
 import { useManagementCurrentOrigin } from './management-current-origin';
-import { loansAddress, sameLoansAddress, type LoansAddress } from './loans-query';
+import {
+  loansAddress,
+  loansFirstSearch,
+  loansReadQuery,
+  sameLoansAddress,
+  type LoansAddress,
+  type LoansQuery,
+} from './loans-query';
 import { readLoansCurrent, type LoansCurrentRead } from './loans-actions';
+import { loansFilterCopy } from './loans-filter-copy';
 
 const subscribe = () => () => {};
 const closed: LoansOrigin = { isCurrent: () => false, headers: () => null };
-const operations = ['copy.list', 'copy.create', 'copy.update'] as const;
+const operations = ['copy.list', 'copy.get', 'copy.create', 'copy.update'] as const;
 
 function matches(value: LoansCurrentRead | undefined, subject: string, address: LoansAddress) {
   return (
@@ -22,6 +31,8 @@ function matches(value: LoansCurrentRead | undefined, subject: string, address: 
     sameLoansAddress(value.requested, address) &&
     value.page?.signedIn &&
     value.page.filter === address.filter &&
+    value.page.direction === address.direction &&
+    value.page.dueThrough === address.dueThrough &&
     (value.page.requestedCursor ?? null) === address.cursor
   );
 }
@@ -32,7 +43,7 @@ export function LoansCurrent({
   locale,
 }: {
   initial: LoansCurrentRead;
-  search: { filter?: unknown; cursor?: unknown };
+  search: LoansQuery;
   locale: string;
 }) {
   const hydrated = useSyncExternalStore(
@@ -67,7 +78,17 @@ export function LoansCurrent({
   if (address.issue)
     return (
       <LibraryPageStatus locale={locale} title={m.library_loans_heading()}>
-        <p role="alert">{m.library_loans_invalid()}</p>
+        <p role="alert">{loansFilterCopy(locale).invalid}</p>
+        <Link
+          to="/library/loans"
+          search={loansFirstSearch(address)}
+          className="text-primary underline underline-offset-4"
+          onClick={(event) => {
+            if (!origin.isCurrent()) event.preventDefault();
+          }}
+        >
+          {m.library_collections_first_page()}
+        </Link>
       </LibraryPageStatus>
     );
   return (
@@ -110,7 +131,7 @@ function CurrentLoansRead({
   const [lifetime] = useState(() => crypto.randomUUID());
   const [initialData] = useState(() => (seed && matches(initial, subject, address) ? initial : undefined));
   const queryClient = useQueryClient();
-  const input = { filter: address.filter, ...(address.cursor ? { cursor: address.cursor } : {}) };
+  const input = loansReadQuery(address);
   const queryKey = useMemo(() => ['loans-current', subject, address, lifetime] as const, [subject, address, lifetime]);
   const query = useQuery({
     ...personalRead,

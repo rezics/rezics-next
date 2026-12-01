@@ -6,6 +6,7 @@ import { planReads, platformRegistry, type CompositionDocument, type SelectedCon
 import type { SubjectPageData } from '../src/features/pages/subject';
 import type { TypeListTarget } from '../src/features/pages/type-list-model';
 import recorded from '../src/kernel/recorded/home-page.json';
+import { m } from '../src/paraglide/messages.js';
 
 const app = join(import.meta.dir, '..');
 const root = join(app, '../..');
@@ -248,7 +249,8 @@ test('embedded and full configured Type lists retain native navigation, failures
         expect(await section.locator('[role="alert"], [role="status"]').count()).toBe(0);
         const list = section.getByRole('list', { name: title.ja, exact: true });
         expect(await list.count()).toBe(1);
-        expect(await list.getAttribute('data-layout')).toBe(full ? 'cover-grid' : 'cover-row');
+        expect(await list.getAttribute(full ? 'data-layout' : 'data-slot')).toBe(full ? 'cover-grid' : 'cover-preview');
+        expect(await section.locator('[data-slot="cover-card"]').count()).toBe(unique.length);
         expect(await list.getByRole('heading', { level: 3 }).allTextContents()).toEqual(
           unique.map((hit) => hit.labels.en),
         );
@@ -287,7 +289,6 @@ test('embedded and full configured Type lists retain native navigation, failures
         { status: 503, body: { code: 'index_not_ready' } },
         { status: 403, body: { code: 'forbidden' } },
         { status: 200, body: {} },
-        { status: 200, body: { subjects: [], next: cursor } },
         { status: 200, body: { subjects: unique, next: '' } },
         { status: 200, body: { subjects: unique } },
         { status: 200, body: { subjects: 'unavailable', next: null } },
@@ -302,13 +303,23 @@ test('embedded and full configured Type lists retain native navigation, failures
         });
         const alert = page.getByRole('alert');
         expect(await alert.count()).toBe(1);
-        expect(await alert.textContent()).toContain('This section could not be loaded.');
+        expect(await alert.textContent()).toBe(
+          variant.status === 403 ? m.public_read_denied() : m.subject_section_failed(),
+        );
         expect(await page.getByRole('status').count()).toBe(0);
         expect(await page.getByRole('list').count()).toBe(0);
         expect(await page.locator('[data-slot="next-page"]').count()).toBe(0);
-        await independent(page, alert.getByRole('link', { name: 'Retry', exact: true }), href);
+        await independent(
+          page,
+          page.locator('[data-page-read-state]').getByRole('link', { name: 'Retry', exact: true }),
+          href,
+        );
       }
 
+      await mount(page, { page: fixture(full, 200, { subjects: [], next: cursor }), target, full, locale: 'en' });
+      expect(await page.getByRole('status').textContent()).toBe(m.public_read_sparse());
+      expect(await page.getByRole('alert').count()).toBe(0);
+      await independent(page, page.locator('[data-slot="next-page"]'), `${href}&cursor=${encodedCursor}`);
       await mount(page, { page: fixture(full, 200, { subjects: [], next: null }), target, full, locale: 'en' });
       expect(await page.getByRole('status').textContent()).toBe('No results found.');
       expect(await page.getByRole('alert').count()).toBe(0);

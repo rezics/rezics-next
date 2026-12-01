@@ -72,6 +72,25 @@ test('Thread and post rows expose supplied identity beside the primary destinati
   }
 });
 
+test('Home names each affected lane while keeping the current row and recovery controls', () => {
+  const options = { locale: 'en' } as const;
+  const page: FeedPage = {
+    feedItems: [row('thread')],
+    next: 'exact-next',
+    asOf: '2026-11-03T00:00:00Z',
+    sources: { discovery: 'preparing', following: 'unavailable', continue: 'not_requested' },
+  };
+  const html = renderToStaticMarkup(
+    <HomeFeed result={{ state: 'ready', page }} signedIn locale="en" onRetry={() => {}} onNext={() => {}} />,
+  );
+  expect(html).toContain(m.home_feed_source_preparing({ source: m.home_feed_discovery({}, options) }, options));
+  expect(html).toContain(m.home_feed_source_unavailable({ source: m.home_feed_following({}, options) }, options));
+  expect(html).not.toContain('data-home-feed-source-status="continue"');
+  expect(html).toContain('A discussion');
+  expect(html).toContain(m.library_follow_retry({}, options));
+  expect(html).toContain(m.library_next_page({}, options));
+});
+
 const collectionId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2';
 const reviewId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b3';
 const spaceId = '01a1a000-0000-7000-8000-000000000811';
@@ -81,28 +100,32 @@ const parentId = '12345678-1234-1234-1234-123456789abf';
 const parentRevisionId = '12345678-1234-1234-1234-123456789ab0';
 
 function collectionRow(source: 'following' | 'discovery' = 'following'): FeedItem {
-  return {
+  const title = 'Books I come back to';
+  const summary = { id: collectionId, title, description: 'Short novels.' };
+  const row = {
     id: `activity:${collectionId}`,
-    source,
-    key:
-      source === 'discovery'
-        ? { owner: 'commerce', kind: 'collection', route: 4660, id: collectionId }
-        : { owner: 'library', kind: 'collection', route: 4660, id: collectionId },
     occurredAt: '2026-11-03T00:00:00Z',
-    summary:
-      source === 'discovery'
-        ? {
-            id: collectionId,
-            title: 'Books I come back to',
-            description: 'Short novels.',
-            card: discoveryCollectionCard({
-              id: collectionId,
-              title: 'Books I come back to',
-              description: 'Short novels.',
-            }),
-          }
-        : { id: collectionId, title: 'Books I come back to', description: 'Short novels.' },
-    destination: { kind: 'collection', id: collectionId, title: 'Books I come back to' },
+    destination: { kind: 'collection', id: collectionId, title } as const,
+  };
+  if (source === 'discovery')
+    return {
+      ...row,
+      source,
+      key: { owner: 'commerce', kind: 'collection', route: 4660, id: collectionId },
+      summary: { ...summary, card: discoveryCollectionCard(summary) },
+    };
+  return {
+    ...row,
+    source,
+    key: { owner: 'library', kind: 'collection', route: 4660, id: collectionId },
+    summary: {
+      ...summary,
+      curator: { state: 'unavailable', reason: 'native_projection' },
+      presentationKind: null,
+      presentationKindSource: 'mixed',
+      cover: null,
+      coverSource: 'none',
+    },
   };
 }
 

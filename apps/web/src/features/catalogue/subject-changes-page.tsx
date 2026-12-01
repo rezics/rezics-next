@@ -4,6 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
 import { viewTabLabels } from '../pages/route-support';
+import { RelationHistorySelectionView } from '../pages/subject-history-view';
+import type { RelationHistorySelection } from '../pages/subject-history';
 import type { CurrentCandidateAddress, CurrentCorrectionAddress } from './subject-changes-navigation';
 import {
   appendChangePage,
@@ -13,12 +15,25 @@ import {
   type SubjectChangesReturn,
 } from './subject-changes-navigation';
 import { m } from '../../paraglide/messages.js';
-import { changesState, type ChangesFailure, type ChangesState, type ChangesTransport } from './subject-changes';
+import {
+  changesState,
+  type ChangesFailure,
+  type ChangesState,
+  type ChangesTransport,
+  type RevisionRow,
+} from './subject-changes';
 import { ChangeExplanation } from './subject-changes-explanation';
 export { ChangeExplanation };
 
 type FocusResult =
-  | { kind: 'batch'; revision?: number | undefined; count: number; next: string | null }
+  | {
+      kind: 'batch';
+      revision?: number | undefined;
+      count: number;
+      adoptionRevision?: number | undefined;
+      adoptionCount: number;
+      next: string | null;
+    }
   | { kind: 'detail' | 'failure' };
 
 type ChangeAction = MouseEvent<HTMLButtonElement>;
@@ -28,6 +43,7 @@ type Props = {
   rootRef?: Ref<HTMLElement>;
   focusResult?: FocusResult | undefined;
   state: ChangesState;
+  currentPageHasAdoptions?: boolean | undefined;
   locale: string;
   currentHref?: string;
   onMore?: (event: ChangeAction) => void;
@@ -39,6 +55,7 @@ type Props = {
   returnUnavailable?: boolean;
   historyTruncated?: boolean;
   onStartOver?: () => void;
+  relationSelection?: RelationHistorySelection;
 };
 const actionClassName =
   'relative z-10 h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -75,9 +92,15 @@ function revisionKind(kind: string, locale: string) {
           ? m.changes_adoption({}, o)
           : m.changes_recorded({}, o);
 }
+
+function isAdoption(row: RevisionRow) {
+  return row.kind === 'adopt';
+}
+
 /** Shared subject frame and controls; no historical payload, actor or raw identifier is rendered. */
 export function SubjectChangesPage({
   state,
+  currentPageHasAdoptions,
   locale,
   currentHref,
   onMore,
@@ -91,22 +114,79 @@ export function SubjectChangesPage({
   onStartOver,
   rootRef,
   focusResult,
+  relationSelection,
 }: Props) {
+  const [adoptionsOnly, setAdoptionsOnly] = useState(false);
   const explanationHeadingId = useId();
   const o = { locale: locale as never };
   const busy = !!state.loading;
   const page = state.page;
-  const detail = state.detail?.kind === 'ready' ? state.detail.detail : undefined;
+  const revisions = page ? (adoptionsOnly ? page.revisions.filter(isAdoption) : page.revisions) : [];
+  const showSelection = !adoptionsOnly || revisions.some((row) => row.revision === state.selected);
+  const selected = showSelection ? state.selected : undefined;
+  const detailState = showSelection ? state.detail : undefined;
+  const detail = detailState?.kind === 'ready' ? detailState.detail : undefined;
   const reading =
     detail?.summary.kind === 'candidate' || detail?.summary.kind === 'decision' ? detail.summary.reading : undefined;
+  const emptyAdoptionPage = adoptionsOnly && (currentPageHasAdoptions === false || revisions.length === 0);
+  const adoptionHistoryEnded = adoptionsOnly && page?.next === null;
+  const adoptionStatus = (emptyAdoptionPage || adoptionHistoryEnded) && (
+    <>
+      {emptyAdoptionPage && <span className="block">{m.changes_adoptions_empty_page({}, o)}</span>}
+      {adoptionHistoryEnded && <span className="block">{m.changes_adoptions_end({}, o)}</span>}
+    </>
+  );
   const batch = focusResult?.kind === 'batch' ? focusResult : undefined;
+  const batchRevision = adoptionsOnly ? batch?.adoptionRevision : batch?.revision;
+  const batchInList = revisions.some((row) => row.revision === batchRevision);
   const batchBoundary = batch && (
     <p tabIndex={-1} data-changes-focus="batch" className="text-sm text-muted-foreground">
-      {batch.next === null
-        ? m.subject_relation_completed_end({ label: m.changes_revisions({}, o), count: String(batch.count) }, o)
-        : m.subject_relation_completed_more({ label: m.changes_revisions({}, o), count: String(batch.count) }, o)}
+      {adoptionStatus ||
+        (batch.next === null ? m.subject_relation_completed_end : m.subject_relation_completed_more)(
+          {
+            label: m.changes_revisions({}, o),
+            count: String(adoptionsOnly ? batch.adoptionCount : batch.count),
+          },
+          o,
+        )}
     </p>
   );
+  if (relationSelection)
+    return (
+      <section ref={rootRef} aria-busy={busy}>
+        <RelationHistorySelectionView
+          selection={relationSelection}
+          locale={locale}
+          returned={page?.revisions.length ?? 0}
+          {...(page ? { revisions: page.revisions } : {})}
+          next={busy || state.failure ? null : page?.next}
+          onMoreHistory={(_, event) => onMore?.(event)}
+          revisionLabel={(row) => (
+            <>
+              {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionKind(row.kind, locale)}
+            </>
+          )}
+        >
+          {busy && <p role="status">{m.changes_loading({}, o)}</p>}
+          {state.failure && (
+            <div className="space-y-3" tabIndex={-1} data-changes-focus="failure">
+              <Failure failure={state.failure} locale={locale} />
+              {state.failure.kind !== 'missing' && onRetry && (
+                <Button variant="outline" className={actionClassName} disabled={busy} onClick={onRetry}>
+                  {m.changes_retry({}, o)}
+                </Button>
+              )}
+            </div>
+          )}
+          {page && !busy && !state.failure && !page.revisions.length && (
+            <p className="text-muted-foreground">
+              {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
+            </p>
+          )}
+          {batchBoundary}
+        </RelationHistorySelectionView>
+      </section>
+    );
   return (
     <article
       ref={rootRef}
@@ -175,20 +255,35 @@ export function SubjectChangesPage({
             <ContentItemHeading level={2} className="text-xl font-semibold">
               {m.changes_revisions({}, o)}
             </ContentItemHeading>
-            {!page.revisions.length && (
+            <label className="flex min-h-7 w-fit max-w-full items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                checked={adoptionsOnly}
+                disabled={busy}
+                onChange={(event) => setAdoptionsOnly(event.currentTarget.checked)}
+              />
+              {m.changes_adoptions_only({}, o)}
+            </label>
+            {!adoptionsOnly && !revisions.length && (
               <p className="text-muted-foreground">
                 {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
               </p>
             )}
+            {!batch && adoptionStatus && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {adoptionStatus}
+              </p>
+            )}
             <ol className="space-y-2">
-              {page.revisions.map((row) => (
+              {revisions.map((row) => (
                 <li key={row.revision}>
-                  {batch?.revision === row.revision && batchBoundary}
+                  {batchRevision === row.revision && batchBoundary}
                   <ContentItemFrame as="div" className="min-w-0">
                     <Button
-                      variant={state.selected === row.revision ? 'secondary' : 'ghost'}
+                      variant={selected === row.revision ? 'secondary' : 'ghost'}
                       className={`${actionClassName} w-full justify-start py-3 text-start`}
-                      aria-pressed={state.selected === row.revision}
+                      aria-pressed={selected === row.revision}
                       disabled={busy || !onSelect}
                       onClick={(event) => onSelect?.(row.revision, event)}
                     >
@@ -203,7 +298,7 @@ export function SubjectChangesPage({
                 </li>
               ))}
             </ol>
-            {batch && batch.revision === undefined && batchBoundary}
+            {batch && !batchInList && batchBoundary}
             {page.next !== null && onMore && (
               <Button variant="outline" className={actionClassName} disabled={busy} onClick={onMore}>
                 {m.changes_more({}, o)}
@@ -211,7 +306,7 @@ export function SubjectChangesPage({
             )}
             {state.loading === 'more' && <p role="status">{m.changes_loading({}, o)}</p>}
           </section>
-          {!!page.revisions.length && (
+          {!!revisions.length && (
             <section aria-labelledby={explanationHeadingId} className="min-w-0">
               <ContentItemFrame as="div" className="min-w-0 space-y-4 p-4 sm:p-5">
                 <ContentItemHeading
@@ -221,15 +316,15 @@ export function SubjectChangesPage({
                   data-changes-focus="detail"
                   className="text-xl font-semibold"
                 >
-                  {state.selected
-                    ? m.changes_revision({ revision: String(state.selected) }, o)
+                  {selected !== undefined
+                    ? m.changes_revision({ revision: String(selected) }, o)
                     : m.changes_explanation({}, o)}
                 </ContentItemHeading>
-                {state.selected === undefined && <p className="text-muted-foreground">{m.changes_choose({}, o)}</p>}
-                {state.loading === 'detail' && <p role="status">{m.changes_detail_loading({}, o)}</p>}
-                {state.detail && state.detail.kind !== 'ready' && (
+                {selected === undefined && <p className="text-muted-foreground">{m.changes_choose({}, o)}</p>}
+                {showSelection && state.loading === 'detail' && <p role="status">{m.changes_detail_loading({}, o)}</p>}
+                {detailState && detailState.kind !== 'ready' && (
                   <div className="space-y-3" tabIndex={-1} data-changes-focus="detail-failure">
-                    <Failure failure={state.detail} locale={locale} />
+                    <Failure failure={detailState} locale={locale} />
                     {onDetailRetry && (
                       <Button variant="outline" className={actionClassName} disabled={busy} onClick={onDetailRetry}>
                         {m.changes_retry_detail({}, o)}
@@ -247,7 +342,7 @@ export function SubjectChangesPage({
                     locale={locale}
                     pageHref={page?.href}
                     onReviewCandidate={onReviewCandidate}
-                    currentOperations={state.currentOperations ?? state.detail?.currentOperations}
+                    currentOperations={state.currentOperations ?? detailState?.currentOperations}
                     onCorrectCurrent={onCorrectCurrent}
                   />
                 )}
@@ -267,6 +362,7 @@ export function SubjectChanges(props: {
   currentHref?: string;
   lease?: CandidateSessionLease;
   initialReturn?: SubjectChangesReturn;
+  relationSelection?: RelationHistorySelection;
 }) {
   const work = useCatalogueLifetime(JSON.stringify([props.locale, props.currentHref]));
   return <SubjectChangesReader key={work.generation} {...props} work={work} />;
@@ -278,6 +374,7 @@ function SubjectChangesReader({
   currentHref,
   lease,
   initialReturn,
+  relationSelection,
   work,
 }: {
   locale: string;
@@ -285,10 +382,12 @@ function SubjectChangesReader({
   currentHref?: string;
   lease?: CandidateSessionLease;
   initialReturn?: SubjectChangesReturn;
+  relationSelection?: RelationHistorySelection;
   work: ReturnType<typeof useCatalogueLifetime>;
 }) {
   const [state, dispatch] = useReducer(changesState, { loading: 'list' });
   const [focusResult, setFocusResult] = useState<FocusResult>();
+  const [currentPageHasAdoptions, setCurrentPageHasAdoptions] = useState<boolean>();
   const focusRoot = useRef<HTMLElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
   const session = useRef<string | undefined>(undefined);
@@ -381,20 +480,28 @@ function SubjectChangesReader({
     dispatch({ type: 'list-start', more: cursor !== undefined });
     const finish = (result: Parameters<typeof changesState>[1] & { type: 'list' }) => {
       dispatch(result);
+      const page =
+        result.result.kind === 'ready' && (!latest.current.page || result.result.page.id === latest.current.page.id)
+          ? result.result.page
+          : undefined;
+      if (page) setCurrentPageHasAdoptions(page.revisions.some(isAdoption));
       if (!explicit) return;
-      const admitted =
-        result.result.kind === 'ready' && (!latest.current.page || result.result.page.id === latest.current.page.id);
-      const rows =
-        admitted && result.result.kind === 'ready'
-          ? [...new Map(result.result.page.revisions.map((row) => [row.revision, row])).values()].filter(
-              (row) => !previous.has(row.revision),
-            )
-          : [];
-      setFocusResult(
-        admitted && result.result.kind === 'ready'
-          ? { kind: 'batch', revision: rows[0]?.revision, count: rows.length, next: result.result.page.next }
-          : { kind: 'failure' },
+      if (!page) {
+        setFocusResult({ kind: 'failure' });
+        return;
+      }
+      const rows = [...new Map(page.revisions.map((row) => [row.revision, row])).values()].filter(
+        (row) => !previous.has(row.revision),
       );
+      const adoptions = rows.filter(isAdoption);
+      setFocusResult({
+        kind: 'batch',
+        revision: rows[0]?.revision,
+        count: rows.length,
+        adoptionRevision: adoptions[0]?.revision,
+        adoptionCount: adoptions.length,
+        next: page.next,
+      });
     };
     try {
       const result = await currentTransport.current.list(cursor, session.current);
@@ -467,6 +574,7 @@ function SubjectChangesReader({
           revisionAddresses.current.set(row.revision, cursor);
           if (row.revision === visit.revision) found = true;
         }
+        setCurrentPageHasAdoptions(result.page.revisions.some(isAdoption));
         dispatch({ type: 'list', result, more: index > 0 });
         cursor = result.page.next ?? undefined;
       }
@@ -554,6 +662,7 @@ function SubjectChangesReader({
       rootRef={focusRoot}
       focusResult={focusResult}
       state={state}
+      currentPageHasAdoptions={currentPageHasAdoptions}
       locale={locale}
       historyTruncated={historyTruncated}
       returnUnavailable={returnUnavailable}
@@ -561,6 +670,7 @@ function SubjectChangesReader({
       {...(lease ? { onReviewCandidate: reviewCandidate } : {})}
       {...(lease ? { onCorrectCurrent: correctCurrent } : {})}
       {...(currentHref ? { currentHref } : {})}
+      {...(relationSelection ? { relationSelection } : {})}
       onMore={(event) => {
         const cursor = state.page?.next;
         if (cursor !== null && cursor !== undefined && cursor === latest.current.page?.next)

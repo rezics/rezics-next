@@ -248,7 +248,7 @@ test('native state CAS replay clear and Undo update the same logical shelf', asy
 });
 import { createOwnerFilterFixture, ownerRecord, ownerStatus, ownerString } from './support/owner-filter-fixture.ts';
 
-test('Everything and state share the common owner-filter member caller without entry proxies for labels sessions or copies', async () => {
+test('Everything and state share the common owner-filter caller for independent personal facts', async () => {
   const f = await createOwnerFilterFixture();
   try {
     const accountId = f.native.personas.alice.accountId;
@@ -259,9 +259,51 @@ test('Everything and state share the common owner-filter member caller without e
       stateSetId: f.stateSet.id,
       stateId: f.state.id,
     });
-    expect(await f.members(f.leaves.presence, 'alice', everything)).toEqual(
-      [f.subjects.entry.id, f.subjects.labelOnly.id, f.subjects.sessionOnly.id, f.subjects.copyOnly.id].sort(),
+    const [noteOnly, priorityOnly, provenanceOnly] = await Promise.all([
+      f.native.createSubject(f.type, 'Owner filter note only'),
+      f.native.createSubject(f.type, 'Owner filter priority only'),
+      f.native.createSubject(f.type, 'Owner filter provenance only'),
+    ]);
+    ownerStatus(
+      await f.native.request(
+        'alice',
+        'PUT',
+        `/v1/libraryEntries/${noteOnly.id}/annotations`,
+        { revision: 0, note: { op: 'set', value: 'Personal note' }, priority: { op: 'unchanged' } },
+        discoveryKey(),
+      ),
+      200,
     );
+    ownerStatus(
+      await f.native.request(
+        'alice',
+        'PUT',
+        `/v1/libraryEntries/${priorityOnly.id}/annotations`,
+        { revision: 0, note: { op: 'unchanged' }, priority: { op: 'set', value: 8 } },
+        discoveryKey(),
+      ),
+      200,
+    );
+    ownerStatus(
+      await f.native.request(
+        'alice',
+        'POST',
+        `/v1/libraryEntries/${provenanceOnly.id}/sourceObservations`,
+        {
+          provider: 'vndb',
+          recordId: 'owner-filter-provenance-only',
+          confirmReviewed: true,
+          privacy: { status: 'unknown' },
+          sourceCreated: { status: 'absent' },
+          sourceUpdated: { status: 'absent' },
+        },
+        discoveryKey(),
+      ),
+      201,
+    );
+    const independent = [f.subjects.entry, f.subjects.labelOnly, f.subjects.sessionOnly, f.subjects.copyOnly];
+    const expected = [...independent, noteOnly, priorityOnly, provenanceOnly].map((subject) => subject.id).sort();
+    expect(await f.members(f.leaves.presence, 'alice', everything)).toEqual(expected);
     expect(await f.members(f.leaves.state, 'alice', state)).toEqual([f.subjects.entry.id]);
     // Retained completed history survives a real entry set/clear on its original.
     const put = await f.native.request(

@@ -1,0 +1,101 @@
+import { expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
+import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import { prepareClassicBookFixture } from '../src/kernel/fake/classic-books';
+import { recordedBookState } from '../src/kernel/fake/library-entry-states';
+import { classicBook, classicBooks } from '../src/kernel/fixtures/classic-books';
+
+const client = () => createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
+
+test('the four classic subjects use the installed Book route and serve their sourced characters and synopsis', async () => {
+  const kernel = client();
+  for (const book of classicBooks) {
+    const response = await kernel.pages.$read.post({ target: { subject: book.id }, languages: ['zh-Hant'] });
+    expect(response.status).toBe(200);
+    const page = response.data!;
+    expect(page.subject).toBe(book.id);
+    const plan = planReads(platformRegistry, page.document as CompositionDocument, { subject: book.id });
+    const leaf =
+      page.reads[plan.nodes.summary!] ??
+      Object.values(page.reads).find(({ body }) => body && typeof body === 'object' && 'documents' in body);
+    expect(leaf?.status).toBe(200);
+    const body = leaf?.body as {
+      subject: { sourceRecords: { url: string }[]; statements: Record<string, unknown[]> };
+      summary: { label: { value: string } };
+      documents: Record<string, { id: string; language: string; digest: string }>;
+    };
+    expect(body.summary.label.value).toBe(book.title['zh-Hant']);
+    expect(body.subject.sourceRecords).toEqual(expect.arrayContaining([expect.objectContaining({ url: book.source })]));
+    expect(body.subject.statements['schema:character']).toHaveLength(book.characters.length);
+    const synopsis = Object.values(body.documents).find(
+      ({ language }) => language === (book.synopsis['zh-Hant'] ? 'zh-Hant' : 'en'),
+    )!;
+    expect(synopsis.digest).toMatch(/^[0-9a-f]{64}$/);
+    const exact = await kernel.documents({ id: synopsis.id }).get();
+    expect(exact.status).toBe(200);
+    expect(exact.data?.document.digest).toBe(synopsis.digest);
+  }
+});
+
+test('all 120 Cheng–Jia chapters have stable ordered CreativeWork membership across native pages', async () => {
+  const kernel = client();
+  const book = classicBook('dream-of-the-red-chamber');
+  const seen = [];
+  let cursor: string | null = null;
+  for (let window = 0; window < 10; window++) {
+    const response = await kernel.pages.$read.post({
+      target: { subject: book.id, view: 'contents' },
+      languages: ['zh-Hant'],
+      ...(cursor ? { continuation: { node: 'parts', cursor } } : {}),
+    });
+    expect(response.status).toBe(200);
+    const data = response.data!;
+    const plan = planReads(platformRegistry, data.document as CompositionDocument, {
+      subject: book.id,
+      ...(cursor ? { continuation: { node: 'parts', cursor } } : {}),
+    });
+    const result = data.reads[plan.nodes.parts!]!.body as {
+      links: Array<{
+        subject: string;
+        label: string;
+        type: string;
+        assertion: { qualifiers: { value: { content: string } }[] };
+      }>;
+      count: { value: number; exact: boolean };
+      next: string | null;
+    };
+    expect(result.count).toEqual({ value: 120, exact: true });
+    expect(result.links).toHaveLength(12);
+    seen.push(...result.links);
+    cursor = result.next;
+  }
+  expect(cursor).toBeNull();
+  expect(new Set(seen.map(({ subject }) => subject)).size).toBe(120);
+  expect(seen.map(({ assertion }) => assertion.qualifiers[0]!.value.content)).toEqual(
+    Array.from({ length: 120 }, (_, index) => String(index + 1)),
+  );
+  expect(seen[0]).toMatchObject({ label: '第一回', type: 'schema:CreativeWork' });
+  expect(seen.at(-1)).toMatchObject({ label: '第一百二十回', type: 'schema:CreativeWork' });
+});
+
+test('the real classic has an independent writable member Library state and successful empty commerce', async () => {
+  const book = classicBook('dream-of-the-red-chamber');
+  const releaseFixture = prepareClassicBookFixture();
+  const kernel = client();
+  try {
+    const entry = kernel.libraryEntries({ subjectId: book.id });
+    expect((await entry.get()).status).toBe(401);
+    const headers = { authorization: 'Bearer story-viewer' };
+    expect((await entry.get({ headers })).data).toMatchObject({
+      libraryEntry: { subjectId: book.id, revision: 1, state: recordedBookState(1) },
+    });
+    const changed = recordedBookState(2)!;
+    expect((await entry.put({ state: changed }, { headers })).status).toBe(200);
+    expect((await entry.get({ headers })).data).toMatchObject({ libraryEntry: { state: changed, revision: 2 } });
+    const commerce = await kernel.subjects({ id: book.id }).offers.get({ query: { limit: 10 } });
+    expect(commerce.data).toEqual({ offers: [], next: null, projectionState: 'ready' });
+  } finally {
+    releaseFixture();
+  }
+});

@@ -36,6 +36,11 @@ export const launchIssues = {
     action: 'saves',
     summary: 'Launcher could not verify an interrupted save restore. Open Save history for details.',
   },
+  'open-source-game': {
+    kind: 'open-source-game',
+    action: 'open-source-repair',
+    summary: 'Launcher could not verify or start the installed game. Repair this release before trying again.',
+  },
   executable: {
     kind: 'executable',
     action: 'none',

@@ -2,7 +2,11 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { citedAnimeCreditTargets, journeyTargets, selectJourneyWorks } from '../src/showcase-bangumi-journey.ts';
+import {
+  citedAnimeCreditTargets,
+  journeyTargets,
+  selectJourneyWorks,
+} from '../src/dev-fixtures/walk/showcase-bangumi-journey.ts';
 import { runImportCli } from '../src/cli.ts';
 import {
   CrossMediaDumpFiles,
@@ -10,15 +14,15 @@ import {
   collectSelectedDumpRows,
   planCrossMediaSeed,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { ImportTransportError } from '../src/import-client.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
 import {
   formatSeedFailure,
   remainingRequestFromPreparedCommand,
   remainingRequestFromPreparedJournal,
   readSeedRemainingRequest,
   writeSeedRemainingRequest,
-} from '../src/seed-remaining-request.ts';
+} from '../src/dev-fixtures/seed/seed-remaining-request.ts';
 import {
   FIRST_PUBLIC_IMPORT_ROWS,
   assertCurrentOperatorFact,
@@ -48,7 +52,7 @@ import {
   walkSeedChildEnv,
   type WalkInventory,
   type WalkRowResult,
-} from '../src/imports-public-journey.ts';
+} from '../src/dev-fixtures/walk/imports-public-journey.ts';
 import {
   BOOK_OWNER_GRANT_ACTIONS,
   admitOrdinaryOwnerGrantStatus,
@@ -56,7 +60,7 @@ import {
   ordinaryOwnerGrantBody,
   ordinaryOwnerGrantKey,
   ordinaryOwnerGrantResource,
-} from '../src/ordinary-owner-grants.ts';
+} from '../src/dev-fixtures/seed/ordinary-owner-grants.ts';
 
 function publishedRow(sourceKey: string, provider = 'bangumi') {
   return {
@@ -297,7 +301,8 @@ test('the walk inventory reports passing over twelve and the slowest failing jou
   const inventory: WalkInventory = {
     selection: parseWalkSelection([]),
     prerequisites: [],
-    command: 'bun services/auth/scripts/dev-stack.ts walk -- bun services/importer/src/imports-public-journey.ts',
+    command:
+      'bun services/auth/scripts/dev-stack.ts walk -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts',
     revision: 'abc',
     startedAt: '2026-11-07T00:00:00Z',
     endedAt: '2026-11-07T00:10:00Z',
@@ -345,7 +350,8 @@ test('the walk inventory replaces each pending capabilities row and names the sl
   const updated = applyWalkInventoryToCapabilities(markdown, {
     selection: parseWalkSelection([]),
     prerequisites: [],
-    command: 'bun services/auth/scripts/dev-stack.ts walk -- bun services/importer/src/imports-public-journey.ts',
+    command:
+      'bun services/auth/scripts/dev-stack.ts walk -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts',
     revision: 'abc',
     startedAt: '2026-11-07T00:00:00Z',
     endedAt: '2026-11-07T00:10:00Z',
@@ -363,7 +369,8 @@ test('the walk inventory replaces each pending capabilities row and names the sl
   const rewritten = applyWalkInventoryToCapabilities(adjacent, {
     selection: parseWalkSelection([]),
     prerequisites: [],
-    command: 'bun services/auth/scripts/dev-stack.ts walk -- bun services/importer/src/imports-public-journey.ts',
+    command:
+      'bun services/auth/scripts/dev-stack.ts walk -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts',
     revision: 'def',
     startedAt: '2026-11-07T01:00:00Z',
     endedAt: '2026-11-07T01:20:00Z',

@@ -88,6 +88,7 @@ function installSingleReactionMenu() {
 export type ThreadReactionsProps = {
   target: { kind: 'thread' | 'post' | 'subject'; id: string };
   counts: Partial<Record<ReactionKind, number>>;
+  completeCounts?: boolean;
   value: ReactionKind | null;
   signedIn: boolean;
   returnTo: string;
@@ -183,6 +184,7 @@ export function ThreadReactions(props: ThreadReactionsProps) {
 function ReactionCaller({
   target,
   counts,
+  completeCounts,
   value,
   signedIn,
   returnTo,
@@ -504,6 +506,7 @@ function ReactionCaller({
         key={generation}
         queueChanges={queueChanges}
         counts={resolved?.snapshot.counts ?? counts}
+        completeCounts={completeCounts}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}
         {...(target.kind === 'subject'

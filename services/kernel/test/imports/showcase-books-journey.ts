@@ -4,19 +4,22 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { createAccountTokenProvider, IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { BOOK_OWNER_GRANT_ACTIONS, grantOrdinaryOwnerActions } from '../../../importer/src/ordinary-owner-grants.ts';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
-import { crossMediaAliases, type CrossMediaTables } from '../../../importer/src/cross-media-seed.ts';
-import { showcaseBooksToCrossMediaPlan } from '../../../importer/src/showcase-books.ts';
+import { createAccountTokenProvider, IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import {
+  BOOK_OWNER_GRANT_ACTIONS,
+  grantOrdinaryOwnerActions,
+} from '../../../importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
+import { crossMediaAliases, type CrossMediaTables } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { showcaseBooksToCrossMediaPlan } from '../../../importer/src/dev-fixtures/showcase/showcase-books.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import source from './showcase-books-source.json';
-import { importShowcaseBooks } from '../../../importer/src/selected-import.ts';
+import { importShowcaseBooks } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const root = resolve(import.meta.dir, '../../../..');
 // Playwright is installed with the web app; only the calls this journey makes are typed here.

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { developmentCollectionScopes } from '../../../scripts/datasets/development-showcase.ts';
 import { DEVELOPMENT_SHOWCASE_SCOPES } from '../../../scripts/datasets/showcase-community.ts';
-import { developmentPersonalListScopes } from '../../importer/src/showcase-personal-list.ts';
+import { developmentPersonalListScopes } from '../../importer/src/dev-fixtures/showcase/showcase-personal-list.ts';
 import { importerScopes, localClientIds, localShowcaseClientRegistration } from '../scripts/dev-stack.ts';
 
 test('local showcase uses a separate first-party client while the importer stays import-only', async () => {

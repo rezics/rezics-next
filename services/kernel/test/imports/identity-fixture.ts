@@ -11,7 +11,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createCipheriv, createHash, createHmac, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
-import { createAccess, type AccessConfig } from '../../src/access/index.ts';
+import { accessActionCatalogue, createAccess, type AccessConfig } from '../../src/access/index.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { admitGroup, PlatformClosedError } from '../../src/access/gates/admission.ts';
 import { LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
@@ -384,7 +384,9 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
     const routeKey = options.routeKey ?? new Uint8Array(randomBytes(32));
     const tokenKeys = { current: 1, keys: new Map([[1, new Uint8Array(randomBytes(32))]]) };
     let auth: AuthService;
-    const actions = new Map([...importActionCatalogue(database, routeKey), ...LIFECYCLE_ACTIONS]);
+    const actions = accessActionCatalogue(
+      new Map([...importActionCatalogue(database, routeKey), ...LIFECYCLE_ACTIONS]),
+    );
     // Mounted actions already carry resource-type declarations. Replacing them with a
     // bare scope drops those declarations and makes public media reservation throw.
     for (const scope of managementScopes) if (!actions.has(scope)) actions.set(scope, { anonymous: false });
@@ -474,6 +476,7 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
         audience,
         secret: authSecret,
         signing: { activeKid: kid, privateKeys: [{ ...(await exportJWK(pair.privateKey)), kid }] },
+        siteActions: actions,
         trustedAccess: bindings.trustedAccess,
         access: bindings.workflowPorts,
         accountOperations,
@@ -671,13 +674,15 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
               continue;
             }
             if (error instanceof GrantDeniedError)
-              throw new Error(`Native grants ${operation} ${actions.join(',')}: denied`);
+              throw new Error(`Native grants ${operation} ${actions.join(',')}: ${error.message}`, { cause: error });
             throw error;
           }
         }
         if (operation === 'create') grantLocators.push(input);
       }
       enter('grants');
+      // Refresh the management bearer after account and credential setup, before authenticating the grantor.
+      await renewManagement();
       await grant(robot.accountId, importerScopes, 'create');
       if (statisticScopes.length) await grant(robot.accountId, statisticScopes, 'create');
       await grant(comparison.accountId, COMMON_ACTIONS, 'create');

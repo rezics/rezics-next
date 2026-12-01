@@ -49,6 +49,7 @@ describe('report outcomes through HTTP and committed effects', () => {
       'realm:join',
       'board:create',
       'account:read',
+      'account:update',
       'moderation:read_reports',
     ]);
     const catalogue = resourceRoleCatalogue(fixture.access);
@@ -256,6 +257,107 @@ describe('report outcomes through HTTP and committed effects', () => {
     const operation = openApiDocument(app).paths?.['/v1/reports/{id}:dismiss']?.post;
     expect(operation?.operationId).toBe('report.dismiss');
   });
+  test('only the current reporter with write authority can withdraw their exact pending report', async () => {
+    const target = { kind: 'thread' as const, id: (await create()).id };
+    const evidence = 'Original withdrawal evidence';
+    await fixture.grant(fixture.actor, 'report:create', { route: routeOf(target.id)!, id: target.id });
+    const created = await call('POST', '/v1/reports', { target, reason: 'spam', evidence });
+    expect(created.response.status).toBe(201);
+    const id = created.body.reportId as string;
+    const path = `/v1/reports/${id}:withdraw`;
+    await deliver('content_report_target', id);
+    const writer = credentials.get(fixture.actor)!;
+    const reader = await fixture.context(fixture.actor, ['account:read']);
+    credentials.set(fixture.actor, reader.bearer);
+    try {
+      const open = await call('GET', `/v1/reports/${id}`);
+      expect(open.body.report).toMatchObject({ outcome: null, evidence });
+      expect((await call('POST', path)).response.status).toBe(404);
+    } finally {
+      credentials.set(fixture.actor, writer);
+    }
+    await fixture.grant(fixture.principal, 'account:update', {
+      route: routeOf(fixture.principal)!,
+      id: fixture.principal,
+    });
+    await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(target.id)!, id: target.id });
+    const outsider = await call('POST', path, undefined, undefined, fixture.principal);
+    const missing = await call(
+      'POST',
+      `/v1/reports/${newId(0x7654)}:withdraw`,
+      undefined,
+      undefined,
+      fixture.principal,
+    );
+    expect(outsider.response.status).toBe(404);
+    expect(outsider.body.code).toBe(missing.body.code);
+
+    await fixture.grant(fixture.actor, 'account:update', { route: routeOf(fixture.actor)!, id: fixture.actor });
+    const key = randomUUID();
+    const withdrawn = await call('POST', path, undefined, key);
+    expect(withdrawn.response.status).toBe(200);
+    expect(withdrawn.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(withdrawn.body).toEqual({ reportId: id, outcome: 'withdrawn' });
+    const replay = await call('POST', path, undefined, key);
+    expect(replay.response.status).toBe(200);
+    expect(replay.body).toEqual(withdrawn.body);
+    expect((await call('POST', path)).response.status).toBe(409);
+    expect(
+      (await call('POST', `/v1/reports/${id}:dismiss`, undefined, undefined, fixture.principal)).response.status,
+    ).toBe(409);
+
+    const exact = await call('GET', `/v1/reports/${id}`);
+    expect(exact.response.status).toBe(200);
+    expect(exact.body.report).toMatchObject({
+      id,
+      target,
+      evidence,
+      outcome: 'withdrawn',
+      resolvedAt: expect.any(String),
+    });
+    expect(exact.body.report).not.toHaveProperty('transactionId');
+    await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(target.id)!, id: target.id });
+    const queue = `/v1/threads/${target.id}/reports`;
+    const pending = await call('GET', `${queue}?status=pending`, undefined, undefined, fixture.principal);
+    expect(pending.response.status).toBe(200);
+    expect(pending.body.reports).toEqual([]);
+    const closed = await call('GET', `${queue}?status=resolved`, undefined, undefined, fixture.principal);
+    expect(closed.response.status).toBe(200);
+    expect(closed.body.reports).toMatchObject([{ id, outcome: 'withdrawn', evidence }]);
+    const { rows } = await db.admin.query('SELECT type, data FROM core.outbox WHERE subject=$1 AND type IN ($2,$3)', [
+      id,
+      'com.rezics.content.report.withdrawn.v1',
+      'com.rezics.content.report.resolved.v1',
+    ]);
+    expect(rows).toEqual([{ type: 'com.rezics.content.report.withdrawn.v1', data: { reportId: id } }]);
+    const notices = await db.admin.query('SELECT notice_id FROM content.notice WHERE report_id=$1', [id]);
+    expect(notices.rowCount).toBe(0);
+  });
+
+  test('withdrawal and moderator dismissal can commit only one terminal report outcome', async () => {
+    const target = { kind: 'thread' as const, id: (await create()).id };
+    const id = await report(target);
+    await fixture.grant(fixture.actor, 'account:update', { route: routeOf(fixture.actor)!, id: fixture.actor });
+    await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(target.id)!, id: target.id });
+
+    const [withdrawal, dismissal] = await Promise.all([
+      call('POST', `/v1/reports/${id}:withdraw`),
+      call('POST', `/v1/reports/${id}:dismiss`, undefined, undefined, fixture.principal),
+    ]);
+    expect([withdrawal.response.status, dismissal.response.status].sort()).toEqual([200, 409]);
+    const expected = withdrawal.response.status === 200 ? 'withdrawn' : 'dismissed';
+    const exact = await call('GET', `/v1/reports/${id}`);
+    expect(exact.body.report.outcome).toBe(expected);
+    const { rows } = await db.admin.query('SELECT type FROM core.outbox WHERE subject=$1 AND type IN ($2,$3)', [
+      id,
+      'com.rezics.content.report.withdrawn.v1',
+      'com.rezics.content.report.resolved.v1',
+    ]);
+    const event =
+      expected === 'withdrawn' ? 'com.rezics.content.report.withdrawn.v1' : 'com.rezics.content.report.resolved.v1';
+    expect(rows).toEqual([{ type: event }]);
+  });
+
   test("report lists show each report's outcome and only moderators of the target can dismiss", async () => {
     for (const kind of ['board', 'thread'] as const) {
       const thread = await create();

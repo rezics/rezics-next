@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { creationFixture, open, flush, fill, button } from './creation-page-fixture';
 import { SecurityPage } from '../src/routes/security';
-import { initial } from '../src/stories/accounts-security/security/security.stories';
-import { emptyInventory, storyAccount } from '../src/stories/accounts-operations/story';
+import { initial } from '../src/stories/account/security/fixtures';
+import { emptyInventory, storyAccount } from '../src/stories/support/auth-story';
 import { m } from '../src/paraglide/messages.js';
 
 creationFixture();

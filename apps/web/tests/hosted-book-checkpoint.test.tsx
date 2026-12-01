@@ -121,7 +121,12 @@ async function mount(transport: CheckpointTransport, strict = false) {
     locale: 'en',
     isCurrent: () => true,
     reload: mock(() => {}),
-    position: { capture: mock(() => ({ blockId: 'visible', offset: 0 })), restore: mock(() => {}) },
+    position: {
+      capture: mock(() => ({ blockId: 'visible', offset: 0 })),
+      restore: mock(() => {}),
+      hasAnchor: mock(() => true),
+      reveal: mock(() => true),
+    },
     transport,
   };
   await render({}, strict);
@@ -145,6 +150,7 @@ async function clearCheckpoint() {
 afterEach(async () => {
   if (root) await act(async () => root?.unmount());
   root = undefined;
+  Reflect.deleteProperty(window, 'Capacitor');
   document.body.replaceChildren();
 });
 afterAll(async () => {
@@ -215,6 +221,99 @@ test('lost save replays its original sender, envelope, exact body, CAS and posit
     'view',
   ]);
   expect(href.hash).toBe('');
+});
+
+const devicePosition = { blockId: 'device-block', offset: 0, revision: id(12) };
+
+function installPositionBridge(readExactPosition: (input: { href: string; viewer: string }) => Promise<unknown>) {
+  const removeExactPosition = mock(async (_input: { href: string; viewer: string; revision: string }) => ({
+    removed: true,
+  }));
+  Object.defineProperty(window, 'Capacitor', {
+    configurable: true,
+    value: {
+      isNativePlatform: () => true,
+      Plugins: {
+        RezicsOfflineBook: {
+          readExactChapter: async () => ({ state: 'online' }),
+          readExactPosition,
+          removeExactPosition,
+        },
+      },
+    },
+  });
+  return removeExactPosition;
+}
+
+test('choosing exact device and server blocks only reveals them, then explicit device save replays one revision-bound intent', async () => {
+  const readDevice = mock(async (_input: { href: string; viewer: string }) => ({ position: devicePosition }));
+  const discard = installPositionBridge(readDevice);
+  let advances = 0;
+  const writes = mock(async (request: CheckpointDispatch): Promise<CheckpointWrite> => {
+    if (advances === 0) {
+      advances++;
+      return { state: 'uncertain' };
+    }
+    return acknowledgement(request);
+  });
+  await mount({ read: async () => observation(), write: writes });
+  expect(readDevice).toHaveBeenCalledWith({
+    href: `/en/books/${id(1)}/read?view=chapter&release=${id(3)}&occurrence=${id(4)}&bodyPost=${id(5)}&bodyRevision=${id(6)}&bodySha256=${'a'.repeat(64)}`,
+    viewer: id(8),
+  });
+  expect(props.position.restore).not.toHaveBeenCalled();
+  expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
+  const [device, server] = host.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+  await click(server!);
+  expect(props.position.reveal).toHaveBeenLastCalledWith(
+    saved.address.documentPosition,
+    expect.any(window.HTMLElement),
+  );
+  await click(device!);
+  expect(props.position.reveal).toHaveBeenLastCalledWith(devicePosition, expect.any(window.HTMLElement));
+  expect(writes).not.toHaveBeenCalled();
+  expect(discard).not.toHaveBeenCalled();
+
+  await click(button(m.book_reader_checkpoint_save()));
+  const request = writes.mock.calls[0]![0];
+  expect(request.data.command).toEqual({
+    kind: 'save',
+    subjectId: id(7),
+    expectedRevision: '7',
+    address: { ...saved.address, documentPosition: { blockId: 'device-block', offset: 0 } },
+  });
+  await click(button(m.book_reader_checkpoint_retry_save()));
+  expect(writes.mock.calls[1]![0]).toBe(request);
+  expect(advances).toBe(1);
+  expect(host.querySelector('fieldset')).toBeNull();
+});
+
+test('keeping the server position removes only the reviewed local revision and sends no server write', async () => {
+  const discard = installPositionBridge(async () => ({ position: devicePosition }));
+  const write = mock(async (request: CheckpointDispatch) => acknowledgement(request));
+  await mount({ read: async () => observation(), write });
+  const server = host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
+  await click(server);
+  expect(discard).not.toHaveBeenCalled();
+  await click(button(m.catalogue_terms_keep_current()));
+  expect(discard).toHaveBeenCalledWith({
+    href: expect.stringContaining(`&bodyRevision=${id(6)}&bodySha256=`),
+    viewer: id(8),
+    revision: devicePosition.revision,
+  });
+  expect(write).not.toHaveBeenCalled();
+  expect(host.querySelector('fieldset')).toBeNull();
+});
+
+test('an invalid device observation leaves the admitted server restore and resume available', async () => {
+  installPositionBridge(async () => ({ position: { ...devicePosition, revision: 'malformed' } }));
+  const write = mock(async (request: CheckpointDispatch) => acknowledgement(request));
+  await mount({ read: async () => observation(), write });
+  expect(props.position.restore).toHaveBeenCalledWith(saved, host.querySelector('section'));
+  expect(host.querySelector('a')?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(host.querySelector('fieldset')).toBeNull();
+  expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
+  expect(write).not.toHaveBeenCalled();
 });
 
 test('unknown clear retains its supplied saved chapter, replays CAS and confirms only native none', async () => {
@@ -418,7 +517,14 @@ for (const replacement of ['viewer', 'locale', 'page', 'subject', 'credential', 
             : replacement === 'credential'
               ? { isCurrent: () => true }
               : replacement === 'position'
-                ? { position: { capture: () => null, restore: mock(() => {}) } }
+                ? {
+                    position: {
+                      capture: () => null,
+                      restore: mock(() => {}),
+                      hasAnchor: () => false,
+                      reveal: () => false,
+                    },
+                  }
                 : { page: { ...page } };
     await render(patch);
     expect(sent.signal.aborted).toBe(true);
@@ -518,6 +624,24 @@ test('withheld saved destination retains Clear without a resume link, and denial
   expect(write.mock.calls[0]![0].data.command).toEqual({ kind: 'clear', subjectId: id(7), expectedRevision: '7' });
   expect(host.textContent).not.toContain(m.book_reader_checkpoint_none());
   expect(host.querySelector('details')).toBeNull();
+});
+
+test('a withdrawn checkpoint offers the admitted public contents without disclosing the saved chapter', async () => {
+  const publicContentsHref = `/en/books/${id(1)}/read?subject=${id(7)}&view=contents`;
+  const write = mock(async (): Promise<CheckpointWrite> => ({ state: 'denied' }));
+  await mount({
+    read: async () => observation({ ...saved, resume: { availability: 'unavailable', publicContentsHref } }),
+    write,
+  });
+
+  const links = [...host.querySelectorAll('a')];
+  expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    [m.book_reader_root(), publicContentsHref],
+  ]);
+  expect(host.textContent).toContain(m.book_reader_checkpoint_withheld());
+  expect(host.textContent).not.toContain('Previously saved chapter');
+  expect(button(m.book_reader_checkpoint_clear()).disabled).toBe(false);
+  expect(write).not.toHaveBeenCalled();
 });
 
 test('Strict Mode replacement setup owns a fresh signal and rejects the retired setup response', async () => {

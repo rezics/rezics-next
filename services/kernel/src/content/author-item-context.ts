@@ -31,7 +31,7 @@ type AuthorItemContextDependencies = ContentReadDependencies & Readonly<{ routeK
  * payloads, alt text, media captions and mention identities are not excerpts.
  * Inspect the whole admitted tree for spoilers even after the text budget fills.
  */
-function presentation(post: Extract<PostEntry, { availability: 'available' }>) {
+export function postContextPresentation(post: Extract<PostEntry, { availability: 'available' }>) {
   let nodes = 0;
   let characters = 0;
   let bytes = 0;
@@ -164,7 +164,7 @@ export async function prepareAuthorItemContext(
           value.id === parent.postId &&
           value.threadId === parent.threadId &&
           JSON.stringify(initial) === JSON.stringify(value)
-            ? presentation(value)
+            ? postContextPresentation(value)
             : null;
         parentViews.set(
           key,

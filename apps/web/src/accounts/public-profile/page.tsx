@@ -1,3 +1,4 @@
+import { ProfileAchievementBadges } from '../../features/achievement-live/projections';
 import { AccountPageApplication } from '../../features/pages/account-page-application';
 import type { AccountProfilePort } from '../../features/pages/account-profile-port';
 import { accountProfilePageBinding } from './page-binding';
@@ -9,6 +10,7 @@ import { ProfileReadingResponse, ProfileReadingStatus } from './reader-presentat
 import type { ProfileReading } from './reader-presentation/adapter';
 import { PublicAccountLinks } from './view';
 import { ContributionWindowRouteScope, type ContributionWindowRoute } from './contribution-windows/route';
+import { AccountStaffLinks } from '../staff-navigation/links';
 
 /** Keep the native composition, Content activity and Library readers on the production account path. */
 export function PublicProfilePage({
@@ -65,6 +67,12 @@ export function PublicProfilePage({
                       realms={publicRealms}
                     />
                   )}
+                  {props.page.account && (!props.view || props.view === 'overview') ? (
+                    <>
+                      <ProfileAchievementBadges accountId={props.page.account.id} />
+                      <AccountStaffLinks accountId={props.page.account.id} />
+                    </>
+                  ) : null}
                 </>
               }
             />

@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import type { KernelClient } from '@rezics/client';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import {
   readingOverviewExample,
   type ReadingExampleDomain,
   type ReadingExampleState,
+  type ReadingOverviewExample,
 } from '../src/kernel/fake/reading-overview';
 import { ratingsFixtures } from '../src/kernel/fake/ratings';
 import { BookShelfLink } from '../src/books/catalogue/shelf-link';
@@ -14,7 +16,10 @@ import { hostedBookSubjectHref } from '../src/books/reader/address';
 import { LiteraryReader } from '../src/features/catalogue/literary-reader/view';
 import { LiteraryOverviewDestinations } from '../src/features/catalogue/literary-reader/overview';
 import { literaryWorkIdentity } from '../src/features/catalogue/literary-reader/model';
+import { literaryAddress } from '../src/features/catalogue/literary-reader/navigation';
 import { subjectTabs } from '../src/features/pages/views';
+import { threadLocation } from '../src/threads/thread-href';
+import { ReadingCommunity } from '../src/features/pages/reading-community';
 import { subjectPageMessages, viewTabLabels } from '../src/features/pages/route-support';
 import { CandidateValue } from '../src/features/pages/scalar-value';
 import { ReadingOverviewContext } from '../src/features/pages/reading-overview';
@@ -43,8 +48,13 @@ const [
   import('../src/features/pages/subject-reactions-view'),
 ]);
 
-async function renderPage(domain: ReadingExampleDomain, state: ReadingExampleState = 'rich') {
+async function renderPage(
+  domain: ReadingExampleDomain,
+  state: ReadingExampleState = 'rich',
+  prepare?: (fixture: ReadingOverviewExample) => Promise<void>,
+) {
   const fixture = readingOverviewExample(domain, state);
+  await prepare?.(fixture);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-out' });
   client.setQueryData(['exposure', 'anonymous'], ['personal_library']);
@@ -116,16 +126,20 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const header = html.indexOf('data-slot="subject-header"');
     const summary = html.indexOf('data-slot="subject-summary"');
     const reviews = html.indexOf('data-slot="review-list"');
+    const community = html.indexOf('data-slot="reading-community"');
     const tools = html.indexOf('data-slot="reading-overview-tools"');
     expect(html.match(/data-slot="subject-header"/g)).toHaveLength(1);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toContain(fixture.identity.title);
     expect(header).toBeGreaterThan(-1);
     expect(summary).toBeGreaterThan(header);
-    expect(reviews).toBeGreaterThan(summary);
-    expect(tools).toBeGreaterThan(reviews);
+    const ratings = html.indexOf('data-slot="work-ratings"');
+    expect(ratings).toBeGreaterThan(summary);
+    expect(reviews).toBeGreaterThan(ratings);
+    expect(community).toBeGreaterThan(reviews);
+    expect(tools).toBeGreaterThan(community);
     expect(html).toContain('data-slot="subject-library-actions"');
-    expect(html).toContain('data-slot="book-identity-ratings"');
+    expect(html.slice(header, summary).match(/href="#work-ratings"/g)).toHaveLength(1);
     expect(html).toContain('1,203');
     expect(html).toContain('A quiet story with a lasting afterglow');
     expect(html).toContain('A place I wanted to return to');
@@ -137,9 +151,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(html).not.toContain('data-slot="subject-list"');
     expect(subjectTabs(fixture.page).map(({ view }) => view)).toContain('relations');
     if (domain === 'book') {
-      expect(subjectTabs(fixture.page).map(({ view }) => view)).toEqual(
-        expect.arrayContaining(['contents', 'editions']),
-      );
+      const offered = subjectTabs(fixture.page).map(({ view }) => view);
+      expect(offered).toContain('editions');
+      expect(offered).not.toContain('contents');
       expect(html).toContain('data-slot="literary-overview-destinations"');
       expect(html).toContain(`href="${hostedBookSubjectHref(fixture.identity.id, 'en')}"`);
       expect(html).toContain('href="/en/library?type=schema%3ABook"');
@@ -162,6 +176,127 @@ for (const domain of ['book', 'game', 'anime'] as const) {
   });
 }
 
+test('Book Overview keeps admitted bibliography and reading destinations after catalogue metadata times out', async () => {
+  const { includeReleasedWorkCatalogue } = await import('../src/features/pages/subject-page-composition');
+  const retiredLabel = 'Old catalogue word count label';
+  const { html, fixture } = await renderPage('book', 'rich', async (fixture) => {
+    const { catalogue, ...current } = fixture.page;
+    const { subject } = fixture.publicRead;
+    const signal = new AbortController().signal;
+    const client = {
+      definitions: {
+        releases: ({ digest }: { digest: string }) => ({
+          async get(options: { fetch: { signal: AbortSignal } }) {
+            expect(digest).toBe(subject.release);
+            expect(options.fetch.signal).toBe(signal);
+            throw new DOMException('Catalogue read timed out', 'TimeoutError');
+          },
+        }),
+      },
+    } as unknown as KernelClient;
+    const page = await includeReleasedWorkCatalogue(client, current, subject, undefined, signal);
+    expect(page.catalogue).toEqual({ state: 'unavailable', type: subject.type });
+    expect(page.reads).toBe(current.reads);
+
+    const definitions = catalogue!.definitions!;
+    fixture.page = {
+      ...page,
+      catalogue: {
+        ...page.catalogue!,
+        definitions: {
+          ...definitions,
+          properties: {
+            ...definitions.properties,
+            'schema:wordCount': { ...definitions.properties['schema:wordCount']!, labels: { en: retiredLabel } },
+          },
+        },
+      },
+    };
+  });
+  const editions = literaryAddress({
+    id: fixture.identity.id,
+    label: '',
+    locale: 'en',
+    view: 'editions',
+    context: fixture.page.context,
+  });
+  expect(html).toContain(fixture.identity.title);
+  expect(html).toContain('Mira Chen');
+  expect(html).toContain(`href="${hostedBookSubjectHref(fixture.identity.id, 'en')}"`);
+  expect(html).toContain(`href="${editions}"`);
+  expect(html).toContain(m.literary_grain_unavailable());
+  expect(html).not.toContain(retiredLabel);
+  expect(html).not.toContain('href="/en/library?type=schema%3ABook"');
+});
+
+test('community destinations retain population and return, distinguish supplied counts and omit closed views', () => {
+  const base = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const realm = '00000000-0000-4000-8000-000000000001';
+  const returnTo = `${base}#subject-heading`;
+  const navigation = { base, locale: 'en', realm, returnTo, labels: viewTabLabels() };
+  const html = renderToStaticMarkup(
+    <ReadingCommunity
+      {...navigation}
+      tabs={[
+        { view: 'overview' },
+        { view: 'reviews' },
+        { view: 'discussion', count: { value: 0, relation: 'exact' } },
+        { view: 'lists', count: { value: 1234, relation: 'lower_bound' } },
+      ]}
+    />,
+  );
+  for (const view of ['reviews', 'discussion', 'lists']) {
+    expect(html).toContain(`href="${base}/${view}?realm=${realm}&amp;via=${encodeURIComponent(returnTo)}"`);
+  }
+  const text = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  expect(text).toBe('Join the conversation Discussion 0 Reviews Lists 1,234+');
+  expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
+});
+
+test('community previews link directly to admitted first-page titles and leave cursor pages at the destination', () => {
+  const { page, identity } = readingOverviewExample('anime');
+  const community = page.community!;
+  const region = community.regions.review!;
+  if (region.state !== 'ready') throw new Error('expected a native review');
+  const thread = region.threads[0]!;
+  const navigation = {
+    base: '/en/subjects/work',
+    locale: 'en',
+    labels: viewTabLabels(),
+    tabs: [{ view: 'reviews' } as const],
+  };
+  const href = threadLocation('en', thread);
+  const preview = renderToStaticMarkup(<ReadingCommunity {...navigation} community={community} />);
+  expect(preview).toContain(`href="${href}"`);
+  expect(preview).toContain(thread.title!);
+  const continued = renderToStaticMarkup(
+    <ReadingCommunity
+      {...navigation}
+      community={{
+        ...community,
+        regions: {
+          review: {
+            ...region,
+            request: {
+              kind: 'subjectThreads',
+              id: identity.id,
+              threadKind: 'review',
+              place: region.context.place.id,
+              limit: 20,
+              cursor: 'next',
+            },
+          },
+        },
+      }}
+    />,
+  );
+  expect(continued).not.toContain(href);
+  expect(continued).toContain('data-view="reviews"');
+});
+
 test('shelf links preserve admitted names and languages while both literary consumers use human fallback guidance', () => {
   const fixture = readingOverviewExample('book');
   const labelled = renderToStaticMarkup(<BookShelfLink locale="en" type="schema:Book" label="文学" language="ja" />);
@@ -181,8 +316,10 @@ test('shelf links preserve admitted names and languages while both literary cons
     <LiteraryOverviewDestinations
       locale="en"
       subject={fixture.identity.id}
-      readingType="schema:Book"
-      views={['contents', 'editions', 'relations']}
+      label={fixture.identity.title}
+      hostedReader
+      shelfType="schema:Book"
+      views={[{ view: 'contents' }, { view: 'editions' }, { view: 'relations' }]}
     />,
   );
   for (const html of [reader, overview]) {
@@ -194,6 +331,47 @@ test('shelf links preserve admitted names and languages while both literary cons
     'href="/en/library?type=schema%3APerson"',
   );
   expect(renderToStaticMarkup(<BookShelfLink locale="en" type="not a Type" />)).toBe('');
+});
+
+test('literary Explore uses one current canonical address and only the supplied counts for each destination', async () => {
+  const { html: page, fixture } = await renderPage('book');
+  const explore = page.match(/<nav [^>]*data-slot="literary-overview-destinations"[^>]*>.*?<\/nav>/s)?.[0];
+  const editions = literaryAddress({
+    id: fixture.identity.id,
+    label: fixture.identity.title,
+    locale: 'en',
+    view: 'editions',
+    context: fixture.page.context,
+  });
+  expect(explore).toContain(`href="${editions}"`);
+
+  const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000804';
+  const context = { id: realm, population: { kind: 'realm' as const, id: realm, title: 'Literary Realm' } };
+  const html = renderToStaticMarkup(
+    <LiteraryOverviewDestinations
+      locale="en"
+      subject={fixture.identity.id}
+      label="The River Cycle"
+      series
+      realm={realm}
+      context={context}
+      views={[
+        { view: 'contents', count: { value: 8, relation: 'exact' } },
+        { view: 'editions', count: { value: 1234, relation: 'lower_bound' } },
+        { view: 'relations' },
+      ]}
+    />,
+  );
+  const path = `/en/subjects/${fixture.identity.id}/the-river-cycle`;
+  const query = `?realm=${realm}&amp;context=${realm}`;
+  expect(html).toContain(`href="${path}/contents${query}#literary-reader"`);
+  expect(html).toContain(`href="${path}/editions${query}#literary-reader"`);
+  expect(html).toContain(`href="${path}/relations${query}"`);
+  expect(html).toContain(m.book_contents_published_volumes());
+  expect(html).toContain('>8</span>');
+  expect(html).toContain('>1,234+</span>');
+  expect(html.match(/tabular-nums/g)).toHaveLength(2);
+  expect(html).not.toMatch(/(?:cursor|node|history)=/);
 });
 
 test('compact Game and Anime readers keep their native facts, natural dates and detailed destinations', async () => {

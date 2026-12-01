@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
@@ -15,16 +16,12 @@ function mixedPage(): DiscoveryPage {
   };
 }
 
-function rowMarkup(html: string, accountId: string): string {
-  const row = html.match(
-    new RegExp(`<li\\b(?=[^>]*data-discovery-account="${accountId}")[^>]*>[\\s\\S]*?<\\/li>`),
-  )?.[0];
-  if (!row) throw new Error(`Missing discovery account row ${accountId}.`);
-  return row;
-}
-
-function rendered(page: DiscoveryPage): string {
-  return renderToStaticMarkup(createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' }));
+function rendered(page: DiscoveryPage) {
+  const html = renderToStaticMarkup(
+    createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' }),
+  );
+  const window = new Window();
+  return new window.DOMParser().parseFromString(html, 'text/html');
 }
 
 test('mixed discovery composes account ContentItems with catalogue rows and preserves native destinations', () => {
@@ -36,35 +33,30 @@ test('mixed discovery composes account ContentItems with catalogue rows and pres
   const personId = discoveryExample.hits[0]!.key.id;
   const book = page.hits.find((hit) => hit.key.kind === 'schema:Book');
   if (!book || book.summary.kind !== 'subject') throw new Error('Expected a catalogue result.');
-  const html = rendered(page);
-  const accountRow = rowMarkup(html, account.key.id);
-  const handlelessRow = rowMarkup(html, handleless.key.id);
+  const document = rendered(page);
+  const rows = [...document.querySelectorAll('[data-slot="discovery-results"] > li')];
+  expect(rows).toHaveLength(3);
 
-  expect(html.match(/<li\b[^>]*data-slot="list-row"/g)).toHaveLength(3);
-  expect(html.indexOf(`data-discovery-account="${account.key.id}"`)).toBeLessThan(
-    html.indexOf(`data-discovery-account="${handleless.key.id}"`),
+  const accountRow = rows[0]!.querySelector(`[data-discovery-account="${account.key.id}"]`);
+  const handlelessRow = rows[1]!.querySelector(`[data-discovery-account="${handleless.key.id}"]`);
+  expect(accountRow).not.toBeNull();
+  expect(handlelessRow).not.toBeNull();
+
+  const heading = accountRow!.querySelector('h2[data-content-item-slot="title"]');
+  expect(heading?.textContent).toBe('Mira');
+  const links = accountRow!.querySelectorAll('a');
+  expect(links).toHaveLength(2);
+  expect(links[0]?.getAttribute('href')).toBe('/en/@mira');
+  expect(links[0]?.getAttribute('aria-labelledby')).toBe(heading?.id);
+  expect(links[1]?.getAttribute('href')).toBe(`/en/subjects/${personId}/mira`);
+  expect(links[1]?.closest('[data-content-item-slot="metadata"]')).not.toBeNull();
+  expect(accountRow!.querySelector('[data-content-item-slot="visual"] [data-slot="cover"]')).not.toBeNull();
+
+  expect(handlelessRow!.querySelector('h2')?.textContent).toBe('Mira Reading Room');
+  expect(handlelessRow!.querySelector('a')).toBeNull();
+  expect(rows[2]!.querySelector('a')?.getAttribute('href')).toBe(
+    subjectHref({ id: book.key.id, label: 'Mira’s Atlas' }, 'en').href,
   );
-  expect(html.indexOf(`data-discovery-account="${handleless.key.id}"`)).toBeLessThan(
-    html.indexOf(`href="${subjectHref({ id: book.key.id, label: 'Mira’s Atlas' }, 'en').href}"`),
-  );
-
-  const headingId = accountRow.match(/<h2 id="([^"]+)"[^>]*>Mira<\/h2>/)?.[1];
-  expect(headingId).toBeDefined();
-  expect(accountRow).toContain('data-content-item-slot="title"');
-  expect(accountRow).toContain(`href="/en/@mira"`);
-  expect(accountRow).toContain(`aria-labelledby="${headingId}"`);
-  expect(accountRow.match(/<a\b/g)).toHaveLength(2);
-  const verifiedSubjectHref = `/en/subjects/${personId}/mira`;
-  expect(accountRow).toContain(verifiedSubjectHref);
-  expect(accountRow.indexOf(verifiedSubjectHref)).toBeGreaterThan(accountRow.indexOf('</a>'));
-  expect(accountRow).toContain('data-slot="list-row-control"');
-  expect(accountRow).toMatch(/class="[^"]*\brelative z-10\b[^"]*"[^>]*data-slot="list-row-control"/);
-  expect(accountRow).toContain('data-content-item-slot="visual"');
-  expect(accountRow).toContain('data-slot="cover"');
-
-  expect(handlelessRow).toContain('>Mira Reading Room</h2>');
-  expect(handlelessRow).not.toContain('<a');
-  expect(html).toContain(`href="${subjectHref({ id: book.key.id, label: 'Mira’s Atlas' }, 'en').href}"`);
 });
 
 test('an invalid current account handle leaves a plain account heading and keeps verified Subject navigation separate', () => {
@@ -83,8 +75,10 @@ test('an invalid current account handle leaves a plain account heading and keeps
   };
   expect(discoveryAccountHref(invalidAccount.summary.value, 'en')).toBeUndefined();
 
-  const invalidRow = rowMarkup(rendered(invalidPage), account.key.id);
-  expect(invalidRow).toContain('>Mira</h2>');
-  expect(invalidRow).not.toContain('href="/en/@');
-  expect(invalidRow).toContain('/en/subjects/00000000-0000-4000-8000-000000000811/mira');
+  const invalidRow = rendered(invalidPage).querySelector(`[data-discovery-account="${account.key.id}"]`);
+  expect(invalidRow?.querySelector('h2')?.textContent).toBe('Mira');
+  expect(invalidRow?.querySelector('a[href^="/en/@"]')).toBeNull();
+  expect(invalidRow?.querySelector('a')?.getAttribute('href')).toBe(
+    '/en/subjects/00000000-0000-4000-8000-000000000811/mira',
+  );
 });

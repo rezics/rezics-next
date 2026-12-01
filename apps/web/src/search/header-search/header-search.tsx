@@ -59,7 +59,7 @@ import { canEnterHeaderSearch } from './keyboard';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
-import { useSearchRetryWait } from '../search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { searchFormFields } from '../search-params';
 import { parseSearch } from '../../router-search';
 import { isGeneralSearchPath } from '../search-overlay-address';
@@ -319,7 +319,7 @@ export function HeaderSearchView({
     };
   }, [anchored, expanded, retainDetails]);
   const retryable = onRetry !== undefined && retryableSuggestions.includes(suggestions);
-  const retryWaiting = useSearchRetryWait(retryable ? state.retryAt : undefined);
+  const retryWaiting = useRetryWait(retryable ? state.retryAt : undefined);
   const action = headerSearchAction(locale, scope);
   const retained = headerSearchFields(fields, scope, action);
   const operatorExpression =
@@ -462,7 +462,7 @@ export function HeaderSearchView({
         <div
           className={
             resultsOpen
-              ? 'flex min-h-0 w-full min-w-0 flex-col overflow-hidden overscroll-contain bg-background text-foreground lg:max-h-[calc(100dvh-2.5rem)] lg:max-w-6xl lg:rounded-xl lg:shadow-xl lg:ring-1 lg:ring-foreground/10'
+              ? 'flex min-h-0 w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-background text-foreground lg:max-h-[calc(100dvh-2.5rem)] lg:max-w-6xl lg:overflow-hidden lg:rounded-xl lg:shadow-xl lg:ring-1 lg:ring-foreground/10'
               : 'contents'
           }
         >
@@ -481,9 +481,9 @@ export function HeaderSearchView({
                 ? 'shrink-0 min-w-0 px-2 pt-[max(.5rem,env(safe-area-inset-top))] lg:px-4'
                 : expanded && !anchored
                   ? cn(
-                      'fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden overscroll-contain p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] ps-[max(.75rem,env(safe-area-inset-left))] pe-[max(.75rem,env(safe-area-inset-right))]',
+                      'fixed inset-0 z-50 flex h-dvh flex-col overflow-x-hidden overflow-y-auto overscroll-contain p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] ps-[max(.75rem,env(safe-area-inset-left))] pe-[max(.75rem,env(safe-area-inset-right))]',
                       !phoneSheet &&
-                        'lg:absolute lg:inset-auto lg:top-0 lg:h-auto lg:max-h-[min(80dvh,42rem)] lg:rounded-lg lg:bg-popover lg:p-0 lg:text-popover-foreground lg:shadow-md lg:ring-1 lg:ring-foreground/10',
+                        'lg:absolute lg:inset-auto lg:top-0 lg:h-auto lg:max-h-[min(80dvh,42rem)] lg:overflow-hidden lg:rounded-lg lg:bg-popover lg:p-0 lg:text-popover-foreground lg:shadow-md lg:ring-1 lg:ring-foreground/10',
                       !phoneSheet && 'lg:end-0 lg:w-[min(38rem,80vw)]',
                     )
                   : cn(
@@ -504,7 +504,7 @@ export function HeaderSearchView({
               data-search-composer
               className={cn('min-w-0', expanded && !anchored && !resultsOpen && 'flex min-h-0 flex-1 flex-col')}
             >
-              <div className={cn('flex min-w-0 items-center gap-2 px-2', anchored && 'lg:h-9')}>
+              <div className={cn('flex min-w-0 shrink-0 items-center gap-2 px-2', anchored && 'lg:h-9')}>
                 {expanded ? (
                   <Button
                     type="button"

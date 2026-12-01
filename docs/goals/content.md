@@ -14,6 +14,9 @@ boards, threads, posts, media, Spaces and Realms.
   [document package](../../packages/document/README.md). Persistent board pins never grant visibility; active, hot
   and newest continuations skip pinned threads without losing sparse-page progress under current container-chain
   disclosure.
+- Discussion authors publish polls with text or catalogue Subject choices. Eligible readers cast, change,
+  and withdraw a ballot while the poll is open. Closing, privacy, and both author and voter erasure follow
+  the [community poll contract](../../services/kernel/src/content/README.md#community-polls).
 - Content owns the hosted-book structure and Post revision contracts for the first-public book library: authors
   manage drafts, add, reorder and move ordered nested parts and chapters with stable occurrence identities, and
   edit chapters with revision history and comparison. Explicit publication atomically freezes a public TOC selection

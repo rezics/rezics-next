@@ -6,8 +6,8 @@ import { converter_revision as bangumiConverterRevision } from '@rezics/conversi
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import { runImportCli } from '../src/cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { createImporter } from '../src/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { createImporter } from '../src/runtime/importer.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 // A local wire proof only. Native authority, stored pixels and disclosure are proved by the kernel journey.

@@ -1,5 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { createFeedApplication } from '../../src/content/application/index.ts';
+import { createFollowingCollectionCurators } from '../../src/content/adapters/feed-collection-curators.ts';
+import { routeOf } from '../../src/route/route.ts';
 import type { PublicCollectionDiscoverySummary as CollectionCard } from '../../src/library/index.ts';
 import type { ViewerPersonalActionsPage } from '../../src/library/index.ts';
 import type { PublicCollectionDiscoverySummary as CollectionSummary } from '../../src/search/index.ts';
@@ -98,6 +100,95 @@ function ports(overrides: Partial<FeedApplicationPorts> = {}): FeedApplicationPo
     ...overrides,
   };
 }
+
+test('Following reopens exact owner custody after the selected public curator lookup', async () => {
+  const uuid = (end: string) => `00000000-0000-7000-8000-00000000000${end}`;
+  const owner = uuid('1');
+  const withheld = uuid('2');
+  const changed = uuid('3');
+  const reads: (readonly string[])[] = [];
+  const curators = createFollowingCollectionCurators(async (ids) => {
+    reads.push(ids);
+    return new Map([
+      [
+        owner,
+        {
+          id: owner,
+          accountKind: 'actor',
+          handle: 'curator',
+          displayName: 'Curator',
+          automated: false,
+          operatorId: null,
+          avatar: null,
+          verifiedAgent: null,
+        },
+      ],
+    ]);
+  });
+  const collection = (end: string, curator: string | null) => {
+    const id = uuid(end);
+    return curators.retain(
+      {
+        id: end,
+        source: 'following',
+        key: { owner: 'library', kind: 'collection', id, route: routeOf(id)! },
+        occurredAt: null,
+        summary: {
+          id,
+          title: end,
+          description: null,
+          curator: { state: 'unavailable', reason: 'native_projection' },
+          presentationKind: null,
+          presentationKindSource: 'mixed',
+          cover: null,
+          coverSource: 'none',
+        },
+        destination: { kind: 'collection', id, title: end },
+      },
+      curator,
+    );
+  };
+  let reopened = false;
+  const app = createFeedApplication(
+    ports({
+      followingCurators: curators,
+      following: {
+        async page({ selectedActivityIds }) {
+          if (selectedActivityIds !== undefined) {
+            reopened = true;
+            expect(reads).toEqual([[owner, withheld]]);
+            expect(selectedActivityIds).toEqual(['4', '5', '6', '7']);
+          }
+          return {
+            candidates: [
+              collection('4', owner),
+              collection('5', reopened ? changed : owner),
+              collection('6', withheld),
+              collection('7', null),
+            ].map((item) => ({ item })),
+            next: false,
+          };
+        },
+      },
+    }),
+  );
+  const page = await app.list(
+    { kind: 'account', accountId: uuid('9'), scopes: ['follow:list'] },
+    { stream: 'following', limit: 20 },
+    1,
+    ['en'],
+  );
+  expect(reopened).toBe(true);
+  expect(page.feedItems.map((item) => item.id)).toEqual(['4', '6', '7']);
+  expect(page.feedItems.map(({ summary }) => 'curator' in summary && summary.curator)).toEqual([
+    { state: 'available', id: owner, label: 'Curator', destination: '/@curator' },
+    { state: 'unavailable', reason: 'withheld' },
+    { state: 'unavailable', reason: 'deidentified' },
+  ]);
+  expect(JSON.stringify(page)).not.toContain(withheld);
+  expect(JSON.stringify(page)).not.toContain(changed);
+  expect(page.next).toBe('cursor');
+});
 
 test('missing continuation, discovery and following producers stay unavailable rather than empty or all-candidate', async () => {
   const page = await createFeedApplication(ports(), { route: () => 1 }).list(

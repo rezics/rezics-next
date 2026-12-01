@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { harness, access, viewer, csrfToken, credential } from './knowledge-history-harness';
-import { knowledgeBody, knowledgeSubjectId } from '../src/stories/knowledge-document-fixtures';
+import { knowledgeBody, knowledgeSubjectId } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type { KnowledgePrivateOperations } from '../src/knowledge/private-page';
 import type { KnowledgeLifecycle, KnowledgeLifecycleIntent, KnowledgeLifecycleRead } from '../src/knowledge/lifecycle';
 

@@ -146,7 +146,7 @@ const threeWindows: RealmMembersSource = {
   },
 };
 const meta = {
-  title: 'Community/Realm Membership/Realm Members Management',
+  title: 'Realms/Membership/Manage Members',
   id: 'patterns-community-realm-members-management',
   component: RealmMembersPage,
   decorators: [

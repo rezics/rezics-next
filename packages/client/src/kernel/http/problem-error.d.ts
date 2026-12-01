@@ -5,6 +5,11 @@ export declare const PROBLEMS: {
         readonly title: 'Invalid Request';
         readonly retryable: false;
     };
+    readonly check_in_ineligible: {
+        readonly status: 422;
+        readonly title: 'Check-in Contribution Ineligible';
+        readonly retryable: false;
+    };
     readonly invalid_source_record_metadata: {
         readonly status: 422;
         readonly title: 'Invalid Source Record Metadata';

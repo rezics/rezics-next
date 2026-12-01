@@ -13,7 +13,9 @@ export type InboxPageActions = { markSeen: InboxPageMarkSeen | null };
 export type InboxPageViewer = { accountId: string };
 
 type NoticeRead = Awaited<ReturnType<ReturnType<KernelClient['accounts']>['notifications']['get']>>;
-type NativeNotice = NonNullable<NoticeRead['data']>['items'][number];
+type NativeNoticePage = NonNullable<NoticeRead['data']>;
+type NativeNotice = NativeNoticePage['items'][number];
+export type InboxKindFilter = NonNullable<NativeNoticePage['kind']>;
 export type NativeActor = NativeNotice['actor'];
 export type NativeTarget = NativeNotice['target'];
 export type NativeActions = NativeNotice['actions'];
@@ -42,6 +44,7 @@ export type NoticePage = {
   next: string | null;
   viewer: InboxPageViewer;
   selection: InboxSelection;
+  kind?: InboxKindFilter;
   actions: InboxPageActions;
 };
 
@@ -58,6 +61,7 @@ export type ResolvedInboxPage = {
   next: string | null;
   viewer: InboxPageViewer;
   selection: InboxSelection;
+  kind?: InboxKindFilter;
   actions: InboxPageActions;
 };
 
@@ -113,6 +117,10 @@ export function nativeFailure(value: unknown, status?: number, headers?: Headers
 /** The native DTO declares string IDs; require a nonempty, unambiguous route segment. */
 export function noticeId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && !/[\s/\\?#%]/.test(value) && value !== '.' && value !== '..';
+}
+
+export function detailNoticeId(value: unknown): value is string {
+  return noticeId(value) && value.length <= 128 && !/[\u0000-\u001f\u007f]/.test(value);
 }
 
 function positiveInteger(value: unknown): value is number {
@@ -336,6 +344,20 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
   return false;
 }
 
+export function decodeInboxNotice(value: unknown, accountId: string, id: string): NativeNotice {
+  if (
+    !isRecord(value) ||
+    !exactKeys(value, ['viewer', 'notice']) ||
+    !isRecord(value.viewer) ||
+    !exactKeys(value.viewer, ['state']) ||
+    value.viewer.state !== 'current' ||
+    !validNotice(value.notice, accountId) ||
+    value.notice.id !== id
+  )
+    throw new InboxReadError({ status: 200 });
+  return value.notice;
+}
+
 function projectNativeNotice(item: NativeNotice): InboxNotice {
   const target: NativeTarget =
     item.target.state === 'withheld'
@@ -362,6 +384,20 @@ export function isInboxSelection(value: unknown): value is InboxSelection {
   return value === 'all' || value === 'unread';
 }
 
+/** The address selects a window. The native read still admits the cursor for the current viewer and filters. */
+export function inboxPageSearch({ selection, kind, cursor }: Record<string, unknown>) {
+  const selected = isInboxSelection(selection) ? selection : DEFAULT_INBOX_SELECTION;
+  const validFilters =
+    (selection === undefined || selected === selection) && (kind === undefined || kind === 'mention');
+  return {
+    selection: selected,
+    ...(kind === 'mention' ? { kind: 'mention' as const } : {}),
+    ...(validFilters && typeof cursor === 'string' && cursor.length > 0 && cursor.length <= MAX_INBOX_CURSOR_LENGTH
+      ? { cursor }
+      : {}),
+  };
+}
+
 function validPageViewer(value: unknown, accountId?: string): value is InboxPageViewer {
   return (
     isRecord(value) &&
@@ -381,11 +417,13 @@ function validPageActions(
   next: string | null,
   selection: InboxSelection,
   accountId: string,
+  kind?: InboxKindFilter,
 ): value is InboxPageActions {
   if (!isRecord(value) || !exactKeys(value, ['markSeen'])) return false;
   const admitted = value.markSeen;
   if (admitted === null) return true;
   if (
+    kind !== undefined ||
     !isRecord(admitted) ||
     !exactKeys(admitted, ['method', 'path', 'through']) ||
     admitted.method !== 'POST' ||
@@ -404,9 +442,10 @@ export function inboxPageActions(
   next: string | null,
   selection: InboxSelection,
   accountId: string,
+  kind?: InboxKindFilter,
 ): InboxPageActions {
   const newest = items[0];
-  if (!newest || !items.some((item) => item.unread) || (selection === 'unread' && next !== null))
+  if (kind !== undefined || !newest || !items.some((item) => item.unread) || (selection === 'unread' && next !== null))
     return { markSeen: null };
   return { markSeen: { method: 'POST', path: bulkMarkSeenPath(accountId), through: newest.id } };
 }
@@ -416,13 +455,15 @@ export function nativeInboxEnvelope<T extends { id: string; unread: boolean }>(
   next: string | null,
   accountId: string,
   selection: InboxSelection = DEFAULT_INBOX_SELECTION,
+  kind?: InboxKindFilter,
 ) {
   return {
     items: [...items],
     next,
     viewer: { accountId },
     selection,
-    actions: inboxPageActions(items, next, selection, accountId),
+    ...(kind === undefined ? {} : { kind }),
+    actions: inboxPageActions(items, next, selection, accountId, kind),
   };
 }
 
@@ -431,11 +472,12 @@ export function readyInboxPage<T extends { id: string; unread: boolean }>(
   next: string | null,
   accountId: string,
   selection: InboxSelection = DEFAULT_INBOX_SELECTION,
+  kind?: InboxKindFilter,
 ) {
   return {
     signedIn: true as const,
     state: 'ready' as const,
-    ...nativeInboxEnvelope(items, next, accountId, selection),
+    ...nativeInboxEnvelope(items, next, accountId, selection, kind),
   };
 }
 
@@ -443,7 +485,8 @@ export function readyInboxPage<T extends { id: string; unread: boolean }>(
 export function decodeInboxPage(value: unknown, accountId?: string): NoticePage {
   if (
     !isRecord(value) ||
-    !exactKeys(value, ['items', 'next', 'viewer', 'selection', 'actions']) ||
+    !exactKeys(value, ['items', 'next', 'viewer', 'selection', 'actions', ...('kind' in value ? ['kind'] : [])]) ||
+    ('kind' in value && value.kind !== 'mention') ||
     !Array.isArray(value.items) ||
     value.items.length > INBOX_PAGE_SIZE ||
     !(
@@ -455,15 +498,18 @@ export function decodeInboxPage(value: unknown, accountId?: string): NoticePage 
     throw new InboxReadError({ status: 200 });
   const viewer = value.viewer;
   if (!validPageViewer(viewer, accountId)) throw new InboxReadError({ status: 200 });
+  const kind = value.kind === 'mention' ? value.kind : undefined;
   const items = value.items.map((item) => {
-    if (!validNotice(item, accountId ?? viewer.accountId)) throw new InboxReadError({ status: 200 });
+    if (!validNotice(item, accountId ?? viewer.accountId) || (kind !== undefined && item.kind !== kind))
+      throw new InboxReadError({ status: 200 });
     return projectNativeNotice(item);
   });
   const next = value.next as string | null;
   const selection = value.selection;
   const actions = value.actions;
-  if (!validPageActions(actions, items, next, selection, viewer.accountId)) throw new InboxReadError({ status: 200 });
-  return { items, next, viewer, selection, actions };
+  if (!validPageActions(actions, items, next, selection, viewer.accountId, kind))
+    throw new InboxReadError({ status: 200 });
+  return { items, next, viewer, selection, ...(kind === undefined ? {} : { kind }), actions };
 }
 
 /** Convert only native action identities to existing localized routes; never consume a supplied URL. */
@@ -504,6 +550,7 @@ export async function resolveInboxItems(
   return {
     viewer: page.viewer,
     selection: page.selection,
+    ...(page.kind === undefined ? {} : { kind: page.kind }),
     actions: page.actions,
     items: page.items.map((notice) => {
       const native = notice.actor && notice.target && notice.actions;

@@ -51,25 +51,24 @@ export async function prepareFeedViewerPersonalActions(
   });
   const result = await deps.viewerPersonalActions(actor, rows, enrichment.standardQuestionId, deadline);
   return async (admitted) => {
-    if (!(await subjects.current())) return { state: 'unavailable', reason: 'currentness', retryable: true };
     if (result.state !== 'current') return result;
     const current = new Map(feedViewerReferences(admitted).map((row) => [row.rowKey, row]));
     // The native helper owns standard-question meaning, counted CURRENT votes and
     // mounted action advice. Never derive a score or create denial from other fields.
-    return {
-      ...result,
-      rows: result.rows.filter((row) => {
-        const source = current.get(row.rowKey);
-        return (
-          source?.subjectId === row.subjectId &&
-          rows.some(
-            (input) =>
-              input.rowKey === row.rowKey &&
-              input.subjectId === row.subjectId &&
-              input.resourceType === source.resourceType,
-          )
-        );
-      }),
-    };
+    const surviving = result.rows.filter((row) => {
+      const source = current.get(row.rowKey);
+      return (
+        source?.subjectId === row.subjectId &&
+        rows.some(
+          (input) =>
+            input.rowKey === row.rowKey &&
+            input.subjectId === row.subjectId &&
+            input.resourceType === source.resourceType,
+        )
+      );
+    });
+    if (surviving.length > 0 && !(await subjects.current()))
+      return { state: 'unavailable', reason: 'currentness', retryable: true };
+    return { ...result, rows: surviving };
   };
 }

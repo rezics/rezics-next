@@ -4,8 +4,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { graphEdgeKey } from '../../../importer/src/cross-media-bindings.ts';
-import { planCrossMediaSeed, seedCrossMedia, type CrossMediaTables } from '../../../importer/src/cross-media-seed.ts';
+import { graphEdgeKey } from '../../../importer/src/dev-fixtures/seed/cross-media-bindings.ts';
+import {
+  planCrossMediaSeed,
+  seedCrossMedia,
+  type CrossMediaTables,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';

@@ -9,16 +9,27 @@ import {
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createSubjectViewRecovery, SubjectViewError } from '../src/subject/view-error';
-import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
+import { deLocalizeUrl, getLocale, locales, localizeUrl, setLocale, type Locale } from '../src/paraglide/runtime.js';
 
 const originalLocale = getLocale();
 afterAll(() => setLocale(originalLocale, { reload: false }));
 
-async function render(entry: string, message = 'unavailable', reset = () => {}) {
+async function render(entry: string, message = 'unavailable', visitLocale?: Locale) {
   const root = createRootRoute({
-    component: () => createElement(SubjectViewError, { error: new Error(message), reset }),
+    component: () => createElement(SubjectViewError, { error: new Error(message), reset: () => {} }),
   });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: [entry] }) });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: [entry] }),
+    ...(visitLocale
+      ? {
+          rewrite: {
+            input: ({ url }) => deLocalizeUrl(url).href,
+            output: ({ url }) => localizeUrl(url, { locale: visitLocale }).href,
+          },
+        }
+      : {}),
+  });
   await router.load();
   return { html: renderToString(createElement(RouterProvider, { router })), router };
 }
@@ -37,7 +48,7 @@ test('shared subject recovery actions remain distinct accessible touch targets w
     expect(action).toContain('min-h-7');
     expect(action).toContain('hitbox-[9px]');
     expect(action).toContain('whitespace-normal');
-    expect(action).toContain('focus-visible:ring-2');
+    expect(action).toContain('ui-button-states');
   }
   expect(html).toContain('flex-wrap');
   expect(html).toContain('gap-5');
@@ -68,12 +79,15 @@ test('restart also preserves repeated query values and works without a cursor or
   }
 });
 
-test('all eight current locales report dependency failures as unavailable and conceal raw error causes', async () => {
+test('all eight public visit locales name recovery after route rewriting even when the ambient locale differs', async () => {
+  setLocale('en', { reload: false });
   for (const locale of locales) {
-    setLocale(locale, { reload: false });
     const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    const { html: unavailable } = await render(`/${locale}/subjects/example/book/relations`, 'private upstream cause');
-    const { html: dependency } = await render(`/${locale}/subjects/example/book/relations`, 'dependency_unavailable');
+    const href = `/${locale}/subjects/example/book/relations`;
+    const { html: unavailable, router } = await render(href, 'private upstream cause', locale);
+    const { html: dependency } = await render(href, 'dependency_unavailable', locale);
+    expect(router.state.location.pathname).toBe('/subjects/example/book/relations');
+    expect(router.state.location.publicHref).toBe(href);
     for (const html of [unavailable, dependency]) {
       expect(html).toContain(messages.subject_view_retry);
       expect(html).toContain(messages.subject_view_restart);
@@ -100,24 +114,29 @@ test('retry invalidates failed view data, coalesces clicks, and stays available 
   });
   await router.load().catch(() => {});
   const recover = createSubjectViewRecovery();
-  const visit = router.state.location.key;
+  const visit = router.state.location;
   let resets = 0;
   const first = recover(router, visit, () => resets++);
-  expect(recover(router, visit, () => resets++)).toBe(first);
+  expect(recover(router, { ...visit, state: { ...visit.state } }, () => resets++)).toBe(first);
   await first.catch(() => {});
   expect([reads, resets]).toEqual([2, 0]);
-  await recover(router, visit, () => resets++);
+  const current = router.state.location;
+  await recover(router, { ...current, state: { ...current.state } }, () => resets++);
   expect([reads, router.state.matches.at(-1)?.loaderData, resets]).toEqual([3, 'fresh page', 1]);
 });
 
-test('a completed recovery cannot reset a different subject visit', async () => {
-  const state = { location: {}, matches: [{ status: 'success' }] };
+test('a completed recovery cannot reset another history entry at the same subject address', async () => {
+  const state = {
+    location: { href: '/en/subjects/book/relations?cursor=first', state: { __TSR_key: 'first-visit' } },
+    matches: [{ status: 'success' }],
+  };
   let finish!: () => void;
   let resets = 0;
   const router = { state, invalidate: () => new Promise<void>((resolve) => (finish = resolve)) };
   const visit = state.location;
   const pending = createSubjectViewRecovery()(router, visit, () => resets++);
-  state.location = {};
+  await Promise.resolve();
+  state.location = { ...visit, state: { __TSR_key: 'second-visit' } };
   finish();
   await pending;
   expect(resets).toBe(0);

@@ -2,6 +2,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { PublicFilterConsumerJob, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type { SearchConsumedWindow, SearchFrontier, SearchWindowWork } from './useful-page.ts';
 import type { RatingCursorContext } from './rating-cursor.ts';
+import type { TypeCollectionRankContinuation } from './type-collection-rank.ts';
 export type SearchCursorBinding = {
     operation: string;
     request: unknown;
@@ -33,6 +34,10 @@ export type RetainedSearchContinuation = Readonly<{
     rating?: RatingCursorContext;
 }>;
 export declare function encodeRetainedSearchCursor(ring: KeyRing, binding: SearchCursorBinding, generation: number, continuation: RetainedSearchContinuation, now?: number): Promise<string>;
+export declare function encodeTypeCollectionRankCursor(ring: KeyRing, binding: SearchCursorBinding, generation: number, continuation: TypeCollectionRankContinuation, release: string, now: number): Promise<string>;
+export declare function typeCollectionRankContinuation(after: readonly SearchSortValue[]): (TypeCollectionRankContinuation & Readonly<{
+    release: string;
+}>) | null;
 export declare function retainedSearchContinuation(after: readonly SearchSortValue[]): RetainedSearchContinuation | null;
 /** A real retained observation locator, not a digest over mutable index state or an authority token. */
 export type DiscoveryCursorState = {

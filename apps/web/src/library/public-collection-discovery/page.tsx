@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import {
   publicCollectionDirectoryHref,
@@ -170,6 +171,11 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       </Button>
     </form>
   );
+  const canRetry =
+    state.status === 'preparing' ||
+    state.status === 'not-ready' ||
+    state.status === 'unavailable' ||
+    state.status === 'closed';
   const results =
     state.status === 'ready' ? (
       <>
@@ -186,13 +192,18 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
             ))}
           </ul>
         ) : (
-          <p role="status" className="rounded-lg border p-4 text-muted-foreground">
-            {cursor || state.next
-              ? m.collection_discovery_page_empty({}, options)
-              : filtersApplied
-                ? m.collection_discovery_filtered_empty({}, options)
-                : m.collection_discovery_empty({}, options)}
-          </p>
+          <EmptyState
+            className="border"
+            density="compact"
+            role="status"
+            title={
+              cursor || state.next
+                ? m.collection_discovery_page_empty({}, options)
+                : filtersApplied
+                  ? m.collection_discovery_filtered_empty({}, options)
+                  : m.collection_discovery_empty({}, options)
+            }
+          />
         )}
         <nav aria-label={m.collection_discovery_heading({}, options)} className="flex flex-wrap gap-2">
           {navigation?.hasPrevious
@@ -203,37 +214,42 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
         </nav>
       </>
     ) : (
-      <section
-        role={state.status === 'denied' ? 'alert' : 'status'}
-        aria-live={state.status === 'denied' ? 'assertive' : 'polite'}
-        className="space-y-4 rounded-lg border p-4"
-        data-state={state.status}
-      >
-        <p>
-          {state.status === 'loading'
-            ? m.collection_discovery_loading({}, options)
-            : state.status === 'preparing' || state.status === 'not-ready'
-              ? m.collection_discovery_preparing({}, options)
-              : state.status === 'restart'
-                ? m.collection_discovery_restart_required({}, options)
-                : state.status === 'invalid-selection'
-                  ? m.collection_discovery_invalid_selection({}, options)
-                  : state.status === 'denied'
-                    ? continuation
-                      ? m.collection_discovery_continuation_refused({}, options)
-                      : m.collection_discovery_denied({}, options)
-                    : m.collection_discovery_unavailable({}, options)}
-        </p>
-        {(state.status === 'preparing' ||
-          state.status === 'not-ready' ||
-          state.status === 'unavailable' ||
-          state.status === 'closed') && (
-          <Button data-slot="retry" type="button" variant="outline" disabled={retrying} onClick={onRetry}>
-            {m.collection_discovery_retry({}, options)}
-          </Button>
-        )}
-        {continuation ? control(m.collection_discovery_restart({}, options), 'first', null, 'restart') : null}
-      </section>
+      <div data-state={state.status}>
+        <EmptyState
+          className="border"
+          density="compact"
+          role={state.status === 'denied' ? 'alert' : 'status'}
+          busy={retrying || state.status === 'loading'}
+          tone={state.status === 'denied' ? 'attention' : 'default'}
+          title={
+            state.status === 'loading'
+              ? m.collection_discovery_loading({}, options)
+              : state.status === 'preparing' || state.status === 'not-ready'
+                ? m.collection_discovery_preparing({}, options)
+                : state.status === 'restart'
+                  ? m.collection_discovery_restart_required({}, options)
+                  : state.status === 'invalid-selection'
+                    ? m.collection_discovery_invalid_selection({}, options)
+                    : state.status === 'denied'
+                      ? continuation
+                        ? m.collection_discovery_continuation_refused({}, options)
+                        : m.collection_discovery_denied({}, options)
+                      : m.collection_discovery_unavailable({}, options)
+          }
+          actions={
+            canRetry || continuation ? (
+              <>
+                {canRetry ? (
+                  <Button data-slot="retry" type="button" variant="outline" disabled={retrying} onClick={onRetry}>
+                    {m.collection_discovery_retry({}, options)}
+                  </Button>
+                ) : null}
+                {continuation ? control(m.collection_discovery_restart({}, options), 'first', null, 'restart') : null}
+              </>
+            ) : undefined
+          }
+        />
+      </div>
     );
 
   return (

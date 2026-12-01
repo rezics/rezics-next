@@ -11,29 +11,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Comparison({ dark = false }: { dark?: boolean }) {
+function CheckboxComparison() {
   return (
-    <div className={dark ? 'dark' : ''}>
-      <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-x-5 gap-y-4 rounded-xl bg-background p-6 text-foreground">
-        <span />
-        <strong>NativeCheckbox</strong>
-        <strong>shadcn Checkbox</strong>
-        <span>Unchecked</span>
-        <NativeCheckbox aria-label="Native unchecked" />
-        <Checkbox aria-label="Shared unchecked" />
-        <span>Checked</span>
-        <NativeCheckbox aria-label="Native checked" defaultChecked />
-        <Checkbox aria-label="Shared checked" defaultChecked />
-        <span>Disabled checked</span>
-        <NativeCheckbox aria-label="Native disabled checked" disabled defaultChecked />
-        <Checkbox aria-label="Shared disabled checked" disabled defaultChecked />
-        <span>Focused</span>
-        <NativeCheckbox aria-label="Native focused" autoFocus />
-        <Checkbox aria-label="Shared focused" autoFocus />
-      </div>
+    <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-x-5 gap-y-4 rounded-xl bg-background p-6 text-foreground">
+      <span />
+      <strong>NativeCheckbox</strong>
+      <strong>shadcn Checkbox</strong>
+      <span>Unchecked</span>
+      <NativeCheckbox aria-label="Native unchecked" />
+      <Checkbox aria-label="Shared unchecked" />
+      <span>Checked</span>
+      <NativeCheckbox aria-label="Native checked" defaultChecked />
+      <Checkbox aria-label="Shared checked" defaultChecked />
+      <span>Disabled checked</span>
+      <NativeCheckbox aria-label="Native disabled checked" disabled defaultChecked />
+      <Checkbox aria-label="Shared disabled checked" disabled defaultChecked />
+      <span>Focused</span>
+      <NativeCheckbox aria-label="Native focused" autoFocus />
+      <Checkbox aria-label="Shared focused" autoFocus />
     </div>
   );
 }
 
-export const Light: Story = { render: () => <Comparison /> };
-export const Dark: Story = { render: () => <Comparison dark /> };
+export const Comparison: Story = { render: () => <CheckboxComparison /> };

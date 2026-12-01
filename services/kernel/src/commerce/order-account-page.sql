@@ -3,7 +3,7 @@ WITH page AS MATERIALIZED (
          unit_amount_minor, money_unit, tax_behavior, tax_code, amount_tax_minor, settlement,
          checkout_url, checkout_expires_at, created_at
   FROM commerce.purchase_order
-  WHERE route = :route AND buyer_account_id = :buyer_account_id AND order_id < :after::uuid
+  WHERE route = :route AND buyer_account_id = :buyer_account_id AND work_buyout IS NULL AND order_id < :after::uuid
   ORDER BY order_id DESC LIMIT :limit
 )
 SELECT p.order_id AS id, p.offer_id AS "offerId", p.offer_revision AS "offerRevision",

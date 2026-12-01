@@ -51,10 +51,14 @@ export const PlainEntries: Story = {
     const trigger = await screen.findByRole('button', { name: 'Open menu' });
     await userEvent.click(trigger);
     const panel = await screen.findByRole(sheetPresentation() ? 'dialog' : 'menu');
-    const labels = [...panel.querySelectorAll('button, a, [role="menuitem"]')]
-      .map((row) => row.textContent?.trim())
-      .filter(Boolean);
-    await expect(labels).toEqual(['Open', 'Visit subject', 'Copy link']);
+    await waitFor(() => expect(panel).toBeVisible());
+    const rows = [...panel.querySelectorAll('[data-slot="menu-entry-label"]')];
+    await expect(rows.map((label) => label.textContent?.trim())).toEqual(['Open', 'Visit subject', 'Copy link']);
+    for (const label of rows) {
+      const control = label.closest('button, a, [role="menuitem"]')!;
+      await expect(control).toBeVisible();
+      if (sheetPresentation()) await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
     if (!sheetPresentation()) {
       await userEvent.click(trigger);
       await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
@@ -423,6 +427,16 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
     await viewForms(canvasElement);
     return;
   }
+  if (browser.matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
+    const trigger = canvas.getByRole('button', { name: toolbarLabels.sort });
+    await userEvent.click(trigger);
+    const sheet = await settled(await screen.findByRole('dialog', { name: toolbarLabels.sort }));
+    await expect(within(sheet).getByRole('combobox', { name: toolbarLabels.sort })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    return;
+  }
   const originalHref = browser.location.href;
   const matchMediaDescriptor = Object.getOwnPropertyDescriptor(browser, 'matchMedia');
   const triggerRects = new Map<HTMLElement, PropertyDescriptor | undefined>();
@@ -596,7 +610,6 @@ export const ShelfToolbarFormRecovery: Story = {
   args: { entries: [] },
   render: () => <ShelfToolbarFormStory />,
   play: customFormRegression,
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
 };
 
 async function viewForms(canvasElement: HTMLElement) {
@@ -651,6 +664,13 @@ async function viewForms(canvasElement: HTMLElement) {
 export const ShelfToolbarViewForms: Story = {
   args: { entries: [] },
   render: () => <ShelfToolbarFormStory />,
-  play: async ({ canvasElement }) => viewForms(canvasElement),
-  globals: { viewport: { value: 'phone390', isRotated: false } },
+  async play({ canvasElement }) {
+    if (window.matchMedia('(width < 40rem)').matches) {
+      await viewForms(canvasElement);
+      return;
+    }
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('combobox', { name: toolbarLabels.layout })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: new RegExp(toolbarLabels.view) })).not.toBeInTheDocument();
+  },
 };

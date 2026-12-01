@@ -82,6 +82,10 @@ export function libraryIdentitySelectedFootprint(sql: string, values: readonly u
   return native().selectedFootprint(sql, values);
 }
 
+export function librarySourceWithdrawalFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
+  return local().sourceWithdrawalFootprint(sql, values);
+}
+
 function declarationWork(input: {
   nativeRows: number;
   nativePoints: number;

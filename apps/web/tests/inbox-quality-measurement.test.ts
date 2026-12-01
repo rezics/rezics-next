@@ -250,43 +250,53 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
     {
       key: 'empty',
       family: 'page',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['Empty']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', ['Empty']),
     },
     {
       key: 'mixed',
       family: 'page',
       reference: true,
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['Mixed replies and moderation']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
+        'Mixed replies and moderation',
+      ]),
     },
     {
       key: 'unavailable',
       family: 'page',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['Unavailable item']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
+        'Unavailable item',
+      ]),
     },
     {
       key: 'preparing',
       family: 'page',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['Service unavailable (503)']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
+        'Service unavailable (503)',
+      ]),
     },
     {
       key: 'closed',
       family: 'page',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['Inbox closed']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', ['Inbox closed']),
     },
     {
       key: 'unavailable-operation',
       family: 'page',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['Inbox unavailable']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
+        'Inbox unavailable',
+      ]),
     },
     {
       key: 'more-than-ninety-nine',
       family: 'page',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['More than 99 unread']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
+        'More than 99 unread',
+      ]),
     },
     {
       key: 'hidden-target',
       family: 'pattern',
-      entry: findStory('Account/Inbox/Inbox Workflow', '/stories/inbox-patterns.stories.tsx', [
+      entry: findStory('Account/Inbox/Notice List', '/stories/account/inbox/notice-list.stories.tsx', [
         'Hidden Target',
         'HiddenTarget',
       ]),
@@ -294,7 +304,7 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
     {
       key: 'long-content',
       family: 'pattern',
-      entry: findStory('Account/Inbox/Inbox Workflow', '/stories/inbox-patterns.stories.tsx', [
+      entry: findStory('Account/Inbox/Notice List', '/stories/account/inbox/notice-list.stories.tsx', [
         'Long Content',
         'LongContent',
       ]),
@@ -303,7 +313,9 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
   const interactionStories = [
     {
       key: 'viewer-becomes-unknown',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', ['Signed-in viewer becomes unknown']),
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
+        'Signed-in viewer becomes unknown',
+      ]),
       viewport: viewports[0],
       verify: async (page: Page) => {
         assertEqual(
@@ -316,7 +328,7 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
     },
     {
       key: 'seen-viewer-becomes-unknown',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', [
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
         'Viewer changes while mark seen is waiting',
       ]),
       viewport: viewports[0],
@@ -335,7 +347,7 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
     },
     {
       key: 'seen-retry-after-recovery',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', [
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
         'Mark seen waits, then retries the original notice after pagination',
       ]),
       viewport: viewports[0],
@@ -354,7 +366,7 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
     },
     {
       key: 'pagination-recovery',
-      entry: findStory('Account/Inbox/Inbox Workflow', '/stories/inbox-patterns.stories.tsx', [
+      entry: findStory('Account/Inbox/Notice List', '/stories/account/inbox/notice-list.stories.tsx', [
         'Pagination Recovery',
         'PaginationRecovery',
       ]),
@@ -370,7 +382,7 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
     },
     {
       key: 'rejected-continuation',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', [
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
         'Rejected continuation with separate first-page choice',
       ]),
       viewport: viewports[0],
@@ -391,7 +403,7 @@ test('measure the existing Inbox Page and pattern review matrix with source-boun
     },
     {
       key: 'first-page-restart-retry',
-      entry: findStory('Account/Inbox/Inbox Page', '/stories/inbox.stories.tsx', [
+      entry: findStory('Account/Inbox/Inbox Page', '/stories/account/inbox/inbox-page.stories.tsx', [
         'First-page restart unavailable, then deliberate retry',
       ]),
       viewport: viewports[0],

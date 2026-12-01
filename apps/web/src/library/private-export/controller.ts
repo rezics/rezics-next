@@ -14,10 +14,12 @@ import {
   type ExportManifest,
   type ExportPage,
   type ExportPort,
+  type ExportSection,
   type ExportStatus,
   type ExportUnknown,
 } from './contract';
 import { ExportCostLedger, type ExportCostSnapshot } from './cost';
+import { createPersonalNotesArtifact } from './personal-notes';
 import type { ExportVisit } from './visit';
 
 export type ExportStage =
@@ -104,6 +106,7 @@ export function createExportJourney(input: {
     cost.retain({
       recordBytes: assembly.retainedRecordBytes(),
       pageBytes: assembly.retainedPageBytes(),
+      indexBytes: assembly.retainedIndexBytes(),
       manifest,
       artifactBytes: artifact ? artifact.bytes.byteLength : 0,
     });
@@ -182,6 +185,11 @@ export function createExportJourney(input: {
     notice = null;
     enterTerminal('expired');
     return true;
+  }
+
+  function previewRecord(section: ExportSection, row: number) {
+    if (!live() || stop || expired()) return null;
+    return assembly.previewRecord(section, row);
   }
 
   function acceptStatus(status: ExportStatus): ExportJourneySnapshot | null {
@@ -423,6 +431,33 @@ export function createExportJourney(input: {
     return emit();
   }
 
+  async function downloadNotes(rows: readonly number[]): Promise<boolean> {
+    if (!live() || stop || busy || expireIfNeeded() || !manifest || !assembly.current()) return false;
+    const file = createPersonalNotesArtifact(
+      manifest,
+      (section, row) => assembly.previewRecord(section, row),
+      sender.subject,
+      rows,
+    );
+    if (!file || !live() || expireIfNeeded()) return false;
+
+    const token = generation;
+    busy = true;
+    emit();
+    try {
+      if (!live() || token !== generation || expireIfNeeded()) return false;
+      const saved = await deliver(file);
+      return saved && live() && token === generation && !expireIfNeeded();
+    } catch {
+      return false;
+    } finally {
+      if (live() && token === generation && !expireIfNeeded()) {
+        busy = false;
+        emit();
+      }
+    }
+  }
+
   async function replay(retry = false): Promise<ExportJourneySnapshot> {
     if (!live() || !exportId || !firstCursor || busy || stop || (unknown && !retry)) return snapshot();
     if (expireIfNeeded()) return snapshot();
@@ -494,7 +529,10 @@ export function createExportJourney(input: {
     retryUnknown,
     cancel,
     download,
+    downloadNotes,
     replay,
+    previewRecord,
+    expire: expireIfNeeded,
     restart,
     retire,
     live,

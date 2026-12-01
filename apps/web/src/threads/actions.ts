@@ -18,10 +18,13 @@ import {
   restorePostRequest,
   revisePostRequest,
   startThreadRequest,
+  type RevisePostInput,
   type StartThreadInput,
   type VoteCitation,
 } from './post-writes';
 import { forgetThreadSlug, rememberThreadSlug } from './thread-href';
+import { STANDARD_QUESTION_ID } from './review-vote';
+import { communityPollInput } from './community-poll-draft';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -48,7 +51,9 @@ export type PostCreated = NonNullable<Awaited<ReturnType<ThreadResource['posts']
 export type CreatedPost = PostCreated['post'];
 export type CurrentPost = NonNullable<Awaited<ReturnType<PostResource['get']>>['data']>['post'];
 export type RevisedPost = NonNullable<Awaited<ReturnType<PostResource['revisions']['post']>>['data']>['post'];
-export type EditFailure = WriteFailure | { ok: false; reason: 'stale'; currentPost?: CurrentPost };
+export type EditFailure =
+  | WriteFailure
+  | { ok: false; reason: 'stale'; currentPost?: CurrentPost; currentTitle?: string };
 
 function validateMediaIds(input: object): string[] | undefined {
   if (!('mediaIds' in input) || input.mediaIds === undefined) return undefined;
@@ -64,7 +69,7 @@ function validateMediaIds(input: object): string[] | undefined {
 
 function validateDraft(
   input: unknown,
-  allowText = false,
+  { allowText = false, allowEmptyBody = false }: { allowText?: boolean; allowEmptyBody?: boolean } = {},
 ): { body: DocumentSnapshot; idempotencyKey: string; mediaIds?: string[] } {
   if (
     !input ||
@@ -72,7 +77,7 @@ function validateDraft(
     !('body' in input) ||
     !checkDocument(input.body) ||
     (!allowText && input.body.profile !== 'blocks') ||
-    !hasDocumentContent(input.body) ||
+    (!allowEmptyBody && !hasDocumentContent(input.body)) ||
     !('idempotencyKey' in input) ||
     typeof input.idempotencyKey !== 'string' ||
     !uuid.test(input.idempotencyKey)
@@ -98,7 +103,7 @@ function validateVoteCitation(value: unknown): VoteCitation | undefined {
     typeof value.units !== 'number' ||
     !Number.isInteger(value.units) ||
     value.units < 0 ||
-    value.units > 20 ||
+    value.units > (value.questionId === STANDARD_QUESTION_ID ? 20 : 4096) ||
     !('revision' in value) ||
     typeof value.revision !== 'number' ||
     !Number.isInteger(value.revision) ||
@@ -109,8 +114,25 @@ function validateVoteCitation(value: unknown): VoteCitation | undefined {
   return { questionId: value.questionId, units: value.units as number, revision: value.revision as number };
 }
 
+function reviewCitationSelection(input: object): { voteCitation?: VoteCitation; voteCitations?: VoteCitation[] } {
+  if ('voteCitations' in input) {
+    const values = input.voteCitations;
+    if ('voteCitation' in input || !Array.isArray(values) || values.length > 5)
+      throw new Error('Invalid review vote selection');
+    const citations = values.map((value) => {
+      const checked = validateVoteCitation(value);
+      if (!checked) throw new Error('Invalid review vote citation');
+      return checked;
+    });
+    if (new Set(citations.map((entry) => entry.questionId)).size !== citations.length)
+      throw new Error('Duplicate review vote question');
+    return { voteCitations: citations };
+  }
+  const citation = 'voteCitation' in input ? validateVoteCitation(input.voteCitation) : undefined;
+  return citation ? { voteCitation: citation } : {};
+}
+
 function validateThreadDraft(input: unknown): StartThreadInput {
-  const draft = validateDraft(input);
   if (
     !input ||
     typeof input !== 'object' ||
@@ -124,14 +146,19 @@ function validateThreadDraft(input: unknown): StartThreadInput {
     input.title.length > threadTitleCodeUnitLimit
   )
     throw new Error('Invalid thread draft');
-  const base = { ...draft, boardId: input.boardId, title: input.title };
   const licence = validateLicence(input);
   const visibility = validateThreadVisibility(input);
+  const poll = 'poll' in input ? communityPollInput(input.poll) : null;
+  if ('poll' in input && (!poll || visibility === 'draft' || ('kind' in input && input.kind !== undefined)))
+    throw new Error('Invalid community poll');
+  const draft = validateDraft(input, { allowEmptyBody: poll !== null });
+  const base = { ...draft, boardId: input.boardId, title: input.title };
   if ('kind' in input && input.kind === 'rules') {
     if (
       'subjectIds' in input ||
       'subjectId' in input ||
       'voteCitation' in input ||
+      'voteCitations' in input ||
       licence !== 'LicenseRef-rezics-terms' ||
       visibility !== undefined
     )
@@ -149,20 +176,22 @@ function validateThreadDraft(input: unknown): StartThreadInput {
       !uuid.test(input.subjectId)
     )
       throw new Error('Invalid review draft');
-    const voteCitation = 'voteCitation' in input ? validateVoteCitation(input.voteCitation) : undefined;
+    const selection = reviewCitationSelection(input);
     return {
       ...base,
       kind: 'review',
       subjectId: input.subjectId,
-      ...(voteCitation ? { voteCitation } : {}),
+      ...selection,
     };
   }
-  if ('voteCitation' in input && input.voteCitation !== undefined) throw new Error('Invalid discussion draft');
+  if (('voteCitation' in input && input.voteCitation !== undefined) || 'voteCitations' in input)
+    throw new Error('Invalid discussion draft');
   const subjectIds = discussionSubjectIds(input);
   return {
     ...base,
     ...(licence === undefined ? {} : { licence }),
     ...(visibility === undefined ? {} : { visibility }),
+    ...(poll ? { poll } : {}),
     ...('subjectIds' in input
       ? { subjectIds }
       : 'subjectId' in input && typeof input.subjectId === 'string'
@@ -268,18 +297,7 @@ function validateRevisionVisibility(input: object): 'published' | 'draft' | unde
   return input.visibility;
 }
 
-function validateEdit(input: unknown): {
-  postId: string;
-  revisionId: string;
-  body: DocumentSnapshot;
-  idempotencyKey: string;
-  mediaIds?: string[];
-  licence?: string;
-  subjectIds?: string[];
-  boardId?: string;
-  title?: string;
-  visibility?: 'draft' | 'published';
-} {
+function validateEdit(input: unknown): RevisePostInput {
   const postId = validatePostId(input).postId;
   if (
     !input ||
@@ -309,17 +327,20 @@ function validateEdit(input: unknown): {
     title = input.title;
   }
   const visibility = validateRevisionVisibility(input);
+  const readCurrentDiscussionTitle = 'readCurrentDiscussionTitle' in input && input.readCurrentDiscussionTitle === true;
   // Publishing can submit an already reviewed native Text snapshot without changing its bytes.
-  const draft = validateDraft(input, visibility === 'published');
+  const draft = validateDraft(input, { allowText: visibility === 'published' });
   return {
     ...draft,
     postId,
     revisionId: input.revisionId,
+    ...reviewCitationSelection(input),
     ...(licence === undefined ? {} : { licence }),
     ...(subjectIds === undefined ? {} : { subjectIds }),
     ...(boardId === undefined ? {} : { boardId }),
     ...(title === undefined ? {} : { title }),
     ...(visibility === undefined ? {} : { visibility }),
+    ...(readCurrentDiscussionTitle ? { readCurrentDiscussionTitle } : {}),
   };
 }
 

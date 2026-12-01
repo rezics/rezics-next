@@ -1,3 +1,4 @@
+import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
@@ -467,10 +468,7 @@ async function withPhysicalDiscoveryTarget<T>(
       // Queue same-home writers before they acquire shared generation custody. The two-int home
       // keyspace is disjoint from the existing bigint generation fence used by erasure and retirement.
       await client.query(
-        ordinaryHome === undefined
-          ? 'SELECT pg_advisory_lock(hashtextextended($1,0))'
-          : `WITH home AS MATERIALIZED (SELECT pg_advisory_lock(hashtext($1),$2::integer))
-             SELECT pg_advisory_lock_shared(hashtextextended($1,0)) FROM home`,
+        ordinaryHome === undefined ? lockDiscoveryGenerationSession : lockDiscoveryHomeSession,
         values,
       );
     } catch (error) {

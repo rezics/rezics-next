@@ -5,6 +5,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { SubjectFrame, SubjectViewPage } from '../features/pages/subject-frame';
 import { subjectFrame } from '../features/pages/subject-frame-model';
+import { subjectBody } from '../features/pages/subject-read';
 import { SubjectPage, subjectPageTitle, subjectPageType, type SubjectPageData } from '../features/pages/subject';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import {
@@ -58,6 +59,7 @@ import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { PageSectionLinkContext } from '../features/pages/layout';
+import { CatalogueContextExpected } from '../features/pages/catalogue-list-context/secondary';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export { zonePageTitle, zoneRouteHeading } from './zone-title';
@@ -279,6 +281,7 @@ export function ZoneReadBoundary({
     request.credentialMode ?? null,
     request.cursor ?? null,
     request.directoryCursor ?? null,
+    request.directoryPrimaryLanguage ?? null,
   ]);
   const visitRef = useRef({ requestKey, initial, revision: 0 });
   if (visitRef.current.requestKey !== requestKey || visitRef.current.initial !== initial) {
@@ -633,18 +636,20 @@ export function ZoneComposedPage({
     <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => (
-          <RoutePage
-            page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
-            locale={visit.locale}
-            heading={zonePageHeading(page, visit)}
-            messages={subjectPageMessages(visit.locale)}
-            link={link ?? memberLink}
-            currentHref={slots.currentHref}
-            {...(listHref ? { listHref } : {})}
-            memberHref={memberHref}
-            renderJsonLd={false}
-            {...(nonce !== undefined ? { nonce } : {})}
-          />
+          <CatalogueContextExpected.Provider value={false}>
+            <RoutePage
+              page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
+              locale={visit.locale}
+              heading={zonePageHeading(page, visit)}
+              messages={subjectPageMessages(visit.locale)}
+              link={link ?? memberLink}
+              currentHref={slots.currentHref}
+              {...(listHref ? { listHref } : {})}
+              memberHref={memberHref}
+              renderJsonLd={false}
+              {...(nonce !== undefined ? { nonce } : {})}
+            />
+          </CatalogueContextExpected.Provider>
         )}
       </ZonePageSurface>
     </ZoneShell>
@@ -940,6 +945,7 @@ function ZoneSubjectPage({
           return (
             <SubjectViewPage
               page={zonePage}
+              detailIdentity={view === 'contents' || view === 'editions' ? subjectBody(common.overview) : undefined}
               locale={locale}
               messages={subjectPageMessages()}
               reader={personal?.reader ?? defaultReader}

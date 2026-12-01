@@ -4,6 +4,7 @@ import type { KernelClient, ReadingPageResponse } from '@rezics/client';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import { boardProblemCode } from './board-reading';
 import { notFound } from '@tanstack/react-router';
+import { readWithin } from '../kernel/read-deadline';
 import type { VerificationConfig } from '../report/turnstile';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
@@ -18,6 +19,7 @@ import {
   type ThreadDocumentMentions,
 } from './thread-page-context';
 import { readingConversationActivity, type ConversationActivityDisplay } from './activity';
+import { threadPageOperation } from './thread-page-advice';
 
 type ThreadResource = ReturnType<KernelClient['threads']>;
 type BoardResource = ReturnType<KernelClient['boards']>;
@@ -36,6 +38,11 @@ type PageInput = { id: string; cursor?: string; post?: string; expectedReaderSub
 type CanonicalPageInput = PageInput & { expectedSlug: string };
 
 export type ThreadSlugRedirect = { redirect: { id: string; title: string | null } };
+export type AcceptedAnswerPreview = Readonly<{ postId: string; revisionId: string; excerpt: string | null }>;
+export type AcceptedAnswerSelection = Readonly<{
+  selectionId: string | null;
+  answer: Pick<AcceptedAnswerPreview, 'postId' | 'revisionId'> | null;
+}>;
 
 export type LoadedThreadPage = {
   thread: Thread['thread'];
@@ -45,6 +52,9 @@ export type LoadedThreadPage = {
   /** Present only on the installed composed current-page read. */
   composed?: ThreadPageObservation;
   conversationActivity?: ConversationActivityDisplay;
+  acceptedAnswer?: AcceptedAnswerPreview;
+  hasPoll?: true;
+  acceptedAnswerSelection?: AcceptedAnswerSelection;
   authors: import('../identity/read').PageAuthors;
   mentions: DocumentMentions;
   mentionProjection?: ReadingPage['mentions'];
@@ -56,6 +66,127 @@ export type LoadedThreadPage = {
   verification: VerificationConfig;
   linkedPostUnavailable?: boolean;
 };
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const answerAdviceTimeout = 10_000;
+
+/** Admit only the exact answer projection supplied by the native reading page. */
+function receiveAcceptedAnswer(page: ReadingPage): AcceptedAnswerPreview | null {
+  if (
+    page.thread.kind !== 'discussion' ||
+    page.thread.firstPost.availability !== 'available' ||
+    !('acceptedAnswer' in page)
+  )
+    return null;
+  const value = page.acceptedAnswer;
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('postId' in value) ||
+    typeof value.postId !== 'string' ||
+    !uuid.test(value.postId) ||
+    value.postId === page.thread.firstPost.id ||
+    !('revisionId' in value) ||
+    typeof value.revisionId !== 'string' ||
+    !uuid.test(value.revisionId) ||
+    !('excerpt' in value) ||
+    (value.excerpt !== null && (typeof value.excerpt !== 'string' || value.excerpt.length > 320))
+  )
+    return null;
+  return { postId: value.postId, revisionId: value.revisionId, excerpt: value.excerpt };
+}
+
+/** Pair the visible answer with a private selection witness and current writer advice. */
+async function readAcceptedAnswerSelection(
+  client: KernelClient,
+  page: ReadingPage,
+  board: Board | undefined,
+  preview: AcceptedAnswerPreview | null,
+  session: { authorization: string | null; viewerId: string | undefined; signal: AbortSignal },
+): Promise<AcceptedAnswerSelection | undefined> {
+  const { thread, viewer } = page;
+  const { authorization, viewerId, signal } = session;
+  const opening = thread.firstPost;
+  if (
+    !authorization ||
+    !viewerId ||
+    viewer.kind !== 'account' ||
+    viewer.id !== viewerId ||
+    thread.kind !== 'discussion' ||
+    opening.availability !== 'available'
+  )
+    return;
+
+  const canReviseOpening =
+    thread.authorId === viewerId &&
+    opening.authorId === viewerId &&
+    threadPageOperation(page, { kind: 'post', id: opening.id }, 'post.revise', opening) === 'available';
+  const realmId = board?.realmId;
+  const moderationTarget =
+    board && realmId === null
+      ? { type: 'content.board', id: board.id }
+      : typeof realmId === 'string' && uuid.test(realmId)
+        ? { type: 'community.realm', id: realmId }
+        : undefined;
+  if (!canReviseOpening && !moderationTarget) return;
+
+  try {
+    return await readWithin(
+      async (readSignal) => {
+        const options = { headers: { authorization }, fetch: { cache: 'no-store', signal: readSignal } } as const;
+        const result = await client.threads({ id: thread.id })['accepted-answer'].get(options);
+        readSignal.throwIfAborted();
+        if (result.status !== 200 || !result.response || result.error || !result.data) return;
+        const { selectionId, answer } = result.data;
+        if (selectionId !== null && (typeof selectionId !== 'string' || !uuid.test(selectionId))) return;
+        if (
+          answer === null
+            ? preview !== null
+            : !answer ||
+              !preview ||
+              selectionId === null ||
+              answer.postId !== preview.postId ||
+              answer.revisionId !== preview.revisionId
+        )
+          return;
+
+        if (!canReviseOpening && moderationTarget) {
+          const advice = await client.viewerActions.post({ resources: [moderationTarget] }, options);
+          const resources = advice.data?.resources;
+          if (
+            advice.status !== 200 ||
+            !advice.response ||
+            advice.error ||
+            !Array.isArray(resources) ||
+            resources.length !== 1
+          )
+            return;
+          const resource = resources[0];
+          const operation = moderationTarget.type === 'community.realm' ? 'realm.remove' : 'board.takedown';
+          if (
+            resource?.id !== moderationTarget.id ||
+            resource.type !== moderationTarget.type ||
+            !('viewerActions' in resource) ||
+            !Array.isArray(resource.viewerActions) ||
+            !resource.viewerActions.some(
+              (entry) =>
+                entry?.action === 'moderation:takedown' &&
+                Array.isArray(entry.operations) &&
+                entry.operations.includes(operation),
+            )
+          )
+            return;
+        }
+        return { selectionId, answer: preview && { postId: preview.postId, revisionId: preview.revisionId } };
+      },
+      signal,
+      answerAdviceTimeout,
+    );
+  } catch {
+    signal.throwIfAborted();
+    return;
+  }
+}
 
 function checkRead<T>(result: { error?: unknown; status?: number; data?: T | null }, resource: string): NonNullable<T> {
   if (result.error) {
@@ -164,7 +295,7 @@ export async function loadThreadPage(
     posts: [thread.firstPost, ...readingPage.replies.items],
     next: readingPage.replies.next,
   };
-  const readContext = () =>
+  const readContext = (): Promise<Pick<LoadedThreadPage, 'board' | 'realm'>> =>
     thread.boardId
       ? client
           .boards({ id: thread.boardId })
@@ -203,6 +334,19 @@ export async function loadThreadPage(
           readingPage.authors.items.filter((author) => disclosed.has(author.id)).map((author) => [author.id, author]),
         )
       : null;
+  const acceptedAnswer = receiveAcceptedAnswer(readingPage);
+  const acceptedAnswerSelection = await readAcceptedAnswerSelection(
+    client,
+    readingPage,
+    context.board,
+    acceptedAnswer,
+    {
+      authorization,
+      viewerId,
+      signal,
+    },
+  );
+  signal.throwIfAborted();
   const { target, viewer, query, actions, watch, slowMode, currentness, reactionsAsOf } = readingPage;
   return {
     authors,
@@ -218,6 +362,11 @@ export async function loadThreadPage(
       ...(reviewContext ? { reviewContext } : {}),
     },
     conversationActivity: readingConversationActivity(readingPage),
+    ...(acceptedAnswer ? { acceptedAnswer } : {}),
+    ...(readingPage.hasPoll === true && thread.kind === 'discussion' && thread.firstPost.availability === 'available'
+      ? { hasPoll: true as const }
+      : {}),
+    ...(acceptedAnswerSelection ? { acceptedAnswerSelection } : {}),
     mentions,
     mentionProjection,
     documentMentions,

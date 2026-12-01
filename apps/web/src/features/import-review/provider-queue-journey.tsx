@@ -48,15 +48,15 @@ export function ProviderQueueJourney({
   const session = useSession();
   const source = useMemo(() => providerSessionSource(client), [client]);
   const admission = useSyncExternalStore(source.subscribe, source.snapshot, () => null);
-  const [restored, setRestored] = useState<{ admission: string; visit: ProviderQueueReturnVisit } | null>(null);
+  const [restored, setRestored] = useState<{
+    admission: string;
+    visit: ProviderQueueReturnVisit | undefined;
+  } | null>(null);
   useEffect(() => {
-    if (restored && restored.admission !== admission?.id) setRestored(null);
-    if (!admission) return;
-    const visit = peekProviderQueueReturn(source, admission);
-    if (visit) setRestored({ admission: admission.id, visit });
+    setRestored(admission ? { admission: admission.id, visit: peekProviderQueueReturn(source, admission) } : null);
   }, [source, admission]);
   useEffect(() => {
-    if (!admission || !restored || restored.admission !== admission.id) return;
+    if (!admission || restored?.admission !== admission.id || !restored.visit) return;
     takeProviderQueueReturn(source, admission, restored.visit.id);
   }, [source, admission, restored]);
   const owner = useMemo(() => () => !!admission && source.current(admission), [source, admission]);
@@ -169,6 +169,13 @@ export function ProviderQueueJourney({
         {m.prq_denied()}
       </p>
     );
+  // The queue initializes its filter and cursor only when it mounts.
+  if (restored?.admission !== admission.id)
+    return (
+      <p role="status" className="p-6">
+        {m.prq_loading()}
+      </p>
+    );
   return (
     <>
       <ProviderQueue
@@ -178,7 +185,7 @@ export function ProviderQueueJourney({
         contexts={bound.contexts}
         current={visit.live}
         canWrite={!!admission.csrfToken}
-        initialReturn={restored?.admission === admission.id ? restored.visit : undefined}
+        initialReturn={restored.visit}
         onReviewCandidate={(state) => {
           return visit.live() ? !!saveProviderQueueReturn(source, admission, state) : false;
         }}

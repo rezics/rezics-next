@@ -19,13 +19,6 @@ imports, re-exports, literal dynamic imports, import types, import-equals and li
 Titles, comments, strings, regular expressions and JSX text are not imports; executable expressions inside JSX and
 template substitutions are visited. A parse failure names its source file and throws rather than certifying an
 incomplete scan. Existing builtin, relative path, alias and manifest dependency rules remain unchanged.
-`bun scripts/workspace-imports.ts` checks each consuming workspace's own manifest, including tests and declaration
-files. The root-owned `oxc-parser` reads TypeScript and TSX syntax: imports, re-exports, literal dynamic imports,
-CommonJS requires and TypeScript import types/requires count; JSX text, comments, regexes and string examples do not.
-Executable template substitutions still count. A syntax error names the file rather than silently skipping its imports.
-The fixture suite is `scripts/workspace-imports.test.ts`.
-Its repository-wide assertion has a 60-second deadline because it parses every workspace and generated declaration;
-the small syntax and dependency fixtures retain the default test deadline.
 
 The fixture suite is `scripts/workspace-imports.test.ts`. Its repository-wide assertion has a 60-second deadline
 because it parses every workspace and generated declaration; the small syntax and dependency fixtures retain the
@@ -243,8 +236,8 @@ Decision: retirement holds the host's exclusive lease lock through the control c
 holds that same lock shared before probing and through execution. A delayed control answer remains uncertain, even
 without a current lease. Affirmatively dead masters may be recovered at most once per minute. Five minutes of
 placement-probe timeouts emits one host environment event; it does not authorize retiring a live master.
-Expired immutable bases are renamed aside under `bases/.lock` and deleted after it is released, so a base lookup never
-waits behind another run's recursive delete.
+Verified run cleanup tries the exclusive `bases/.lock` without waiting for readers. It renames expired immutable
+bases aside and releases the lock before deleting them. The current symlink and its target stay pinned.
 Stderr reports connection work and probe failures (including `unix_listener` overflow) separately from admitted
 execution. `--exclude-hosts` and the wait line's `reservation N GiB` expose host exclusions and the memory reservation,
 including the 11 GiB wait that still places on host b.
@@ -278,7 +271,7 @@ returned file is merged.
 | Kernel       | Kernel checks and ordinary SQL-mapped typechecks use hosts a/b. The dev train's serial prelanding root typecheck runs on the train host and reuses compiler state from the prior dev commit; state is keyed by candidate commit and compiler/schema inputs and is published only after typecheck and database cleanup succeed.                                                                                                                                                                      |
 | Auth service | `bun run --cwd services/auth check [files...]` places schema checks, compiler, quality tools and tests through `stackRun`. Its explicit `--tests-only <test-files...>` form requires selected existing test files and keeps the same placement, database setup, test lanes and cleanup while skipping compiler, lint and format. `bun run --cwd services/auth typecheck` follows the kernel typecheck placement rule above, using a throwaway migrated Auth database when `DATABASE_URL` is absent. |
 | Browser      | The isolated runners in `apps/auth` and `apps/web` use the shared placement layer. The web check returns its browser report. UI browser tests in `packages/ui` also run on hosts as part of the remote gate.                                                                                                                                                                                                                                                                                        |
-| Landing gate | Root `bun run check` splits all workspace checks into two duration-balanced remote groups when `KERNEL_CHECK_REMOTE` names a readable file. The lighter group also runs the control-plane gate.                                                                                                                                                                                                                                                                                                     |
+| Release gate | Root `bun run check` splits all workspace checks into two duration-balanced remote groups when `KERNEL_CHECK_REMOTE` names a readable file. The lighter group also runs the control-plane gate.                                                                                                                                                                                                                                                                                                     |
 
 Remote worker checks preserve any existing local `GROWTH_PROFILE` lines and append the returned profile when that variable names a file inside the worktree. The returned prefix is validated and merged once per physical run.
 
@@ -379,8 +372,18 @@ uses controller-owned scratch and an empty return declaration, so it neither nee
 closure nor probes or restores artifacts. Native results and immutable finals remain untouched. Incomplete or mismatched
 cleanup stays unknown; already verified physical cleanup is replayed without another remote operation. A missing
 original transport identity stays unknown. The caller can explicitly discard a failed snapshot after abandoning
-return recovery when the original final verifies source and a bound observation proves both remote cleanup and
-original transport terminality. Discard revalidates the frozen worktree and preserves the failed final and its returns.
+return recovery when the original failure and both remote cleanup and original transport terminality are proven.
+Discard revalidates the frozen worktree against its original binding, including when the original final recorded an
+advance of the mutable candidate. This also covers a native exit zero when the final rejected the changed source,
+verified the prepared inputs, and had no return artifacts. Discard preserves the original final and its returns.
+If the original native exit was zero and the final rejected changed source with every declared workdir output
+missing, use `discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns --published-source
+<full-commit-id>`. The original final must verify physical cleanup and prepared inputs, declare no returned entries,
+and name every output as missing. The frozen inputs must still match their registered fingerprint. The discard checks
+the original caller return state for transient outputs and refuses any retained output or publication journal. The
+covering commit must be in `origin/dev` history and contain the original commit or replay its exact single-commit
+change, including every path, mode and blob transition. This closeout removes the frozen copy and preserves the
+original result and missing output record.
 `reconcileRegisteredCheckRun` exposes the same explicit mode through `{ cleanupOnly: true }`; ordinary reconciliation
 retains its existing result/restoration fences. A final record is replayed by `status`; `run-prepared` rejects its descriptor
 after the one claim and never starts a replacement.
@@ -441,11 +444,98 @@ or persisted the final.
 
 ### Bounded snapshot maintenance
 
-Decision: maintenance pages invocation records by UUID and reports without mutation by default; each apply pass removes at most two exact Git worktrees, only after the durable cancellation fence proves a command never launched or a successful artifact-free final proves remote cleanup, transport reaping, source identity and delivery, and it pauses removal above 20% I/O PSI; unknown custody and referenced artifacts remain retained. Legacy immutable remote preparation-abort receipts remain owned by `worker-check` and are not reinterpreted here.
+Decision: maintenance pages invocation records by UUID and reports without mutation by default. Each apply pass removes at most two exact Git worktrees and pauses removal above 20% I/O PSI. A snapshot can be released after pre-allocation cancellation or successful artifact-free final delivery with verified remote cleanup, transport reaping and source identity. An allocated cancellation can also release an artifact-free snapshot when the original controller returned before entering the command runner, exact remote cleanup was verified separately, and the snapshot is clean and matches its bound fingerprint at a revision in `origin/dev` history. The invocation retains its original failure and unknown result. A legacy missing PID or native result supplies no observation of the original controller. Legacy immutable remote preparation-abort receipts remain owned by `worker-check`.
 
 Use `bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]`. The default page size is 32 and the default removal bound is two. A report-only pass is safe to run for inventory. It performs one shallow listing of the owner-private invocation directory, checks at most the requested record page, and returns the record count, cursor, exact ready IDs and paths, retained reasons, and the smallest next observation. To apply a report-only page, rerun with the same `cursor.input`; when an apply pass reaches its removal bound or pressure rises, `cursor.output` remains before the first pending candidate. Otherwise pass `cursor.output` as the next `--cursor`; a pressure pause before inspection leaves the cursor unchanged. A full sweep restarts without a cursor.
 
-`--apply` removes only records in the two terminal states above. Before Git worktree removal, the real repository `.temp/check-run-*` scratch directory, exact `workspace` child, shared Git repository identity and frozen revision must still match. The recorded candidate must match when present or when the run had declared returns. It does not walk snapshot sizes, infer abandonment from age or directory names, cancel active checks, contact hosts, start a compiler, or prune Git registrations. A successful command with returned files stays held by this pass even after delivery, preserving its possible repair source. Every record, source digest, final result and existing failure detail remains durable after removal.
+Before Git worktree removal, `--apply` verifies the real repository `.temp/check-run-*` scratch directory, exact `workspace` child, shared Git repository identity, frozen revision and absence of pending Git publication journals. The recorded candidate must match when present or when the run had declared returns. The pass uses existing records and local Git state. A successful command with returned files stays held even after delivery, preserving its possible repair source. Every record, source digest, final result and existing failure detail remains durable after removal.
+
+For one verified `cancelled-before-command` snapshot, select its page with `--limit 1` and supply
+`--published-replay-base <full-commit-id>`. This must be the last published replay of the frozen commit sequence,
+before publication of any overlay. Maintenance matches at most 16 single-parent commits by their complete raw path,
+mode and object records. For the eight Web message catalogues, modified regular files may carry independent JSON keys
+when every added, removed or changed key has the same old and new value. The original common base must be an ancestor
+of the replay base. Up to 128 literal overlay paths must match the current `origin/dev` tree. Staged paths use exact
+Git tree entries. Working paths support deletions and regular files with exact Git modes and unfiltered bytes. With no
+overlay, uncached index stat entries must match their original Git objects and modes. The index and whole-source
+fingerprint must match the registered snapshot, and the proof refuses untracked source or hidden index entries.
+
+For an older allocated cancellation with verified remote cleanup and no recorded local PID, the maintainer can retire the local source after independently reviewing the original executor's terminal command item and transcript. The transcript must tie the frozen path and digest to cancellation before command launch. The executor exit must match the original cancellation signal. Run `bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json>` under the existing invocation state directory or supply `--state-dir` explicitly. This operation accepts no native result or FD 3 message.
+
+The owner-private decision has `schema: 1`, `invocationId`, `nonce`, `physical`, `bindingSha256`, `sourceSha256`, `executor` with `threadId`, `turnId`, `itemId` and `exitCode`, and `sourceCoverage` with `kind`, full `commit` and a nonempty `evidence` description. Use `exact-history` for a clean committed snapshot. Use `reviewed-staged` only after accounting for the full staged change against the pinned covering commit in `origin/dev` history. The operator verifies the cited executor evidence and source disposition. The command checks the original fence, physical cleanup, empty returns, exact local Git registration, bound bytes and absence of publication journals. It pins the disposition in `historicalSnapshotRetirement` and records removal independently of the original failure, native and final fields.
+
+For a historical workspace-upload failure, base lookup failure or pre-command slot-take timeout, review the original
+executor item with exit 75 and its transcript. Run `bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision
+<absolute-private-json> --transcript <absolute-private-file>`. Add `uploadTranscriptSha256` to the
+decision. The transcript must match the frozen path and digest in the invocation record and its exact
+producer-recorded failure. The watchdog must confirm that rsync was reaped. For base lookup and slot take, the frozen
+source notice and failure must be the final two lines, and the transcript must show no command launch. Slot take
+requires the 120-second watchdog diagnostic with a terminal SSH exit of 255, a null physical run field and matching
+invocation, host and run. A completed workspace-upload transport failure requires the rsync error and the launcher's
+post-exit duration for the same host immediately before the frozen source notice and failure, with no command launch.
+The same verified remote cleanup and exact local source checks apply. Upload recovery requires a clean committed snapshot and no publication journal.
+Use `exact-history` when the original revision is published. Use `exact-cherry-pick` for a published
+single-parent replay with byte-identical raw Git changes. The replay and the original parent must both be ancestors
+of the pinned `origin/dev` commit.
+Snapshot retirement preserves the original unknown result and local SSH identity.
+
+The same command can release a cancelled Git packing timeout with reviewed working-source coverage. An executor exit
+of 124 must come with the exact frozen-source notice, recorded packing error and wrapper exit 143, in order, before
+command launch. The controller must already confirm cancellation before command launch and verify remote cleanup.
+Use `reviewed-working` with the published source revision and a published change for every frozen overlay path,
+including captured untracked inputs. Retirement records the executor outcome and preserves the unknown native result.
+
+An artifact-free legacy slot take can use the same command with `sourceCoverage.kind: "reviewed-equivalent"`.
+The original null invocation field must accompany the exact slot watchdog diagnostic and verified physical cleanup.
+The prior caller receipt must match the exact frozen identity with empty declarations and outputs. The worktree must
+match its registered index, and every authored path must have reviewed published coverage. If rsync progress exceeds
+the transcript bound, retain the full original log digest in the evidence and supply a bounded excerpt that removes
+only progress frames and keeps every control line in order.
+
+The same upload retirement operation can verify unproduced Kernel contract returns. Use `sourceCoverage.kind`
+`reviewed-return-source` with the published authored revision and describe the review in `evidence`. Add
+`unproducedReturns` containing the exact `caller-return-state.json` text as `callerState`, its `callerStateSha256`,
+and the published `generatedCommit` covering the Client and OpenAPI outputs. Any declared Kernel schema must also
+exist at that generated revision. Use `sourceSuccessor` only when an exact replay of the original authored commit
+has a one-commit follow-up confined to its existing non-locale paths. The published authored tree must match those
+final bytes, and Web locale changes must match their published blobs or complete keyed transitions.
+
+The frozen worktree must contain only the original inputs, with declared outputs absent and the prior Client inputs
+matching the caller receipt. A legacy slot diagnostic without an invocation ID needs the exact executor transcript
+and frozen source binding. The pinned retirement retains the original declarations, outcome and caller receipt.
+
+For a declared Kernel schema, the caller receipt must match the original Git blob and the generated revision must
+retain the published schema bytes. An inherited base difference is accepted only when the full contextual patch
+matches at both ends of the stack and every authored schema transition matches its published counterpart. An original
+controller cancellation can use this operation when its durable `cancelledBeforeCommand` observation and exit-75
+executor transcript agree. The transcript must end at the exact frozen-source notice with no command start.
+
+For a cancelled check whose command started but returned no native result, use
+`bun scripts/check-run-settlement.ts retire-interrupted-run-snapshot --decision <absolute-private-json> --transcript <absolute-private-file>`.
+The original executor must have exit 75 or exit 130 with a recorded SIGINT and a verified absent original
+transport identity. The transcript must show command start on the recorded host before the exact frozen
+source notice. Provide its digest as `cancelledRunTranscriptSha256`.
+Both the original transport and the reconciliation transport must be verified reaped. The exact frozen
+commit must be in published history, with empty returns and no pending publication journal.
+The operation removes only frozen source and preserves the unknown original result.
+
+An exit 143 after command start can also retire declared Kernel outputs that were never returned. Use
+`sourceCoverage.kind: "reviewed-return-source"`, with `commit` equal to the original published revision,
+and the same `unproducedReturns` proof described above. The original SIGTERM must match the exit. Both
+transports must be reaped and the caller receipt must show no output publication. The original native outcome
+and declarations stay in the record.
+
+For an original executor that exited 143 after command start with a durable SIGTERM and both transports verified reaped,
+the same operation can accept an independently reviewed working overlay. Use `sourceCoverage.kind: "reviewed-working"`.
+Set `commit` to the published counterpart of the one authored commit and supply `working` groups of `{ commit, paths }`
+for the published stages covering the tracked and untracked working paths. Supply an empty array if there is no overlay.
+The original parent must be an ancestor of the published counterpart's parent, and the authored patch ID and paths must
+match. Every covering stage must be in `origin/dev` history and touch each assigned path. Every working path must appear
+exactly once, including untracked files captured by the original snapshot. The index must equal the registered authored
+tree and the full frozen fingerprint
+must verify. The reviewer records the semantic coverage in `evidence` before applying the decision.
+
+If the original executor also proves the publisher exited after rejected pushes, the decision can identify its one retained local journal as `unpublishedGit` with the full `ref` and `commit`. Under the existing publication lease, the command checks the exact frozen source and journal, matching push and fetch Origin bindings, and a fresh exact Origin observation of absence. It then disposes of the journal locally. An advertised ref, changed journal or unavailable observation leaves the worktree held.
 
 ### Bounded returned artifacts
 
@@ -479,6 +569,7 @@ The supported launch is `bun scripts/worker-check.ts -- <command...>`. The docum
 
 Kernel, Auth and web test lanes run each test file in a separate `bun test` process and print its output when it
 finishes. The runner uses Bun's dot reporter so stdout and stderr arrive on their original streams as tests complete.
+The Auth check command starts two native lanes by default. Set `AUTH_CHECK_CONCURRENCY` to override it.
 Files with recorded times run longest first, followed by files without a record. Timings use the shared main-checkout directory; set
 `<SERVICE>_CHECK_TIMINGS` to choose another directory. Remote check commands explicitly set the kernel and Auth
 timing directories under their disposable rsynced checkout because it has no `.git`; other callers without git
@@ -737,6 +828,9 @@ hosts are logged and the check waits for capacity. The slot-wait line reports ea
 Because check-host `/tmp` is tmpfs, the byte floor protects the
 same RAM needed by checks, while the inode floor catches exhaustion before the byte limit is reached.
 
+Each pre-command transport retry probes the approved pool and prefers viable hosts with no transport failure in
+the current invocation. Previously failed hosts remain candidates when every untried host is ineligible.
+
 Under the host reservation lock, each held slot contributes its recorded per-slot reservation. A new request for
 `n` slots at `m` GiB per slot is admitted only when held memory plus `n * m` fits the same host memory maximum used
 by physical take (`memory.max`, or configured `memoryMaxGiB` when that counter is unavailable). A priority head is
@@ -865,16 +959,22 @@ remain separate questions for the existing compiler/health chain; this cohort su
    links; the overlay does not broaden to every tracked file.
    Decision: fetched Git overlays include only frozen regular candidates whose permissions differ from the frozen index
    tree's checkout mode; exact source verification remains authoritative.
-   A check publishes only after a live origin branch advertisement proves that the selected HEAD, dev commit and
-   staged tree are already reachable from public branches. Private inputs or unavailable proof select the same
-   native pack and rsync transfer directly to the check host, without creating a publication journal.
+   Native checks default to a Git pack and rsync transfer directly to the check host. The standard command and
+   disposable worktrees create no Origin check refs or publication journals. An explicit compatibility publisher
+   still requires a durable journal and a live Origin branch advertisement proving that the selected HEAD,
+   dev commit and staged tree are already reachable from public branches. Private inputs or unavailable proof
+   select direct transfer.
    GitHub publication retries the same candidate/ref once after 250 ms within one absolute preparation deadline
    (the configured 900-second default). Each failed push reports its exit/signal status and credential-redacted stderr;
    final failure retains full snapshot upload. Local authentication never enters a manifest or host checkout.
    An owner-only journal under `.temp/check-git-publications` records intent before pushing, including a lost response
    or failed manifest write. Ordinary terminal runs release only their exact candidate with a compare-and-delete lease;
-   cleanup runs after result delivery and cannot change the result. Frozen runs retain their refs until the controller
-   calls `releaseCheckGit(workspace, manifestOrJournalPath, { settled: true })` after settlement.
+   cleanup runs after result delivery and cannot change the result. Worktree removal preserves any existing
+   publication journal until its exact owner releases it. Explicitly retained refs require controller settlement through
+   `releaseCheckGit(workspace, manifestOrJournalPath, { settled: true })`.
+   Recover any existing publisher journal from its owning checkout and use the same release path. A receiver
+   cache identifies a fetched commit by physical run. It does not supply the publisher's original ref or journal.
+   Use [CONTRIBUTING](../CONTRIBUTING.md#historical-check-references) for historical Git source retirement.
    Ref release keeps its two-second foreground bound. Explicit deadline cancellation records the absolute deadline,
    elapsed time and actual Git exit/signal separately from genuine Git rejection; the owned transport group is stopped
    and reaped. Deferred custody retains its first and latest failure and becomes eligible after 60 seconds; eligibility
@@ -884,15 +984,16 @@ remain separate questions for the existing compiler/health chain; this cohort su
    shared ten-second budget; malformed and symlink entries grant no authority and do not starve later entries.
    A retry can use that remaining sweep budget;
    it does not receive another unbounded timeout. Legacy explicitly releasable records use their creation time for
-   backoff. Origin and exact candidate leases remain required; an exact successful absence observation can reclaim a
-   lost-delete acknowledgement. A proven different remote commit records blocked/replaced custody and stops delete
+   backoff. Origin and exact candidate leases remain required. A retry observes absence or replacement only when the
+   fetch origin matches the recorded push origin. An exact absence observation can reclaim a lost-delete
+   acknowledgement. A proven different remote commit records blocked/replaced custody and stops delete
    RPCs without claiming cleanup. Active, retained, unknown, replaced and foreign refs stay intact. Cleanup remains
    independent of the delivered native check result.
    Uploads use zstd compression when both rsync endpoints support it, and checksum against the host's
    `/srv/rezics-check/bases/current` tree so unchanged files are copied on the host. A missing base means a full upload.
-   After upload, a base older than 30 minutes is refreshed from the run tree and `current` switches atomically;
-   older runs can keep reading the previous tree. Bases older than two hours are removed during host cleanup, except
-   for the current base. The configured hosts file is re-read on every admission wait round. A valid update takes
+   After upload, a base older than 30 minutes is refreshed from the run tree when the exclusive lock is immediately
+   available, and `current` switches atomically. Uploads keep their shared lock for the transfer. Run cleanup retires
+   non-current bases older than two hours when it can acquire that lock. The configured hosts file is re-read on every admission wait round. A valid update takes
    effect immediately; a removed or unresponsive upload host is discarded and the workspace is selected and uploaded
    again on an eligible current host. While the uploaded host still answers, the wait stays on that host even if it is
    busy. Its admission probe refreshes the uploaded directory's liveness marker, preventing stale-run cleanup during
@@ -1363,25 +1464,7 @@ required for measurement, and memory outside a run slice is not counted.
   The implemented reservation bounds draining after marker acquisition; it does not bound competing-marker waits,
   unreachable hosts, nonterminating holders or insufficient memory headroom.
 
-## Check cost
-
-The [check cost report](../docs/research/check-cost.md) observed 141 check-hours in one 24-hour window, led by
-kernel checks and root typechecks. These totals show exposure, not savings; overlapping ceilings must never be added.
-
-Run experiments in this order: first reuse compilation and typecheck work within each landing dependency closure;
-second publish an assembled dependency tree per host; then reduce outbound sync and plan documentation-only
-typechecks before placement. Two-lane browser scheduling is a separate latency experiment: it can shorten the
-critical path, not host-hours. Defer one long-lived Postgres per host until phase timings establish its return.
-
-Count a change as a saving only after matched cold and warm comparisons at controlled concurrency, with equal
-diagnostics and test results. Report check-hours and memory GiB-hours from the run ledger. Cache keys must include
-compiler and runtime revisions, configuration, generated inputs, dependency state and schema identity; a base commit
-alone is not a cache key. Keep shared entries immutable and give each run a private copy.
-
-Fix proven infrastructure failures as reliability work; do not claim saved hours for those fixes. The run ledger is
-required for measurement, and memory outside a run slice is not counted.
-
-### Controller-bound held-child lifecycle
+## Controller-bound held-child lifecycle
 
 `check-lifecycle.ts` adds one fixed operation to the existing producer. It consumes the existing
 `ControllerProofBindingV1` reservation, registration, check fence, owner attempt and physical history. It allocates

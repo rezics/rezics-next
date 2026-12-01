@@ -63,8 +63,9 @@ test('ordinary Web bounds V8 while retaining caller Node options and explicit he
   const bundledPlan = storybookLaunchPlan(['--app'], bundledNative, roots);
   expect(webServeEnvironment(bundledPlan.kind, bundledNative).NODE_OPTIONS).toBe('--max-old-space-size=2560');
   const catalogue = { REZICS_WALK_WEB_OUTPUT: '/private/compiled-web' };
-  const build = storybookLaunchPlan(['--app', '--build-bundled'], catalogue, roots);
-  const preview = storybookLaunchPlan(['--app'], catalogue, roots);
+  const catalogueArgs = ['--app', '--host', '127.0.0.1', '--port', '20010', '--strictPort'];
+  const build = storybookLaunchPlan([...catalogueArgs, '--build-bundled'], catalogue, roots);
+  const preview = storybookLaunchPlan(catalogueArgs, catalogue, roots);
   expect(build).toEqual({ ...preview, kind: 'catalogue-build' });
   expect(preview.kind).toBe('catalogue-preview');
   expect(preview.cwd).toBe(roots.web);

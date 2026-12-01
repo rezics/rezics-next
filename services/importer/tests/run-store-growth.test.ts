@@ -10,7 +10,7 @@ import {
 } from '../../kernel/test/support/growth-counters.ts';
 import { runStoreCounts, type Staged } from '../../../specs/imports-run-store-driver.ts';
 import { createImportRunStoreDriver } from './run-store-driver.ts';
-import { RunStore } from '../src/run-store.ts';
+import { RunStore } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const fixedCounts: CountedCheck = {

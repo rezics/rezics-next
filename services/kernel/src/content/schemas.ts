@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { CommunityPollInputSchema } from './community-poll-schemas.ts';
 import { ZONE_IMAGE_PURPOSES } from '@rezics/composition';
 import {
   MediaImportRequestSchema,
@@ -15,6 +16,7 @@ import type { ContributedPostEntry } from './contribution-present.ts';
 import { CommunityPresentationSchema } from './community-presentation-model.ts';
 export { CommunityPresentationSchema } from './community-presentation-model.ts';
 import { REACTION_KINDS } from './events.ts';
+import { MAX_REVIEW_CITATIONS } from './review-citations.ts';
 import { MAX_RATING_STORED_UNITS } from '../rating/question-scale.ts';
 import type { AuthorPostEntry, AuthorThreadEntry } from './author-item-reads.ts';
 import { AuthorConversationActivitySchema } from './author-item-context-schema.ts';
@@ -24,7 +26,7 @@ import type { FeedReviewContext } from './model.ts';
 import { FeedReviewContextSchema } from './feed-context-schema.ts';
 import { ContributionAttributionSchema } from '../access/contribution-attribution.ts';
 import type { ItemView, PostEntry, ThreadView } from './reads.ts';
-import type { ReporterReportView, ReportReadView, ReportView } from './reports.ts';
+import { RELATED_REPORT_CASE_LIMIT, type ReporterReportView, type ReportReadView, type ReportView } from './reports.ts';
 import type { ReportInspection } from './report-inspection.ts';
 import type { Operation } from './operation-contract.ts';
 import type { DocumentMediaPage } from './media-presentation.ts';
@@ -159,6 +161,12 @@ export const ReportInputSchema = t.Object(
     ],
   },
 );
+export const ReportOutcomeSchema = t.Union([
+  t.Literal('actioned'),
+  t.Literal('dismissed'),
+  t.Literal('withdrawn'),
+  t.Null(),
+]);
 export const ReportReceiptSchema = t.Object({ reportId: ContentIdSchema }, closed);
 const ModeratorReportResponseSchema = t.Object(
   {
@@ -172,7 +180,7 @@ const ModeratorReportResponseSchema = t.Object(
           reason: reportReason,
           evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
           reporterId: nullableId,
-          outcome: t.Union([t.Literal('actioned'), t.Literal('dismissed'), t.Null()]),
+          outcome: ReportOutcomeSchema,
           resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
           createdAt: t.String({ format: 'date-time' }),
           transactionId: t.String({ format: 'uuid' }),
@@ -192,7 +200,7 @@ const reporterReport = t.Unsafe<ReporterReportView>(
       reason: reportReason,
       evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
       reporterId: ContentIdSchema,
-      outcome: t.Union([t.Literal('actioned'), t.Literal('dismissed'), t.Null()]),
+      outcome: ReportOutcomeSchema,
       resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
       createdAt: t.String({ format: 'date-time' }),
       targetAvailability: t.Union([t.Literal('available'), t.Literal('unavailable')]),
@@ -256,6 +264,20 @@ export const ReportResponseSchema = t.Object(
               closed,
             ),
             viewer: t.Object({ canDismiss: t.Boolean(), canTakeDown: t.Boolean() }, closed),
+            relatedCases: t.Optional(
+              t.Array(
+                t.Object(
+                  {
+                    id: ContentIdSchema,
+                    outcome: ReportOutcomeSchema,
+                    createdAt: t.String({ format: 'date-time' }),
+                    resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+                  },
+                  closed,
+                ),
+                { maxItems: RELATED_REPORT_CASE_LIMIT },
+              ),
+            ),
           },
           closed,
         ),
@@ -342,6 +364,7 @@ function item() {
     sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
     mediaIds: media,
     voteCitation: t.Union([voteCitation(), t.Null()]),
+    voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
     revisedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
     attribution: t.Optional(ContributionAttributionSchema()),
     parent: t.Optional(t.Object({ postId: ContentIdSchema, attribution: ContributionAttributionSchema() }, closed)),
@@ -484,6 +507,8 @@ export function ThreadInputSchema() {
         visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
         mediaIds: t.Optional(media),
         voteCitation: t.Optional(voteCitation()),
+        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
+        poll: t.Optional(CommunityPollInputSchema),
       },
       closed,
     ),
@@ -517,6 +542,7 @@ export function RevisionInputSchema() {
         boardId: t.Optional(ContentIdSchema),
         mediaIds: t.Optional(media),
         voteCitation: t.Optional(voteCitation()),
+        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
       },
       closed,
     ),
@@ -788,6 +814,11 @@ function historyReviewItem() {
           state: t.Literal('available'),
           citation: voteCitation(),
           question: historyQuestion,
+          citations: t.Optional(
+            t.Array(t.Object({ citation: voteCitation(), question: historyQuestion }, closed), {
+              maxItems: MAX_REVIEW_CITATIONS,
+            }),
+          ),
         },
         closed,
       ),
@@ -1079,11 +1110,15 @@ export function MediaImportPollSchema() {
     strictContentSchema(MediaImportStatusSchema, checkMediaImportStatus),
   );
 }
+const boardQuestionStatus = t.Union([t.Literal('no-public-replies'), t.Literal('unaccepted'), t.Literal('answered')]);
+const boardQuestion = t.Object({ threadId: ContentIdSchema, status: boardQuestionStatus }, closed);
+
 export const BoardThreadsQuerySchema = t.Object(
   {
     ...ContentPageQuerySchema.properties,
     sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('hot')])),
     query: t.Optional(t.String({ maxLength: 4096 })),
+    questionStatus: t.Optional(boardQuestionStatus),
   },
   closed,
 );
@@ -1093,6 +1128,7 @@ export function BoardThreadsResponseSchema() {
       {
         pinnedThreads: t.Array(ThreadViewSchema(), { maxItems: 5 }),
         threads: t.Array(ThreadViewSchema(), { maxItems: 100 }),
+        questions: t.Optional(t.Array(boardQuestion, { maxItems: 105 })),
         next: t.Union([t.String(), t.Null()]),
         rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
       },
@@ -1206,6 +1242,7 @@ export const BoardPageQuerySchema = t.Object(
   {
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('hot')])),
+    questionStatus: t.Optional(boardQuestionStatus),
   },
   closed,
 );
@@ -1217,6 +1254,7 @@ export function BoardPageResponseSchema() {
         pinRevision: t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' }),
         pinnedThreads: t.Array(BoardOpeningCardSchema(), { maxItems: 5 }),
         threads: t.Array(BoardOpeningCardSchema(), { maxItems: 20 }),
+        questions: t.Optional(t.Array(boardQuestion, { maxItems: 25 })),
         next: t.Union([t.String(), t.Null()]),
         rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
         reactionsAsOf: reactionFreshness,
@@ -1260,6 +1298,7 @@ export const BoardPinAdviceResponseSchema = t.Union([
             threadId: ContentIdSchema,
             pinned: t.Boolean(),
             actions: t.Array(t.Union([t.Literal('pin'), t.Literal('unpin')]), { maxItems: 1 }),
+            reportsReadable: t.Optional(t.Literal(true)),
           },
           closed,
         ),
@@ -1686,6 +1725,7 @@ export function SubjectThreadsResponseSchema() {
 
 export const AuthorPostsQuerySchema = t.Object(
   {
+    realmId: t.Optional(ContentIdSchema),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
   },

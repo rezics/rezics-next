@@ -8,7 +8,8 @@ import {
 } from '../zones/candidates/book';
 
 const meta = {
-  title: 'Zones/Candidates/Books',
+  title: 'Zones/Source Previews/Books',
+  id: 'zones-candidates-books',
   tags: ['autodocs'],
   parameters: {
     layout: 'fullscreen',
@@ -46,7 +47,7 @@ async function notFoundState({ canvasElement }: { canvasElement: HTMLElement }) 
 }
 
 export const AdmittedFictionalPreview: Story = {
-  name: 'Gated preview — admitted fictional source sample',
+  name: 'Home',
   parameters: {
     docs: {
       description: {
@@ -88,7 +89,7 @@ export const AdmittedFictionalPreview: Story = {
 };
 
 export const EditionsStaticRoute: Story = {
-  name: 'Deferred static route — Editions, no read',
+  name: 'Editions Guide',
   parameters: {
     docs: {
       description: {
@@ -102,7 +103,7 @@ export const EditionsStaticRoute: Story = {
 };
 
 export const ReadyEmpty: Story = {
-  name: 'Gated preview — ready empty source',
+  name: 'Empty Home',
   parameters: {
     docs: {
       description: {
@@ -121,7 +122,7 @@ export const ReadyEmpty: Story = {
 };
 
 export const Sparse: Story = {
-  name: 'Gated preview — sparse source',
+  name: 'Sparse Home',
   parameters: {
     docs: {
       description: {
@@ -141,7 +142,7 @@ export const Sparse: Story = {
 };
 
 export const PlatformClosed: Story = {
-  name: 'Gated preview — platform closed, 403',
+  name: 'Platform Closed',
   parameters: {
     docs: {
       description: {
@@ -160,7 +161,7 @@ export const PlatformClosed: Story = {
 };
 
 export const SemanticNotReady: Story = {
-  name: 'Gated preview — semantic not ready, 503',
+  name: 'Source Unavailable',
   parameters: {
     docs: {
       description: {
@@ -180,7 +181,7 @@ export const SemanticNotReady: Story = {
 };
 
 export const PrivateConcealed: Story = {
-  name: 'Gated preview — concealed private Zone, 404',
+  name: 'Concealed Private Zone',
   parameters: {
     docs: {
       description: {
@@ -194,7 +195,7 @@ export const PrivateConcealed: Story = {
 };
 
 export const MissingConcealed: Story = {
-  name: 'Gated preview — concealed missing Zone, 404',
+  name: 'Missing Zone',
   parameters: {
     docs: {
       description: {

@@ -352,6 +352,8 @@ export function withIdentitySourceConsumerMaintenance<T>(
     registry?: HistoryRegistry;
     selectedHistoryJob?: string;
     independentSearchWriter?: true;
+    independentSearchReceiver?: true;
+    independentLibraryReceiver?: true;
   }>,
   context: Readonly<{ deadline: number }>,
   body: (funded: IdentitySourceConsumerMaintenanceContext) => Promise<T>,
@@ -378,7 +380,7 @@ export function withIdentitySourceConsumerMaintenance<T>(
       body,
     );
   }
-  const config = readIdentitySourceMaintenanceConfig(deps.env, deps.independentSearchWriter);
+  const config = readIdentitySourceMaintenanceConfig(deps.env, deps);
   const now = Date.now();
   if (!deps.pool || typeof deps.pool.connect !== 'function') throw new TypeError('Invalid Source maintenance pool');
   if (!Number.isFinite(context.deadline) || context.deadline <= now)
@@ -402,12 +404,15 @@ export function withIdentitySourceConsumerMaintenance<T>(
   frames.set(token, frame);
   const funded = Object.freeze({ deadline: context.deadline, identityConsumerWork: token });
   return current.run(frame, async () => {
+    let completed = false;
     try {
-      return await body(funded);
+      const value = await body(funded);
+      completed = true;
+      return value;
     } finally {
       frame.active = false;
-      frame.library.close();
       frames.delete(token);
+      frame.library.close({ failed: !completed });
     }
   });
 }

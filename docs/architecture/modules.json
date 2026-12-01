@@ -371,7 +371,7 @@
       "owner": "accounts",
       "paths": ["services/kernel/src/access/application/**"],
       "publicEntries": ["services/kernel/src/access/application/index.ts"],
-      "allowedDependencies": ["kernel-access-contract", "kernel-access-core"],
+      "allowedDependencies": ["kernel-access-contract", "kernel-access-core", "kernel-route-contract"],
       "capabilities": ["access-use-cases"]
     },
     {
@@ -669,7 +669,8 @@
         "kernel-search",
         "kernel-semantic",
         "kernel-rating-application",
-        "kernel-semantic-contract"
+        "kernel-semantic-contract",
+        "source-rating-contract"
       ],
       "capabilities": ["rating"],
       "postgresPaths": ["services/kernel/src/rating/**"]
@@ -1328,14 +1329,14 @@
       "kind": "adapter",
       "owner": "imports",
       "paths": ["services/importer/src/**"],
-      "publicEntries": [],
+      "publicEntries": ["@rezics/importer/on-demand"],
       "allowedDependencies": [
         "client",
         "conversion",
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
-        "kernel-rating"
+        "source-rating-contract"
       ],
       "capabilities": ["imports"]
     },
@@ -2021,6 +2022,7 @@
         "apps/web/src/subject/reading-state/index.tsx",
         "apps/web/src/shell/current-reading.tsx",
         "apps/web/src/shell/page-heading.tsx",
+        "apps/web/src/discovery/discovery-card.tsx",
         "apps/web/src/paraglide/messages.js",
         "apps/web/src/paraglide/messages.d.ts",
         "apps/web/src/paraglide/runtime.js",
@@ -2168,11 +2170,27 @@
       "paths": ["packages/composition/src/**", "packages/composition/profiles/**", "packages/composition/schema/**"],
       "publicEntries": [
         "@rezics/composition",
+        "@rezics/composition/display",
         "@rezics/composition/profiles/*.json",
         "@rezics/composition/schema/*.json"
       ],
       "allowedDependencies": ["filter"],
       "capabilities": ["search-composition"]
+    },
+    {
+      "id": "source-rating-contract",
+      "kind": "contract",
+      "owner": "content",
+      "paths": [
+        "packages/definitions/src/source-classification.ts",
+        "packages/definitions/src/source-statistic-observation.ts"
+      ],
+      "publicEntries": [
+        "@rezics/definitions/source-classification",
+        "@rezics/definitions/source-statistic-observation"
+      ],
+      "allowedDependencies": [],
+      "capabilities": ["source-rating-contract"]
     },
     {
       "id": "definitions",
@@ -2198,6 +2216,8 @@
         "packages/definitions/src/pattern-safety.ts",
         "packages/definitions/src/extension.ts",
         "packages/definitions/src/import-document.ts",
+        "packages/definitions/src/source-classification.ts",
+        "packages/definitions/src/source-statistic-observation.ts",
         "packages/definitions/src/compiler/application.ts",
         "packages/definitions/src/compiler/catalogue-compile.ts",
         "packages/definitions/src/compiler/catalogue-artifacts.ts",
@@ -2208,9 +2228,11 @@
         "@rezics/definitions/contract",
         "@rezics/definitions/schema/release.json",
         "@rezics/definitions/reviewed-vocabulary",
+        "@rezics/definitions/bundled-display",
         "@rezics/definitions/validate",
         "@rezics/definitions/bulk",
         "@rezics/definitions/media-import",
+        "@rezics/definitions/knowledge-media",
         "@rezics/definitions/slug",
         "@rezics/definitions/catalogue",
         "@rezics/definitions/schema/catalogue.json",
@@ -2365,6 +2387,7 @@
         "bounds",
         "composition",
         "definitions",
+        "source-rating-contract",
         "definitions-compiler",
         "definitions-compiler-adapter",
         "document",

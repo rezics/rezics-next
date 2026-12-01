@@ -179,6 +179,7 @@ const typed = [
   'GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/body',
   'GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/languages',
   'GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/navigation',
+  'GET /v1/hostedCatalogues/:id/publicationPreparations/:stageId/comparison',
   'GET /v1/subjects/:id/hostedCatalogues',
   'GET /v1/knowledge/documents/:id',
   'GET /v1/knowledge/documents/:id/export',
@@ -509,6 +510,7 @@ const typed = [
   'GET /v1/libraryPins',
   'PUT /v1/libraryPins/:collectionId',
   'DELETE /v1/libraryPins/:collectionId',
+  'GET /v1/statements/:id/consent',
   'POST /v1/statements/:id/disclose',
   'POST /v1/statements/:id/retract',
   'GET /v1/subjects/:id/reactions',
@@ -599,6 +601,17 @@ const typed = [
   'GET /v1/me/moderation-directory',
   'GET /v1/media/avatar-upload-advice',
   'GET /v1/presentation/curation',
+  'GET /v1/contributionProgress',
+  'GET /v1/checkIn/global',
+  'POST /v1/checkIn/global',
+  'GET /v1/checkIn/global/xp',
+  'GET /v1/checkIn/global/xp/history',
+  'POST /v1/checkIn/global/xp',
+  'GET /v1/checkIn/spaces/:spaceId',
+  'POST /v1/checkIn/spaces/:spaceId',
+  'GET /v1/checkIn/spaces/:spaceId/xp',
+  'GET /v1/checkIn/spaces/:spaceId/xp/history',
+  'POST /v1/checkIn/spaces/:spaceId/xp',
   'GET /v1/progressSessionDiscovery',
   'GET /v1/realms/:realmId/boardShelf',
   'GET /v1/realms/:realmId/home',
@@ -727,6 +740,11 @@ test('the Eden contract covers all supported routes and the default kernel omits
   expect(paths['/v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/body']?.get?.operationId).toBe(
     'hosted_catalogue.occurrence_body',
   );
+  expect(paths['/v1/hostedCatalogues/{id}/publicationPreparations/{stageId}/comparison']?.get).toMatchObject({
+    operationId: 'hosted_catalogue.prepare_release_comparison',
+    'x-action': 'post:revise',
+    security: [{ bearerAuth: [] }],
+  });
   expect(paths['/v1/posts/{id}:issueRevisionDisclosure']?.post).toMatchObject({
     operationId: 'post.issue_revision_disclosure',
     'x-action': 'post:revise',

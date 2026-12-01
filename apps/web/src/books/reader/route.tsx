@@ -5,17 +5,30 @@ import { readerSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
+import { NativeBookDownload, offlineChapterHref } from './native-offline';
+import { offlineBookHref } from './offline-source';
 import { HostedBookDiscussion } from './discussion';
-import { hostedBookAddressHref, hostedBookHref, hostedBookSubjectHref, type HostedBookSearch } from './address';
+import {
+  hostedBookAddressHref,
+  hostedBookHref,
+  hostedBookSearch,
+  hostedBookSubjectHref,
+  type HostedBookSearch,
+} from './address';
 import { HostedBookCheckpoint } from './checkpoint';
+import { AccountPassageBookmarks } from './account-passage-bookmarks';
+import { passageBookmarkChapterOf } from './passage-bookmarks';
+import type { DevicePassageAddress } from './device-passage-bookmarks';
+import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
+import { createPassageReopen } from './passage-reopen';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import type { BookPage } from './source';
-import type { CheckpointPosition } from './checkpoint-position';
+import type { ReaderPassagePosition } from './checkpoint-position';
 import type { BookReaderFocus, BookReaderNavigation } from './reader-state';
 import type { HostedBookReaderProps } from './hosted-book-reader';
 import type { HostedBookVisit } from './visit';
@@ -36,6 +49,7 @@ export type { HostedBookVisit } from './visit';
 export function createHostedBookNavigation() {
   const contents = createBookContentsNavigation();
   const catalogues = createBookCatalogueNavigation();
+  const passage = createPassageReopen();
   let scope: string | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
   let pendingChooserOpen = false;
@@ -48,22 +62,28 @@ export function createHostedBookNavigation() {
     stopFocus?.();
     stopFocus = undefined;
   };
-  const watchFocus = (owner: Element | null) => {
+  const watchFocus = (owner: Element | null, cancel: () => void) => {
     const moved = (event: FocusEvent) => {
-      if (event.target !== owner && !(event.target === document.body && !owner?.isConnected)) cancelFocus();
+      if (event.target !== owner && !(event.target === document.body && !owner?.isConnected)) cancel();
     };
     document.addEventListener('focusin', moved);
-    document.addEventListener('pointerdown', cancelFocus, true);
-    window.addEventListener('blur', cancelFocus);
-    stopFocus = () => {
+    document.addEventListener('pointerdown', cancel, true);
+    window.addEventListener('blur', cancel);
+    return () => {
       document.removeEventListener('focusin', moved);
-      document.removeEventListener('pointerdown', cancelFocus, true);
-      window.removeEventListener('blur', cancelFocus);
+      document.removeEventListener('pointerdown', cancel, true);
+      window.removeEventListener('blur', cancel);
     };
   };
   return {
     contents,
     catalogues,
+    passage,
+    stagePassage(owner: string, address: DevicePassageAddress, href: string) {
+      cancelFocus();
+      const focusOwner = document.activeElement;
+      passage.stage(owner, address, href, (cancel) => watchFocus(focusOwner, cancel));
+    },
     bind(identity: string) {
       const replaced = scope !== null && scope !== identity;
       scope = identity;
@@ -74,31 +94,35 @@ export function createHostedBookNavigation() {
       }
     },
     retireReading() {
+      passage.cancel();
       contents.retire();
       scope = null;
       if (pendingFocus && !pendingChooserOpen) cancelFocus();
       pendingChooserOpen = false;
     },
     retire() {
+      passage.cancel();
       contents.retire();
       catalogues.retire();
       scope = null;
       cancelFocus();
     },
     captureFocus(focus: BookReaderFocus, fromChooser = false) {
+      passage.cancel();
       cancelFocus();
       if (!focus || typeof document === 'undefined') return;
       pendingChooserOpen = fromChooser;
       const owner = document.activeElement;
       pendingFocus = { owner, focus };
-      watchFocus(owner);
+      stopFocus = watchFocus(owner, cancelFocus);
     },
     captureCatalogueFocus(catalogueId: string | null, keyboard: boolean) {
+      passage.cancel();
       cancelFocus();
       if (!keyboard || typeof document === 'undefined') return;
       const owner = document.activeElement;
       catalogueFocus = { owner, catalogueId };
-      watchFocus(owner);
+      stopFocus = watchFocus(owner, cancelFocus);
     },
     focusOnRead: (identity?: string) =>
       scope === null || identity === undefined || scope === identity ? pendingFocus : undefined,
@@ -139,6 +163,7 @@ export function hostedBookNavigationForRouter(
   });
   if (typeof window !== 'undefined') window.addEventListener('pagehide', navigation.retire);
   const stopRoute = router.subscribe('onBeforeLoad', ({ toLocation }) => {
+    if (toLocation.publicHref) navigation.passage.observe(toLocation.publicHref);
     if (toLocation.pathname === path) return;
     if (/\/books\/[^/]+\/read\/?$/.test(toLocation.pathname)) {
       // Publication changes retire chapter/TOC memory; the independent chooser return stays in this Router.
@@ -180,6 +205,10 @@ export function HostedBookVisitView({
   const coordinates = navigation ?? localNavigation;
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
+  const passageOwner =
+    visit.state === 'ready' && visit.admission.viewer.kind === 'session'
+      ? JSON.stringify([visit.admission.publication.id, locale, visit.admission.viewer.subject, session.snapshot()])
+      : null;
   const readingScope = (() => {
     if (visit.state !== 'ready') return null;
     const { publication, viewer, currentReleaseRevisionId, currentStructureRevisionId } = visit.admission;
@@ -421,33 +450,27 @@ export function HostedBookVisitView({
   ) : null;
   if (visit.state !== 'ready') {
     const search = location?.search;
-    const contents = !!location && (search?.view === 'contents' || (search?.view === undefined && !search?.occurrence));
+    const contents = search && (search.view === 'contents' || (search.view === undefined && !search.occurrence));
     const first =
       location && contents
-        ? withBookCatalogueReturn(
-            hostedBookHref(location.catalogueId, locale, {
-              release: search?.release,
-              occurrence: search?.occurrence,
-              subject: search?.subject,
-              view: 'contents',
-              parent: search?.parent,
-            }),
-            catalogueReturn,
-          )
+        ? hostedBookHref(location.catalogueId, locale, {
+            ...search,
+            view: 'contents',
+            cursor: undefined,
+            returnParent: undefined,
+            returnCursor: undefined,
+          })
         : null;
     const chapter =
-      location && contents && search?.occurrence
-        ? withBookCatalogueReturn(
-            hostedBookHref(location.catalogueId, locale, {
-              release: search.release,
-              occurrence: search.occurrence,
-              subject: search.subject,
-              view: 'chapter',
-              returnParent: search.parent,
-              returnCursor: search.cursor,
-            }),
-            catalogueReturn,
-          )
+      location && contents && search.occurrence
+        ? hostedBookHref(location.catalogueId, locale, {
+            ...search,
+            view: 'chapter',
+            parent: undefined,
+            cursor: undefined,
+            returnParent: search.parent,
+            returnCursor: search.cursor,
+          })
         : null;
     return (
       <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8" lang={locale} data-slot="hosted-book-visit">
@@ -511,8 +534,26 @@ export function HostedBookVisitView({
   const origin = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn;
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
+  const downloadHref = location && offlineChapterHref({ ...location, locale });
   return (
     <div className="min-w-0">
+      {downloadHref && visit.address.kind === 'chapter' && offlineBookHref(visit.address, locale) === downloadHref ? (
+        <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
+      ) : null}
+      {visit.epubExportHref || visit.printHref ? (
+        <div className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8">
+          {visit.epubExportHref ? (
+            <a className={buttonVariants({ variant: 'outline' })} href={visit.epubExportHref} download>
+              {m.book_reader_epub_export({}, options)}
+            </a>
+          ) : null}
+          {visit.printHref ? (
+            <a className={buttonVariants({ variant: 'outline' })} href={visit.printHref}>
+              {m.book_reader_print_view({}, options)}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
       {catalogueReturnLink ? (
         <nav
           className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8"
@@ -552,19 +593,71 @@ export function HostedBookVisitView({
               ),
             }
           : {})}
-        {...(subjectId && viewer.kind === 'session'
+        {...(viewer.kind === 'session' && (subjectId || visit.address.kind === 'chapter')
           ? {
-              renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => (
-                <HostedBookCheckpoint
-                  subjectId={subjectId}
-                  viewer={viewer.subject}
-                  page={page}
-                  position={position}
-                  locale={locale}
-                  isCurrent={isCurrent}
-                  reload={reload}
-                />
-              ),
+              renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
+                const chapter = page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
+                return (
+                  <>
+                    {subjectId && (
+                      <HostedBookCheckpoint
+                        subjectId={subjectId}
+                        viewer={viewer.subject}
+                        page={page}
+                        position={position}
+                        locale={locale}
+                        isCurrent={isCurrent}
+                        reload={reload}
+                        navigate={navigate}
+                      />
+                    )}
+                    {chapter && page.kind === 'chapter' && (
+                      <>
+                        <AccountPassageBookmarks
+                          key={viewer.subject}
+                          chapter={chapter}
+                          viewer={viewer.subject}
+                          locale={locale}
+                          isCurrent={isCurrent}
+                          position={position}
+                        />
+                        {passageOwner && (
+                          <DevicePassageBookmarks
+                            key={passageOwner}
+                            chapter={chapter}
+                            page={page}
+                            viewer={viewer.subject}
+                            locale={locale}
+                            isCurrent={isCurrent}
+                            position={position}
+                            takeReopen={() => coordinates.passage.take(passageOwner, page)}
+                            reopen={(address) => {
+                              const { language, preferred } = hostedBookSearch(page.address);
+                              const href = withBookCatalogueReturn(
+                                hostedBookHref(address.catalogueId, locale, {
+                                  view: 'chapter',
+                                  subject: subjectId,
+                                  release: address.publicationRevisionId,
+                                  occurrence: address.occurrenceId,
+                                  bodyLanguage: address.bodyLanguage,
+                                  bodyPost: address.targetPostId,
+                                  bodyRevision: address.targetRevisionId,
+                                  bodySha256: address.targetSha256,
+                                  language,
+                                  preferred,
+                                }),
+                                catalogueReturn,
+                              );
+                              coordinates.stagePassage(passageOwner, address, href);
+                              navigate(href);
+                            }}
+                          />
+                        )}
+                      </>
+                    )}
+                  </>
+                );
+              },
             }
           : {})}
       />

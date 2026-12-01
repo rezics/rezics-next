@@ -265,7 +265,10 @@ async function publicCandidate(
   if (normalized.facet?.kind === 'item') targets.add(normalized.value);
   for (const qualifier of normalized.qualifiers ?? [])
     if (properties[qualifier.property]?.datatype === 'wikibase-item') targets.add(qualifier.value);
-  if (normalized.facet?.kind === 'quantity' && routeOf(normalized.facet.unit) !== null)
+  if (
+    (normalized.facet?.kind === 'quantity' || normalized.facet?.kind === 'quantity-unproven') &&
+    routeOf(normalized.facet.unit) !== null
+  )
     targets.add(normalized.facet.unit);
   // Every target, including discarded qualifiers, is reserved before preparation.
   // No cross-home connection or cached permission survives this stage.

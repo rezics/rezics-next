@@ -1,11 +1,11 @@
 import { type Bound } from '@rezics/bounds';
 import type { PoolClient, QueryResultRow } from 'pg';
 import type { Actor } from '../request/access.ts';
-import { type Loan } from './loan-model.ts';
+import { type Loan, type LoanDirection } from './loan-model.ts';
 export declare const MAX_OPEN_LOAN_PAGE = 100;
 export declare const MAX_HISTORY_LOAN_PAGE = 50;
 export declare const MAX_LOAN_GENERATION = 2147483647;
-export type LoanHttpOperation = 'list' | 'create' | 'extend' | 'return';
+export type LoanHttpOperation = 'list' | 'get' | 'create' | 'extend' | 'return' | 'void';
 export type LoanHttpWorkContext = Readonly<{
     operation: LoanHttpOperation;
     request: Request;
@@ -48,21 +48,24 @@ export type LoanNativeRow = QueryResultRow & {
     counterpartyKind: 'name' | 'person';
     counterpartyName: string | null;
     counterpartyPersonId: string | null;
-    startedOn: string | Date;
-    dueOn: string | Date | null;
-    returnedOn: string | Date | null;
+    startedOn: string;
+    dueOn: string | null;
+    returnedOn: string | null;
+    voidedOn: string | null;
     revision: number;
     copySubjectId: string | null;
     copyRevision: number | null;
     copyKind: string | null;
     copyStatus: string | null;
-    copyDisposedOn: string | Date | null;
+    copyDisposedOn: string | null;
     copyDeletionId: string | null;
 };
 export type LoanPageInput = Readonly<{
     route: number;
     accountId: string;
     filter: 'open' | 'history';
+    direction?: LoanDirection;
+    dueThrough?: string;
     limit: number;
     after: LoanPageSeek | null;
 }>;
@@ -71,7 +74,7 @@ export declare function loanCopyReadPlan(input: Point): LoanNativePlan<{
 }>;
 export declare function loanReadPlan(input: Point): LoanNativePlan<LoanNativeRow>;
 export declare function loanCursorDuePlan(input: Point): LoanNativePlan<{
-    dueOn: string | Date | null;
+    dueOn: string | null;
 }>;
 export declare function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow>;
 export declare function loanCopyLockPlan(input: Point): LoanNativePlan<{

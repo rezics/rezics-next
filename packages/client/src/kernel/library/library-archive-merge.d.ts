@@ -5,6 +5,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import { type ArchiveCoverage, type ArchiveRecord } from './library-archive.ts';
 import { createSessionCommands } from './sessions.ts';
+import { type HistoryEvidence, type HistoryPreflightMapping } from './personal-migration-preview/history.ts';
 export declare function LIBRARY_ARCHIVE_MERGE_LIMITS(): {
     readonly records: 100000;
     readonly recordBytes: number;
@@ -99,8 +100,12 @@ export type ArchiveMergeSelection = {
     ordinal: number;
     reviewRevision: number;
 };
+export type ArchiveMergePreflightInput = {
+    ordinal: number;
+} | ArchiveMergeReviewInput | HistoryPreflightMapping;
 export type ArchiveFieldChoice = 'preserve' | 'set' | 'clear';
 type ItemStatus = 'unresolved' | 'unsupported' | 'create' | 'already_equal' | 'current_conflict' | 'mapped' | 'preserved' | 'applying' | 'acknowledged';
+type PreflightClassification = 'unbound' | 'unsupported' | 'conflict' | 'exact_match' | 'new';
 /** Private bounded archive retention. Effects are delegated to the installed Library command owners. */
 export declare function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies): {
     upload: (actor: Actor, bytes: Uint8Array, requestKey: string, signal?: AbortSignal) => Promise<{
@@ -141,6 +146,21 @@ export declare function createLibraryArchiveMerge(deps: LibraryArchiveMergeDepen
             reviewRevision: number;
         }[];
         next: number | null;
+    }>;
+    preflight: (actor: Actor, id: string, input: readonly ArchiveMergePreflightInput[], signal?: AbortSignal) => Promise<{
+        uploadId: string;
+        records: {
+            classification: PreflightClassification;
+            reasons: string[];
+            history?: {
+                source: HistoryEvidence;
+                current?: Omit<HistoryEvidence, 'editionId'> & {
+                    editionId?: string | null;
+                };
+            };
+            ordinal: number;
+            section: string;
+        }[];
     }>;
     review: (actor: Actor, id: string, decisions: readonly ArchiveMergeReviewInput[], signal?: AbortSignal) => Promise<{
         uploadId: string;

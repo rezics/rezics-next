@@ -22,6 +22,7 @@ import {
 import { ModerationReportsPage, ModerationReportsView } from '../../moderation/reports-page';
 import { loadModerationAppeals } from '../../moderation/appeals-read';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
+import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 import {
   ModerationAppealsPage,
   ModerationAppealsView,
@@ -69,7 +70,7 @@ export const Route = createFileRoute('/boards/$id_/moderation')({
       (data) => loadModerationReports({ data }),
       abortController.signal,
     );
-    return { ...page, navigationKey: location.state.__TSR_key ?? location.href };
+    return { ...page, readNavigation: privateReaderRouteCoordinates(location) };
   },
   head: ({ match }) =>
     pageHead(
@@ -96,24 +97,23 @@ function ModerationReportsRoute() {
   const latestLocation = useRouterState({ select: (state) => state.location });
   const latestSearch = latestLocation.search;
   const currentInput = moderationReportInput(id, latestSearch);
-  const appealPage = page as Awaited<ReturnType<typeof loadModerationAppeals>> & { navigationKey: string };
+  const appealPage = 'navigationKey' in page ? page : null;
   const appealInput = moderationAppealInput(id, latestSearch);
-  const appealNavigationKey =
-    tab === 'appeals'
-      ? appealNavigationContext(latestLocation)
-      : (latestLocation.state.__TSR_key ?? latestLocation.href);
-  const reportPage = page as Awaited<ReturnType<typeof prepareModerationReportRead>> & { navigationKey: string };
+  const appealNavigationKey = appealNavigationContext(latestLocation);
+  const reportPage = 'readNavigation' in page ? page : null;
   const reportNavigation = useMemo(() => {
-    const key = (location: typeof router.state.location) =>
-      tab === 'appeals' ? appealNavigationContext(location) : (location.state.__TSR_key ?? location.href);
+    const matches = reportPage
+      ? bindPrivateReaderRoute(router, reportPage)
+      : (location: typeof router.state.location) => appealNavigationContext(location) === appealPage?.navigationKey;
     return {
-      isCurrent: () => key(router.state.location) === reportPage.navigationKey,
+      matches,
+      isCurrent: () => matches(router.state.location),
       subscribe: (retire: () => void) => {
         const leave = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-          if (key(toLocation) !== reportPage.navigationKey) retire();
+          if (!matches(toLocation)) retire();
         });
         const reload = router.subscribe('onBeforeLoad', ({ toLocation }) => {
-          if (tab !== 'appeals' || key(toLocation) !== reportPage.navigationKey) retire();
+          if (reportPage || !matches(toLocation)) retire();
         });
         return () => {
           leave();
@@ -121,7 +121,7 @@ function ModerationReportsRoute() {
         };
       },
     };
-  }, [router, reportPage.generation, reportPage.navigationKey, tab]);
+  }, [router, appealPage, reportPage]);
   const onNext = (nextCursor: string) => {
     const search = {
       ...selection,
@@ -133,7 +133,7 @@ function ModerationReportsRoute() {
     const intent = {
       context: appealNavigationContext({ pathname: latestLocation.pathname, search }),
       readKey: appealReadKey(moderationAppealInput(id, search)),
-      generation: appealPage.generation,
+      generation: page.generation,
       isSessionCurrent: () => true,
     };
     if (tab === 'appeals') {
@@ -154,7 +154,7 @@ function ModerationReportsRoute() {
       },
     );
   };
-  return tab === 'appeals' ? (
+  return tab === 'appeals' && appealPage ? (
     <ModerationAppealsPage
       key={`${appealPage.generation}:${appealPage.navigationKey}`}
       page={appealPage}
@@ -172,11 +172,11 @@ function ModerationReportsRoute() {
         })
       }
     />
-  ) : (
+  ) : tab !== 'appeals' && reportPage ? (
     <ModerationReportsPage
       page={reportPage}
       input={currentInput}
-      active={latestSearch.tab !== 'appeals' && reportPage.navigationKey === appealNavigationKey}
+      active={latestSearch.tab !== 'appeals' && reportNavigation.matches(latestLocation)}
       navigation={reportNavigation}
       onSelection={(value) =>
         navigate({
@@ -196,6 +196,8 @@ function ModerationReportsRoute() {
       onRetry={() => void router.invalidate({ sync: true })}
       onRefresh={() => router.invalidate({ sync: true })}
     />
+  ) : (
+    <ModerationReportsPending />
   );
 }
 

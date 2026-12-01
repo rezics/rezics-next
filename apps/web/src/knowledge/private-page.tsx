@@ -35,9 +35,13 @@ import {
 import { useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
-import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
+import {
+  AuthoringDepartureBoundary,
+  useAuthoringDeparture,
+  type AuthoringLocation,
+} from '../threads/authoring-departure';
 import { readerSessionSource } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { sessionRecoverySignInHref } from '../session/unavailable';
@@ -72,9 +76,12 @@ import {
   createKnowledgePrivateDocumentRequest,
   createKnowledgePrivateNotebookRequest,
   prepareKnowledgePrivateVisit,
+  readKnowledgeBacklinksVisit,
+  readKnowledgeNavigationVisit,
   readKnowledgeOutlineRequest,
   readKnowledgeOwnedNotebooksRequest,
   readKnowledgePrivateVisit,
+  readKnowledgePublicationPreviewVisit,
   readKnowledgeHistoryVisit,
   readKnowledgeHistoryComparisonVisit,
   reviseKnowledgePrivateDocumentRequest,
@@ -84,6 +91,9 @@ import {
 } from './private-server';
 import {
   isKnowledgeId,
+  parseKnowledgeChildNoteAddress,
+  parseKnowledgePrivateSubjectSearch,
+  type KnowledgeChildNoteAddress,
   type KnowledgeCommand,
   type KnowledgeDocumentReceipt,
   type KnowledgeNotebookReceipt,
@@ -94,11 +104,18 @@ import {
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel } from './publication-panel';
-import type { KnowledgePublicationIntent, KnowledgePublicationResult } from './publication';
+import type {
+  KnowledgePublicationIntent,
+  KnowledgePublicationPreviewInput,
+  KnowledgePublicationPreviewResult,
+  KnowledgePublicationResult,
+} from './publication';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
+import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
 import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './history';
+import { knowledgeGlossaryCopy } from './glossary-copy';
 
 const controlClass = knowledgeControl;
 const inputClass = 'min-w-0 max-w-full text-foreground';
@@ -107,7 +124,24 @@ const defaultLicence = 'LicenseRef-rezics-terms';
 const operationSources = new WeakMap<object, number>();
 let nextOperationSource = 0;
 
-export type KnowledgePrivateNewAddress = Readonly<{ kind: 'create'; subjectId: string }>;
+export type KnowledgePrivateNewAddress =
+  | Readonly<{ kind: 'create'; subjectId: string; child?: never }>
+  | Readonly<{ kind: 'create'; subjectId?: never; child: KnowledgeChildNoteAddress }>;
+
+function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress): string {
+  const search = address.child
+    ? new URLSearchParams(address.child)
+    : new URLSearchParams({ subjectId: address.subjectId });
+  return `${path}?${search}`;
+}
+function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLocation): string {
+  if (!pathname.replace(/\/$/, '').endsWith('/knowledge/new')) return pathname;
+  const child = parseKnowledgeChildNoteAddress(search);
+  if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
+  const subject = parseKnowledgePrivateSubjectSearch(search);
+  return subject ? knowledgeNewNotePath(pathname, { kind: 'create', ...subject }) : pathname;
+}
+
 export type KnowledgePrivateResumeAddress = Readonly<{ kind: 'resume' } & KnowledgePrivateAddress>;
 export type KnowledgePrivatePageAddress = KnowledgePrivateNewAddress | KnowledgePrivateResumeAddress;
 export type KnowledgePrivateAdmission = 'unknown' | 'available' | 'denied' | 'unavailable';
@@ -125,11 +159,13 @@ export type KnowledgePrivatePageAccess =
       createDocument: KnowledgePrivateAdmission;
       revise: KnowledgePrivateAdmission;
       publication: KnowledgePrivateAdmission;
+      publicationPreview?: KnowledgePrivateAdmission;
       lifecycleRead?: KnowledgePrivateAdmission;
       trash?: KnowledgePrivateAdmission;
       restore?: KnowledgePrivateAdmission;
       history?: KnowledgePrivateAdmission;
       compare?: KnowledgePrivateAdmission;
+      backlinks?: KnowledgePrivateAdmission;
     };
 
 type Binding = Readonly<{ viewer: string; csrfToken: string; credential: string }>;
@@ -184,6 +220,7 @@ type LifecycleFocusRequest = {
 export type KnowledgePrivateOperations = Readonly<{
   lifecycle?: KnowledgeLifecycleOperations;
   history?: KnowledgeHistoryOperations;
+  backlinks?: Pick<KnowledgeHistoryBacklinks, 'read' | 'readNotebooks'>;
   inspectReference?: (
     input: Parameters<ReferenceInspector>[0],
     expected: Pick<Binding, 'viewer' | 'csrfToken'>,
@@ -204,6 +241,10 @@ export type KnowledgePrivateOperations = Readonly<{
   ) => Promise<NavigationRead<KnowledgeOutlinePage>>;
   createDocument: (intent: DocumentIntent) => Promise<PrivateOperationResult<KnowledgeDocumentReceipt>>;
   revise: (intent: RevisionIntent) => Promise<PrivateOperationResult<KnowledgeRevisionReceipt>>;
+  preview?: (
+    input: KnowledgePublicationPreviewInput,
+    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
+  ) => Promise<KnowledgePublicationPreviewResult>;
   selectPublication: (intent: KnowledgePublicationIntent) => Promise<KnowledgePublicationResult>;
 }>;
 
@@ -217,6 +258,20 @@ function operationSourceId(operations: KnowledgePrivateOperations): number {
 }
 
 const nativeOperations: KnowledgePrivateOperations = {
+  backlinks: {
+    read(address, request, expected) {
+      return readKnowledgeBacklinksVisit({
+        data: { address, request, expected },
+        headers: { 'X-CSRF-Token': expected.csrfToken },
+      });
+    },
+    readNotebooks(cursor, expected) {
+      return readKnowledgeNavigationVisit({
+        data: { request: { kind: 'owned', ...(cursor === null ? {} : { cursor }) }, expected },
+        headers: { 'X-CSRF-Token': expected.csrfToken },
+      });
+    },
+  },
   inspectReference(input, expected) {
     return inspectKnowledgePrivateReferenceRequest({
       data: { ...input, expected },
@@ -250,6 +305,12 @@ const nativeOperations: KnowledgePrivateOperations = {
         headers: { 'X-CSRF-Token': expected.csrfToken },
       });
     },
+  },
+  preview(input, expected) {
+    return readKnowledgePublicationPreviewVisit({
+      data: { input, expected },
+      headers: { 'X-CSRF-Token': expected.csrfToken },
+    });
   },
   selectPublication(intent) {
     return selectKnowledgePublicationRequest({
@@ -427,6 +488,8 @@ function statusText(state: string, locale: string): string {
       return m.knowledge_private_not_found({}, options);
     case 'conflict':
       return m.knowledge_private_conflict({}, options);
+    case 'stale':
+      return m.knowledge_private_structure_changed({}, options);
     case 'uncertain':
       return m.knowledge_private_uncertain({}, options);
     case 'invalid':
@@ -606,6 +669,8 @@ function PrivateKnowledgeEditor({
   const [binding, setBinding] = useState<Binding | null>(null);
   const [preparationState, setPreparationState] = useState('preparing');
   const [preparationAttempt, setPreparationAttempt] = useState(0);
+  const [refreshChildStructure, setRefreshChildStructure] = useState(false);
+  const childAddress = address.kind === 'create' ? address.child : undefined;
   const [notebookTitle, setNotebookTitle] = useState<string>(copy.notebookTitle);
   const [notebookIntent, setNotebookIntent] = useState<NotebookIntent | null>(null);
   const [notebookState, setNotebookState] = useState('idle');
@@ -659,7 +724,9 @@ function PrivateKnowledgeEditor({
   const commandInFlight = useRef(false);
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [retirementState, setRetirementState] = useState<'retired' | 'denied' | 'signed-out'>('retired');
-  const [placementChoice, setPlacementChoice] = useState<KnowledgePlacementChoice>('new-notebook');
+  const [placementChoice, setPlacementChoice] = useState<KnowledgePlacementChoice>(
+    childAddress ? 'existing-notebook' : 'new-notebook',
+  );
   const [notebooksPage, setNotebooksPage] = useState<KnowledgeOwnedNotebooksPage | null>(null);
   const [notebooksState, setNotebooksState] = useState('idle');
   const [notebooksBusy, setNotebooksBusy] = useState(false);
@@ -877,23 +944,69 @@ function PrivateKnowledgeEditor({
     const attempt = ++generation.current;
     let connected = true;
     setPreparationState('preparing');
-    void operations
-      .prepare(address.subjectId, access.viewer)
-      .then((result) => {
-        if (!connected || !active.current || generation.current !== attempt) return;
-        const next = bindingFromPreparation(result, access);
-        if (next) {
-          setBinding(next);
-          setPreparationState('ready');
-        } else {
-          setBinding(null);
-          setPreparationState(result.state);
-          if (result.state === 'retired' || result.state === 'signed-out') retire(result.state);
+    const current = () => connected && active.current && generation.current === attempt;
+    async function prepare() {
+      if (address.kind !== 'create') return;
+      if (address.child) {
+        if (access.read !== 'available') {
+          if (current()) setPreparationState(access.read);
+          return;
         }
-      })
-      .catch(() => {
-        if (connected && active.current && generation.current === attempt) setPreparationState('unavailable');
-      });
+        const child = address.child;
+        const result = await operations.read(
+          { notebookId: child.notebookId, documentId: child.parentDocumentId },
+          { viewer: access.viewer, csrfToken: access.csrfToken },
+        );
+        if (!current()) return;
+        const next = bindingFromRead(result, access);
+        if (result.state !== 'ready' || !next) {
+          const state = result.state === 'ready' ? 'retired' : result.state;
+          if (state === 'retired' || state === 'signed-out' || state === 'denied') retire(state);
+          setPreparationState(state);
+          return;
+        }
+        const { placement, title } = result.head;
+        if (
+          result.head.notebookId !== child.notebookId ||
+          result.head.documentId !== child.parentDocumentId ||
+          !placement ||
+          placement.placementId !== child.parentPlacementId
+        ) {
+          setPreparationState('not-found');
+          return;
+        }
+        if (!refreshChildStructure && placement.structureRevisionId !== child.structureRevisionId) {
+          setPreparationState('stale');
+          return;
+        }
+        setDestination({
+          notebookId: child.notebookId,
+          notebookTitle: placement.notebookTitle,
+          subjectId: placement.notebookSubjectId,
+          parentPlacementId: placement.placementId,
+          parentTitle: title,
+          structureRevisionId: placement.structureRevisionId,
+        });
+        setDestinationReviewed(false);
+        setBinding(next);
+        setPreparationState('ready');
+        return;
+      }
+      const result = await operations.prepare(address.subjectId, access.viewer);
+      if (!current()) return;
+      const next = bindingFromPreparation(result, access);
+      if (next) {
+        setBinding(next);
+        setPreparationState('ready');
+      } else {
+        setBinding(null);
+        setPreparationState(result.state);
+        if (result.state === 'retired' || result.state === 'signed-out') retire(result.state);
+      }
+    }
+    void prepare().catch(() => {
+      if (current()) setPreparationState('unavailable');
+    });
     return () => {
       connected = false;
     };
@@ -903,8 +1016,12 @@ function PrivateKnowledgeEditor({
     access.csrfToken,
     address.kind,
     address.kind === 'create' ? address.subjectId : '',
+    childAddress,
+    access.read,
     operations.prepare,
+    operations.read,
     preparationAttempt,
+    refreshChildStructure,
     retired,
   ]);
 
@@ -1166,7 +1283,7 @@ function PrivateKnowledgeEditor({
 
   function startNotebookIntent(): NotebookIntent | null {
     if (notebookIntentRef.current) return notebookIntentRef.current;
-    if (address.kind !== 'create' || !binding || access.createNotebook !== 'available') return null;
+    if (address.kind !== 'create' || address.child || !binding || access.createNotebook !== 'available') return null;
     const next = immutable({
       subjectId: address.subjectId,
       title: notebookTitle,
@@ -1231,14 +1348,15 @@ function PrivateKnowledgeEditor({
     )
       return null;
     const existing = placementChoice === 'existing-notebook';
-    if (!existing && !notebookReceipt) return null;
+    const subjectId = existing ? destination?.subjectId : address.subjectId;
+    if (!subjectId || (!existing && !notebookReceipt)) return null;
     if (existing && (!destination || !destinationReviewed)) return null;
     const next = immutable({
       ...structuredClone(writing),
       notebookId: existing ? destination!.notebookId : notebookReceipt!.notebookId,
       structureRevisionId: existing ? destination!.structureRevisionId : notebookReceipt!.structureRevisionId,
       parentPlacementId: existing ? destination!.parentPlacementId : null,
-      subjectId: existing ? destination!.subjectId : address.subjectId,
+      subjectId,
       idempotencyKey: crypto.randomUUID(),
       binding,
     });
@@ -1284,7 +1402,12 @@ function PrivateKnowledgeEditor({
         setDocumentCreateState('conflict');
         setDestinationReviewed(false);
         setUnresolved(false);
-        if (placementChoice === 'existing-notebook' && selectedNotebook) void loadOutline(outlineParent, null);
+        if (childAddress) {
+          setDestination(null);
+          setPreparationState('stale');
+        } else if (placementChoice === 'existing-notebook' && selectedNotebook) {
+          void loadOutline(outlineParent, null);
+        }
       } else {
         if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied')
           retire(result.state);
@@ -1507,7 +1630,9 @@ function PrivateKnowledgeEditor({
     const documentFailure = !['idle', 'pending', 'acknowledged'].includes(documentCreateState);
     const documentFrozen = !!documentIntent;
     const anchorSubjectId = existing && destination ? destination.subjectId : address.subjectId;
-    const subjectIds = [...new Set([anchorSubjectId, ...documentDraft.subjectIds])];
+    const subjectIds = [
+      ...new Set(anchorSubjectId ? [anchorSubjectId, ...documentDraft.subjectIds] : documentDraft.subjectIds),
+    ];
     const documentForm = (
       <div className="min-w-0 space-y-5">
         <KnowledgeTemplatePicker
@@ -1626,17 +1751,40 @@ function PrivateKnowledgeEditor({
           <FailureNotice
             state={preparationState}
             locale={locale}
-            retry={preparationState !== 'preparing' ? () => setPreparationAttempt((value) => value + 1) : undefined}
+            retry={
+              preparationState !== 'preparing'
+                ? () => {
+                    if (childAddress && preparationState === 'stale') setRefreshChildStructure(true);
+                    setPreparationAttempt((value) => value + 1);
+                  }
+                : undefined
+            }
           />
         ) : null}
         <section className="min-w-0 space-y-6">
-          <KnowledgePlacementChoiceBar
-            locale={locale}
-            choice={placementChoice}
-            disabled={placementLocked}
-            onChange={choosePlacement}
-          />
-          {existing ? (
+          {!childAddress ? (
+            <KnowledgePlacementChoiceBar
+              locale={locale}
+              choice={placementChoice}
+              disabled={placementLocked}
+              onChange={choosePlacement}
+            />
+          ) : null}
+          {childAddress ? (
+            <div className="min-w-0 space-y-5">
+              {destination && !destinationReviewed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={controlClass}
+                  onClick={() => setDestinationReviewed(true)}
+                >
+                  {m.knowledge_private_place_here({}, options)}
+                </Button>
+              ) : null}
+              {binding ? documentForm : null}
+            </div>
+          ) : existing ? (
             <div className="min-w-0 space-y-5">
               {access.listNotebooks !== 'available' ? (
                 <FailureNotice state={access.listNotebooks} locale={locale} />
@@ -1908,6 +2056,7 @@ function PrivateKnowledgeEditor({
           binding={binding}
           operations={operations}
           admission={access.readOutline}
+          canCreateChild={access.createDocument === 'available'}
           current={() => active.current}
           notebookReturn={notebookReturn}
         />
@@ -1931,6 +2080,13 @@ function PrivateKnowledgeEditor({
             onChange={setDraft}
             onPendingChange={setEditorPending}
             onSave={() => void submitRevision()}
+            glossaryPaste={
+              !formLocked &&
+              !readBusy &&
+              !publicationBusy &&
+              !requiresHeadReview &&
+              (!revisionReceipt || readbackState === 'ready')
+            }
             inspect={operations.inspectReference ? (input) => operations.inspectReference!(input, binding) : undefined}
             mediaSelection={knowledgePrivateMediaSelection(head)}
             uploadBinding={
@@ -2068,6 +2224,15 @@ function PrivateKnowledgeEditor({
           binding={binding}
           admission={access.history ?? 'unavailable'}
           compareAdmission={access.compare ?? 'unavailable'}
+          {...(operations.backlinks
+            ? {
+                backlinks: {
+                  admission: access.backlinks ?? 'unavailable',
+                  ownedAdmission: access.listNotebooks,
+                  ...operations.backlinks,
+                },
+              }
+            : {})}
           operations={operations.history}
           conflictPair={
             requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId
@@ -2107,6 +2272,7 @@ function PrivateKnowledgeEditor({
           head={reviewHead ?? head}
           binding={binding}
           admission={access.publication}
+          {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
           locale={locale}
           blocked={pending || !!revisionIntent || readBusy || lifecycle.locked}
           operations={operations}
@@ -2138,6 +2304,7 @@ function DocumentDraftFields({
   inspect,
   onPendingChange,
   onSave,
+  glossaryPaste,
   uploadBinding = null,
   mediaSelection = null,
 }: {
@@ -2151,6 +2318,7 @@ function DocumentDraftFields({
   inspect?: ReferenceInspector | undefined;
   onPendingChange: (pending: boolean) => void;
   onSave?: (() => void) | undefined;
+  glossaryPaste?: boolean;
   anchorSubjectId?: string;
 }) {
   const options = localeOptions(locale);
@@ -2213,6 +2381,14 @@ function DocumentDraftFields({
             updatePending('image', busy);
           }}
           {...(onSave ? { onSave } : {})}
+          {...(glossaryPaste
+            ? {
+                glossaryPaste: {
+                  labels: knowledgeGlossaryCopy[locale as Locale] ?? knowledgeGlossaryCopy.en,
+                  disabled: pendingSnapshot || referencePending || imageBusy,
+                },
+              }
+            : {})}
           {...(draft.language ? { lang: draft.language } : {})}
           toolbar="always"
           disabled={disabled || referencePending}
@@ -2345,8 +2521,10 @@ export function KnowledgePrivatePage({
   const createDocument = useOperationAdmission('knowledge_document.create');
   const revise = useOperationAdmission('knowledge_document.revise');
   const publication = useOperationAdmission('knowledge_document.select_publication');
+  const publicationPreview = useOperationAdmission('knowledge_document.publication_preview');
   const history = useOperationAdmission('knowledge_document.history');
   const compare = useOperationAdmission('knowledge_document.compare');
+  const backlinks = useOperationAdmission('knowledge_document.backlinks');
   const lifecycleRead = useOperationAdmission('knowledge_document.lifecycle');
   const trash = useOperationAdmission('knowledge_document.trash');
   const restore = useOperationAdmission('knowledge_document.restore');
@@ -2394,8 +2572,10 @@ export function KnowledgePrivatePage({
         createDocument,
         revise,
         publication,
+        publicationPreview,
         history,
         compare,
+        backlinks,
         lifecycleRead,
         trash,
         restore,
@@ -2408,8 +2588,10 @@ export function KnowledgePrivatePage({
       createDocument,
       revise,
       publication,
+      publicationPreview,
       history,
       compare,
+      backlinks,
       lifecycleRead,
       trash,
       restore,
@@ -2420,13 +2602,12 @@ export function KnowledgePrivatePage({
     access.state === 'ready'
       ? access.owner
       : JSON.stringify([sessionRevision, exposureRevision, locale, address, access.state]);
-  const returnPath =
-    address.kind === 'create' ? `${location}?subjectId=${encodeURIComponent(address.subjectId)}` : location;
+  const returnPath = address.kind === 'create' ? knowledgeNewNotePath(location, address) : location;
   const retrySession = () => {
     void queryClient.invalidateQueries({ queryKey: ['session'], exact: true });
   };
   return (
-    <AuthoringDepartureBoundary sessionBound>
+    <KnowledgePrivateVisitBoundary>
       {access.state === 'ready' ? (
         <PrivateKnowledgeEditorOwner
           owner={owner}
@@ -2457,7 +2638,7 @@ export function KnowledgePrivatePage({
           <AccessNotice state={access.state} locale={locale} returnPath={returnPath} retry={retrySession} />
         </PrivatePageFrame>
       )}
-    </AuthoringDepartureBoundary>
+    </KnowledgePrivateVisitBoundary>
   );
 }
 
@@ -2475,7 +2656,7 @@ export function KnowledgePrivateAccessEntry({
 }) {
   const returnPath =
     address.kind === 'create'
-      ? `/knowledge/new?subjectId=${encodeURIComponent(address.subjectId)}`
+      ? knowledgeNewNotePath('/knowledge/new', address)
       : `/knowledge/notebooks/${encodeURIComponent(address.notebookId)}/documents/${encodeURIComponent(address.documentId)}`;
   if (access.state !== 'ready')
     return (
@@ -2498,7 +2679,11 @@ export function KnowledgePrivateAccessEntry({
 }
 
 function KnowledgePrivateVisitBoundary({ children }: { children: React.ReactNode }) {
-  return <AuthoringDepartureBoundary sessionBound>{children}</AuthoringDepartureBoundary>;
+  return (
+    <AuthoringDepartureBoundary sessionBound navigationContext={knowledgeAuthoringNavigationContext}>
+      {children}
+    </AuthoringDepartureBoundary>
+  );
 }
 
 function PrivateKnowledgeEditorOwner({

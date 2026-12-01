@@ -1,15 +1,30 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import type { NoticeInboxItem } from '@rezics/client';
+import { createKernelClient } from '@rezics/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import * as start from '../.storybook/react-start';
 import { performanceAmbientTree } from './performance-ambient';
+
+let detailKernel: ReturnType<typeof createKernelClient>;
+const responseHeaders = new Headers();
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => new Request('https://site.test/en/inbox'),
-  setResponseHeader: () => {},
+  setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
+const requestBindings = { ...(await import('../src/session/request')) };
+mock.module('../src/session/request', () => ({
+  ...requestBindings,
+  prepareSession: async () => false,
+  sessionSubject: () => 'alice',
+  viewerCredential: () => 'Bearer fixture-viewer',
+}));
+const kernelBindings = { ...(await import('../src/kernel/client')) };
+mock.module('../src/kernel/client', () => ({ ...kernelBindings, kernelClient: () => detailKernel }));
 mock.module('cloudflare:workers', () => ({
   env: {
     AUTH_ISSUER: 'https://auth.test',
@@ -43,6 +58,7 @@ const globals = {
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -52,6 +68,11 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
 const { InboxNoticeDetailView } = await import('../src/inbox/inbox-notice-detail');
+const { decodeInboxNotice, inboxPageSearch, nativeInboxEnvelope } = await import('../src/inbox/inbox-decode');
+const { MAX_INBOX_CURSOR_LENGTH } = await import('../src/inbox/inbox-work');
+const { Route: inboxRoute } = await import('../src/routes/inbox');
+const { Route: detailRoute } = await import('../src/routes/inbox_.notice');
+const { sessionQuery } = await import('../src/session');
 const { inboxContent } = await import('../src/inbox/adapters/presentation');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
@@ -182,4 +203,204 @@ test('conceals withheld actor and target data and offers no destination', async 
   } finally {
     await view.unmount();
   }
+});
+
+test('the mounted exact route retries only its notice and reuses the original acknowledgement key', async () => {
+  const requests: Request[] = [];
+  let reads = 0;
+  const writes: Request[] = [];
+  const lateAcknowledgement = Promise.withResolvers<Response>();
+  const failure = () => Response.json({ code: 'dependency_unavailable', retryable: true }, { status: 503 });
+  detailKernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      requests.push(request);
+      if (request.method === 'GET') {
+        if (++reads === 1) return failure();
+        const id = new URL(request.url).pathname.split('/').at(-1)!;
+        const item = notice({ id });
+        item.actions.markSeen.path = `/v1/accounts/alice/notifications/${id}:markSeen`;
+        if (id !== 'notice-1' && item.actor.state === 'available') item.actor.displayName = id;
+        return Response.json({ viewer: { state: 'current' }, notice: item });
+      }
+      writes.push(request);
+      if (writes.length === 1) return failure();
+      if (writes.length === 3) return lateAcknowledgement.promise;
+      if (writes.length === 4) return Response.json({ code: 'not_found' }, { status: 404 });
+      return new Response(null, { status: 204 });
+    }) as typeof fetch,
+  });
+  const cache = new QueryClient();
+  const invalidation = spyOn(cache, 'invalidateQueries');
+  cache.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'token' });
+  const parent = createRootRoute();
+  const route = detailRoute.update({
+    id: '/inbox_/notice',
+    path: '/inbox/notice',
+    getParentRoute: () => parent,
+  } as never);
+  const router = createRouter({
+    routeTree: parent.addChildren([route]),
+    history: createMemoryHistory({
+      initialEntries: ['/inbox/notice?noticeId=notice-1&selection=unread&kind=mention&cursor=old%2B%2Fcursor'],
+    }),
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const settle = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+  const button = (label: string) => [...host.querySelectorAll('button')].find((entry) => entry.textContent === label);
+  const waitFor = async (label: string) => {
+    for (let i = 0; i < 15 && !host.textContent?.includes(label); i++) await settle();
+    expect(host.textContent).toContain(label);
+  };
+  try {
+    await router.load();
+    await act(async () =>
+      root.render(
+        performanceAmbientTree(
+          createElement(QueryClientProvider, { client: cache }, createElement(RouterProvider, { router })),
+        ),
+      ),
+    );
+    await waitFor(m.inbox_retry());
+    await act(async () => button(m.inbox_retry())!.click());
+    await waitFor('Momo Lin');
+    expect(reads).toBe(2);
+    expect(writes).toHaveLength(0);
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(
+      '/en/inbox?selection=unread&kind=mention&cursor=old%2B%2Fcursor',
+    );
+    expect(responseHeaders.get('cache-control')).toBe('private, no-store');
+    await act(async () => button(m.inbox_notice_mark_seen())!.click());
+    await waitFor(m.inbox_notice_seen_retry());
+    await act(async () => button(m.inbox_notice_seen_retry())!.click());
+    await waitFor(m.inbox_notice_marked_seen());
+    expect(writes).toHaveLength(2);
+    expect(writes[0]!.headers.get('idempotency-key')).toBe(writes[1]!.headers.get('idempotency-key'));
+    expect(writes[0]!.headers.get('idempotency-key')).toBeTruthy();
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+      '/v1/accounts/alice/notifications/notice-1',
+      '/v1/accounts/alice/notifications/notice-1',
+      '/v1/accounts/alice/notifications/notice-1:markSeen',
+      '/v1/accounts/alice/notifications/notice-1:markSeen',
+    ]);
+    const move = (noticeId: string) => act(async () => router.navigate({ href: `/inbox/notice?noticeId=${noticeId}` }));
+    await move('notice-2');
+    await waitFor('notice-2');
+    await act(async () => button(m.inbox_notice_mark_seen())!.click());
+    await waitFor(m.inbox_notice_marking_seen());
+    expect(writes).toHaveLength(3);
+    await move('notice-3');
+    await waitFor('notice-3');
+    const confirmedInvalidations = invalidation.mock.calls.length;
+    await act(async () => lateAcknowledgement.resolve(new Response(null, { status: 204 })));
+    await settle();
+    expect(invalidation.mock.calls).toHaveLength(confirmedInvalidations);
+    expect(host.textContent).not.toContain(m.inbox_notice_marked_seen());
+    await act(async () => button(m.inbox_notice_mark_seen())!.click());
+    await waitFor(m.inbox_notice_target_unavailable());
+    expect(host.textContent).not.toContain('notice-3');
+    expect(host.querySelector('a[href*="#post-"]')).toBeNull();
+    expect(button(m.inbox_notice_seen_retry())).toBeUndefined();
+  } finally {
+    await act(async () => root.unmount());
+    cache.clear();
+    host.remove();
+  }
+});
+
+test('the exact decoder rejects another owner, notice or viewer envelope', () => {
+  const envelope = { viewer: { state: 'current' }, notice: notice() };
+  expect(decodeInboxNotice(envelope, 'alice', 'notice-1')).toEqual(envelope.notice);
+  expect(() => decodeInboxNotice(envelope, 'bob', 'notice-1')).toThrow();
+  expect(() => decodeInboxNotice(envelope, 'alice', 'notice-2')).toThrow();
+  expect(() =>
+    decodeInboxNotice({ ...envelope, viewer: { state: 'current', accountId: 'bob' } }, 'alice', 'notice-1'),
+  ).toThrow();
+});
+
+test('Back to Inbox reopens the exact Unread Mention window for the current viewer', async () => {
+  const cursor = 'old+/cursor=';
+  const listRequests: URL[] = [];
+  detailKernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (request.method !== 'GET') throw new Error('Navigation must leave notices unread');
+      if (url.pathname.endsWith('/notifications/notice-1'))
+        return Response.json({ viewer: { state: 'current' }, notice: notice({ kind: 'mention' }) });
+      if (url.pathname.endsWith('/notifications')) {
+        listRequests.push(url);
+        const kind = url.searchParams.get('kind') === 'mention' ? 'mention' : undefined;
+        const selection = url.searchParams.get('selection') === 'unread' ? 'unread' : 'all';
+        return Response.json(nativeInboxEnvelope([], null, 'alice', selection, kind));
+      }
+      return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+    }) as typeof fetch,
+  });
+  const cache = new QueryClient();
+  cache.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'token' });
+  const parent = createRootRoute();
+  const detail = detailRoute.update({ path: '/en/inbox/notice', getParentRoute: () => parent } as never);
+  const inbox = inboxRoute.update({ path: '/en/inbox', getParentRoute: () => parent } as never);
+  const router = createRouter({
+    routeTree: parent.addChildren([detail, inbox]),
+    history: createMemoryHistory({
+      initialEntries: [
+        `/en/inbox/notice?${new URLSearchParams({ noticeId: 'notice-1', selection: 'unread', kind: 'mention', cursor })}`,
+      ],
+    }),
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const tick = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+  try {
+    await router.load();
+    await act(async () =>
+      root.render(
+        performanceAmbientTree(
+          createElement(QueryClientProvider, { client: cache }, createElement(RouterProvider, { router })),
+        ),
+      ),
+    );
+    for (let i = 0; i < 15 && !host.textContent?.includes('Momo Lin'); i++) await tick();
+    expect(host.textContent).toContain('Momo Lin');
+    const back = [...host.querySelectorAll('a')].find((link) => link.textContent === m.inbox_notice_back());
+    const href = back?.getAttribute('href');
+    expect(href).toBe('/en/inbox?selection=unread&kind=mention&cursor=old%2B%2Fcursor%3D');
+    await act(async () => router.navigate({ href: href! }));
+    for (let i = 0; i < 15 && listRequests.length === 0; i++) await tick();
+    expect(listRequests).toHaveLength(1);
+    expect(listRequests[0]?.pathname).toBe('/v1/accounts/alice/notifications');
+    expect(Object.fromEntries(listRequests[0]!.searchParams)).toEqual({
+      limit: '20',
+      selection: 'unread',
+      kind: 'mention',
+      cursor,
+    });
+  } finally {
+    await act(async () => root.unmount());
+    cache.clear();
+    host.remove();
+  }
+});
+
+test('Inbox search keeps only a bounded cursor under recognized filters', () => {
+  const cursor = 'x'.repeat(MAX_INBOX_CURSOR_LENGTH);
+  expect(inboxPageSearch({ selection: 'unread', kind: 'mention', cursor })).toEqual({
+    selection: 'unread',
+    kind: 'mention',
+    cursor,
+  });
+  expect(inboxPageSearch({ selection: 'unread', kind: 'mention', cursor: `${cursor}x` })).toEqual({
+    selection: 'unread',
+    kind: 'mention',
+  });
+  expect(inboxPageSearch({ selection: 'unread', kind: 'unknown', cursor })).toEqual({ selection: 'unread' });
+  expect(inboxPageSearch({ selection: 'unknown', kind: 'mention', cursor })).toEqual({
+    selection: 'all',
+    kind: 'mention',
+  });
 });

@@ -1,9 +1,14 @@
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import type { NativePageBody } from '../../features/pages/page-read-failure';
 import type { FakeRoute } from '../fake-modules';
 import recording from '../recorded/library-collection-members.json';
 
-// Illustrative continuation responses, not recordings or proof of native Library behavior.
-export const memberContinuationTarget = { account: 'member-continuation' };
+// Illustrative continuation responses for the composed list stories.
+export const memberContinuationAccount = {
+  id: '0193cf51-0000-7000-8000-000000000001',
+  handle: 'member-continuation',
+};
+export const memberContinuationTarget = { account: memberContinuationAccount.handle };
 export const memberContinuationDocument = {
   root: { props: {} },
   content: [
@@ -70,12 +75,20 @@ export const routes: FakeRoute[] = [
             : cursor === 'member-duplicates'
               ? { members: [recording.members[1]], next: 'member-empty-end' }
               : { members: [], next: null };
-      const plan = planReads(platformRegistry, memberContinuationDocument, { subject: null, continuation });
-      return {
-        status: 200,
+      const plan = planReads(platformRegistry, memberContinuationDocument, {
+        subject: null,
+        account: memberContinuationAccount,
+        continuation,
+      });
+      const page = {
+        account: memberContinuationAccount.id,
+        profile: 'sha256:story-member-continuation',
+        template: { scope: 'generic', key: null },
+        continuation,
         document: memberContinuationDocument,
         reads: { [plan.nodes[node]!]: { status: 200, body } },
-      };
+      } satisfies NativePageBody;
+      return { status: 200, ...page };
     },
   },
 ];

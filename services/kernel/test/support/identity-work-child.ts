@@ -1,4 +1,7 @@
+import pg from 'pg';
 import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
+import { accountPoolQueries } from '../../src/database/pool.ts';
+import { installStagedFollowsReservation } from '../../src/semantic/selected-follows-adoption-reservation.ts';
 import { startWorker } from '../../src/worker.ts';
 import type { IdentityWorkProcessConfig } from './identity-work-process.ts';
 import { testReceiptKeysEnv } from './receipt-keys.ts';
@@ -8,6 +11,7 @@ import { workerTestEnv } from './worker-env.ts';
 const input: IdentityWorkProcessConfig = await Bun.stdin.json();
 installNativeHistoryPreload();
 const executorId = input.executorId || `identity-work-${process.pid}`;
+const poolSize = 32;
 const env = workerTestEnv({
   KERNEL_ROUTE_KEY: input.routeKey,
   KERNEL_SEARCH_PREFIX: input.searchPrefix,
@@ -20,7 +24,16 @@ const worker = await startWorker(
     databaseUrl: input.databaseUrl,
     executorId,
     // Search indexing, shared history and identity publication share this pool.
-    poolSize: 32,
+    poolSize,
+    ...(input.selectedFollowsIdentity
+      ? {
+          kernelPool(connectionString: string) {
+            const pool = accountPoolQueries(new pg.Pool({ connectionString, max: poolSize }));
+            installStagedFollowsReservation(pool, { identityAdmission: true });
+            return pool;
+          },
+        }
+      : {}),
     handleSignals: false,
     effectsRelay: input.effectsRelay === true,
   },

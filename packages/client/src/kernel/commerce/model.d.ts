@@ -23,6 +23,7 @@ export type RecordedOrderPresentment = Omit<RecordedOrderCharge, 'amountTaxMinor
 /** Closed native Content identity; a subject is never a substitute for this binding. */
 import type { ContentEditionBenefit } from '../access/authenticated-benefit.ts';
 import type { ContentPostBenefit } from '../access/authenticated-benefit.ts';
+import type { WorkBuyoutTerms } from './work-buyout.ts';
 export type { ContentEditionBenefit } from '../access/authenticated-benefit.ts';
 export type { ContentPostBenefit } from '../access/authenticated-benefit.ts';
 /** Commerce's bounded immutable delivery terms. Content supplies every source fact.
@@ -53,6 +54,7 @@ export type CapturedContentPost = Readonly<{
     quantity: 1;
 }>;
 export type Offer = {
+    workBuyout?: WorkBuyoutTerms;
     /** Absent historical metadata is unknown, never inferred from current currency facts. */
     moneyUnit?: StripeMoneyUnit | null;
     taxBehavior?: 'exclusive' | null;
@@ -75,6 +77,7 @@ export type Offer = {
     revision: number;
 };
 export type Order = {
+    workBuyout?: WorkBuyoutTerms;
     /** Absent historical metadata is unknown, never inferred from current currency facts. */
     moneyUnit?: StripeMoneyUnit | null;
     taxBehavior?: 'exclusive' | null;
@@ -105,6 +108,7 @@ export type Order = {
     revision: number;
 };
 export type Entitlement = {
+    workBuyout?: WorkBuyoutTerms;
     /** Null for historical subject-only rows; omission is accepted only in older receipts/fixtures. */
     contentEdition?: CapturedContentEdition | null;
     /** Null for historical rows or fixed-edition entitlements. */

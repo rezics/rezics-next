@@ -3,6 +3,7 @@ import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { dirname } from 'node:path';
 import type { WorkbenchReader } from '../src/moderation/workbench-queue/read';
 import type { ModerationDirectoryPage } from '../src/moderation/workbench-queue/directory';
+import { privateReaderRouteCoordinates } from '../src/moderation/private-reader-navigation';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -36,7 +37,7 @@ const { prepareModerationReportRead, reportReadKey } = await import('../src/mode
 const { workbenchCaseInput } = await import('../src/moderation/workbench-case/read-model');
 const { workbenchQueueHref, workbenchSearch } = await import('../src/moderation/workbench-queue/scope');
 const { m } = await import('../src/paraglide/messages.js');
-const { deLocalizeUrl } = await import('../src/paraglide/runtime.js');
+const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 afterAll(async () => {
   await browser.happyDOM.close();
   for (const [key, descriptor] of saved)
@@ -162,7 +163,7 @@ test('served discovery selects a direct Board or independent Global queue, inspe
       deps: Parameters<typeof workbenchCaseInput>[0];
       context: { queryClient: typeof client };
       abortController: AbortController;
-      location: { state: { __TSR_key?: string }; href: string };
+      location: Parameters<typeof privateReaderRouteCoordinates>[0];
     }) => {
       const input = workbenchCaseInput(deps, params.id);
       inspected.push(input.reportId!);
@@ -183,7 +184,7 @@ test('served discovery selects a direct Board or independent Global queue, inspe
         }),
         abortController.signal,
       );
-      return { ...page, navigationKey: location.state.__TSR_key ?? location.href };
+      return { ...page, readNavigation: privateReaderRouteCoordinates(location) };
     },
   } as never);
   const original = workbenchSearch({ realm: 'original-filter', directoryCursor: 'opaque:/+frontier=' });
@@ -191,6 +192,15 @@ test('served discovery selects a direct Board or independent Global queue, inspe
     routeTree: parent.addChildren([route, caseRoute]),
     context: { queryClient: client },
     history: createMemoryHistory({ initialEntries: [workbenchQueueHref(original)] }),
+    parseSearch: (input) => Object.fromEntries(new URLSearchParams(input)),
+    stringifySearch: (input) => {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (typeof value === 'string') params.append(key, value);
+      }
+      return params.size ? '?' + params : '';
+    },
+    rewrite: { input: ({ url }) => deLocalizeUrl(url), output: ({ url }) => localizeUrl(url) },
   });
   const host = document.createElement('main');
   document.body.replaceChildren(host);
@@ -218,13 +228,21 @@ test('served discovery selects a direct Board or independent Global queue, inspe
     });
     expect(host.textContent).toContain('Direct Board');
     const initialDirectoryReads = calls.filter((call) => call.startsWith('directory:')).length;
-    const select = host.querySelector<HTMLButtonElement>(
+    const select = host.querySelector<HTMLAnchorElement>(
       '[aria-label="Direct Board: ' + m.moderation_workbench_queue_reports() + '"]',
     )!;
+    expect(Object.fromEntries(new URL(select.href).searchParams)).toMatchObject({
+      board: 'direct-board',
+      realm: 'parent',
+      directory: 'true',
+      directoryRealm: 'original-filter',
+      directoryCursor: original.directoryCursor,
+    });
     await act(() => select.click());
     expect(router.state.location.search).toMatchObject({
       board: 'direct-board',
       realm: 'parent',
+      directory: 'true',
       directoryRealm: 'original-filter',
       directoryCursor: original.directoryCursor,
     });
@@ -238,7 +256,10 @@ test('served discovery selects a direct Board or independent Global queue, inspe
     expect(host.textContent).toContain(m.moderation_target_withheld());
     await act(() => button(m.moderation_history_close_receipt()).click());
     await act(() => button(m.moderation_workbench_history_return()).click());
-    expect(canonical(router.state.location.href)).toBe(queueLocation);
+    const returnedQueue = new URL(router.state.location.href, 'https://site.test');
+    expect(returnedQueue.searchParams.get('historyReturn')).toBe('true');
+    returnedQueue.searchParams.delete('historyReturn');
+    expect(canonical(returnedQueue.href)).toBe(queueLocation);
     expect(router.state.location.search.historyDecision).toBeUndefined();
     await follow(host.querySelector<HTMLAnchorElement>('a[href*="/moderation/cases/"]')!);
     expect(inspected).toEqual(['exact-report']);
@@ -249,10 +270,10 @@ test('served discovery selects a direct Board or independent Global queue, inspe
     expect(calls.filter((call) => call.startsWith('directory:'))).toEqual(
       Array(initialDirectoryReads + 1).fill('directory:opaque:/+frontier=:original-filter'),
     );
-    const globalButton = host.querySelector<HTMLButtonElement>(
+    const globalQueue = host.querySelector<HTMLAnchorElement>(
       '[aria-label="Global catalogue: ' + m.moderation_workbench_queue_resolved() + '"]',
     )!;
-    await act(() => globalButton.click());
+    await act(() => globalQueue.click());
     expect(calls.at(-1)).toBe('catalogue:resolved');
     expect(host.querySelector('#workbench-queue-appeals')).toBeNull();
     expect(router.state.location.search).toMatchObject({

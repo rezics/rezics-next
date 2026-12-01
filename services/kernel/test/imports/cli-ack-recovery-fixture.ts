@@ -10,10 +10,10 @@ import { converter_revision as bangumiRevision } from '../../../../packages/conv
 import { converter_revision as libraryRevision } from '../../../../packages/conversion/src/open-library.ts';
 import edition from '../../../../specs/fixtures/imports/open-library/edition.json';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import type { Importer } from '../../../importer/src/importer.ts';
-import type { Pending, Seal } from '../../../importer/src/run-store.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import type { Importer } from '../../../importer/src/runtime/importer.ts';
+import type { Pending, Seal } from '../../../importer/src/runtime/run-store.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { openApiObserver } from './api-observer.ts';

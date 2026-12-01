@@ -114,6 +114,8 @@ function inlineSource(block: Node, escape: boolean, dialect: BlockMarkdownDialec
       for (const { start, end } of otherNotation(raw)) literals.fill(1, start, end);
       value = raw.replace(/[~^]/gu, (marker, offset: number) => (literals[offset] ? marker : '\\' + marker));
     }
+    // A literal space before the bold closer makes it ineligible to close in CommonMark.
+    if (delimiter && emphasis === 2) value = value.replace(/ +$/u, (spaces) => '&#32;'.repeat(spaces.length));
     output.push(fence + value + fence);
   }
   output.push(script);

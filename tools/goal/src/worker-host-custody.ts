@@ -11,7 +11,7 @@ export type WorkerBootCustody = 'current-boot' | 'previous-local-boot' | 'unknow
 export const HOST_INTERRUPTION_EVENT = 'worker-host-interrupted';
 export const HOST_INTERRUPTION_RETAINED = 'Worker host interruption retained:';
 export const HOST_INTERRUPTION_RESUME_PROMPT =
-  'The previous worker was interrupted by a confirmed reboot of this same host. Continue this same session from its existing branch and worktree. Preserve completed commands, committed and uncommitted source, and registered checks; inspect their retained outcomes before repeating work. Finish with the required exit object.';
+  'This host rebooted. Continue the same session, branch and worktree. Preserve source and registered checks. Read retained results before repeating commands. Return the required exit object.';
 
 function validHost(value: unknown): value is WorkerHost {
   const host = value as WorkerHost | null;

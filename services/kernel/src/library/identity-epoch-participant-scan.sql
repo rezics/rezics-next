@@ -31,9 +31,29 @@ WITH input AS (
     ON n.partition_no=d.partition_no AND n.transaction_id=d.transaction_id
     AND n.purpose IN ('admission','identity-prearm') AND n.xmin=d.xmin
     AND n.epoch=o.epoch AND n.position<=o.position
+), foreign_coverage AS (
+  SELECT f.foreign_verified_after
+  FROM input i
+  JOIN library.identity_epoch_mapping_follow_cursor f
+    ON (f.partition_no,f.job_id,f.job_epoch)=(i.partition_no,i.job_id,i.job_epoch)
+    AND f.exhausted AND f.foreign_verified_eof
+  JOIN semantic.identity_epoch_mapping_head m ON (m.partition_no,m.job_id)=(f.partition_no,f.job_id)
+    AND (m.unit,m.follow_enrolled_through,m.transaction_id)=(f.final_unit,f.final_unit,f.completion_transaction_id)
+  JOIN semantic.identity_epoch_native_commit n
+    ON (n.partition_no,n.transaction_id)=(f.partition_no,f.transaction_id)
+    AND n.xmin=f.xmin AND n.purpose='library-private-follow-counts'
+    AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+  JOIN core.partition own ON own.partition_no=n.partition_no AND own.epoch=n.epoch
+    AND own.position>=n.position AND own.write_state='active' AND own.moved_to IS NULL
 )
 SELECT bool_or(probe.building) AS building, bool_or(probe.affected) AS affected,
-       (SELECT empty FROM directory) AS directory_empty
+       (SELECT empty FROM directory) AS directory_empty,
+       EXISTS (
+         SELECT 1 FROM input i
+         JOIN library.identity_epoch_mapping_follow_original_handoff h
+           ON (h.partition_no,h.job_id,h.job_epoch)=(i.partition_no,i.job_id,i.job_epoch)
+         WHERE NOT EXISTS (SELECT 1 FROM foreign_coverage f WHERE f.foreign_verified_after>=h.unit)
+       ) AS foreign_pending
 FROM input
 CROSS JOIN generate_series(input.partition_no * 16, input.partition_no * 16 + 15) AS home(route)
 CROSS JOIN LATERAL (

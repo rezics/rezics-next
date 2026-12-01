@@ -57,6 +57,7 @@ export declare let readPublicCollectionDiscoverySummaries: SearchNativePorts['re
 export declare let readPublicFilterSourceDefinition: SearchNativePorts['readPublicFilterSourceDefinition'];
 export declare let readRelease: SearchNativePorts['readRelease'];
 export declare let readReviewDiscoveryChanges: SearchNativePorts['readReviewDiscoveryChanges'];
+export declare let readReviewDiscoveryJournalHeads: SearchNativePorts['readReviewDiscoveryJournalHeads'];
 export declare let readScopeLeafEvidence: SearchNativePorts['readScopeLeafEvidence'];
 export declare let readSubjectErasureSourceProof: SearchNativePorts['readSubjectErasureSourceProof'];
 export declare let readSubjectSummaries: SearchNativePorts['readSubjectSummaries'];

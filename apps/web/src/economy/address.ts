@@ -1,0 +1,124 @@
+export type WalletSearch = {
+  asset?: string;
+  after?: string;
+  before?: string;
+  operation?: string;
+  transaction?: string;
+};
+export type MarketSearch = {
+  panel?: 'items' | 'prediction' | 'auctions';
+  prediction?: string;
+  instrument?: string;
+  order?: string;
+  instruments?: string;
+  orders?: string;
+  fills?: string;
+  trades?: string;
+  listings?: string;
+  receipts?: string;
+  receipt?: string;
+  item?: string;
+  cancelledListing?: string;
+  auction?: string;
+  auctionOffers?: string;
+  auctionReceipts?: string;
+};
+export type EconomyDestination = { kind: 'wallet'; search: WalletSearch } | { kind: 'market'; search: MarketSearch };
+
+const nativeId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const transactionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const marketId = /^[a-f0-9]{64}$/;
+const spotId = /^[A-Za-z0-9_-]{1,64}$/;
+const positiveInteger = /^[1-9][0-9]{0,18}$/;
+const maximumUnits = (1n << 63n) - 1n;
+
+export function isPositiveUnits(value: unknown): value is string {
+  return typeof value === 'string' && positiveInteger.test(value) && BigInt(value) <= maximumUnits;
+}
+
+export function isAuctionClose(value: unknown): value is string {
+  return isPositiveUnits(value) && BigInt(value) <= 253402300799999n;
+}
+
+export function isSpotId(value: unknown): value is string {
+  return typeof value === 'string' && spotId.test(value);
+}
+
+export function isMarketId(value: unknown): value is string {
+  return typeof value === 'string' && marketId.test(value);
+}
+
+export function isNativeEconomyId(value: unknown): value is string {
+  return typeof value === 'string' && nativeId.test(value);
+}
+
+export function isPredictionMarketId(value: unknown): value is string {
+  return isNativeEconomyId(value);
+}
+
+function cursor(value: unknown) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 4096;
+}
+
+export function walletSearch(value: Record<string, unknown>): WalletSearch {
+  const { asset, after, before, operation, transaction } = value;
+  const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
+  return {
+    ...(walletAsset ? { asset: walletAsset } : {}),
+    ...(isNativeEconomyId(after) ? { after } : {}),
+    ...(isPositiveUnits(before) ? { before } : {}),
+    ...(typeof operation === 'string' && operation.length <= 255 && operation ? { operation } : {}),
+    ...(walletAsset && typeof transaction === 'string' && transactionId.test(transaction) ? { transaction } : {}),
+  };
+}
+
+export function marketSearch(value: Record<string, unknown>): MarketSearch {
+  const { panel, instrument, order } = value;
+  if (panel === 'prediction')
+    return {
+      panel,
+      ...(isPredictionMarketId(value.prediction) ? { prediction: value.prediction } : {}),
+    };
+  if (panel === 'auctions')
+    return {
+      panel,
+      ...(isMarketId(value.auction) ? { auction: value.auction } : {}),
+      ...(isNativeEconomyId(value.item) ? { item: value.item } : {}),
+      ...(typeof value.auctionOffers === 'string' && cursor(value.auctionOffers)
+        ? { auctionOffers: value.auctionOffers }
+        : {}),
+      ...(typeof value.auctionReceipts === 'string' && cursor(value.auctionReceipts)
+        ? { auctionReceipts: value.auctionReceipts }
+        : {}),
+    };
+  const search: MarketSearch = panel === 'items' ? { panel } : {};
+  if (isSpotId(instrument)) search.instrument = instrument;
+  if (search.instrument && isSpotId(order)) search.order = order;
+  if (panel === 'items') {
+    if (isMarketId(value.receipt)) search.receipt = value.receipt;
+    if (isNativeEconomyId(value.item)) {
+      search.item = value.item;
+      if (isMarketId(value.cancelledListing)) search.cancelledListing = value.cancelledListing;
+    }
+  }
+  for (const name of ['instruments', 'orders', 'fills', 'trades', 'listings', 'receipts'] as const) {
+    const position = value[name];
+    if (typeof position === 'string' && cursor(position)) search[name] = position;
+  }
+  return search;
+}
+
+export function economyHref<T extends EconomyDestination>(locale: string, destination: T): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(destination.search).sort(([left], [right]) => left.localeCompare(right))) {
+    if (value) params.set(key, value);
+  }
+  return `/${locale}/economy/${destination.kind}${params.size ? `?${params}` : ''}`;
+}
+
+export function walletStatementEntryHref(locale: string, asset: string, transaction: string, after?: string) {
+  return (
+    economyHref(locale, { kind: 'wallet', search: { asset, transaction, ...(after ? { after } : {}) } }) +
+    '#wallet-statement'
+  );
+}

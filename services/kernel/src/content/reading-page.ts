@@ -19,12 +19,15 @@ import {
   withReactionCountsAndCoverage,
   withViewerReactions,
   readBoard,
+  snapshot,
   contentSourceWitness,
   readCitationDisclosure,
+  readCitationQuestions,
   threadPostSelectionWitness,
 } from './reads.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView, ViewerReactionKind } from './reads.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
+import type { ContentRuntime } from './runtime.ts';
 import type { ViewerActionResources } from '../access/viewer-actions.ts';
 import { ItemViewSchema, ErasedPlaceholderSchema, ThreadViewSchema } from './schemas.ts';
 import { routeOf } from '../route/route.ts';
@@ -33,6 +36,7 @@ import { ReadingPageActivitySchema, selectReadingPageActivity } from './reading-
 import { prepareReadingPageReviewContext, ReadingPageReviewContextSchema } from './reading-page-context.ts';
 import { readReadingPageDocumentMedia, ReadingPageDocumentMediaSchema } from './reading-page-documents.ts';
 import { readReadingPageMentions, ReadingPageMentionsSchema } from './reading-page-mentions.ts';
+import { readAcceptedAnswerPreview } from './accepted-answer.ts';
 
 const closed = { additionalProperties: false } as const;
 export const READING_PAGE_REPLY_LIMIT = 20;
@@ -238,7 +242,18 @@ export function ReadingPageResponseSchema() {
           closed,
         ),
         reactionsAsOf: ReactionFreshnessSchema,
+        hasPoll: t.Optional(t.Literal(true)),
         reviewContext: t.Optional(ReadingPageReviewContextSchema()),
+        acceptedAnswer: t.Optional(
+          t.Object(
+            {
+              postId: t.String({ format: 'uuid' }),
+              revisionId: t.String({ format: 'uuid' }),
+              excerpt: t.Union([t.String({ maxLength: 320 }), t.Null()]),
+            },
+            closed,
+          ),
+        ),
         authorErasure: t.Optional(t.Object({ authorId: t.String({ format: 'uuid' }), mayErase: t.Boolean() }, closed)),
       },
       closed,
@@ -254,6 +269,7 @@ export type ReadingPageViewerActionRuntime = Readonly<{
   clock: () => Date;
 }>;
 export type ReadingPageDependencies = ContentReadDependencies &
+  Pick<ContentRuntime, 'acceptedAnswerBoardId'> &
   Readonly<{
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
@@ -399,8 +415,9 @@ function entryWitness(entry: PostEntry) {
     'visibility' in entry ? entry.visibility : null,
     'authorId' in entry ? entry.authorId : null,
     'boardId' in entry ? entry.boardId : null,
-    'voteCitation' in entry ? entry.voteCitation : null,
+    'voteCitation' in entry ? (entry.voteCitations ?? entry.voteCitation) : null,
     readCitationDisclosure(entry),
+    readCitationQuestions(entry),
     contentSourceWitness(entry),
   ];
 }
@@ -1558,6 +1575,16 @@ export async function readContentReadingPage(
     [thread.firstPost, ...replies],
     deadline,
   );
+  const pollMarker =
+    thread.kind === 'discussion' && thread.firstPost.availability === 'available'
+      ? await snapshot(dependencies, thread.id, { deadline }, async (client) => {
+          const { rowCount } = await client.query(
+            'SELECT 1 FROM content.community_poll WHERE route=$1 AND thread_id=$2 AND question IS NOT NULL',
+            [thread.route, thread.id],
+          );
+          return rowCount === 1;
+        })
+      : undefined;
   const finalThread = await (actor.kind === 'account'
     ? withThreadReadAdmission(
         async () => {
@@ -1621,6 +1648,15 @@ export async function readContentReadingPage(
     replyState = 'unavailable';
   }
 
+  const answer = await readAcceptedAnswerPreview(dependencies, finalThread.value, actor, deadline).catch((error) => {
+    if (
+      error instanceof ContentNotFoundError ||
+      (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) ||
+      selectedCardUnavailable(error)
+    )
+      return null;
+    throw error;
+  });
   const output: Static<ReturnType<typeof ReadingPageResponseSchema>> = {
     target: { threadId, boardId: thread.boardId, boardSecurityRevision: finalBoard.value.securityRevision },
     viewer:
@@ -1650,6 +1686,10 @@ export async function readContentReadingPage(
       slowMode: slowMode.state,
     },
     reactionsAsOf,
+    ...(pollMarker?.value && finalThread.value.firstPost.availability === 'available'
+      ? { hasPoll: true as const }
+      : {}),
+    ...(answer ? { acceptedAnswer: answer.value } : {}),
     ...(reviewContext ? { reviewContext } : {}),
     ...(erasure ? { authorErasure: { authorId: erasure.authorId, mayErase: erasure.mayErase } } : {}),
   };
@@ -1661,6 +1701,8 @@ export async function readContentReadingPage(
       finalSelection.page.anchor,
       finalBoard.anchor,
       ...confirmedActivity.anchors,
+      ...(pollMarker?.value ? [pollMarker.anchor] : []),
+      ...(answer ? [answer.anchor] : []),
       ...(watchAnchor ? [watchAnchor] : []),
     ],
   };

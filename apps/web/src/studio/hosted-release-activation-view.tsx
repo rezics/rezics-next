@@ -4,6 +4,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { activationCopy } from './hosted-release-activation-copy';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
+import { HostedReleaseComparisonView } from './hosted-release-comparison-view';
 import type { HostedReleaseActivationVisit } from './hosted-release-activation';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start';
@@ -91,6 +92,9 @@ export function HostedReleaseActivationView({
           </div>
         ))}
       </dl>
+      {state.comparison ? (
+        <HostedReleaseComparisonView visit={visit} comparison={state.comparison} locale={locale} />
+      ) : null}
       <div className="space-y-4" aria-busy={state.busy}>
         <h3
           ref={feedback}

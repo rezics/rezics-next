@@ -1348,6 +1348,27 @@ $$;
 
 
 --
+-- Name: guard_account_placed_identity_candidate(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.guard_account_placed_identity_candidate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.partition_no <> (((get_byte(uuid_send(NEW.canonical_id), 10) * 256) + get_byte(uuid_send(NEW.canonical_id), 11)) >> 4)
+    AND NOT EXISTS (
+      SELECT 1 FROM library.owner_identity_candidate_support s
+      WHERE (s.partition_no,s.owner_id,s.canonical_id,s.original_id)
+         =(NEW.partition_no,NEW.owner_id,NEW.canonical_id,NEW.original_id)
+    ) THEN
+    RAISE EXCEPTION 'account_placed_identity_candidate_requires_owner_support' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_collection_membership_kind(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -1575,6 +1596,23 @@ BEGIN
  END IF;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: guard_native_identity_source_writer(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.guard_native_identity_source_writer() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.identity_writer_guard IS NOT NULL THEN
+    RAISE EXCEPTION 'library_identity_source_writer_pending' USING ERRCODE='55P03';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
 
 
 --
@@ -3415,11 +3453,13 @@ CASE
 END) STORED,
     query_capture_id uuid,
     query_capture_revision bigint,
+    serving_basis jsonb,
     CONSTRAINT canonical_source_generation_basis_check CHECK ((octet_length((basis)::text) <= 4096)),
     CONSTRAINT canonical_source_generation_check CHECK (((logical_owner_id IS NULL) OR ((collection_id = library.everything_source_id(logical_owner_id)) AND (NOT (((basis -> 'authority'::text) ->> 'kind'::text) IS DISTINCT FROM 'private_builtin'::text)) AND (NOT (((basis -> 'authority'::text) ->> 'curatorAccountId'::text) IS DISTINCT FROM (logical_owner_id)::text))))),
     CONSTRAINT canonical_source_generation_check1 CHECK ((((query_capture_id IS NULL) AND (query_capture_revision IS NULL)) OR ((logical_owner_id IS NOT NULL) AND (query_capture_id IS NOT NULL) AND (query_capture_revision IS NOT NULL) AND (query_capture_revision > 0) AND (state = 'complete'::text) AND source_exhausted))),
     CONSTRAINT canonical_source_generation_driver_check CHECK ((driver = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text, 'done'::text]))),
-    CONSTRAINT canonical_source_generation_state_check CHECK ((state = ANY (ARRAY['working'::text, 'complete'::text, 'abandoned'::text])))
+    CONSTRAINT canonical_source_generation_state_check CHECK ((state = ANY (ARRAY['working'::text, 'complete'::text, 'abandoned'::text]))),
+    CONSTRAINT canonical_source_identity_serving_basis CHECK (((serving_basis IS NULL) OR ((octet_length((serving_basis)::text) <= 4096) AND (jsonb_typeof(serving_basis) = 'object'::text) AND (logical_owner_id IS NOT NULL) AND (basis ? 'identityPlan'::text) AND (state = 'complete'::text) AND source_exhausted AND (driver = 'done'::text) AND (query_capture_id IS NOT NULL))))
 );
 
 
@@ -3539,6 +3579,7 @@ CREATE TABLE library.collection (
     rule_revision bigint DEFAULT 0 NOT NULL,
     partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
     rule_source text,
+    copied_from_collection_id uuid,
     CONSTRAINT collection_active_deletion CHECK (((state <> 'active'::text) OR (deleted_at IS NULL))),
     CONSTRAINT collection_builtin_identity_check CHECK (
 CASE membership_kind
@@ -3554,6 +3595,7 @@ END),
     CONSTRAINT collection_builtin_kind_check CHECK ((builtin_kind = ANY (ARRAY['everything'::text, 'state'::text]))),
     CONSTRAINT collection_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
     CONSTRAINT collection_check1 CHECK ((route = ((get_byte(uuid_send(curator_account_id), 10) * 256) + get_byte(uuid_send(curator_account_id), 11)))),
+    CONSTRAINT collection_copy_source_check CHECK (((copied_from_collection_id IS NULL) OR ((membership_kind = 'curated'::text) AND (curator_account_id IS NOT NULL) AND (copied_from_collection_id <> collection_id)))),
     CONSTRAINT collection_deidentified_public CHECK (((curator_account_id IS NOT NULL) OR ((state = 'active'::text) AND (visibility = 'public'::text)))),
     CONSTRAINT collection_deletion_id_state_check CHECK (((state = 'deleted'::text) = (deletion_id IS NOT NULL))),
     CONSTRAINT collection_deletion_pair CHECK (((deleted_at IS NULL) = (purge_after IS NULL))),
@@ -4538,6 +4580,7 @@ CREATE TABLE library.copy_loan (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     transaction_id uuid NOT NULL,
+    voided_on date,
     CONSTRAINT copy_loan_direction CHECK ((direction = ANY (ARRAY['lent'::text, 'borrowed'::text]))),
     CONSTRAINT copy_loan_due_after_start CHECK (((due_on IS NULL) OR (due_on >= started_on))),
     CONSTRAINT copy_loan_party_kind CHECK ((counterparty_kind = ANY (ARRAY['name'::text, 'person'::text]))),
@@ -4546,7 +4589,8 @@ CREATE TABLE library.copy_loan (
     CONSTRAINT copy_loan_revision_positive CHECK (((revision >= 1) AND (revision <= 2147483647))),
     CONSTRAINT copy_loan_route_account CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT copy_loan_route_copy CHECK ((route = ((get_byte(uuid_send(copy_id), 10) * 256) + get_byte(uuid_send(copy_id), 11)))),
-    CONSTRAINT copy_loan_route_id CHECK ((route = ((get_byte(uuid_send(loan_id), 10) * 256) + get_byte(uuid_send(loan_id), 11))))
+    CONSTRAINT copy_loan_route_id CHECK ((route = ((get_byte(uuid_send(loan_id), 10) * 256) + get_byte(uuid_send(loan_id), 11)))),
+    CONSTRAINT copy_loan_terminal_exclusive CHECK (((returned_on IS NULL) OR (voided_on IS NULL)))
 );
 
 
@@ -4554,7 +4598,7 @@ CREATE TABLE library.copy_loan (
 -- Name: TABLE copy_loan; Type: COMMENT; Schema: library; Owner: -
 --
 
-COMMENT ON TABLE library.copy_loan IS 'Private owner loan history. copy_id is intentionally not a foreign key so returned history survives copy deletion; terminal owner erasure removes loan and generation rows in bounded pages.';
+COMMENT ON TABLE library.copy_loan IS 'Private owner loan history. copy_id is intentionally not a foreign key so closed history survives copy deletion; terminal owner erasure removes loan and generation rows in bounded pages.';
 
 
 --
@@ -5189,6 +5233,455 @@ CREATE TABLE library.hosted_reading_unsupported (
 
 
 --
+-- Name: identity_epoch_admitted_directory_positive; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_admitted_directory_positive (
+    partition_no integer CONSTRAINT identity_epoch_admitted_directory_positiv_partition_no_not_null NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    scope_digest text CONSTRAINT identity_epoch_admitted_directory_positiv_scope_digest_not_null NOT NULL,
+    proof jsonb NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_admitted_directory_posit_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_admitted_directory_positive_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_admitted_directory_positive_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_admitted_directory_positive_proof_check CHECK (((jsonb_typeof(proof) = 'object'::text) AND (octet_length((proof)::text) <= 4096))),
+    CONSTRAINT identity_epoch_admitted_directory_positive_scope_digest_check CHECK ((scope_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: identity_epoch_directory_sealed_first_apply; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_directory_sealed_first_apply (
+    partition_no integer CONSTRAINT identity_epoch_directory_sealed_first_app_partition_no_not_null NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    directory_transaction_id uuid CONSTRAINT identity_epoch_directory_seal_directory_transaction_id_not_null NOT NULL,
+    positive_ticket_transaction_id uuid CONSTRAINT identity_epoch_directory_se_positive_ticket_transactio_not_null NOT NULL,
+    digest text NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_directory_sealed_first_a_transaction_id_not_null NOT NULL,
+    owner_winner_digest text,
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_first_apply_owner_winner_check CHECK ((owner_winner_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: identity_epoch_directory_writer_custody; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_directory_writer_custody (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    directory_transaction_id uuid CONSTRAINT identity_epoch_directory_writ_directory_transaction_id_not_null NOT NULL,
+    positive_ticket_transaction_id uuid CONSTRAINT identity_epoch_directory_wr_positive_ticket_transactio_not_null NOT NULL,
+    first_apply_transaction_id uuid CONSTRAINT identity_epoch_directory_wr_first_apply_transaction_id_not_null NOT NULL,
+    source_guard jsonb NOT NULL,
+    digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_directory_writer_custody_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_directory_writer_custody_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_directory_writer_custody_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_directory_writer_custody_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_directory_writer_custody_source_guard_check CHECK (((jsonb_typeof(source_guard) = 'object'::text) AND (octet_length((source_guard)::text) <= 256)))
+);
+
+
+--
+-- Name: identity_epoch_early_tombstone_adoption; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_early_tombstone_adoption (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    early_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_ad_early_transaction_id_not_null NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_ado_copy_transaction_id_not_null NOT NULL,
+    proof_digest text NOT NULL,
+    source_partition integer CONSTRAINT identity_epoch_early_tombstone_adopti_source_partition_not_null NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint CONSTRAINT identity_epoch_early_tombstone_adoptio_source_position_not_null NOT NULL,
+    source_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_a_source_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_adoption_check CHECK ((partition_no <> source_partition)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_check1 CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_proof_digest_check CHECK ((proof_digest ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: identity_epoch_early_tombstone_ticket; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_early_tombstone_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_tic_copy_transaction_id_not_null NOT NULL,
+    disposition text NOT NULL,
+    proof jsonb NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_disposition_check CHECK ((disposition = ANY (ARRAY['tombstone-wins'::text, 'seal-wins'::text]))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_proof_check CHECK (((jsonb_typeof(proof) = 'object'::text) AND (octet_length((proof)::text) <= 4096))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_sequence_check CHECK ((sequence > 0))
+);
+
+
+--
+-- Name: identity_epoch_early_tombstone_withdrawal; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_early_tombstone_withdrawal (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    early_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_wi_early_transaction_id_not_null NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_wit_copy_transaction_id_not_null NOT NULL,
+    proof_digest text NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_withdraw_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_check CHECK ((partition_no <> (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_proof_digest_check CHECK ((proof_digest ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_sequence_check CHECK ((sequence > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_consumed_ticket; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_consumed_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_foreign_consumed_ti_copy_transaction_id_not_null NOT NULL,
+    source_finish jsonb NOT NULL,
+    seal_digest text NOT NULL,
+    driver_manifest_digest text CONSTRAINT identity_epoch_foreign_consumed_driver_manifest_digest_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    source_ready jsonb NOT NULL,
+    owner_winner jsonb,
+    CONSTRAINT identity_epoch_consumed_owner_winner_check CHECK (((owner_winner IS NULL) OR COALESCE(((octet_length((owner_winner)::text) <= 256) AND (owner_winner = jsonb_build_object('state', 'matched', 'version', 1, 'rawDigest', (owner_winner ->> 'rawDigest'::text), 'digest', (owner_winner ->> 'digest'::text))) AND ((owner_winner ->> 'rawDigest'::text) ~ '^[0-9a-f]{64}$'::text) AND ((owner_winner ->> 'digest'::text) ~ '^[0-9a-f]{64}$'::text)), false))),
+    CONSTRAINT identity_epoch_foreign_consumed_ti_driver_manifest_digest_check CHECK ((driver_manifest_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_source_finish_check CHECK ((octet_length((source_finish)::text) <= 256)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_source_ready_check CHECK ((octet_length((source_ready)::text) <= 256))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_delivery; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_delivery (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    original uuid NOT NULL,
+    binding_digest text NOT NULL,
+    disposition text NOT NULL,
+    after_partition integer,
+    after_account uuid,
+    exhausted boolean NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_delivery_after_partition_check CHECK (((after_partition >= 0) AND (after_partition <= 4095))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check CHECK ((partition_no = (((get_byte(uuid_send(original), 10) * 256) + get_byte(uuid_send(original), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check1 CHECK ((partition_no <> (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check2 CHECK (((after_partition IS NULL) = (after_account IS NULL))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check3 CHECK (((NOT exhausted) OR ((disposition = 'NEW'::text) AND (after_account IS NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_unit_check CHECK ((unit > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_account; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_new_account (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    target_id uuid NOT NULL,
+    binding_digest text CONSTRAINT identity_epoch_foreign_follow_new_accou_binding_digest_not_null NOT NULL,
+    revision bigint NOT NULL,
+    eligible boolean NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_foreign_follow_new_accou_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_new_account_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_revision_check CHECK ((revision > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_unit_check CHECK ((unit > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_ack; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_new_ack (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    account_id uuid NOT NULL,
+    binding_digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_check CHECK ((partition_no = (((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_unit_check CHECK ((unit > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_target; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_new_target (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    target_id uuid NOT NULL,
+    binding_digest text CONSTRAINT identity_epoch_foreign_follow_new_targe_binding_digest_not_null NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_foreign_follow_new_targe_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_new_target_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_check CHECK ((partition_no = (((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_unit_check CHECK ((unit > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_old_target; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_old_target (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    target_id uuid NOT NULL,
+    binding_digest text CONSTRAINT identity_epoch_foreign_follow_old_targe_binding_digest_not_null NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_foreign_follow_old_targe_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_old_target_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_check CHECK ((partition_no = (((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_unit_check CHECK ((unit > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_recipient; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_recipient (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    disposition text NOT NULL,
+    account_id uuid NOT NULL,
+    blocked_home integer NOT NULL,
+    reason text NOT NULL,
+    transaction_id uuid NOT NULL,
+    source_xid xid,
+    old_target_partition integer,
+    old_target_epoch integer,
+    old_target_position bigint,
+    old_target_transaction_id uuid,
+    old_copy_transaction_id uuid,
+    new_source_xid xid,
+    new_account_partition integer,
+    new_account_epoch integer,
+    new_account_position bigint,
+    new_account_transaction_id uuid,
+    new_account_revision bigint,
+    new_account_eligible boolean,
+    new_copy_transaction_id uuid,
+    new_account_refresh boolean DEFAULT false CONSTRAINT identity_epoch_new_target_account_refresh_nn NOT NULL,
+    new_account_copy_xid xid,
+    new_target_partition integer,
+    new_target_epoch integer,
+    new_target_position bigint,
+    new_target_transaction_id uuid,
+    new_target_copy_transaction_id uuid,
+    new_target_copy_xid xid,
+    new_account_ack_epoch integer,
+    new_account_ack_position bigint,
+    new_account_ack_transaction_id uuid,
+    new_account_ack_copy_transaction_id uuid,
+    CONSTRAINT identity_epoch_foreign_follow_new_account_shape CHECK ((((new_source_xid IS NULL) AND (new_account_partition IS NULL) AND (new_account_epoch IS NULL) AND (new_account_position IS NULL) AND (new_account_transaction_id IS NULL) AND (new_account_revision IS NULL) AND (new_account_eligible IS NULL) AND (new_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_source_xid IS NOT NULL) AND (new_account_partition IS NOT NULL) AND (new_account_partition = (((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) / 16)) AND (new_account_epoch IS NOT NULL) AND (new_account_epoch > 0) AND (new_account_position IS NOT NULL) AND (new_account_position > 0) AND (new_account_transaction_id IS NOT NULL) AND (new_account_revision IS NOT NULL) AND (new_account_revision > 0) AND (new_account_eligible IS NOT NULL) AND (new_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_shape CHECK ((((new_target_copy_xid IS NULL) AND (new_account_ack_epoch IS NULL) AND (new_account_ack_position IS NULL) AND (new_account_ack_transaction_id IS NULL) AND (new_account_ack_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_target_copy_transaction_id IS NOT NULL) AND (new_target_copy_xid IS NOT NULL) AND (new_account_ack_epoch IS NOT NULL) AND (new_account_ack_epoch > 0) AND (new_account_ack_position IS NOT NULL) AND (new_account_ack_position > 0) AND (new_account_ack_transaction_id IS NOT NULL) AND (new_account_ack_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_shape CHECK ((((new_account_copy_xid IS NULL) AND (new_target_partition IS NULL) AND (new_target_epoch IS NULL) AND (new_target_position IS NULL) AND (new_target_transaction_id IS NULL) AND (new_target_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_copy_transaction_id IS NOT NULL) AND (new_account_copy_xid IS NOT NULL) AND (new_target_partition IS NOT NULL) AND ((new_target_partition >= 0) AND (new_target_partition <= 4095)) AND (new_target_epoch IS NOT NULL) AND (new_target_epoch > 0) AND (new_target_position IS NOT NULL) AND (new_target_position > 0) AND (new_target_transaction_id IS NOT NULL) AND (new_target_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_shape CHECK ((((source_xid IS NULL) AND (old_target_partition IS NULL) AND (old_target_epoch IS NULL) AND (old_target_position IS NULL) AND (old_target_transaction_id IS NULL) AND (old_copy_transaction_id IS NULL)) OR ((disposition = 'OLD'::text) AND (source_xid IS NOT NULL) AND (old_target_partition IS NOT NULL) AND ((old_target_partition >= 0) AND (old_target_partition <= 4095)) AND (old_target_epoch IS NOT NULL) AND (old_target_epoch > 0) AND (old_target_position IS NOT NULL) AND (old_target_position > 0) AND (old_target_transaction_id IS NOT NULL) AND (old_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_blocked_home_check CHECK (((blocked_home >= 0) AND (blocked_home <= 4095))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_check CHECK ((blocked_home <> partition_no)),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_reason_check CHECK ((reason = ANY (ARRAY['foreign-owner'::text, 'foreign-target'::text])))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_terminal; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_terminal (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    delivery_transaction_id uuid CONSTRAINT identity_epoch_foreign_follow__delivery_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_terminal_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_terminal_unit_check CHECK ((unit > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_receiving; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_receiving (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    receiving_partition integer NOT NULL,
+    receiving_epoch integer NOT NULL,
+    receiving_position bigint NOT NULL,
+    receiving_transaction_id uuid CONSTRAINT identity_epoch_foreign_receiv_receiving_transaction_id_not_null NOT NULL,
+    plan_transaction_id uuid NOT NULL,
+    seal_digest text NOT NULL,
+    settled boolean DEFAULT false NOT NULL,
+    CONSTRAINT identity_epoch_foreign_receiving_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_foreign_receiving_check1 CHECK ((receiving_partition <> partition_no)),
+    CONSTRAINT identity_epoch_foreign_receiving_effect_key_check CHECK (((octet_length(effect_key) >= 1) AND (octet_length(effect_key) <= 256))),
+    CONSTRAINT identity_epoch_foreign_receiving_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_epoch_check CHECK ((receiving_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_partition_check CHECK (((receiving_partition >= 0) AND (receiving_partition <= 4095))),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_position_check CHECK ((receiving_position > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: identity_epoch_mapping_follow_cursor; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_mapping_follow_cursor (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    final_unit integer NOT NULL,
+    completion_epoch integer NOT NULL,
+    completion_position bigint CONSTRAINT identity_epoch_mapping_follow_curs_completion_position_not_null NOT NULL,
+    completion_transaction_id uuid CONSTRAINT identity_epoch_mapping_follo_completion_transaction_id_not_null NOT NULL,
+    after_unit integer NOT NULL,
+    active_unit integer,
+    disposition text NOT NULL,
+    after_partition integer,
+    after_account uuid,
+    exhausted boolean NOT NULL,
+    transaction_id uuid NOT NULL,
+    dispatch_after_unit integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_curs_dispatch_after_unit_not_null NOT NULL,
+    foreign_verified_after integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_after_not_null NOT NULL,
+    foreign_verified_count integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_count_not_null NOT NULL,
+    foreign_verified_digest text,
+    foreign_verified_eof boolean DEFAULT false CONSTRAINT identity_epoch_mapping_follow_cur_foreign_verified_eof_not_null NOT NULL,
+    CONSTRAINT identity_epoch_mapping_follow_cursor_after_partition_check CHECK (((after_partition >= 0) AND (after_partition <= 4095))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_after_unit_check CHECK ((after_unit >= 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check1 CHECK ((after_unit <= final_unit)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check2 CHECK (((active_unit IS NULL) OR ((active_unit > after_unit) AND (active_unit <= final_unit)))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check3 CHECK (((after_partition IS NULL) = (after_account IS NULL))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check4 CHECK (((active_unit IS NOT NULL) OR ((disposition = 'OLD'::text) AND (after_account IS NULL)))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check5 CHECK (((NOT exhausted) OR (active_unit IS NULL))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_completion_epoch_check CHECK ((completion_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_completion_position_check CHECK ((completion_position > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_dispatch_after_unit_check CHECK ((dispatch_after_unit >= 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_final_unit_check CHECK ((final_unit > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_verification_shape CHECK ((((foreign_verified_count = 0) AND (foreign_verified_after = 0) AND (foreign_verified_digest IS NULL) AND (NOT foreign_verified_eof)) OR (exhausted AND (foreign_verified_count > 0) AND (foreign_verified_count <= foreign_verified_after) AND (foreign_verified_after <= final_unit) AND (foreign_verified_digest IS NOT NULL) AND (foreign_verified_digest ~ '^[0-9a-f]{64}$'::text))))
+);
+
+
+--
+-- Name: identity_epoch_mapping_follow_original_handoff; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_mapping_follow_original_handoff (
+    partition_no integer CONSTRAINT identity_epoch_mapping_follow_original_ha_partition_no_not_null NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint CONSTRAINT identity_epoch_mapping_follow_original_hando_job_epoch_not_null NOT NULL,
+    unit integer NOT NULL,
+    original uuid CONSTRAINT identity_epoch_mapping_follow_original_handof_original_not_null NOT NULL,
+    previous_terminal uuid CONSTRAINT identity_epoch_mapping_follow_origin_previous_terminal_not_null NOT NULL,
+    terminal uuid CONSTRAINT identity_epoch_mapping_follow_original_handof_terminal_not_null NOT NULL,
+    mapping_partition integer CONSTRAINT identity_epoch_mapping_follow_origin_mapping_partition_not_null NOT NULL,
+    mapping_epoch integer CONSTRAINT identity_epoch_mapping_follow_original_h_mapping_epoch_not_null NOT NULL,
+    mapping_position bigint CONSTRAINT identity_epoch_mapping_follow_origina_mapping_position_not_null NOT NULL,
+    mapping_transaction_id uuid CONSTRAINT identity_epoch_mapping_follow_o_mapping_transaction_id_not_null NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_mapping_follow_original__transaction_id_not_null NOT NULL,
+    enrollment_xid xid,
+    owner_eof_epoch integer,
+    owner_eof_position bigint,
+    owner_eof_transaction_id uuid,
+    old_target_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_old_follow_dispatch_nn NOT NULL,
+    new_account_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_new_follow_dispatch_nn NOT NULL,
+    new_target_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_new_target_dispatch_nn NOT NULL,
+    owner_follow_epoch integer,
+    owner_follow_position bigint,
+    owner_follow_transaction_id uuid,
+    owner_follow_copy_transaction_id uuid,
+    CONSTRAINT identity_epoch_foreign_follow_owner_eof_shape CHECK ((((enrollment_xid IS NULL) AND (owner_eof_epoch IS NULL) AND (owner_eof_position IS NULL) AND (owner_eof_transaction_id IS NULL)) OR ((enrollment_xid IS NOT NULL) AND (owner_eof_epoch IS NOT NULL) AND (owner_eof_epoch > 0) AND (owner_eof_position IS NOT NULL) AND (owner_eof_position > 0) AND (owner_eof_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_mapping_follow_original_h_mapping_position_check CHECK ((mapping_position > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_original_hand_mapping_epoch_check CHECK ((mapping_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_check1 CHECK ((mapping_partition = (((get_byte(uuid_send(original), 10) * 256) + get_byte(uuid_send(original), 11)) / 16))),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_check2 CHECK ((mapping_partition <> partition_no)),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_owner_shape CHECK ((((owner_follow_epoch IS NULL) AND (owner_follow_position IS NULL) AND (owner_follow_transaction_id IS NULL) AND (owner_follow_copy_transaction_id IS NULL)) OR ((owner_follow_epoch IS NOT NULL) AND (owner_follow_epoch > 0) AND (owner_follow_position IS NOT NULL) AND (owner_follow_position > 0) AND (owner_follow_transaction_id IS NOT NULL) AND (owner_follow_copy_transaction_id IS NOT NULL))))
+);
+
+
+--
 -- Name: identity_epoch_participant_handoff; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -5230,10 +5723,12 @@ CREATE TABLE library.identity_epoch_participant_scope (
     after_effect_key text DEFAULT ''::text NOT NULL,
     after_disposition text DEFAULT ''::text NOT NULL,
     exhausted boolean DEFAULT false NOT NULL,
+    owner_readback jsonb,
     CONSTRAINT identity_epoch_participant_scope_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
     CONSTRAINT identity_epoch_participant_scope_check1 CHECK ((source_route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT identity_epoch_participant_scope_check2 CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
     CONSTRAINT identity_epoch_participant_scope_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_participant_scope_owner_readback_check CHECK (((owner_readback IS NULL) OR ((octet_length((owner_readback)::text) <= 1024) AND COALESCE(((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text, 'empty'::text])), false)))),
     CONSTRAINT identity_epoch_participant_scope_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT identity_epoch_participant_scope_plan_key_check CHECK ((octet_length(plan_key) = 64)),
     CONSTRAINT identity_epoch_participant_scope_source_route_check CHECK (((source_route >= 0) AND (source_route <= 65535)))
@@ -5309,6 +5804,36 @@ CREATE TABLE library.identity_epoch_source_basis (
 
 
 --
+-- Name: identity_epoch_tombstone_ticket; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_tombstone_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid NOT NULL,
+    source_finish jsonb NOT NULL,
+    tombstone_fence jsonb NOT NULL,
+    scope_version bigint NOT NULL,
+    seal_digest text NOT NULL,
+    driver_manifest_digest text NOT NULL,
+    proof_digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_tombstone_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_tombstone_ticket_driver_manifest_digest_check CHECK ((driver_manifest_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_proof_digest_check CHECK ((proof_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_scope_version_check CHECK ((scope_version > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_source_finish_check CHECK ((octet_length((source_finish)::text) <= 256)),
+    CONSTRAINT identity_epoch_tombstone_ticket_tombstone_fence_check CHECK ((octet_length((tombstone_fence)::text) <= 256))
+);
+
+
+--
 -- Name: identity_scope_effect; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -5323,6 +5848,20 @@ CREATE TABLE library.identity_scope_effect (
     CONSTRAINT identity_scope_effect_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text, 'first-apply'::text, 'handoff'::text]))),
     CONSTRAINT identity_scope_effect_effect_key_check CHECK (((octet_length(effect_key) >= 1) AND (octet_length(effect_key) <= 256))),
     CONSTRAINT identity_scope_effect_operation_check CHECK ((octet_length((operation)::text) <= 4096))
+);
+
+
+--
+-- Name: identity_scope_label_absence; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_scope_label_absence (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    canonical_subject_id uuid NOT NULL,
+    stored_subject_id uuid NOT NULL,
+    label_id uuid NOT NULL
 );
 
 
@@ -5357,11 +5896,13 @@ CREATE TABLE library.identity_scope_plan (
     old_state jsonb,
     frontier jsonb NOT NULL,
     seal_transaction_id uuid,
+    foreign_readback jsonb,
     CONSTRAINT identity_scope_plan_capture_frontier_check CHECK ((octet_length((capture_frontier)::text) <= 2048)),
     CONSTRAINT identity_scope_plan_check CHECK (((after_subject IS NULL) = (after_fact IS NULL))),
     CONSTRAINT identity_scope_plan_check1 CHECK (((state <> 'sealed'::text) OR (seal_transaction_id IS NOT NULL))),
     CONSTRAINT identity_scope_plan_check2 CHECK (((state <> 'sealed'::text) OR ((driver = 'done'::text) AND (phase = 'raw'::text)))),
     CONSTRAINT identity_scope_plan_driver_check CHECK ((driver = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text, 'done'::text]))),
+    CONSTRAINT identity_scope_plan_foreign_readback_check CHECK (((foreign_readback IS NULL) OR ((octet_length((foreign_readback)::text) <= 2048) AND (jsonb_typeof(foreign_readback) = 'object'::text) AND (foreign_readback ?& ARRAY['state'::text, 'frontier'::text]) AND ((foreign_readback ->> 'state'::text) = ANY (ARRAY['replaying'::text, 'matched'::text, 'mismatch'::text]))))),
     CONSTRAINT identity_scope_plan_frontier_check CHECK ((octet_length((frontier)::text) <= 2048)),
     CONSTRAINT identity_scope_plan_job_epoch_check CHECK ((job_epoch > 0)),
     CONSTRAINT identity_scope_plan_job_writer_fence_check CHECK ((octet_length((job_writer_fence)::text) <= 2048)),
@@ -5389,6 +5930,53 @@ CREATE TABLE library.identity_scope_seal (
     transaction_id uuid NOT NULL,
     CONSTRAINT identity_scope_seal_capture_frontier_check CHECK ((octet_length((capture_frontier)::text) <= 2048)),
     CONSTRAINT identity_scope_seal_frontier_check CHECK ((octet_length((frontier)::text) <= 2048))
+);
+
+
+--
+-- Name: identity_scope_writer_round; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_scope_writer_round (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    round_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    ticket_digest text NOT NULL,
+    source_proof text NOT NULL,
+    directory_transaction_id uuid NOT NULL,
+    first_apply_transaction_id uuid NOT NULL,
+    state text NOT NULL,
+    transaction_id uuid NOT NULL,
+    withdrawal_transaction_id uuid,
+    source_release jsonb,
+    CONSTRAINT identity_scope_writer_round_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_scope_writer_round_check1 CHECK (((state = 'closed'::text) = (source_release IS NOT NULL))),
+    CONSTRAINT identity_scope_writer_round_check2 CHECK (((state = 'active'::text) = (withdrawal_transaction_id IS NULL))),
+    CONSTRAINT identity_scope_writer_round_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_scope_writer_round_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_scope_writer_round_source_proof_check CHECK ((source_proof ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_scope_writer_round_source_release_check CHECK ((octet_length((source_release)::text) <= 256)),
+    CONSTRAINT identity_scope_writer_round_state_check CHECK ((state = ANY (ARRAY['active'::text, 'withdrawing'::text, 'closed'::text]))),
+    CONSTRAINT identity_scope_writer_round_ticket_digest_check CHECK ((ticket_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: identity_scope_writer_round_release; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_scope_writer_round_release (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    fence_kind text GENERATED ALWAYS AS ('collection'::text) STORED,
+    round_id uuid NOT NULL,
+    ticket_digest text NOT NULL,
+    withdrawal_transaction_id uuid CONSTRAINT identity_scope_writer_round__withdrawal_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_scope_writer_round_release_ticket_digest_check CHECK ((ticket_digest ~ '^[0-9a-f]{64}$'::text))
 );
 
 
@@ -5966,7 +6554,9 @@ CREATE TABLE library.native_source_fence (
     owner_id uuid NOT NULL,
     generation bigint DEFAULT 0 NOT NULL,
     account_id uuid,
+    identity_writer_guard jsonb,
     CONSTRAINT native_source_fence_generation_check CHECK ((generation >= 0)),
+    CONSTRAINT native_source_fence_identity_writer_guard_check CHECK (((identity_writer_guard IS NULL) OR ((jsonb_typeof(identity_writer_guard) = 'object'::text) AND (octet_length((identity_writer_guard)::text) <= 2048) AND COALESCE(((identity_writer_guard ->> 'proof'::text) ~ '^[0-9a-f]{64}$'::text), false) AND COALESCE(((identity_writer_guard ->> 'transactionId'::text) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'::text), false)))),
     CONSTRAINT native_source_fence_kind_check CHECK ((kind = ANY (ARRAY['collection'::text, 'account'::text]))),
     CONSTRAINT native_source_fence_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
@@ -6011,7 +6601,6 @@ CREATE TABLE library.owner_identity_candidate (
     original_id uuid NOT NULL,
     support bigint NOT NULL,
     CONSTRAINT owner_identity_candidate_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
-    CONSTRAINT owner_identity_candidate_check1 CHECK ((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4))),
     CONSTRAINT owner_identity_candidate_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT owner_identity_candidate_support_check2 CHECK ((support > 0))
 );
@@ -6030,8 +6619,8 @@ CREATE TABLE library.owner_identity_candidate_support (
     incarnation text NOT NULL,
     role text NOT NULL,
     fact_id uuid NOT NULL,
+    CONSTRAINT owner_identity_candidate_support_canonical_placement CHECK (((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4)) OR ((source_id = library.everything_source_id(owner_id)) AND (incarnation = ((source_id)::text || ':everything'::text)) AND (role = ANY (ARRAY['entry'::text, 'label'::text, 'session'::text, 'copy'::text]))))),
     CONSTRAINT owner_identity_candidate_support_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
-    CONSTRAINT owner_identity_candidate_support_check1 CHECK ((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4))),
     CONSTRAINT owner_identity_candidate_support_incarnation_check CHECK (((octet_length(incarnation) >= 1) AND (octet_length(incarnation) <= 128))),
     CONSTRAINT owner_identity_candidate_support_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT owner_identity_candidate_support_role_check CHECK ((role = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text])))
@@ -6128,6 +6717,44 @@ CREATE TABLE library.owner_write_counter (
     CONSTRAINT owner_write_counter_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT owner_write_counter_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT owner_write_counter_seq_check CHECK ((seq >= 0))
+);
+
+
+--
+-- Name: passage_bookmark_set; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.passage_bookmark_set (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    bookmarks jsonb NOT NULL,
+    CONSTRAINT passage_bookmark_set_bookmarks_check CHECK (
+CASE
+    WHEN (jsonb_typeof(bookmarks) = 'array'::text) THEN ((jsonb_array_length(bookmarks) >= 1) AND (jsonb_array_length(bookmarks) <= 32))
+    ELSE false
+END),
+    CONSTRAINT passage_bookmark_set_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT passage_bookmark_set_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: passage_notebook_import; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.passage_notebook_import (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    source_account_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    source_bookmark_id uuid NOT NULL,
+    recipient_bookmark_id uuid NOT NULL,
+    CONSTRAINT passage_notebook_import_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT passage_notebook_import_check1 CHECK ((route = ((get_byte(uuid_send(recipient_bookmark_id), 10) * 256) + get_byte(uuid_send(recipient_bookmark_id), 11)))),
+    CONSTRAINT passage_notebook_import_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
 
@@ -6252,6 +6879,7 @@ CREATE TABLE library.progress_session (
     reading_insights_initialized boolean DEFAULT false NOT NULL,
     journal_assessment_presence text DEFAULT 'absent'::text,
     reading_insights_assessment_initialized boolean DEFAULT false CONSTRAINT progress_session_reading_insights_assessment_initializ_not_null NOT NULL,
+    hosted_source jsonb,
     CONSTRAINT progress_session_additional_measures_check CHECK (
 CASE
     WHEN (jsonb_typeof(additional_measures) = 'array'::text) THEN ((jsonb_array_length(additional_measures) <= 7) AND (octet_length((additional_measures)::text) <= 4096) AND ((mode = 'scalar_amount'::text) OR (additional_measures = '[]'::jsonb)))
@@ -8246,6 +8874,142 @@ ALTER TABLE ONLY library.hosted_reading_unsupported
 
 
 --
+-- Name: identity_epoch_admitted_directory_positive identity_epoch_admitted_directory_positive_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_admitted_directory_positive
+    ADD CONSTRAINT identity_epoch_admitted_directory_positive_pkey PRIMARY KEY (partition_no, job_id, job_epoch);
+
+
+--
+-- Name: identity_epoch_directory_sealed_first_apply identity_epoch_directory_sealed_first_apply_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_directory_sealed_first_apply
+    ADD CONSTRAINT identity_epoch_directory_sealed_first_apply_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation);
+
+
+--
+-- Name: identity_epoch_directory_writer_custody identity_epoch_directory_writer_custody_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_directory_writer_custody
+    ADD CONSTRAINT identity_epoch_directory_writer_custody_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation);
+
+
+--
+-- Name: identity_epoch_early_tombstone_adoption identity_epoch_early_tombstone_adoption_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_early_tombstone_adoption
+    ADD CONSTRAINT identity_epoch_early_tombstone_adoption_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
+
+
+--
+-- Name: identity_epoch_early_tombstone_ticket identity_epoch_early_tombstone_ticket_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_early_tombstone_ticket
+    ADD CONSTRAINT identity_epoch_early_tombstone_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
+
+
+--
+-- Name: identity_epoch_early_tombstone_withdrawal identity_epoch_early_tombstone_withdrawal_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_early_tombstone_withdrawal
+    ADD CONSTRAINT identity_epoch_early_tombstone_withdrawal_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
+
+
+--
+-- Name: identity_epoch_foreign_consumed_ticket identity_epoch_foreign_consumed_ticket_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_consumed_ticket
+    ADD CONSTRAINT identity_epoch_foreign_consumed_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
+
+
+--
+-- Name: identity_epoch_foreign_follow_delivery identity_epoch_foreign_follow_delivery_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_delivery
+    ADD CONSTRAINT identity_epoch_foreign_follow_delivery_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit);
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_account identity_epoch_foreign_follow_new_account_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_new_account
+    ADD CONSTRAINT identity_epoch_foreign_follow_new_account_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest);
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_ack identity_epoch_foreign_follow_new_ack_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_new_ack
+    ADD CONSTRAINT identity_epoch_foreign_follow_new_ack_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest);
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_target identity_epoch_foreign_follow_new_target_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_new_target
+    ADD CONSTRAINT identity_epoch_foreign_follow_new_target_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest);
+
+
+--
+-- Name: identity_epoch_foreign_follow_old_target identity_epoch_foreign_follow_old_target_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_old_target
+    ADD CONSTRAINT identity_epoch_foreign_follow_old_target_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest);
+
+
+--
+-- Name: identity_epoch_foreign_follow_recipient identity_epoch_foreign_follow_recipient_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_recipient
+    ADD CONSTRAINT identity_epoch_foreign_follow_recipient_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, disposition, account_id);
+
+
+--
+-- Name: identity_epoch_foreign_follow_terminal identity_epoch_foreign_follow_terminal_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_terminal
+    ADD CONSTRAINT identity_epoch_foreign_follow_terminal_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit);
+
+
+--
+-- Name: identity_epoch_foreign_receiving identity_epoch_foreign_receiving_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_receiving
+    ADD CONSTRAINT identity_epoch_foreign_receiving_pkey PRIMARY KEY (partition_no, job_id, job_epoch, effect_key);
+
+
+--
+-- Name: identity_epoch_mapping_follow_cursor identity_epoch_mapping_follow_cursor_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_mapping_follow_cursor
+    ADD CONSTRAINT identity_epoch_mapping_follow_cursor_pkey PRIMARY KEY (partition_no, job_id, job_epoch);
+
+
+--
+-- Name: identity_epoch_mapping_follow_original_handoff identity_epoch_mapping_follow_original_handoff_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_mapping_follow_original_handoff
+    ADD CONSTRAINT identity_epoch_mapping_follow_original_handoff_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit);
+
+
+--
 -- Name: identity_epoch_participant_handoff identity_epoch_participant_handoff_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -8278,11 +9042,27 @@ ALTER TABLE ONLY library.identity_epoch_source_basis
 
 
 --
+-- Name: identity_epoch_tombstone_ticket identity_epoch_tombstone_ticket_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_tombstone_ticket
+    ADD CONSTRAINT identity_epoch_tombstone_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
+
+
+--
 -- Name: identity_scope_effect identity_scope_effect_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
 ALTER TABLE ONLY library.identity_scope_effect
     ADD CONSTRAINT identity_scope_effect_pkey PRIMARY KEY (route, collection_id, plan_key, effect_key, disposition);
+
+
+--
+-- Name: identity_scope_label_absence identity_scope_label_absence_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_label_absence
+    ADD CONSTRAINT identity_scope_label_absence_pkey PRIMARY KEY (route, collection_id, generation, canonical_subject_id, stored_subject_id, label_id);
 
 
 --
@@ -8299,6 +9079,22 @@ ALTER TABLE ONLY library.identity_scope_plan
 
 ALTER TABLE ONLY library.identity_scope_seal
     ADD CONSTRAINT identity_scope_seal_pkey PRIMARY KEY (route, collection_id, plan_key, version);
+
+
+--
+-- Name: identity_scope_writer_round identity_scope_writer_round_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_writer_round
+    ADD CONSTRAINT identity_scope_writer_round_pkey PRIMARY KEY (partition_no, job_id, job_epoch, round_id, generation, sequence);
+
+
+--
+-- Name: identity_scope_writer_round_release identity_scope_writer_round_release_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_writer_round_release
+    ADD CONSTRAINT identity_scope_writer_round_release_pkey PRIMARY KEY (route, collection_id, round_id, ticket_digest);
 
 
 --
@@ -8603,6 +9399,22 @@ ALTER TABLE ONLY library.owner_member_support
 
 ALTER TABLE ONLY library.owner_write_counter
     ADD CONSTRAINT owner_write_counter_pkey PRIMARY KEY (route, account_id);
+
+
+--
+-- Name: passage_bookmark_set passage_bookmark_set_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.passage_bookmark_set
+    ADD CONSTRAINT passage_bookmark_set_pkey PRIMARY KEY (route, account_id, catalogue_id, publication_revision_id);
+
+
+--
+-- Name: passage_notebook_import passage_notebook_import_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.passage_notebook_import
+    ADD CONSTRAINT passage_notebook_import_pkey PRIMARY KEY (route, account_id, source_account_id, catalogue_id, publication_revision_id, source_bookmark_id);
 
 
 --
@@ -9652,6 +10464,13 @@ CREATE INDEX copy_live_created ON library.copy USING btree (route, account_id, c
 
 
 --
+-- Name: copy_live_location_created; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX copy_live_location_created ON library.copy USING btree (route, account_id, location, created_at, copy_id) WHERE (deletion_id IS NULL);
+
+
+--
 -- Name: copy_live_profile_pending; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -9673,24 +10492,38 @@ CREATE INDEX copy_live_subject_created ON library.copy USING btree (route, accou
 
 
 --
+-- Name: copy_loan_history_direction_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX copy_loan_history_direction_seek ON library.copy_loan USING btree (route, account_id, direction, COALESCE(returned_on, voided_on) DESC, loan_id DESC) WHERE (COALESCE(returned_on, voided_on) IS NOT NULL);
+
+
+--
 -- Name: copy_loan_history_seek; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX copy_loan_history_seek ON library.copy_loan USING btree (route, account_id, returned_on DESC, loan_id DESC) WHERE (returned_on IS NOT NULL);
+CREATE INDEX copy_loan_history_seek ON library.copy_loan USING btree (route, account_id, COALESCE(returned_on, voided_on) DESC, loan_id DESC) WHERE (COALESCE(returned_on, voided_on) IS NOT NULL);
 
 
 --
 -- Name: copy_loan_one_open_per_copy; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE UNIQUE INDEX copy_loan_one_open_per_copy ON library.copy_loan USING btree (route, account_id, copy_id) WHERE (returned_on IS NULL);
+CREATE UNIQUE INDEX copy_loan_one_open_per_copy ON library.copy_loan USING btree (route, account_id, copy_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
+
+
+--
+-- Name: copy_loan_open_direction_due_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX copy_loan_open_direction_due_seek ON library.copy_loan USING btree (route, account_id, direction, due_on, loan_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
 
 
 --
 -- Name: copy_loan_open_due_seek; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX copy_loan_open_due_seek ON library.copy_loan USING btree (route, account_id, due_on, loan_id) WHERE (returned_on IS NULL);
+CREATE INDEX copy_loan_open_due_seek ON library.copy_loan USING btree (route, account_id, due_on, loan_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
 
 
 --
@@ -9946,6 +10779,13 @@ CREATE INDEX follow_count_pair_follower ON library.follow_count_pair USING btree
 
 
 --
+-- Name: follow_count_pair_identity_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX follow_count_pair_identity_seek ON library.follow_count_pair USING btree (route, target_id, original_id, ((((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) >> 4)), account_id) WHERE (target_type = 'subject'::text);
+
+
+--
 -- Name: follow_count_pair_original; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -9995,6 +10835,48 @@ CREATE INDEX hosted_reading_activity_idx ON library.hosted_reading USING btree (
 
 
 --
+-- Name: identity_epoch_foreign_follow_new_account_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_foreign_follow_new_account_pending ON library.identity_epoch_foreign_follow_recipient USING btree (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'NEW'::text) AND ((new_account_transaction_id IS NULL) OR new_account_refresh));
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_ack_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_foreign_follow_new_ack_pending ON library.identity_epoch_foreign_follow_recipient USING btree (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'NEW'::text) AND (new_account_ack_transaction_id IS NULL));
+
+
+--
+-- Name: identity_epoch_foreign_follow_new_target_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_foreign_follow_new_target_pending ON library.identity_epoch_foreign_follow_recipient USING btree (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'NEW'::text) AND (new_account_transaction_id IS NOT NULL) AND (new_target_transaction_id IS NULL) AND (NOT new_account_refresh));
+
+
+--
+-- Name: identity_epoch_foreign_follow_old_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_foreign_follow_old_pending ON library.identity_epoch_foreign_follow_recipient USING btree (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'OLD'::text) AND (old_target_transaction_id IS NULL));
+
+
+--
+-- Name: identity_epoch_foreign_receiving_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_foreign_receiving_pending ON library.identity_epoch_foreign_receiving USING btree (partition_no, job_id, job_epoch, effect_key) WHERE (NOT settled);
+
+
+--
+-- Name: identity_epoch_mapping_follow_original_dispatch; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_mapping_follow_original_dispatch ON library.identity_epoch_mapping_follow_original_handoff USING btree (partition_no, job_id, job_epoch, unit) WHERE (owner_follow_transaction_id IS NULL);
+
+
+--
 -- Name: identity_epoch_participant_follow_pending; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -10027,6 +10909,20 @@ CREATE INDEX identity_epoch_participant_pending ON library.identity_epoch_partic
 --
 
 CREATE INDEX identity_epoch_participant_scope_owner ON library.identity_epoch_participant_scope USING btree (partition_no, owner_id, job_id, job_epoch);
+
+
+--
+-- Name: identity_epoch_participant_scope_owner_readback; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_participant_scope_owner_readback ON library.identity_epoch_participant_scope USING btree (partition_no, job_id, job_epoch, ((owner_readback ->> 'state'::text)) DESC, source_route, source_id, plan_key) WHERE (exhausted AND ((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text])));
+
+
+--
+-- Name: identity_epoch_participant_scope_owner_verification; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_participant_scope_owner_verification ON library.identity_epoch_participant_scope USING btree (partition_no, job_id, job_epoch, ((owner_readback ->> 'state'::text)) DESC, source_route, source_id, plan_key) WHERE (exhausted AND ((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text])) AND (((owner_readback -> 'verification'::text) ->> 'state'::text) IS DISTINCT FROM 'matched'::text));
 
 
 --
@@ -10076,6 +10972,13 @@ CREATE INDEX identity_scope_plan_owner ON library.identity_scope_plan USING btre
 --
 
 CREATE INDEX identity_scope_plan_pending ON library.identity_scope_plan USING btree (route, job_id, job_epoch, collection_id, plan_key) WHERE (state = 'building'::text);
+
+
+--
+-- Name: identity_scope_writer_round_open; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE UNIQUE INDEX identity_scope_writer_round_open ON library.identity_scope_writer_round USING btree (partition_no, job_id, job_epoch, generation, sequence) WHERE (state <> 'closed'::text);
 
 
 --
@@ -10793,6 +11696,13 @@ CREATE INDEX type_preparation_request ON library.type_preparation_header USING b
 
 
 --
+-- Name: owner_identity_candidate account_placed_identity_candidate_guard; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER account_placed_identity_candidate_guard BEFORE INSERT OR UPDATE ON library.owner_identity_candidate FOR EACH ROW EXECUTE FUNCTION library.guard_account_placed_identity_candidate();
+
+
+--
 -- Name: collection_kind_consent_consumer collection_kind_original_cancel; Type: TRIGGER; Schema: library; Owner: -
 --
 
@@ -11294,6 +12204,13 @@ CREATE TRIGGER live_copy_listing_guard BEFORE INSERT OR UPDATE ON library.subjec
 --
 
 CREATE TRIGGER live_copy_listing_version_guard BEFORE INSERT OR UPDATE ON library.subject_collection_version FOR EACH ROW EXECUTE FUNCTION library.guard_live_copy_listing();
+
+
+--
+-- Name: native_source_fence native_identity_source_writer_guard; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER native_identity_source_writer_guard BEFORE DELETE OR UPDATE OF route, kind, owner_id, generation, account_id ON library.native_source_fence FOR EACH ROW EXECUTE FUNCTION library.guard_native_identity_source_writer();
 
 
 --
@@ -12192,11 +13109,27 @@ ALTER TABLE ONLY library.hosted_reading_unsupported
 
 
 --
+-- Name: identity_epoch_foreign_follow_recipient identity_epoch_foreign_follow_partition_no_job_id_job_epoc_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_recipient
+    ADD CONSTRAINT identity_epoch_foreign_follow_partition_no_job_id_job_epoc_fkey FOREIGN KEY (partition_no, job_id, job_epoch, unit) REFERENCES library.identity_epoch_foreign_follow_delivery(partition_no, job_id, job_epoch, unit);
+
+
+--
 -- Name: identity_scope_effect identity_scope_effect_route_collection_id_plan_key_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
 --
 
 ALTER TABLE ONLY library.identity_scope_effect
     ADD CONSTRAINT identity_scope_effect_route_collection_id_plan_key_fkey FOREIGN KEY (route, collection_id, plan_key) REFERENCES library.identity_scope_plan(route, collection_id, plan_key);
+
+
+--
+-- Name: identity_scope_label_absence identity_scope_label_absence_generation_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_label_absence
+    ADD CONSTRAINT identity_scope_label_absence_generation_fkey FOREIGN KEY (route, collection_id, generation) REFERENCES library.canonical_source_generation(route, collection_id, generation);
 
 
 --
@@ -12229,6 +13162,14 @@ ALTER TABLE ONLY library.identity_scope_plan
 
 ALTER TABLE ONLY library.identity_scope_seal
     ADD CONSTRAINT identity_scope_seal_route_collection_id_plan_key_fkey FOREIGN KEY (route, collection_id, plan_key) REFERENCES library.identity_scope_plan(route, collection_id, plan_key);
+
+
+--
+-- Name: identity_scope_writer_round_release identity_scope_writer_round_r_route_fence_kind_collection__fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_writer_round_release
+    ADD CONSTRAINT identity_scope_writer_round_r_route_fence_kind_collection__fkey FOREIGN KEY (route, fence_kind, collection_id) REFERENCES library.native_source_fence(route, kind, owner_id) ON DELETE CASCADE;
 
 
 --

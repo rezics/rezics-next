@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseBindingInspectionArgs, runBindingInspectionCli } from '../src/binding-inspection-cli.ts';
+import { parseBindingInspectionArgs, runBindingInspectionCli } from '../src/ops/inspection/binding-inspection-cli.ts';
 
 test('binding inspection help is self-contained and rejects import-only options', async () => {
   expect(parseBindingInspectionArgs(['--help'])).toBe('help');

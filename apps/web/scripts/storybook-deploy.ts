@@ -13,6 +13,7 @@ type DeploymentOptions = {
   force?: boolean;
   commit?: string;
   cloudflareOutputDir?: string;
+  keepRouting?: boolean;
   localPublication?: boolean;
   sourceOnly?: boolean;
   build: (localPublicationCommit?: string) => Promise<void>;
@@ -21,12 +22,14 @@ type DeploymentOptions = {
   validate?: (localPublicationCommit?: string) => Promise<void>;
   wrangler: (args: string[]) => Promise<string>;
   fetchBuild?: () => Promise<{ commit?: string }>;
+  waitForLiveBuildRetry?: () => Promise<void>;
   isTreeClean?: () => Promise<string[]>;
   print: (line: string) => void;
 };
 
 export async function runDeployment(options: DeploymentOptions): Promise<void> {
   const expectedCommit = options.commit;
+  const readLiveBuild = options.fetchBuild ?? fetchLiveBuild;
   if (!options.dryRun && !expectedCommit)
     throw new Error('The built commit SHA is required to verify the live Storybook.');
   if (options.localPublication && (!expectedCommit || !/^[0-9a-f]{40}$/.test(expectedCommit)))
@@ -43,7 +46,7 @@ export async function runDeployment(options: DeploymentOptions): Promise<void> {
     }
     if (!options.force && !options.sourceOnly) {
       try {
-        const liveBuild = await (options.fetchBuild ?? fetchLiveBuild)();
+        const liveBuild = await readLiveBuild();
         if (liveBuild.commit === expectedCommit) {
           options.print(`Already published ${expectedCommit}`);
           return;
@@ -91,18 +94,32 @@ export async function runDeployment(options: DeploymentOptions): Promise<void> {
   const version = uploaded.match(/Version ID:\s*([\w-]+)/i)?.[1] ?? uploaded.match(/version\s+([\w-]+)/i)?.[1];
   if (!version) throw new Error('Wrangler upload did not report the uploaded version ID.');
   await options.wrangler(['versions', 'deploy', `${version}@100`, '--config', config, '--yes']);
-  await options.wrangler(['triggers', 'deploy', '--config', config]);
-  const liveBuild = await (options.fetchBuild ?? fetchLiveBuild)();
-  if (liveBuild.commit !== expectedCommit) {
-    throw new Error(
-      `Live build does not name the deployed commit ${expectedCommit} (found ${liveBuild.commit ?? 'none'}).`,
-    );
-  }
+  if (!options.keepRouting) await options.wrangler(['triggers', 'deploy', '--config', config]);
+  await verifyLiveCommit(expectedCommit!, readLiveBuild, options.waitForLiveBuildRetry);
   options.print(
     options.sourceOnly
       ? `Published source-only ${version}\nSmoke reviews (all six): deferred.\nAcceptance: deferred.`
       : `Published ${version}`,
   );
+}
+
+async function verifyLiveCommit(
+  expectedCommit: string,
+  readLiveBuild: NonNullable<DeploymentOptions['fetchBuild']>,
+  waitForRetry = () => Bun.sleep(2000),
+): Promise<void> {
+  let observation = 'no commit returned';
+  for (let attempt = 0; attempt < 15; attempt++) {
+    if (attempt > 0) await waitForRetry();
+    try {
+      const { commit } = await readLiveBuild();
+      if (commit === expectedCommit) return;
+      observation = `found ${commit ?? 'none'}`;
+    } catch (error) {
+      observation = `last read failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+  throw new Error(`Live build does not name the deployed commit ${expectedCommit} (${observation}).`);
 }
 
 type StatusOptions = {
@@ -148,6 +165,7 @@ function getCurrentCommit(): string {
 async function fetchLiveBuild(): Promise<{ commit?: string }> {
   const response = await fetch('https://storybook.rezics.com/build.json', {
     cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
     headers: { 'User-Agent': 'rezics-storybook-publication/1.0' },
   });
   if (!response.ok) throw new Error(`Could not verify the live Storybook build (${response.status}).`);
@@ -180,6 +198,7 @@ export async function validateStorybook(localPublicationCommit?: string): Promis
   const commit = getCurrentCommit();
   const archive = resolve(root, '.temp/storybook-publication/validated-output.archive');
   const validationEnvironment = { ...process.env };
+  delete validationEnvironment.CLOUDFLARE_API_TOKEN;
   delete validationEnvironment[localStorybookPublicationRevisionEnvironment];
   delete validationEnvironment.STORYBOOK_SOURCE_ONLY_PUBLICATION;
   if (localPublicationCommit)
@@ -254,6 +273,7 @@ if (import.meta.main) {
         await runDeployment({
           dryRun: args.includes('--dry-run'),
           force: args.includes('--force'),
+          keepRouting: args.includes('--keep-routing'),
           localPublication,
           sourceOnly,
           validate: validateStorybook,

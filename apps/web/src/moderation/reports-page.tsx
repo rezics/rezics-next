@@ -20,7 +20,7 @@ import { moderationEvidence } from './target-context';
 import { m } from '../paraglide/messages.js';
 import { csrfHeaders } from '../threads/composer';
 import { actionOnReport } from './actions';
-import { BoardReportQueue, type ReportQueueAction } from '../stories/patterns/board-report-queue/board-report-queue';
+import { BoardReportQueue, type ReportQueueAction } from './board-report-queue';
 import type { Report, ReportedRevision, ResolvedReportTarget } from './reports-read';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -206,6 +206,7 @@ export function ModerationReportsPage(props: {
     );
   const { page } = current;
   const input = page.input;
+  if (!input.boardId) return null;
   return (
     <div
       onClickCapture={(event) => {
@@ -355,8 +356,10 @@ function ReportsView({
     .filter(Boolean)
     .join('&');
   const selectedQuery = new URLSearchParams(selection).toString();
-  const reportsHref = `?${filters ? `${filters}&` : ''}${selectedQuery}`;
-  const appealsHref = `?tab=appeals${filters ? `&${filters}` : ''}`;
+  const queuePath = boardId ? localizeHref(`/boards/${encodeURIComponent(boardId)}/moderation`) : '';
+  const query = filters ? `${filters}&${selectedQuery}` : selectedQuery;
+  const reportsHref = `${queuePath}?${query}`;
+  const appealsHref = `${queuePath}?tab=appeals&${query}`;
   const selectedStatus = {
     all: m.moderation_filter_all_status(),
     pending: m.moderation_filter_pending(),
@@ -434,14 +437,14 @@ function ReportsView({
         {tab === 'reports' ? (
           <span
             aria-current="page"
-            className="inline-flex max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
+            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
           >
             {m.moderation_reports_tab()}
           </span>
         ) : (
           <a
             href={reportsHref}
-            className="inline-flex max-w-full items-center border-b-2 border-transparent px-3 hover:underline"
+            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-3 hover:underline"
           >
             {m.moderation_reports_tab()}
           </a>
@@ -449,14 +452,14 @@ function ReportsView({
         {tab === 'appeals' ? (
           <span
             aria-current="page"
-            className="inline-flex max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
+            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
           >
             {m.moderation_appeals_tab()}
           </span>
         ) : (
           <a
             href={appealsHref}
-            className="inline-flex max-w-full items-center border-b-2 border-transparent px-3 hover:underline"
+            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-3 hover:underline"
           >
             {m.moderation_appeals_tab()}
           </a>

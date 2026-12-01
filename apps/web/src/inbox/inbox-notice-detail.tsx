@@ -1,17 +1,27 @@
 import type { NoticeInboxItem } from '@rezics/client';
+import type { ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Bell, ExternalLink, Flag, Gavel, MessageCircleReply } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
-import { inboxOpenHref, inboxTargetContext, type InboxSelection } from './inbox-read';
+import { inboxOpenHref, inboxTargetContext, type InboxPageQuery, type InboxSelection } from './inbox-read';
 import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
+import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 
-export function inboxNoticeBackHref(selection: InboxSelection, cursor?: string): string {
+export function inboxNoticeBackHref(selection: InboxSelection, cursor?: string, kind?: InboxPageQuery['kind']): string {
   const query = new URLSearchParams({ selection });
+  if (kind !== undefined) query.set('kind', kind);
   if (cursor !== undefined) query.set('cursor', cursor);
   return localizeHref(`/inbox?${query.toString()}`);
+}
+
+export function inboxNoticeDetailHref(noticeId: string, { selection, kind, cursor }: InboxPageQuery): string {
+  const query = new URLSearchParams({ noticeId, selection });
+  if (kind !== undefined) query.set('kind', kind);
+  if (cursor !== undefined) query.set('cursor', cursor);
+  return localizeHref(`/inbox/notice?${query.toString()}`);
 }
 
 function eventKind(notice: NoticeInboxItem) {
@@ -33,12 +43,16 @@ export function InboxNoticeDetailView({
   notice,
   selection,
   cursor,
+  kind,
   content,
+  acknowledgement,
 }: {
   notice: NoticeInboxItem;
   selection: InboxSelection;
   cursor?: string;
+  kind?: InboxPageQuery['kind'];
   content: InboxContentPort;
+  acknowledgement?: ReactNode;
 }) {
   const destination = inboxOpenHref(notice, content.threadHref);
   const actor = notice.actor;
@@ -52,6 +66,7 @@ export function InboxNoticeDetailView({
     content.initials,
   );
   const context = inboxTargetContext(notice.target);
+  const reason = inboxNoticeReason(notice, !!destination);
 
   return (
     <main aria-labelledby="inbox-notice-heading" className="min-h-screen w-full bg-background">
@@ -60,7 +75,7 @@ export function InboxNoticeDetailView({
           variant="link"
           className="h-auto min-h-7 w-fit max-w-full whitespace-normal"
           nativeButton={false}
-          render={<a href={inboxNoticeBackHref(selection, cursor)} />}
+          render={<a href={inboxNoticeBackHref(selection, cursor, kind)} />}
         >
           <ArrowLeft aria-hidden="true" className="shrink-0" />
           <span className="min-w-0 wrap-anywhere">{m.inbox_notice_back()}</span>
@@ -116,26 +131,37 @@ export function InboxNoticeDetailView({
             </section>
           </div>
 
-          <section
-            aria-label={m.inbox_notice_destination()}
-            className="grid min-w-0 content-start gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:p-5"
-          >
-            <h2 className="text-base font-semibold wrap-anywhere">{m.inbox_notice_destination()}</h2>
-            {destination ? (
-              <Button
-                className="h-auto min-h-7 w-full max-w-full whitespace-normal"
-                nativeButton={false}
-                render={<a href={destination} />}
-              >
-                <ExternalLink aria-hidden="true" className="shrink-0" />
-                <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>
-              </Button>
-            ) : (
-              <p role="status" className="text-sm text-muted-foreground">
-                {m.inbox_notice_destination_unavailable()}
-              </p>
-            )}
-          </section>
+          <div className="min-w-0 space-y-5">
+            {acknowledgement}
+            <section
+              aria-label={m.inbox_notice_destination()}
+              className="grid min-w-0 content-start gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:p-5"
+            >
+              <h2 className="text-base font-semibold wrap-anywhere">{m.inbox_notice_destination()}</h2>
+              {destination ? (
+                <Button
+                  className="h-auto min-h-7 w-full max-w-full whitespace-normal"
+                  nativeButton={false}
+                  render={<a href={destination} />}
+                >
+                  <ExternalLink aria-hidden="true" className="shrink-0" />
+                  <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>
+                </Button>
+              ) : (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {m.inbox_notice_destination_unavailable()}
+                </p>
+              )}
+            </section>
+            {reason ? (
+              <section className="max-w-prose text-sm">
+                <h2 className="font-semibold">{m.inbox_notice_reason_heading()}</h2>
+                <div className="mt-2 leading-relaxed">
+                  <InboxNoticeReason reason={reason} />
+                </div>
+              </section>
+            ) : null}
+          </div>
         </article>
       </div>
     </main>

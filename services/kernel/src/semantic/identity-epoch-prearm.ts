@@ -20,6 +20,7 @@ import type { IdentityPrearmTicketData, IdentityPrearmTicketLocator } from './id
 import ticketSQL from './identity-epoch-prearm-ticket.sql';
 import exportSQL from './identity-epoch-prearm-export.sql';
 import pageSQL from './identity-epoch-prearm-page.sql';
+import sourceCancellationReceipt from './identity-epoch-prearm-cancellation-source-receipt.sql';
 
 const stale = () => new IdentityEpochStoreError('identity_effect_stale', 'Native pre-arm custody changed');
 const unavailable = () =>
@@ -760,19 +761,8 @@ export async function stepIdentityPrearmCancellation(
   work: Work,
 ): Promise<'more' | 'closed'> {
   const root = await withReadTransaction(pool, async (tx) => {
-    const cancellation = (
-      await query(
-        tx,
-        `SELECT c.* FROM semantic.identity_epoch_job j
-      JOIN semantic.identity_epoch_prearm_decision s ON s.partition_no=j.partition_no AND s.job_id=j.job_id
-       AND s.job_epoch=j.epoch AND s.scope_digest=j.scope_digest AND s.stage='cancelled'
-      JOIN semantic.identity_epoch_native_commit c ON c.partition_no=s.partition_no AND c.transaction_id=s.transaction_id
-       AND c.transaction_id=j.cancellation_transaction_id AND c.purpose='identity-prearm-cancel' AND c.xmin=s.xmin
-      JOIN core.partition p ON p.partition_no=c.partition_no AND p.epoch=c.epoch AND p.position>=c.position AND p.write_state='active'
-      WHERE j.partition_no=$1 AND j.job_id=$2 AND j.epoch=$3 AND j.state='cancelling'`,
-        [identityJobPartition(ref), ref.jobId, ref.epoch.toString()],
-        work,
-      )
+    const closed = (
+      await query(tx, sourceCancellationReceipt.sql, [identityJobPartition(ref), ref.jobId, ref.epoch.toString()], work)
     ).rows[0];
     const input = (
       await query(
@@ -783,9 +773,9 @@ export async function stepIdentityPrearmCancellation(
         work,
       )
     ).rows[0];
-    return { cancellation, input };
+    return { closed, input };
   });
-  if (!root.cancellation) throw unavailable();
+  if (!root.closed) throw unavailable();
   if (!root.input) return 'closed';
   const home = root.input.control_partition as number;
   const generation = root.input.generation as string;
@@ -822,10 +812,10 @@ export async function stepIdentityPrearmCancellation(
         native = await cancelIdentityScopePrearm(pool, {
           locator: locator(ref, page),
           cancellation: receipt(
-            identityJobPartition(ref),
-            root.cancellation.transaction_id,
-            root.cancellation.epoch,
-            root.cancellation.position,
+            root.closed.partition_no,
+            root.closed.transaction_id,
+            root.closed.epoch,
+            root.closed.position,
           ),
         });
         await verifySourceReceipt(pool, page, native, work);

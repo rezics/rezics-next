@@ -383,7 +383,7 @@ export class ManagerSessionTransport {
     if (!waking.length || !this.services.windows.prompt) return [];
     await this.services.windows.prompt(
       spec.id,
-      `${waking.length} new inbox event(s): read them with bun tools/goal/src/cli.ts inbox read ${spec.id}, act and acknowledge; start bun tools/goal/src/cli.ts inbox wait ${spec.id} in the background before you end the turn.`,
+      `Read ${waking.length} new inbox event(s) with bun tools/goal/src/cli.ts inbox read ${spec.id}. Act and acknowledge. Before ending the turn, background bun tools/goal/src/cli.ts inbox wait ${spec.id}.`,
     );
     return waking.map((event) => event.id);
   }

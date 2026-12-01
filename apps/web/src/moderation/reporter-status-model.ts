@@ -2,12 +2,13 @@ import type { Kernel } from '@rezics/client';
 
 type NativeReport = Kernel['~Routes']['v1']['reports'][':id']['get']['response'][200]['report'];
 /** Narrow the installed reporter branch; inspection is a different native response. */
-export type ReporterStatus = Extract<NativeReport, { targetAvailability: 'available' | 'unavailable' }> & {
+type NativeReporterStatus = Extract<NativeReport, { targetAvailability: 'available' | 'unavailable' }>;
+export type ReporterStatus = NativeReporterStatus & {
   reporterId: string;
   reason: 'off_topic' | 'inappropriate' | 'spam' | 'illegal' | 'other';
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const identity = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
+export const isReporterStatusId = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
 
 /** Project only the reporter response. A moderator response cannot stand in for it. */
 export function reporterStatusResponse(input: unknown): ReporterStatus {
@@ -25,7 +26,7 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
     'partition' in record ||
     'transactionId' in record ||
     !('id' in record) ||
-    !identity(record.id) ||
+    !isReporterStatusId(record.id) ||
     !('target' in record) ||
     !record.target ||
     typeof record.target !== 'object' ||
@@ -37,9 +38,9 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
       record.target.kind !== 'space' &&
       record.target.kind !== 'realm') ||
     !('id' in record.target) ||
-    !identity(record.target.id) ||
+    !isReporterStatusId(record.target.id) ||
     !('revisionId' in record) ||
-    (record.revisionId !== null && !identity(record.revisionId)) ||
+    (record.revisionId !== null && !isReporterStatusId(record.revisionId)) ||
     !('reason' in record) ||
     (record.reason !== 'off_topic' &&
       record.reason !== 'inappropriate' &&
@@ -49,7 +50,7 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
     !('evidence' in record) ||
     (record.evidence !== null && (typeof record.evidence !== 'string' || record.evidence.length > 4096)) ||
     !('reporterId' in record) ||
-    !identity(record.reporterId) ||
+    !isReporterStatusId(record.reporterId) ||
     !('createdAt' in record) ||
     typeof record.createdAt !== 'string' ||
     !Number.isFinite(Date.parse(record.createdAt)) ||
@@ -57,7 +58,11 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
     (record.resolvedAt !== null &&
       (typeof record.resolvedAt !== 'string' || !Number.isFinite(Date.parse(record.resolvedAt)))) ||
     !('outcome' in record) ||
-    (record.outcome !== null && record.outcome !== 'actioned' && record.outcome !== 'dismissed') ||
+    (record.outcome !== null &&
+      record.outcome !== 'actioned' &&
+      record.outcome !== 'dismissed' &&
+      record.outcome !== 'withdrawn') ||
+    (record.outcome === 'withdrawn' && record.resolvedAt === null) ||
     !('targetAvailability' in record) ||
     (record.targetAvailability !== 'available' && record.targetAvailability !== 'unavailable')
   )

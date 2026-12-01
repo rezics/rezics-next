@@ -2,11 +2,13 @@ import { expectTypeOf, test } from 'bun:test';
 import type { AuthService } from '@rezics/auth';
 import type { AccountActor } from '../../../src/request/access.ts';
 import { createNativeContentSystem, type NativeContentSystem } from './native-system.ts';
+import type { NativeContentCloseObserver } from './native-system-cleanup.ts';
 import type { ContentActors, ContentCredential, ContentSystem, ContentSystemOptions } from './system.ts';
 
 test('ordinary native fixture is the exact ContentSystem subset with the same native Auth service', () => {
   expectTypeOf<NativeContentSystem>().toEqualTypeOf<
-    Omit<ContentSystem, 'actors' | 'auth'> & {
+    Omit<ContentSystem, 'actors' | 'auth' | 'close'> & {
+      close(observe?: NativeContentCloseObserver): Promise<void>;
       readonly actors: Omit<ContentActors, 'worker' | 'otherWorker'>;
       readonly auth: Omit<ContentSystem['auth'], 'websiteClient'>;
       readonly nativeAuth: AuthService;
@@ -15,8 +17,8 @@ test('ordinary native fixture is the exact ContentSystem subset with the same na
   expectTypeOf<typeof createNativeContentSystem>().toEqualTypeOf<
     (options: ContentSystemOptions) => Promise<NativeContentSystem>
   >();
-  expectTypeOf<Omit<NativeContentSystem, 'actors' | 'auth' | 'nativeAuth'>>().toEqualTypeOf<
-    Omit<ContentSystem, 'actors' | 'auth'>
+  expectTypeOf<Omit<NativeContentSystem, 'actors' | 'auth' | 'close' | 'nativeAuth'>>().toEqualTypeOf<
+    Omit<ContentSystem, 'actors' | 'auth' | 'close'>
   >();
   expectTypeOf<NativeContentSystem['nativeAuth']['internal']['registerClient']>().toEqualTypeOf<
     AuthService['internal']['registerClient']

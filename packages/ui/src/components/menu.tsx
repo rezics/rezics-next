@@ -4,21 +4,14 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useId,
+  useReducer,
   useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { ChevronRightIcon, MapPinIcon } from 'lucide-react';
-import * as D from '../shadcn/dropdown-menu.tsx';
-import { Popover, PopoverContent, PopoverTrigger } from '../shadcn/popover.tsx';
-import { BottomSheet } from './bottom-sheet.tsx';
-import { Button } from '../shadcn/button.tsx';
-import { Field, FieldLabel } from '../shadcn/field.tsx';
-import { RadioGroup, RadioGroupItem } from '../shadcn/radio-group.tsx';
-import { Separator } from '../shadcn/separator.tsx';
+import { DropdownMenu, DropdownMenuTrigger, Popover, PopoverTrigger } from './menu-triggers.tsx';
 
 export type MenuEntry =
   | {
@@ -53,6 +46,28 @@ export interface MenuProps {
   navigationScope?: object;
   children?: ReactNode;
   triggerSlot?: boolean;
+}
+
+// Both forms retain their native triggers. Menu bodies and positioning code load on their first opening.
+let dropdown: typeof import('./menu-dropdown-panel.tsx') | undefined;
+let sheet: typeof import('./menu-sheet-panel.tsx') | undefined;
+
+function preferredForm() {
+  return window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches
+    ? 'sheet'
+    : 'dropdown';
+}
+
+async function loadPresentation(form: 'sheet' | 'dropdown') {
+  if (form === 'sheet') sheet ??= await import('./menu-sheet-panel.tsx');
+  else dropdown ??= await import('./menu-dropdown-panel.tsx');
+}
+
+// A keyboard or pointer reaching a trigger can start its own panel before the activation event.
+function preparePresentation() {
+  void loadPresentation(preferredForm()).catch(() => {
+    // An actual opening handles a failed import.
+  });
 }
 
 const TriggerContext = createContext<ReactElement | null>(null);
@@ -123,102 +138,6 @@ function legacyEntries(content: ReactNode): MenuEntry[] {
   return output;
 }
 
-const entryPanelClassName = 'w-max min-w-[min(8rem,var(--available-width))] max-w-[min(24rem,var(--available-width))]';
-const entryRowClassName = 'min-w-0 whitespace-normal text-start';
-/** Default-size sheet rows grow when a label wraps; one line stays at least h-7. */
-const sheetEntryClassName = 'h-auto min-h-7 w-full min-w-0 justify-start whitespace-normal text-start';
-
-function entryLinkProps(entry: Extract<MenuEntry, { type: 'link' }>) {
-  return {
-    // Removing the destination also prevents native open-in-new-tab actions.
-    href: entry.disabled ? undefined : entry.href,
-    'aria-current': entry.current ? ('page' as const) : undefined,
-    ...(entry.disabled ? { 'aria-disabled': true, tabIndex: -1 } : {}),
-  };
-}
-
-function EntryLabel({ label, current }: { label: string; current?: boolean }) {
-  return (
-    <>
-      <span data-slot="menu-entry-label" className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">
-        {label}
-      </span>
-      {current && <MapPinIcon data-slot="menu-current-indicator" aria-hidden="true" className="ms-auto shrink-0" />}
-    </>
-  );
-}
-
-function DropdownEntries({
-  entries,
-  select,
-  close,
-}: {
-  entries: MenuEntry[];
-  select: (entry: MenuEntry) => void;
-  close: () => void;
-}) {
-  return entries.map((entry, index) => {
-    if (entry.type === 'separator') return <D.DropdownMenuSeparator key={index} />;
-    if (entry.type === 'radio')
-      return (
-        <D.DropdownMenuRadioGroup
-          key={index}
-          aria-label={entry.label}
-          value={entry.value}
-          onValueChange={(value) => {
-            entry.onValueChange(value);
-            close();
-          }}
-        >
-          {entry.options.map((option) => (
-            <D.DropdownMenuRadioItem
-              key={option.value}
-              value={option.value}
-              lang={option.lang}
-              className={entryRowClassName}
-            >
-              <EntryLabel label={option.label} />
-            </D.DropdownMenuRadioItem>
-          ))}
-        </D.DropdownMenuRadioGroup>
-      );
-    if (entry.type === 'submenu')
-      return (
-        <D.DropdownMenuSub key={index}>
-          <D.DropdownMenuSubTrigger className={entryRowClassName}>
-            <EntryLabel label={entry.label} />
-          </D.DropdownMenuSubTrigger>
-          <D.DropdownMenuSubContent className={entryPanelClassName}>
-            <DropdownEntries entries={entry.entries} select={select} close={close} />
-          </D.DropdownMenuSubContent>
-        </D.DropdownMenuSub>
-      );
-    if (entry.type === 'link')
-      return (
-        <D.DropdownMenuItem
-          key={index}
-          className={entryRowClassName}
-          disabled={entry.disabled}
-          render={<a {...entryLinkProps(entry)} />}
-        >
-          <EntryLabel label={entry.label} {...(entry.current === undefined ? {} : { current: entry.current })} />
-        </D.DropdownMenuItem>
-      );
-    return (
-      <D.DropdownMenuItem
-        key={index}
-        className={entryRowClassName}
-        disabled={entry.disabled}
-        aria-current={entry.current ? 'page' : undefined}
-        variant={entry.type === 'destructive' ? 'destructive' : 'default'}
-        onClick={() => select(entry)}
-      >
-        <EntryLabel label={entry.label} {...(entry.current === undefined ? {} : { current: entry.current })} />
-      </D.DropdownMenuItem>
-    );
-  });
-}
-
 export function Menu({
   entries: entryProps,
   content,
@@ -254,8 +173,10 @@ export function Menu({
   const [form, setForm] = useState<'sheet' | 'dropdown' | null>(null);
   const [open, setOpen] = useState(false);
   const [stack, setStack] = useState<{ label: string; entries: MenuEntry[] }[]>([]);
-  const radioName = useId();
   const triggerRef = useRef<HTMLElement | null>(null);
+  const rememberTrigger = useCallback((node: HTMLElement | null) => {
+    triggerRef.current = node;
+  }, []);
   const historyDepth = useRef(0);
   const formRef = useRef(form);
   const openingRef = useRef(false);
@@ -275,14 +196,13 @@ export function Menu({
     cancelReturnFocus();
     navigationDismissed.current = false;
     openRef.current = true;
-    const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
-    const next = sheet ? 'sheet' : 'dropdown';
+    const next = preferredForm();
     openingRef.current = true;
     formRef.current = next;
     setForm(next);
     setOpen(true);
     onOpenChange?.(true);
-    if (sheet && historyDepth.current === 0 && !closeOnNavigation) {
+    if (next === 'sheet' && historyDepth.current === 0 && !closeOnNavigation) {
       window.history.pushState({ rezicsMenu: true }, '', window.location.href);
       historyDepth.current = 1;
     }
@@ -314,6 +234,34 @@ export function Menu({
       });
     }
   };
+  const [, presentationLoaded] = useReducer((n: number) => n + 1, 0);
+  const [loadFailure, setLoadFailure] = useState<{ error: unknown } | null>(null);
+  const dismissPending = useRef(close);
+  dismissPending.current = close;
+  useLayoutEffect(() => {
+    if (!open || !form || (form === 'sheet' ? sheet : dropdown)) return;
+    let current = true;
+    void loadPresentation(form).then(
+      () => {
+        if (current) presentationLoaded();
+      },
+      (error: unknown) => {
+        if (current) setLoadFailure({ error });
+      },
+    );
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      openingRef.current = false;
+      dismissPending.current();
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => {
+      current = false;
+      document.removeEventListener('keydown', dismiss);
+    };
+  }, [open, form, form === 'sheet' ? sheet : dropdown]);
+  if (loadFailure) throw loadFailure.error;
   const dismissNavigation = () => {
     if (!closeOnNavigation || !openRef.current) return false;
     navigationDismissed.current = true;
@@ -356,8 +304,8 @@ export function Menu({
     };
   }, [open, form]);
   useEffect(() => {
+    if (!open || form !== 'sheet') return;
     const back = () => {
-      if (!open || form !== 'sheet') return;
       historyDepth.current = Math.max(0, historyDepth.current - 1);
       if (stack.length && !closeOnNavigation) {
         setStack((value) => value.slice(0, -1));
@@ -384,29 +332,33 @@ export function Menu({
         triggerRef.current = node?.querySelector('button, [role=button]') ?? node;
       }}
       onClick={openMenu}
+      onFocus={preparePresentation}
+      onPointerDownCapture={preparePresentation}
     >
       {trigger}
     </span>
   );
   const slot = triggerSlot ? (
     form === 'dropdown' ? (
-      <D.DropdownMenu
+      <DropdownMenu
         open={open}
         onOpenChange={(value) => {
           if (value) openMenu();
           else if (formRef.current === 'dropdown') close();
         }}
       >
-        <D.DropdownMenuTrigger
+        <DropdownMenuTrigger
+          ref={rememberTrigger}
           render={trigger}
-          onClick={(event) => {
-            triggerRef.current = event.currentTarget as HTMLElement;
-          }}
+          onFocus={preparePresentation}
+          onPointerDownCapture={preparePresentation}
         />
-        <D.DropdownMenuContent className={entryPanelClassName}>
-          <DropdownEntries entries={entries} select={select} close={() => close()} />
-        </D.DropdownMenuContent>
-      </D.DropdownMenu>
+        {dropdown && (
+          <dropdown.DropdownMenuContent className={dropdown.entryPanelClassName}>
+            <dropdown.DropdownEntries entries={entries} select={select} close={() => close()} />
+          </dropdown.DropdownMenuContent>
+        )}
+      </DropdownMenu>
     ) : (
       triggerNode
     )
@@ -436,177 +388,85 @@ export function Menu({
             }}
           >
             <PopoverTrigger
+              ref={rememberTrigger}
               render={trigger}
-              onClick={(event) => {
-                triggerRef.current = event.currentTarget as HTMLElement;
-              }}
+              onFocus={preparePresentation}
+              onPointerDownCapture={preparePresentation}
             />
-            <PopoverContent
-              ref={physicalNavigationHost}
-              side="bottom"
-              align="start"
-              sideOffset={4}
-              role="dialog"
-              aria-label={title}
-              initialFocus
-              finalFocus={false}
-              onClickCapture={closeAfterNavigation}
-              className="max-h-[var(--available-height)] w-max min-w-[min(16rem,var(--available-width))] max-w-[min(32rem,var(--available-width))] overflow-x-hidden overflow-y-auto overscroll-contain"
-            >
-              {content}
-            </PopoverContent>
+            {form === 'dropdown' && dropdown && (
+              <dropdown.PopoverContent
+                ref={physicalNavigationHost}
+                side="bottom"
+                align="start"
+                sideOffset={4}
+                role="dialog"
+                aria-label={title}
+                initialFocus
+                finalFocus={false}
+                onClickCapture={closeAfterNavigation}
+                className="max-h-[var(--available-height)] w-max min-w-[min(16rem,var(--available-width))] max-w-[min(32rem,var(--available-width))] overflow-x-hidden overflow-y-auto overscroll-contain"
+              >
+                {content}
+              </dropdown.PopoverContent>
+            )}
           </Popover>
         ) : form === 'sheet' ? (
           triggerNode
         ) : (
-          <D.DropdownMenu
+          <DropdownMenu
             open={open && form === 'dropdown'}
             onOpenChange={(value) => {
               if (value) openMenu();
               else if (formRef.current === 'dropdown') close();
             }}
           >
-            <D.DropdownMenuTrigger
+            <DropdownMenuTrigger
+              ref={rememberTrigger}
               render={trigger}
-              onClick={(event) => {
-                triggerRef.current = event.currentTarget as HTMLElement;
-              }}
+              onFocus={preparePresentation}
+              onPointerDownCapture={preparePresentation}
             />
-            {form === 'dropdown' && (
-              <D.DropdownMenuContent
-                className={entryPanelClassName}
+            {form === 'dropdown' && dropdown && (
+              <dropdown.DropdownMenuContent
+                className={dropdown.entryPanelClassName}
                 ref={physicalNavigationHost}
                 finalFocus={false}
                 onClickCapture={closeAfterNavigation}
               >
-                {content ?? <DropdownEntries entries={entries} select={select} close={() => close()} />}
-              </D.DropdownMenuContent>
+                {content ?? <dropdown.DropdownEntries entries={entries} select={select} close={() => close()} />}
+              </dropdown.DropdownMenuContent>
             )}
-          </D.DropdownMenu>
+          </DropdownMenu>
         ))}
-      {form === 'sheet' && (
-        <BottomSheet
-          finalFocus={false}
+      {form === 'sheet' && sheet && (
+        <sheet.MenuBottomSheet
           open={open}
           onOpenChange={(value) => {
             if (value) openMenu();
             else close();
           }}
-          title={page?.label ?? title}
-          before={
-            page ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="shrink-0"
-                onClick={() => {
-                  if (closeOnNavigation) setStack((value) => value.slice(0, -1));
-                  else window.history.back();
-                }}
-              >
-                ‹ {resolvedBackLabel}
-              </Button>
-            ) : undefined
-          }
-        >
-          <div
-            ref={physicalNavigationHost}
-            className="flex min-w-0 max-w-full flex-col"
-            onClickCapture={closeAfterNavigation}
-          >
-            {content && entries.length === 0 && !page
-              ? content
-              : (page?.entries ?? entries).map((entry, index) => {
-                  if (entry.type === 'separator') return <Separator key={index} className="my-1" />;
-                  if (entry.type === 'radio')
-                    return (
-                      <RadioGroup
-                        key={index}
-                        aria-label={entry.label}
-                        value={entry.value}
-                        onValueChange={(value) => {
-                          entry.onValueChange(value);
-                          close();
-                        }}
-                        className="min-w-0 gap-0"
-                      >
-                        {entry.options.map((option) => (
-                          <Field
-                            key={option.value}
-                            orientation="horizontal"
-                            className="min-h-7 min-w-0 items-center px-2"
-                          >
-                            <RadioGroupItem id={`${radioName}-${index}-${option.value}`} value={option.value} />
-                            <FieldLabel
-                              htmlFor={`${radioName}-${index}-${option.value}`}
-                              lang={option.lang}
-                              className="w-full min-w-0 text-start"
-                            >
-                              <EntryLabel label={option.label} />
-                            </FieldLabel>
-                          </Field>
-                        ))}
-                      </RadioGroup>
-                    );
-                  if (entry.type === 'submenu')
-                    return (
-                      <Button
-                        key={index}
-                        variant="ghost"
-                        className={sheetEntryClassName}
-                        onClick={() => {
-                          setStack((value) => [...value, entry]);
-                          // A destination click must own the next browser history entry.
-                          if (!closeOnNavigation) {
-                            window.history.pushState({ rezicsMenuPage: true }, '', window.location.href);
-                            historyDepth.current += 1;
-                          }
-                        }}
-                      >
-                        <EntryLabel label={entry.label} />
-                        <ChevronRightIcon aria-hidden="true" className="shrink-0" />
-                      </Button>
-                    );
-                  if (entry.type === 'link')
-                    return (
-                      <Button
-                        key={index}
-                        variant="ghost"
-                        className={`${sheetEntryClassName} aria-disabled:pointer-events-none aria-disabled:opacity-50`}
-                        nativeButton={false}
-                        disabled={entry.disabled}
-                        render={
-                          <a
-                            {...entryLinkProps(entry)}
-                            role="link"
-                            onClick={entry.disabled ? undefined : () => close()}
-                          />
-                        }
-                      >
-                        <EntryLabel
-                          label={entry.label}
-                          {...(entry.current === undefined ? {} : { current: entry.current })}
-                        />
-                      </Button>
-                    );
-                  return (
-                    <Button
-                      key={index}
-                      variant={entry.type === 'destructive' ? 'destructive' : 'ghost'}
-                      className={sheetEntryClassName}
-                      disabled={entry.disabled}
-                      aria-current={entry.current ? 'page' : undefined}
-                      onClick={() => select(entry)}
-                    >
-                      <EntryLabel
-                        label={entry.label}
-                        {...(entry.current === undefined ? {} : { current: entry.current })}
-                      />
-                    </Button>
-                  );
-                })}
-          </div>
-        </BottomSheet>
+          title={title}
+          page={page}
+          resolvedBackLabel={resolvedBackLabel}
+          goBack={() => {
+            if (closeOnNavigation) setStack((value) => value.slice(0, -1));
+            else window.history.back();
+          }}
+          physicalNavigationHost={physicalNavigationHost}
+          closeAfterNavigation={closeAfterNavigation}
+          content={content}
+          entries={entries}
+          openSubmenu={(entry) => {
+            setStack((value) => [...value, entry]);
+            // A destination click must own the next browser history entry.
+            if (!closeOnNavigation) {
+              window.history.pushState({ rezicsMenuPage: true }, '', window.location.href);
+              historyDepth.current += 1;
+            }
+          }}
+          close={() => close()}
+          select={select}
+        />
       )}
     </TriggerContext.Provider>
   );

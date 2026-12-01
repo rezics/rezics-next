@@ -58,6 +58,12 @@ one path); this bounds the path and Access work without borrowing the hosted-boo
 document-count limit. Sibling pages and mutations use indexed positions and a structure revision rather than
 loading or rewriting every sibling.
 
+The exact owner notebook read returns the current title, original Subject ID and metadata revision. Renaming requires
+current owner `account:update` and the observed metadata revision. A successful command returns a native receipt with
+the notebook and accepted metadata revision, while the private title stays in the notebook row. An unchanged title
+returns the same revision. A stale revision requires a fresh read before another submission. Renaming preserves the
+notebook identity, structure revision and document addresses.
+
 Decision: reload navigation pages owned notebooks through the owner index and immediate outline children through the
 parent/order index. The first outline page selects the current structure revision; its encrypted continuation binds
 the owner, notebook, parent and selection, and returns `409 stale_cursor` after a structure change. Each outline
@@ -208,10 +214,13 @@ outline load lazily. A child shows its own publication state. Publishing a paren
 A public document can exist under a private notebook or private parent: its public visit starts at that document,
 with no private ancestor breadcrumb, sibling name, hidden-child count, positional gap or notebook identifier.
 
-Publication shows the exact selected revision as an anonymous reader will see it. The author selects the public
-subject associations and any public navigation links, confirms attribution/licence, and resolves references that
-cannot appear publicly. Confirmation binds this preview's revision and publication policy. A stale preview requires
-refresh, preserving the draft. Publishing one document never recursively walks or publishes the private tree.
+Publication shows the exact saved revision with anonymous disclosure before the author confirms. The owner-only
+preview projects the title, body, licence, Subject associations, managed references, and public copy provenance.
+Media already available from a public source keep that source. An eligible image claimed by the selected revision
+can render through its exact owner-authorized source before publication. The preview creates no public selection,
+media retention, or discovery event. Confirmation requires the preview digest, rechecks the current projection,
+and compares the saved head, public pointer, and lifecycle generation before writing. A stale preview requires
+refresh and preserves the draft. Publishing one document never recursively walks or publishes the private tree.
 Public navigation is an explicit list of already-published targets in that document, not a filtered serialization of
 its private primary tree. Each target is independently checked when read.
 
@@ -287,8 +296,8 @@ and pedagogical ordering are later capabilities with separate completeness seman
 
 Managed references resolve current target metadata only through target authority. Private references can target
 public or otherwise readable material; public publication cannot expose a never-public target, private title,
-target ID, excerpt or fallback copied by the resolver. The preview requires replacing/removing that managed
-reference or separately publishing the target. It does not make the target public as a side effect.
+target ID, excerpt or fallback copied by the resolver. The preview shows the unavailable citation so the author
+can replace or remove it, publish the target separately, or confirm the disclosed representation.
 
 If a target later becomes unreadable, the source reader preserves an unavailable citation marker and withholds
 resolved target metadata and content. Public APIs and exports serialize the disclosure projection, not an unchecked
@@ -317,6 +326,17 @@ selected inspection uses one native public read or an explicitly addressed autho
 between them. Public rendering uses only the native source disclosure manifest. Consumer cost is O(B + R), with
 manifest64/selected1: at most 64 source entries and one retained inspected target body, no background target reads
 or recursive expansion. Three Reference stories illustrate this behavior; native save/reopen/publish/exact-read and browser/visual proof remain required.
+
+### Backlinks to a saved revision
+
+From private document history, the author can choose an exact saved revision and find its current backlinks in
+one owned source notebook. The current notebook is the default. The author can choose another notebook from
+their authorized notebook list. Results identify currently readable saved source documents that cite or copy the
+selected revision and show the matching source revision. A result opens the source document's current editor.
+
+The page follows the native continuation even when its current window has no visible matches. Retry preserves
+the exact request and a stale continuation requires a restart. Changing the selected revision, source notebook,
+or current visit retires list results. The source editor checks its own permissions when opened.
 
 ## Copy and portable export
 
@@ -424,6 +444,14 @@ are checked before receipt replay. The owner-only document `/lifecycle` address 
 bytes or titles. Restore requires trash within 30 days and no purge start. Legal holds do not extend that deadline.
 Transitions advance generation and clear publication. Identity and private revisions survive; republication is
 explicit and creates a fresh publication.
+
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/trash` uses the exact notebook owner and current
+`account:read`. It shows the current working title, document ID, trash time and recovery deadline of each recoverable
+trash root. A root under another trashed placement stays concealed until that ancestor is restored. Search matches a
+literal case-insensitive title substring. Each request seeks by trash time and document ID in one notebook, examines
+at most 129 indexed candidates and returns at most 50 rows. A sparse page can carry a continuation even with no matches.
+The selected document's lifecycle read supplies the current restore preconditions and progress. The partial index on
+the existing document rows drops entries as restore, purge or account erasure changes their lifecycle.
 
 Shared eligibility checks at most 32 primary placements, rejecting hidden/purging ancestors and incomplete chains.
 It fences private/history/compare, current/historical outlines, public selection, lagged discovery, copy/export and

@@ -3,27 +3,23 @@ import { expect, userEvent, within } from 'storybook/test';
 import { PageStory } from './page';
 import { followZoneHome, followZoneMenu } from './zone-navigation';
 import { animeCandidateIds } from '../zones/candidates/anime';
-import { animeCurrentQuarter, animeQuarterRoute } from '../zones/candidates/anime-discovery';
+import { animeCurrentQuarter, animeDiscoveryWorks, animeQuarterRoute } from '../zones/candidates/anime-discovery';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 
 const previewPath = (id: string, route = '') => `/zones/${id}${route ? `/${route}` : ''}`;
+const cataloguePath = previewPath(animeCandidateIds.admittedPreview, 'catalogue');
 
 const meta = {
   title: 'Zones/Anime',
   id: 'zones-candidates-anime',
   component: PageStory,
-  decorators: [
-    (Story) => (
-      <div className="[&_[data-zone-page]_[data-slot=type-list]_[data-slot=see-all]]:hidden">
-        <Story />
-      </div>
-    ),
-  ],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'A gated Anime candidate with illustrated local samples. The discovery home groups works by broadcast quarter, status and medium. Catalogue, Films, Series and Releases have their own routed lists.',
+          'Browse the Anime catalogue and subject pages using illustrated development data. The Zone menu opens the film, TV series and release catalogues. Home collects works by broadcast quarter and status.',
       },
     },
   },
@@ -36,6 +32,25 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+async function catalogue(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await canvas.findByRole('heading', { name: 'Anime catalogue', level: 1 });
+  return within(await canvas.findByRole('region', { name: 'Works' }));
+}
+
+export const Index: Story = {
+  name: 'Catalogue',
+  args: { path: cataloguePath },
+  play: async ({ canvasElement }) => {
+    const works = await catalogue(canvasElement);
+    await works.findByRole('link', { name: /^A Map for Cloud Harbour/ });
+    await works.findByRole('link', { name: /^Moss and Meteors/ });
+    await works.findByRole('link', { name: /^The Lantern on Sora Bay/ });
+    await expect(works.getAllByRole('listitem')).toHaveLength(animeDiscoveryWorks.length);
+    await expect(canvasElement.querySelector('[data-slot="type-list"] [data-slot="see-all"]')).toBeNull();
+  },
+};
 
 export const AdmittedPreviewDeferred: Story = {
   name: 'Home',
@@ -73,7 +88,7 @@ export const CurrentSeasonCompleted: Story = {
 };
 
 export const NavigationInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await followZoneMenu(canvasElement, 'Catalogue');
@@ -98,7 +113,34 @@ export const NavigationInteraction: Story = {
   },
 };
 
+export const IndexReadingJourney: Story = {
+  name: 'Catalogue Reading Journey',
+  tags: ['!dev', 'interaction'],
+  args: { path: cataloguePath },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const returnPath = `/${getLocale()}${cataloguePath}`;
+    const works = await catalogue(canvasElement);
+    const work = await works.findByRole('link', { name: /^The Lantern on Sora Bay/ });
+    const destination = new URL(work.getAttribute('href')!, location.origin);
+    await expect(destination.searchParams.get('via')).toBe(returnPath);
+
+    await userEvent.click(work);
+    await canvas.findByRole('heading', { name: 'The Lantern on Sora Bay' });
+    const back = await canvas.findByRole('link', { name: m.zone_subject_return({ name: 'Catalogue' }) });
+    await expect(back).toHaveAttribute('href', returnPath);
+    await userEvent.click(back);
+    await (await catalogue(canvasElement)).findByRole('link', { name: /^The Lantern on Sora Bay/ });
+
+    await followZoneMenu(canvasElement, 'Series');
+    await canvas.findByRole('heading', { name: 'Anime series' });
+    await canvas.findByRole('link', { name: /^Moss and Meteors/ });
+    await expect(canvas.queryByRole('link', { name: /^The Lantern on Sora Bay/ })).not.toBeInTheDocument();
+  },
+};
+
 export const ReadyEmptyPreviewDeferred: Story = {
+  name: 'Empty Home',
   args: { path: previewPath(animeCandidateIds.readyEmpty) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -117,6 +159,7 @@ export const ReadyEmptyPreviewDeferred: Story = {
 };
 
 export const SparsePreviewDeferred: Story = {
+  name: 'Sparse Home',
   args: { path: previewPath(animeCandidateIds.sparse) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -134,6 +177,7 @@ export const SparsePreviewDeferred: Story = {
 };
 
 export const PlatformClosedPreviewDeferred: Story = {
+  name: 'Platform Closed',
   args: { path: previewPath(animeCandidateIds.platformClosed) },
   parameters: {
     docs: {
@@ -145,6 +189,7 @@ export const PlatformClosedPreviewDeferred: Story = {
 };
 
 export const SemanticUnavailablePreviewDeferred: Story = {
+  name: 'Source Unavailable',
   args: { path: previewPath(animeCandidateIds.semanticUnavailable) },
   parameters: {
     docs: {
@@ -156,6 +201,7 @@ export const SemanticUnavailablePreviewDeferred: Story = {
 };
 
 export const PrivatePreviewDeferred: Story = {
+  name: 'Concealed Private Zone',
   args: { path: previewPath(animeCandidateIds.private) },
   parameters: {
     docs: {
@@ -167,6 +213,7 @@ export const PrivatePreviewDeferred: Story = {
 };
 
 export const MissingPreviewDeferred: Story = {
+  name: 'Missing Zone',
   args: { path: previewPath(animeCandidateIds.missing) },
   parameters: {
     docs: {
@@ -190,6 +237,7 @@ export const FilmsStaticPreviewDeferred: Story = {
 };
 
 export const ReleasesPreviewDeferred: Story = {
+  name: 'Releases Catalogue',
   args: { path: previewPath(animeCandidateIds.admittedPreview, 'releases') },
   parameters: {
     docs: {

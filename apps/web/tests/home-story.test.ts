@@ -28,6 +28,6 @@ test('the recorded home read replays as the kernel answered it', async () => {
   expect(html).not.toMatch(/<input[^>]*name="q"/);
   expect(html).toContain('href="/ko/search?type=schema%3ABook"');
   expect(html).not.toContain('data-slot="cover-card-secondary"');
-  const story = await Bun.file(new URL('../src/stories/home.stories.tsx', import.meta.url)).text();
+  const story = await Bun.file(new URL('../src/stories/feeds/home/home-feed.stories.tsx', import.meta.url)).text();
   expect(story).toContain('pagePaths.home');
 });

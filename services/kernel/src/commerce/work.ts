@@ -279,7 +279,7 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
           const route = routeOf(orderId);
           if (route === null) return null;
           const order = await readOrder(pool, route, orderId);
-          return order ? { ...order, refresh: 'combined' as const } : null;
+          return order && !order.workBuyout ? { ...order, refresh: 'combined' as const } : null;
         },
         { name: 'commerce.readOrder' },
       );
@@ -367,7 +367,12 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
             'com.rezics.commerce.order.updated.v1',
           ],
           async run(event) {
-            const { orderId, transactionIds } = event.data as { orderId: string; transactionIds?: string[] };
+            const { orderId, transactionIds, testOnly } = event.data as {
+              orderId: string;
+              transactionIds?: string[];
+              testOnly?: boolean;
+            };
+            if (testOnly === true) return;
             // A later paid decision or ordinary known-order repair can release a prior pending source obligation.
             const route = routeOf(orderId);
             if (route === null) return;
@@ -379,7 +384,8 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
           name: 'commerce_reconcile_order',
           types: ['com.rezics.commerce.order.created.v1'],
           async run(event) {
-            const { orderId } = event.data as { orderId: string };
+            const { orderId, testOnly } = event.data as { orderId: string; testOnly?: boolean };
+            if (testOnly === true) return;
             await client.enqueue(
               {
                 workflowName: ORDER_RECONCILE_WORKFLOW,

@@ -113,6 +113,13 @@ function amountEffect(value: Review['measures'][number]['amount']) {
 }
 
 export function RecoveryReview({ review, operands }: { review: Review; operands: ReviewInput }) {
+  const timestampEffect = review.unsupportedHistoricalDates.length
+    ? m.library_archive_entry_retained()
+    : m.library_archive_present_will_apply();
+  const edition =
+    'versionSubjectId' in review.current && typeof review.current.versionSubjectId === 'string'
+      ? review.current.versionSubjectId
+      : null;
   return (
     <section className="space-y-4" aria-label={m.library_archive_progress_review()}>
       <h2 className="text-xl font-semibold">{m.library_archive_progress_review()}</h2>
@@ -123,7 +130,6 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
             ? m.library_archive_present_review_partial()
             : m.library_archive_present_review_unsupported()}
       </p>
-      <p>{m.library_archive_progress_review_help()}</p>
       <p>{m.library_archive_present_new_session()}</p>
       <dl className="grid gap-3 sm:grid-cols-2">
         <Fact title={m.library_archive_progress_pair()}>
@@ -143,6 +149,19 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
         <Fact title={m.library_archive_present_session_state()}>
           <p>{progressStateLabel(review.historical.state)}</p>
           <p className="text-sm text-muted-foreground">{m.library_archive_present_state_help()}</p>
+        </Fact>
+        {edition ? <Fact title={m.library_copy_edition()}>{edition}</Fact> : null}
+        <Fact title={m.library_archive_personal_start_date()}>
+          <p>{review.historical.sourceTimes.startedAt}</p>
+          <p>{timestampEffect}</p>
+        </Fact>
+        <Fact title={m.library_archive_personal_finish_date()}>
+          <p>{review.historical.sourceTimes.completedAt ?? m.library_progress_measure_absent()}</p>
+          {review.historical.sourceTimes.completedAt ? <p>{timestampEffect}</p> : null}
+        </Fact>
+        <Fact title={m.library_updated()}>
+          <p>{review.historical.sourceTimes.lastChangedAt}</p>
+          <p>{timestampEffect}</p>
         </Fact>
       </dl>
       {review.measures.length ? (
@@ -194,21 +213,16 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
           </ol>
         </section>
       ) : null}
-      <section className="space-y-3 rounded-md border p-4" aria-label={m.library_archive_progress_unsupported()}>
-        <h3 className="font-semibold">{m.library_archive_progress_unsupported()}</h3>
-        <ul className="list-disc space-y-2 pl-5">
-          {review.unsupported.map((reason, index) => (
-            <li key={index}>{unsupportedLabel(reason)}</li>
-          ))}
-        </ul>
-        <p>{m.library_archive_present_history_unsupported()}</p>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <Fact title={m.library_archive_personal_start_date()}>{review.historical.sourceTimes.startedAt}</Fact>
-          <Fact title={m.library_archive_personal_finish_date()}>
-            {review.historical.sourceTimes.completedAt ?? m.library_progress_measure_absent()}
-          </Fact>
-        </dl>
-      </section>
+      {review.unsupported.length ? (
+        <section className="space-y-3 rounded-md border p-4" aria-label={m.library_archive_progress_unsupported()}>
+          <h3 className="font-semibold">{m.library_archive_progress_unsupported()}</h3>
+          <ul className="list-disc space-y-2 pl-5">
+            {review.unsupported.map((reason, index) => (
+              <li key={index}>{unsupportedLabel(reason)}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {!review.applicable ? <p role="alert">{m.library_archive_present_review_unsupported()}</p> : null}
       <EvidenceDetails title={m.library_archive_progress_exact()} value={{ review, operands }} />
     </section>

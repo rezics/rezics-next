@@ -3,6 +3,8 @@ import type { CommunityDeclaredEffects, CommunityPool } from '../contract/index.
 import { createCommunityAccountErasureEffect } from '../account-erasure.ts';
 import { createMemberLocatorEffect } from '../member-locator.ts';
 import { createPartyLocatorEffect } from '../party-locator.ts';
+import { createPublicationSubjectAbortAckEffect } from '../publication-subject-abort-ack.ts';
+import { createPublicationSubjectCandidateEffect } from '../publication-subject-candidate.ts';
 import { createRevisionLocatorEffect } from '../revision-locator.ts';
 import { createSpaceDiscoveryEffect } from '../space-discovery.ts';
 
@@ -18,6 +20,8 @@ export const communityDeclaredEffects: CommunityDeclaredEffects = (operands) => 
     createSpaceDiscoveryEffect(pool),
     createMemberLocatorEffect(pool),
     createPartyLocatorEffect(pool, operands.clock),
+    createPublicationSubjectCandidateEffect(pool),
+    createPublicationSubjectAbortAckEffect(pool),
     createCommunityAccountErasureEffect({ client: operands.client as never }),
   ]);
 };

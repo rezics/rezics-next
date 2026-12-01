@@ -8,7 +8,7 @@ import {
   type ProviderReviewTransport,
 } from './provider-review-actions-view';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { pageText } from '../pages/data';
@@ -549,6 +549,8 @@ function ProviderQueueResults({
     const previous = previousProviderQueuePage(historyRef.current);
     if (previous !== historyRef.current) void read(providerQueueCursor(previous), previous);
   };
+  const canRetry = page.state === 'preparing' || page.state === 'invalid' || page.state === 'unavailable';
+  const hasRecovery = canRetry || page.state === 'idle' || history.index > 0;
   if (!visit.live()) return null;
   return (
     <div className="flex flex-col gap-5" aria-busy={busy}>
@@ -557,63 +559,74 @@ function ProviderQueueResults({
         {scope.status === 'pending' ? m.prq_pending() : m.prq_accepted()}
       </p>
       {page.state !== 'ready' ? (
-        <ContentItemFrame as="div" className="flex flex-col gap-3 p-5" aria-busy={busy}>
-          <ContentItemHeading
-            level={2}
-            role={page.state === 'invalid' || page.state === 'unavailable' ? 'alert' : 'status'}
-          >
-            {messages[page.state]()}
-          </ContentItemHeading>
-          {page.state === 'invalid' && returnCandidate && <p role="status">{m.prq_return_unavailable()}</p>}
-          {page.state === 'unavailable' && (
-            <Button
-              type="button"
-              disabled={busy || custodyLocked || actionHeld || !canWrite}
-              onClick={() => void prepare()}
-            >
-              {m.prq_prepare()}
-            </Button>
-          )}
-          {page.state !== 'loading' && page.state !== 'idle' && page.state !== 'denied' && page.state !== 'missing' && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || custodyLocked || actionHeld}
-              onClick={() =>
-                page.state === 'preparing' && page.next
-                  ? void read(page.next, nextProviderQueuePage(historyRef.current, page.next))
-                  : void read()
-              }
-            >
-              {page.state === 'preparing' && page.next ? m.prq_continue() : m.prq_retry()}
-            </Button>
-          )}
-          {page.state === 'invalid' && (
-            <Button type="button" variant="outline" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
-              {m.prq_start_over()}
-            </Button>
-          )}
-          {history.index > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || custodyLocked || actionHeld}
-              onClick={previousPage}
-            >
-              {m.prq_previous()}
-            </Button>
-          )}
-          {page.state === 'idle' && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || custodyLocked || actionHeld}
-              onClick={() => void read()}
-            >
-              {m.prq_refresh()}
-            </Button>
-          )}
-        </ContentItemFrame>
+        <EmptyState
+          title={messages[page.state]()}
+          description={page.state === 'invalid' && returnCandidate ? m.prq_return_unavailable() : undefined}
+          density="compact"
+          className="border border-border bg-card"
+          tone={page.state === 'invalid' || page.state === 'unavailable' ? 'attention' : 'default'}
+          role={page.state === 'invalid' || page.state === 'unavailable' ? 'alert' : 'status'}
+          busy={busy}
+          actions={
+            hasRecovery && (
+              <>
+                {page.state === 'unavailable' && (
+                  <Button
+                    type="button"
+                    disabled={busy || custodyLocked || actionHeld || !canWrite}
+                    onClick={() => void prepare()}
+                  >
+                    {m.prq_prepare()}
+                  </Button>
+                )}
+                {canRetry && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || custodyLocked || actionHeld}
+                    onClick={() =>
+                      page.state === 'preparing' && page.next
+                        ? void read(page.next, nextProviderQueuePage(historyRef.current, page.next))
+                        : void read()
+                    }
+                  >
+                    {page.state === 'preparing' && page.next ? m.prq_continue() : m.prq_retry()}
+                  </Button>
+                )}
+                {page.state === 'invalid' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || custodyLocked || actionHeld}
+                    onClick={startOver}
+                  >
+                    {m.prq_start_over()}
+                  </Button>
+                )}
+                {history.index > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || custodyLocked || actionHeld}
+                    onClick={previousPage}
+                  >
+                    {m.prq_previous()}
+                  </Button>
+                )}
+                {page.state === 'idle' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || custodyLocked || actionHeld}
+                    onClick={() => void read()}
+                  >
+                    {m.prq_refresh()}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        />
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
@@ -648,11 +661,12 @@ function ProviderQueueResults({
           {returnCandidate && <p role="status">{returnFound ? m.prq_return_found() : m.prq_return_moved()}</p>}
           {!page.page.freshness.caught_up && <p role="status">{m.prq_lagging()}</p>}
           {!page.page.candidates.length && (
-            <ContentItemFrame as="div" className="p-5">
-              <ContentItemHeading level={2} role="status">
-                {m.prq_empty()}
-              </ContentItemHeading>
-            </ContentItemFrame>
+            <EmptyState
+              density="compact"
+              className="border border-border bg-card"
+              role="status"
+              title={m.prq_empty()}
+            />
           )}
         </>
       )}
@@ -783,26 +797,35 @@ export function ProviderQueueView({
             {current.page.sourceLabel} · {current.page.contextLabel} · {current.page.statusLabel}
           </p>
           {!current.page.rows.length && (
-            <ContentItemFrame as="div" className="p-4">
-              <ContentItemHeading level={2} role="status">
-                {m.provider_empty({}, o)}
-              </ContentItemHeading>
-            </ContentItemFrame>
+            <EmptyState
+              density="compact"
+              className="border border-border bg-card"
+              role="status"
+              title={m.provider_empty({}, o)}
+            />
           )}
         </>
       ) : current.reason === 'loading' ? (
-        <ContentItemFrame as="div" aria-busy className="p-4">
-          <ContentItemHeading level={2} role="status">
-            {m.candidate_loading({}, o)}
-          </ContentItemHeading>
-        </ContentItemFrame>
+        <EmptyState
+          density="compact"
+          className="border border-border bg-card"
+          role="status"
+          busy
+          title={m.candidate_loading({}, o)}
+        />
       ) : (
-        <ContentItemFrame as="div" role="alert" className="flex flex-col gap-3 p-4">
-          <ContentItemHeading level={2}>{providerOutcomeText(current, locale)}</ContentItemHeading>
-          <Button variant="outline" disabled={busy} onClick={() => void retry()}>
-            {m.provider_refresh({}, o)}
-          </Button>
-        </ContentItemFrame>
+        <EmptyState
+          density="compact"
+          className="border border-border bg-card"
+          tone="attention"
+          role="alert"
+          title={providerOutcomeText(current, locale)}
+          actions={
+            <Button variant="outline" disabled={busy} onClick={() => void retry()}>
+              {m.provider_refresh({}, o)}
+            </Button>
+          }
+        />
       )}
       <ProviderReviewActions
         page={current.ok ? current.page : undefined}

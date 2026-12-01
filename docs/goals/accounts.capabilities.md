@@ -39,12 +39,18 @@ runtime owner supplies an actual request correlation; nearby log lines supply no
 not locate a service defect. In particular, a successful revocation response does not establish the original
 family or Kernel-authority consequence without the formerly admitted bearer readback.
 
+Recovery and credential replacement qualify a stale password or session refusal only on Auth HTTP 401 with
+`authentication_denied`. Overload, transport errors and missing runtime prerequisites leave the evidence unknown.
+The replacement session read must include the native current-session marker.
+
 For Website revocation, require discovery from the configured issuer and refuse a mismatched issuer or missing
 `revocation_endpoint` before sending the refresh token. Send the six form fields `client_id`, `client_assertion_type`,
 `client_assertion`, `resource`, `token` and `token_type_hint=refresh_token` without browser Origin or cookies.
 The [walk request test](../../apps/web/scripts/accounts-goal-walk.test.ts) pins the request, and the
 [Auth security tests](../../services/auth/test/website-security.test.ts) pin resource refusal and family invalidation.
 If revocation returns a refusal, repeat the same Kernel read with the original bearer before recording the failure.
+Transport failure or overload during revocation or its required readback leaves the result unknown. If the
+revocation response caused the uncertainty, the capture attributes it to revocation after the diagnostic readback.
 The admitted ordinary Auth walk can record the last native revocation stage and allowlisted provider result from
 that exact response. Its loopback diagnostic does not enter the public response contract or carry request values.
 

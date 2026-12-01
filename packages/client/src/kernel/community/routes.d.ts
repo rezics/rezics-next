@@ -528,6 +528,90 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
 } & {
     v1: {
         subjects: {
+            isbn: {
+                get: {
+                    body: unknown;
+                    params: {};
+                    query: {
+                        isbn: string;
+                    };
+                    headers: unknown;
+                    response: {
+                        200: {
+                            complete: boolean;
+                            editions: {
+                                id: string;
+                                label: string;
+                            }[];
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: 'validation';
+                            code: 'validation';
+                            title: 'Validation Error';
+                            status: 422;
+                            detail?: string;
+                            on: string;
+                            found?: unknown;
+                            property?: string;
+                            expected?: unknown;
+                            errors?: {
+                                message?: string;
+                                [key: string]: unknown;
+                            }[];
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        subjects: {
             ":id": {
                 get: {
                     body: unknown;
@@ -4707,6 +4791,96 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     from: string;
                                     to: string;
                                 };
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        statements: {
+            ":id": {
+                consent: {
+                    get: {
+                        body: unknown;
+                        params: {
+                            id: string;
+                        };
+                        query: {
+                            subject: string;
+                            property: string;
+                            target?: string;
+                            sameAs?: string;
+                            key?: string;
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                state: "available" | "refused" | "terminal" | "unavailable";
+                                disclosed?: boolean;
+                                operations?: ("statement.disclose" | "statement.retract")[];
                             };
                             400: Response | {
                                 type: unknown;
@@ -9653,6 +9827,15 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         state: "none" | "unavailable";
                                         value: null;
                                     };
+                                    readingSchedule?: {
+                                        id: string;
+                                        date: string;
+                                        reading: string;
+                                        edition: {
+                                            id: string;
+                                            label: string | null;
+                                        } | null;
+                                    }[] | null;
                                 };
                                 boards: Readonly<{
                                     items: readonly (import("../content/model.ts").BoardRecord & {
@@ -10998,11 +11181,28 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     claimRequest: {
                                         realmId: string;
                                         requestId: string;
-                                        state: "approved" | "pending";
                                         orphanedAt: string;
                                         requestedAt: string;
-                                        approvedAt: string | null;
                                         currentEpisode: boolean;
+                                        state: "pending";
+                                        approvedAt: null;
+                                    } | {
+                                        realmId: string;
+                                        requestId: string;
+                                        orphanedAt: string;
+                                        requestedAt: string;
+                                        currentEpisode: boolean;
+                                        state: "approved";
+                                        approvedAt: string;
+                                    } | {
+                                        realmId: string;
+                                        requestId: string;
+                                        orphanedAt: string;
+                                        requestedAt: string;
+                                        currentEpisode: boolean;
+                                        state: "withdrawn";
+                                        approvedAt: null;
+                                        withdrawnAt: string;
                                     } | null;
                                     currentRealm: {
                                         ownershipState: "orphaned" | "owned";
@@ -11115,11 +11315,28 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     claimRequest: {
                                         realmId: string;
                                         requestId: string;
-                                        state: "approved" | "pending";
                                         orphanedAt: string;
                                         requestedAt: string;
-                                        approvedAt: string | null;
                                         currentEpisode: boolean;
+                                        state: "pending";
+                                        approvedAt: null;
+                                    } | {
+                                        realmId: string;
+                                        requestId: string;
+                                        orphanedAt: string;
+                                        requestedAt: string;
+                                        currentEpisode: boolean;
+                                        state: "approved";
+                                        approvedAt: string;
+                                    } | {
+                                        realmId: string;
+                                        requestId: string;
+                                        orphanedAt: string;
+                                        requestedAt: string;
+                                        currentEpisode: boolean;
+                                        state: "withdrawn";
+                                        approvedAt: null;
+                                        withdrawnAt: string;
                                     };
                                     currentRealm: {
                                         ownershipState: "orphaned" | "owned";
@@ -11207,6 +11424,140 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 };
                             };
                             error: never;
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        realms: {
+            ":realmId": {
+                claimRequests: {
+                    ":requestId": {
+                        $withdraw: {
+                            post: {
+                                body: unknown;
+                                params: {
+                                    realmId: string;
+                                    requestId: string;
+                                };
+                                query: unknown;
+                                headers: {
+                                    "idempotency-key": string;
+                                };
+                                response: {
+                                    200: {
+                                        realmId: string;
+                                        requestId: string;
+                                        state: "withdrawn";
+                                        orphanedAt: string;
+                                        requestedAt: string;
+                                        withdrawnAt: string;
+                                    };
+                                    400: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    401: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    403: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    404: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    409: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    422: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    429: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    500: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    };
+                                    503: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                };
+                                error: never;
+                            };
                         };
                     };
                 };
@@ -11363,6 +11714,12 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 revisionId: string;
                             } | null;
                         };
+                        readingSchedule?: {
+                            id: string;
+                            date: string;
+                            editionId: string;
+                            reading: string;
+                        }[];
                         title?: string;
                         summary?: string;
                         visibility?: "protected" | "public";
@@ -12133,6 +12490,111 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             };
                         };
                         error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        books: {
+            ":subjectId": {
+                realmPlacements: {
+                    sameHome: {
+                        get: {
+                            body: unknown;
+                            params: {
+                                subjectId: string;
+                            };
+                            query: unknown;
+                            headers: unknown;
+                            response: {
+                                200: {
+                                    scope: "same-home";
+                                    allRealms: "preparing";
+                                    state: "preparing";
+                                } | {
+                                    scope: "same-home";
+                                    allRealms: "preparing";
+                                    state: "ready";
+                                    items: {
+                                        realmId: string;
+                                        title: string | null;
+                                    }[];
+                                };
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: 'validation';
+                                    code: 'validation';
+                                    title: 'Validation Error';
+                                    status: 422;
+                                    detail?: string;
+                                    on: string;
+                                    found?: unknown;
+                                    property?: string;
+                                    expected?: unknown;
+                                    errors?: {
+                                        message?: string;
+                                        [key: string]: unknown;
+                                    }[];
+                                };
+                                500: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
+                        };
                     };
                 };
             };
@@ -13180,6 +13642,156 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
         realms: {
             ":realmId": {
                 members: {
+                    ":accountId": {
+                        delete: {
+                            body: {
+                                episode: string;
+                                authority: string;
+                            };
+                            params: {
+                                realmId: string;
+                                accountId: string;
+                            };
+                            query: unknown;
+                            headers: {
+                                "idempotency-key": string;
+                            };
+                            response: {
+                                200: {
+                                    workflowId: string;
+                                    realmId: string;
+                                    accountId: string;
+                                    episode: string;
+                                };
+                                202: {
+                                    realmId: string;
+                                    accountId: string;
+                                    episode: string;
+                                    workflowId: string;
+                                };
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                403: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                409: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                412: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                429: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                500: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        realms: {
+            ":realmId": {
+                members: {
                     me: {
                         get: {
                             body: unknown;
@@ -13333,6 +13945,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13354,6 +13968,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13375,6 +13991,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13396,6 +14014,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13417,6 +14037,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13459,6 +14081,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13480,6 +14104,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13501,6 +14127,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13522,6 +14150,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13543,6 +14173,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                                 accountId: string;
                                             } | {
                                                 reason: string;
+                                            } | {
+                                                episode: string;
                                             } | null;
                                             expectedStatus: 200 | 202 | 204;
                                             outcome: string;
@@ -13667,6 +14299,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         put: {
                             body: {
                                 reason: string;
+                                expiresAt?: string;
                             };
                             params: {
                                 realmId: string;
@@ -13683,6 +14316,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         reason: string;
                                         actor: string | null;
                                         at: string;
+                                        expiresAt: string | null;
                                         realmId: string;
                                         workflowId: string | null;
                                     };
@@ -13806,7 +14440,9 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 realmId: string;
                                 accountId: string;
                             };
-                            query: unknown;
+                            query: {
+                                expectedEpisode?: string;
+                            };
                             headers: {
                                 "idempotency-key": string;
                             };
@@ -14017,6 +14653,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: string;
                             actor: string | null;
                             at: string;
+                            expiresAt: string | null;
                             account: {
                                 state: "available";
                                 accountId: string;
@@ -14047,6 +14684,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: "permitted";
                                 realmId: string;
                                 accountId: string;
+                                episode: string;
                                 observedAt: string;
                                 membershipRestored: false;
                             };
@@ -14088,6 +14726,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -14118,6 +14757,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -14149,6 +14789,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: string;
                             actor: string | null;
                             at: string;
+                            expiresAt: string | null;
                             account: {
                                 state: "available";
                                 accountId: string;
@@ -14179,6 +14820,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: "permitted";
                                 realmId: string;
                                 accountId: string;
+                                episode: string;
                                 observedAt: string;
                                 membershipRestored: false;
                             };
@@ -14220,6 +14862,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -14250,6 +14893,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -14283,6 +14927,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: string;
                             actor: string | null;
                             at: string;
+                            expiresAt: string | null;
                             account: {
                                 state: "available";
                                 accountId: string;
@@ -14313,6 +14958,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: "permitted";
                                 realmId: string;
                                 accountId: string;
+                                episode: string;
                                 observedAt: string;
                                 membershipRestored: false;
                             };
@@ -14354,6 +15000,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -14384,6 +15031,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -14423,6 +15071,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: import("typebox").TString;
                             actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             at: import("typebox").TString;
+                            expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             account: import("typebox").TUnion<[import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"available">;
                                 accountId: import("typebox").TString;
@@ -14453,6 +15102,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: import("typebox").TLiteral<"permitted">;
                                 realmId: import("typebox").TString;
                                 accountId: import("typebox").TString;
+                                episode: import("typebox").TString;
                                 observedAt: import("typebox").TString;
                                 membershipRestored: import("typebox").TLiteral<false>;
                             }>;
@@ -14494,6 +15144,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: import("typebox").TString;
                                 actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 at: import("typebox").TString;
+                                expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 account: import("typebox").TUnion<[import("typebox").TObject<{
                                     state: import("typebox").TLiteral<"available">;
                                     accountId: import("typebox").TString;
@@ -14524,6 +15175,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: import("typebox").TLiteral<"permitted">;
                                     realmId: import("typebox").TString;
                                     accountId: import("typebox").TString;
+                                    episode: import("typebox").TString;
                                     observedAt: import("typebox").TString;
                                     membershipRestored: import("typebox").TLiteral<false>;
                                 }>;
@@ -14555,6 +15207,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: import("typebox").TString;
                             actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             at: import("typebox").TString;
+                            expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             account: import("typebox").TUnion<[import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"available">;
                                 accountId: import("typebox").TString;
@@ -14585,6 +15238,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: import("typebox").TLiteral<"permitted">;
                                 realmId: import("typebox").TString;
                                 accountId: import("typebox").TString;
+                                episode: import("typebox").TString;
                                 observedAt: import("typebox").TString;
                                 membershipRestored: import("typebox").TLiteral<false>;
                             }>;
@@ -14626,6 +15280,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: import("typebox").TString;
                                 actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 at: import("typebox").TString;
+                                expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 account: import("typebox").TUnion<[import("typebox").TObject<{
                                     state: import("typebox").TLiteral<"available">;
                                     accountId: import("typebox").TString;
@@ -14656,6 +15311,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: import("typebox").TLiteral<"permitted">;
                                     realmId: import("typebox").TString;
                                     accountId: import("typebox").TString;
+                                    episode: import("typebox").TString;
                                     observedAt: import("typebox").TString;
                                     membershipRestored: import("typebox").TLiteral<false>;
                                 }>;
@@ -14797,6 +15453,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                 reason: string;
                 actor: string | null;
                 at: string;
+                expiresAt: string | null;
                 account: {
                     state: "available";
                     accountId: string;
@@ -14827,6 +15484,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     state: "permitted";
                     realmId: string;
                     accountId: string;
+                    episode: string;
                     observedAt: string;
                     membershipRestored: false;
                 };
@@ -14868,6 +15526,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     reason: string;
                     actor: string | null;
                     at: string;
+                    expiresAt: string | null;
                     account: {
                         state: "available";
                         accountId: string;
@@ -14898,6 +15557,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         state: "permitted";
                         realmId: string;
                         accountId: string;
+                        episode: string;
                         observedAt: string;
                         membershipRestored: false;
                     };
@@ -15008,6 +15668,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                 reason: string;
                 actor: string | null;
                 at: string;
+                expiresAt: string | null;
                 account: {
                     state: "available";
                     accountId: string;
@@ -15038,6 +15699,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     state: "permitted";
                     realmId: string;
                     accountId: string;
+                    episode: string;
                     observedAt: string;
                     membershipRestored: false;
                 };
@@ -15079,6 +15741,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     reason: string;
                     actor: string | null;
                     at: string;
+                    expiresAt: string | null;
                     account: {
                         state: "available";
                         accountId: string;
@@ -15109,6 +15772,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         state: "permitted";
                         realmId: string;
                         accountId: string;
+                        episode: string;
                         observedAt: string;
                         membershipRestored: false;
                     };
@@ -15245,6 +15909,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -15275,6 +15940,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -15316,6 +15982,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     reason: string;
                                     actor: string | null;
                                     at: string;
+                                    expiresAt: string | null;
                                     account: {
                                         state: "available";
                                         accountId: string;
@@ -15346,6 +16013,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         state: "permitted";
                                         realmId: string;
                                         accountId: string;
+                                        episode: string;
                                         observedAt: string;
                                         membershipRestored: false;
                                     };
@@ -15377,6 +16045,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -15407,6 +16076,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -15448,6 +16118,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     reason: string;
                                     actor: string | null;
                                     at: string;
+                                    expiresAt: string | null;
                                     account: {
                                         state: "available";
                                         accountId: string;
@@ -15478,6 +16149,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         state: "permitted";
                                         realmId: string;
                                         accountId: string;
+                                        episode: string;
                                         observedAt: string;
                                         membershipRestored: false;
                                     };
@@ -15511,6 +16183,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -15541,6 +16214,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -15582,6 +16256,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     reason: string;
                                     actor: string | null;
                                     at: string;
+                                    expiresAt: string | null;
                                     account: {
                                         state: "available";
                                         accountId: string;
@@ -15612,6 +16287,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         state: "permitted";
                                         realmId: string;
                                         accountId: string;
+                                        episode: string;
                                         observedAt: string;
                                         membershipRestored: false;
                                     };
@@ -15651,6 +16327,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: import("typebox").TString;
                                 actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 at: import("typebox").TString;
+                                expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 account: import("typebox").TUnion<[import("typebox").TObject<{
                                     state: import("typebox").TLiteral<"available">;
                                     accountId: import("typebox").TString;
@@ -15681,6 +16358,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: import("typebox").TLiteral<"permitted">;
                                     realmId: import("typebox").TString;
                                     accountId: import("typebox").TString;
+                                    episode: import("typebox").TString;
                                     observedAt: import("typebox").TString;
                                     membershipRestored: import("typebox").TLiteral<false>;
                                 }>;
@@ -15722,6 +16400,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     reason: import("typebox").TString;
                                     actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                     at: import("typebox").TString;
+                                    expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                     account: import("typebox").TUnion<[import("typebox").TObject<{
                                         state: import("typebox").TLiteral<"available">;
                                         accountId: import("typebox").TString;
@@ -15752,6 +16431,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         state: import("typebox").TLiteral<"permitted">;
                                         realmId: import("typebox").TString;
                                         accountId: import("typebox").TString;
+                                        episode: import("typebox").TString;
                                         observedAt: import("typebox").TString;
                                         membershipRestored: import("typebox").TLiteral<false>;
                                     }>;
@@ -15783,6 +16463,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: import("typebox").TString;
                                 actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 at: import("typebox").TString;
+                                expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 account: import("typebox").TUnion<[import("typebox").TObject<{
                                     state: import("typebox").TLiteral<"available">;
                                     accountId: import("typebox").TString;
@@ -15813,6 +16494,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: import("typebox").TLiteral<"permitted">;
                                     realmId: import("typebox").TString;
                                     accountId: import("typebox").TString;
+                                    episode: import("typebox").TString;
                                     observedAt: import("typebox").TString;
                                     membershipRestored: import("typebox").TLiteral<false>;
                                 }>;
@@ -15854,6 +16536,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     reason: import("typebox").TString;
                                     actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                     at: import("typebox").TString;
+                                    expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                     account: import("typebox").TUnion<[import("typebox").TObject<{
                                         state: import("typebox").TLiteral<"available">;
                                         accountId: import("typebox").TString;
@@ -15884,6 +16567,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         state: import("typebox").TLiteral<"permitted">;
                                         realmId: import("typebox").TString;
                                         accountId: import("typebox").TString;
+                                        episode: import("typebox").TString;
                                         observedAt: import("typebox").TString;
                                         membershipRestored: import("typebox").TLiteral<false>;
                                     }>;
@@ -16019,6 +16703,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
         reason: string;
         actor: string | null;
         at: string;
+        expiresAt: string | null;
         account: {
             state: "available";
             accountId: string;
@@ -16049,6 +16734,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
             state: "permitted";
             realmId: string;
             accountId: string;
+            episode: string;
             observedAt: string;
             membershipRestored: false;
         };
@@ -16090,6 +16776,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
             reason: string;
             actor: string | null;
             at: string;
+            expiresAt: string | null;
             account: {
                 state: "available";
                 accountId: string;
@@ -16120,6 +16807,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                 state: "permitted";
                 realmId: string;
                 accountId: string;
+                episode: string;
                 observedAt: string;
                 membershipRestored: false;
             };
@@ -16221,6 +16909,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: string;
                             actor: string | null;
                             at: string;
+                            expiresAt: string | null;
                             account: {
                                 state: "available";
                                 accountId: string;
@@ -16251,6 +16940,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: "permitted";
                                 realmId: string;
                                 accountId: string;
+                                episode: string;
                                 observedAt: string;
                                 membershipRestored: false;
                             };
@@ -16292,6 +16982,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -16322,6 +17013,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -16353,6 +17045,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: string;
                             actor: string | null;
                             at: string;
+                            expiresAt: string | null;
                             account: {
                                 state: "available";
                                 accountId: string;
@@ -16383,6 +17076,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: "permitted";
                                 realmId: string;
                                 accountId: string;
+                                episode: string;
                                 observedAt: string;
                                 membershipRestored: false;
                             };
@@ -16424,6 +17118,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -16454,6 +17149,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -16487,6 +17183,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: string;
                             actor: string | null;
                             at: string;
+                            expiresAt: string | null;
                             account: {
                                 state: "available";
                                 accountId: string;
@@ -16517,6 +17214,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: "permitted";
                                 realmId: string;
                                 accountId: string;
+                                episode: string;
                                 observedAt: string;
                                 membershipRestored: false;
                             };
@@ -16558,6 +17256,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: string;
                                 actor: string | null;
                                 at: string;
+                                expiresAt: string | null;
                                 account: {
                                     state: "available";
                                     accountId: string;
@@ -16588,6 +17287,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: "permitted";
                                     realmId: string;
                                     accountId: string;
+                                    episode: string;
                                     observedAt: string;
                                     membershipRestored: false;
                                 };
@@ -16627,6 +17327,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: import("typebox").TString;
                             actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             at: import("typebox").TString;
+                            expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             account: import("typebox").TUnion<[import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"available">;
                                 accountId: import("typebox").TString;
@@ -16657,6 +17358,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: import("typebox").TLiteral<"permitted">;
                                 realmId: import("typebox").TString;
                                 accountId: import("typebox").TString;
+                                episode: import("typebox").TString;
                                 observedAt: import("typebox").TString;
                                 membershipRestored: import("typebox").TLiteral<false>;
                             }>;
@@ -16698,6 +17400,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: import("typebox").TString;
                                 actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 at: import("typebox").TString;
+                                expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 account: import("typebox").TUnion<[import("typebox").TObject<{
                                     state: import("typebox").TLiteral<"available">;
                                     accountId: import("typebox").TString;
@@ -16728,6 +17431,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: import("typebox").TLiteral<"permitted">;
                                     realmId: import("typebox").TString;
                                     accountId: import("typebox").TString;
+                                    episode: import("typebox").TString;
                                     observedAt: import("typebox").TString;
                                     membershipRestored: import("typebox").TLiteral<false>;
                                 }>;
@@ -16759,6 +17463,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             reason: import("typebox").TString;
                             actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             at: import("typebox").TString;
+                            expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             account: import("typebox").TUnion<[import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"available">;
                                 accountId: import("typebox").TString;
@@ -16789,6 +17494,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 state: import("typebox").TLiteral<"permitted">;
                                 realmId: import("typebox").TString;
                                 accountId: import("typebox").TString;
+                                episode: import("typebox").TString;
                                 observedAt: import("typebox").TString;
                                 membershipRestored: import("typebox").TLiteral<false>;
                             }>;
@@ -16830,6 +17536,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 reason: import("typebox").TString;
                                 actor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 at: import("typebox").TString;
+                                expiresAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 account: import("typebox").TUnion<[import("typebox").TObject<{
                                     state: import("typebox").TLiteral<"available">;
                                     accountId: import("typebox").TString;
@@ -16860,6 +17567,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     state: import("typebox").TLiteral<"permitted">;
                                     realmId: import("typebox").TString;
                                     accountId: import("typebox").TString;
+                                    episode: import("typebox").TString;
                                     observedAt: import("typebox").TString;
                                     membershipRestored: import("typebox").TLiteral<false>;
                                 }>;

@@ -16,7 +16,7 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
 
@@ -273,14 +273,7 @@ test('authored COPY headers feed the dump reader and sealed reopen keeps name co
       extlinks: ['id\tsite\tvalue', ''],
       vn_extlinks: ['id\tlink', ''],
     };
-    for (const name of [
-      'anime',
-      'releases',
-      'releases_producers',
-      'vn_anime',
-      'vn_relations',
-      'vn_seiyuu',
-    ])
+    for (const name of ['anime', 'releases', 'releases_producers', 'vn_anime', 'vn_relations', 'vn_seiyuu'])
       files[name] ??= ['id', ''];
     for (const [name, [header, body]] of Object.entries(files)) {
       await writeFile(join(vndb, `${name}.header`), `${header}\n`);

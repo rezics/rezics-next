@@ -33,24 +33,23 @@ import {
   type KnowledgeDependencies,
   type KnowledgeDocumentInput,
   type KnowledgeMovePlacementInput,
+  type KnowledgeNotebookRenameReceipt,
   type KnowledgePublicationInput,
+  type KnowledgeRenameNotebookInput,
   type KnowledgeReviseDocumentInput,
   type KnowledgeStructureChangeAction,
   type KnowledgeStructureChangeKind,
 } from './knowledge-model.ts';
 import { isCompleteStableAncestorPath, type StableAncestor } from './hosted-chapters-tree.ts';
-import {
-  knowledgeAncestorPath,
-  knowledgeNotebookOwner,
-  knowledgeOwner,
-  knowledgeSelectedSubject,
-} from './knowledge-store.ts';
+import { knowledgeAncestorPath, knowledgeNotebookOwner, knowledgeOwner } from './knowledge-store.ts';
 import { insertKnowledgeOrderEntry, removeKnowledgeOrderEntry } from './knowledge-order.ts';
 import { collectKnowledgeMediaIds } from './knowledge-media-membership.ts';
 import { claimKnowledgeMedia, publishKnowledgeMedia } from './knowledge-media.ts';
+import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
 
 const PUBLICATION_EVENT = 'com.rezics.content.knowledge.publication.changed.v1';
 const NOTEBOOK_CREATED_EVENT = 'com.rezics.content.knowledge.notebook.created.v1';
+const NOTEBOOK_RENAMED_EVENT = 'com.rezics.content.knowledge.notebook.renamed.v1';
 const DOCUMENT_CREATED_EVENT = 'com.rezics.content.knowledge.document.created.v1';
 const DOCUMENT_REVISED_EVENT = 'com.rezics.content.knowledge.document.revised.v1';
 const STRUCTURE_CHANGED_EVENT = 'com.rezics.content.knowledge.structure.changed.v1';
@@ -423,6 +422,11 @@ async function rebalanceKnowledgeSiblings(
   return changes;
 }
 
+function requireKnowledgeNotebookTitle(title: string): void {
+  if (typeof title !== 'string' || !title.trim() || title.includes('\0') || title.length > 256)
+    throw new KnowledgeInvalidInputError();
+}
+
 export async function createKnowledgeNotebook(
   deps: KnowledgeDependencies,
   actor: Actor,
@@ -431,8 +435,7 @@ export async function createKnowledgeNotebook(
 ) {
   context = { ...context };
   input = structuredClone(input);
-  if (typeof input.title !== 'string' || !input.title.trim() || input.title.includes('\0') || input.title.length > 256)
-    throw new KnowledgeInvalidInputError();
+  requireKnowledgeNotebookTitle(input.title);
   const owner = accountId(actor);
   const route = routed(owner);
   const kind = 'content.knowledge.notebook.create';
@@ -502,6 +505,51 @@ export async function createKnowledgeNotebook(
           },
         ],
       };
+    },
+  );
+}
+
+export async function renameKnowledgeNotebook(
+  deps: KnowledgeDependencies,
+  actor: Actor,
+  notebookId: string,
+  input: KnowledgeRenameNotebookInput,
+  context: KnowledgeCommandContext,
+) {
+  context = { ...context };
+  input = { ...input };
+  const owner = accountId(actor);
+  const route = routed(owner);
+  if (routeOf(notebookId) !== route) throw new KnowledgeNotFoundError();
+  requireKnowledgeNotebookTitle(input.title);
+  const authorization = fenceKnowledgeAuthorization(
+    await accountUpdateAuthorization(deps, actor, owner, context),
+    route,
+    notebookId,
+    owner,
+  );
+  const kind = 'content.knowledge.notebook.rename';
+  return runCommand<KnowledgeNotebookRenameReceipt>(
+    deps.pool,
+    commandOptions(actor, route, context, kind, notebookId, input, authorization),
+    async (tx) => {
+      const current = await tx.query<{ title: string; metadata_revision_id: string }>(
+        `SELECT title,metadata_revision_id FROM content.knowledge_notebook WHERE route=$1 AND notebook_id=$2`,
+        [route, notebookId],
+      );
+      const notebook = current.rows[0];
+      if (!notebook || notebook.metadata_revision_id !== input.expectedMetadataRevisionId)
+        throw new RevisionPreconditionError();
+      if (notebook.title === input.title)
+        return noEffect({ notebookId, metadataRevisionId: notebook.metadata_revision_id });
+
+      const updated = await tx.query<{ metadata_revision_id: string }>(
+        `UPDATE content.knowledge_notebook SET title=$3,metadata_revision_id=DEFAULT
+         WHERE route=$1 AND notebook_id=$2 RETURNING metadata_revision_id`,
+        [route, notebookId, input.title],
+      );
+      const value = { notebookId, metadataRevisionId: updated.rows[0]!.metadata_revision_id };
+      return { value, events: [{ type: NOTEBOOK_RENAMED_EVENT, subject: notebookId, data: value }] };
     },
   );
 }
@@ -1077,7 +1125,7 @@ export async function setKnowledgePublication(
   input = structuredClone(input);
   const owner = await knowledgeOwner(deps.pool, documentId, context.deadline);
   if (!owner) throw new KnowledgeNotFoundError();
-  const authorization = fenceKnowledgeAuthorization(
+  const base = fenceKnowledgeAuthorization(
     await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context),
     owner.route,
     owner.notebook_id,
@@ -1085,38 +1133,58 @@ export async function setKnowledgePublication(
     documentId,
   );
   const kind = 'content.knowledge.document.publication';
-  const verifySubject =
-    input.revisionId === null
-      ? null
-      : await (async () => {
-          const selected = await knowledgeSelectedSubject(
-            deps.pool,
-            owner.route,
-            documentId,
-            input.revisionId!,
-            context.deadline,
-          );
-          if (!selected) throw new KnowledgeNotFoundError();
-          return preparePublicSubjects(deps, selected.subject_id, selected.subject_ids, context.deadline);
-        })();
-  if (verifySubject) {
-    const prepareAuthority = authorization.prepare!;
-    authorization.prepare = async (attempt) => {
-      if (!(await verifySubject())) throw new KnowledgeNotFoundError();
-      return prepareAuthority(attempt);
-    };
+  const selection = input.revisionId === null ? null : input;
+  const options = commandOptions(actor, owner.route, context, kind, documentId, input, base);
+  if (selection) {
+    const replay = await preflightCommandReceipt<{
+      documentId: string;
+      publicationId: string | null;
+      revisionId?: string;
+    }>(deps.pool, options);
+    if (replay) return replay;
   }
+  let previewFailure: { cause: unknown } | undefined;
+  let previewGeneration: string | undefined;
+  const authorization: CommandAuthorization = selection
+    ? {
+        ...base,
+        async prepare(attempt) {
+          previewFailure = undefined;
+          previewGeneration = undefined;
+          try {
+            const { value, lifecycleGeneration } = await readKnowledgePublicationPreview(
+              deps,
+              owner.owner_account_id,
+              owner.notebook_id,
+              documentId,
+              selection,
+              { actor, deadline: context.deadline },
+            );
+            if (value.previewSha256 !== selection.previewSha256) throw new RevisionPreconditionError();
+            previewGeneration = lifecycleGeneration;
+          } catch (cause) {
+            // Owner authorization still fences replay. A stale projection prevents a fresh effect.
+            previewFailure = {
+              cause: cause instanceof KnowledgeNotFoundError ? new RevisionPreconditionError() : cause,
+            };
+          }
+          return base.prepare!(attempt);
+        },
+      }
+    : base;
   const allocatedPublicationId = input.revisionId === null ? null : newId(owner.route);
   return runCommand<{ documentId: string; publicationId: string | null; revisionId?: string }>(
     deps.pool,
-    commandOptions(actor, owner.route, context, kind, documentId, input, authorization),
+    { ...options, authorization },
     async (tx, { transactionId, time }) => {
+      if (previewFailure) throw previewFailure.cause;
       const current = await tx.query<{
         notebook_id: string;
         head_revision_id: string;
         current_publication_id: string | null;
+        lifecycle_generation: string;
       }>(
-        `SELECT notebook_id,head_revision_id,current_publication_id FROM content.knowledge_document
+        `SELECT notebook_id,head_revision_id,current_publication_id,lifecycle_generation::text FROM content.knowledge_document
          WHERE route=$1 AND document_id=$2 FOR UPDATE`,
         [owner.route, documentId],
       );
@@ -1124,7 +1192,8 @@ export async function setKnowledgePublication(
       if (!document || document.notebook_id !== owner.notebook_id) throw new KnowledgeNotFoundError();
       if (
         document.head_revision_id !== input.expectedHeadRevisionId ||
-        document.current_publication_id !== input.expectedPublicationId
+        document.current_publication_id !== input.expectedPublicationId ||
+        (selection !== null && document.lifecycle_generation !== previewGeneration)
       )
         throw new RevisionPreconditionError();
 

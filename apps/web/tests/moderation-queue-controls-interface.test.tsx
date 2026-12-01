@@ -7,7 +7,7 @@ import type { userEvent } from 'storybook/test';
 import * as start from '../.storybook/react-start';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
-import { selectedQueueFixture, postReport } from '../src/stories/patterns/board-report-queue/fixture';
+import { selectedQueueFixture, postReport } from '../src/stories/moderation/queues/fixtures';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
@@ -96,6 +96,25 @@ const scope = { boardId: 'community /?', threadId: 'thread +/雪', postId: 'post
 const expectedReports =
   '?thread=thread%20%2B%2F%E9%9B%AA&post=post%3F%26%3D%C3%A9&status=pending&targetKind=post&order=oldest';
 const expectedAppeals = '?tab=appeals&thread=thread%20%2B%2F%E9%9B%AA&post=post%3F%26%3D%C3%A9';
+test('the Reports to Appeals link preserves the selected filters and containing discussion', async () => {
+  await withView(async ({ host, render }) => {
+    await render(<ModerationReportsView {...selectedQueueFixture} {...scope} next={null} />);
+    const navigation = host.querySelector('nav')!;
+    expect(navigation.querySelector('[aria-current="page"]')?.textContent).toBe(m.moderation_reports_tab());
+    const appeals = navigation.querySelector('a')!;
+    expect(appeals.textContent).toBe(m.moderation_appeals_tab());
+    const destination = new URL(appeals.href);
+    expect(destination.pathname).toBe('/en/boards/community%20%2F%3F/moderation');
+    expect(Object.fromEntries(destination.searchParams)).toEqual({
+      tab: 'appeals',
+      thread: scope.threadId,
+      post: scope.postId,
+      ...selectedQueueFixture.selection,
+    });
+    expect(destination.searchParams.has('cursor')).toBe(false);
+  });
+});
+
 function controls(host: HTMLElement) {
   const fieldset = host.querySelector('fieldset')!;
   const selects = [...fieldset.querySelectorAll('select')];

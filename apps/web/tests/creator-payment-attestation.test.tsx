@@ -365,6 +365,10 @@ test('the actual statement Refresh asks before reloading, and discarding the dra
   const dialog = () => document.querySelector('[role="alertdialog"]');
   const button = (label: string) =>
     [...document.querySelectorAll('button')].find((item) => item.textContent === label)!;
+  let laterClicks = 0;
+  const observeLaterClick = (event: Event) => {
+    if ((event.target as Node | null)?.parentElement?.textContent?.trim() === m.statements_refresh()) laterClicks++;
+  };
   try {
     await act(async () => {
       await router.load();
@@ -381,11 +385,18 @@ test('the actual statement Refresh asks before reloading, and discarding the dra
     const refresh = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
       (anchor) => anchor.textContent?.trim() === m.statements_refresh(),
     )!;
-    expect(refresh.href).toBe(`https://site.test${href}`);
-    const clickRefresh = async () => await act(async () => refresh.click());
+    const refreshHref = `https://site.test${href}`;
+    expect(refresh.href).toBe(refreshHref);
+    document.addEventListener('click', observeLaterClick, true);
+    const clickRefresh = async () => {
+      await act(async () => {
+        refresh.firstChild!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+      });
+    };
 
     await clickRefresh();
     expect(dialog()?.textContent).toContain(m.payment_reference_draft_navigation_title());
+    expect(laterClicks).toBe(0);
     expect(field.getAttribute('aria-invalid')).toBe('false');
     await act(async () => button(m.payment_reference_draft_navigation_stay()).click());
     expect(field.value).toBe(input.paidReference);
@@ -399,7 +410,7 @@ test('the actual statement Refresh asks before reloading, and discarding the dra
       rerenderSession();
     });
     expect(dialog()).toBeNull();
-    expect(assigned).toEqual([refresh.href]);
+    expect(assigned).toEqual([refreshHref]);
     const retiredUnload = new window.Event('beforeunload', { cancelable: true });
     window.dispatchEvent(retiredUnload);
     expect(retiredUnload.defaultPrevented).toBe(false);
@@ -413,13 +424,15 @@ test('the actual statement Refresh asks before reloading, and discarding the dra
       refresh.click();
     });
     expect(dialog()).not.toBeNull();
+    refresh.href = '/other-statement';
     await act(async () => button(m.payment_reference_draft_navigation_discard()).click());
-    expect(assigned).toEqual([refresh.href, refresh.href]);
+    expect(assigned).toEqual([refreshHref, refreshHref]);
     const unload = new window.Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(false);
     expect([writes, refreshes]).toEqual([0, 0]);
   } finally {
+    document.removeEventListener('click', observeLaterClick, true);
     globalThis.fetch = originalFetch;
     await act(async () => root.unmount());
     host.remove();

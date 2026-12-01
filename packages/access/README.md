@@ -46,9 +46,11 @@ ceiling into permission. Invalid requests return `invalid`; unresolved required 
 Explanations use stable operand names and mark decisive operands. They carry no ACL identifiers, membership witness,
 account state or grant reason.
 
-The current data caps reuse the registered read limits: at most 100 resource types, 64 actions per type, 6,400
-action/type pairs, four resource-role references per action, 25,600 role references and 1 MiB of aggregate identifier
-data. A decision visits a fixed operand set. Explanations are limited to 32 nodes and 4 KiB. Temporal qualification
+The catalogue accepts at most 100 resource types, 64 actions per type, 6,400 action/type pairs, five resource-role
+references per action and 1 MiB of aggregate identifier data. The compiler bounds raw role declarations at 32,000
+and admitted role/action and resource-type/role references at 6,400 each. The five-role bound covers the ordinary
+report action on Boards, Threads, Posts, Spaces and Realms. A decision visits a fixed operand set.
+Explanations are limited to 32 nodes and 4 KiB. Temporal qualification
 uses at most 2,000 half-open `[from, until)` intervals with integer-microsecond values of at most 32 decimal
 characters; incomplete evidence remains unknown.
 

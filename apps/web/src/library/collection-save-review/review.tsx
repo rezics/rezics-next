@@ -2,7 +2,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { pageText } from '../../features/pages/shared';
 import { libraryTitleValue } from '../title';
-import type { CollectionMember, CollectionVisibility } from '../reads';
+import type { CollectionMember } from '../reads';
 import type { CollectionTypeOption } from '../collection-presentation';
 import type { EditableCollectionPage } from '../collection-load';
 import { useState } from 'react';
@@ -80,6 +80,25 @@ function metadataLabel(change: CollectionMetadataChange): string {
   }
 }
 
+function reviewTypeLabel(kind: string, types: readonly CollectionTypeOption[] | null | undefined): string {
+  return types?.find((type) => type.id === kind)?.label || m.collection_choice_type_unavailable();
+}
+
+function ReviewPresentationSummary({
+  kind,
+  types,
+}: {
+  kind: string | null | undefined;
+  types: readonly CollectionTypeOption[] | null | undefined;
+}) {
+  return (
+    <CollectionPresentationSummary
+      kind={kind}
+      types={kind ? [{ id: kind, label: reviewTypeLabel(kind, types) }] : []}
+    />
+  );
+}
+
 function metadataValue(
   change: CollectionMetadataChange,
   value: string | null,
@@ -98,7 +117,7 @@ function metadataValue(
         ? m.library_visibility_unlisted()
         : m.library_visibility_private();
   }
-  if (change.field === 'presentationKind') return types?.find((type) => type.id === value)?.label ?? value;
+  if (change.field === 'presentationKind') return reviewTypeLabel(value, types);
   if (change.field === 'coverMediaId') {
     const member = members.find((candidate) => candidate.subject?.cover?.media === value);
     return member ? titleOf(member) : m.library_collection_current_cover();
@@ -469,7 +488,7 @@ function BasisMembers({
               ? m.library_visibility_unlisted()
               : m.library_visibility_private()}
         </p>
-        <CollectionPresentationSummary kind={page.presentationKind ?? null} types={page.presentationTypes} />
+        <ReviewPresentationSummary kind={page.presentationKind} types={page.presentationTypes} />
         <p>
           {m.subject_cover()}:{' '}
           {coverMember
@@ -655,7 +674,7 @@ export function CollectionSaveReview({
         </summary>
         <div className="mt-3 space-y-4">
           <p className="text-sm text-muted-foreground">{m.collection_review_native_help()}</p>
-          <CollectionPresentationSummary kind={plan.after.presentationKind} types={types} />
+          <ReviewPresentationSummary kind={plan.after.presentationKind} types={types} />
           {plan.steps.length === 0 ? (
             <p>{m.collection_save_no_changes()}</p>
           ) : (

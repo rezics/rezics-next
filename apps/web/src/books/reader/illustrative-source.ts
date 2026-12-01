@@ -1,6 +1,6 @@
 import { fromMarkdown, serializeDocument } from '@rezics/document';
 import type { HostedCatalogueApi, HostedOccurrence, HostedResolution, HostedRevision } from './native-api';
-import { readHostedBook } from './native-mapper';
+import { HOSTED_BOOK_PAGE_LIMIT, readHostedBook } from './native-mapper';
 import type {
   BookChapterAddress,
   BookContentsAddress,
@@ -39,11 +39,24 @@ export type IllustrativeBookState =
   | 'moved'
   | 'unavailable-navigation'
   | 'multiple-pages'
-  | 'failed-previous';
+  | 'failed-previous'
+  | 'long-contents';
 export const illustrativeBookCursor = 'illustrative:opaque/+page=2';
 export const illustrativeBookLastCursor = 'illustrative:opaque/+page=3';
 export const illustrativeRootCursor = 'illustrative:root/+page=2';
 export const illustrativePartCursor = 'illustrative:part/+page=2';
+export const illustrativeChapterCount = 243;
+const chapterHeadings = [
+  'Observations at the eastern window',
+  '港口退潮時的航線與沒有寫在地圖上的名字',
+  'An account of the night when the observatory shut its western windows and the last boat came in through the fog',
+  'Le dernier carnet du port',
+  '海の向こうから届く音を記録する',
+  'A long walk home',
+];
+export function illustrativeChapterTitle(index: number) {
+  return `${index + 1}. ${chapterHeadings[index % chapterHeadings.length]}`;
+}
 export const illustrativePublication = {
   id: illustrativeBookIds.catalogue,
   structureRevisionId: illustrativeBookIds.structure,
@@ -187,21 +200,62 @@ export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nes
         'The long way home, beneath a sky without a moon: notes carried between languages / 月のない空の下、いくつもの言葉を携えて帰る道 / 여러 언어로 남긴 밤의 기록',
       target: { ...(nightBody?.exact ?? exact), threadId: ids.thread },
     };
-    const chapters = paged ? [harbor, night, first, reused] : review ? [first, reused, harbor, night] : [first, reused];
+    const extended =
+      state === 'long-contents'
+        ? Array.from({ length: illustrativeChapterCount }, (_, index): HostedOccurrence => {
+            const occurrence = {
+              occurrenceId: `0192f3a0-6c1e-7b2a-9d4e-${(256 + index).toString(16).padStart(12, '0')}`,
+              parentId: first.parentId,
+              position: index,
+              kind: 'chapter' as const,
+            };
+            return index % 17 === 11
+              ? { ...occurrence, availability: 'unavailable' }
+              : {
+                  ...occurrence,
+                  availability: 'available',
+                  title: illustrativeChapterTitle(index),
+                  target: first.target,
+                };
+          })
+        : null;
+    const chapterCursors = extended
+      ? Array.from(
+          { length: Math.ceil(extended.length / HOSTED_BOOK_PAGE_LIMIT) - 1 },
+          (_, index) => `illustrative:long-contents/+page=${index + 2}`,
+        )
+      : [];
+    const chapters =
+      extended ?? (paged ? [harbor, night, first, reused] : review ? [first, reused, harbor, night] : [first, reused]);
     const occurrences = review || paged ? [part, nested, secondPart, ...chapters] : [part, nested, ...chapters];
-    const previous = new Map(chapters.slice(1).map((row, index) => [row.occurrenceId, chapters[index]!]));
-    const next = new Map(chapters.slice(0, -1).map((row, index) => [row.occurrenceId, chapters[index + 1]!]));
+    const readable = chapters.filter((row) => row.availability === 'available');
+    const previous = new Map(readable.slice(1).map((row, index) => [row.occurrenceId, readable[index]!]));
+    const next = new Map(readable.slice(0, -1).map((row, index) => [row.occurrenceId, readable[index + 1]!]));
     const documents = new Map<string, NonNullable<HostedResolution['document']>>([
       [ids.first, exactDocument],
       [ids.reused, exactDocument],
       [ids.harbor, harborBody?.exactDocument ?? exactDocument],
       [ids.night, nightBody?.exactDocument ?? exactDocument],
     ]);
+    for (const row of extended ?? []) documents.set(row.occurrenceId, exactDocument);
     const api: HostedCatalogueApi = {
       async catalogue(_id, query) {
         return { state: 'ready', value: query.revisionId === ids.release ? release : current };
       },
       async children(_id, query) {
+        if (extended && query.parentId === ids.nested) {
+          const frontier = query.cursor ? chapterCursors.indexOf(query.cursor) : -1;
+          if (query.cursor && frontier === -1) return { state: 'unavailable' };
+          const start = (frontier + 1) * HOSTED_BOOK_PAGE_LIMIT;
+          return {
+            state: 'ready',
+            value: {
+              ...release,
+              items: extended.slice(start, start + HOSTED_BOOK_PAGE_LIMIT),
+              nextCursor: chapterCursors[frontier + 1] ?? null,
+            },
+          };
+        }
         if (paged) {
           if (
             state === 'failed-previous' &&

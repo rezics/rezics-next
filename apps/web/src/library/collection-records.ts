@@ -236,9 +236,15 @@ export async function addCollectionMemberRecord(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string },
+  input: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string; revision?: number },
 ): Promise<CollectionWriteResult> {
-  if (!input.collectionId || !input.subjectId || !uuid.test(input.idempotencyKey)) {
+  const expected = input.revision;
+  if (
+    !input.collectionId ||
+    !input.subjectId ||
+    !uuid.test(input.idempotencyKey) ||
+    (expected !== undefined && (!Number.isSafeInteger(expected) || expected < 1 || expected > 2_147_483_647))
+  ) {
     return { ok: false, reason: 'invalid' };
   }
   if (input.note !== null && (typeof input.note !== 'string' || input.note.length > 20_000)) {
@@ -247,13 +253,27 @@ export async function addCollectionMemberRecord(
   const session = await writeSession(request, sessionEnv);
   if (!asSession(session)) return session;
   try {
+    const headers = {
+      ...kernelHeaders(session.authorization, input.idempotencyKey),
+      ...(expected === undefined ? {} : { 'if-match': `"${expected}"` }),
+    };
     const result = await client
       .collections({ collectionId: input.collectionId })
-      .members.post(
-        { subjectId: input.subjectId, ...(input.note === null ? {} : { note: input.note }) },
-        { headers: kernelHeaders(session.authorization, input.idempotencyKey) as never },
-      );
-    return fromKernel(result, createdMemberId(result.data));
+      .members.post({ subjectId: input.subjectId, ...(input.note === null ? {} : { note: input.note }) }, { headers });
+    const problem = result.error?.value;
+    if (
+      expected !== undefined &&
+      isRecord(problem) &&
+      (problem.effect_status === 'unknown' || problem.effect_status === 'applied')
+    )
+      return { ok: false, reason: 'unavailable' };
+    const outcome = fromKernel(result, createdMemberId(result.data));
+    if (!outcome.ok || expected === undefined) return outcome;
+    const receipt = result.response?.headers.get('Library-Collection-Revision');
+    const revision = receipt && /^[1-9][0-9]{0,9}$/.test(receipt) ? Number(receipt) : 0;
+    return revision > expected && revision <= 2_147_483_647
+      ? { ...outcome, revision }
+      : { ok: false, reason: 'unavailable' };
   } catch (error) {
     return refused(error);
   }

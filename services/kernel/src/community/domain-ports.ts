@@ -1,3 +1,6 @@
+import type { Access } from '../request/access.ts';
+import type { CommandTransaction } from '../command/command.ts';
+
 /** Community's cross-domain capabilities. Composition supplies the existing native values.
  * Type queries retain overloads, branded evidence and constructor identities without loading providers. */
 export type CommunityDomainPorts = Readonly<{
@@ -8,6 +11,12 @@ export type CommunityDomainPorts = Readonly<{
   deadlineClient: typeof import('../access/authenticate.ts').deadlineClient;
   within: typeof import('../access/authenticate.ts').within;
   PLATFORM_RESOURCE: typeof import('../access/bootstrap-governance.ts').PLATFORM_RESOURCE;
+  deriveAccess: (base: Access, overrides: Partial<Access>) => Access;
+  declareRealmClaimWithdrawalHistory: (
+    tx: CommandTransaction,
+    kind: string,
+    claimant: { accountId: string; accountRoute: number },
+  ) => Promise<void>;
   accessCommandAttempt: typeof import('../access/command-admission.ts').accessCommandAttempt;
   commandAccessContext: typeof import('../access/command-admission.ts').commandAccessContext;
   captureDurableInitiator: typeof import('../access/durable-initiator-capture.ts').captureDurableInitiator;
@@ -92,6 +101,8 @@ export let readOrganizationRole: CommunityDomainPorts['readOrganizationRole'];
 export let deadlineClient: CommunityDomainPorts['deadlineClient'];
 export let within: CommunityDomainPorts['within'];
 export let PLATFORM_RESOURCE: CommunityDomainPorts['PLATFORM_RESOURCE'];
+export let deriveAccess: CommunityDomainPorts['deriveAccess'];
+export let declareRealmClaimWithdrawalHistory: CommunityDomainPorts['declareRealmClaimWithdrawalHistory'];
 export let accessCommandAttempt: CommunityDomainPorts['accessCommandAttempt'];
 export let commandAccessContext: CommunityDomainPorts['commandAccessContext'];
 export let captureDurableInitiator: CommunityDomainPorts['captureDurableInitiator'];
@@ -178,6 +189,8 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     deadlineClient,
     within,
     PLATFORM_RESOURCE,
+    deriveAccess,
+    declareRealmClaimWithdrawalHistory,
     accessCommandAttempt,
     commandAccessContext,
     captureDurableInitiator,

@@ -27,6 +27,7 @@ import {
   validateScope,
   type HistoryLocator,
 } from '../../src/history/contract/locator.ts';
+import { COMMAND_HISTORY_KINDS } from '../../src/history/contract/record-vocabulary.ts';
 
 const id = '00000000-0000-8000-8000-002a00000001';
 const types = ['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1'] as const;
@@ -304,6 +305,14 @@ test('every exact catalogue type has an explicit payload classification, includi
   expect(classifyEvent('com.rezics.access.operator.opening-authorized.v1').roles).toContain('acting-human');
   expect(classifyEvent('com.rezics.rating.vote.changed.v1').roles).toContain('voter');
   expect(classifyEvent('com.rezics.subject.created.v1').kind).toBe('non-personal');
+});
+
+test('Realm claim withdrawal retains its exact History identity and claimant scope', () => {
+  const kind = 'community.realm.claim-withdraw';
+  const event = 'com.rezics.community.realm.claim-withdrawn.v1';
+  expect(Object.entries(COMMAND_HISTORY_KINDS).filter(([, id]) => id === 5001)).toEqual([[kind, 5001]]);
+  expect(lookupEventType(event)).toBeDefined();
+  expect(classifyEvent(event)).toEqual({ kind: 'account-bearing', roles: ['subject'] });
 });
 
 test('Search writer notification has exact empty data and no subject while command identity roles remain independent', () => {

@@ -1,4 +1,5 @@
 import type { MouseEventHandler, ReactNode } from 'react';
+import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -36,14 +37,19 @@ export function ExportUnavailable({ denied }: { denied?: boolean }) {
   return (
     <Shell>
       <p role="status">{denied ? m.library_export_denied() : m.library_export_unavailable()}</p>
+      <LibraryReturnLink />
     </Shell>
   );
 }
 
 export function LibraryReturnLink() {
+  const canOpenLibrary = useOperation('library_entry.list');
   return (
-    <a href={localizeHref('/library')} className={buttonVariants({ variant: 'link', className: actionClass })}>
-      {m.library_export_return_library()}
+    <a
+      href={localizeHref(canOpenLibrary ? '/library' : '/')}
+      className={buttonVariants({ variant: 'link', className: actionClass })}
+    >
+      {canOpenLibrary ? m.library_export_return_library() : m.status_home()}
     </a>
   );
 }

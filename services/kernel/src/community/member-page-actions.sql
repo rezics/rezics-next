@@ -9,7 +9,7 @@ SELECT i.account_id::text AS "accountId",
        EXISTS (
          SELECT 1 FROM community.realm_ban b
          WHERE b.route = i.route AND b.realm_id = i.realm_id AND b.account_id = i.account_id
-           AND upper_inf(b.valid) AND b.valid @> i.at
+           AND b.valid @> i.at
        ) AS banned
 FROM ids i
 ORDER BY i.account_id;

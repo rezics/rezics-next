@@ -77,11 +77,11 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
     parentPlacementId: null,
   });
   const selectPath = `/v1/knowledge/documents/${selected.documentId}/publication:select`;
-  const publication = await f.command(
-    selectPath,
-    { expectedHeadRevisionId: selected.revisionId, expectedPublicationId: null, revisionId: selected.revisionId },
-    200,
-  );
+  const publication = await f.selectKnowledgePublication(notebook.notebookId, selected.documentId, {
+    expectedHeadRevisionId: selected.revisionId,
+    expectedPublicationId: null,
+    revisionId: selected.revisionId,
+  });
   const oldEvent = await selectionEvent(selected.documentId);
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
   const effect = knowledgeDiscoveryEffect({ pool: f.pool, source: () => source, deadlineNow: Date.now });
@@ -131,15 +131,11 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
   expect((await f.call('GET', `${path}?limit=21`, undefined, { anonymous: true })).status).toBe(400);
   expect((await f.call('GET', `${path}?cursor=invalid`, undefined, { anonymous: true })).status).toBe(400);
 
-  const replacement = await f.command(
-    selectPath,
-    {
-      expectedHeadRevisionId: privateHead.revisionId,
-      expectedPublicationId: publication.publicationId,
-      revisionId: privateHead.revisionId,
-    },
-    200,
-  );
+  const replacement = await f.selectKnowledgePublication(notebook.notebookId, selected.documentId, {
+    expectedHeadRevisionId: privateHead.revisionId,
+    expectedPublicationId: publication.publicationId,
+    revisionId: privateHead.revisionId,
+  });
   // No effect applied: only the old association is indexed. It must not disclose the replaced selection.
   expect((await f.call('GET', path, undefined, { anonymous: true })).value.documents).toEqual([]);
   await effect.run(oldEvent); // a delayed old add cannot resurrect that row
@@ -192,15 +188,11 @@ test('a selected revision referencing a now-hidden Subject is omitted even for i
     expectedStructureRevisionId: notebook.structureRevisionId,
     parentPlacementId: null,
   });
-  const publication = await f.command(
-    `/v1/knowledge/documents/${selected.documentId}/publication:select`,
-    {
-      expectedHeadRevisionId: selected.revisionId,
-      expectedPublicationId: null,
-      revisionId: selected.revisionId,
-    },
-    200,
-  );
+  const publication = await f.selectKnowledgePublication(notebook.notebookId, selected.documentId, {
+    expectedHeadRevisionId: selected.revisionId,
+    expectedPublicationId: null,
+    revisionId: selected.revisionId,
+  });
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
   const candidate = await source.selected(selected.documentId, publication.publicationId, {
     deadline: Date.now() + 30_000,

@@ -9,7 +9,15 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, Monitor, Pause, Play, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   SampleArt,
   rememberSectionHeading,
@@ -26,6 +34,7 @@ type Feature = { work: SampleWork; destination: SampleDestination };
 export type DiscoveryShelf = { destination: SampleDestination; works: readonly SampleWork[]; catalogue?: string };
 type DiscoveryTab = DiscoveryShelf & { id: string; label: string };
 type DiscoveryTabs = readonly [DiscoveryTab, ...DiscoveryTab[]];
+type RenderTabWorks = (works: readonly SampleWork[], label: string, hrefFor: (work: SampleWork) => string) => ReactNode;
 type Banner = { title: string; description: string; action: SampleLink; icon: LucideIcon };
 type FeatureHeading = { title: string; description?: string; marks: readonly LucideIcon[] };
 
@@ -347,10 +356,12 @@ function BrowseTabs({
   catalogue,
   param = 'tab',
   label = 'Discover',
+  renderWorks,
 }: Pick<DiscoveryHomeData, 'tabs' | 'catalogue'> & {
   visit: SampleVisit;
   param?: 'tab' | 'collection';
   label?: string;
+  renderWorks?: RenderTabWorks | undefined;
 }) {
   const router = useRouter();
   const value = tabs.find((tab) => tab.id === visit.query.get(param))?.id ?? tabs[0].id;
@@ -375,7 +386,11 @@ function BrowseTabs({
       </TabsList>
       {tabs.map((tab) => (
         <TabsContent key={tab.id} value={tab.id}>
-          <Cards shelf={tab} visit={visit} catalogue={catalogue} limit={12} />
+          {renderWorks ? (
+            renderWorks(tab.works.slice(0, 12), tab.label, (work) => workHref(visit, tab, catalogue, work))
+          ) : (
+            <Cards shelf={tab} visit={visit} catalogue={catalogue} limit={12} />
+          )}
           <ShelfLink destination={tab.destination} visit={visit} />
         </TabsContent>
       ))}
@@ -449,7 +464,17 @@ function CollectionFeature({
   );
 }
 
-export function DiscoveryHome({ data, visit }: { data: DiscoveryHomeData; visit: SampleVisit }) {
+export function DiscoveryHome({
+  data,
+  visit,
+  renderTabWorks,
+  children,
+}: {
+  data: DiscoveryHomeData;
+  visit: SampleVisit;
+  renderTabWorks?: RenderTabWorks;
+  children?: ReactNode;
+}) {
   const { title, catalogue, featured, daily, overview, categories, spotlight, collection, tabs } = data;
   const shelf = (category: DiscoveryShelf) => (
     <CategoryShelf key={category.destination.path} shelf={category} visit={visit} catalogue={catalogue} />
@@ -459,11 +484,15 @@ export function DiscoveryHome({ data, visit }: { data: DiscoveryHomeData; visit:
       <h1 className="sr-only">{title}</h1>
       <FeatureCarousel featured={featured} categories={categories} visit={visit} />
       <DailyAndPromo daily={daily} overview={overview} visit={visit} />
-      <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} />
-      {categories.slice(0, 2).map(shelf)}
-      {spotlight && <Spotlight feature={spotlight} visit={visit} catalogue={catalogue} />}
-      {categories.slice(2).map(shelf)}
-      {collection && <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} />}
+      <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} renderWorks={renderTabWorks} />
+      {children ?? (
+        <>
+          {categories.slice(0, 2).map(shelf)}
+          {spotlight && <Spotlight feature={spotlight} visit={visit} catalogue={catalogue} />}
+          {categories.slice(2).map(shelf)}
+          {collection && <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} />}
+        </>
+      )}
     </div>
   );
 }

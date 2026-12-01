@@ -4,7 +4,8 @@ import { PageStory, pageReady } from './page';
 import { visualNovelZoneIds } from '../zones/candidates/visual-novel';
 
 const meta = {
-  title: 'Zones/Candidates/Visual Novels',
+  title: 'Zones/Source Previews/Visual Novels',
+  id: 'zones-candidates-visual-novels',
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -39,7 +40,7 @@ async function assertFailure(zoneId: string, status: number, error: string, retr
 }
 
 export const AdmittedPreview: Story = {
-  name: 'Gated preview · admitted · deferred',
+  name: 'Home',
   parameters: {
     docs: {
       description: {
@@ -69,7 +70,7 @@ export const AdmittedPreview: Story = {
 };
 
 export const ReadyEmpty: Story = {
-  name: 'Ready · empty home',
+  name: 'Empty Home',
   parameters: {
     docs: {
       description: {
@@ -90,7 +91,7 @@ export const ReadyEmpty: Story = {
 };
 
 export const SparseHome: Story = {
-  name: 'Ready · sparse home',
+  name: 'Sparse Home',
   parameters: {
     docs: {
       description: {
@@ -112,7 +113,7 @@ export const SparseHome: Story = {
 };
 
 export const Releases: Story = {
-  name: 'Static route · releases',
+  name: 'Releases Guide',
   parameters: {
     docs: {
       description: {
@@ -135,7 +136,7 @@ export const Releases: Story = {
 };
 
 export const PlatformClosed: Story = {
-  name: 'Gated · platform closed (403)',
+  name: 'Platform Closed',
   parameters: {
     docs: { description: { story: 'The platform gate denies this candidate with platform_closed.' } },
   },
@@ -147,7 +148,7 @@ export const PlatformClosed: Story = {
 };
 
 export const SemanticUnavailable: Story = {
-  name: 'Unavailable · semantic data not ready (503)',
+  name: 'Source Unavailable',
   parameters: {
     docs: { description: { story: 'The semantic home read returns semantic_not_ready and Retry-After: 1.' } },
   },
@@ -162,7 +163,7 @@ export const SemanticUnavailable: Story = {
 };
 
 export const PrivateZone: Story = {
-  name: 'Concealed · private Zone (404)',
+  name: 'Concealed Private Zone',
   parameters: {
     docs: {
       description: { story: 'Private visibility is concealed behind the same not-found response as a missing Zone.' },
@@ -176,7 +177,7 @@ export const PrivateZone: Story = {
 };
 
 export const MissingZone: Story = {
-  name: 'Concealed · missing Zone (404)',
+  name: 'Missing Zone',
   parameters: {
     docs: {
       description: { story: 'A missing Zone is concealed with the same not-found response as private visibility.' },

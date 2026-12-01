@@ -1,7 +1,9 @@
 import { expect } from 'bun:test';
+import type { Page } from 'playwright';
+import { expect as browserExpect } from 'playwright/test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { bundledWebFixtureTimeoutMs, startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('native Subject rating');
 let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
@@ -9,9 +11,15 @@ let auth: Awaited<ReturnType<typeof startAuthStack>>;
 const standardQuestion = '00000000-0000-7000-8000-000000000001';
 const globalPopulation = '00000000-0000-8000-8000-000000000000';
 
-nativeBeforeAll(lifecycle, 300_000, async () => {
+nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   stack = await startNativeWebStack();
   auth = await startAuthStack(stack);
+  const openedLibrary = await stack.kernel(
+    '/v1/platform/exposure/personal_library:open',
+    { method: 'POST', headers: { 'idempotency-key': idempotencyKey() } },
+    'governor',
+  );
+  expect(openedLibrary.status).toBe(200);
 });
 
 nativeAfterAll(lifecycle, 180_000);
@@ -51,21 +59,22 @@ function idempotencyKey() {
 }
 
 nativeTest(
-  'the native browser rates a subject, publishes the Global figure at five votes and clears below threshold',
-  600_000,
-  rateSubject,
+  'the script-free Work form saves the signed-in reader’s exact rating',
+  300_000,
+  rateSubjectWithoutScript,
   lifecycle,
 );
 
-async function rateSubject() {
-  const openedLibrary = await stack.kernel(
-    '/v1/platform/exposure/personal_library:open',
-    { method: 'POST', headers: { 'idempotency-key': idempotencyKey() } },
-    'governor',
-  );
-  expect(openedLibrary.status).toBe(200);
+nativeTest('W30 saves, reloads and clears the signed-in reader’s Work rating', 300_000, rateSubject, lifecycle);
 
-  const label = 'Native rating journey subject';
+nativeTest(
+  'the anonymous Work page shows the Global figure at five votes and hides the mean below threshold',
+  300_000,
+  publishPublicFigure,
+  lifecycle,
+);
+
+async function createWork(label: string) {
   const created = await stack.kernel(
     '/v1/subjects',
     {
@@ -78,63 +87,141 @@ async function rateSubject() {
   expect(created.status, await created.clone().text()).toBe(201);
   const { subject } = (await created.json()) as { subject: { id: string } };
   const { subjectHref } = await import('../../src/subject/subject-href.ts');
-  const pageUrl = `${stack.web}${subjectHref({ id: subject.id, label }, 'en').href}`;
-  const votePath = `/v1/subjects/${subject.id}/ratings/${standardQuestion}/vote`;
+  return {
+    subjectId: subject.id,
+    pageUrl: `${stack.web}${subjectHref({ id: subject.id, label }, 'en').href}`,
+    votePath: `/v1/subjects/${subject.id}/ratings/${standardQuestion}/vote`,
+  };
+}
 
-  const browserReader = await auth.signIn('alice');
+async function openWorkRating(page: Page) {
+  const rating = page.locator('details[data-slot="book-rating-personal"]');
+  const summary = rating.locator(':scope > summary');
+  await summary.waitFor({ state: 'visible' });
+  if ((await rating.getAttribute('open')) === null) await summary.click();
+  return rating;
+}
+
+async function expectBrowserRatingCommand(
+  path: string,
+  method: 'PUT' | 'DELETE',
+  offset: number,
+  rating: Awaited<ReturnType<typeof openWorkRating>>,
+) {
+  const submitted = (await stack.sampleKernelRequests())
+    .slice(offset)
+    .filter((request) => !request.fixtureRequest && request.method === method && request.url === path)
+    .map(({ authorization, responseStatus }) => ({ authenticated: Boolean(authorization), status: responseStatus }));
+  expect(submitted, (await rating.innerText()).slice(0, 500)).toEqual([
+    { authenticated: true, status: method === 'PUT' ? 200 : 204 },
+  ]);
+}
+
+async function rateSubjectWithoutScript() {
+  const label = 'Native script-free rating journey Work';
+  const { subjectId, pageUrl, votePath } = await createWork(label);
+  const browserReader = await auth.signIn('alice', { context: await auth.newContext('alice') });
   const noScriptBrowser = browserReader.context.browser()!;
   const noScriptContext = await noScriptBrowser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
     javaScriptEnabled: false,
   });
-  await noScriptContext.addCookies(await browserReader.context.cookies(pageUrl));
-  const noScriptPage = await noScriptContext.newPage();
-  const noScriptResponse = await noScriptPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
-  expect(noScriptResponse?.status()).toBe(200);
-  await noScriptPage.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  await noScriptPage.getByText('This subject has only a title so far.', { exact: false }).waitFor({ state: 'visible' });
-  expect(
-    stack.kernelRequests().some(({ method, url }) => method === 'GET' && url === `/v1/subjects/${subject.id}`),
-  ).toBe(true);
-  const noScriptSlider = noScriptPage.getByRole('slider', { name: 'Your rating' });
-  await noScriptSlider.waitFor({ state: 'visible' });
-  await noScriptSlider.focus();
-  await noScriptSlider.press('ArrowRight');
-  await noScriptSlider.press('ArrowRight');
-  const noScriptNavigation = noScriptPage.waitForNavigation({ waitUntil: 'domcontentloaded' });
-  await noScriptPage.getByRole('button', { name: 'Save rating', exact: true }).click();
-  const noScriptReturn = await noScriptNavigation;
-  expect(noScriptReturn?.status()).toBe(200);
-  await noScriptContext.close();
+  try {
+    await noScriptContext.addCookies(await browserReader.context.cookies(pageUrl));
+    const noScriptPage = await noScriptContext.newPage();
+    const requestOffset = (await stack.sampleKernelRequests()).length;
+    const noScriptResponse = await noScriptPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
+    expect(noScriptResponse?.status()).toBe(200);
+    expect(noScriptPage.url()).toBe(pageUrl);
+    await noScriptPage.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
+    const documentRequests = (await stack.sampleKernelRequests())
+      .slice(requestOffset)
+      .filter(({ fixtureRequest, method }) => !fixtureRequest && method === 'GET');
+    expect(documentRequests.some(({ url }) => url === `/v1/subjects/${subjectId}`)).toBe(true);
+    const publicQuestionReads = documentRequests.filter(
+      ({ url }) => url === `/v1/rating-questions/${standardQuestion}`,
+    );
+    expect(
+      publicQuestionReads.map(({ authorization, responseStatus }) => [Boolean(authorization), responseStatus]),
+    ).toEqual([[false, 200]]);
+    expect(documentRequests.some(({ url }) => url === votePath)).toBe(false);
+    const rating = await openWorkRating(noScriptPage);
+    const noScriptForm = rating.locator('noscript form');
+    expect(await noScriptForm.count(), (await rating.innerText()).slice(0, 300)).toBe(1);
+    const noScriptSlider = noScriptForm.getByRole('slider');
+    await noScriptSlider.waitFor({ state: 'visible' });
+    await noScriptSlider.focus();
+    await noScriptSlider.press('ArrowRight');
+    await noScriptSlider.press('ArrowRight');
+    const noScriptReturn = noScriptPage.waitForNavigation({ waitUntil: 'domcontentloaded' });
+    await noScriptForm.getByRole('button', { name: 'Save rating', exact: true }).click();
+    expect((await noScriptReturn)?.status()).toBe(200);
+    expect(new URL(noScriptPage.url()).searchParams.get('ratingResult')).toBe('successful');
+    await expectBrowserRatingCommand(votePath, 'PUT', requestOffset, rating);
+  } finally {
+    await noScriptContext.close();
+    await browserReader.context.close();
+  }
   const noScriptVote = await stack.kernel(votePath, undefined, 'alice');
   expect(noScriptVote.status, await noScriptVote.clone().text()).toBe(200);
   expect(await noScriptVote.json()).toMatchObject({ units: 12 });
+}
 
+async function rateSubject() {
+  const label = 'Native personal rating journey Work';
+  const { pageUrl, votePath } = await createWork(label);
+  const browserReader = await auth.signIn('alice');
   const page = browserReader.context.pages().at(-1)!;
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  const control = page.getByRole('slider', { name: 'Your rating' });
+  const rating = await openWorkRating(page);
+  const control = rating.getByRole('slider');
+  const value = rating.locator('[data-slot="rating-control-value"]');
+  const status = rating.locator('[data-slot="rating-control-reserved"]');
+  const save = rating.getByRole('button', { name: 'Save rating', exact: true });
   await control.waitFor({ state: 'visible' });
   await control.press('Home');
   for (let step = 0; step < 15; step++) await page.keyboard.press('ArrowRight');
-  await page.locator('[data-slot="rating-control-value"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="rating-control-value"]').innerText()).toContain('15 / 20');
-  await page.getByRole('button', { name: 'Save rating', exact: true }).click();
-  await page.waitForFunction(
-    () => document.querySelector('[data-slot="rating-control-reserved"]')?.getAttribute('aria-busy') === 'false',
-  );
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="own-rating"]').innerText()).toContain('15 / 20');
+  await browserExpect(value).toHaveText('7.5 / 10');
+  const saveOffset = (await stack.sampleKernelRequests()).length;
+  await save.click();
+  await browserExpect(save).toHaveAttribute('aria-disabled', 'true');
+  await browserExpect(status).toHaveAttribute('aria-busy', 'false');
+  await browserExpect(value).toHaveText('7.5 / 10');
+  await expectBrowserRatingCommand(votePath, 'PUT', saveOffset, rating);
 
   const ownVote = await stack.kernel(votePath, undefined, 'alice');
   expect(ownVote.status, await ownVote.clone().text()).toBe(200);
   expect(await ownVote.json()).toMatchObject({ units: 15 });
+  expect((await stack.kernel(votePath, undefined, 'bob')).status).toBe(404);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="own-rating"]').innerText()).toContain('15 / 20');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await openWorkRating(page);
+  await browserExpect(value).toHaveText('7.5 / 10');
 
-  for (let voter = 1; voter <= 4; voter++) {
+  const clearOffset = (await stack.sampleKernelRequests()).length;
+  await control.press('Delete');
+  await browserExpect(value).toHaveText('Not rated');
+  await browserExpect(status).toHaveAttribute('aria-busy', 'false');
+  await expectBrowserRatingCommand(votePath, 'DELETE', clearOffset, rating);
+  const cleared = await stack.kernel(votePath, undefined, 'alice');
+  expect(cleared.status).toBe(404);
+
+  await stack.syncKernelRequests();
+  const pageVotes = stack.kernelRequests().filter(({ fixtureRequest, url }) => !fixtureRequest && url === votePath);
+  expect(pageVotes.some(({ method, authorization }) => method === 'GET' && authorization !== null)).toBe(true);
+  const voteWrites = pageVotes.filter(({ method }) => method === 'PUT' || method === 'DELETE');
+  expect(voteWrites.some(({ method }) => method === 'PUT')).toBe(true);
+  expect(voteWrites.some(({ method }) => method === 'DELETE')).toBe(true);
+  expect(voteWrites.every(({ idempotencyKey }) => idempotencyKey !== null && idempotencyKey.length > 0)).toBe(true);
+  expect(new Set(voteWrites.map(({ idempotencyKey }) => idempotencyKey)).size).toBe(voteWrites.length);
+}
+
+async function publishPublicFigure() {
+  const { subjectId, pageUrl, votePath } = await createWork('Native Global rating figure Work');
+  for (const voter of ['alice', 'rating-voter-1', 'rating-voter-2', 'rating-voter-3', 'rating-voter-4']) {
     const response = await stack.kernel(
       votePath,
       {
@@ -142,12 +229,12 @@ async function rateSubject() {
         headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey() },
         body: JSON.stringify({ units: 15 }),
       },
-      `rating-voter-${voter}`,
+      voter,
     );
     expect(response.status, await response.clone().text()).toBe(200);
   }
 
-  const published = await waitForFigure(stack, subject.id, (figure) => figure.state === 'ready' && figure.count === 5);
+  const published = await waitForFigure(stack, subjectId, (figure) => figure.state === 'ready' && figure.count === 5);
   expect(published).toMatchObject({
     questionId: standardQuestion,
     populationId: globalPopulation,
@@ -164,21 +251,16 @@ async function rateSubject() {
   expect(publishedRatings).toContain('5');
   expect(publishedRatings).toContain('REZICS');
 
-  await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
-  const persistedControl = page.getByRole('slider', { name: 'Your rating' });
-  await persistedControl.waitFor({ state: 'visible' });
-  await persistedControl.press('Delete');
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'detached' });
-  await page.waitForFunction(
-    () => document.querySelector('[data-slot="rating-control-reserved"]')?.getAttribute('aria-busy') === 'false',
+  const cleared = await stack.kernel(
+    votePath,
+    { method: 'DELETE', headers: { 'idempotency-key': idempotencyKey() } },
+    'alice',
   );
-  expect(await page.locator('[data-slot="own-rating"]').count()).toBe(0);
-  const cleared = await stack.kernel(votePath, undefined, 'alice');
-  expect(cleared.status).toBe(404);
+  expect(cleared.status).toBe(204);
 
   const insufficient = await waitForFigure(
     stack,
-    subject.id,
+    subjectId,
     (figure) => figure.state === 'insufficient_data' && figure.count === 4,
   );
   expect(insufficient).toMatchObject({ count: 4, state: 'insufficient_data', mean: null });
@@ -190,15 +272,4 @@ async function rateSubject() {
   expect(clearedRatings).toContain('4');
   expect(clearedRatings).toContain('1 more');
   expect(clearedRatings).not.toContain('7.5');
-
-  const pageVoteReads = stack.kernelRequests().filter(({ method, url }) => method === 'GET' && url === votePath);
-  expect(pageVoteReads.length).toBeGreaterThan(0);
-  expect(pageVoteReads.some(({ authorization }) => authorization !== null)).toBe(true);
-  const voteWrites = stack
-    .kernelRequests()
-    .filter(({ method, url }) => ['PUT', 'DELETE'].includes(method) && url === votePath);
-  expect(voteWrites.some(({ method }) => method === 'PUT')).toBe(true);
-  expect(voteWrites.some(({ method }) => method === 'DELETE')).toBe(true);
-  expect(voteWrites.every(({ idempotencyKey }) => idempotencyKey !== null && idempotencyKey.length > 0)).toBe(true);
-  expect(new Set(voteWrites.map(({ idempotencyKey }) => idempotencyKey)).size).toBe(voteWrites.length);
 }

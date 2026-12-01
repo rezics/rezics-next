@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import type { AccessWorkAccounting } from '../access/work.ts';
 import outputHeadForRetention from './collection-source-output-head.sql';
 import type { ReadMemberViewerFacts } from './contract/builtin-presentation.ts';
@@ -57,6 +58,13 @@ import { requireLibraryPresentation } from './domain-binding.ts';
 import collectionRead from './collection-reads-collection.sql';
 import { collectionDirectoryPagePlan, collectionDirectoryRowPlan } from './collection-directory-bounds.ts';
 import memberPage from './collection-reads-members.sql';
+import copySelectionMembers from './collection-private-copy-selection.sql';
+import copiedFromCollection from './collection-copied-from.sql';
+import {
+  parseCollectionCopySelection,
+  type CollectionCopyPreview,
+  type CollectionCopySelection,
+} from './collection-private-copy-input.ts';
 import { COLLECTION_MEMBER_APPLICATION_LIMIT } from './collection-member-applications.ts';
 import {
   authorizeCollectionRule,
@@ -114,6 +122,7 @@ export type CollectionView = CollectionPresentation &
     attribution?: ContributionAttribution;
     generation?: string;
     subjectIds?: string[];
+    copiedFrom?: { id: string; title: string };
   };
 
 export type CuratedCollectionView = CollectionView & {
@@ -123,7 +132,7 @@ export type CuratedCollectionView = CollectionView & {
 
 export type SavedDynamicCollectionView = Omit<
   CollectionView,
-  'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt'
+  'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt' | 'copiedFrom'
 > & {
   membershipKind: 'dynamic';
   builtinKind?: BuiltinCollectionView['builtinKind'];
@@ -283,6 +292,12 @@ function actor(viewer: Actor): viewer is AccountActor {
 
 type ReadAccount = Pick<Account, 'route' | 'accountId' | 'kind' | 'state' | 'fenced' | 'minimumAuthnEpoch'>;
 
+const ANONYMOUS = { kind: 'anonymous' } as const;
+
+function isPublicCuratedCopySource(row: StoredCollection): boolean {
+  return row.visibility === 'public' && row.membershipKind === 'curated' && row.builtinKind === null;
+}
+
 async function collectionReadAccount(
   client: QueryClient,
   route: number,
@@ -346,6 +361,7 @@ export function createCollectionReads(
   return {
     readCollection,
     readCollectionSummary,
+    readPrivateCopySelection,
     readCollectionMetadataHistory,
     readCollectionMetadataHistoryChange,
     requireCollectionStructureHistoryAuthority,
@@ -515,6 +531,7 @@ export function createCollectionReads(
     deadline = deadlineFor(WORK_STEP_DEADLINE_MS),
     observation?: { time: AuthoritativeTime; attempt?: CommandAttempt },
     ownerManagement = false,
+    includeCopySource = false,
   ): Promise<CollectionResourceView> {
     const logical = await builtins.read(viewer, id, 'collection:read', deadline);
     if (logical) {
@@ -522,10 +539,121 @@ export function createCollectionReads(
       if (viewer.kind !== 'account' || viewer.accountId !== logical.curatorAccountId) throw notFound();
       return { ...logical, allowedVisibilityActions: [] };
     }
-    const row = await loadCollection(viewer, id, deadline, observation);
-    if (!row) throw notFound();
+    const result = await withReadableCollection(
+      viewer,
+      id,
+      deadline,
+      async (client, row, account) => ({
+        row,
+        copiedFromId: includeCopySource ? await readCopiedFromId(client, row, account, viewer) : null,
+      }),
+      observation,
+    );
+    if (!result) throw notFound();
+    const { row, copiedFromId } = result;
     if (ownerManagement && (viewer.kind !== 'account' || viewer.accountId !== row.curatorAccountId)) throw notFound();
-    return present(viewer, row, deadline, ownerManagement);
+    const value = await present(viewer, row, deadline, ownerManagement);
+    if (copiedFromId === null || value.membershipKind !== 'curated') return value;
+    try {
+      const source = await loadCollection(viewer, copiedFromId, deadline);
+      if (!source || !isPublicCuratedCopySource(source)) return value;
+      const checkedId = await withReadableCollection(viewer, id, deadline, (client, current, account) =>
+        readCopiedFromId(client, current, account, viewer),
+      );
+      if (checkedId !== copiedFromId) return value;
+      const disclosed = await loadCollection(ANONYMOUS, copiedFromId, deadline);
+      if (!disclosed || !isPublicCuratedCopySource(disclosed) || disclosed.revision !== source.revision) return value;
+      return { ...value, copiedFrom: { id: disclosed.id, title: disclosed.title } };
+    } catch {
+      // The source is optional disclosure. The independent Collection remains readable during a source failure.
+      return value;
+    }
+  }
+
+  async function readCopiedFromId(
+    client: QueryClient,
+    row: StoredCollection,
+    account: ReadAccount | null,
+    viewer: Actor,
+  ) {
+    if (
+      !actor(viewer) ||
+      row.curatorAccountId !== viewer.accountId ||
+      row.membershipKind !== 'curated' ||
+      row.builtinKind !== null ||
+      !viewer.scopes.includes('collection:read') ||
+      !account ||
+      !grantCapable(account, viewer)
+    )
+      return null;
+    const source = await copiedFromCollection.run(client, {
+      route: routeOf(row.id)!,
+      id: row.id,
+      curator_account_id: viewer.accountId,
+    });
+    return source?.id ?? null;
+  }
+
+  async function readPrivateCopySelection(
+    viewer: AccountActor,
+    collectionId: string,
+    input: CollectionCopySelection,
+    deadline: number,
+  ): Promise<CollectionCopyPreview> {
+    const route = routeOf(collectionId);
+    if (route === null || !actor(viewer) || !viewer.scopes.includes('collection:read')) throw notFound();
+    const { sourceRevision, memberIds } = parseCollectionCopySelection(input);
+    const ids = [...memberIds];
+    const requireViewerRead = async () => {
+      const allowed = await withReadableCollection(
+        viewer,
+        collectionId,
+        deadline,
+        async (_client, row, account) =>
+          isPublicCuratedCopySource(row) && account !== null && grantCapable(account, viewer),
+      );
+      if (!allowed) throw notFound();
+    };
+    const capture = async () => {
+      const selection = await withReadableCollection(ANONYMOUS, collectionId, deadline, async (client, row) => {
+        if (!isPublicCuratedCopySource(row)) throw notFound();
+        if (row.revision !== sourceRevision) throw new ProblemError('conflict');
+        const members = await copySelectionMembers.run(client, { route, collection_id: collectionId, ids });
+        if (members.length !== ids.length) throw notFound();
+        return { source: { id: row.id, revision: row.revision, title: row.title }, members };
+      });
+      if (selection === null) throw notFound();
+      return selection;
+    };
+
+    await requireViewerRead();
+    const before = await capture();
+    const subjectIds = [...new Set(before.members.map(({ subjectId }) => subjectId))];
+    const identity = requireLibraryPresentation().identity;
+    for (const reader of [viewer, ANONYMOUS]) {
+      const readable = new Set(
+        await identity.readable({ ...anchors, actor: reader, context: { pool, deadline } }, subjectIds),
+      );
+      if (subjectIds.some((id) => !readable.has(id))) throw notFound();
+    }
+    // Subject homes have been released. Recheck the source and exact ordered selection before sealing.
+    await requireViewerRead();
+    const current = await capture();
+    const canonical = ({ source, members }: typeof current) =>
+      JSON.stringify([
+        viewer.accountId,
+        [source.id, source.revision, source.title],
+        members.map(({ id, subjectId }) => [id, subjectId]),
+      ]);
+    const sealed = canonical(current);
+    if (sealed !== canonical(before)) throw new ProblemError('conflict');
+    const key = tokens.keys.get(tokens.current);
+    if (!key || key.byteLength < 32) throw new ProblemError('dependency_unavailable');
+    const previewSha256 = createHmac('sha256', key)
+      .update('library.collection.private-copy-preview.v1\0')
+      .update(sealed)
+      .digest('hex');
+    return { ...current, previewSha256 };
   }
 
   async function requireCollectionStructureHistoryAuthority(viewer: AccountActor, id: string, deadline: number) {
@@ -1217,7 +1345,7 @@ export function createCollectionReads(
         facts =
           rows.length !== result.members.length
             ? { state: 'unavailable', reason: 'identity', retryable: true }
-            : await dependencies.viewerPersonalActions(viewer, rows, STANDARD_QUESTION_ID, deadline);
+            : await dependencies.viewerPersonalActions(viewer, rows, STANDARD_QUESTION_ID, deadline, true);
       }
       if (subjectsCurrent && !(await subjectsCurrent()))
         facts = { state: 'unavailable', reason: 'currentness', retryable: true };

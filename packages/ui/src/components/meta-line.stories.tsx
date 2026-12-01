@@ -30,7 +30,7 @@ function Examples({ locale }: { locale: 'en' | 'zh-Hans' }) {
           items[0],
           locale === 'en'
             ? 'A long descriptive item that wraps across several lines in a narrow metadata container'
-            : '這是一段很長的描述內容，會在窄的中繼資料容器中換成數行顯示',
+            : '这是一段很长的描述内容，会在较窄的元数据容器中换成数行显示',
           items[2],
           items[3],
           items[4],
@@ -40,16 +40,9 @@ function Examples({ locale }: { locale: 'en' | 'zh-Hans' }) {
   );
 }
 
-export const EnglishLight: Story = {
-  globals: { locale: 'en' },
+export const English: Story = {
   render: () => <Examples locale="en" />,
 };
-export const EnglishDark: Story = { ...EnglishLight, globals: { locale: 'en' } };
-export const SimplifiedChineseLight: Story = {
-  globals: { locale: 'zh-Hans' },
+export const SimplifiedChinese: Story = {
   render: () => <Examples locale="zh-Hans" />,
-};
-export const SimplifiedChineseDark: Story = {
-  ...SimplifiedChineseLight,
-  globals: { locale: 'zh-Hans' },
 };

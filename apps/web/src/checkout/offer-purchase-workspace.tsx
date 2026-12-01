@@ -66,13 +66,13 @@ export function OfferPurchaseWorkspace({
 
         <section
           aria-labelledby={`${panelId}-price`}
-          className="min-w-0 space-y-5 rounded-xl border bg-card p-5 shadow-sm sm:p-7 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1"
         >
           <h2
             id={`${panelId}-price`}
             ref={priceHeadingRef}
             tabIndex={-1}
-            className="text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="text-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {m.offer_price()}
           </h2>

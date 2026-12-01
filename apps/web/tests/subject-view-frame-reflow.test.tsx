@@ -22,6 +22,7 @@ const { SubjectLibraryLeaf } = await import('../src/features/pages/subject-libra
 const { subjectPageMessages, viewTabLabels } = await import('../src/features/pages/route-support');
 const { subjectTabs } = await import('../src/features/pages/views');
 const { WriteReviewAction } = await import('../src/subject/write-review');
+const { sessionQuery } = await import('../src/session/query');
 
 const translated = 'Donaudampfschifffahrtsgesellschaftskapitän'.repeat(5) + ' — 翻訳された長い題名 / 긴 번역 제목';
 const original = '原題のすべてを省略せずに読むための長い題名'.repeat(8);
@@ -152,6 +153,33 @@ const region = (html: string, tag: string, slot: string) =>
   new RegExp(`<${tag}[^>]*data-slot="${slot}"[\\s\\S]*?<\\/${tag}>`).exec(html)?.[0] ?? '';
 const hrefs = (html: string) =>
   [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!.replaceAll('&amp;', '&'));
+
+test('the review deep link targets the current action without exposing an unavailable action', () => {
+  const client = new QueryClient();
+  const returnTo = `/en/subjects/${recordedIdentity.id}/reviews#write-review`;
+  const render = (session: ComponentProps<typeof WriteReviewAction>['session']) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <WriteReviewAction
+          subjectId={recordedIdentity.id}
+          subjectTitle={recordedIdentity.title.text}
+          locale="en"
+          returnTo={returnTo}
+          session={session}
+        />
+      </QueryClientProvider>,
+    );
+  const guest = render('signed-out');
+  expect(guest).toMatch(/^<div id="write-review"[^>]*><a\b/);
+  expect(hrefs(guest)).toEqual([`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`]);
+
+  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'reader', csrfToken: 'csrf' });
+  const reader = render('signed-in');
+  expect(reader).toMatch(/^<div id="write-review"[^>]*>[\s\S]*<button\b/);
+  expect(reader).toContain(m.thread_review_write());
+  expect(render('unavailable')).toBe('');
+  client.clear();
+});
 
 describe('Companion Subject views retain the complete supplied title, original title, view heading and native continuation at phone width without changing view navigation, action gates or Library placement.', () => {
   test('the mounted frame keeps all identity text, languages, metadata and the actual view heading', async () => {

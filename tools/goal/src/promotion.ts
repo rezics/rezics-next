@@ -475,6 +475,7 @@ export async function promote(options: PromotionOptions): Promise<void> {
         store.applyPromotionFailure(
           run.culpritTaskId!,
           (run.closureTaskIds ?? []).filter((id) => id !== run.culpritTaskId),
+          run.revertCommit,
         );
         run.phase = 'route-culprit';
         store.savePromotion(run);

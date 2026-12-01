@@ -3,7 +3,7 @@ import type { BuyerHistoryNavigation } from './buyer-history-visit';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { OrderHistoryDirectoryFrame } from './order-history-workspace';
 import { ContentItem } from '@rezics/ui/content-item';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
 import type { BuyerOrder, BuyerOrderPage } from './orders';
 import { formatMinorAmount } from './money';
@@ -44,12 +44,12 @@ export function OrdersPage({
 }) {
   const records =
     page.orders.length === 0 ? (
-      <Empty className="border border-border">
-        <EmptyHeader>
-          <EmptyTitle>{continuation || page.next ? m.orders_page_empty() : m.orders_empty()}</EmptyTitle>
-          <EmptyDescription>{m.orders_empty_hint()}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        density="compact"
+        className="border border-border"
+        title={continuation || page.next ? m.orders_page_empty() : m.orders_empty()}
+        description={m.orders_empty_hint()}
+      />
     ) : (
       <ul className="divide-y rounded-xl border border-border bg-card text-card-foreground">
         {page.orders.map((order) => (

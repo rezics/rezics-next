@@ -1,0 +1,2 @@
+// SPDX-License-Identifier: Apache-2.0
+export const PAGE_GLOBAL_CONTEXT = '00000000-0000-8000-8000-000000000000';

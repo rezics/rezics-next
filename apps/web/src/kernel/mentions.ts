@@ -14,7 +14,13 @@ export async function lookupAccountMention(
   if (!handlePattern.test(handle) || signal.aborted) return null;
   const result = await client.accounts.get({ query: { handle }, fetch: { signal } });
   if (signal.aborted || result.error || !result.data) return null;
-  const account = result.data.accounts.find(
+  return selectExactAccount(result.data.accounts, handle);
+}
+
+type PublicAccounts = NonNullable<Awaited<ReturnType<KernelClient['accounts']['get']>>['data']>['accounts'];
+
+export function selectExactAccount(accounts: PublicAccounts, handle: string): MentionAccount | null {
+  const account = accounts.find(
     (account) =>
       'handle' in account &&
       account.state === 'active' &&

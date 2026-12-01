@@ -6,7 +6,9 @@ import { consentAssertion, readStatementConsent, type ConsentRead } from '../src
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { StatementConsentPage } = await import('../src/features/catalogue/statement-consent-view');
+const { StatementConsentPage: ConsentPage } = await import('../src/features/catalogue/statement-consent-view');
+const { withPageVisitHost } = await import('./helpers/subject-render');
+const StatementConsentPage = withPageVisitHost(ConsentPage);
 
 async function prepared() {
   const fixture = consentFixture();
@@ -58,7 +60,7 @@ test('Missing private names disable both consequential actions even when a publi
     read.public = { state: 'present', statement: read.candidate!.statement, related: {} };
     expect(consentAssertion(read, fixture.address, 'en').identified).toBe(false);
     const html = markup(fixture, read);
-    expect(html).toContain(m.statement_consent_identity_help({}, { locale: 'en' }));
+    expect(html).toContain(m.statement_consent_identity_help({}, { locale: 'en' }).replaceAll("'", '&#x27;'));
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Share consent<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Retract assertion<\/button>/);
     expect(html).not.toContain('type="checkbox"');

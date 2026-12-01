@@ -1,17 +1,25 @@
 import { m } from '../../../paraglide/messages.js';
-import type { ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../../pages/scalar-value';
 import { ExactEditionLink } from '../../pages/cover-list';
 import { pageText, type Snak, type PageLink } from '../../pages/shared';
 import { LanguageTag } from '../../pages/values';
-import type { LiteraryAssertion, LiteraryDefinitions, LiteraryState, LiteraryWindow } from './model';
+import {
+  literaryVolumeGaps,
+  type LiteraryAssertion,
+  type LiteraryDefinitions,
+  type LiteraryState,
+  type LiteraryWindow,
+} from './model';
 import { literaryDestination } from './navigation';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { LiteraryAssertionInspection } from '../literary-visit/inspection';
 import { literaryFocusId } from '../literary-visit/navigation';
 import { literaryStyle } from './style';
+import { VolumeContents } from '../../../books/reader/volume-contents';
+import { literaryGrain } from './model';
 
 const action = literaryStyle.link;
 
@@ -126,6 +134,7 @@ export function LiteraryAssertionView({
 }
 
 export function LiteraryNativeWindow({
+  comparison,
   window,
   definitions,
   locale,
@@ -138,7 +147,10 @@ export function LiteraryNativeWindow({
   restartHref,
   previousHref,
   continued = false,
+  showVolumeGaps = false,
+  compact = false,
 }: {
+  comparison?: ReactNode;
   window: LiteraryWindow;
   definitions: LiteraryDefinitions;
   locale: string;
@@ -151,11 +163,16 @@ export function LiteraryNativeWindow({
   restartHref?: string | undefined;
   previousHref?: string | undefined;
   continued?: boolean | undefined;
+  showVolumeGaps?: boolean;
+  compact?: boolean;
 }) {
   const { native, state } = window;
   const property = definitions.properties[native.property];
   const title = pageText(native.direction === 'inverse' ? property?.relation?.inverseLabels : property?.labels, locale);
   const o = { locale: locale as never };
+  const [openVolume, setOpenVolume] = useState<string>();
+  const volumes = showVolumeGaps && native.property === 'wdt:P179' && native.direction === 'inverse';
+  const volumeGaps = showVolumeGaps ? literaryVolumeGaps(window, continued) : undefined;
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
     <section
@@ -167,6 +184,7 @@ export function LiteraryNativeWindow({
       <h3 lang={title.lang} className="font-medium [overflow-wrap:anywhere]">
         {title.text || m.subject_relations({}, o)}
       </h3>
+      {comparison}
       {(state !== 'ready' || continued || native.next) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
           {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
@@ -183,7 +201,7 @@ export function LiteraryNativeWindow({
         </div>
       )}
       {(state === 'ready' || state === 'preparing') && window.rows.length > 0 && (
-        <ul className="space-y-3">
+        <ul className={compact ? 'divide-y divide-border rounded-lg border border-border' : 'space-y-3'}>
           {window.rows.map((row) => {
             const type = pageText(definitions.types[row.type]?.labels, locale);
             const rowFocus = `${native.node}:${row.statement.id}`;
@@ -193,22 +211,10 @@ export function LiteraryNativeWindow({
             );
             const holder = native.direction === 'inverse' ? row.label.text : rootLabel;
             const candidate = native.direction === 'inverse' ? rootLabel : row.label.text;
-            return (
-              <li
-                key={row.key}
-                data-statement-id={row.statement.id}
-                className="min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5"
-              >
-                <a
-                  id={literaryFocusId(rowFocus)}
-                  href={literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context)}
-                  lang={row.label.lang}
-                  className={action}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {row.label.text || m.subject_value_unlabelled({}, o)}
-                </a>
+            const gap = volumeGaps?.get(row.key);
+            const volume = volumes && literaryGrain(row.type, definitions) === 'work';
+            const evidence = (
+              <>
                 {(type.text || row.label.lang) && (
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     {type.text && <span lang={type.lang}>{type.text}</span>}
@@ -224,7 +230,60 @@ export function LiteraryNativeWindow({
                   membership={property?.relation?.group === 'membership'}
                   inspection={{ holder, candidate }}
                 />
-              </li>
+              </>
+            );
+            return (
+              <Fragment key={row.key}>
+                {gap && (
+                  <li
+                    data-slot="literary-volume-gap"
+                    className="rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground"
+                  >
+                    {gap.first === gap.last
+                      ? m.literary_grain_volume_gap({ position: String(gap.first) }, o)
+                      : m.literary_grain_volume_gap_range({ first: String(gap.first), last: String(gap.last) }, o)}
+                  </li>
+                )}
+                <li
+                  data-statement-id={row.statement.id}
+                  className={
+                    compact
+                      ? 'min-w-0 space-y-1 px-4 py-1.5 sm:px-5'
+                      : 'min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5'
+                  }
+                >
+                  <a
+                    id={literaryFocusId(rowFocus)}
+                    href={literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context)}
+                    lang={row.label.lang}
+                    className={volume ? `${action} font-work-title text-xl font-semibold` : action}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {row.label.text || m.subject_value_unlabelled({}, o)}
+                  </a>
+                  {volume && (
+                    <VolumeContents
+                      subjectId={row.id}
+                      locale={locale}
+                      open={openVolume === row.key}
+                      onOpenChange={(open) =>
+                        setOpenVolume((current) => (open ? row.key : current === row.key ? undefined : current))
+                      }
+                    />
+                  )}
+                  {compact || volume ? (
+                    <details className="text-sm">
+                      <summary className="w-fit cursor-pointer py-0.5 text-xs text-muted-foreground hover:text-foreground">
+                        {m.subject_details({}, o)}
+                      </summary>
+                      <div className="space-y-2 py-2">{evidence}</div>
+                    </details>
+                  ) : (
+                    evidence
+                  )}
+                </li>
+              </Fragment>
             );
           })}
         </ul>

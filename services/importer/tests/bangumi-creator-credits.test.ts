@@ -7,14 +7,14 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { SourceRecord } from '@rezics/conversion';
 import type { ResolvedConcept, ResolvedScheme } from '@rezics/conversion/source-vocabulary';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import {
   deliverBangumiCreatorCredits,
   importBangumiCreatorCredits,
   musicLiveActionStaffReason,
   type BangumiCreatorCreditPort,
-} from '../src/bangumi-creator-credits.ts';
+} from '../src/dev-fixtures/showcase/bangumi/bangumi-creator-credits.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const scheme = (n: number): ResolvedScheme => ({

@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import type { FilterDocument } from '@rezics/filter';
 import type { SearchResourceScope } from '../advanced-scope';
-import { searchRetryAt } from '../search-recovery-retry';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 
 export type RequestedFacet = { property: string; size?: number; cursor?: string };
 export type FacetRequest = {
@@ -69,7 +69,7 @@ export async function readFacetPage(
 ): Promise<FacetState> {
   const response = await send(request);
   const code = problemCode(response.error);
-  const retryAt = searchRetryAt(response.response?.headers.get('retry-after') ?? null, Date.now());
+  const retryAt = parseRetryAfterDeadline(response.response?.headers.get('retry-after') ?? null, Date.now());
   if (response.status !== 200 || response.error)
     return {
       status:

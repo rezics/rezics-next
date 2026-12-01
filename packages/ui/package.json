@@ -11,6 +11,9 @@
     "./hooks/*": "./src/hooks/*.tsx",
     "./lib/*": "./src/lib/*.tsx",
     "./list-row": "./src/components/list-row.tsx",
+    "./file-dropzone": "./src/patterns/file-dropzone.tsx",
+    "./form-layout": "./src/patterns/form-layout.tsx",
+    "./native-disclosure": "./src/patterns/native-disclosure.tsx",
     "./*": "./src/components/*.tsx",
     ".": "./src/index.ts"
   },
@@ -52,6 +55,7 @@
   },
   "devDependencies": {
     "@storybook/addon-a11y": "11.0.0-rc.1",
+    "@storybook/addon-docs": "11.0.0-rc.1",
     "@storybook/addon-mcp": "11.0.0-rc.1",
     "@storybook/addon-vitest": "11.0.0-rc.1",
     "@storybook/react-vite": "11.0.0-rc.1",

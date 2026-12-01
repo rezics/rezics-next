@@ -1,0 +1,120 @@
+import { useSyncExternalStore } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Search } from 'lucide-react';
+import { m } from '../paraglide/messages.js';
+import { locales, type Locale } from '../paraglide/runtime.js';
+import { browserSessionOwner, type BrowserSession } from '../session/browser-state';
+import { searchSessionOwner } from './search-session-owner';
+import { parseRealmAuthor, realmAuthorHref } from './realm-author';
+import { RealmAuthorResults } from './realm-author-results';
+import { readRealmAuthor } from './realm-author-server';
+
+export function RealmAuthorSearchEntry({ locale, realmId }: { locale: string; realmId?: string }) {
+  const activeLocale = locales.find((value) => value === locale) ?? 'en';
+  return (
+    <a
+      className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2"
+      href={realmAuthorHref(locale, realmId ? { realm: realmId } : {})}
+    >
+      {m.search_realm_author_title({}, { locale: activeLocale })}
+      <ArrowRight className="size-4" aria-hidden="true" />
+    </a>
+  );
+}
+
+export function RealmAuthorSearchPage({
+  locale,
+  parsed,
+  session,
+}: {
+  locale: Locale;
+  parsed: ReturnType<typeof parseRealmAuthor>;
+  session: BrowserSession;
+}) {
+  const { fields, valid } = parsed;
+  const owner = searchSessionOwner(session);
+  const { revision } = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
+  const active = valid && !!fields.author && !!fields.realm;
+  const rows = useQuery({
+    queryKey: ['realm-author', locale, owner, revision, fields],
+    enabled: active && owner !== null,
+    queryFn: ({ signal }) => readRealmAuthor({ data: { ...fields, locale, owner: owner! }, signal }),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const options = { locale };
+  const fieldClass = 'mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-base';
+  const showError =
+    active && (session.state === 'unavailable' || (owner && (rows.isError || rows.data?.state === 'unavailable')));
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-8 px-4 py-8 sm:px-8">
+      <h1 className="text-3xl font-semibold tracking-tight">{m.search_realm_author_title({}, options)}</h1>
+      <form
+        action={realmAuthorHref(locale)}
+        method="get"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end"
+      >
+        <label className="text-sm font-medium">
+          {m.search_realm_author_realm({}, options)}
+          <input
+            className={fieldClass}
+            required
+            name="realm"
+            maxLength={64}
+            defaultValue={fields.realm}
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+        </label>
+        <label className="text-sm font-medium">
+          {m.draft_preview_account({}, options)}
+          <input
+            className={fieldClass}
+            required
+            name="author"
+            maxLength={65}
+            defaultValue={fields.author && `@${fields.author}`}
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+        </label>
+        <label className="text-sm font-medium">
+          {m.search_result_kind({}, options)}
+          <select className={fieldClass} name="kind" defaultValue={fields.kind}>
+            <option value="discussion">{m.board_directory_discussion({}, options)}</option>
+            <option value="review">{m.board_directory_reviews({}, options)}</option>
+            <option value="reply">{m.search_realm_author_replies({}, options)}</option>
+          </select>
+        </label>
+        <Button type="submit" className="self-end">
+          <Search className="size-4" aria-hidden="true" />
+          {m.search_submit({}, options)}
+        </Button>
+      </form>
+      {!valid && <p role="alert">{m.search_realm_author_invalid({}, options)}</p>}
+      {showError ? (
+        <div role="status">
+          <p>{m.search_reader_results_unavailable({}, options)}</p>
+          {owner && (
+            <button className="min-h-11 text-primary underline" onClick={() => void rows.refetch()}>
+              {m.public_account_retry({}, options)}
+            </button>
+          )}
+        </div>
+      ) : (
+        active &&
+        (owner && rows.data ? (
+          <RealmAuthorResults locale={locale} fields={fields} result={rows.data} />
+        ) : (
+          <p role="status">{m.candidate_loading({}, options)}</p>
+        ))
+      )}
+    </div>
+  );
+}

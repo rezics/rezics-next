@@ -7,8 +7,6 @@ import * as start from '../.storybook/react-start';
 import type { CopiesCurrentRead, CopyDetailCurrentRead, CopySubjectCurrentRead } from '../src/library/copies-actions';
 import type { CopiesPageData, CopyItem, CopyWriteResult, CopyRemoveResult } from '../src/library/copies-read';
 import type { SessionEnv } from '../src/session/client';
-import { CopyConflictReview } from '../src/library/copy-conflict-review';
-import { m } from '../src/paraglide/messages.js';
 import { SessionRecoveryPage } from '../src/session';
 
 // UNRUN at this source boundary. Installed DOM, real route, CopyForm and UndoNotice;
@@ -103,18 +101,6 @@ mock.module('@tanstack/react-start', () => ({
   }),
 }));
 
-test('closed conflict review reports the platform recovery state', () => {
-  const markup = renderToStaticMarkup(
-    createElement(CopyConflictReview, {
-      review: { state: 'closed' },
-      disabled: false,
-      onReview: () => {},
-      onAccept: () => {},
-    }),
-  );
-  expect(markup).toContain('role="status"');
-  expect(markup).toContain(m.platform_closed_message());
-});
 test('Copies session recovery uses the public prompt and locale-safe sign-in without a router', () => {
   const html = renderToStaticMarkup(
     createElement(SessionRecoveryPage, { pathname: '/zh-Hant/library/copies', locale: 'zh-Hant' }),
@@ -340,6 +326,55 @@ function forbiddenResponse(viewer: string, search: Search): CopiesCurrentRead {
   value.page = { ...value.page, copies: [], next: null, inventoryState: 'forbidden' };
   return value;
 }
+
+test('Copy conflict review preserves a closed native point read and offers no adoption', async () => {
+  const { createRoot } = await import('react-dom/client');
+  const { CopyForm } = await import('../src/library/copies-page');
+  const write = spyOn(actions, 'updateCopy').mockResolvedValue({ ok: false, reason: 'conflict' });
+  const detail = spyOn(actions, 'readCopyDetail').mockResolvedValue({ ok: false, reason: 'closed' });
+  const accepted = mock(() => {});
+  const host = document.createElement('main');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <CopyForm
+          copy={copy('A')}
+          subjectId={null}
+          addKey={id(101)}
+          inline
+          onClose={() => {}}
+          onCreated={() => {}}
+          onSaved={() => {}}
+          onReviewed={accepted}
+          onRemoved={() => {}}
+          onKey={() => {}}
+        />,
+      ),
+    );
+    const form = host.querySelector('form')!;
+    await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+    expect(write).toHaveBeenCalledTimes(1);
+    const conflict = [...form.querySelectorAll('section')].find(
+      (section) => section.getAttribute('aria-label') === m.library_copy_conflict_review_title(),
+    )!;
+    const review = [...conflict.querySelectorAll('button')].find(
+      (button) => button.textContent === m.library_copy_conflict_review_open(),
+    )!;
+    await act(async () => review.click());
+    expect(detail).toHaveBeenCalledTimes(1);
+    expect(detail).toHaveBeenCalledWith({ data: { id: id(1) } });
+    expect(conflict.querySelector('[role="status"]')?.textContent).toBe(m.platform_closed_message());
+    expect(conflict.textContent).not.toContain(m.library_copy_conflict_review_accept());
+    expect(accepted).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    detail.mockRestore();
+    write.mockRestore();
+  }
+});
 
 test('Actual server exports certify only the exact native preparation, preserve bounded recovery and refuse missing/retained provenance', async () => {
   const { prepareSession, viewerCredential } = await import('../src/session/request');

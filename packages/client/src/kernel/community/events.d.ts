@@ -157,6 +157,14 @@ export declare function COMMUNITY_EVENTS(): {
         claimEligibleAt: Type.TString;
         requestedAt: Type.TString;
     }>;
+    readonly 'com.rezics.community.realm.claim-withdrawn.v1': Type.TObject<{
+        realmId: Type.TString;
+        requestId: Type.TString;
+        state: Type.TLiteral<"withdrawn">;
+        orphanedAt: Type.TString;
+        requestedAt: Type.TString;
+        withdrawnAt: Type.TString;
+    }>;
     readonly 'com.rezics.community.realm.created.v1': Type.TObject<{
         realmId: Type.TString;
         revisionId: Type.TString;
@@ -171,6 +179,7 @@ export declare function COMMUNITY_EVENTS(): {
         reason: Type.TString;
         actor: Type.TUnion<[Type.TString, Type.TNull]>;
         at: Type.TString;
+        expiresAt: Type.TOptional<Type.TString>;
         transactionId: Type.TString;
     }>;
     readonly 'com.rezics.community.realm.unban.v1': Type.TObject<{
@@ -191,7 +200,7 @@ export declare function COMMUNITY_EVENTS(): {
         realmId: Type.TString;
         accountId: Type.TString;
         operationId: Type.TString;
-        kind: Type.TUnion<[Type.TLiteral<"join">, Type.TLiteral<"leave">, Type.TLiteral<"removal">]>;
+        kind: Type.TUnion<[Type.TLiteral<"join">, Type.TLiteral<"leave">, Type.TLiteral<"removal">, Type.TLiteral<"manager_removal">]>;
         at: Type.TString;
         transactionId: Type.TString;
     }>;
@@ -252,6 +261,23 @@ export declare function COMMUNITY_EVENTS(): {
         predecessor: Type.TUnion<[Type.TString, Type.TNull]>;
         subjectRevisionId: Type.TNull;
         publishedAt: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-candidate.projected.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-intent.opened.v1': Type.TObject<{
+        intentId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-intent.aborted.v1': Type.TObject<{
+        intentId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-reservation.recorded.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-reservation.dispatched.v1': Type.TObject<{
+        intentId: Type.TString;
+        subjectId: Type.TString;
+        realmId: Type.TString;
     }>;
     readonly 'com.rezics.community.realm-discovery.applied.v1': Type.TObject<{
         realmId: Type.TString;

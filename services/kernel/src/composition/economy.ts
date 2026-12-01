@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { lockNativeEconomyAdmission } from '../access/index.ts';
+import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { BoundedReadDeadlineError, withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import type { EconomyLedger, EconomyResult, EconomyWalletPort } from '../economy/contract.ts';
@@ -70,6 +70,8 @@ export function createNativeEconomyWallet(
     listBalances: (input) => admitted({ accountId: input.accountId }, (ledger) => ledger.listBalances(input)),
     readBalance: (input) => admitted({ accountId: input.accountId }, (ledger) => ledger.readBalance(input)),
     readStatement: (input) => admitted({ accountId: input.accountId }, (ledger) => ledger.readStatement(input)),
+    readStatementEntry: (input) =>
+      admitted({ accountId: input.accountId }, (ledger) => ledger.readStatementEntry(input)),
     transfer: (input) =>
       admitted({ accountId: input.accountId, recipientId: input.recipientId }, (ledger) => ledger.transfer(input)),
   };

@@ -7,7 +7,7 @@ import {
   MAX_BATCH_MANIFEST_BYTES,
   preflightBatchManifest,
   revalidateJobInputs,
-} from '../src/batch-manifest.ts';
+} from '../src/ops/batch/batch-manifest.ts';
 
 const bangumi = '{"id":1001,"type":2,"name":"Lantern"}\n';
 const openlibrary =

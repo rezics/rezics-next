@@ -2,8 +2,8 @@ import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { parseInspectionArgs, runInspectCli } from '../src/inspect-cli.ts';
-import { RunStore, type Run, type SourceProjection } from '../src/run-store.ts';
+import { parseInspectionArgs, runInspectCli } from '../src/ops/inspection/inspect-cli.ts';
+import { RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 
@@ -176,4 +176,3 @@ test('reopening preserves exact stored kind counts without scanning the journal'
     rmSync(fixture.directory, { recursive: true, force: true });
   }
 });
-

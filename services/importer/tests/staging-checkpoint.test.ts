@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
-import { Importer } from '../src/importer.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import {
   STAGING_ACTIVE_GENERATION,
   STAGING_INCOMPATIBLE,
@@ -18,7 +18,7 @@ import {
   evaluateResume,
   extendPrefixDigest,
   emptyPrefixDigest,
-} from '../src/staging-checkpoint.ts';
+} from '../src/runtime/staging-checkpoint.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const fixture = JSON.parse(

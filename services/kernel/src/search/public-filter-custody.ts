@@ -5,7 +5,7 @@ import { encodeGenerationPublicationQueried } from './generation-publication-pin
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
-import { readRepairWinnerCheckpoint } from './public-filter-repair-checkpoint.ts';
+import { readRepairWinnerCheckpointDigest } from './public-filter-repair-checkpoint.ts';
 import { withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
 import repairTransaction from './public-filter-custody-repair-transaction.sql';
 import repairFinish from './public-filter-custody-repair-finish.sql';
@@ -22,7 +22,7 @@ import repairState from './public-filter-custody-repair-state.sql';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { Pool, PoolClient, QueryResult } from 'pg';
+import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import {
   readSearchRepairWinner,
@@ -131,6 +131,28 @@ export {
   decode as decodePublicFilterNativeState,
 } from './public-filter-codec.ts';
 const digest = (value: unknown) => createHash('sha256').update(encode(value)).digest('hex');
+export function publicFilterRegistrationIdentity(
+  input: Omit<Parameters<PublicFilterCustody['register']>[0], 'definition'> & {
+    definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>;
+  },
+  incarnation: string,
+) {
+  const definition = input.definition;
+  const consumer: PublicFilterConsumer = {
+    physicalTarget: input.physicalTarget,
+    incarnation,
+    consumerGeneration: input.consumerGeneration,
+    projectionGeneration: input.projectionGeneration,
+    meaningDigest: definition.meaning.digest,
+    readDefinition: definition.readDefinition,
+    catalogue: canonicalDiscoveryCatalogue(input.catalogue ?? null),
+  };
+  const identity = {
+    partition: definition.source.partition,
+    id: digest({ consumer, source: definition.source.id }),
+  };
+  return { consumer, identity };
+}
 function text(value: unknown): asserts value is string {
   requireValue(typeof value === 'string' && value.length > 0 && value.length <= 65536 && !value.includes('\0'));
 }
@@ -629,7 +651,7 @@ export async function readWithPublicationWriterRepair<T>(job: string, read: () =
 }
 
 /** The sole native guard: owner verification runs between released and freshly reopened local homes. */
-type VerificationRow = { revision: string; progress: string | null };
+type VerificationRow = { revision: string; evidence_revision: string; progress: string | null };
 type RepairVerificationProgress = {
   identity: string;
   linked: number;
@@ -860,7 +882,7 @@ export async function readPublicFilterRepairSettlement(
       });
       let row = (
         await db.query<VerificationRow>(
-          `SELECT revision::text,progress FROM search.public_filter_repair_verification
+          `SELECT revision::text,evidence_revision::text,progress FROM search.public_filter_repair_verification
            WHERE (partition_no,observation,execution)=($1,$2,$3) FOR UPDATE`,
           keyValues,
         )
@@ -869,7 +891,7 @@ export async function readPublicFilterRepairSettlement(
         row = (
           await db.query<VerificationRow>(
             `INSERT INTO search.public_filter_repair_verification(partition_no,observation,execution)
-             VALUES ($1,$2,$3) RETURNING revision::text,progress`,
+             VALUES ($1,$2,$3) RETURNING revision::text,evidence_revision::text,progress`,
             keyValues,
           )
         ).rows[0]!;
@@ -879,7 +901,7 @@ export async function readPublicFilterRepairSettlement(
         row = (
           await db.query<VerificationRow>(
             `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=NULL
-             WHERE (partition_no,observation,execution)=($1,$2,$3) RETURNING revision::text,progress`,
+             WHERE (partition_no,observation,execution)=($1,$2,$3) RETURNING revision::text,evidence_revision::text,progress`,
             keyValues,
           )
         ).rows[0]!;
@@ -893,6 +915,7 @@ export async function readPublicFilterRepairSettlement(
         sourceVersion,
         sourceTargets,
         revision: row.revision,
+        evidenceRevision: row.evidence_revision,
         rowProgress: row.progress,
         progress: progress ?? {
           identity,
@@ -1259,8 +1282,7 @@ export async function readPublicFilterRepairSettlement(
       }
       const physical = await physicalFor(db);
       const authorityVersion = await authority(db, [physical_target]);
-      const checkpoint = async () =>
-        digest(await readRepairWinnerCheckpoint(search, physical_target, physical.incarnation));
+      const checkpoint = () => readRepairWinnerCheckpointDigest(search, physical_target, physical.incarnation);
       const engineVersion = await checkpoint();
       const basis = digest({ authorityVersion, engineVersion, physical });
       const previous = progress.winners;
@@ -1346,7 +1368,9 @@ export async function readPublicFilterRepairSettlement(
         fence: {
           transaction: transaction.id,
           incarnation: physical.incarnation,
-          ...(allocation === undefined ? {} : { allocation }),
+          ...(allocation === undefined
+            ? {}
+            : { allocation, engineCheckpoint: engineVersion, evidenceRevision: current.evidenceRevision }),
           writeAlias: physical.writeAlias,
           sourceEpoch: retained.definition.source.epoch,
           refresh,
@@ -1612,22 +1636,11 @@ export function createPublicFilterCustody(
     )
       throw new Failure('binding_mismatch');
   }
-  function registrationIdentity(input: Parameters<PublicFilterCustody['register']>[0], incarnation: string) {
-    const definition = input.definition;
-    const consumer: PublicFilterConsumer = {
-      physicalTarget: input.physicalTarget,
-      incarnation,
-      consumerGeneration: input.consumerGeneration,
-      projectionGeneration: input.projectionGeneration,
-      meaningDigest: definition.meaning.digest,
-      readDefinition: definition.readDefinition,
-      catalogue: canonicalDiscoveryCatalogue(input.catalogue ?? null),
+  function registrationWork(row: QueryResultRow) {
+    return {
+      consumerWork: row.consumer_work as string | null,
+      consumerBootstrap: row.consumer_bootstrap as string | null,
     };
-    const identity = {
-      partition: definition.source.partition,
-      id: digest({ consumer, source: definition.source.id }),
-    };
-    return { consumer, identity };
   }
   // An exact registration can already be replayed under a publication fence.
   // Observe it at one current snapshot without rewriting the target shared by every query.
@@ -1641,7 +1654,7 @@ export function createPublicFilterCustody(
     const rows = await sql(
       pool,
       meter,
-      `SELECT r.id,r.consumer_work
+      `SELECT r.id,r.consumer_work,r.consumer_bootstrap
        FROM unnest($4::text[],$5::text[],$6::text[]) AS i(id,consumer,definition)
        JOIN search.public_filter_registration r ON (r.partition_no,r.id)=($1,i.id)
        JOIN search.public_filter_target t USING(partition_no,physical_target)
@@ -1656,7 +1669,7 @@ export function createPublicFilterCustody(
         members.map((m) => m.definition),
       ],
     );
-    return new Map(rows.rows.map((r) => [r.id as string, r.consumer_work as string | null]));
+    return new Map(rows.rows.map((row) => [row.id as string, registrationWork(row)]));
   }
   const api: PublicFilterCustody = {
     register(request, search, context) {
@@ -1688,7 +1701,7 @@ export function createPublicFilterCustody(
                 const incarnation = await native(search, shared, { deadline }, input.physicalTarget);
                 const installed = await hasReleaseAuthority(pool, shared, input.definition.meaning.digest);
                 const members = inputs.map((item) => {
-                  const { consumer, identity } = registrationIdentity(item, incarnation);
+                  const { consumer, identity } = publicFilterRegistrationIdentity(item, incarnation);
                   const encoded = storedDefinition(item.definition, installed);
                   return {
                     consumer,
@@ -1724,7 +1737,7 @@ export function createPublicFilterCustody(
                           client,
                           shared,
                           fenced
-                            ? `SELECT r.id,r.consumer_work FROM jsonb_to_recordset($1) i(id text,consumer text,definition text)
+                            ? `SELECT r.id,r.consumer_work,r.consumer_bootstrap FROM jsonb_to_recordset($1) i(id text,consumer text,definition text)
                      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=($2,i.id)
                      JOIN search.public_filter_target t USING(partition_no,physical_target)
                      WHERE r.physical_target=$3 AND t.incarnation=$4 AND r.consumer=i.consumer
@@ -1734,7 +1747,7 @@ export function createPublicFilterCustody(
                        i(id text,consumer text,definition text) ORDER BY i.id
                      ON CONFLICT(partition_no,id) DO UPDATE SET id=EXCLUDED.id
                        WHERE public_filter_registration.consumer=EXCLUDED.consumer AND public_filter_registration.definition=EXCLUDED.definition
-                         AND public_filter_registration.state='active' RETURNING id,consumer_work`,
+                         AND public_filter_registration.state='active' RETURNING id,consumer_work,consumer_bootstrap`,
                           [
                             JSON.stringify(members.map((m) => m.row)),
                             home,
@@ -1742,7 +1755,7 @@ export function createPublicFilterCustody(
                             ...(fenced ? [incarnation] : []),
                           ],
                         );
-                        return new Map(rows.rows.map((r) => [r.id, r.consumer_work as string | null]));
+                        return new Map(rows.rows.map((row) => [row.id, registrationWork(row)]));
                       });
                 return members.map(({ consumer, identity }, i) => ({
                   consumer,
@@ -1765,26 +1778,26 @@ export function createPublicFilterCustody(
               status: 'registered' as const,
               registration: result.identity,
               consumer: result.consumer,
-              consumerWork: result.work,
+              ...result.work,
               cost: meter,
             };
           // The scalar owner handles legacy embedded definitions and reports its exact replay error.
         }
         const incarnation = await native(search, meter, context, input.physicalTarget);
-        const { consumer, identity } = registrationIdentity(input, incarnation);
+        const { consumer, identity } = publicFilterRegistrationIdentity(input, incarnation);
         const installed = await hasReleaseAuthority(pool, meter, input.definition.meaning.digest);
         const encodedDefinition = storedDefinition(input.definition, installed);
         const encodedConsumer = encode(consumer);
         const current = await registeredWork(meter, identity.partition, consumer.physicalTarget, incarnation, [
           { id: identity.id, consumer: encodedConsumer, definition: encodedDefinition },
         ]);
-        const consumerWork = current.get(identity.id);
-        if (consumerWork !== undefined) {
+        const work = current.get(identity.id);
+        if (work !== undefined) {
           return {
             status: 'registered' as const,
             registration: identity,
             consumer,
-            consumerWork,
+            ...work,
             cost: meter,
           };
         }

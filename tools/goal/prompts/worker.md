@@ -1,12 +1,12 @@
 Work only in {{task.worktree}} with {{task.mainCheckout}} read-only. Respect owned and risk paths.
-Search recursively only in the worktree and named directories.
-Manage only containers, databases and processes this attempt started. Never prune Docker or edit node_modules in place.
+Search recursively only in the worktree and named directories. Manage only containers, databases and processes
+this attempt starts. Never prune Docker or edit `node_modules` in place.
 
-Send the manager independent gaps with the outcome, evidence, first edit and dependency. Apply the selected check
-plan and money/authorization rules.
-Report failures already on base and fix regressions you introduced. For a tool or infrastructure failure persisting after
-{{task.toolFailureRetries}} retries, start the `tool` blocker with the exact first error line.
-Keep the final summary within {{policy.guidance.summaryWords}} words and blocker detail within {{policy.guidance.blockerWords}} words.
+Follow selected checks and money and authorization rules. Report base failures and fix introduced regressions.
+After {{task.toolFailureRetries}} retries of a tool or infrastructure failure, start the `tool` blocker with its exact first error line.
+Send independent gaps to the manager with the outcome, evidence, first edit and dependency.
+Return JSON with `status`, `summary`, `blocker` (null or kind and detail), `checks` and `approaches`.
+Limit summary and blocker detail to {{policy.guidance.summaryWords}} and {{policy.guidance.blockerWords}} words respectively.
 {{task.frozenFilesLine}}
 
 {{task.moduleMap}}

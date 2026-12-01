@@ -5,6 +5,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { LoansPageData, LoanWriteResult } from './loans-read';
+import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanItem = LoansPageData['items'][number];
 const loanWrap = 'h-auto min-h-7 max-w-full whitespace-normal text-center';
@@ -52,16 +53,19 @@ export function LoanIdentity({ item }: { item: LoanItem }) {
 }
 
 export function LoanFacts({ loan, today }: { loan: Loan; today: string | null }) {
+  const voidCopy = loanVoidCopy(getLocale());
   const state =
-    loan.state === 'returned'
-      ? m.library_loans_returned()
-      : loan.state === 'overdue'
-        ? m.library_loans_overdue()
-        : loan.state === 'undated'
-          ? m.library_loans_undated()
-          : loan.dueOn === today
-            ? m.library_loans_due_today()
-            : m.library_loans_due();
+    loan.state === 'voided'
+      ? voidCopy.voided
+      : loan.state === 'returned'
+        ? m.library_loans_returned()
+        : loan.state === 'overdue'
+          ? m.library_loans_overdue()
+          : loan.state === 'undated'
+            ? m.library_loans_undated()
+            : loan.dueOn === today
+              ? m.library_loans_due_today()
+              : m.library_loans_due();
   return (
     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -88,7 +92,12 @@ export function LoanFacts({ loan, today }: { loan: Loan; today: string | null })
           <dt className="text-muted-foreground">{m.library_loans_due()}</dt>
           <dd>{loan.dueOn ?? m.library_loans_undated()}</dd>
         </div>
-        {loan.returnedOn ? (
+        {loan.state === 'voided' && loan.voidedOn ? (
+          <div>
+            <dt className="text-muted-foreground">{voidCopy.voidedOn}</dt>
+            <dd>{loan.voidedOn}</dd>
+          </div>
+        ) : loan.state !== 'voided' && loan.returnedOn ? (
           <div>
             <dt className="text-muted-foreground">{m.library_loans_returned()}</dt>
             <dd>{loan.returnedOn}</dd>

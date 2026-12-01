@@ -13,8 +13,10 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { moderateStatement } from '../../src/semantic/moderation.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
+import searchCandidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { createRealAccess } from './real-access.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -259,6 +261,65 @@ test('the mounted source reads current selected nonrelation heads without obsole
   );
   const afterLate = (await source.read(partition, [book.id])).subjects[0]!;
   expect(afterLate.statements.some((row) => row.property === 'schema:datePublished')).toBe(false);
+});
+
+test('candidate reads keep an empty home in the original snapshot and refuse its later owner move', async () => {
+  const book = await created({
+    type: 'schema:Book',
+    labels: { en: 'Candidate owner snapshot' },
+    statements: { 'schema:inLanguage': [statement('schema:inLanguage', 'en')] },
+  });
+  const home = subjectPartition(book.id);
+  const missingHome = home + 1;
+  const missing = newId(missingHome * 16);
+  const empty = await source.read(missingHome, [missing]);
+  expect(empty.subjects).toEqual([]);
+
+  const keys = [missing, book.id];
+  const anchors = await source.readAnchors!([...keys, book.id]);
+  expect(anchors.get(missingHome)).toEqual(empty);
+  expect(anchors.get(home)?.subjects.map(({ id }) => id)).toEqual([book.id]);
+
+  const observer = observeSql(pool);
+  const anchor = observer.hold({ statement: searchCandidateAnchors.sql }, 'after');
+  const visit = source.readCandidateTerms!(keys, deadline());
+  const movedTo = 'candidate-snapshot-owner';
+  let moved = false;
+  try {
+    await Promise.race([
+      anchor.entered,
+      visit.then(() => {
+        throw new Error('The candidate read finished before the owner move');
+      }),
+    ]);
+    const update = await admin.query(
+      "UPDATE core.partition SET write_state='moved',moved_to=$2 WHERE partition_no=$1 AND write_state='active'",
+      [missingHome, movedTo],
+    );
+    moved = update.rowCount === 1;
+    expect(moved).toBe(true);
+    anchor.release();
+
+    const captured = await visit;
+    expect(captured?.get(missingHome)).toEqual(empty);
+    expect(captured?.get(home)?.subjects[0]).toMatchObject({
+      id: book.id,
+      labels: [{ language: 'en', value: 'Candidate owner snapshot' }],
+      statements: [{ property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } }],
+    });
+    const failure = { reason: 'moved', partition: missingHome, movedTo };
+    await expect(source.readAnchors!(keys)).rejects.toMatchObject(failure);
+    await expect(source.readCandidateTerms!(keys)).rejects.toMatchObject(failure);
+  } finally {
+    anchor.release();
+    await Promise.allSettled([visit]);
+    await observer.close();
+    if (moved)
+      await admin.query(
+        "UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=$1 AND write_state='moved' AND moved_to=$2",
+        [missingHome, movedTo],
+      );
+  }
 });
 
 test('lifecycle, disclosure, qualifier change and unreadied coverage stay distinct', async () => {

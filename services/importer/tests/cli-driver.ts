@@ -1,11 +1,11 @@
 import { Database } from 'bun:sqlite';
 import { createHash } from 'node:crypto';
 import type { BatchWriteRequest } from '@rezics/definitions/bulk';
-import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../src/credentials.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { RUN_TABLES, type RunStore, type SourceProjection } from '../src/run-store.ts';
+import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../src/api/credentials.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { RUN_TABLES, type RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { runImportCli, type ImportCliObserver } from '../src/cli.ts';
-import type { ImportProgressSink } from '../src/import-progress.ts';
+import type { ImportProgressSink } from '../src/cli/import-progress.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 import type { CliDriver, Command, Execution, Options, Source } from '../../../specs/imports-cli-driver.ts';
 import { sourceObservationFixture } from './transport-driver.ts';
@@ -319,12 +319,15 @@ export async function createImportCliDriver(options: Options): Promise<CliDriver
       const captured = await boundedRequest(request);
       const authorization = request.headers.get('authorization');
       requests.push({ url: request.url, authorization, bytes: captured.bytes });
-      const observationRoute = /^\/v1\/subjects\/([0-9a-f-]{36})\/source-statistics\/vndb\/observations$/.exec(url.pathname);
+      const observationRoute = /^\/v1\/subjects\/([0-9a-f-]{36})\/source-statistics\/vndb\/observations$/.exec(
+        url.pathname,
+      );
       if (request.method === 'GET' && observationRoute)
         return Response.json(observations.inspect(observationRoute[1]!));
       if (
         (request.method === 'PUT' && /^\/v1\/subjects\/[0-9a-f-]{36}\/source-statistics\/vndb$/.test(url.pathname)) ||
-        (request.method === 'POST' && /^\/v1\/subjects\/[0-9a-f-]{36}\/source-statistics\/vndb:clear$/.test(url.pathname))
+        (request.method === 'POST' &&
+          /^\/v1\/subjects\/[0-9a-f-]{36}\/source-statistics\/vndb:clear$/.test(url.pathname))
       ) {
         let body: unknown;
         try {

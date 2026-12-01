@@ -62,6 +62,58 @@ function pageQuery() {
 function ordinal() {
   return memoizedValue(ordinal, () => t.Integer({ minimum: 0, maximum: LIBRARY_ARCHIVE_MERGE_LIMITS().records - 1 }));
 }
+function preflightResponse() {
+  const nullableText = t.Union([text, t.Null()]);
+  const nullableId = t.Union([id, t.Null()]);
+  const history = {
+    sessionId: id,
+    subjectId: id,
+    startedAt: text,
+    completedAt: nullableText,
+    lastChangedAt: nullableText,
+    mode: text,
+    unit: text,
+    total: nullableText,
+    amount: nullableText,
+    additionalMeasures: t.Union([
+      t.Array(t.Object({ unit: text, total: nullableText, amount: nullableText }, closed), { maxItems: 7 }),
+      t.Null(),
+    ]),
+  };
+  return t.Object(
+    {
+      uploadId: id,
+      records: t.Array(
+        t.Object(
+          {
+            ordinal: ordinal(),
+            section: text,
+            classification: t.Union([
+              t.Literal('unbound'),
+              t.Literal('unsupported'),
+              t.Literal('conflict'),
+              t.Literal('exact_match'),
+              t.Literal('new'),
+            ]),
+            reasons: t.Array(text),
+            history: t.Optional(
+              t.Object(
+                {
+                  source: t.Object({ ...history, editionId: nullableId }, closed),
+                  current: t.Optional(t.Object({ ...history, editionId: t.Optional(nullableId) }, closed)),
+                },
+                closed,
+              ),
+            ),
+          },
+          closed,
+        ),
+        { maxItems: LIBRARY_ARCHIVE_MERGE_LIMITS().reviewItems },
+      ),
+    },
+    closed,
+  );
+}
 const reviewRevision = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const fieldChoice = t.Union([t.Literal('preserve'), t.Literal('set'), t.Literal('clear')]);
 function reviewItem() {
@@ -300,6 +352,37 @@ export function libraryArchiveMergeRoutes(
         return admission.run('normal', job, () =>
           service().page(actor, params.id, query.after ?? -1, query.limit ?? 50, job.signal),
         );
+      },
+    )
+    .post(
+      '/v1/libraryArchiveMerges/:id/preflight',
+      {
+        params: t.Object({ id }, closed),
+        body: t.Object(
+          {
+            items: t.Array(
+              t.Union([
+                t.Object({ ordinal: ordinal() }, closed),
+                reviewItem(),
+                t.Object({ ordinal: ordinal(), kind: t.Literal('session'), subjectId: id, sessionId: id }, closed),
+              ]),
+              { minItems: 1, maxItems: LIBRARY_ARCHIVE_MERGE_LIMITS().reviewItems },
+            ),
+          },
+          closed,
+        ),
+        response: {
+          200: preflightResponse(),
+          ...failures(),
+        },
+        detail: {
+          ...detail('library_archive_merge.preflight', 'library_entry:read'),
+          description: 'Compare selected archive rows and explicit targets. Does not save a review or restore rows.',
+        },
+      },
+      async ({ actor, params, body, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () => service().preflight(actor, params.id, body.items, job.signal));
       },
     )
     .patch(

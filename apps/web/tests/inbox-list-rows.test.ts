@@ -60,8 +60,11 @@ function continuationButton(tree: ReactNode) {
 }
 
 test('Inbox stories enter the inbox route through the shared page story shell', async () => {
-  const source = await readFile(new URL('../src/stories/inbox.stories.tsx', import.meta.url), 'utf8');
-  expect(source).toMatch(/import\s*\{[^}]*\bPageStory\b[^}]*\}\s*from\s*['"]\.\/page['"]/);
+  const source = await readFile(
+    new URL('../src/stories/account/inbox/inbox-page.stories.tsx', import.meta.url),
+    'utf8',
+  );
+  expect(source).toMatch(/import\s*\{[^}]*\bPageStory\b[^}]*\}\s*from\s*['"]\.\.\/\.\.\/page['"]/);
   expect(source).toContain('<PageStory visitor="Signed In" path={`/inbox?fixture=${fixture}`} />');
   expect(source).toContain("title: 'Account/Inbox/Inbox Page'");
 });

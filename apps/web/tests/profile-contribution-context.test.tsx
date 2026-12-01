@@ -11,7 +11,7 @@ const { contributionDestination } = await import('../src/accounts/public-profile
 const { rememberContribution, restoreContribution } =
   await import('../src/accounts/public-profile/contributions/navigation');
 const { viewIsPublic } = await import('../src/features/pages/account-read');
-import { contributionPage } from '../src/stories/pages/accounts-public-profile/fixtures';
+import { contributionPage } from '../src/stories/account/profile/fixtures';
 import { preparedProfileContributions } from '../src/kernel/fake/profile-contribution-reading';
 import { isRecord } from '../src/features/pages/shared';
 import { locales } from '../src/paraglide/runtime.js';

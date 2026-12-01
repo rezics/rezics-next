@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { EditionTechnicalDetails, editionSubjectName, editionRevisionDate } from './edition-identity';
 import { ContentItem } from '@rezics/ui/content-item';
+import { EmptyState } from '@rezics/ui/empty-state';
+import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
@@ -229,58 +231,65 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
         </Button>
       </div>
       {page.kind !== 'ready' ? (
-        <div className="space-y-4 border-y border-border py-8" role={page.kind === 'loading' ? 'status' : 'alert'}>
-          <p className="max-w-prose text-sm leading-relaxed">{notice}</p>
-          {page.kind === 'sign-in' ? (
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`} />}
-            >
-              {m.creator_editions_sign_in()}
-            </Button>
-          ) : (
-            page.kind !== 'loading' && (
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="outline"
-                  nativeButton={false}
-                  render={
-                    <a
-                      href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
-                      data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
-                    />
-                  }
-                >
-                  {page.kind === 'stale' ? m.creator_editions_restart() : m.creator_editions_retry()}
-                </Button>
-                {page.kind === 'unavailable' && cursor && (
+        <EmptyState
+          title={notice}
+          density="compact"
+          tone={page.kind === 'loading' ? 'default' : 'attention'}
+          role={page.kind === 'loading' ? 'status' : 'alert'}
+          actions={
+            page.kind === 'sign-in' ? (
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`} />}
+              >
+                {m.creator_editions_sign_in()}
+              </Button>
+            ) : (
+              page.kind !== 'loading' && (
+                <>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     nativeButton={false}
-                    render={<a href={creatorEditionsContinuationHref()} data-creator-origin-restart="" />}
+                    render={
+                      <a
+                        href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
+                        data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
+                      />
+                    }
                   >
-                    {m.creator_editions_restart()}
+                    {page.kind === 'stale' ? m.creator_editions_restart() : m.creator_editions_retry()}
                   </Button>
-                )}
-              </div>
+                  {page.kind === 'unavailable' && cursor && (
+                    <Button
+                      variant="ghost"
+                      nativeButton={false}
+                      render={<a href={creatorEditionsContinuationHref()} data-creator-origin-restart="" />}
+                    >
+                      {m.creator_editions_restart()}
+                    </Button>
+                  )}
+                </>
+              )
             )
-          )}
-        </div>
+          }
+        />
       ) : (
         <>
           {page.editions.length === 0 ? (
-            <p
-              id="creator-editions-empty"
-              role="status"
-              className="border-y border-border py-8 text-sm text-muted-foreground"
-            >
-              {page.next
-                ? m.creator_editions_sparse()
-                : cursor
-                  ? m.creator_editions_page_empty()
-                  : m.creator_editions_empty()}
-            </p>
+            <div id="creator-editions-empty">
+              <EmptyState
+                title={
+                  page.next
+                    ? m.creator_editions_sparse()
+                    : cursor
+                      ? m.creator_editions_page_empty()
+                      : m.creator_editions_empty()
+                }
+                density="compact"
+                role="status"
+              />
+            </div>
           ) : (
             <ul className="min-w-0 space-y-2">
               {page.editions.map((edition) => (
@@ -322,7 +331,9 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                           </dd>
                         </div>
                       </dl>
-                      <EditionTechnicalDetails edition={edition} />
+                      <ListRowControl>
+                        <EditionTechnicalDetails edition={edition} />
+                      </ListRowControl>
                     </div>
                   }
                   actions={
@@ -331,6 +342,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                         {edition.state === 'draft' && (
                           <Button
                             variant="outline"
+                            className="min-h-11"
                             nativeButton={false}
                             render={
                               <a
@@ -344,6 +356,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                         {edition.state === 'published' && (
                           <Button
                             variant="outline"
+                            className="min-h-11"
                             nativeButton={false}
                             render={
                               <a

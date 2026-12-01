@@ -2389,3 +2389,72 @@ test('native Source replays its original creation window after the same home adv
     await f.close();
   }
 }, 300000);
+
+test('captured enrollment pages merge compact and individual keys across generation boundaries', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const home = 3934;
+  const key = JSON.stringify(['window', crypto.randomUUID()]);
+  const other = JSON.stringify(['window', crypto.randomUUID()]);
+  const expected: string[] = [];
+  let cutoff = '0';
+  try {
+    for (let i = 0; i < 72; i++) {
+      const input = {
+        bootstrap: crypto.randomUUID(),
+        registration: { partition: 0, id: `registration-${i}` },
+        readDefinition: crypto.randomUUID(),
+        keys: i % 5 === 1 ? [other] : [key, other],
+        keyLimit: 2,
+        accounts: true,
+      };
+      if (i % 4 === 0) await enrollAccountDiscoveryHome(pool, { ...input, partition: home }, readContext());
+      else
+        expect(
+          await enrollNewAccountDiscoveryHomes(pool, { ...input, partitions: [home, home + 1] }, readContext()),
+        ).not.toBeNull();
+      if (i < 69 && input.keys.includes(key)) expected.push(input.bootstrap);
+      if (i === 68)
+        cutoff = (
+          await pool.query(
+            'SELECT enrollment_generation::text AS cutoff FROM semantic.public_filter_privacy_head WHERE partition_no=$1',
+            [home],
+          )
+        ).rows[0].cutoff;
+    }
+    const stored = await pool.query(
+      'SELECT count(*)::int AS words FROM semantic.public_filter_enrollment_word WHERE partition_no=$1 AND input_key=$2',
+      [home, key],
+    );
+    expect(stored.rows[0].words).toBeLessThanOrEqual(3);
+    const visible = await pool.query(
+      `SELECT bootstrap FROM semantic.public_filter_key_enrollment WHERE partition_no=$1 AND input_key=$2
+         AND enrollment_generation<=$3 ORDER BY enrollment_generation,registration_partition,registration,bootstrap`,
+      [home, key, cutoff],
+    );
+    expect(visible.rows.map((row) => row.bootstrap)).toEqual(expected);
+    for (const pageSize of [1, 7, 100]) {
+      const delivered: string[] = [];
+      let cursor = ['0', 0, '', '00000000-0000-0000-0000-000000000000'];
+      do {
+        const rows = (
+          await pool.query('SELECT * FROM semantic.public_filter_enrollment_page($1,$2,$3,$4,$5,$6,$7,$8)', [
+            home,
+            key,
+            cutoff,
+            ...cursor,
+            pageSize,
+          ])
+        ).rows;
+        expect(rows.length).toBeLessThanOrEqual(pageSize);
+        for (const row of rows) delivered.push(row.bootstrap);
+        expect(delivered.length).toBeLessThanOrEqual(expected.length);
+        if (rows.length < pageSize) break;
+        const last = rows.at(-1)!;
+        cursor = [last.enrollment_generation, last.registration_partition, last.registration, last.bootstrap];
+      } while (true);
+      expect(delivered).toEqual(expected);
+    }
+  } finally {
+    await pool.end();
+  }
+}, 120_000);

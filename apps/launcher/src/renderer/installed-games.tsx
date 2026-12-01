@@ -12,6 +12,7 @@ export function GameIcon({ instance }: { instance: Instance }) {
 }
 
 export function instanceMetadata(instance: Instance) {
+  if (instance.openSource) return ['Open-source game', instance.openSource.version];
   return (
     bundledInstancePresentation(instance)?.metadata(instance) ?? [
       instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game',

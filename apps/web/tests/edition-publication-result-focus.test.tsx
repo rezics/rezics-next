@@ -27,7 +27,7 @@ test('publication hands keyboard focus to admitted results and cancels supersede
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { EditionPublicationPanel } = await import('../src/content-editions/edition-create-view');
   const { publicationFixture, subjectId } =
-    await import('../src/stories/patterns/edition-publication/edition-publication-fixtures');
+    await import('../src/stories/content/editions/edition-publication-fixtures');
   const { m } = await import('../src/paraglide/messages.js');
   const { userEvent } = await import('storybook/test');
   const host = document.createElement('main');

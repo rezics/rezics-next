@@ -45,7 +45,7 @@ mock.module(
 );
 const { createRoot } = await import('react-dom/client');
 const { creatorId, identity, publicationFixture } =
-  await import('../src/stories/patterns/edition-publication/edition-publication-fixtures');
+  await import('../src/stories/content/editions/edition-publication-fixtures');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, useLocation } =
   await import('@tanstack/react-router');

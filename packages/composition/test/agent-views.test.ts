@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import {
+  MAX_PAGE_COST,
+  MAX_PAGE_READS,
   definedViews,
+  documentRead,
   planReads,
   platformRegistry,
   readCost,
@@ -21,7 +24,7 @@ test('the agent templates define the account views beside the graph views, in th
   expect(validateProfile(platformRegistry, profile)).toEqual([]);
   const person = templateViews(entry('schema:Person'));
   expect(person.overview?.content.map((node) => node.props.id).join(',')).toBe(
-    'header,summary,author,illustrator,director,music,voice-roles,side-stories,adaptations,versions,related,account-posts,account-reviews,account-collections,threads,lists,sources',
+    'header,summary,author,illustrator,director,music,voice-roles,account-posts,account-reviews,account-collections,threads,lists,sources',
   );
   expect(person.details?.content.map((node) => node.type).join(',')).toBe('MoreStatements,Sources');
   expect(definedViews(profile, { type: 'schema:Person' })).toEqual([
@@ -71,6 +74,19 @@ test('each account view is one bounded page of its list, and the overview previe
     expect(preview.length).toBeLessThanOrEqual(16);
     expect(preview.map(readCost).reduce((sum, cost) => sum + cost, 0)).toBeLessThanOrEqual(128);
   }
+});
+
+test('the linked Person overview leaves room for the disclosure guard, abstract and viewer actions', () => {
+  const overview = templateViews(entry('schema:Person')).overview!;
+  const reads = Object.values(planReads(platformRegistry, overview, { subject, account }).reads);
+  // The initial account and subject probes reuse these planned reads.
+  expect(reads).toContainEqual({ kind: 'account', handle: account.handle });
+  expect(reads).toContainEqual({ kind: 'subject', id: subject });
+  const properties = documentRead(overview, subject, [])?.properties;
+  expect(properties).toEqual(['schema:abstract']);
+  const extraReads = properties!.length + 2; // One selected body, the final subject guard and viewer actions.
+  expect(reads.length + extraReads).toBeLessThanOrEqual(MAX_PAGE_READS);
+  expect(reads.reduce((sum, read) => sum + readCost(read), extraReads)).toBeLessThanOrEqual(MAX_PAGE_COST);
 });
 
 test('an agent without an account plans no account read, and an account view resolves for a person subject', () => {

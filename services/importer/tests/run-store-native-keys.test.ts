@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 
 test('native Open Library slash keys survive durable staging and acknowledgement unchanged', () => {
   const db = new Database(':memory:');

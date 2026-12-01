@@ -4,7 +4,7 @@ import { act, StrictMode, isValidElement, useState, type ReactNode } from 'react
 import type { QueryClient } from '@tanstack/react-query';
 import type { SetupChoice, SetupCommand, SetupFailure, SetupResult, SetupSnapshot } from '../src/community/space-setup';
 import { BoardChoiceError, type BoardChoiceSource } from '../src/community/setup-board-picker';
-import type { SetupTransport } from '../src/stories/patterns/space-setup/space-setup';
+import type { SetupTransport } from '../src/community/space-setup-form';
 import type { SpaceSetupInitialAdmission } from '../src/community/space-setup-lifetime';
 
 // Production page, form, session query and choice controls; only the server action boundary and
@@ -114,7 +114,7 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet,
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
 const { SpaceSetupEntry, SpaceSetupPage } = await import('../src/community/space-setup-page');
-const { SpaceSetupForm } = await import('../src/stories/patterns/space-setup/space-setup');
+const { SpaceSetupForm } = await import('../src/community/space-setup-form');
 const { captureSpaceSetupInitialAdmission } = await import('../src/community/space-setup-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 const id = (number: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(number).padStart(12, '0')}`;

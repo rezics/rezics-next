@@ -11,16 +11,19 @@ import { browserObservation } from '../../session';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { loadSubjectChange, loadSubjectChanges } from './subject-changes-actions';
 import { SubjectChanges, SubjectChangesPage } from './subject-changes-page';
+import type { RelationHistorySelection } from '../pages/subject-history';
 import { takeSubjectChangesReturn, type SubjectChangesReturn } from './subject-changes-navigation';
 
 // useSession deliberately reports unknown for query errors. History also observes the
 // installed query's transport state so those errors offer the same explicit recovery.
 function useHistorySessionRead() {
   const client = useQueryClient();
-  const subscribe = useCallback((changed: () => void) => browserObservation(client).subscribeCache(changed), [client]);
+  const observation = browserObservation(client);
+  const subscribe = observation.subscribeCache;
   const snapshot = useCallback(() => client.getQueryState(sessionQuery.queryKey), [client]);
   const read = useSyncExternalStore(subscribe, snapshot, () => undefined);
-  return { client, read };
+  const browser = useSyncExternalStore(observation.subscribe, observation.getSnapshot, observation.getServerSnapshot);
+  return { browser, client, read };
 }
 
 /** One admitted visit owns both its observed reader and its submitted CSRF header. */
@@ -28,20 +31,24 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
   id,
   locale,
   currentHref,
+  relationSelection,
 }: {
   id: string;
   locale: string;
   currentHref: string;
+  relationSelection?: RelationHistorySelection;
 }) {
   const observed = useSession();
-  const { client, read } = useHistorySessionRead();
+  const { browser, client, read } = useHistorySessionRead();
   const work = useCatalogueLifetime('subject-history');
+  const embedded = relationSelection !== undefined;
+  const presentation = relationSelection ? { relationSelection } : {};
   const lease = useMemo(
     () =>
-      observed.state === 'signed-in' && observed.subject
+      !embedded && observed.state === 'signed-in' && observed.subject
         ? captureCandidateSession(client, observed.subject)
         : undefined,
-    [client, observed.state, observed.subject, observed.csrfToken],
+    [client, embedded, observed.state, observed.subject, observed.csrfToken],
   );
   const [restored, setRestored] = useState<{
     lease?: CandidateSessionLease;
@@ -49,9 +56,10 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
     visit?: SubjectChangesReturn;
   }>({ checked: false });
   useEffect(() => {
+    if (embedded) return;
     const visit = lease ? takeSubjectChangesReturn(id, lease.reader) : undefined;
     setRestored({ ...(lease ? { lease } : {}), checked: true, ...(visit ? { visit } : {}) });
-  }, [id, lease]);
+  }, [embedded, id, lease]);
   const transport = useMemo(() => {
     const headers = observed.csrfToken ? { 'X-CSRF-Token': observed.csrfToken } : {};
     const address = () => {
@@ -75,7 +83,13 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
     };
   }, [client, id, locale, work, observed.state, observed.subject, observed.csrfToken]);
   const unavailable = observed.state === 'unavailable' || read?.status === 'error';
-  if (observed.state === 'unknown' || unavailable)
+  const browserReady =
+    !embedded ||
+    (observed.state === 'signed-out' && browser.state === 'signed-out') ||
+    (observed.state === 'signed-in' &&
+      browser.state === 'signed-in' &&
+      browser.observation.subject === observed.subject);
+  if (observed.state === 'unknown' || unavailable || !browserReady)
     return (
       <SubjectChangesPage
         state={
@@ -83,6 +97,7 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
         }
         locale={locale}
         currentHref={currentHref}
+        {...presentation}
         onRetry={() => {
           if (!work.active() || client.getQueryState(sessionQuery.queryKey)?.fetchStatus === 'fetching') return;
           // fetchQuery replaces the installed observation; candidateSession then grants
@@ -98,6 +113,7 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
       locale={locale}
       transport={transport}
       currentHref={currentHref}
+      {...presentation}
       {...(lease ? { lease } : {})}
       {...(restored.lease === lease && restored.visit ? { initialReturn: restored.visit } : {})}
     />

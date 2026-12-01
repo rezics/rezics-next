@@ -1,4 +1,9 @@
-import { SEARCH_INDEX_STATEMENT_KEYS } from './contract/identity-search-statement-bounds.ts';
+import {
+  SEARCH_INDEX_STATEMENT_KEYS,
+  SEARCH_RECEIVING_ROLE_CAPTURE,
+  SEARCH_RECEIVING_ROLE_SEEK,
+} from './contract/identity-search-statement-bounds.ts';
+import { LIBRARY_ADMITTED_DIRECTORY_CLOSING_METADATA } from '../library/contract/identity-admitted-directory-bounds.ts';
 import type { NativeStepWork } from './identity-epoch-contract.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 
@@ -71,6 +76,18 @@ const libraryDefaults = {
   EMPTY_SEEKS: 128,
 } as const;
 
+// The existing one-role Search turn can retain two receiving records in one
+// transaction. Account verification can carry the subject, actor and editor on
+// each event. Fund both added roles at each event and one rollback control.
+const additionalSearchRoles = 2 * (3 - 1);
+const searchCaptureTurn = {
+  STATEMENTS:
+    additionalSearchRoles * (SEARCH_RECEIVING_ROLE_CAPTURE.statements + SEARCH_RECEIVING_ROLE_SEEK.statements) + 1,
+  POINTS: additionalSearchRoles * (SEARCH_RECEIVING_ROLE_CAPTURE.points + SEARCH_RECEIVING_ROLE_SEEK.points),
+  EMPTY_SEEKS:
+    additionalSearchRoles * (SEARCH_RECEIVING_ROLE_CAPTURE.emptySeeks + SEARCH_RECEIVING_ROLE_SEEK.emptySeeks),
+} as const;
+
 function dimension(env: Environment, key: string, fallback: number, maximum: number): number {
   const name = `${prefix}${key}`;
   const raw = env[name];
@@ -86,16 +103,30 @@ function dimension(env: Environment, key: string, fallback: number, maximum: num
  * funding: the selected History route requires Accounts' private prepaid partition. */
 export function readIdentitySourceMaintenanceConfig(
   env: Environment,
-  independentSearchWriter = false,
+  scope: Readonly<{
+    independentSearchWriter?: true;
+    independentLibraryReceiver?: true;
+    independentSearchReceiver?: true;
+  }> = {},
 ): IdentitySourceMaintenanceConfig {
+  const { independentSearchWriter, independentLibraryReceiver, independentSearchReceiver } = scope;
   // The independent writer can assemble or revalidate eight selected values in an owned turn.
   // Per key: seven disclosure/selection points, four provenance points and one source fence.
   // Include the wider count probe and the selection lookahead. Explicit limits still win.
   const additionalPoints = independentSearchWriter
     ? SEARCH_INDEX_STATEMENT_KEYS * (7 + 4 + 1) + SEARCH_INDEX_STATEMENT_KEYS + 2
     : 0;
-  const points = libraryDefaults.NATIVE_POINTS + additionalPoints;
-  const seeks = libraryDefaults.EMPTY_SEEKS + additionalPoints;
+  const searchReceiving = independentSearchWriter || independentSearchReceiver;
+  const statements = searchReceiving
+    ? Math.min(nativeDefaults.STATEMENTS, libraryDefaults.STATEMENTS + searchCaptureTurn.STATEMENTS)
+    : libraryDefaults.STATEMENTS;
+  const points = libraryDefaults.NATIVE_POINTS + additionalPoints + (searchReceiving ? searchCaptureTurn.POINTS : 0);
+  const seeks = libraryDefaults.EMPTY_SEEKS + additionalPoints + (searchReceiving ? searchCaptureTurn.EMPTY_SEEKS : 0);
+  // A manifest turn verifies a page and then adopts it or verifies its final
+  // seal (two 19-row proofs). Mixed-home directory closure has its own bound.
+  const libraryMetadataRows = independentLibraryReceiver
+    ? Math.max(38, LIBRARY_ADMITTED_DIRECTORY_CLOSING_METADATA)
+    : libraryDefaults.IDENTITY_METADATA_ROWS;
   return Object.freeze({
     native: Object.freeze({
       rows: dimension(env, 'NATIVE_ROWS', nativeDefaults.ROWS, nativeDefaults.ROWS),
@@ -106,11 +137,14 @@ export function readIdentitySourceMaintenanceConfig(
     }),
     library: Object.freeze({
       candidateKeys: dimension(env, 'LIBRARY_CANDIDATE_KEYS', libraryDefaults.CANDIDATE_KEYS, 1),
-      identityMetadataRows: dimension(env, 'LIBRARY_IDENTITY_METADATA_ROWS', libraryDefaults.IDENTITY_METADATA_ROWS, 0),
+      identityMetadataRows:
+        env[`${prefix}LIBRARY_IDENTITY_METADATA_ROWS`] === undefined
+          ? libraryMetadataRows
+          : dimension(env, 'LIBRARY_IDENTITY_METADATA_ROWS', 0, libraryMetadataRows),
       nativeRows: dimension(env, 'LIBRARY_NATIVE_ROWS', libraryDefaults.NATIVE_ROWS, 8192),
       nativePoints: dimension(env, 'LIBRARY_NATIVE_POINTS', points, points),
       witnessKeys: dimension(env, 'LIBRARY_WITNESS_KEYS', libraryDefaults.WITNESS_KEYS, 1),
-      statements: dimension(env, 'LIBRARY_STATEMENTS', libraryDefaults.STATEMENTS, 128),
+      statements: dimension(env, 'LIBRARY_STATEMENTS', statements, statements),
       bytes: dimension(env, 'LIBRARY_BYTES', libraryDefaults.BYTES, 1048576),
       emptySeeks: dimension(env, 'LIBRARY_EMPTY_SEEKS', seeks, seeks),
     }),

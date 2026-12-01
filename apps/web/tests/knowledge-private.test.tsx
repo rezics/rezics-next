@@ -6,7 +6,7 @@ import {
   knowledgeDocumentId,
   knowledgeRevisionId,
   knowledgeSubjectId,
-} from '../src/stories/knowledge-document-fixtures';
+} from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
 import type {
   KnowledgePrivateOperations,

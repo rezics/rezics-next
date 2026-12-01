@@ -1,5 +1,6 @@
 /** Generic calendar projection format, independent of catalogue subtype or property identity. */
-export const CALENDAR_INDEX_FORMAT = 1;
+export const CALENDAR_INDEX_FORMAT = 2;
+export const LEGACY_CALENDAR_INDEX_FORMAT = 1;
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -25,17 +26,13 @@ export function calendarIndexDefinition(base: Record<string, unknown>): Record<s
   return result;
 }
 
-/** Mapping compatibility alone is not population readiness or publication authority. */
-export function hasCalendarIndexFormat(mappings: unknown): boolean {
-  if (
-    !record(mappings) ||
-    !record(mappings._meta) ||
-    mappings._meta.calendar_range_format !== CALENDAR_INDEX_FORMAT ||
-    !record(mappings.properties)
-  )
-    return false;
+/** Historical formats may be inspected without admitting their coordinates for writing or reading. */
+export function readCalendarIndexFormat(mappings: unknown) {
+  if (!record(mappings) || !record(mappings._meta) || !record(mappings.properties)) return null;
+  const format = mappings._meta.calendar_range_format;
+  if (format !== CALENDAR_INDEX_FORMAT && format !== LEGACY_CALENDAR_INDEX_FORMAT) return null;
   const facts = mappings.properties.facts;
-  if (!record(facts) || facts.type !== 'nested' || !record(facts.properties)) return false;
+  if (!record(facts) || facts.type !== 'nested' || !record(facts.properties)) return null;
   const fields = facts.properties;
   return ['year', 'month', 'day', 'time_lower', 'time_upper'].every((field) => {
     const definition = fields[field];
@@ -47,7 +44,14 @@ export function hasCalendarIndexFormat(mappings: unknown): boolean {
         ? definition.normalizer === undefined && definition.ignore_above === undefined
         : definition.coerce === false)
     );
-  });
+  })
+    ? format
+    : null;
+}
+
+/** Mapping compatibility alone is not population readiness or publication authority. */
+export function hasCalendarIndexFormat(mappings: unknown): boolean {
+  return readCalendarIndexFormat(mappings) === CALENDAR_INDEX_FORMAT;
 }
 
 export type CalendarPhysicalIdentity = Readonly<{

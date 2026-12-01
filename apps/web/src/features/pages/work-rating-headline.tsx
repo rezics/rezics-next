@@ -1,0 +1,40 @@
+import { Star } from 'lucide-react';
+import { useContext } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { OverviewContext } from './overview-context';
+import { ReadingDomainContext } from './reading-overview';
+import { hasPublicMean, PUBLIC_RATING_SCALE, suppliedRatingSources } from './subject-ratings';
+import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
+
+export function WorkRatingHeadline({ locale }: { locale: string }) {
+  const route = useContext(RatingsContext);
+  const preview = useContext(RatingsPreviewContext);
+  const page = useContext(OverviewContext);
+  const domain = useContext(ReadingDomainContext);
+  const data = preview === undefined ? route : preview;
+  if (!domain || !data || page?.context?.population.kind === 'realm') return null;
+
+  const sources = 'figures' in data ? suppliedRatingSources(data) : data;
+  const figure = sources.figure.kind === 'ready' ? sources.figure.value : undefined;
+  if (!figure || !hasPublicMean(figure)) return null;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const options = { locale: locale as never };
+  return (
+    <a
+      data-slot="work-rating-headline"
+      href="#work-ratings"
+      className="inline-flex min-h-8 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-sm text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <Star aria-hidden className="size-4 shrink-0 fill-current" />
+      <strong className="font-semibold tabular-nums">
+        {m.rating_public_mean(
+          { mean: number.format(figure.mean), maximum: number.format(PUBLIC_RATING_SCALE.max) },
+          options,
+        )}
+      </strong>
+      <span className="text-muted-foreground">
+        {m.work_rating_audience({}, options)} · {m.work_rating_count({ count: number.format(figure.count) }, options)}
+      </span>
+    </a>
+  );
+}

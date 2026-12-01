@@ -1,14 +1,12 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer, request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
 import type { Persona } from '../../../../../specs/semantic-driver.ts';
-import { routeOf } from '../../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { composeSearchNativePorts } from '../../../src/composition/search-native.ts';
 import { systemClock } from '../../../src/clock.ts';
+import { receiptKeysFor } from '../../../src/command/receipt-key.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import {
   createDefaultPublicFilterRuntime,
@@ -33,7 +31,11 @@ import { createReleasedBookImport } from './released-imports.ts';
 import { assertNativeGenerationCoverage } from './native-generation.ts';
 import { createSubjectSourceKeyPages } from '../../../src/semantic/subject-source-key-pages.ts';
 import { subjectGenerations, subjectIndexName } from '../../../src/search/indices.ts';
-import type { ReleasedTransportBarrier, ReleasedTransportBoundary } from './released-discovery-runtime.ts';
+import { subjectTarget } from '../../../src/semantic/subject.ts';
+import { searchProxy } from './outcome-proxy.ts';
+import { readSubjectPublicationRoster, type PlannedSubjectPublication } from './subject-publication-roster.ts';
+
+export { searchProxy };
 
 export type OwnedResource =
   | OwnedSemanticResource
@@ -57,8 +59,14 @@ export interface SupervisorObservation {
   authIssuer?: string;
   workerStats?: WorkerStats;
   workerOutput: string;
+  interruptedWorker?: { pid: number; signal: 'SIGKILL' };
   lostAliasResponses?: number;
 }
+type WorkerInitialization = {
+  env: Record<string, string | undefined>;
+  observeSubjectSchedule?: true;
+  subjectTransportMode?: 'durable-ready';
+};
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -69,152 +77,6 @@ function exact(value: unknown, keys: string[]): asserts value is Record<string, 
 }
 function empty(params: unknown) {
   if (params !== undefined) throw new Error('This control takes no parameters');
-}
-
-/** The proxy retains a stable port across a genuine connectivity outage. */
-export async function searchProxy(endpoint: string) {
-  const target = new URL(endpoint);
-  const forward = target.protocol === 'https:' ? httpsRequest : httpRequest;
-  const upstreams = new Set<ReturnType<typeof httpRequest>>();
-  type Gate = ReleasedTransportBoundary & {
-    hit(): void;
-    wait: Promise<void>;
-    release(): void;
-    claimed: boolean;
-  };
-  const gates = new Set<Gate>();
-  let closed = false;
-  let lostAlias: string | undefined;
-  let lostAliasResponses = 0;
-  async function boundary(phase: Gate['phase'], method: string | undefined, path: string | undefined) {
-    const gate = [...gates].find(
-      (gate) => !gate.claimed && gate.phase === phase && gate.method === method && gate.path === path,
-    );
-    if (!gate) return;
-    gate.claimed = true;
-    gate.hit();
-    await gate.wait;
-  }
-  const server = createServer((incoming, outgoing) => {
-    void (async () => {
-      await boundary('request', incoming.method, incoming.url);
-      if (incoming.destroyed || outgoing.destroyed) return;
-      const alias = incoming.method === 'POST' && incoming.url === '/_aliases' ? lostAlias : undefined;
-      const losesAlias =
-        alias === undefined
-          ? Promise.resolve(false)
-          : new Promise<boolean>((resolve, reject) => {
-              const chunks: Buffer[] = [];
-              incoming.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-              incoming.once('error', reject);
-              incoming.once('end', () => {
-                try {
-                  const body = JSON.parse(Buffer.concat(chunks).toString()) as {
-                    actions: { add?: { alias: string } }[];
-                  };
-                  resolve(body.actions.some((action) => action.add?.alias === alias));
-                } catch (error) {
-                  reject(error);
-                }
-              });
-            });
-      void losesAlias.catch(() => outgoing.destroy());
-      const upstream = forward(
-        {
-          protocol: target.protocol,
-          hostname: target.hostname,
-          port: target.port,
-          method: incoming.method,
-          path: incoming.url,
-          headers: incoming.rawHeaders,
-        },
-        (response) => {
-          // Retain the native stream under Node's backpressure while delivery is paused.
-          void boundary('response', incoming.method, incoming.url)
-            .then(async () => {
-              // The actual node has applied this request. Drop only its response to the fixture's read alias.
-              if ((await losesAlias) && lostAlias === alias && response.statusCode === 200) {
-                lostAlias = undefined;
-                lostAliasResponses++;
-                outgoing.destroy();
-                response.destroy();
-                return;
-              }
-              if (outgoing.destroyed) return response.destroy();
-              outgoing.writeHead(response.statusCode!, response.statusMessage, response.rawHeaders);
-              response.pipe(outgoing);
-            })
-            .catch(() => outgoing.destroy());
-        },
-      );
-      upstreams.add(upstream);
-      upstream.once('close', () => upstreams.delete(upstream));
-      upstream.on('error', () => {
-        if (!outgoing.headersSent) outgoing.writeHead(502);
-        outgoing.end();
-      });
-      incoming.pipe(upstream);
-      outgoing.once('close', () => upstream.destroy());
-    })().catch(() => outgoing.destroy());
-  });
-  let port = 0;
-  async function up() {
-    if (server.listening) return;
-    server.listen({ host: '127.0.0.1', port });
-    await once(server, 'listening');
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Search proxy did not bind');
-    port = address.port;
-  }
-  async function down() {
-    for (const upstream of upstreams) upstream.destroy();
-    if (!server.listening) return;
-    const stopped = new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
-    server.closeAllConnections();
-    await stopped;
-  }
-  await up();
-  return {
-    url: `http://127.0.0.1:${port}`,
-    loseAliasResponse(alias: string) {
-      lostAlias = alias;
-    },
-    lostAliasResponses: () => lostAliasResponses,
-    up,
-    down,
-    barrier(input: ReleasedTransportBoundary): ReleasedTransportBarrier {
-      if (closed) throw new Error('Search proxy is closed');
-      if (!['request', 'response'].includes(input.phase) || !input.path.startsWith('/'))
-        throw new Error('Search transport barriers require a phase and an exact absolute HTTP path');
-      if (gates.size >= 16) throw new Error('Search proxy permits at most 16 retained transport barriers');
-      let hit!: () => void;
-      let release!: () => void;
-      const reached = new Promise<void>((resolve) => (hit = resolve));
-      const wait = new Promise<void>((resolve) => (release = resolve));
-      const gate: Gate = {
-        ...input,
-        hit,
-        wait,
-        claimed: false,
-        release() {
-          gates.delete(gate);
-          release();
-        },
-      };
-      gates.add(gate);
-      return { reached, release: gate.release };
-    },
-    releaseBarriers() {
-      for (const gate of gates) gate.release();
-    },
-    async close() {
-      closed = true;
-      for (const gate of gates) gate.release();
-      await down();
-    },
-  };
 }
 
 function supervise(parent: OutcomeRpc) {
@@ -236,15 +98,23 @@ function supervise(parent: OutcomeRpc) {
   let nativePorts: ReturnType<typeof composeSearchNativePorts> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let nativeCoverage: (() => ReturnType<typeof assertNativeGenerationCoverage>) | undefined;
+  let subjectPublications:
+    | ((
+        plan: readonly PlannedSubjectPublication[],
+        release: string,
+        accountId: string,
+      ) => ReturnType<typeof readSubjectPublicationRoster>)
+    | undefined;
   let preparationClient: Promise<WorkClient> | undefined;
   let releasedBook: ReturnType<typeof createReleasedBookImport> | undefined;
   let proxy: Awaited<ReturnType<typeof searchProxy>> | undefined;
-  let workerEnvironment: Record<string, string | undefined> | undefined;
+  let workerInitialization: WorkerInitialization | undefined;
   let worker: ChildProcess | undefined;
   let workerRpc: OutcomeRpc | undefined;
   let workerExit: Promise<{ code: number | null; signal: string | null }> | undefined;
   let exited = false;
   let stoppingWorker: Promise<void> | undefined;
+  let restartingWorker = false;
   let operator: Awaited<ReturnType<SemanticOutcomeDriver['fixtures']['person']>> | undefined;
   type Account = Awaited<ReturnType<SemanticOutcomeDriver['fixtures']['person']>>;
   const votersByName = new Map<string, Promise<{ voter: string; accountId: string }>>();
@@ -269,9 +139,24 @@ function supervise(parent: OutcomeRpc) {
       failures.push(error);
     }
   }
-  function stopWorker() {
+  function stopWorker(interrupt = false) {
     return (stoppingWorker ??= (async () => {
-      if (!worker || !workerExit) return;
+      if (!worker || !workerExit) {
+        if (interrupt) throw new Error('No owned worker to interrupt');
+        return;
+      }
+      if (interrupt) {
+        const pid = worker.pid;
+        if (!pid || exited || !worker.kill('SIGKILL')) throw new Error('Could not interrupt the owned worker');
+        const result = await workerExit;
+        workerRpc?.close();
+        if (result.code !== null || result.signal !== 'SIGKILL')
+          throw new Error(
+            `Owned worker did not exit from SIGKILL: ${JSON.stringify(result)}: ${observation.workerOutput}`,
+          );
+        observation.interruptedWorker = { pid, signal: result.signal };
+        return;
+      }
       const errors: unknown[] = [];
       let forced = false;
       const timer = setTimeout(() => {
@@ -298,11 +183,11 @@ function supervise(parent: OutcomeRpc) {
       if (errors.length) throw new AggregateError(errors, 'Owned worker cleanup failed');
     })());
   }
-  async function launchWorker(env: Record<string, string | undefined>) {
+  async function launchWorker(initialization: WorkerInitialization) {
     const child = fork(`${import.meta.dir}/outcome-worker.ts`, [], {
       execPath: process.execPath,
       // SQL modules load before the IPC init handler: use this world's database and its prepared analysis cache.
-      env: outcomeWorkerProcessEnvironment(env),
+      env: outcomeWorkerProcessEnvironment(initialization.env),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     worker = child;
@@ -390,7 +275,7 @@ function supervise(parent: OutcomeRpc) {
     if (!child.pid) throw new Error('Worker has no process identity');
     await own({ kind: 'worker_process', pid: child.pid });
     await ipcReady;
-    const stats = await workerRpc.request<WorkerStats>('init', { env });
+    const stats = await workerRpc.request<WorkerStats>('init', initialization);
     observation.workerStats = stats;
     return stats;
   }
@@ -480,7 +365,12 @@ function supervise(parent: OutcomeRpc) {
       }
     })());
   }
-  async function init(endpoint: string, advancedSearch: boolean): Promise<SupervisorReady> {
+  async function init(
+    endpoint: string,
+    advancedSearch: boolean,
+    observeSubjectSchedule: boolean,
+    subjectTransportMode: WorkerInitialization['subjectTransportMode'],
+  ): Promise<SupervisorReady> {
     try {
       await own({ kind: 'index_prefix', name: prefix });
       proxy = await searchProxy(endpoint);
@@ -489,6 +379,12 @@ function supervise(parent: OutcomeRpc) {
       semantic = await createSemanticDriver(
         (config) => {
           if (!config.tokens) throw new Error('Semantic fixtures did not supply session keys');
+          subjectPublications = (plan, release, accountId) =>
+            readSubjectPublicationRoster(config.pool, plan, release, {
+              accountId,
+              receiptKeys: receiptKeysFor(config.pool),
+              homeForKey: (key) => partitionOf(subjectTarget(config.routeKey, accountId, key).route),
+            });
           const ports = searchPorts();
           const { source, ratings } = createRatedSubjectSource(config.pool, config.routeKey, undefined, ports);
           return createKernel({
@@ -556,8 +452,12 @@ function supervise(parent: OutcomeRpc) {
         OPENSEARCH_URL: proxy.url,
         KERNEL_SEARCH_PREFIX: prefix,
       });
-      workerEnvironment = env;
-      const workerStats = await launchWorker(env);
+      workerInitialization = {
+        env,
+        ...(observeSubjectSchedule && { observeSubjectSchedule: true }),
+        ...(subjectTransportMode !== undefined && { subjectTransportMode }),
+      };
+      const workerStats = await launchWorker(workerInitialization);
       ready = true;
       return { globalContext: semantic.globalContext, indexPrefix: prefix, workerStats };
     } catch (error) {
@@ -573,6 +473,32 @@ function supervise(parent: OutcomeRpc) {
   }
 
   async function operate(method: string, params: unknown) {
+    if (method === 'subjectPublicationRoster') {
+      exact(params, ['plan', 'release']);
+      if (
+        !subjectPublications ||
+        !Array.isArray(params.plan) ||
+        params.plan.length === 0 ||
+        params.plan.length > 256 ||
+        typeof params.release !== 'string' ||
+        !params.release ||
+        params.release.length > 128
+      )
+        throw new Error('Invalid Subject publication roster');
+      const plan = params.plan.map((entry: unknown) => {
+        exact(entry, ['key', 'title']);
+        if (
+          typeof entry.key !== 'string' ||
+          typeof entry.title !== 'string' ||
+          !entry.title ||
+          entry.title.length > 255
+        )
+          throw new Error('Invalid planned Subject publication');
+        return { key: entry.key, title: entry.title };
+      });
+      const editor = await semantic!.fixtures.person('editor');
+      return (await subjectPublications(plan, params.release, editor.accountId)) ?? null;
+    }
     if (method === 'importReleasedBook') {
       releasedBook ??= createReleasedBookImport(semantic!);
       return releasedBook.import(params);
@@ -711,15 +637,29 @@ function supervise(parent: OutcomeRpc) {
       observation.workerStats = await workerRpc!.request<WorkerStats>('stats', params);
       return snapshot();
     }
+    if (method === 'restartWorker') {
+      const interrupt = params !== undefined;
+      if (interrupt) {
+        exact(params, ['interrupt']);
+        if (params.interrupt !== true) throw new Error('Invalid worker restart option');
+      }
+      if (restartingWorker || stoppingWorker) throw new Error('Owned worker is already stopping or restarting');
+      restartingWorker = true;
+      try {
+        await stopWorker(interrupt);
+        stoppingWorker = undefined;
+        await launchWorker(workerInitialization!);
+        return snapshot();
+      } catch (error) {
+        if (interrupt && !exited) stoppingWorker = undefined;
+        throw error;
+      } finally {
+        restartingWorker = false;
+      }
+    }
     empty(params);
     if (method === 'nativeCoverage') return nativeCoverage!();
     if (method === 'requestRebuild') return workerRpc!.request('requestRebuild');
-    if (method === 'restartWorker') {
-      await stopWorker();
-      stoppingWorker = undefined;
-      await launchWorker(workerEnvironment!);
-      return snapshot();
-    }
     if (method === 'loseActivationResponse') {
       proxy!.loseAliasResponse(`${prefix}subjects`);
       return null;
@@ -741,16 +681,26 @@ function supervise(parent: OutcomeRpc) {
       }
       if (sealed) throw new Error('Search supervisor is closing');
       if (method === 'init') {
-        exact(params, ['endpoint', 'advancedSearch']);
+        exact(params, ['endpoint', 'advancedSearch', 'observeSubjectSchedule', 'subjectTransportMode']);
         if (typeof params.endpoint !== 'string') throw new Error('init requires endpoint');
         if (params.advancedSearch !== undefined && typeof params.advancedSearch !== 'boolean')
           throw new Error('advancedSearch must be a boolean');
+        if (params.observeSubjectSchedule !== undefined && typeof params.observeSubjectSchedule !== 'boolean')
+          throw new Error('observeSubjectSchedule must be a boolean');
+        const subjectTransportMode = params.subjectTransportMode;
+        if (subjectTransportMode !== undefined && subjectTransportMode !== 'durable-ready')
+          throw new Error('Invalid Subject transport mode');
         const endpoint = new URL(params.endpoint);
         if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password)
           throw new Error('Invalid OpenSearch endpoint');
         if (initialized) throw new Error('Search supervisor init already attempted');
         initialized = true;
-        return (starting = init(endpoint.href, params.advancedSearch === true));
+        return (starting = init(
+          endpoint.href,
+          params.advancedSearch === true,
+          params.observeSubjectSchedule === true,
+          subjectTransportMode,
+        ));
       }
       if (
         ![
@@ -763,6 +713,7 @@ function supervise(parent: OutcomeRpc) {
           'restartWorker',
           'loseActivationResponse',
           'nativeCoverage',
+          'subjectPublicationRoster',
           'inspect',
           'nativeVoter',
           'nativeVote',

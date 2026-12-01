@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { sampleNativeMemory, type NativeMemoryObservation } from './native-memory.ts';
 import { readBundledWebStages, webReadinessPath } from '../../scripts/bundled-web-startup.ts';
 import { nativeViteEnvironment } from './vite-environment.ts';
+import { testWorkerBindingsEnvName } from '../../src/test-runtime-binding-config.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -38,6 +39,7 @@ import type { DefaultDiscoverySearch } from '../../../../services/kernel/src/sea
 import { systemClock } from '../../../../services/kernel/src/clock.ts';
 import type { ReyloAnalysisPreparation } from '../../../../services/kernel/scripts/reylo-cache.ts';
 import type { NativeArchivePreview, NativeArchiveStatus } from '../../src/library/archive-entry-recovery/native.ts';
+import type { NativeOfflineBookOfferConfig } from '../../src/books/reader/offline-offer.server.ts';
 import { libraryEntryStateWrite } from '../../src/library/shelf-params.ts';
 import { observeArchiveProgressResponse, type ArchiveProgressResponse } from './archive-progress-observation.ts';
 import { archiveLabelIdentity, type ArchiveLabelIdentity } from './archive-label-observation.ts';
@@ -94,6 +96,15 @@ export type NativeKernelRequest = {
   bookShelfEntries?: BookShelfEntryObservation[];
   /** Only the subject selector is retained for observed Hosted checkpoint saves. */
   hostedReadingSubjectId?: string;
+  threadCreation?: {
+    id?: string;
+    boardId?: string;
+    title?: string;
+    postId?: string;
+    revisionId?: string;
+    authorId?: string;
+    location: string | null;
+  };
   failure?: { status: number; body: string };
   authorizationDecision?: { status: number; body: string };
   /** Observed at the installed production Access methods, never inferred from HTTP success. */
@@ -118,6 +129,12 @@ export type NativeWebServices = Pick<NativeWebStack, 'authPersona' | 'databaseUr
   kernel(path: string, init?: RequestInit): Promise<Response>;
 };
 
+type NativeWebRestart = {
+  publicOrigin: string;
+  authIssuer?: string;
+  nativeOfflineBookOffer?: NativeOfflineBookOfferConfig;
+};
+
 export type NativeWebStackOptions = {
   /** Serve the bundled TanStack client to the private browser across document navigations. */
   bundledClient?: boolean;
@@ -129,6 +146,8 @@ export type NativeWebStackOptions = {
   externalConsentClient?: { clientId: string; displayName: string; scopes: string[] };
   /** Observe actual Access results for the frozen personal boundary contract. */
   observePersonalAccess?: boolean;
+  /** Bind one real private contribution recipient in the isolated Kernel database. */
+  contributionProgressTrial?: boolean;
   /** Give the isolated showcase governor the native Global Board-creation grant. */
   localShowcaseBoardCreation?: boolean;
   /** Bind the native mixed Discovery reader to this stack's Search worker. */
@@ -137,10 +156,14 @@ export type NativeWebStackOptions = {
   semanticFirstPublicEditor?: boolean;
   /** Restrict test-only native write-rate changes to an explicitly configured fixture stack. */
   writeRateOverrides?: string;
+  /** Public Turnstile bindings for a browser fixture's owned verification script. */
+  reportVerification?: { siteKey: string; scriptUrl: string };
   /** Collect elapsed spans from this isolated Book fixture's durable Search worker. */
   observeBookSearchPreparation?: boolean;
   /** Observe Book shelf row coordinates and entry state updates. */
   observeBookLibraryState?: boolean;
+  /** Observe the exact Thread and opening identifiers returned to the native Web composer. */
+  observeThreadCreation?: boolean;
   /** Observe Entry upload and preview responses for the mounted Archive fixture. */
   observeArchiveEntry?: boolean;
   /** Observe Progress intake and the first retained evidence readers in the mounted Archive fixture. */
@@ -151,11 +174,17 @@ export type NativeWebStackOptions = {
     webhookSecret: string;
     successUrl: string;
     cancelUrl: string;
+    /** Allow the disposable commerce fixture to advance the HTTP Kernel command clock. */
+    payoutClock?: boolean;
   };
+  /** Bind Wallet and Spot reads and commands to this stack's disposable test book. */
+  economy?: { bookId: string; node: string };
   /** Browser-visible HTTPS Auth origin for native WebAuthn ceremonies. */
   issuerOrigin?: string;
   /** Test-only certificate for the reserved HTTPS website origin. */
   webTls?: { certificate: string; key: string };
+  /** Enable native Website sign-in only for this fixture's exact HTTPS Web origin. */
+  nativeBookSignIn?: boolean;
   /** Initial offset for the isolated native Auth trusted clock. */
   authClockOffsetSeconds?: number;
 };
@@ -244,6 +273,7 @@ export type NativeWebStack = {
   request(url: string, persona?: string, headers?: Record<string, string>): Promise<Response>;
   credentials(persona: string): Promise<NativeCredentials>;
   advanceAuthClock(seconds: number): Promise<void>;
+  setCommercePayoutClock(at: string): Promise<void>;
   /** Flushes kernel requests made by the production Worker into this observer. */
   refreshKernelRequests(): Promise<void>;
   kernelRequests(): readonly NativeKernelRequest[];
@@ -260,7 +290,7 @@ export type NativeWebStack = {
   workerLogs(): Promise<string>;
   peakMemoryBytes(): number;
   memoryObservation?(): NativeMemoryObservation | null;
-  restartWeb(options: { publicOrigin: string; authIssuer?: string }): Promise<void>;
+  restartWeb(options: NativeWebRestart): Promise<void>;
   stop(): Promise<void>;
 };
 
@@ -856,6 +886,9 @@ async function startStack(): Promise<
   const testWebsiteCertificate = process.env.NATIVE_WEB_TEST_TLS_CERT || undefined;
   const testWebsiteKey = process.env.NATIVE_WEB_TEST_TLS_KEY || undefined;
   const testWebsiteTls = Boolean(testWebsiteHost || testWebsiteCertificate || testWebsiteKey);
+  const testNativeBookSignIn = process.env.NATIVE_WEB_TEST_NATIVE_BOOK_SIGN_IN === '1';
+  if (testNativeBookSignIn && !testWebsiteTls)
+    throw new Error('Native Book sign-in requires the HTTPS website fixture');
   if (
     testWebsiteTls &&
     (!testIssuer || testWebsiteHost !== nativeWebsiteHost || !testWebsiteCertificate || !testWebsiteKey)
@@ -1203,6 +1236,28 @@ async function startStack(): Promise<
         import('../../../../services/kernel/src/work/client.ts'),
       ]);
     const commerce = process.env.NATIVE_WEB_COMMERCE === '1' ? readCommerceConfig(process.env) : null;
+    const useCommercePayoutClock = commerce !== null && process.env.NATIVE_WEB_COMMERCE_PAYOUT_CLOCK === '1';
+    let commercePayoutTime: string | undefined;
+    const economyBookId = process.env.NATIVE_WEB_ECONOMY_BOOK_ID;
+    const economyNode = process.env.NATIVE_WEB_ECONOMY_NODE;
+    const economy =
+      economyBookId === undefined && economyNode === undefined
+        ? undefined
+        : await (async () => {
+            const { isEconomyBookId } = await import('../../../../services/kernel/src/economy/contract.ts');
+            if (!economyBookId?.startsWith('test:') || !isEconomyBookId(economyBookId) || !economyNode?.trim())
+              throw new Error('Native Web Economy needs an isolated test book and its owner node');
+            const [{ createNativeEconomyWallet }, { createNativeEconomySpot }] = await Promise.all([
+              import('../../../../services/kernel/src/composition/economy.ts'),
+              import('../../../../services/kernel/src/composition/economy-spot.ts'),
+            ]);
+            return {
+              binding: { bookId: economyBookId, node: economyNode },
+              createNativeEconomyWallet,
+              createNativeEconomySpot,
+            };
+          })();
+
     const { readSearchConfig } = await import('../../../../services/kernel/src/search/work.ts');
     const searchConfig = readSearchConfig({ ...process.env, KERNEL_SEARCH_PREFIX: searchPrefix });
     const { createOpenSearch } = await import('../../../../services/kernel/src/search/opensearch.ts');
@@ -1274,6 +1329,9 @@ async function startStack(): Promise<
       return Object.assign(base, overrides);
     };
     let kernel: ReturnType<typeof createKernel> | undefined;
+    const enableContributionTrial = process.env.NATIVE_WEB_CONTRIBUTION_TRIAL === '1';
+    let contributionTrialView: Parameters<typeof createKernel>[0]['contributionTrialView'];
+    let contributionTrialEnvironment: Record<string, string> | undefined;
     reportStackProgress('Native web stack startup: disconnecting template sessions');
     await disconnectTemplateSessions(process.env.DATABASE_URL!);
     reportStackProgress('Native web stack startup: creating native kernel and Auth fixtures');
@@ -1315,7 +1373,17 @@ async function startStack(): Promise<
         composeLibraryDomain(library);
         kernel = createKernel({
           ...observedDependencies,
+          ...(useCommercePayoutClock && {
+            clock: () =>
+              commercePayoutTime === undefined ? (dependencies.clock ?? systemClock)() : new Date(commercePayoutTime),
+          }),
           requestDeadlineMs: 30_000,
+          ...(enableContributionTrial && {
+            contributionTrialView(deadline: number) {
+              if (!contributionTrialView) throw new Error('Native contribution trial has no recipient');
+              return contributionTrialView(deadline);
+            },
+          }),
           onAccessReady(access, viewerActions) {
             observedDependencies.onAccessReady?.(access, viewerActions);
             composeLibraryDomain({ ...library, access });
@@ -1360,6 +1428,12 @@ async function startStack(): Promise<
                 },
               }
             : {}),
+          ...(economy === undefined
+            ? {}
+            : {
+                economy: economy.createNativeEconomyWallet(dependencies.pool, economy.binding),
+                economySpot: economy.createNativeEconomySpot(dependencies.pool, economy.binding),
+              }),
           ...(searchService === undefined ? {} : { search: searchService }),
         });
         return kernel;
@@ -1372,6 +1446,50 @@ async function startStack(): Promise<
     );
     reportStackProgress('Native web stack startup: native kernel and Auth fixtures ready');
     sampleMemory('kernel-auth-ready');
+
+    if (enableContributionTrial) {
+      const [
+        { contributionProgressTrialFixture },
+        { GLOBAL_CONTEXT },
+        { readPartition },
+        { partitionOf, routeOf },
+        { readFirstPostTrialConfig },
+        { createFirstPostTrialComposition },
+      ] = await Promise.all([
+        import('./progression-settings-fixture.ts'),
+        import('../../../../services/kernel/src/access/gates/catalogue.ts'),
+        import('../../../../services/kernel/src/partition/partition.ts'),
+        import('../../../../services/kernel/src/route/route.ts'),
+        import('../../../../services/kernel/src/incentive/trial-config.ts'),
+        import('../../../../services/kernel/src/composition/incentive-first-post.ts'),
+      ]);
+      const { recipient, credit } = contributionProgressTrialFixture;
+      const { accountId } = await getAccount(recipient);
+      const route = routeOf(accountId);
+      if (route === null) throw new Error('Native contribution trial requires a routed account');
+      const { pool } = driver.fixtures;
+      const [global, account] = await Promise.all([
+        readPartition(pool, partitionOf(GLOBAL_CONTEXT.route)),
+        readPartition(pool, partitionOf(route)),
+      ]);
+      if (!global || global.node !== account?.node)
+        throw new Error('Native contribution trial requires collocated homes');
+      contributionTrialEnvironment = {
+        KERNEL_ECONOMY_BOOK_ID: credit.bookId,
+        KERNEL_ECONOMY_NODE: global.node,
+        KERNEL_FIRST_POST_TRIAL: JSON.stringify({
+          accountId,
+          startsAt: new Date().toISOString(),
+          programId: credit.programId,
+          assetId: credit.assetId,
+          issuanceSource: credit.issuanceSource,
+          amount: credit.amount,
+        }),
+      };
+      const trial = readFirstPostTrialConfig(contributionTrialEnvironment);
+      if (!trial) throw new Error('Native contribution trial configuration is unavailable');
+      contributionTrialView = createFirstPostTrialComposition(trial).view(pool);
+    }
 
     if (process.env.NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR === '1') {
       const editor = await getAccount('editor');
@@ -1432,6 +1550,7 @@ async function startStack(): Promise<
         KERNEL_SEARCH_PREFIX: searchPrefix,
       }),
       DATABASE_URL: driver.fixtures.runtime.databaseUrl,
+      ...contributionTrialEnvironment,
       KERNEL_EXECUTOR_ID: executorId,
       ...(process.env.REYLO_CONFIG ? { REYLO_CONFIG: process.env.REYLO_CONFIG } : {}),
     };
@@ -1443,6 +1562,7 @@ async function startStack(): Promise<
 
     const sourceApp = kernel!;
     const observeBookLibraryState = process.env.NATIVE_WEB_OBSERVE_BOOK_LIBRARY_STATE === '1';
+    const observeThreadCreation = process.env.NATIVE_WEB_OBSERVE_THREAD_CREATION === '1';
     const server = Bun.serve({
       hostname: '127.0.0.1',
       port: 0,
@@ -1516,6 +1636,34 @@ async function startStack(): Promise<
         }
         const handling = (async () => {
           const response = await accessRequest.run(observed, () => sourceApp.handle(request));
+          if (
+            observeThreadCreation &&
+            !observed.fixtureRequest &&
+            request.method === 'POST' &&
+            url.pathname === '/v1/threads' &&
+            response.status === 201
+          ) {
+            const { thread } = (await response
+              .clone()
+              .json()
+              .catch(() => ({}))) as {
+              thread?: {
+                id: string;
+                boardId: string;
+                title: string;
+                firstPost?: { id: string; revisionId: string; authorId: string };
+              };
+            };
+            observed.threadCreation = {
+              id: thread?.id,
+              boardId: thread?.boardId,
+              title: thread?.title,
+              postId: thread?.firstPost?.id,
+              revisionId: thread?.firstPost?.revisionId,
+              authorId: thread?.firstPost?.authorId,
+              location: response.headers.get('location'),
+            };
+          }
           observed.responseStatus = response.status;
           if (
             observeBookLibraryState &&
@@ -1674,6 +1822,7 @@ async function startStack(): Promise<
     };
     let publicOrigin = 'https://rezics.example.test';
     let authPageOrigin: string | undefined;
+    let nativeOfflineBookOffer: NativeWebRestart['nativeOfflineBookOffer'];
     const launch = async () => {
       const worker = startWeb(
         webOrigin,
@@ -1682,6 +1831,8 @@ async function startStack(): Promise<
         {
           ...authEnvironment,
           SITE_ORIGINS: [...new Set([webOrigin, publicOrigin])].join(','),
+          NATIVE_SIGN_IN_ORIGIN: testNativeBookSignIn ? webOrigin : undefined,
+          ...(nativeOfflineBookOffer ? { NATIVE_OFFLINE_BOOK_OFFER: JSON.stringify(nativeOfflineBookOffer) } : {}),
           ...(authPageOrigin ? { AUTH_ISSUER: authPageOrigin } : {}),
         },
         webStateDirectory,
@@ -1730,6 +1881,14 @@ async function startStack(): Promise<
       },
       async advanceAuthClock(seconds) {
         advanceNativeAuthClock(seconds);
+      },
+      async setCommercePayoutClock(at) {
+        if (!useCommercePayoutClock) throw new Error('The native Commerce payout clock is disabled');
+        const time = Date.parse(at);
+        if (!Number.isFinite(time) || new Date(time).toISOString() !== at) {
+          throw new Error('The native Commerce payout clock requires a canonical UTC instant');
+        }
+        commercePayoutTime = at;
       },
       async enableAccountOperations() {
         const probe = await authHandler(
@@ -1880,6 +2039,7 @@ async function startStack(): Promise<
         webCookies.clear();
         publicOrigin = options.publicOrigin;
         authPageOrigin = options.authIssuer;
+        nativeOfflineBookOffer = options.nativeOfflineBookOffer ?? nativeOfflineBookOffer;
         try {
           await launch();
         } catch (error) {
@@ -1935,6 +2095,7 @@ type HostCall = {
     | 'createAutomatedActor'
     | 'routeAuthPages'
     | 'advanceAuthClock'
+    | 'setCommercePayoutClock'
     | 'waitForWebsite'
     | 'restartWeb'
     | 'injectKernelFailureOnce'
@@ -1944,7 +2105,7 @@ type HostCall = {
     | 'workerLogs'
     | 'stop';
   argument?: string;
-  options?: { publicOrigin: string; authIssuer?: string };
+  options?: NativeWebRestart;
 };
 
 function reportStackProgress(message: string): void {
@@ -2052,13 +2213,18 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_EXTERNAL_CONSENT_CLIENT: JSON.stringify(options.externalConsentClient),
     NATIVE_BOOK_SEARCH_TIMING: options.observeBookSearchPreparation ? '1' : undefined,
     NATIVE_WEB_OBSERVE_BOOK_LIBRARY_STATE: options.observeBookLibraryState ? '1' : undefined,
+    NATIVE_WEB_OBSERVE_THREAD_CREATION: options.observeThreadCreation ? '1' : undefined,
     NATIVE_WEB_OBSERVE_ARCHIVE_ENTRY: options.observeArchiveEntry ? '1' : undefined,
     NATIVE_WEB_OBSERVE_ARCHIVE_PROGRESS: options.observeArchiveProgress ? '1' : undefined,
     WEB_VITE_CACHE_DIR: viteCache?.directory,
     NATIVE_WEB_COMMERCE: options.commerce ? '1' : '0',
+    NATIVE_WEB_COMMERCE_PAYOUT_CLOCK: options.commerce?.payoutClock ? '1' : undefined,
+    NATIVE_WEB_ECONOMY_BOOK_ID: options.economy?.bookId,
+    NATIVE_WEB_ECONOMY_NODE: options.economy?.node,
     NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR: options.semanticFirstPublicEditor ? '1' : '0',
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
+    NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
     ...(options.commerce
       ? {
@@ -2074,10 +2240,19 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   // Rate changes apply only to this explicitly configured native fixture stack.
   if (options.writeRateOverrides) hostEnvironment.NATIVE_WEB_STACK_WRITE_RATE_OVERRIDES = options.writeRateOverrides;
   else delete hostEnvironment.NATIVE_WEB_STACK_WRITE_RATE_OVERRIDES;
+  if (options.reportVerification) {
+    const bindings = JSON.parse(hostEnvironment[testWorkerBindingsEnvName] ?? '{}') as Record<string, string>;
+    hostEnvironment[testWorkerBindingsEnvName] = JSON.stringify({
+      ...bindings,
+      TURNSTILE_SITE_KEY: options.reportVerification.siteKey,
+      TURNSTILE_SCRIPT_URL: options.reportVerification.scriptUrl,
+    });
+  }
   hostEnvironment.NATIVE_AUTH_TEST_ISSUER = options.issuerOrigin;
   hostEnvironment.NATIVE_WEB_TEST_HOST = options.webTls ? nativeWebsiteHost : undefined;
   hostEnvironment.NATIVE_WEB_TEST_TLS_CERT = options.webTls?.certificate;
   hostEnvironment.NATIVE_WEB_TEST_TLS_KEY = options.webTls?.key;
+  hostEnvironment.NATIVE_WEB_TEST_NATIVE_BOOK_SIGN_IN = options.nativeBookSignIn ? '1' : undefined;
   hostEnvironment.NATIVE_AUTH_TEST_CLOCK_OFFSET_SECONDS =
     options.authClockOffsetSeconds === undefined ? undefined : String(options.authClockOffsetSeconds);
   const host = fork(import.meta.filename, [], {
@@ -2094,9 +2269,17 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     stream?.on('data', (chunk: Buffer) => {
       output = (output + chunk).slice(-12_000);
     });
-  if (options.observePersonalAccess && host.stderr) {
+  if (host.stderr) {
     createInterface({ input: host.stderr }).on('line', (line) => {
-      if (line.length <= 256 && line.startsWith('{"event":"library.logical-everything-unready",')) console.warn(line);
+      if (
+        options.observePersonalAccess &&
+        line.length <= 256 &&
+        line.startsWith('{"event":"library.logical-everything-unready",')
+      )
+        console.warn(line);
+      // A failed history request may leave the fixture host healthy.
+      if (line.length <= 4096 && line.startsWith('{"event":"deadline_exceeded",') && line.includes('"post_history":'))
+        console.error(line);
     });
   }
   // Process exit is the ownership boundary. The stdio `close` event can wait
@@ -2359,6 +2542,10 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         lifecycle.assertOpen('advance native Auth clock');
         return call('advanceAuthClock', String(seconds)).then(() => undefined);
       },
+      async setCommercePayoutClock(at) {
+        lifecycle.assertOpen('set native Commerce payout clock');
+        await call('setCommercePayoutClock', at);
+      },
       async enableAccountOperations() {
         lifecycle.assertOpen('check native account-operation boundary');
         await call('enableAccountOperations');
@@ -2568,6 +2755,7 @@ if (process.env.NATIVE_WEB_STACK_HOST === '1' && process.send) {
           value = await stack.createAutomatedActor(input.operator, input.handle, input.authCookie);
         } else if (method === 'routeAuthPages') value = await stack.routeAuthPages(argument);
         else if (method === 'advanceAuthClock') await stack.advanceAuthClock(Number(argument));
+        else if (method === 'setCommercePayoutClock') await stack.setCommercePayoutClock(argument!);
         else if (method === 'injectKernelFailureOnce')
           stack.injectKernelFailureOnce(JSON.parse(argument!) as NativeKernelFailureInjection);
         else if (method === 'injectCreatedSubjectReadFailureOnce')

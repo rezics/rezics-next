@@ -16,6 +16,8 @@ import {
   nativeSourceForHeldPublication,
   readSearchWriterGenerationActions,
 } from './writer-guard.ts';
+import { confirmWriterHomeAdvance, readSearchWriterGenerationEvidence } from './fenced-writer-proof.ts';
+import { readPartition } from '../partition/partition.ts';
 import {
   matchSparseSubjectKeys,
   readSparseSubjectCut,
@@ -92,6 +94,7 @@ import {
   SUBJECT_SORT_FORMAT,
 } from './indices.ts';
 import { discoveryGenerations } from './generations.ts';
+import { hasDiscoveryDocumentFormat } from './discovery-documents.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { validateObservation } from './indexer.ts';
@@ -204,6 +207,14 @@ const same = isDeepStrictEqual;
 class Pending extends Error {
   constructor(readonly reason: PublicFilterConsumerUnavailable['reason']) {
     super(reason);
+  }
+}
+class WriterProofHomeAdvanced extends Pending {
+  constructor(
+    readonly epoch: number,
+    readonly position: bigint,
+  ) {
+    super('source_pending');
   }
 }
 class ChangedSparseCut extends Pending {
@@ -471,7 +482,8 @@ export function createSearchGenerationPublication(
       if (
         response.status !== 200 ||
         Object.keys(response.body).length !== 1 ||
-        response.body[consumer.physicalTarget]?.mappings?._meta?.incarnation !== row.incarnation
+        response.body[consumer.physicalTarget]?.mappings?._meta?.incarnation !== row.incarnation ||
+        !hasDiscoveryDocumentFormat(response.body[consumer.physicalTarget]?.mappings)
       )
         throw new Pending('incarnation_changed');
       incarnation = row.incarnation;
@@ -1202,8 +1214,8 @@ export function createSearchGenerationPublication(
     const ref = structuredClone(input);
     const target = locator(ref.consumer);
     requireValue(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(ref.job));
-    // Separate Subject jobs can replace the same read alias. Serialize both their switch and rollback.
-    const lockKey = target.family === 'subjects' ? subjectAlias(target.prefix) : ref.job;
+    // Jobs replacing the same read alias share custody through switch or rollback.
+    const lockKey = (target.family === 'subjects' ? subjectAlias : discoveryAlias)(target.prefix);
     // This is a maintenance session lock, not a command transaction. Native owners acquire their own
     // bounded snapshot connections; do not wrap them in withConnection's single-command checkout scope.
     // The two enrollment owners may run together. Each has one writer per alias,
@@ -1292,6 +1304,12 @@ export function createSearchGenerationPublication(
                 [ref.job],
               );
               if (!job || !same(job.consumer, ref.consumer)) throw new Pending('registration_missing');
+              if (
+                job.family === 'discovery' &&
+                (await client.query('SELECT 1 FROM search.discovery_replacement WHERE prefix=$1', [job.prefix]))
+                  .rowCount
+              )
+                throw new Pending('source_pending');
               const receiveCut = async (homes: number, receiver: Meter) => {
                 // Search's committed comparison and Source's acceptance trigger
                 // each reopen the original interval. Reserve both before dispatch.
@@ -1783,7 +1801,7 @@ export function createSearchGenerationPublication(
     position: bigint,
     meter: Meter,
     workContext?: PublicFilterConsumerContext,
-    scope: 'keys' | 'original' | 'home' = 'keys',
+    scope: 'keys' | 'original' | 'home' | 'reconcile' = 'keys',
   ): Promise<'matched' | 'writer-pending' | 'engine-mismatch'> {
     meter.inputKeys += ids.length * 3; // Publication inputs, current Source inputs and settled native copies.
     const wholeHome = scope === 'home';
@@ -1802,10 +1820,10 @@ export function createSearchGenerationPublication(
       return true;
     };
     const work = workContext && (() => validationWork(workContext, meter));
-    const actions =
+    const evidence =
       wholeHome && !ids.length
-        ? []
-        : await readSearchWriterGenerationActions(
+        ? { status: 'settled' as const, actions: [] }
+        : await readSearchWriterGenerationEvidence(
             writerGuard,
             partition,
             ids,
@@ -1813,9 +1831,16 @@ export function createSearchGenerationPublication(
             work,
             scope === 'original' ? retryHomeAdvance : undefined,
           );
-    if (!actions) {
-      return 'writer-pending';
-    }
+    if (
+      evidence.status === 'home-advanced' &&
+      job.family === 'subjects' &&
+      job.phase === 'subject' &&
+      job.fenced_pass &&
+      scope === 'reconcile'
+    )
+      throw new WriterProofHomeAdvanced(evidence.epoch, evidence.position);
+    if (evidence.status !== 'settled') return 'writer-pending';
+    const { actions } = evidence;
     if (wholeHome && actions.some(({ op }) => op !== 'index')) return 'engine-mismatch';
     if (workContext) meter.inputKeys += actions.length + Number(wholeHome);
     meter.engineSearches++;
@@ -1893,7 +1918,7 @@ export function createSearchGenerationPublication(
         position,
         meter,
         checkingEnrollment ? context : undefined,
-        checkingEnrollment ? 'original' : 'keys',
+        checkingEnrollment ? 'original' : 'reconcile',
       );
       if (verified === 'matched') return;
       try {
@@ -2400,7 +2425,23 @@ export function createSearchGenerationPublication(
 
           keys = ids.map((id) => ({ owner: 'accounts', kind: 'account', id, route: routeOf(id)! }));
         }
-        await reconcile(job, job.home, ids, keys, BigInt(before.position), context, meter, enrollment !== undefined);
+        try {
+          await reconcile(job, job.home, ids, keys, BigInt(before.position), context, meter, enrollment !== undefined);
+        } catch (error) {
+          if (
+            error instanceof WriterProofHomeAdvanced &&
+            (await confirmWriterHomeAdvance({ epoch: before.epoch, position: BigInt(before.position) }, error, () =>
+              withBoundedReadConnection(
+                pool,
+                context.deadline,
+                (connection) => readPartition(connection, before.partition),
+                publicationLifetime,
+              ),
+            ))
+          )
+            return rewindSubjectHome(job, before.partition, client, meter);
+          throw error;
+        }
         const observed = await head(job.home, context);
         if (!same(before, observed)) {
           if (advancedUnderSubjectFence(job, before, observed.epoch, BigInt(observed.position)))

@@ -5,11 +5,7 @@
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
 and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI and Editor.
 
-Keep a Zone's home, catalogue and access states together under its public name, such as `Zones/Game`,
-`Zones/Anime` or `Zones/Software`. List `Home` first. Name a work-specific encyclopedia
-`Zones/Wiki - <work title>`.
-
-Pages still show route level states in the full site shell. Connected compositions show regional states from the
+Pages show route-level states in the full site shell. Connected compositions show regional states from the
 same recorded or fake data without the shell. Page stories cover populated states when the page frame differs by
 viewer, plus empty, unavailable and error outcomes. Name stories for persona and outcome (`Signed out`,
 `Owner, empty`, `Filter sheet open`). Keep every distinct required state visible. Regression stories carry the
@@ -54,6 +50,23 @@ bun test apps/web/tests/library-page-smoke.test.ts
 
 The Web landing integration check selects this command for changes under `apps/web`, `packages/ui`, and
 `packages/document`.
+
+## Collection size and layout
+
+For a collection that grows with account activity, membership or catalogue size, publish a sparse scenario and a
+large scenario in the same story family. Choose hundreds of distinct records for the large scenario and exercise
+several real page boundaries. Use the normal route or component and a contract-shaped producer fixture. The
+producer returns the requested window and a working continuation. Include varied row text, long identifiers,
+optional fields and the partial final page when those states affect the layout.
+
+Use pagination or virtualization to bound rendered rows. Check the amount of data fetched and retained separately
+from the number of mounted rows. A server cursor bounds a response. The consumer still decides whether each
+response replaces or accumulates rows. A responsive layout should mount one copy of each visible data row.
+
+Check the same story at 390 px and 1280 px. Verify page movement, reachable final items, keyboard focus and
+horizontal page overflow. Cover sparse pages carrying continuation and empty results where the producer supports
+both. Include filtering, selected values or retry when those interactions can cross a page boundary. Keep review
+stories at rest and put automated multi-page walks in a separate regression story.
 
 ## Review publication cadence
 
@@ -101,28 +114,47 @@ atomically replacing the local deployment directory. Generic check-artifact file
 The focused boundary regression is `apps/web/tests/storybook-archive.test.ts`; successful transport does not establish
 native product acceptance or visual review.
 
-Routine publication is a finite program, not a resident model worker. Run `bun run --cwd apps/web storybook:deploy`
-from the selected clean snapshot; it builds, returns the archive, deploys and checks the live revision. A manager
-assigns source repair only when the program fails or its behavior must change. Keep one publication process at a
-time and retain its terminal result. Smoke, interaction and visual checks run independently after deployment;
-`bun apps/web/scripts/storybook-smoke.ts` runs the retained smoke scenarios. Tests do not block review publication.
+The [Deploy Storybook workflow](../../.github/workflows/storybook-deploy.yml) publishes on pushes to `dev`. It checks
+out the triggering commit, runs publication on the GitHub runner and verifies the live commit and both public
+catalogue indexes. Publication retries the live revision read while the new Worker version propagates. Runs publish
+one at a time. If several pushes arrive, a newer pending run can replace an older
+one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
+
+GitHub Actions caches Bun downloads by lockfile and the static Storybook artifact by its build identity and toolchain.
+The build checks the artifact identity before reuse and records the triggering commit in the published `build.json`.
+
+Store the dedicated Cloudflare `CLOUDFLARE_API_TOKEN` as a secret in the repository's `storybook` GitHub environment.
+Allow deployments to that environment from `dev`. Grant the account token **Individual Workers Editor** on
+`rezics-storybook`. CI deploys new versions with `--keep-routing` and verifies the existing custom domain.
+Wrangler reads the account ID from [`storybook.wrangler.jsonc`](../../apps/web/storybook.wrangler.jsonc).
+[Cloudflare Workers permissions](https://developers.cloudflare.com/workers/authorization/workers/)
+
+For a manual publication, run `bun run --cwd apps/web storybook:deploy` from the selected clean snapshot. The
+program builds, returns the archive, deploys and checks the live revision. Keep one publication process at a time
+and retain its terminal result. Smoke, interaction and visual checks run independently after deployment.
+`bun apps/web/scripts/storybook-smoke.ts` runs the retained smoke scenarios.
 
 ## Agent access
 
-Use the normal local Web development catalogue for review URLs and links between stories. It indexes all configured
-stories and docs. Vite transforms preview modules as requested. Indexing, the first canvas load, component-manifest
-extraction and static builds have separate costs. [Vite dev server](https://vite.dev/guide/why)
+Use your worktree's local Storybook to read components, stories and docs, preview stories and test uncommitted
+changes through MCP. Use a browser for behaviour MCP does not cover. Prefer `apps/web/scripts/screenshots.ts` for
+visual captures. A published catalogue may serve read-only documentation through `@storybook/mcp`. Develop against
+the local catalogue.
 
-Use one integration worktree and one full Web dev process for a joint Zone review. Put the participating stories,
-fixtures and assets in that checkout and share their canonical links from the same catalogue. A scoped dev
-configuration can shorten an isolated check. Reuse the catalogue's preview annotations, assets and request stubs,
-then verify the review links against the integration worktree's full index.
+Use the full Web catalogue for canonical review links. For joint Zone review, keep stories, fixtures and assets in one
+integration worktree with one full Web process. A scoped configuration can shorten an isolated check. Reuse preview
+annotations, assets and request stubs, then verify canonical links in the full index.
+For Zone visual review, capture the named routed story in Storybook at desktop and phone sizes. Inspect the page
+and its navigation at both sizes before sharing the captures.
 
-For manual review, `STORYBOOK_REVIEW=1` keeps the full Web index and skips Vite's per-module component prop
-extraction. Use the default launcher for generated component API review.
+The full index includes all configured stories and docs. Vite transforms preview modules on demand. Track indexing,
+first canvas load, manifest extraction and static build costs separately. For manual review, `STORYBOOK_REVIEW=1`
+keeps the index and skips per-module component prop extraction. Use the default launcher for component API review.
+[Vite dev server](https://vite.dev/guide/why)
 
-Both launchers bind only to loopback addresses, defaulting to `127.0.0.1`, and create no tunnel. Web composes the UI
-catalogue from the worktree's `STORYBOOK_UI_URL`. Start from the worktree root with an unused exact port.
+Start each catalogue from the worktree root on its own unused exact loopback port. Both launchers default to
+`127.0.0.1` without a tunnel. When running both catalogues, set Web's `STORYBOOK_UI_URL` to the same worktree's UI
+origin before starting Web. Web remains usable when the ref is unavailable.
 
 ```sh
 CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --host 127.0.0.1 --port 16497 --exact-port --ci
@@ -130,22 +162,18 @@ CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --ho
 CACHE_DIR="$PWD/.temp/storybook-cache/ui" bun run --cwd packages/ui storybook --host 127.0.0.1 --port 16498 --exact-port --ci
 ```
 
-Connect an MCP client using Streamable HTTP to that catalogue's `/mcp` endpoint, for example
-`http://127.0.0.1:16497/mcp`. Initialize the session, list tools and read their installed descriptions before choosing
-a tool. The CLI's startup message means the server is listening; a successful `/index.json` read establishes index
-readiness. Neither startup nor MCP initialization establishes component metadata readiness. Read the component
-manifest from the same server with:
+Both catalogues configure `@storybook/addon-mcp`. Connect using Streamable HTTP to the same worktree catalogue's
+`/mcp`, for example `http://127.0.0.1:16497/mcp`. Initialize, list tools and read their installed descriptions.
+Check each readiness boundary on that server. CLI startup establishes listening, `/index.json` establishes index
+readiness, and a JSON manifest with local components, props and canonical stories establishes metadata readiness.
 
 ```sh
 curl --fail --show-error --max-time 120 http://127.0.0.1:16497/manifests/components.json
 ```
 
-The canonical story index is at `http://127.0.0.1:16497/index.json`. A successful JSON manifest response with local
-components, props and canonical stories establishes manifest readiness. Then call `docs-list` with
-`withStoryIds: true`, select a returned component ID with `docs-show`, and select a returned story ID with
-`docs-show-story`. When the installed schema exposes `storybookId`, use `"local"` for local component/story reads.
-These tools
-read metadata; they do not require opening a preview or running browser story tests.
+The canonical story index is at `http://127.0.0.1:16497/index.json`. For metadata, call `docs-list` with
+`withStoryIds: true`. Pass returned IDs to `docs-show` or `docs-show-story`. If supported, use
+`storybookId: "local"` for local component and story reads.
 
 Web and UI enable `componentsManifest` and use `docgenServer: false` with an explicit `react-docgen` dependency.
 Storybook 11 no longer installs builder docgen by default. The pinned renderer is patched to resolve JSX imports first,
@@ -160,19 +188,15 @@ extraction and retains every source file's stories for shared IDs. The focused d
 Do not enable `experimentalReactComponentMeta` with the pinned TypeScript 7 package: it lacks the legacy compiler
 API (`ts.sys`) required by this alpha's component-meta generator, which otherwise returns component errors without
 props. Neither server-side docgen nor that experimental flag provides a working substitute with these pins.
+A pinned Storybook core patch completes legacy manifest writes before the static preview that consumes them.
 The static Web preview reuses those extracted props for its declared components rather than traversing all
 Vite modules with builder-side docgen. The screenshot test build skips component manifests and prop extraction because
 it captures the rendered stories. Builder-side docgen is deprecated for Storybook 12; revisit these flags when upgrading.
 
-Keep one server per catalogue and one outstanding request per endpoint. Retain the owned server/request handles,
-logs, endpoint and terminal results under `.temp/`. If a read times out, inspect its terminal error and the existing
-server log before making any further request; an empty response is unknown readiness, not a missing route. A JSON-RPC
-error or tool result with `isError: true` is a tool failure even when HTTP returns 200.
-
-Use a different unused port if a worktree needs a separate check. Keep its MCP, manifest and source identity together.
-Web retains its UI composition ref: when running both catalogues, set `STORYBOOK_UI_URL` to the own-worktree UI
-server's origin before starting Web. The local catalogue remains usable when that ref is unavailable. The addon is
-already configured in both catalogues. Neither a shared dev server nor a public MCP service is required.
+Keep one server per catalogue, one outstanding request per endpoint and matching MCP, manifest and source identities.
+Use a different unused port for a separate check. Keep owned handles, logs, endpoints and terminal results in `.temp/`.
+After a read timeout, inspect the terminal error and existing server log before another request. An empty response
+leaves readiness unknown. JSON-RPC errors and `isError: true` are tool failures even with HTTP 200.
 
 The default web preview uses `connectedStoryProviders` from `apps/web/src/stories/connected-story.tsx`.
 It supplies a missing QueryClient for connected regions such as local search history and imported subject scores.
@@ -188,15 +212,3 @@ imported score content, independent story clients and preservation of story-owne
 Web, UI and Editor pin the same Storybook and addon release. They also pin Vitest and its Playwright provider
 to the same stable version within addon-vitest's peer range. Local MCP initialization and manifest reads do not
 establish compatibility of browser story tests.
-
-Storybook 11 is used for its agent interface. An agent developing interface work uses the local one: the Storybook
-dev server started from its own worktree serves the MCP endpoint (`@storybook/addon-mcp`, `/mcp`) and the component
-manifest (`manifests/components.json`, enabled in both configurations), so the agent
-reads components, stories and documentation, previews stories and runs their tests against its own uncommitted changes.
-The published catalogue may also serve a read-only documentation MCP (`@storybook/mcp`) from its manifest for reading
-the released catalogue; development never depends on it.
-
-Browsers are not forbidden, they are unnecessary for this work. The local MCP already reads, previews and tests
-stories, so opening Storybook through the Chrome plugin, Playwright MCP or a script against `iframe.html` only adds
-time and tokens. Use a browser when a question needs real browser behaviour the MCP does not cover, and prefer the
-headless `apps/web/scripts/screenshots.ts` for visual review captures.

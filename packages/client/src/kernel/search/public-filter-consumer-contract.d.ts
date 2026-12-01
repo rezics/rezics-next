@@ -62,9 +62,13 @@ export type PublicFilterConsumerCapture = Readonly<{
 }> | Readonly<{
     status: 'captured';
     queried: PublicFilterQueriedObservation;
+    /** Original consumer whose Source scope was verified for this keyset rollover. */
+    predecessor?: PublicFilterConsumer;
     repair: PublicFilterConsumerJob;
     cost: PublicFilterCost;
-}> | PublicFilterConsumerUnavailable;
+}> | (PublicFilterConsumerUnavailable & Readonly<{
+    sourceReason?: string;
+}>);
 /** Consume a raw prefix of a retained execution; only the producer resolves native keys. */
 export type PublicFilterConsumerRefill = Readonly<{
     execution: string;
@@ -122,6 +126,7 @@ export interface PublicFilterConsumerOperations {
     capture(request: Readonly<{
         plan: PublicCanonicalCaptureInput;
         snapshot: 'pit' | 'prepared';
+        predecessor?: PublicFilterConsumer;
     }>, context: PublicFilterConsumerContext): Promise<PublicFilterConsumerCapture>;
     query(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, refill?: PublicFilterConsumerRefill): Promise<PublicFilterConsumerQuery>;
     repairStep(job: PublicFilterConsumerJob, context: PublicFilterConsumerContext): Promise<PublicFilterConsumerRepair>;

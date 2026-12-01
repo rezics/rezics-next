@@ -94,27 +94,34 @@ export function homeFeedReaction(
     item.key.owner !== 'content' ||
     item.key.id !== target.targetId ||
     summary.id !== target.targetId ||
-    !destinationMatches ||
-    (input.signedIn && !Object.hasOwn(summary, 'viewerReaction'))
+    !destinationMatches
   )
     return;
+  const viewerSelection =
+    'viewerReaction' in summary && Object.hasOwn(summary, 'viewerReaction') ? summary.viewerReaction : undefined;
   return {
     target: { kind: target.targetKind, id: target.targetId },
     counts: summary.reactions,
-    value:
-      input.signedIn && (input.origin?.isCurrent() ?? true) && 'viewerReaction' in summary
-        ? (summary.viewerReaction ?? null)
-        : null,
+    value: input.signedIn && (input.origin?.isCurrent() ?? true) ? (viewerSelection ?? null) : null,
     ...(input.origin ? { reactionOrigin: input.origin } : {}),
     sourceWatermark: input.reactionsAsOf,
-    ...nativeAdvice(item, input),
+    ...nativeAdvice(item, input, viewerSelection !== undefined),
   };
 }
 
 /** Receive only closed native advice; facts never fill in a missing action slot. */
-function nativeAdvice(item: FeedItem, input: { signedIn: boolean; origin?: FeedOrigin }): Partial<FeedReaction> {
+function nativeAdvice(
+  item: FeedItem,
+  input: { signedIn: boolean; origin?: FeedOrigin },
+  viewerKnown: boolean,
+): Partial<FeedReaction> {
   const unavailable = { personalReady: false, signInAllowed: false };
-  if (!homeNativeReactionAdviceInstalled || (input.origin && !input.origin.isCurrent())) return unavailable;
+  if (
+    !homeNativeReactionAdviceInstalled ||
+    (input.signedIn && !viewerKnown) ||
+    (input.origin && !input.origin.isCurrent())
+  )
+    return unavailable;
   const summary = record(item.summary);
   const advice = record(summary?.reactionAdvice);
   const target = record(advice?.target);

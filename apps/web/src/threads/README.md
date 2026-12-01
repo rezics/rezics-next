@@ -28,6 +28,18 @@ The existing editing journey captures bounded client errors and failed request p
 owned server's diagnostics on failure, and closes a context when opening fails before its caller can own it. This
 preserves the original hydration and editing assertions while preventing timed-out opens from accumulating browsers.
 
+## Community polls
+
+The discussion composer adds the optional poll to the original thread creation command. It keeps Subject selection
+in the existing catalogue picker and sends only the selected Subject ID. Site links and UUIDs use one exact Subject
+read under the current viewer and exclude redirects. A complete poll permits an empty opening
+document, so commentary is optional. Further edits to the opening document use the ordinary post editor.
+
+The composed reading page's `hasPoll` marker admits one point read from the current thread visit. The marker gives no
+poll or voting access. The same caller reads disclosed choices, counts and their own ballot. A write keeps its exact
+command and idempotency key until the outcome is known. An acknowledged or stale command reads current state once.
+A session or thread replacement retires the poll visit and any pending result.
+
 ## New-thread destination and community rules
 
 The signed-in new-thread route projects the posting destination only from the current board response through
@@ -44,6 +56,11 @@ Text-profile rules use the existing document renderer and same-response body, wi
 reads.
 
 Decision: The expanded reader stays in page flow on phones and uses a bounded side panel beside writing on desktop.
+
+On an editable published discussion Board, the author can explicitly check one anonymous Board opening page for
+related discussions with public replies. The browser matches the current draft title and selected Subjects locally
+and shows up to four published threads with readable public openings. The check sends only the Board ID. Following
+a result opens a separate tab, and Continue writing returns focus to the title in the original composer.
 
 ## Browser reader integration
 
@@ -67,19 +84,60 @@ The existing public `thread-reading-context.ts` entry supplies `ConversationKind
 The owning components keep their admitted kind labels, current Subject target, exact source revision and citation
 inspection behavior. Route composition does not borrow private presentation leaves or create another global entry.
 The [review-context witness](../../tests/thread-review-context.test.tsx) exercises that entry with unchanged assertions.
-Existing [review-context stories](../stories/thread-review-context.stories.tsx) cover `AvailableCitation`,
+Existing [review-context stories](../stories/community/threads/thread-review-context.stories.tsx) cover `AvailableCitation`,
 `WithheldTarget` and `UnavailableTarget`; entry changes need no additional states.
+
+## Discussion titles
+
+The author's existing Edit action includes the title on a published discussion opening. Save sends a changed
+title with the exact opening revision. A stale write keeps the local edit until the author deliberately replaces
+it with the current version. Acknowledged title changes reread the Thread through the existing reader, then
+replace the current address using the admitted title and the same Thread ID. Old slugs continue through that
+identity, and canonical navigation keeps the cursor, linked post, history and Board return. Draft titles use
+the existing Studio save. [Browser coverage](../../tests/post-editing.test.ts) ·
+[Studio coverage](../../tests/studio-native-source.test.ts)
 
 ## Board pins
 
 The pin and unpin consumer contract, native-order presentation and pending Content binding are documented in
 [Board pins](board-pins.md).
 
+## Accepted answers
+
+Set `CONTENT_ACCEPTED_ANSWER_BOARD_ID` in the Kernel environment to the routed UUID of one authorized discussion
+Board, then start or restart Kernel with that setting. Use an isolated Board and distinct author, moderator and
+ordinary member accounts for qualification. The moderator needs current takedown authority at the Board's Realm
+or at the Global Board. The author needs current revise authority on their opening post. The website uses its
+usual Kernel connection and Auth registration from the mounted action catalogue. When changing an explicit
+website registration, regenerate `WEBSITE_CONFIGURATION_FILE` and sign in again to obtain current consent.
+[Kernel contract](../../../../services/kernel/src/content/README.md#accepted-answers-on-the-configured-board) ·
+[Website registration](../../README.md) · [Local stack](../../../../docs/development/local-stack.md)
+
+In the signed-in thread reader, choose an available reply on the configured Board, replace a selection from
+another reply, or clear the displayed accepted answer. Web uses the native selection ID and the rendered
+reply's exact revision. A selection or reply conflict asks for a fresh thread read before another choice.
+Permission and transport failures also require a fresh read. The reader refreshes the card after a confirmed
+write and keeps its link on the selected revision. Omit the Kernel setting to keep accepted-answer management
+disabled. [Mounted Web journey](../../tests/thread-accepted-answer.test.tsx) ·
+[Isolated Kernel HTTP check](../../../../services/kernel/test/content/accepted-answer-http.test.ts)
+
 ## Native Board opening
 
 The generated `BoardPageResponse` and `boards({ id }).page.get` supply each explicit opening and continuation in one
 request. The receiver, scoped author/media projections, action advice and retry/restart contract are documented in
 [Native Board opening receiver](board-opening.md). Native and rendered acceptance remain separate from prepared examples.
+
+## Find discussions on a public Board
+
+The ordinary Board offers a form to find matches in opening posts. A submitted query uses the anonymous native
+Board and Board threads reads. Results show current public threads, including admitted matching pins, in bounded
+windows. Continuing preserves the query and opaque cursor, including when a window has no matches. Restarting
+an invalid cursor keeps the query and the originating page. A result opens the ordinary Thread and carries the
+exact search window and row in its existing Board return address. Search result pages use no-store and noindex.
+
+The mounted Board and Thread return witness covers an older result reached through a sparse first window and
+cursor restart. The native Board query and disclosure contract owns text matching and cursor validity.
+[Mounted witness](../../tests/board-thread-return.test.tsx) · [Native Board HTTP](../../../../services/kernel/test/content/boards-http.test.ts)
 
 ## Board row sharing
 

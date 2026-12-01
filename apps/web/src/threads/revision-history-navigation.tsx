@@ -286,6 +286,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
               inspectorId={`${prefix}-detail-${summary.index}`}
               mentions={mentions}
               subjects={subjects}
+              currentVotes={viewerId === entry.revision.authorId ? reviewVotes : undefined}
               currentVote={viewerId === entry.revision.authorId ? reviewVotes[entry.revision.id] : undefined}
               inspectorAuthor={
                 entry.revision.availability === 'available' ? authors?.[entry.revision.authorId] : entry.summaryAuthor

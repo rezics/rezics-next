@@ -20,7 +20,12 @@ import { readStoredLabelAssignment, type PrivateLabelAssignment } from './label-
 import reservations from './label-assignment-reservations.sql';
 import parents from './label-consolidation-parents.sql';
 import { readPersonalLabel } from './label-store.ts';
-import { resolveSubject } from './subject-anchor.ts';
+import { readOwnerFactVersion } from './owner-fact-version.ts';
+import {
+  bindLabelConsolidationSubject,
+  matchesLabelConsolidationSubject,
+  readLabelConsolidationSubject,
+} from './label-consolidation-subject.ts';
 
 /** Independent of catalogue size, assignment history and deleted-parent cardinality. */
 export const LABEL_CONSOLIDATION_REVIEW_LIMITS = Object.freeze({
@@ -40,6 +45,7 @@ type Label = { id: string; name: string; revision: number };
 type Assignment = { id: string; revision: number; effective: boolean };
 export type LabelConsolidationReviewItem = {
   selected: LabelConsolidationSelection;
+  subjectBinding: string | null;
   source: Assignment | null;
   target: Assignment | null;
   outcome: 'movable' | 'already_on_target' | 'missing' | 'changed' | 'inaccessible' | 'capacity_limited';
@@ -54,6 +60,18 @@ export type LabelConsolidationReview = {
 type Client = Pick<PoolClient, 'query'>;
 const invalid = () => new ProblemError('invalid_request');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function labelConsolidationSelectionDigest(
+  accountId: string,
+  sourceLabelId: string,
+  targetLabelId: string,
+  items: readonly LabelConsolidationSelection[],
+  factVersion: bigint | null,
+): string {
+  return createHash('sha256')
+    .update(JSON.stringify([accountId, sourceLabelId, targetLabelId, items, factVersion?.toString() ?? null]))
+    .digest('hex');
+}
+
 function object(value: unknown, fields: string[]): Record<string, unknown> {
   if (
     !value ||
@@ -110,6 +128,7 @@ function parse(value: unknown): LabelConsolidationReviewInput & { limit: number 
 const visibleLabel = (label: Label): Label => ({ id: label.id, name: label.name, revision: label.revision });
 const inaccessible = (selected: LabelConsolidationSelection): LabelConsolidationReviewItem => ({
   selected,
+  subjectBinding: null,
   source: null,
   target: null,
   outcome: 'inaccessible',
@@ -215,6 +234,9 @@ export function createLabelConsolidationReview(deps: {
     try {
       const page = await snapshot(actor, deadline, async (client, route, home) => {
         const current = await labels(client, route);
+        const factVersion = await readOwnerFactVersion(client, account.accountId);
+        const position = home.position.toString();
+        const cursorVersion = `${position}:${factVersion ?? 'missing'}`;
         let offset = 0;
         if (input.cursor !== undefined) {
           const cursor = await decodeListCursor(deps.tokens, binding, input.cursor, clock());
@@ -228,8 +250,7 @@ export function createLabelConsolidationReview(deps: {
             typeof cursor.after[1] !== 'string'
           )
             throw new ProblemError('invalid_cursor');
-          if (cursor.epoch !== home.epoch || cursor.after[1] !== home.position.toString())
-            throw new ProblemError('stale_cursor');
+          if (cursor.epoch !== home.epoch || cursor.after[1] !== cursorVersion) throw new ProblemError('stale_cursor');
           offset = cursor.after[0];
         }
         // Own the time before COMMIT so a failed page snapshot cannot retain it.
@@ -239,25 +260,43 @@ export function createLabelConsolidationReview(deps: {
           ...current,
           offset,
           epoch: home.epoch,
-          position: home.position.toString(),
+          position,
+          cursorVersion,
+          factVersion,
           time: at,
         };
       });
       const selected = input.items.slice(page.offset, page.offset + input.limit);
+      const digest = labelConsolidationSelectionDigest(
+        account.accountId,
+        sourceId,
+        input.targetLabelId,
+        input.items,
+        page.factVersion,
+      );
       // Release the owner checkout before native Subject authority acquires its own partition readers.
-      const readable = new Set<string>();
+      const subjects = new Map<string, string>();
       for (const item of selected) {
         requireAccessDeadline(deadline);
-        const resolved = await resolveSubject(deps, actor, item.subjectId, page.time);
-        if (resolved?.subjectId === item.subjectId) readable.add(item.subjectId);
+        const version = await readLabelConsolidationSubject(
+          { ...deps, actor, at: page.time, deadline },
+          item.subjectId,
+        );
+        if (version)
+          subjects.set(item.subjectId, bindLabelConsolidationSubject(deps.tokens, actor.accountId, digest, version));
       }
       const result = await snapshot(actor, deadline, async (client, route, home) => {
         const current = await labels(client, route);
-        if (home.epoch !== page.epoch || home.position.toString() !== page.position)
+        if (
+          home.epoch !== page.epoch ||
+          home.position.toString() !== page.position ||
+          (await readOwnerFactVersion(client, account.accountId)) !== page.factVersion
+        )
           throw new ProblemError('stale_cursor');
         const items: LabelConsolidationReviewItem[] = [];
         for (const item of selected) {
-          if (!readable.has(item.subjectId)) {
+          const subjectBinding = subjects.get(item.subjectId);
+          if (!subjectBinding) {
             items.push(inaccessible(item));
             continue;
           }
@@ -293,19 +332,25 @@ export function createLabelConsolidationReview(deps: {
             const canAssign = reserved.length < 32 || states.some((parent) => !parent.live);
             outcome = canAssign ? 'movable' : 'capacity_limited';
           }
-          items.push({ selected: item, source, target, outcome });
+          items.push({
+            selected: item,
+            source,
+            target,
+            outcome,
+            subjectBinding: outcome === 'movable' || outcome === 'already_on_target' ? subjectBinding : null,
+          });
         }
         const offset = page.offset + selected.length;
         return {
           ...current,
-          selection,
+          selection: digest,
           items,
           next:
             offset < input.items.length
               ? await encodeListCursor(
                   deps.tokens,
                   binding,
-                  { epoch: page.epoch, after: [offset, page.position] },
+                  { epoch: page.epoch, after: [offset, page.cursorVersion] },
                   clock(),
                 )
               : null,
@@ -316,8 +361,23 @@ export function createLabelConsolidationReview(deps: {
         const item = result.items[i]!;
         if (item.outcome === 'inaccessible') continue;
         requireAccessDeadline(deadline);
-        const resolved = await resolveSubject(deps, actor, item.selected.subjectId, page.time);
-        if (resolved?.subjectId !== item.selected.subjectId) result.items[i] = inaccessible(item.selected);
+        const version = await readLabelConsolidationSubject(
+          { ...deps, actor, at: page.time, deadline },
+          item.selected.subjectId,
+        );
+        if (!version) result.items[i] = inaccessible(item.selected);
+        else if (
+          !matchesLabelConsolidationSubject(
+            deps.tokens,
+            actor.accountId,
+            {
+              selection: digest,
+              subjectBinding: subjects.get(item.selected.subjectId),
+            },
+            version,
+          )
+        )
+          throw new LibraryConflictError();
       }
       // Recheck the owner, labels and assignment generation after all Subject reads have settled.
       await snapshot(actor, deadline, async (client, route, home) => {
@@ -327,7 +387,11 @@ export function createLabelConsolidationReview(deps: {
           current.targetLabel.revision !== result.targetLabel.revision
         )
           throw new LibraryConflictError();
-        if (home.epoch !== page.epoch || home.position.toString() !== page.position)
+        if (
+          home.epoch !== page.epoch ||
+          home.position.toString() !== page.position ||
+          (await readOwnerFactVersion(client, account.accountId)) !== page.factVersion
+        )
           throw new ProblemError('stale_cursor');
       });
       if (Buffer.byteLength(JSON.stringify(result)) > LABEL_CONSOLIDATION_REVIEW_LIMITS.responseBytes)

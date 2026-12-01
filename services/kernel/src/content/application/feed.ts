@@ -6,6 +6,7 @@ import {
   type FeedActor,
   type FeedApplicationPorts,
   type FeedContinuationSubject,
+  type FeedItem,
   type FeedLane,
   type FeedLaneCandidate,
   type FeedLaneLoad,
@@ -260,9 +261,11 @@ export function createFeedApplication(
           for (const lane of refused) failLane(lane, new FeedRefusedError('dependency_unavailable'));
         };
         await qualifyQuestionLanes(FEED_LANES);
+        const witness = (item: FeedItem) =>
+          JSON.stringify({ item, curatorOwner: ports.followingCurators?.witness(item) });
         const sourceWitnesses = new Map(
           FEED_LANES.flatMap((lane) =>
-            lanes[lane].flatMap(({ item }) => (item ? [[item.id, JSON.stringify(item)] as const] : [])),
+            lanes[lane].flatMap(({ item }) => (item ? [[item.id, witness(item)] as const] : [])),
           ),
         );
         const filtered = rejectFeedKindMismatches(lanes, query.kind);
@@ -394,7 +397,7 @@ export function createFeedApplication(
           if (discoveryFailure) rewind(new Set<FeedLane>(['discovery']), discoveryFailure.reason);
           const current = new Map(
             selected.flatMap((lane) =>
-              lanes[lane].flatMap(({ item }) => (item ? [[item.id, JSON.stringify(item)] as const] : [])),
+              lanes[lane].flatMap(({ item }) => (item ? [[item.id, witness(item)] as const] : [])),
             ),
           );
           feedItems = feedItems.filter((item) => {
@@ -414,7 +417,9 @@ export function createFeedApplication(
           cards,
           viewerRead,
           cards.then(async ({ advice }) => {
-            if (viewerRead || (stream === 'home' && advice.hasTargets)) await reopenSelected();
+            const publishCurators = await ports.followingCurators?.prepare(feedItems, languages, deadline);
+            if (viewerRead || (stream === 'home' && advice.hasTargets) || publishCurators) await reopenSelected();
+            if (publishCurators) feedItems = publishCurators(feedItems);
           }),
           selectedDiscovery,
         ]);

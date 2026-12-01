@@ -477,7 +477,7 @@ test('definitive refusal keeps explicit refresh and independent dismissal withou
 
 test('queue denial, unavailable/loading/stale and retirement omit all private report/reference projection', async () => {
   await withDom(async ({ host, render, flush }) => {
-    const { BoardReportQueue } = await import('../src/stories/patterns/board-report-queue/board-report-queue');
+    const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
     const calls: Parameters<ReportQueueAction>[0][] = [];
     const next: string[] = [];
     const pending = deferred<ActionResult>();

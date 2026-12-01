@@ -4,8 +4,10 @@ import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const unavailableSession = async () => ({ state: 'unavailable', csrfToken: null, subject: null });
 mock.module('../src/session/state', () => ({
-  readSessionState: async () => ({ state: 'unavailable', csrfToken: null, subject: null }),
+  readSessionState: unavailableSession,
+  readSessionIdentity: unavailableSession,
 }));
 
 const { QueryClient } = await import('@tanstack/react-query');
@@ -89,6 +91,16 @@ test('a current signed-out observation preserves the localized document redirect
 test('the four reported private destinations are protected routes', () => {
   for (const path of ['/en/library', '/en/realms', '/en/settings', '/en/creator/sales'])
     expect(isSignedInPath(path)).toBe(true);
+});
+
+test('the localized Staff landing uses the private shell path', () => {
+  expect(isSignedInPath('/en/platform/staff')).toBe(true);
+  expect(isSignedInPath('/zh-Hant/platform/staff/')).toBe(true);
+});
+
+test('localized Check-in uses the private shell path', () => {
+  expect(isSignedInPath('/en/check-in')).toBe(true);
+  expect(isSignedInPath('/zh-Hant/check-in/')).toBe(true);
 });
 
 test('unavailable and malformed observations fail closed with the existing unavailable error', async () => {

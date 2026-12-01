@@ -7,6 +7,7 @@ import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.
 import { spawn } from 'node:child_process';
 import { lstat, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import type { FeedPage } from '@rezics/client';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { developmentKeys, firstPublicWebWalk, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 import { fillPasswordSignIn, parseEnv, websiteToken } from './accounts-goal-walk.ts';
@@ -17,8 +18,14 @@ import {
   type CommunityFixture,
   type WebFixture,
 } from './first-public-scope-fixture.ts';
-import { readZonePage, type KernelCall, type KernelOptions } from './semantic-first-public-native.ts';
-import { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
+import { readZonePage, subjectHref, type KernelCall, type KernelOptions } from './semantic-first-public-native.ts';
+import {
+  FIRST_PUBLIC_SCOPE_PATHS,
+  firstPublicAcceptanceCommand,
+  type PathAuth,
+  type PathId,
+  type PathStatus,
+} from './first-public-scope-paths.ts';
 
 export { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
 
@@ -253,12 +260,27 @@ type WalkContext<Fixture extends CommunityFixture = WebFixture> = {
   signIn: { ok: boolean; detail: string };
 };
 
+type CreatedThread = { id: string; postId: string; revisionId: string };
+
 type CommunityWalkContext = WalkContext<CommunityFixture> & {
   community?: {
     ownerContext(): Promise<BrowserContext>;
     submitOwnerSignIn(page: Page): Promise<void>;
     freshOutsider(): Promise<{ accountId: string; bearer: string }>;
     observeRosterRead?(realmId: string): Promise<(number | null)[] | null>;
+    observeSelectedRoster?(
+      realmId: string,
+      accountId: string,
+    ): Promise<
+      | {
+          status: number;
+          state: 'ready' | 'preparing' | 'other';
+          exactAccount: boolean;
+          membership: 'member' | 'none' | 'other';
+        }
+      | undefined
+    >;
+    prepareThreadCreation?(boardId: string, title: string, authorId: string): Promise<() => Promise<CreatedThread>>;
   };
 };
 
@@ -391,24 +413,54 @@ async function walkW10(ctx: WalkContext) {
   return { url: page.url, canonical, accounts: accounts.status, accountId, subjectId, nativePage: agent.status };
 }
 
-async function walkW11(ctx: WalkContext): Promise<unknown> {
-  const home = await gotoPage(ctx.page, `${ctx.stack.web}/en`);
-  await shellOk(ctx.page, 'en');
-  const feed = await kernel(ctx.stack, 'GET', '/v1/feedItems', { query: { stream: 'home', limit: '20' } });
-  const items = (feed.value.feedItems as Json[] | undefined) ?? [];
-  if (feed.status !== 200) throw new Error(`home feed HTTP ${feed.status}`);
-  const card = ctx.page.locator('[data-feed-id], [data-collection-member-id] a, a[href*="/subjects/"]').first();
-  if ((await card.count()) === 0 && items.length === 0) throw new Error('signed-out Home has no discovery item');
-  if ((await card.count()) > 0) await card.click();
-  else {
-    const destination = (items[0]?.destination as Json | undefined)?.id;
-    if (typeof destination !== 'string') throw new Error('home feed item has no destination');
-    await openSubject(ctx.page, ctx.stack, destination);
+async function waitForHomeDiscoverySubject(stack: Stack, subjectIds: readonly string[]) {
+  const published = new Set(subjectIds);
+  if (published.size === 0) throw new Error('The catalogue fixture published no Book Subjects for Home Discovery');
+  const deadline = performance.now() + 180_000;
+  for (;;) {
+    const feed = await kernel(stack, 'GET', '/v1/feedItems', { query: { stream: 'home', limit: '20' } });
+    const { sources, feedItems } = feed.value as Partial<FeedPage>;
+    if (feed.status === 200 && sources?.discovery === 'ready') {
+      const item = feedItems?.find(
+        ({ source, destination }) =>
+          source === 'discovery' &&
+          destination.kind === 'subject' &&
+          !!destination.title &&
+          published.has(destination.id),
+      );
+      if (item?.destination.kind === 'subject' && item.destination.title)
+        return { rowId: item.id, subjectId: item.destination.id, title: item.destination.title };
+    }
+    if ((feed.status !== 200 && feed.status !== 503) || performance.now() >= deadline)
+      throw new Error(
+        `Native Home did not serve a published Book Subject (HTTP ${feed.status}, Discovery ${sources?.discovery ?? 'unknown'}, ${feed.value.code ?? 'no code'})`,
+      );
+    await Bun.sleep(1_000);
   }
-  await hydrated(ctx.page);
-  if (!ctx.page.url().includes('/subjects/') && !ctx.page.url().includes('/collections/'))
-    throw new Error(`discovery did not open a Subject or Collection: ${ctx.page.url()}`);
-  return { home: home.url, feed: feed.status, items: items.length, opened: ctx.page.url() };
+}
+
+async function walkW11(ctx: WalkContext): Promise<unknown> {
+  const { page, stack } = ctx;
+  const { rowId, subjectId, title } = await waitForHomeDiscoverySubject(stack, ctx.seed.homeDiscoverySubjectIds);
+  const home = await gotoPage(page, `${stack.web}/en`);
+  if (home.status !== 200) throw new Error(`Home document returned HTTP ${home.status}`);
+  await shellOk(page, 'en');
+  const feed = page.locator(
+    '[data-home-feed-mounted="true"][data-home-feed-state="ready"][data-feed-source-state~="discovery:ready"]',
+  );
+  await feed.getByRole('heading', { level: 2, name: 'Discover', exact: true }).waitFor({ state: 'visible' });
+  const link = feed
+    .locator(`[data-feed-source="discovery"][data-feed-id=${JSON.stringify(rowId)}]`)
+    .locator('a[data-slot="list-row-link"]');
+  await link.waitFor({ state: 'visible' });
+  const href = subjectHref(subjectId, title);
+  if ((await link.getAttribute('href')) !== href)
+    throw new Error(`Home Discovery did not link its exact native Subject ${subjectId}`);
+  await link.click({ position: { x: 8, y: 8 } });
+  await page.waitForURL(new URL(href, stack.web).href);
+  await hydrated(page);
+  await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({ state: 'visible' });
+  return { home: home.url, rowId, subjectId, opened: page.url() };
 }
 
 async function walkW18(ctx: WalkContext): Promise<unknown> {
@@ -515,23 +567,36 @@ async function withOwnerPage<T>(
 }
 
 async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
-  if (!ctx.seed.boardId || !ctx.seed.threadId) throw new Error('seed published no board or thread');
-  const board = await gotoPage(ctx.page, `${ctx.stack.web}/en/boards/${ctx.seed.boardId}`);
-  if (board.status >= 400) throw new Error(`board HTTP ${board.status}`);
-  const thread = ctx.page.locator(`a[href*="/threads/${ctx.seed.threadId}"]`).first();
-  await thread.click();
+  const { boardId, threadId: seededThreadId, owner } = ctx.seed;
+  if (!boardId || !seededThreadId) throw new Error('seed published no board or thread');
+  const boardPath = `/en/boards/${boardId}`;
+  const directory = await gotoPage(ctx.page, `${ctx.stack.web}/en/boards`);
+  if (directory.status !== 200) throw new Error(`Board directory HTTP ${directory.status}`);
+  const boardLink = ctx.page.locator(`a[href="${boardPath}"]`);
+  await ctx.page
+    .getByRole('link', { name: /^Open / })
+    .and(boardLink)
+    .click();
+  await ctx.page.waitForURL((url) => url.origin === ctx.stack.web && url.pathname === boardPath);
   await hydrated(ctx.page);
-  if (!new URL(ctx.page.url()).pathname.split('/').includes(ctx.seed.threadId))
-    throw new Error(`the exact thread did not open: ${ctx.page.url()}`);
-  const native = await kernel(ctx.stack, 'GET', `/v1/threads/${ctx.seed.threadId}`);
+  if ((await ctx.page.locator('[data-slot="create-thread"]').count()) !== 0)
+    throw new Error('The anonymous Board disclosed a create-thread action');
+  const board = ctx.page.url();
+
+  const thread = ctx.page.locator(`a[href*="/threads/${seededThreadId}"]`).first();
+  await thread.click();
+  await ctx.page.waitForURL((url) => url.origin === ctx.stack.web && url.pathname.split('/').includes(seededThreadId));
+  await hydrated(ctx.page);
+  const native = await kernel(ctx.stack, 'GET', `/v1/threads/${seededThreadId}`);
   const current = native.value.thread as Json | undefined;
   const opening = current?.firstPost as Json | undefined;
   if (
     native.status !== 200 ||
-    current?.boardId !== ctx.seed.boardId ||
+    current?.id !== seededThreadId ||
+    current.boardId !== boardId ||
     opening?.id !== ctx.seed.openingPostId ||
     opening.revisionId !== ctx.seed.openingRevisionId ||
-    opening.authorId !== ctx.seed.owner.accountId
+    opening.authorId !== owner.accountId
   )
     throw new Error(`The exact native conversation and opening revision were absent (HTTP ${native.status})`);
   const history = await kernel(
@@ -544,17 +609,97 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
     history.status !== 200 ||
     revision?.revisionId !== ctx.seed.openingRevisionId ||
     revision.id !== ctx.seed.openingPostId ||
-    revision.authorId !== ctx.seed.owner.accountId
+    revision.authorId !== owner.accountId
   )
     throw new Error(`The exact native opening history was absent (HTTP ${history.status})`);
-  const observed = { board: board.url, thread: ctx.page.url(), native: native.status, history: history.status };
-  const { boardId, threadId, openingPostId, owner } = ctx.seed;
-  return withOwnerPage(ctx, observed.thread, observed, async (page, enter) => {
+  const observed: Json = {
+    directory: directory.url,
+    board,
+    thread: ctx.page.url(),
+    native: native.status,
+    history: history.status,
+  };
+  return withOwnerPage(ctx, board, observed, async (page, enter) => {
+    enter('Open the exact composer from the signed-in Board action');
+    const startThread = page.getByRole('link', { name: 'Start a new thread', exact: true });
+    await startThread.waitFor({ state: 'visible' });
+    const composerPath = `${boardPath}/new`;
+    const href = await startThread.getAttribute('href');
+    const destination = href && new URL(href, page.url());
+    if (!destination || destination.origin !== ctx.stack.web || destination.pathname !== composerPath)
+      throw new Error('The Board action did not target the exact composer');
+    await startThread.click();
+    await page.waitForURL((url) => url.origin === ctx.stack.web && url.pathname === composerPath);
+    await hydrated(page);
+    observed.composerPath = composerPath;
+
+    const marker = crypto.randomUUID();
+    const title = `First-public conversation ${marker}`;
+    const body = `Opening post ${marker}`;
+    await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
+    await page.getByRole('textbox', { name: 'Thread body', exact: true }).fill(body);
+
+    enter('Publish the thread and open its exact mounted conversation document');
+    const openedThread = /^\/en\/threads\/([0-9a-f-]{36})(?:\/|$)/iu;
+    const readCreation = await ctx.community?.prepareThreadCreation?.(boardId, title, owner.accountId);
+    const document = page.waitForResponse(
+      (response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().resourceType() === 'document' &&
+          url.origin === ctx.stack.web &&
+          openedThread.test(url.pathname)
+        );
+      },
+      { timeout: 30_000 },
+    );
+    void document.catch(() => {});
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    const accepted = await readCreation?.();
+    const response = await document;
+    const documentUrl = new URL(response.url());
+    const threadId = openedThread.exec(documentUrl.pathname)![1]!;
+    if (response.status() !== 200 || (accepted && accepted.id !== threadId))
+      throw new Error(`The exact conversation document did not open (HTTP ${response.status()})`);
+    await page.waitForURL((url) => url.origin === ctx.stack.web && openedThread.exec(url.pathname)?.[1] === threadId);
+    await hydrated(page);
+    await page.getByRole('heading', { name: title, exact: true }).waitFor({ state: 'visible' });
+
+    enter('Read the published opening and its immutable native revision');
+    const published = await kernel(ctx.stack, 'GET', `/v1/threads/${threadId}`);
+    const publishedThread = published.value.thread as Json | undefined;
+    const publishedOpening = publishedThread?.firstPost as Json | undefined;
+    const hasOpening = (post: Json) =>
+      post.authorId === owner.accountId && JSON.stringify(post.body)?.includes(JSON.stringify(body));
+    if (
+      published.status !== 200 ||
+      publishedThread?.id !== threadId ||
+      publishedThread.boardId !== boardId ||
+      publishedThread.title !== title ||
+      typeof publishedOpening?.id !== 'string' ||
+      typeof publishedOpening.revisionId !== 'string' ||
+      typeof publishedOpening.sha256 !== 'string' ||
+      !hasOpening(publishedOpening) ||
+      (accepted && (publishedOpening.id !== accepted.postId || publishedOpening.revisionId !== accepted.revisionId))
+    )
+      throw new Error(`The published native opening did not match (HTTP ${published.status})`);
+    const { id: openingPostId, revisionId: openingRevisionId, sha256: openingDigest } = publishedOpening;
+    const openingHistory = await kernel(ctx.stack, 'GET', `/v1/posts/${openingPostId}/revisions/${openingRevisionId}`);
+    const storedOpening = openingHistory.value.post as Json | undefined;
+    if (
+      openingHistory.status !== 200 ||
+      storedOpening?.id !== openingPostId ||
+      storedOpening.revisionId !== openingRevisionId ||
+      storedOpening.sha256 !== openingDigest ||
+      !hasOpening(storedOpening)
+    )
+      throw new Error(`The published opening revision did not match (HTTP ${openingHistory.status})`);
+    observed.createdThread = { threadId, openingPostId, revisionId: openingRevisionId, authorId: owner.accountId };
+
     enter('Open the reply composer for the exact opening post');
-    await page
-      .locator(`[id="post-${openingPostId}"]`)
-      .getByRole('button', { name: 'Reply to this post', exact: true })
-      .click();
+    const openingPost = page.locator(`[id="post-${openingPostId}"]`);
+    await openingPost.getByText(body, { exact: true }).waitFor({ state: 'visible' });
+    await openingPost.getByRole('button', { name: 'Reply to this post', exact: true }).click();
     const composer = page.getByRole('region', { name: 'Reply', exact: true });
     const text = `First-public conversation reply ${crypto.randomUUID()}`;
     await composer.getByRole('textbox', { name: 'Reply', exact: true }).fill(text);
@@ -752,8 +897,16 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
     observed.membership = { state, since };
 
     enter('Confirm current membership on the owner’s roster');
-    await addition.getByRole('button', { name: 'Check member status', exact: true }).click();
-    await selected.getByText('Current member', { exact: true }).waitFor({ state: 'visible' });
+    try {
+      await addition.getByRole('button', { name: 'Check member status', exact: true }).click();
+      await selected.getByText('Current member', { exact: true }).waitFor({ state: 'visible' });
+    } catch (error) {
+      observed.nativeSelectedAfterStatus =
+        (await Promise.resolve()
+          .then(() => ctx.community?.observeSelectedRoster?.(realmId, outsider.accountId))
+          .catch(() => null)) ?? null;
+      throw error;
+    }
 
     enter('Read the protected roster boundary as the newly admitted member');
     const memberRoster = await readRoster();
@@ -892,7 +1045,6 @@ async function walkPaths<Fixture extends CommunityFixture>(
       path.id === 'W29' || path.id === 'W31' ? 'mixed' : path.auth === 'signed-in' ? 'signed-in' : 'anonymous';
     try {
       if ('nativeHost' in path) {
-        const acceptanceCommand = ['bun', 'apps/web/scripts/check.ts', '--host', path.nativeHost];
         const cause = SEPARATE_NATIVE_JOURNEY_CAUSE;
         results.push({
           id: path.id,
@@ -903,7 +1055,7 @@ async function walkPaths<Fixture extends CommunityFixture>(
           elapsedMs: Math.round(performance.now() - started),
           source,
           evidence: { cause },
-          acceptanceCommand,
+          acceptanceCommand: firstPublicAcceptanceCommand(path),
           firstWrong: cause,
         });
         hourly(results, paths.length);
@@ -1051,7 +1203,7 @@ export async function run(args: readonly string[] = []): Promise<PathResult[]> {
         ...('nativeHost' in path
           ? {
               evidence: { cause: SEPARATE_NATIVE_JOURNEY_CAUSE },
-              acceptanceCommand: ['bun', 'apps/web/scripts/check.ts', '--host', path.nativeHost],
+              acceptanceCommand: firstPublicAcceptanceCommand(path),
               firstWrong: SEPARATE_NATIVE_JOURNEY_CAUSE,
             }
           : { evidence: { prerequisite: 'setup' } }),

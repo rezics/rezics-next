@@ -27,10 +27,8 @@ import type { CommunityAmbient } from './ambient.ts';
 import { allowRealmRead, realmReadEligibility } from './realm-read.ts';
 import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
 import { realmGovernanceAuthorization } from './realm-governance.ts';
+import { writePublicationDecision } from './publication-decision.ts';
 import realmActive from './publication-realm.sql';
-import insertRecord from './publication-insert.sql';
-import insertHead from './publication-head-insert.sql';
-import moveHead from './publication-head-move.sql';
 import pageHeads from './publication-page.sql';
 import readHead from './publication-read.sql';
 
@@ -108,11 +106,6 @@ export class PublicationCursorError extends Error {
 function account(actor: Actor) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
   return actor;
-}
-function postgresCode(error: unknown): string | undefined {
-  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
 }
 function ring(routeKey: Uint8Array): KeyRing {
   if (routeKey.byteLength < 32) throw new PublicationInputError();
@@ -238,27 +231,14 @@ export async function reject(
   return decide(deps, actor, input, context, 'reject');
 }
 
-function decide(
+/** Compose the Realm governance lock and exact original Subject read for publication commands. */
+export function publicationAuthorization(
   deps: PublicationDependencies,
   actor: Actor,
   input: PublicationInput,
   context: PublicationContext,
-  verdict: PublicationVerdict,
+  realmRoute: number,
 ) {
-  const author = account(actor);
-  if (!open(context.deadline, deps.deadlineNow)) throw new GrantDeniedError();
-  const realmRoute = routeOf(input.realmId);
-  const subjectRoute = routeOf(input.subjectId);
-  if (realmRoute === null || subjectRoute === null) throw new PublicationInputError();
-  const expected = input.expectedHead === undefined ? null : input.expectedHead;
-  if (expected !== null && routeOf(expected) !== realmRoute) throw new PublicationInputError();
-  const body = {
-    realmId: input.realmId,
-    subjectId: input.subjectId,
-    expectedHead: expected,
-    verdict,
-  };
-  const publicationId = newId(realmRoute);
   const subject = subjectResource(input.subjectId);
   const checks = new WeakMap<AuthoritativeTime, AccessCheck>();
   const wrapped = deriveAccess(deps.access, {
@@ -289,6 +269,30 @@ function decide(
     },
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(realmRoute) },
   });
+  return realmGovernanceAuthorization(authorization, { route: realmRoute, id: input.realmId });
+}
+
+function decide(
+  deps: PublicationDependencies,
+  actor: Actor,
+  input: PublicationInput,
+  context: PublicationContext,
+  verdict: PublicationVerdict,
+) {
+  const author = account(actor);
+  if (!open(context.deadline, deps.deadlineNow)) throw new GrantDeniedError();
+  const realmRoute = routeOf(input.realmId);
+  const subjectRoute = routeOf(input.subjectId);
+  if (realmRoute === null || subjectRoute === null) throw new PublicationInputError();
+  const expected = input.expectedHead === undefined ? null : input.expectedHead;
+  if (expected !== null && routeOf(expected) !== realmRoute) throw new PublicationInputError();
+  const body = {
+    realmId: input.realmId,
+    subjectId: input.subjectId,
+    expectedHead: expected,
+    verdict,
+  };
+  const publicationId = newId(realmRoute);
   const identity = principalCommandIdentity(author);
   return runCommand(
     deps.pool,
@@ -304,63 +308,25 @@ function decide(
           .update(canonicalize([identity, verdict, body])!)
           .digest(),
       },
-      authorization: realmGovernanceAuthorization(authorization, { route: realmRoute, id: input.realmId }),
+      authorization: publicationAuthorization(deps, actor, input, context, realmRoute),
     },
     async (tx, command) => {
-      const at = authoritativeTimeValue(command.time);
-      const value: PublicationResult = {
+      const result = await writePublicationDecision(tx, {
+        realmRoute,
         publicationId,
         realmId: input.realmId,
         subjectId: input.subjectId,
         verdict,
-        predecessor: expected,
-        subjectRevisionId: null,
-        publishedAt: at,
-      };
-      try {
-        await insertRecord.run(tx, {
-          route: realmRoute,
-          publication: publicationId,
-          realm: input.realmId,
-          subject: input.subjectId,
-          verdict,
-          predecessor: expected,
-          actor: author.accountId,
-          at,
-        });
-      } catch (error) {
-        if (postgresCode(error) === '23503') throw new PublicationConflictError();
-        throw error;
-      }
-      const moved = expected
-        ? await moveHead.run(tx, {
-            route: realmRoute,
-            realm: input.realmId,
-            subject: input.subjectId,
-            publication: publicationId,
-            verdict,
-            expected,
-            at,
-          })
-        : await insertHead.run(tx, {
-            route: realmRoute,
-            realm: input.realmId,
-            subject: input.subjectId,
-            publication: publicationId,
-            verdict,
-            at,
-          });
-      if (!moved) {
-        if (expected === null) throw new PublicationOccupiedSlotError();
+        expected,
+        accountId: author.accountId,
+        at: authoritativeTimeValue(command.time),
+        recordedTransactionId: author.requestedBy === null ? command.transactionId : null,
+      });
+      if ('conflict' in result) {
+        if (result.conflict === 'head' && expected === null) throw new PublicationOccupiedSlotError();
         throw new PublicationConflictError();
       }
-      const event =
-        verdict === 'adopt'
-          ? 'com.rezics.community.publication.adopted.v1'
-          : verdict === 'withdraw'
-            ? 'com.rezics.community.publication.withdrawn.v1'
-            : 'com.rezics.community.publication.rejected.v1';
-      return { value, events: [{ type: event, subject: input.realmId, data: value }] };
+      return result;
     },
   );
 }

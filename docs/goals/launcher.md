@@ -27,6 +27,9 @@ records the upstream evidence for the supported journey and provider boundaries.
   selection or failed process using its actual evidence.
 - A local VN shows available metadata for the chosen install and can link to a selected REZICS Subject.
   A fixture and a representative Ren'Py installation exercise known and unknown metadata paths.
+- A curator can publish an exact open-source game release with a source commit and declared licence.
+  A player reviews and installs the compatible executable, starts it, then repairs a failed start and
+  resumes the same save in the original instance. Reject a same-size invalid artifact before publication.
 - Players can browse, retain or delete backups, recover a specific selected Minecraft world or VN save,
   and move a portable backup to another local installation. Tests preserve unrelated worlds, instances
   and files across restore and interruption.

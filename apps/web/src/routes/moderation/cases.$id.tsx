@@ -1,15 +1,17 @@
-import { createFileRoute, notFound, useNavigate, useRouter } from '@tanstack/react-router';
+import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { useContext, useMemo } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { localizeHref } from '../../paraglide/runtime.js';
+import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 import { loadModerationReports, prepareModerationReportRead } from '../../moderation/reports-read';
 import type { ReportNavigation } from '../../moderation/reports-page';
 import { WorkbenchCasePage, WorkbenchCaseStatus } from '../../moderation/workbench-case';
 import {
   parseWorkbenchCaseSearch,
+  workbenchCaseHref,
   workbenchCaseQueueHref,
   workbenchCaseInput,
-  type WorkbenchCaseSearch,
+  workbenchCaseSearchParams,
 } from '../../moderation/workbench-case/read-model';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';
@@ -17,18 +19,22 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { workbenchQueueWindowHistory } from '../../moderation/workbench-queue/window-history';
 
+function requireCaseSearch(search: Record<string, unknown>) {
+  const parsed = parseWorkbenchCaseSearch(search);
+  if (!parsed) throw notFound();
+  return parsed;
+}
+
 export const Route = createFileRoute('/moderation/cases/$id')({
   beforeLoad: requireSignedIn,
-  validateSearch: (search: Record<string, unknown>): WorkbenchCaseSearch => {
-    const parsed = parseWorkbenchCaseSearch(search);
-    if (!parsed) throw notFound();
-    return parsed;
-  },
+  // Navigations serialize validated search again. Keep the address primitives in route search.
+  validateSearch: (search: Record<string, unknown>) =>
+    Object.fromEntries(workbenchCaseSearchParams(requireCaseSearch(search))),
   pendingMs: 0,
   pendingMinMs: 0,
   staleTime: 0,
   gcTime: 0,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search }) => requireCaseSearch(search),
   loader: async ({ params, deps, context, abortController, location }) => {
     if (!params.id || params.id.length > 128) throw notFound();
     const input = workbenchCaseInput(deps, params.id);
@@ -38,7 +44,7 @@ export const Route = createFileRoute('/moderation/cases/$id')({
       (data) => loadModerationReports({ data }),
       abortController.signal,
     );
-    return Object.assign(page, { navigationKey: location.state.__TSR_key ?? location.href });
+    return { ...page, readNavigation: privateReaderRouteCoordinates(location) };
   },
   head: ({ match }) =>
     pageHead({ title: m.moderation_reports_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
@@ -50,19 +56,19 @@ export const Route = createFileRoute('/moderation/cases/$id')({
 function WorkbenchCaseRoute() {
   const page = Route.useLoaderData();
   const { id } = Route.useParams();
-  const search = Route.useSearch();
+  const search = Route.useLoaderDeps();
   const router = useRouter();
-  const navigate = useNavigate({ from: '/moderation/cases/$id' });
   const client = useContext(QueryClientContext);
   const windowHistory = client ? workbenchQueueWindowHistory(client) : undefined;
-  const visitId = useMemo(() => crypto.randomUUID(), [page.navigationKey]);
-  const navigation = useMemo<ReportNavigation & { visitId: string }>(
-    () => ({
+  const visitId = useMemo(() => crypto.randomUUID(), [page.readNavigation.key]);
+  const navigation = useMemo<ReportNavigation & { visitId: string }>(() => {
+    const matches = bindPrivateReaderRoute(router, page);
+    return {
       visitId,
-      isCurrent: () => (router.state.location.state.__TSR_key ?? router.state.location.href) === page.navigationKey,
+      isCurrent: () => matches(router.state.location),
       subscribe: (retire) => {
         const leave = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-          if ((toLocation.state.__TSR_key ?? toLocation.href) !== page.navigationKey) {
+          if (!matches(toLocation)) {
             windowHistory?.navigate(
               visitId,
               { pathname: toLocation.pathname, search: toLocation.search as Record<string, unknown> },
@@ -78,9 +84,8 @@ function WorkbenchCaseRoute() {
           reload();
         };
       },
-    }),
-    [router, page.navigationKey, page.generation, page, search, visitId, windowHistory],
-  );
+    };
+  }, [router, page, search, visitId, windowHistory]);
   const input = workbenchCaseInput(search, id);
   return (
     <WorkbenchCasePage
@@ -90,12 +95,12 @@ function WorkbenchCaseRoute() {
       input={input}
       search={search}
       navigation={navigation}
-      onReturnQueue={(href) => void router.navigate({ to: href as never })}
+      onReturnQueue={(href) => void router.navigate({ href })}
       onRefresh={() => router.invalidate({ sync: true })}
       onRetry={() => void router.invalidate({ sync: true })}
       onRestart={() => {
         const { cursor: _cursor, ...rest } = search;
-        void navigate({ to: '/moderation/cases/$id', params: { id }, search: rest });
+        void router.navigate({ href: localizeHref(workbenchCaseHref(id, rest)) });
       }}
     />
   );

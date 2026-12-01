@@ -1,0 +1,291 @@
+import type { PoolClient } from 'pg';
+import { lockDefinitionActivation } from '../semantic/definition-activation-admission.ts';
+import { type DiscoveryHomeRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
+import type { DiscoveryGeneration } from './generations.ts';
+import { discoveryAlias, discoveryIndexName } from './indices.ts';
+import { SearchUnavailableError } from './opensearch.ts';
+import { tryLockPublicationFence } from './publication-admission.ts';
+import { tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
+import type { CheckDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
+
+type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
+type ReplacementAttempt = {
+  attempt: string;
+  generation: number;
+  index_uuid: string;
+  incarnation: string;
+  previous_generation: number;
+  previous_uuid: string;
+  previous_incarnation: string;
+  release_head: number | null;
+  release_digest: string | null;
+  privacy_revision: string | null;
+  registration: string | null;
+  consumer: string | null;
+  bootstrap: string | null;
+  definition: string | null;
+  enrollment_root: string | null;
+  receiver_generation: string | null;
+  receiver_receipt: string | null;
+};
+
+/** The older bounded publication owner uses the same Discovery alias lock. */
+export async function lockDiscoveryReplacement(client: PoolClient, prefix: string) {
+  const lock = await client.query<{ locked: boolean }>(
+    'SELECT pg_try_advisory_xact_lock(hashtextextended($1,2)) AS locked',
+    [discoveryAlias(prefix)],
+  );
+  if (!lock.rows[0]?.locked) throw new SearchUnavailableError('Discovery replacement owner is busy');
+}
+
+export async function readDiscoveryReplacement(client: PoolClient, prefix: string) {
+  const { rows } = await client.query<ReplacementAttempt>(
+    `SELECT attempt,generation::float8,index_uuid,incarnation,previous_generation::float8,previous_uuid,previous_incarnation,release_head,release_digest,privacy_revision::text,registration,consumer,bootstrap,definition,
+       enrollment_root,receiver_generation::text,receiver_receipt
+     FROM search.discovery_replacement WHERE prefix=$1`,
+    [prefix],
+  );
+  return rows[0];
+}
+
+export function requireDiscoveryReplacement(
+  attempt: ReplacementAttempt,
+  target: ReplacementCopy,
+  previous: ReplacementCopy | undefined,
+) {
+  if (
+    !previous ||
+    attempt.generation !== target.generation ||
+    attempt.index_uuid !== target.uuid ||
+    attempt.incarnation !== target.incarnation ||
+    attempt.previous_generation !== previous.generation ||
+    attempt.previous_uuid !== previous.uuid ||
+    attempt.previous_incarnation !== previous.incarnation
+  )
+    throw new SearchUnavailableError('Discovery replacement copy changed under its retained attempt');
+}
+
+export async function requireUnclaimedDiscoveryPublication(client: PoolClient, prefix: string) {
+  // The alternate native publication route may already have issued its own alias operation.
+  if (
+    (
+      await client.query(
+        `SELECT 1 FROM search.generation_publication
+         WHERE partition_no=0 AND family='discovery' AND prefix=$1 AND phase='intent' LIMIT 1`,
+        [prefix],
+      )
+    ).rowCount
+  )
+    throw new SearchUnavailableError('Discovery alias is held by a native publication');
+}
+
+async function lockDiscoveryPrivacySnapshot(client: PoolClient) {
+  const { rows } = await client.query<{ locked: boolean }>(
+    "SELECT pg_try_advisory_xact_lock(hashtextextended('search.discovery-privacy:0',0)) AS locked",
+  );
+  return rows[0]?.locked === true;
+}
+
+async function lockDiscoveryReceiverSnapshot(client: PoolClient, registration: string) {
+  const { rows } = await client.query<{ locked: boolean }>(
+    "SELECT pg_try_advisory_xact_lock(hashtextextended('search.discovery-receiver:'||$1,0)) AS locked",
+    [registration],
+  );
+  return rows[0]?.locked === true;
+}
+
+async function lockDiscoveryPlacementSnapshot(
+  client: PoolClient,
+  target: ReplacementCopy,
+  registration: DiscoveryHomeRegistration,
+) {
+  const physicalTarget = discoveryIndexName(target.prefix, target.generation);
+  const copy = await client.query<{ locked: boolean }>(tryLockPublicationFence, [physicalTarget]);
+  if (!copy.rows[0]?.locked) return false;
+  // Placement already updates the Core singleton. Source and physical target custody
+  // use their own rows. Skip contention because these owners may still need Privacy or receiver admission.
+  const { rows } = await client.query(
+    `SELECT 1 FROM core.partition_coverage topology
+     JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,$1::uuid)
+     JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
+     JOIN search.public_filter_target t ON (t.partition_no,t.physical_target,t.incarnation)=(0,$2,$3)
+     WHERE topology.singleton FOR SHARE OF topology,d,s,t SKIP LOCKED`,
+    [registration.definition, physicalTarget, target.uuid],
+  );
+  return rows.length === 1;
+}
+
+async function lockCurrentDiscoveryPhysicalWriter(
+  client: PoolClient,
+  target: ReplacementCopy,
+  phase: 'before-alias' | 'settle',
+) {
+  const index = discoveryIndexName(target.prefix, target.generation);
+  if (phase === 'settle') {
+    const copy = await client.query<{ locked: boolean }>(tryLockPublicationFence, [index]);
+    if (!copy.rows[0]?.locked) return false;
+  }
+  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
+  const { rows } = await client.query<{ pending: boolean }>(
+    'SELECT search.discovery_replacement_physical_pending($1,$2,$3) AS pending',
+    [target.prefix, target.generation, index],
+  );
+  return rows[0]?.pending === false;
+}
+
+const discoveryPrivacyRevision = '(SELECT coalesce(sum(revision),0)::text FROM search.discovery_privacy_revision)';
+
+/** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */
+export async function reserveDiscoveryReplacement(
+  client: PoolClient,
+  target: ReplacementCopy,
+  previous: ReplacementCopy,
+  previousAliasMatches: boolean,
+  registration: DiscoveryHomeRegistration | undefined,
+) {
+  const retained = await readDiscoveryReplacement(client, target.prefix);
+  if (retained) {
+    requireDiscoveryReplacement(retained, target, previous);
+    if (!(await currentDiscoveryReplacementCoverage(client, target, retained, registration, 'settle')))
+      return { pending: true } as const;
+    return { pending: false, token: retained.attempt, hasCoverage: retained.release_head !== null } as const;
+  }
+  await requireUnclaimedDiscoveryPublication(client, target.prefix);
+  if (!previousAliasMatches || !target.uuid || !previous.uuid || target.generation <= previous.generation) return;
+  const pair = await client.query(
+    `SELECT generation FROM search.discovery_generation
+     WHERE partition_no=0 AND prefix=$1 AND (
+       (generation,index_uuid,incarnation,state)=($2,$3,$4::uuid,'ready') OR
+       (generation,index_uuid,incarnation,state)=($5,$6,$7::uuid,'active')
+     ) ORDER BY generation FOR UPDATE`,
+    [
+      target.prefix,
+      target.generation,
+      target.uuid,
+      target.incarnation,
+      previous.generation,
+      previous.uuid,
+      previous.incarnation,
+    ],
+  );
+  if (pair.rowCount !== 2) throw new SearchUnavailableError('Discovery replacement pair changed');
+  if (registration) {
+    await lockDefinitionActivation(client, 'read');
+    if (
+      !(await lockDiscoveryPrivacySnapshot(client)) ||
+      !(await lockDiscoveryReceiverSnapshot(client, registration.registration))
+    )
+      return { pending: true } as const;
+  }
+  const placementLocked = registration && (await lockDiscoveryPlacementSnapshot(client, target, registration));
+  if (!(await lockCurrentDiscoveryPhysicalWriter(client, target, 'settle'))) return { pending: true } as const;
+  const proof = registration ? await readDiscoveryCandidateCoverage(client, target, registration) : undefined;
+  if (proof && !placementLocked) return { pending: true } as const;
+  const inserted = await client.query<{ attempt: string }>(
+    `INSERT INTO search.discovery_replacement
+       (prefix,generation,index_uuid,incarnation,previous_generation,previous_uuid,previous_incarnation,
+        registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation,privacy_revision,receiver_receipt)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
+       CASE WHEN $8 IS NOT NULL THEN (${discoveryPrivacyRevision})::numeric END,$16) RETURNING attempt`,
+    [
+      target.prefix,
+      target.generation,
+      target.uuid,
+      target.incarnation,
+      previous.generation,
+      previous.uuid,
+      previous.incarnation,
+      proof?.registration ?? null,
+      proof ? registration?.consumer : null,
+      proof?.bootstrap ?? null,
+      proof?.definition ?? null,
+      proof?.release_digest ?? null,
+      proof?.release_head ?? null,
+      proof?.enrollment_root ?? null,
+      proof?.receiver_generation ?? null,
+      proof?.receiver_receipt ?? null,
+    ],
+  );
+  return { pending: false, token: inserted.rows[0]!.attempt, hasCoverage: proof !== undefined } as const;
+}
+
+/** Keep both physical copies reserved while a fresh Home cut replaces stale owner evidence. */
+export async function currentDiscoveryReplacementCoverage(
+  client: PoolClient,
+  target: ReplacementCopy,
+  attempt: ReplacementAttempt,
+  registration: DiscoveryHomeRegistration | undefined,
+  phase: 'before-alias' | 'settle',
+  checkShardCheckpoint?: CheckDiscoveryShardCheckpoint,
+) {
+  if (attempt.release_head === null) return lockCurrentDiscoveryPhysicalWriter(client, target, phase);
+  await lockDefinitionActivation(client, 'read');
+  // Hold Privacy only around the durable write. Privacy reduction can commit during alias transport.
+  if (phase === 'settle' && !(await lockDiscoveryPrivacySnapshot(client))) return false;
+  const { rows } = await client.query<{ head: number; digest: string; privacy_revision: string }>(
+    `SELECT head,digest,${discoveryPrivacyRevision} AS privacy_revision
+     FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1`,
+  );
+  const current = rows[0];
+  if (!current) return false;
+  // The exact named receiver can advance or retire even when Terms and Privacy did not change.
+  const retained =
+    attempt.registration && attempt.consumer && attempt.definition
+      ? { registration: attempt.registration, consumer: attempt.consumer, definition: attempt.definition }
+      : undefined;
+  const named = phase === 'settle' ? (registration ?? retained) : retained;
+  if (!named) return false;
+  if (
+    phase === 'settle' &&
+    (!(await lockDiscoveryReceiverSnapshot(client, named.registration)) ||
+      !(await lockDiscoveryPlacementSnapshot(client, target, named)))
+  )
+    return false;
+  if (!(await lockCurrentDiscoveryPhysicalWriter(client, target, phase))) return false;
+  const proof = await readDiscoveryCandidateCoverage(client, target, named);
+  if (!proof || proof.release_head !== current.head || proof.release_digest !== current.digest) return false;
+  if (checkShardCheckpoint && !checkShardCheckpoint(proof, named)) return false;
+  if (
+    current.head === attempt.release_head &&
+    current.digest === attempt.release_digest &&
+    current.privacy_revision === attempt.privacy_revision &&
+    proof.registration === attempt.registration &&
+    named.consumer === attempt.consumer &&
+    proof.bootstrap === attempt.bootstrap &&
+    proof.definition === attempt.definition &&
+    proof.enrollment_root === attempt.enrollment_root &&
+    proof.receiver_generation === attempt.receiver_generation &&
+    proof.receiver_receipt === attempt.receiver_receipt
+  )
+    return true;
+  if (phase === 'before-alias') return false;
+  const renewed = await client.query(
+    `UPDATE search.discovery_replacement
+     SET (registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation,privacy_revision,receiver_receipt)=
+         ($3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+     WHERE prefix=$1 AND attempt=$2`,
+    [
+      target.prefix,
+      attempt.attempt,
+      proof.registration,
+      named.consumer,
+      proof.bootstrap,
+      proof.definition,
+      proof.release_digest,
+      proof.release_head,
+      proof.enrollment_root,
+      proof.receiver_generation,
+      current.privacy_revision,
+      proof.receiver_receipt,
+    ],
+  );
+  return renewed.rowCount === 1;
+}
+
+export async function completeDiscoveryReplacement(client: PoolClient, prefix: string, attempt: string) {
+  const deleted = await client.query('DELETE FROM search.discovery_replacement WHERE prefix=$1 AND attempt=$2', [
+    prefix,
+    attempt,
+  ]);
+  if (deleted.rowCount !== 1) throw new SearchUnavailableError('Discovery replacement ownership changed');
+}

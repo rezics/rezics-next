@@ -17,7 +17,10 @@ export type CopyWorkDisclosureDependencies = Readonly<{
     routeKey: Uint8Array;
     deadline: number;
 }>;
-export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencies;
+export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencies & Readonly<{
+    /** Only compositions that serve the selected logical homes from one physical pool opt in. */
+    coLocatedHomes?: true;
+}>;
 export type CopyWorkListPresentationOptions = Readonly<{
     languages?: readonly string[];
     workContext?: boolean;
@@ -152,6 +155,9 @@ export type CopyWorkListPresentationResult = Map<string, {
     facts: Record<string, CopyWorkListFact[]>;
     workContext?: CopyWorkWorkContext;
 } | null>;
+export type CopyWorkListPresentationVisit = Readonly<{
+    finish(): Promise<CopyWorkListPresentationResult | null>;
+}>;
 /** Search-owned hit formatting and admission. Semantic consumes only this structural evidence port. */
 export type CopyWorkSearchEvidencePort = Readonly<{
     validateHitOptions(request: {
@@ -284,4 +290,5 @@ export type CopyWorkReaderPort = Readonly<{
     readWorkReleaseCards(input: WorkReleaseCardsInput): Promise<WorkReleaseCards>;
     createFacetPopulationSource: FacetPopulationSourceFactory;
     readListPresentationFacts: CopyWorkListReader;
+    prepareListPresentationFacts(...args: Parameters<CopyWorkListReader>): Promise<CopyWorkListPresentationVisit>;
 }>;

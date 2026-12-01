@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
 
-import { RecordStore, type RecordRow } from '../src/record-store.ts';
+import { RecordStore, type RecordRow } from '../src/runtime/record-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 type Sample = { scale: number; counted: ReturnType<typeof countedSample> };

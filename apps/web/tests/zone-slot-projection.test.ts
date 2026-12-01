@@ -18,18 +18,6 @@ import { isolatePublicZonePage, receiveZonePage } from '../src/zones/receive';
 import { projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/paraglide/runtime.js', () => ({
-  locales: ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'],
-  getLocale: () => 'en',
-}));
-mock.module('../src/paraglide/messages.js', () => ({
-  m: new Proxy(
-    {},
-    {
-      get: () => () => '',
-    },
-  ),
-}));
 
 const { readZonePage } = await import('../src/zones/zone-read');
 const { ZoneComposedPage } = await import('../src/zones/page');
@@ -50,22 +38,62 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
   const body = slots.reads.r0?.body as { subjects: { id: string }[]; next: string | null };
   expect(body.subjects.map((row) => row.id)).toEqual([subjectId]);
   expect(body.next).toBe('next_members-2');
+  expect(slots.listHref('books')).toBeUndefined();
   expect(slots.listHref('books', body.next ?? undefined)).toBe(`/en/zones/${zoneId}?cursor=next_members-2`);
   expect(slots.memberHref({ id: subjectId, label: 'The Little Prince' })).toBe(
     `/en/zones/${zoneId}/subjects/${subjectId}`,
   );
   expect(zoneTypeListTarget(received)).toBeUndefined();
 
+  const currentCursor = 'current_members-1';
   const html = renderToStaticMarkup(
     createElement(ZoneComposedPage, {
       page: received,
-      visit: { locale: 'en', zoneId, target: { kind: 'route', route: '' } },
+      visit: { locale: 'en', zoneId, target: { kind: 'route', route: '' }, cursor: currentCursor },
     }),
   );
-  expect(html).toContain(`href="/en/zones/${zoneId}/subjects/${subjectId}"`);
+  expect(html).not.toContain('data-slot="see-all"');
+  const via = encodeURIComponent(`/en/zones/${zoneId}?cursor=${currentCursor}`);
+  expect(html).toContain(`href="/en/zones/${zoneId}/subjects/${subjectId}?via=${via}"`);
   expect(html).toContain(`href="/en/zones/${zoneId}?cursor=next_members-2"`);
   expect(html).not.toContain('/search/list');
   expect(html.match(new RegExp(subjectId, 'g'))?.length).toBeGreaterThan(0);
+});
+
+test('routed Zone TypeList distinguishes omitted comparison context from explicit source states', () => {
+  const fixture = composedZoneMembersFake;
+  const row = {
+    ...fixture.reads.r0.body.subjects[0]!,
+    facts: { 'schema:datePublished': [{ kind: 'time', year: 1998 }] },
+  };
+  const render = (catalogueContext?: unknown) => {
+    const subject = catalogueContext === undefined ? row : { ...row, catalogueContext };
+    const page = receiveZonePage({
+      ...fixture,
+      reads: { r0: { status: 200, body: { subjects: [subject], next: null } } },
+    })!;
+    return renderToStaticMarkup(
+      createElement(ZoneComposedPage, {
+        page,
+        visit: { locale: 'en', zoneId, target: { kind: 'route', route: '' } },
+      }),
+    );
+  };
+
+  const omitted = render();
+  expect(omitted).toContain('data-property="schema:datePublished">1998');
+  expect(omitted).toContain(`href="/en/zones/${zoneId}/subjects/${subjectId}"`);
+  expect(omitted).not.toContain('data-slot="catalogue-context"');
+
+  const withheld = { version: 1, state: 'withheld', subject: subjectId, target: null, observation: 'revision-8' };
+  const explicit = render(withheld);
+  expect(explicit).toContain('data-slot="catalogue-context" data-state="withheld"');
+  expect(explicit).not.toContain(`/subjects/${subjectId}`);
+  expect(explicit).not.toContain('data-property="schema:datePublished"');
+
+  const invalid = render({ ...withheld, target: { id: zoneId } });
+  expect(invalid).toContain('data-slot="catalogue-context" data-state="unavailable"');
+  expect(invalid).not.toContain(`/subjects/${subjectId}`);
 });
 
 test('routed Zone Members keep the first native occurrence and continue on the Zone URL', async () => {
@@ -87,6 +115,7 @@ test('routed Zone Members keep the first native occurrence and continue on the Z
   const body = slots.reads.r0?.body as { members: { subjectId: string }[]; next: string | null };
   expect(body.members.map((row) => row.subjectId)).toEqual([subjectId]);
   expect(body.next).toBe('next_collection-2');
+  expect(slots.listHref('mounted')).toBe(`/en/zones/${composedZoneCollectionFake.zone.id}`);
   expect(slots.listHref('mounted', body.next ?? undefined)).toBe(
     `/en/zones/${composedZoneCollectionFake.zone.id}?cursor=next_collection-2`,
   );

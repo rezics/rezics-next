@@ -46,7 +46,19 @@ import {
   type KnowledgeRevisionCommand,
 } from './private-knowledge';
 
-import { selectKnowledgePublication } from './publication';
+import type { NotebookRenameReadResult, NotebookRenameResult } from './notebook-rename-panel';
+import {
+  admitKnowledgeNotebookTrash,
+  KNOWLEDGE_NOTEBOOK_TRASH_LIMIT,
+  KNOWLEDGE_NOTEBOOK_TRASH_QUERY_MAX,
+  type KnowledgeNotebookTrashRead,
+} from './notebook-trash-read';
+import {
+  knowledgePublicationDigest,
+  readKnowledgePublicationPreview,
+  selectKnowledgePublication,
+  type KnowledgePublicationPreviewResult,
+} from './publication';
 import {
   changeKnowledgeLifecycle,
   readKnowledgeLifecycle,
@@ -67,6 +79,7 @@ import {
   type KnowledgeHistoryRead,
   type KnowledgeHistoryCompareRead,
 } from './history';
+import { parseKnowledgeBacklinksRequest, readKnowledgeBacklinks, type KnowledgeBacklinksRead } from './backlinks-read';
 
 const domain = 'rezics:knowledge-private-visit:v1';
 const tokenPattern = /^[A-Za-z0-9_-]{1,8192}$/;
@@ -572,10 +585,48 @@ export const reviseKnowledgePrivateDocumentRequest = createServerFn({ method: 'P
     }
   });
 
+export const readKnowledgePublicationPreviewVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.input)) throw new Error('Invalid Knowledge publication preview');
+    const input = value.input;
+    return {
+      expected: expectedSession(value.expected),
+      input: {
+        notebookId: boundedId(input.notebookId, 'notebook'),
+        documentId: boundedId(input.documentId, 'document'),
+        expectedHeadRevisionId: boundedId(input.expectedHeadRevisionId, 'head revision'),
+        expectedPublicationId:
+          input.expectedPublicationId === null ? null : boundedId(input.expectedPublicationId, 'publication'),
+        revisionId: boundedId(input.revisionId, 'selected revision'),
+      },
+    };
+  })
+  .handler(async ({ data }): Promise<KnowledgePublicationPreviewResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      return await readKnowledgePublicationPreview(kernelClient(), {
+        ...data.input,
+        accountId: identity.viewer,
+        authorization: identity.authorization,
+      });
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
 /** The existing prepared-session binding also fences publication and exact replay. */
 export const selectKnowledgePublicationRequest = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
     if (!record(value)) throw new Error('Invalid Knowledge publication command');
+    const proof = value.previewSha256;
+    if (
+      value.revisionId === null
+        ? proof !== undefined
+        : typeof proof !== 'string' || !knowledgePublicationDigest.test(proof)
+    )
+      throw new Error('Invalid Knowledge publication proof');
     return {
       ...commandBinding(value),
       documentId: boundedId(value.documentId, 'document'),
@@ -583,6 +634,7 @@ export const selectKnowledgePublicationRequest = createServerFn({ method: 'POST'
       expectedPublicationId:
         value.expectedPublicationId === null ? null : boundedId(value.expectedPublicationId, 'publication'),
       revisionId: value.revisionId === null ? null : boundedId(value.revisionId, 'selected revision'),
+      ...(typeof proof === 'string' ? { previewSha256: proof } : {}),
     };
   })
   .handler(async ({ data }) => {
@@ -660,6 +712,30 @@ export const readKnowledgeHistoryComparisonVisit = createServerFn({ method: 'POS
       return await readKnowledgeHistoryComparison(kernelClient(), {
         ...data.address,
         ...data.pair,
+        accountId: identity.viewer,
+        authorization: identity.authorization,
+      });
+    } catch (error) {
+      if (isPlatformClosedError(error)) return { state: 'unavailable', status: 503 };
+      throw error;
+    }
+  });
+
+export const readKnowledgeBacklinksVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid Knowledge backlinks read');
+    const request = parseKnowledgeBacklinksRequest(value.request);
+    if (!request) throw new Error('Invalid Knowledge backlinks request');
+    return { address: address(value.address), request, expected: expectedSession(value.expected) };
+  })
+  .handler(async ({ data }): Promise<KnowledgeBacklinksRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return identity;
+    try {
+      return await readKnowledgeBacklinks(kernelClient(), {
+        ...data.address,
+        request: data.request,
         accountId: identity.viewer,
         authorization: identity.authorization,
       });
@@ -772,6 +848,135 @@ export const prepareKnowledgeOrganizationVisit = createServerFn({ method: 'POST'
         credential: await captureCredential(getRequest(), identity),
       },
     };
+  });
+
+const notebookFetch = { cache: 'no-store', redirect: 'manual' } as const;
+
+export const readKnowledgeNotebookMetadataVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid Knowledge notebook metadata read');
+    return { notebookId: boundedId(value.notebookId, 'notebook'), expected: expectedSession(value.expected) };
+  })
+  .handler(async ({ data }): Promise<NotebookRenameReadResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      const result = await kernelClient()
+        .accounts({ accountId: identity.viewer })
+        .knowledge.notebooks({ notebookId: data.notebookId })
+        .get({ headers: { authorization: identity.authorization }, fetch: notebookFetch });
+      if (result.status === 401 || result.status === 403) return { state: 'denied' };
+      if (result.status === 404) return { state: 'not-found' };
+      const value = result.data;
+      if (
+        result.status !== 200 ||
+        result.error ||
+        !value ||
+        value.notebookId !== data.notebookId ||
+        !isKnowledgeId(value.subjectId) ||
+        !isKnowledgeId(value.metadataRevisionId) ||
+        typeof value.title !== 'string' ||
+        !value.title.trim() ||
+        value.title.length > 256
+      )
+        return { state: 'unavailable' };
+      return {
+        state: 'ready',
+        metadata: {
+          notebookId: value.notebookId,
+          subjectId: value.subjectId,
+          metadataRevisionId: value.metadataRevisionId,
+          title: value.title,
+        },
+      };
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const renameKnowledgeNotebookVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.binding)) throw new Error('Invalid Knowledge notebook rename');
+    const title = boundedText(value.title, 256, 'notebook title');
+    if (!title.trim() || title.includes('\0')) throw new Error('Invalid Knowledge notebook title');
+    return {
+      notebookId: boundedId(value.notebookId, 'notebook'),
+      title,
+      expectedMetadataRevisionId: boundedId(value.expectedMetadataRevisionId, 'metadata revision'),
+      binding: commandBinding({ ...value.binding, idempotencyKey: value.idempotencyKey }),
+    };
+  })
+  .handler(async ({ data }): Promise<NotebookRenameResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = await commandIdentity(data.binding);
+    if ('state' in identity) return { state: identity.state };
+    try {
+      const result = await kernelClient()
+        .knowledge.notebooks({ id: data.notebookId })
+        .$rename.post(
+          {
+            title: data.title,
+            expectedMetadataRevisionId: data.expectedMetadataRevisionId,
+          },
+          {
+            headers: {
+              authorization: identity.authorization,
+              'idempotency-key': JSON.stringify(data.binding.idempotencyKey),
+            },
+            fetch: notebookFetch,
+          },
+        );
+      if (!result.response || result.status >= 500 || result.status === 409) return { state: 'uncertain' };
+      if (result.status === 401 || result.status === 403) return { state: 'denied' };
+      if (result.status === 404) return { state: 'not-found' };
+      if (result.status === 412) return { state: 'conflict' };
+      if (result.status !== 200) return { state: 'rejected' };
+      const value = result.data;
+      if (result.error || !value || value.notebookId !== data.notebookId || !isKnowledgeId(value.metadataRevisionId))
+        return { state: 'uncertain' };
+      return {
+        state: 'acknowledged',
+        receipt: { notebookId: value.notebookId, metadataRevisionId: value.metadataRevisionId },
+      };
+    } catch (error) {
+      return isPlatformClosedError(error) ? { state: 'unavailable' } : { state: 'uncertain' };
+    }
+  });
+
+export const readKnowledgeNotebookTrashVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.request)) throw new Error('Invalid Knowledge notebook trash read');
+    const q = boundedText(value.request.q, KNOWLEDGE_NOTEBOOK_TRASH_QUERY_MAX, 'trash title query', 0).trim();
+    if (q.includes('\0')) throw new Error('Invalid Knowledge notebook trash query');
+    return {
+      notebookId: boundedId(value.notebookId, 'notebook'),
+      expected: expectedSession(value.expected),
+      q,
+      cursor: navigationCursor(value.request.cursor),
+    };
+  })
+  .handler(async ({ data }): Promise<KnowledgeNotebookTrashRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return admitKnowledgeNotebookTrash(identity.state === 'unavailable' ? 503 : 401, null);
+    try {
+      const result = await kernelClient()
+        .accounts({ accountId: identity.viewer })
+        .knowledge.notebooks({ notebookId: data.notebookId })
+        .trash.get({
+          query: {
+            limit: KNOWLEDGE_NOTEBOOK_TRASH_LIMIT,
+            ...(data.q ? { q: data.q } : {}),
+            ...(data.cursor === null ? {} : { cursor: data.cursor }),
+          },
+          headers: { authorization: identity.authorization },
+          fetch: notebookFetch,
+        });
+      return admitKnowledgeNotebookTrash(result.status, result.error ? null : result.data, data.cursor);
+    } catch {
+      return { state: 'unavailable', status: 503 };
+    }
   });
 
 export const readKnowledgeOrganizationVisit = createServerFn({ method: 'POST' })

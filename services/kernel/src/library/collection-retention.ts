@@ -358,13 +358,19 @@ export async function registerCollectionRetention({ pool, client, clock }: WorkC
     withCollectionRetentionDeclaration('segment', async () => {
       bounded(input);
       let { cursor, current } = input;
+      let passRetained: boolean | undefined;
       // A segment has a fixed history bound, even for a very large retained graph.
       for (let n = 0; n < 32 && cursor.partition < PARTITIONS; n++) {
         if (current) {
           const pending = current;
           const result = await withCollectionRetentionEngineRequest('removeStep', () => remove(pending));
           if (result.status === 'progress') continue;
-          if (result.status === 'retained') break;
+          // The exact episode remains due for the next sweep. Advance this sweep past the held key.
+          if (
+            result.status === 'retained' &&
+            !(passRetained ??= await DBOS.patch('library.collectionRetention.pass-retained'))
+          )
+            break;
           cursor = {
             partition: cursor.partition,
             after: {

@@ -3,6 +3,7 @@ import type { ViewerActionBindings } from '../access/content-adapter.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView } from './reads.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
+import type { ContentRuntime } from './runtime.ts';
 import type { ViewerActionResources } from '../access/viewer-actions.ts';
 export declare const READING_PAGE_REPLY_LIMIT = 20;
 export declare const READING_PAGE_REQUEST_BYTES: number;
@@ -214,6 +215,7 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
         epoch: import("typebox").TInteger;
         position: import("typebox").TString;
     }>, import("typebox").TNull]>;
+    hasPoll: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     reviewContext: import("typebox").TOptional<import("typebox").TObject<{
         source: import("typebox").TObject<{
             threadId: import("typebox").TString;
@@ -248,11 +250,49 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
                     metadata: import("typebox").TObject<{
                         state: import("typebox").TLiteral<"unavailable">;
                     }>;
+                    currentQuestion: import("typebox").TOptional<import("typebox").TObject<{
+                        id: import("typebox").TString;
+                        realmId: import("typebox").TOptional<import("typebox").TString>;
+                        label: import("typebox").TString;
+                        revision: import("typebox").TInteger;
+                        scale: import("typebox").TObject<{
+                            min: import("typebox").TInteger;
+                            max: import("typebox").TInteger;
+                            displayStep: import("typebox").TInteger;
+                        }>;
+                    }>>;
                 }>, import("typebox").TObject<{
                     state: import("typebox").TUnion<[import("typebox").TLiteral<"absent">, import("typebox").TLiteral<"withheld">]>;
                 }>]>;
+                citations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+                    state: import("typebox").TLiteral<"available">;
+                    questionId: import("typebox").TString;
+                    units: import("typebox").TInteger;
+                    voteRevision: import("typebox").TInteger;
+                    metadata: import("typebox").TObject<{
+                        state: import("typebox").TLiteral<"unavailable">;
+                    }>;
+                    currentQuestion: import("typebox").TOptional<import("typebox").TObject<{
+                        id: import("typebox").TString;
+                        realmId: import("typebox").TOptional<import("typebox").TString>;
+                        label: import("typebox").TString;
+                        revision: import("typebox").TInteger;
+                        scale: import("typebox").TObject<{
+                            min: import("typebox").TInteger;
+                            max: import("typebox").TInteger;
+                            displayStep: import("typebox").TInteger;
+                        }>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    state: import("typebox").TUnion<[import("typebox").TLiteral<"absent">, import("typebox").TLiteral<"withheld">]>;
+                }>]>>>;
             }>>;
         }>;
+    }>>;
+    acceptedAnswer: import("typebox").TOptional<import("typebox").TObject<{
+        postId: import("typebox").TString;
+        revisionId: import("typebox").TString;
+        excerpt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     }>>;
     authorErasure: import("typebox").TOptional<import("typebox").TObject<{
         authorId: import("typebox").TString;
@@ -266,7 +306,7 @@ export type ReadingPageViewerActionRuntime = Readonly<{
     guestSecurity: ReadonlyMap<string, 'anonymous' | 'authenticated' | 'unknown'>;
     clock: () => Date;
 }>;
-export type ReadingPageDependencies = ContentReadDependencies & Readonly<{
+export type ReadingPageDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerBoardId'> & Readonly<{
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
 }>;
@@ -605,6 +645,7 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
             epoch: number;
             position: string;
         } | null;
+        hasPoll?: true;
         reviewContext?: {
             source: {
                 threadId: string;
@@ -639,11 +680,49 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
                         metadata: {
                             state: "unavailable";
                         };
+                        currentQuestion?: {
+                            id: string;
+                            realmId?: string;
+                            label: string;
+                            revision: number;
+                            scale: {
+                                min: number;
+                                max: number;
+                                displayStep: number;
+                            };
+                        };
                     } | {
                         state: "absent" | "withheld";
                     };
+                    citations?: ({
+                        state: "available";
+                        questionId: string;
+                        units: number;
+                        voteRevision: number;
+                        metadata: {
+                            state: "unavailable";
+                        };
+                        currentQuestion?: {
+                            id: string;
+                            realmId?: string;
+                            label: string;
+                            revision: number;
+                            scale: {
+                                min: number;
+                                max: number;
+                                displayStep: number;
+                            };
+                        };
+                    } | {
+                        state: "absent" | "withheld";
+                    })[];
                 }[];
             };
+        };
+        acceptedAnswer?: {
+            postId: string;
+            revisionId: string;
+            excerpt: string | null;
         };
         authorErasure?: {
             authorId: string;

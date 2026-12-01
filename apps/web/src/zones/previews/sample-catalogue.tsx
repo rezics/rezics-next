@@ -1,8 +1,10 @@
+import type { ComponentType } from 'react';
 import {
   SampleEntries,
   SampleHeading,
   sampleEntries,
   sampleSectionAnchor,
+  type SampleEntry,
   type SampleLink,
   type SampleList,
   type SampleVisit,
@@ -41,7 +43,8 @@ function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
   const candidates = platform ? samplePlatformWorks(catalogue.works, platform) : catalogue.works;
   const works = candidates.filter((work) => {
     const text = `${work.title} ${work.creator} ${work.summary}`.toLocaleLowerCase('en');
-    return text.includes(needle) && (!intent || work.intent === intent) && (!mode || work.modes.includes(mode));
+    const matchesIntent = !intent || (work.intents?.includes(intent) ?? work.intent === intent);
+    return text.includes(needle) && matchesIntent && (!mode || work.modes.includes(mode));
   });
   if (sort === 'title') works.sort((left, right) => left.title.localeCompare(right.title, 'en'));
   const pages = Math.max(1, Math.ceil(works.length / pageSize));
@@ -83,14 +86,22 @@ export function SampleCataloguePage({
   catalogue,
   visit,
   back,
+  detailPath,
+  results: Results = SampleEntries,
 }: {
   catalogue: SampleCatalogue;
   visit: SampleVisit;
   back?: SampleLink;
+  detailPath?: (work: SampleWork) => string;
+  results?: ComponentType<{ entries: readonly SampleEntry[] }>;
 }) {
   const result = catalogueWindow(catalogue, visit.query);
-  const search = result.selection().toString();
+  const selection = result.selection();
+  const search = selection.toString();
   const action = visit.href(catalogue.path);
+  const entries = detailPath
+    ? result.entries.map((entry) => ({ ...entry, href: visit.href(detailPath(entry.work), selection) }))
+    : result.entries;
   return (
     <div className="zone-sample-reading">
       <SampleHeading title={catalogue.title} subtitle={catalogue.description} {...(back ? { back } : {})} />
@@ -142,12 +153,12 @@ export function SampleCataloguePage({
         <button type="submit">Apply filters</button>
       </form>
       <div className="zone-sample-result-count">
-        <p>
-          {result.total} sample {result.total === 1 ? 'result' : 'results'}
+        <p role="status">
+          {result.total} {result.total === 1 ? 'result' : 'results'}
         </p>
         {search && <a href={action}>Clear filters</a>}
       </div>
-      {result.total ? <SampleEntries entries={result.entries} /> : <p>No works match these filters.</p>}
+      {result.total ? <Results entries={entries} /> : <p>No works match these filters.</p>}
       {result.pages > 1 && (
         <nav className="zone-sample-pages" aria-label="Result pages">
           <PageLinks result={result} catalogue={catalogue} visit={visit} />

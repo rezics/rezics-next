@@ -1,6 +1,7 @@
 import { createItemCustody } from './item-custody.ts';
 import { createMarketFunds } from './market-funds.ts';
 import { createMarketStore, type MarketStoreDatabase, type MarketWorkOwner } from './market-store.ts';
+import type { ReleaseItemAuthority } from './release-item-eligibility.ts';
 
 type Sweep = {
   decisions: { tradeId: string; kind: 'abort' | 'commit' }[];
@@ -9,12 +10,16 @@ type Sweep = {
 };
 
 /** One internal book and its configured item home. The owners resolve only coordinator-issued live leases. */
-export function createNativeMarket(database: MarketStoreDatabase, config: { bookId: string; itemHomeId: string }) {
+export function createNativeMarket(
+  database: MarketStoreDatabase,
+  config: { bookId: string; itemHomeId: string; releaseItems?: ReleaseItemAuthority },
+) {
   const { bookId, itemHomeId } = config;
   const itemOwner = { kind: 'item', id: itemHomeId } as const;
   const moneyOwner = { kind: 'ledger', id: bookId } as const;
   let market: ReturnType<typeof createMarketStore>;
   const item = createItemCustody(database, itemHomeId, {
+    ...(config.releaseItems === undefined ? {} : { releaseItems: config.releaseItems }),
     findIssuedWork: (claim) =>
       claim.bookId === bookId && claim.homeId === itemHomeId
         ? market.findIssuedWork(itemOwner, claim.instructionId, claim.claimId)
@@ -25,6 +30,16 @@ export function createNativeMarket(database: MarketStoreDatabase, config: { book
   });
   market = createMarketStore(database, bookId, {
     findListingProof: item.findListingProof,
+    findManagedListingProof: ({ item: claim, listingId }) =>
+      item.findManagedListingProof({ ...claim, bookId, listingId }),
+    hasProtectedAllocation: ({ buyer, price, fundingReservationId }) =>
+      funds.hasProtectedAllocation({
+        buyerId: buyer.buyerId,
+        tradeId: buyer.tradeId,
+        assetId: price.assetId,
+        holdId: fundingReservationId,
+        units: price.units,
+      }),
     findReceipt: (work, receiptId) =>
       work.owner.kind === 'item' ? item.findReceipt(work, receiptId) : funds.findReceipt(work, receiptId),
   });

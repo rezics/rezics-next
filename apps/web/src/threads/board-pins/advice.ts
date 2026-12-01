@@ -91,7 +91,12 @@ function receive(query: BoardPinAdviceQuery, input: BoardPinAdviceInput, body: u
   for (const row of body.threads) {
     if (
       !record(row) ||
-      !keys(row, ['threadId', 'pinned', 'actions']) ||
+      !keys(
+        row,
+        row.reportsReadable === true
+          ? ['threadId', 'pinned', 'actions', 'reportsReadable']
+          : ['threadId', 'pinned', 'actions'],
+      ) ||
       typeof row.threadId !== 'string' ||
       !selected.delete(row.threadId) ||
       typeof row.pinned !== 'boolean' ||
@@ -102,7 +107,12 @@ function receive(query: BoardPinAdviceQuery, input: BoardPinAdviceInput, body: u
     )
       return unavailable;
     threads.push(
-      Object.freeze({ threadId: row.threadId, pinned: row.pinned, actions: Object.freeze([...row.actions]) }),
+      Object.freeze({
+        threadId: row.threadId,
+        pinned: row.pinned,
+        actions: Object.freeze([...row.actions]),
+        ...(row.reportsReadable === true ? { reportsReadable: true as const } : {}),
+      }),
     );
   }
   // Validate the closed shape first so unexpected data cannot cause unbounded serialization here.

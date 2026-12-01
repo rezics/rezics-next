@@ -7,9 +7,9 @@ import {
   nativeProfileFailure,
   parseProfilePatchAck,
   settingsCommandKeyHeader,
-  loadProfileRecord,
   profileFieldErrors,
   profilePatchAdmitted,
+  projectProfileRecord,
   withProfileDeadline,
   type EditableProfileFailure,
   type ObservedProfile,
@@ -44,7 +44,7 @@ export type Selection = v.InferOutput<typeof selection>;
 export type Submission = v.InferOutput<typeof submission>;
 export type Failure = 'signed-out' | 'denied' | 'missing' | 'unavailable';
 export type ProfilePage =
-  | { state: 'ready'; viewerId: string; profile: ObservedProfile }
+  | { state: 'ready'; viewerId: string; profile: ObservedProfile; publishedHandle?: string }
   | { state: Failure; failure?: EditableProfileFailure };
 
 export function profilePageReadError(page: Extract<ProfilePage, { state: Failure }>) {
@@ -86,14 +86,14 @@ export async function readTarget(
   signal?: AbortSignal,
 ): Promise<ProfilePage> {
   try {
-    const profile = await loadProfileRecord(
-      client,
-      authorization,
-      target.accountId,
-      createEditableProfileSource(client, target.viewerId),
-      signal,
-    );
-    return { state: 'ready', viewerId: target.viewerId, profile };
+    const source = createEditableProfileSource(client, target.viewerId);
+    const { profile, editing } = await source.read(authorization, target.accountId, signal);
+    return {
+      state: 'ready',
+      viewerId: target.viewerId,
+      profile: projectProfileRecord(profile, editing),
+      ...(target.viewerId === target.accountId && profile.handle ? { publishedHandle: profile.handle } : {}),
+    };
   } catch (error) {
     return error instanceof EditableProfileReadError
       ? { state: profileFailure(error.status), ...(error.failure ? { failure: error.failure } : {}) }

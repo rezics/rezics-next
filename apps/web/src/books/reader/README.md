@@ -1,7 +1,10 @@
 # Hosted Book reader
 
-`HostedBookReader` is the Book reading profile of Content's shared Studio. The production route mounts the retained
-native adapter and `PostReadingBody`, which owns readable measure, outline, spoilers, references and admitted media.
+Web owns `HostedBookReader` and the shared Book and Column Studio. Content owns the hosted structures, Post revisions,
+publication and disclosure the reader consumes. See the [Web scope](../../../../../docs/goals/web.md#scope).
+
+The production route mounts the retained native adapter and `PostReadingBody`, which owns readable measure, outline,
+spoilers, references and admitted media.
 Semantic Work, Series and Edition bibliography stays with the [literary catalogue reader](../../features/catalogue/literary-reader/README.md).
 
 The transport-independent state and source interfaces live in [`@rezics/reader`](../../../../../packages/reader/README.md).
@@ -21,7 +24,7 @@ reader paths retires chapter/contents coordinates while preserving the independe
 reader route removes its session, page and route subscriptions and Router entry, so returning starts empty. Frozen
 release, occurrence, contents return and Back/Forward rereads keep their existing meaning.
 
-Existing [reader stories](../../stories/hosted-book-reader.stories.tsx) cover `MultipleContentsPages`,
+Existing [reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) cover `MultipleContentsPages`,
 `NestedLevelReturn`, `FailedPreviousRetry` and `RetiredReading`; these states need no additional variants for entry
 composition changes. The production route and subscription retirement witnesses remain in
 [hosted-book-reader.test.tsx](../../../tests/hosted-book-reader.test.tsx).
@@ -203,6 +206,17 @@ establish native publication acceptance. No new API, progress store, automatic s
 
 ## Controls and progress
 
+### Passage bookmarks
+
+The signed-in Reader offers separate account and device lists. The account list uses the installed private Library
+commands for the exact released chapter. The device list stores an explicitly supplied name and exact zero-offset
+block address in one bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across
+available releases. A saved quotation also carries its selected text offset, length and digest. The device stores
+no quoted text. Reopening requires the exact readable body, visible paragraph, and matching text at the saved
+offset. Repeated text requires choosing an occurrence before it is saved. Choosing a saved
+passage reopens the original release and chapter through normal Content admission. The exact block is focused only after a current reading
+matches that address, and the one-time focus intent retires on unrelated navigation or session replacement.
+
 Keyboard navigation focuses the heading while its original focus intent remains. Pointer activation never schedules
 a focus transfer. Contents return focuses the selected occurrence where present. Choosing
 a shared search/header control during navigation or moving focus during a request cancels the transfer. Arrow
@@ -210,6 +224,11 @@ navigation stays inside the reading region, mirrors the document direction, and 
 and interactive controls, modifiers, held keys and input methods. Controls wrap at the official control size and keep phone safe
 area spacing; the document's language/direction is independent of the interface locale. Eight launch locales cover
 controls and recovery: en, zh-Hant, zh-Hans, ja, ko, de, fr and es.
+
+The chapter position bar shows how much of the current article the viewport has reached. It follows the navigation
+bar's pinned or in-flow placement and also works for offline chapters. A scroll or resize schedules at most one
+measurement per frame, scoped to the current article. This display reads viewport geometry and belongs to the
+chapter presentation. Saved positions and account reading progress keep their separate controls.
 
 Decision: initial checkpoint observation and successful save/clear readback use the published
 `libraryHostedReading.metadata.get` endpoint, one body-free private request per observation. The checkpoint UI never
@@ -267,8 +286,12 @@ section through loading/readback, preserving the restore frame's control inset; 
 focus. An unavailable checkpoint observation is labelled separately from Library progress. Clearing affects only the native checkpoint;
 Library progress and membership remain unchanged.
 
-The independent `renderProgress(page, isCurrent)` extension remains available for an admitted Commerce region;
-rendering failure cannot remove the chapter. It does not supply or replace the Library checkpoint.
+The ordinary Web route uses `renderProgress(page, isCurrent)` for the signed-in reader's explicit Library
+Progress start. A Subject in navigation is the candidate association. The native create proves that Subject's
+current disclosure, the catalogue association and exact published chapter metadata before it writes the new
+session. The existing Progress detail owns recording page amounts and completing the session. Only its private
+point read can offer a link back to the original publication, occurrence and body language after rechecking
+current access. The chapter, checkpoint and device controls have independent lifetimes.
 
 ## Reading display and parity
 
@@ -314,19 +337,19 @@ private reading positions enter the descriptor or history. One discovery request
 no prefetch, refill, point reads or catalogue scan. Keyboard traversal focuses the admitted chooser heading; return
 focuses the selected publication when present, otherwise the heading. Pointer traversal does not move focus.
 
-Decision: keep occurrence-keyed branch expansion and explicitly revealed pages independently of the center
-chapter. Opening a sibling preserves every other branch; collapse hides descendants without discarding their rows,
-continuation or failure, and reopening a loaded branch makes no request. More appends in supplied order, suppressing
-occurrences already revealed in that branch; empty and duplicate-only pages retain the supplied continuation without
-refill. Each explicit expansion/More/Retry makes exactly one existing bounded source read. There is no subtree
-prefetch, hidden refill, scan or per-node fetch. Each branch keeps its latest native continuation and exact failed
-request, so Retry cannot substitute a new cursor, selection or locale. A branch failure keeps its revealed rows,
-unrelated branches and the current chapter/checkpoint useful. Branch requests never replace center state or its
-checkpoint intent. Keyboard More/Retry focuses newly appended content or recovery in the requesting branch only
-while the requester still owns focus; pointer actions never transfer focus.
+The outline retains occurrence-keyed branch expansion independently of the center chapter. Each visible expanded
+branch mounts up to 20 immediate occurrences. Previous and More traverse already loaded windows locally. More at
+the retained frontier performs one native continuation read and preserves source order and first-reveal
+deduplication. Empty and duplicate-only pages advance the supplied continuation without refill or discarding
+visible rows. Collapse retains the branch's records, window, continuation and failure. Each initial expansion or
+frontier Retry makes one bounded source read. Retry retains the exact cursor, selection and locale. A failed branch
+keeps its visible rows and the chapter and checkpoint active. Keyboard pagination focuses the first new row or the
+requesting branch's recovery control while the requester still owns focus. Pointer pagination scrolls a replacement
+window into view while preserving focus.
 
 The route-owned contents visit retains revealed rows, branch expansion, first-reveal occurrence origins and cursor
-operands, using O(revealed rows + explicitly opened branches) memory. It keeps one center chapter, not a body cache.
+operands, using O(revealed rows + explicitly opened branches) memory. Mounted outline rows scale with the visible
+expanded branches, at most 20 per branch. The visit keeps one center chapter in memory.
 Each chapter's canonical link and originating contents position use the page which actually revealed that occurrence;
 reused body bytes never merge distinct placements. Selected state compares publication/occurrence/exact body, never
 Post alone. A direct chapter entry shows only its admitted current chapter and bounded ancestors until an explicit
@@ -354,6 +377,9 @@ and stories. It is never a production source. Story IDs remain `interfaces-hoste
 and exact failed-page recovery; `saved-continue` and `independent-checkpoint-failure` cover checkpoint
 presentation independently of the body. Review at 390px/1280px in light/dark and all eight locale globals.
 The reading column keeps the shared reading measure, wrapping controls, focus rings and safe area spacing.
+`long-contents` supplies 243 chapter occurrences through the same mapper, including multilingual labels, long
+titles and unavailable entries. The mounted regression traverses all pages, returns locally and follows the final
+chapter back to its exact native cursor.
 
 Review stories opt into two parts and distinct multilingual chapters, including long titles, prose, a table and a
 code block through the actual mapper and shared renderer. Regression fixtures retain their original small default.
@@ -413,3 +439,36 @@ unverified here; source, typing, native execution, visual review and promotion r
 Deferred transport acceptance: `hosted-book-reader.test.tsx` must prove zero body requests for Contents (including
 selected and moved chapters) and route admission, and one exact body request per opened chapter with unchanged
 byte/digest validation. Mounted native, browser, Storybook and broad checks run later in the dev verifier.
+
+## One exact chapter on a native host
+
+The existing `/${locale}/books/${id}/read` route accepts a local chapter only on the native Capacitor host
+and only with complete release, occurrence, post, revision and digest coordinates. An optional body language
+is part of the same selection. The bridge reads `RezicsOfflineBook.readExactChapter({ href })` using the
+canonical localized chapter address. It returns `{ state: 'online' }` for the normal Web path, or
+`{ state: 'offline', manifest }` for a device read. A missing or incomplete device copy stays unavailable while
+offline. The route does not fall back from an online refusal to an old copy.
+
+The V1 manifest covers one original CC0 text chapter and carries explicit retention permission, the exact
+Content publication and structure, the canonical document bytes and the owning author. For the isolated
+acceptance fixture, its operator records the publisher's opt-in in the server's `NATIVE_OFFLINE_BOOK_OFFER`
+binding as a JSON object with the canonical exact chapter `href` and its `authorId`, or as a pair of those objects
+for two independently authorized chapters with distinct addresses. The mounted native reader shows Download chapter
+for each configured exact address. An explicit click obtains one manifest after a fresh anonymous Content read verifies
+the exact body, author and CC0 licence. The reader checks the bytes and digest before it calls
+`RezicsOfflineBook.storeExactChapter({ href, manifest })`. An incomplete or failed transfer does not show a
+successful download. Ordinary published reads supply no retention opt-in.
+
+The same route supplies the saved document to the existing `HostedBookReader` source. Contents, neighbours, language discovery,
+Discussion and server checkpoint writes require their live owners. An installed offline Reader with a current
+signed-in session observation can explicitly retain a visible block for the current viewer and exact downloaded chapter.
+After reconnect, the signed-in Subject reader compares that device position with the current server checkpoint.
+Selecting a position can reveal its admitted block. Saving the device position uses the observed server revision
+and the existing replay intent. Confirming the server choice releases only the observed local position revision
+and follows the existing exact resume link when the server checkpoint points to a different chapter.
+Removing the copy is an explicit native operation. Once confirmed, it retires the visible local source.
+
+The mounted acceptance publishes one original, explicitly permitted fixture through the native Hosted API,
+downloads it from the reader, then reopens that exact chapter in the already mounted Web app after disconnect.
+This contract covers a warm app instance. A packaged cold launch also requires locally available Web bootstrap
+and matching assets, which the native bundle owns.

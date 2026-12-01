@@ -7,7 +7,7 @@ import {
   type CountedSample,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { RUN_TABLES, RunStore, type SourceProjection } from '../src/run-store';
+import { RUN_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store';
 import { createSqliteProbe } from './support/sqlite-growth';
 
 const fixedCounts: CountedCheck = {

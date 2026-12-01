@@ -19,12 +19,15 @@ import { cn } from '@rezics/ui/utils';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
 import { zoneImageSrc } from '../../../zones/appearance';
+import { DuplicateZone } from './create';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
 import { hasValidOwnerCsrfToken, type OwnerCapture, type OwnerLifetime } from '../editor/owner-lifetime';
 import {
   listHref,
   zonePaths,
   type CommandOutcome,
+  type DuplicateCommand,
+  type DuplicateSource,
   type Failure,
   type LifecycleCommand,
   type ListInput,
@@ -39,6 +42,10 @@ export type WorkspaceProps = {
   owner?: OwnerLifetime;
   onChange: (command: LifecycleCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
   onReload: () => void | Promise<void>;
+  duplicateLayout?: {
+    submit: (command: DuplicateCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
+    navigate: (href: string) => void;
+  };
 };
 
 // Official control size, with wrapping for complete labels.
@@ -127,7 +134,7 @@ export function ZonesOwnerWorkspace(props: WorkspaceProps) {
   return <OwnerVisit key={snapshot?.incarnation ?? 'fixture'} {...props} />;
 }
 
-function OwnerVisit({ locale, input, outcome, owner, onChange, onReload }: WorkspaceProps) {
+function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplicateLayout }: WorkspaceProps) {
   const options = { locale: locale as never };
   const settlementFocus = useSettlementFocus();
   const [busy, setBusy] = useState(false);
@@ -137,6 +144,11 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload }: Works
   const [pending, setPending] = useState<LifecycleCommand | null>(null);
   const [attempted, setAttempted] = useState<{ command: LifecycleCommand; zone: OwnedZone | null } | null>(null);
   const [result, setResult] = useState<CommandOutcome | null>(null);
+  const [duplicate, setDuplicate] = useState<{
+    source: DuplicateSource;
+    name: ReturnType<typeof pickZoneName>;
+    admission: OwnerCapture | null | undefined;
+  } | null>(null);
   const [reloadFailure, setReloadFailure] = useState<Failure | null>(null);
   const [now, setNow] = useState(Date.now);
   const paths = zonePaths(locale);
@@ -254,6 +266,23 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload }: Works
       </div>
     ) : (
       <p role="status">{m.zones_owner_loading({}, options)}</p>
+    );
+  if (duplicate && duplicateLayout && (!owner || owner.isCurrent(duplicate.admission)))
+    return (
+      <DuplicateZone
+        locale={locale}
+        session="signed-in"
+        {...(owner ? { owner } : {})}
+        source={duplicate.source}
+        sourceName={duplicate.name}
+        returnTo={listHref(locale, input)}
+        onDuplicate={(command, admission) => {
+          if (owner && (admission !== duplicate.admission || !owner.isCurrent(admission)))
+            return Promise.resolve({ kind: 'stale' });
+          return duplicateLayout.submit(command, admission);
+        }}
+        onNavigate={duplicateLayout.navigate}
+      />
     );
   return (
     <article
@@ -457,6 +486,28 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload }: Works
                         >
                           {m.zones_owner_open({}, options)}
                         </a>
+                        {duplicateLayout && !zone.deletedAt ? (
+                          <Button
+                            type="button"
+                            className={ownerControlClassName}
+                            variant="outline"
+                            disabled={blocked}
+                            onClick={() => {
+                              if (
+                                blocked ||
+                                (owner && (!owner.isCurrent(capture) || !owner.owns(outcome?.ownerObservation)))
+                              )
+                                return;
+                              setDuplicate({
+                                source: { id: zone.id, revision: zone.revision },
+                                name: name.text ? name : { text: title },
+                                admission: capture,
+                              });
+                            }}
+                          >
+                            {m.zones_duplicate_layout({}, options)}
+                          </Button>
+                        ) : null}
                         <DeleteZone
                           zone={zone}
                           locale={locale}

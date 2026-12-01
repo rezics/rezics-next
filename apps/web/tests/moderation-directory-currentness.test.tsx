@@ -30,7 +30,7 @@ const { WorkbenchView } = await import('../src/moderation/workbench-queue/view')
 const { workbenchSearch } = await import('../src/moderation/workbench-queue/scope');
 const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { m } = await import('../src/paraglide/messages.js');
-const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+const { getLocale, overwriteGetLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const locale = getLocale();
 let root: ReturnType<typeof createRoot> | undefined;
 afterEach(async () => {
@@ -135,7 +135,7 @@ test('sparse continuation uses its native frontier, failure retries that page an
     );
   }
   expect(calls).toEqual(Array(3).fill('native-next'));
-  const obsolete = element.querySelector<HTMLButtonElement>('[data-moderation-scope]')!;
+  const obsolete = element.querySelector<HTMLAnchorElement>('[data-moderation-scope]')!;
   expect(element.textContent).toContain('Native label');
   await act(async () => {
     await new Promise((done) => setTimeout(done, 550));
@@ -166,7 +166,7 @@ test('successful equal replacement and batched A/B/A synchronously retire mounte
         </QueryClientProvider>,
       ),
     );
-    const selection = element.querySelector<HTMLButtonElement>('[data-moderation-scope]')!;
+    const selection = element.querySelector<HTMLAnchorElement>('[data-moderation-scope]')!;
     await act(() => {
       if (replacement === 'ABA') client.setQueryData(['session'], { ...session, subject: 'B' });
       client.setQueryData(['session'], { ...session });
@@ -232,12 +232,17 @@ test('locale replacement during preparation cannot publish labels', async () => 
     }),
     new AbortController().signal,
   );
-  setLocale(locale === 'en' ? 'de' : 'en', { reload: false });
-  response.resolve();
-  const result = await pending;
-  expect(result.readerBinding?.retired).toBe(true);
-  expect(result.directory).toBeUndefined();
-  client.clear();
+  // A no-reload locale preference alone does not replace the document's URL locale.
+  overwriteGetLocale(() => (locale === 'en' ? 'de' : 'en'));
+  try {
+    response.resolve();
+    const result = await pending;
+    expect(result.readerBinding?.retired).toBe(true);
+    expect(result.directory).toBeUndefined();
+  } finally {
+    overwriteGetLocale(getLocale);
+    client.clear();
+  }
 });
 
 test('native source replacement retires labels and selection while retaining the captured restart operands', async () => {
@@ -265,7 +270,7 @@ test('native source replacement retires labels and selection while retaining the
     );
   };
   await render();
-  const old = element.querySelector<HTMLButtonElement>('[data-moderation-scope]')!;
+  const old = element.querySelector<HTMLAnchorElement>('[data-moderation-scope]')!;
   epoch = 'replaced-source';
   await render();
   expect(element.textContent).not.toContain('Native label');

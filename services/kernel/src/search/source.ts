@@ -34,17 +34,22 @@ export type NativeWorkLinkEvidence = Readonly<{
 /** Internal native work charged by the complete work-link reader before it performs each bounded stage. */
 export type CompleteWorkLinkReservation = Readonly<{ operations: number; keys: number }>;
 
+type QuantityFacetValue =
+  | { kind: 'quantity'; amount: number; unit: string }
+  | { kind: 'quantity-unproven'; unit: string };
+
 /**
  * Filterable form of a statement value.
  * Time keeps its astronomical year and only the month/day represented by native precision.
- * `amount` is the decimal amount of a quantity.
+ * A quantity without an exact point projection preserves its unit as current evidence.
  * A code value is the statement `value`.
  */
 export type FacetValue =
   | { kind: 'item' }
   | { kind: 'code' }
   | ({ kind: 'time' } & CalendarDate)
-  | { kind: 'quantity'; amount: number; unit: string };
+  | { kind: 'time-unproven' }
+  | QuantityFacetValue;
 
 /** One adopted statement value. The semantic source fills `facet` and `qualifiers`. */
 export type IndexedStatement = {
@@ -57,7 +62,7 @@ export type IndexedStatement = {
   facet?: FacetValue;
   /** Concrete adopted item, string, quantity or canonical spoiler-level qualifiers on this statement.
    * Unknown snaks are omitted; absence here is not complete negative evidence. */
-  qualifiers?: { property: string; value: string; facet?: Extract<FacetValue, { kind: 'quantity' }> }[];
+  qualifiers?: { property: string; value: string; facet?: QuantityFacetValue }[];
 };
 
 export type IndexedSubject = {

@@ -34,6 +34,10 @@ function literalUnion<const Values extends readonly [string, ...string[]]>(
   return t.Union(literals) as unknown as TUnion<LiteralTuple<Values>>;
 }
 
+export function ZonePrimaryLanguageSchema() {
+  return memoizedValue(ZonePrimaryLanguageSchema, () => literalUnion(UI_LOCALES));
+}
+
 type OptionalLocaleProperties<Locales extends readonly string[], Value extends TSchema> = {
   [Locale in Locales[number]]: TOptional<Value>;
 };
@@ -132,7 +136,7 @@ export function ZonePublicSchema() {
         revision: revisionSchema,
         labels: publicLabelsSchema(),
         // Null preserves explicit naming when its language is withheld; omission means legacy.
-        primaryLanguage: t.Optional(t.Union([literalUnion(UI_LOCALES), t.Null()])),
+        primaryLanguage: t.Optional(t.Union([ZonePrimaryLanguageSchema(), t.Null()])),
         visibility: visibilitySchema,
         appearance: appearanceSchema(),
         headerMode: headerModeSchema,
@@ -200,7 +204,7 @@ function zoneStarterSchema() {
       t.Object(
         {
           labels: configurationLabelsSchema(),
-          primaryLanguage: t.Optional(literalUnion(UI_LOCALES)),
+          primaryLanguage: t.Optional(ZonePrimaryLanguageSchema()),
           headerMode: headerModeSchema,
           avatarMediaId: t.Optional(routedUuidSchema),
           headerArtworkMediaId: t.Optional(routedUuidSchema),
@@ -225,6 +229,13 @@ export function ZoneCreateInputSchema() {
   );
 }
 
+/** Duplication takes a new name. Only the source owner can supply the layout. */
+export function ZoneDuplicateInputSchema() {
+  return memoizedValue(ZoneDuplicateInputSchema, () =>
+    t.Object({ labels: configurationLabelsSchema(), primaryLanguage: ZonePrimaryLanguageSchema() }, closed),
+  );
+}
+
 /** Complete configure command input, before registry and saved-filter validation. */
 export function ZoneConfigureInputSchema() {
   return memoizedValue(ZoneConfigureInputSchema, () =>
@@ -236,6 +247,7 @@ export type ZonePublic = Static<ReturnType<typeof ZonePublicSchema>>;
 export type ZonePageRequest = Static<ReturnType<typeof ZonePageRequestSchema>>;
 export type ZonePageResponse = Static<ReturnType<typeof ZonePageResponseSchema>>;
 export type ZoneCreateInput = Static<ReturnType<typeof ZoneCreateInputSchema>>;
+export type ZoneDuplicateInput = Static<ReturnType<typeof ZoneDuplicateInputSchema>>;
 export type ZoneConfigureInput = Static<ReturnType<typeof ZoneConfigureInputSchema>>;
 
 // Additive resource envelopes. Page schemas above retain their common presentation ABI.

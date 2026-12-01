@@ -4,23 +4,17 @@ import { PageStory, pageReady } from './page';
 import { followZoneHome, followZoneMenu } from './zone-navigation';
 import { mangaCandidateIds } from '../zones/candidates/manga';
 import { mangaOngoingCatalogueRoute } from '../zones/candidates/manga-discovery';
+import { m } from '../paraglide/messages.js';
 
 const meta = {
   title: 'Zones/Manga',
   id: 'zones-candidates-manga',
-  decorators: [
-    (Story) => (
-      <div className="[&_[data-zone-page]_[data-slot=type-list]_[data-slot=see-all]]:hidden">
-        <Story />
-      </div>
-    ),
-  ],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'A gated Manga candidate with illustrated local samples. The discovery home highlights short reads, fantasy and ongoing series. The Catalogue route lists works, and Volumes is a static guide.',
+          'The routed Manga home with development fixtures. Browse illustrated short reads, fantasy and ongoing series, open the Catalogue, or visit the static Volumes guide.',
       },
     },
   },
@@ -48,6 +42,16 @@ export const AdmittedPreview = {
   },
 } satisfies Story;
 
+export const Catalogue = {
+  render: () => <MangaPreview route="catalogue" />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await view.findByRole('heading', { name: 'Manga catalogue', level: 1 });
+    await view.findByRole('link', { name: /^Clockwork Kites/ });
+    await view.findByRole('link', { name: m.library_more() });
+  },
+} satisfies Story;
+
 export const OngoingCatalogue = {
   render: () => <MangaPreview route={mangaOngoingCatalogueRoute} />,
   play: async ({ canvasElement }) => {
@@ -59,7 +63,7 @@ export const OngoingCatalogue = {
 } satisfies Story;
 
 export const NavigationInteraction = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <MangaPreview />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -85,8 +89,31 @@ export const NavigationInteraction = {
   },
 } satisfies Story;
 
+export const CatalogueContinuation = {
+  tags: ['!dev', 'interaction'],
+  render: () => <MangaPreview route="catalogue" />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const more = await view.findByRole('link', { name: m.library_more() });
+    const returnPath = more.getAttribute('href');
+    await expect(returnPath).toMatch(/\?cursor=/);
+    await userEvent.click(more);
+    const last = /^Under the Glass Orchard/;
+    const work = await view.findByRole('link', { name: last });
+    await expect(view.queryByRole('link', { name: /^Clockwork Kites/ })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.library_more() })).toBeNull();
+    await userEvent.click(work);
+    await view.findByRole('heading', { level: 1, name: 'Under the Glass Orchard' });
+    const back = await view.findByRole('link', { name: m.zone_subject_return({ name: 'Catalogue' }) });
+    await expect(back).toHaveAttribute('href', returnPath);
+    await userEvent.click(back);
+    await view.findByRole('link', { name: last });
+    await expect(view.queryByRole('link', { name: /^Clockwork Kites/ })).toBeNull();
+  },
+} satisfies Story;
+
 export const ReadyEmpty = {
-  name: 'Ready empty · development preview',
+  name: 'Empty Home',
   parameters: {
     docs: {
       description: {
@@ -106,7 +133,7 @@ export const ReadyEmpty = {
 } satisfies Story;
 
 export const Sparse = {
-  name: 'Sparse home · development preview',
+  name: 'Sparse Home',
   parameters: {
     docs: {
       description: {
@@ -124,7 +151,7 @@ export const Sparse = {
 } satisfies Story;
 
 export const PlatformClosed = {
-  name: 'Platform closed · 403 · deferred',
+  name: 'Platform Closed',
   parameters: {
     docs: {
       description: {
@@ -140,7 +167,7 @@ export const PlatformClosed = {
 } satisfies Story;
 
 export const SemanticNotReady = {
-  name: 'Semantic not ready · 503 · Retry-After 1',
+  name: 'Source Unavailable',
   parameters: {
     docs: {
       description: {
@@ -156,7 +183,7 @@ export const SemanticNotReady = {
 } satisfies Story;
 
 export const PrivateOrMissing = {
-  name: 'Private or missing · concealed 404',
+  name: 'Private or Missing Zone',
   parameters: {
     docs: {
       description: {

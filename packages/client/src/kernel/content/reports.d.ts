@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { type CommandOutcome } from '../command/command.ts';
-import type { Access, Actor } from '../request/access.ts';
+import type { Access, AccessClient, Actor } from '../request/access.ts';
 import type { TurnstileVerifier } from './turnstile.ts';
 import type { Anchored, BoardId, Page, PostId, ReportId, RequestContext, RevisionId, ThreadId } from './model.ts';
 export type ReportTarget = Readonly<{
@@ -23,6 +23,7 @@ export type ReportTarget = Readonly<{
     id: string;
 }>;
 export declare const CATALOGUE_REPORT_PAGE_LIMIT = 50;
+export declare const RELATED_REPORT_CASE_LIMIT = 10;
 export declare const SUBJECT_REPORT_INSPECTIONS_PER_CANDIDATE = 4;
 export declare const CATALOGUE_REPORT_SNAPSHOT_CEILING: number;
 export type ReportSelection = Readonly<{
@@ -36,6 +37,7 @@ export type ReportInput = Readonly<{
     reason: string;
     evidence?: string;
 }>;
+export type ReportOutcome = 'actioned' | 'dismissed' | 'withdrawn';
 export type ReportView = Readonly<{
     id: ReportId;
     partition: number;
@@ -44,11 +46,12 @@ export type ReportView = Readonly<{
     reason: string;
     evidence: string | null;
     createdAt: string;
-    outcome: 'actioned' | 'dismissed' | null;
+    outcome: ReportOutcome | null;
     resolvedAt: string | null;
     transactionId: string;
     reporterId: string | null;
 }>;
+export type RelatedReportCase = Pick<ReportView, 'id' | 'outcome' | 'createdAt' | 'resolvedAt'>;
 /** The reporter's submitted record, without moderator-only storage metadata. */
 export type ReporterReportView = Pick<ReportView, 'id' | 'target' | 'revisionId' | 'reason' | 'evidence' | 'reporterId' | 'createdAt' | 'outcome' | 'resolvedAt'> & Readonly<{
     targetAvailability: 'available' | 'unavailable';
@@ -86,6 +89,9 @@ export declare function createReport(dependencies: ReportDependencies, actor: Ac
 /** Reporter retention uses the native current account policy independently of
  * target readership and inspection. This is also the own-inventory admission. */
 export declare function reporterHistoryAuthority(dependencies: ReportDependencies, context: ReadContext): Promise<Anchored<boolean>>;
+export declare function reporterAccountIsCurrent(client: AccessClient, actor: Extract<Actor, {
+    kind: 'account';
+}>): Promise<boolean>;
 /** Private submitted fields come from the original cases, grouped by native
  * home, only after current recipient authorization on every fill/recheck. */
 export declare function readReporterHistoryCases(dependencies: ReportDependencies, ids: readonly string[], context: ReadContext): Promise<ReadonlyMap<string, ReportView>>;
@@ -94,6 +100,8 @@ export declare function readReport(dependencies: ReportDependencies, reportId: R
  * before the private row is retained; a missing current target does not turn a
  * retained, independently authorized report into a concealed report. */
 export declare function readModerationReportReference(dependencies: ReportDependencies, reportId: ReportId, context: ReadContext): Promise<Anchored<ReportView | null>>;
+/** Read the newest independent cases on an exact readable target. Null means the lookup was not admitted. */
+export declare function readRelatedReportCases(dependencies: ReportDependencies, reportId: ReportId, context: ReportReadContext): Promise<readonly RelatedReportCase[] | null>;
 export type ReportTargetInspection = Readonly<{
     state: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
     value: unknown | null;
@@ -130,7 +138,7 @@ export declare function readReporterNoticeOutcome(dependencies: ReportDependenci
             id: string;
         };
         threadId: string | null;
-        outcome: "actioned" | "dismissed" | null;
+        outcome: "actioned" | "dismissed";
         resolvedAt: string | null;
         reporterId: string | null;
     };
@@ -149,7 +157,7 @@ export declare function listCatalogueReports(dependencies: ReportDependencies, c
         reason: string;
         evidence: string | null;
         createdAt: string;
-        outcome: 'actioned' | 'dismissed' | null;
+        outcome: ReportOutcome | null;
         resolvedAt: string | null;
         transactionId: string;
         reporterId: string | null;

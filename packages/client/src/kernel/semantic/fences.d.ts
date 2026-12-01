@@ -45,7 +45,7 @@ export declare function rememberFences(plan: SourceFencePlan, fences: readonly S
  * that partition's own command has published the read.
  */
 export declare function enforceSourceFence(tx: CommandTransaction, plan: SourceFencePlan, commandPartition: number, tuple: SourceFenceTuple): Promise<void>;
-/** Drop ids whose source tuple is taken down. One fence read per tuple partition, capped at 100 tuples. */
+/** Drop ids whose source tuple is taken down. One keyed read per hundred tuples on this database. */
 export declare function fencedIds(client: Pick<PoolClient, 'query'>, routeKey: Uint8Array, rows: readonly {
     id: string;
     source: CandidateSource | null;

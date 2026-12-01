@@ -7,6 +7,7 @@ import {
   changeStatementConsent,
   consentAfterChange,
   readConsentPublic,
+  readStatementConsent,
   type ConsentCommand,
 } from '../src/features/catalogue/statement-consent';
 import { relationFields } from '../src/subject/relation-candidates';
@@ -31,6 +32,11 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
   if (!privateRead.ok || !privateRead.candidate)
     throw new Error(`Expected private assertion: ${JSON.stringify({ privateRead, calls: fixture.calls })}`);
   expect(privateRead.disclosure).toBe(true);
+  expect(privateRead.actions).toEqual({
+    state: 'available',
+    disclosed: false,
+    operations: ['statement.disclose', 'statement.retract'],
+  });
   expect(privateRead.public.state).toBe('absent');
   expect(privateRead.candidate.statement.references).toEqual([]);
   expect(
@@ -48,7 +54,21 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
   );
   expect(initial).toContain('Share consent');
   expect(initial).toContain(m.statement_consent_authority({}, { locale: 'en' }));
+  expect(initial).toContain(m.statement_consent_share_available({}, { locale: 'en' }));
+  expect(initial).toContain(m.statement_consent_retract_available({}, { locale: 'en' }));
   expect(initial).not.toContain('Truth');
+  const advice = fixture.calls.find((call) => call.path === `/v1/statements/${fixture.address.candidate}/consent`);
+  expect(advice).toMatchObject({
+    method: 'GET',
+    authorization: 'Bearer target-owner',
+    session: 'consent-session',
+    cache: 'no-store',
+  });
+  expect(Object.fromEntries(new URLSearchParams(advice?.query))).toEqual({
+    subject: fixture.address.id,
+    property: fixture.address.property,
+    target: fixture.address.slot?.target,
+  });
   const share = command(fixture, 'disclose');
   const shared = await fixture.transport.change(share);
   expect(shared.ok && shared.kind).toBe('disclosed');
@@ -111,6 +131,7 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
   expect(sourcedHtml).toContain(m.statement_consent_sourced({}, { locale: 'en' }));
   expect(sourcedHtml).not.toContain('>Share consent<');
   expect(sourcedHtml).not.toContain('>Retract assertion<');
+  expect(sourced.calls.some((call) => call.path.endsWith('/consent'))).toBe(false);
   const pages = consentFixture('more');
   const first = await pages.transport.read();
   expect(first.ok && first.candidate).toBeNull();
@@ -124,6 +145,48 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
       }),
   });
   expect(await readConsentPublic(moved, fixture.address)).toEqual({ state: 'conflict' });
+});
+
+test('Exact native consent advice controls actions independently of the readable assertion', async () => {
+  for (const [scenario, state, message] of [
+    ['actions-refused', 'refused', m.statement_consent_denied],
+    ['actions-unavailable', 'unavailable', m.statement_consent_actions_unavailable],
+    ['actions-terminal', 'terminal', m.statement_consent_terminal],
+    ['public', 'available', m.statement_consent_retract_available],
+  ] as const) {
+    const fixture = consentFixture(scenario);
+    const read = await fixture.transport.read();
+    if (!read.ok) throw new Error('Expected a completed native read');
+    const markup = renderToStaticMarkup(
+      createElement(StatementConsentPage, {
+        address: fixture.address,
+        locale: 'en',
+        transport: fixture.transport,
+        initial: read,
+      }),
+    );
+    expect(read.actions.state).toBe(state);
+    expect(markup).toContain(message({}, { locale: 'en' }).replaceAll("'", '&#x27;'));
+    expect(markup.includes('River Ink')).toBe(state !== 'terminal');
+    expect(markup).not.toContain('>Share consent<');
+    expect(markup.includes('>Retract assertion<')).toBe(state === 'available');
+    expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
+  }
+
+  const fixture = consentFixture();
+  const malformed = await readStatementConsent(
+    fixture.client,
+    'Bearer target-owner',
+    fixture.address,
+    undefined,
+    undefined,
+    async () => ({ status: 200, data: { state: 'available', disclosed: true, operations: ['statement.disclose'] } }),
+  );
+  expect(malformed).toMatchObject({
+    ok: true,
+    candidate: { id: fixture.address.candidate },
+    actions: { state: 'unavailable' },
+  });
 });
 
 test('Terminal retraction clears withheld values, offers no undo and preserves native request identity on uncertain replay', async () => {
@@ -236,6 +299,7 @@ test('A payload-bearing native retracted candidate still supplies terminal retra
     terminal: true,
     disclosure: false,
     field: {},
+    actions: { state: 'terminal' },
     public: { state: 'absent' },
     next: null,
     session: 'consent-session',

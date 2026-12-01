@@ -5,7 +5,7 @@ import {
   classificationOperationDigest,
   classificationPayload,
   intendedFromProjection,
-} from '../../../importer/src/source-classification.ts';
+} from '../../../importer/src/runtime/source-classification.ts';
 
 const association = {
   subjectId: '00000000-0000-4000-8000-000000000001',
@@ -14,7 +14,7 @@ const association = {
   targetId: '00000000-0000-4000-8000-000000000003',
   property: 'schema:keywords',
   revision: 1,
-  release: 'a'.repeat(64),
+  release: `sha256:${'a'.repeat(64)}`,
   qualifiersDigest: 'b'.repeat(64),
 };
 

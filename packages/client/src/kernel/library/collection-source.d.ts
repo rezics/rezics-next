@@ -46,6 +46,10 @@ export interface CollectionSource {
         source: PreparedCollectionSource;
         work: WorkReceipt;
     }>;
+    canonicalFrontier(source: PreparedCollectionSource): {
+        basis: CanonicalBasis;
+        generation: string;
+    };
     prefix(input: CollectionSourceCall & {
         readonly afterSubjectId: string | null;
         readonly candidateLimit?: number;
@@ -56,6 +60,7 @@ export interface CollectionSource {
     }): Promise<RawStoredCollectionPrefix>;
     readRawOrdinalPrefix(input: ReadRawOrdinalCollectionPrefix): Promise<RawOrdinalCollectionPrefix>;
 }
+import { type CanonicalBasis } from './canonical-source-store.ts';
 /** Handles retain provenance, never Access. Every operation reauthorizes current source and identity scope. */
 export declare function createCollectionSource(dependencies: {
     pool: Pool;

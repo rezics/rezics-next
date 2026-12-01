@@ -512,7 +512,8 @@ test.each([false, true])(
       expect(prompts).toHaveLength(1);
       expect(prompts[0]).toContain(revisedText);
       expect(prompts[0]).not.toContain('Write the requested result and commit it.');
-      expect(prompts[0]).toContain('return success (blocker null, `"checks":[]`)');
+      expect(prompts[0]).toContain('commit and return success with `blocker: null`');
+      expect(prompts[0]).toContain('Success uses `"checks":[]`.');
       expect(contextFromPrompt(prompts[0]!).task).toMatchObject({
         attempt: 1,
         contractSha256: hash(revisedText),

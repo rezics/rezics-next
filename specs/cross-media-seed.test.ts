@@ -11,7 +11,7 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../services/importer/src/cross-media-seed.ts';
+} from '../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from '../services/importer/tests/transport-driver.ts';
 
 // Synthetic dump-shaped rows exercise the selector; these are not a licensed real-dump product proof.

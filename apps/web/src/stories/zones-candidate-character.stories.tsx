@@ -11,7 +11,8 @@ import {
 import { PageStory, pageReady } from './page';
 
 const meta = {
-  title: 'Zones/Candidates/Characters',
+  title: 'Zones/Source Previews/Characters',
+  id: 'zones-candidates-characters',
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -28,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 export default meta;
 
 export const AdmittedDevelopmentPreview: Story = {
-  name: 'Admitted preview — gated preview/deferred',
+  name: 'Home',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.preview}`} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -50,7 +51,7 @@ export const AdmittedDevelopmentPreview: Story = {
 };
 
 export const ReadyEmpty: Story = {
-  name: 'Ready empty — gated preview/deferred',
+  name: 'Empty Home',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.readyEmpty}`} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -61,7 +62,7 @@ export const ReadyEmpty: Story = {
 };
 
 export const SparseHome: Story = {
-  name: 'Sparse home — gated preview/deferred',
+  name: 'Sparse Home',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.sparse}`} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
@@ -70,7 +71,7 @@ export const SparseHome: Story = {
 };
 
 export const PlatformClosed: Story = {
-  name: 'Platform closed — 403 platform_closed',
+  name: 'Platform Closed',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.platformClosed}`} />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { name: m.error_heading() });
@@ -78,7 +79,7 @@ export const PlatformClosed: Story = {
 };
 
 export const SemanticNotReady: Story = {
-  name: 'Semantic not ready — 503 semantic_not_ready',
+  name: 'Source Unavailable',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.semanticNotReady}`} />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
@@ -88,7 +89,7 @@ export const SemanticNotReady: Story = {
 };
 
 export const PrivateTarget: Story = {
-  name: 'Private target — concealed 404',
+  name: 'Concealed Private Zone',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.private}`} />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { name: m.not_found_heading() });
@@ -96,7 +97,7 @@ export const PrivateTarget: Story = {
 };
 
 export const MissingTarget: Story = {
-  name: 'Missing target — concealed 404',
+  name: 'Missing Zone',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.missing}`} />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { name: m.not_found_heading() });

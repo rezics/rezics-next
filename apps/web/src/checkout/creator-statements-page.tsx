@@ -1,5 +1,6 @@
 import { ContentItem } from '@rezics/ui/content-item';
-import { Button } from '@rezics/ui/shadcn/button';
+import { EmptyState } from '@rezics/ui/empty-state';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -61,10 +62,12 @@ export function StatementNotice({
   kind,
   retryHref,
   onRetry,
+  headingLevel = 2,
 }: {
   kind: StatementFailure['kind'] | 'preparing';
   retryHref: string;
   onRetry?: () => void;
+  headingLevel?: 2 | 3;
 }) {
   const label =
     kind === 'denied'
@@ -77,22 +80,26 @@ export function StatementNotice({
             ? m.statements_preparing()
             : m.statements_unavailable();
   return (
-    <div
-      className="space-y-3 rounded-xl border bg-card p-5 text-card-foreground"
+    <EmptyState
+      density="compact"
+      className="border border-border bg-card"
+      title={label}
+      headingLevel={headingLevel}
+      tone={kind === 'preparing' ? 'default' : 'attention'}
       role={kind === 'preparing' ? 'status' : 'alert'}
-    >
-      <p>{label}</p>
-      {kind !== 'preparing' &&
+      actions={
+        kind !== 'preparing' &&
         (onRetry ? (
           <Button type="button" variant="outline" onClick={onRetry}>
             {m.statements_retry()}
           </Button>
         ) : (
-          <Button variant="outline" nativeButton={false} render={<a href={retryHref} />}>
+          <a className={buttonVariants({ variant: 'outline' })} href={retryHref}>
             {m.statements_retry()}
-          </Button>
-        ))}
-    </div>
+          </a>
+        ))
+      }
+    />
   );
 }
 
@@ -153,9 +160,9 @@ export function CreatorStatementsPage({
           {m.statements_heading()}
         </PageHeading>
         {page.kind !== 'preparing' && (
-          <Button variant="outline" nativeButton={false} render={<a href={href} />}>
+          <a className={buttonVariants({ variant: 'outline' })} href={href}>
             {m.statements_refresh()}
-          </Button>
+          </a>
         )}
       </div>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_intro()}</p>
@@ -168,10 +175,13 @@ export function CreatorStatementsPage({
         ) : (
           <>
             {page.payoutStatements.length === 0 ? (
-              <div className="space-y-2 rounded-xl border bg-card p-5 text-card-foreground" role="status">
-                <p className="font-medium">{cursor ? m.statements_page_empty() : m.statements_empty()}</p>
-                <p className="text-sm text-muted-foreground">{m.statements_empty_hint()}</p>
-              </div>
+              <EmptyState
+                density="compact"
+                className="border border-border bg-card"
+                role="status"
+                title={cursor || page.next ? m.statements_page_empty() : m.statements_empty()}
+                description={m.statements_empty_hint()}
+              />
             ) : (
               <ul>
                 {page.payoutStatements.map((statement) => (
@@ -228,41 +238,37 @@ function StatementListPagination({
   return (
     <nav aria-label={m.statements_pagination()} className="flex flex-wrap gap-3">
       {hasPrevious && (
-        <Button
-          variant="outline"
-
-          nativeButton={false}
-          render={
-            <Link
-              preload={false}
-              to="/creator/statements"
-              search={navigation!.previous ? { cursor: navigation!.previous } : {}}
-              onClick={onMovement}
-            />
-          }
+        <Link
+          className={buttonVariants({ variant: 'outline' })}
+          preload={false}
+          to="/creator/statements"
+          search={navigation!.previous ? { cursor: navigation!.previous } : {}}
+          onClick={onMovement}
         >
           {m.statements_previous()}
-        </Button>
+        </Link>
       )}
       {restart && (
-        <Button
-          variant="outline"
-
-          nativeButton={false}
-          render={<Link preload={false} to="/creator/statements" search={{}} onClick={onMovement} />}
+        <Link
+          className={buttonVariants({ variant: 'outline' })}
+          preload={false}
+          to="/creator/statements"
+          search={{}}
+          onClick={onMovement}
         >
           {m.statements_restart()}
-        </Button>
+        </Link>
       )}
       {next && (
-        <Button
-          variant="outline"
-
-          nativeButton={false}
-          render={<Link preload={false} to="/creator/statements" search={{ cursor: next }} onClick={onMovement} />}
+        <Link
+          className={buttonVariants({ variant: 'outline' })}
+          preload={false}
+          to="/creator/statements"
+          search={{ cursor: next }}
+          onClick={onMovement}
         >
           {m.statements_next()}
-        </Button>
+        </Link>
       )}
     </nav>
   );

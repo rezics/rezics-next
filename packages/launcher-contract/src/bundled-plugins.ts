@@ -53,6 +53,8 @@ export const minecraftPlugin = {
     'install-minecraft-pack': { input: 'json' },
     'minecraft-pack': { input: 'text', argument: 'instance-id' },
     'repair-minecraft-pack': { input: 'text', argument: 'instance-id' },
+    'preview-minecraft-pack-rollback': { input: 'text', argument: 'instance-id' },
+    'rollback-minecraft-pack': { input: 'json' },
     'export-minecraft-pack': { input: 'json' },
     'preview-minecraft-world': { input: 'json' },
     'import-minecraft-world': { input: 'json' },

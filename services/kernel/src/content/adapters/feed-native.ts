@@ -19,12 +19,14 @@ import {
   staleFeedActivityThreads,
 } from '../feed-conversation-activity.ts';
 import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../feed-cursor.ts';
+import { readDocumentMediaPresentations } from '../media-presentation.ts';
 import { feedExcerpt, feedAuthor } from '../feed-summary.ts';
 import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
 import { feedDiscoveryItem, homeDiscoverySelection } from '../feed-discovery.ts';
+import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
 import { openFollowingSpace, type FollowingSpace } from '../feed-space.ts';
@@ -94,7 +96,9 @@ function discoveryQuestionWitness(
       kind: 'thread',
       subjectId: context.target.subject.id,
       threadId: hit.key.id,
-      ...(context.citation.state === 'available' ? { voteRevision: context.citation.recorded.revision } : {}),
+      ...(context.citation.state === 'available'
+        ? { voteRevision: context.citation.recorded.revision, voteQuestionId: context.citation.recorded.questionId }
+        : {}),
     },
   };
 }
@@ -113,7 +117,7 @@ function followingQuestionWitness(
   const witness = {
     subjectId: thread.subjectIds[0]!,
     threadId: thread.id,
-    ...(citation === null ? {} : { voteRevision: citation.revision }),
+    ...(citation === null ? {} : { voteRevision: citation.revision, voteQuestionId: citation.questionId }),
   };
   if (item.destination.kind === 'thread') return { questionWitness: { kind: 'thread', ...witness } };
   if (item.destination.kind === 'post')
@@ -129,6 +133,9 @@ export function createNativeFeedPorts(
 ): FeedApplicationPorts {
   const activities = createFeedActivityStore(deps);
   const producers = capabilities.create(deps, activities);
+  const followingCurators = createFollowingCollectionCurators((ids, languages, deadline) =>
+    producers.readAccounts({ kind: 'anonymous' }, ids, languages, deadline),
+  );
   const content = { ...deps, access: deps.contentAccess };
   const contextSources = new Map<string, Readonly<{ thread: ThreadView; post?: PostEntry }>>();
   const activitySources = new Map<string, ActivityRef>();
@@ -242,15 +249,27 @@ export function createNativeFeedPorts(
     } else {
       if (followingSpace) return null;
       const collection = await producers.readCollection(actor, object.id, deadline);
-      if (collection.visibility !== 'public' || collection.title === null) return null;
-      item = {
-        id: activity.id,
-        source: 'following',
-        key: { owner: 'library', kind: 'collection', route: object.route, id: object.id },
-        occurredAt: activity.occurredAt,
-        summary: { id: collection.id, title: collection.title, description: collection.description },
-        destination: { kind: 'collection', id: collection.id, title: collection.title },
-      };
+      if (collection.id !== object.id || collection.visibility !== 'public' || collection.title === null) return null;
+      item = followingCurators.retain(
+        {
+          id: activity.id,
+          source: 'following',
+          key: { owner: 'library', kind: 'collection', route: object.route, id: object.id },
+          occurredAt: activity.occurredAt,
+          summary: {
+            id: collection.id,
+            title: collection.title,
+            description: collection.description,
+            curator: { state: 'unavailable', reason: 'native_projection' },
+            presentationKind: collection.presentationKind,
+            presentationKindSource: collection.presentationKindSource,
+            cover: collection.cover,
+            coverSource: collection.coverSource,
+          },
+          destination: { kind: 'collection', id: collection.id, title: collection.title },
+        },
+        collection.curatorAccountId,
+      );
     }
     if (item) activitySources.set(item.id, activity);
     return item;
@@ -335,6 +354,7 @@ export function createNativeFeedPorts(
     publicSummary,
     presentation,
     ...(discovery === undefined ? {} : { discovery }),
+    followingCurators,
     question: {
       open(actor, ratingQuestionId, deadline) {
         return createFeedQuestionSession(content, asPlatformActor(actor, liveActor()), ratingQuestionId, deadline);
@@ -575,6 +595,17 @@ export function createNativeFeedPorts(
             contextReferences,
             { actor: live, deadline },
             languages,
+            {
+              readPhotos: (ids) => {
+                // Reserve the rest of the request for the required final content and disclosure reads.
+                const now = deps.deadlineNow();
+                const mediaDeadline = now + Math.max(0, Math.floor((deadline - now) / 2));
+                return readDocumentMediaPresentations(content, live, ids, {
+                  deadline: mediaDeadline,
+                  routeKey: deps.routeKey,
+                });
+              },
+            },
           );
           const composed = await composition.finish();
           const concealed = new Set<string>();
@@ -597,6 +628,8 @@ export function createNativeFeedPorts(
             const reviewContext = context.reviewContext;
             if (isDiscoveryReview(item)) {
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.title = thread.title;
               if (excerpt) summary.excerpt = excerpt;
               else delete summary.excerpt;
@@ -618,6 +651,8 @@ export function createNativeFeedPorts(
               item.destination = { ...item.destination, title: thread.title };
             } else if (isFollowingThread(item)) {
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.id = thread.id;
               summary.kind = thread.kind;
               summary.title = thread.title;
@@ -638,6 +673,8 @@ export function createNativeFeedPorts(
               }
               const postExcerpt = feedExcerpt(post);
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.threadId = thread.id;
               summary.title = thread.title;
               summary.createdAt = post.createdAt;

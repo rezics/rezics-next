@@ -59,6 +59,12 @@ test('malformed saved selectors and page positions retain their operands and per
         status,
       })),
       { subjectId, cursor: 'x'.repeat(2049) },
+      { location: ['one', 'two'] },
+      { location: 'x'.repeat(201) },
+      { location: '\0' },
+      { location: '', locationState: 'unassigned' },
+      { locationState: '' },
+      { locationState: 'assigned' },
       { subjectId, cursor: 123 },
       { cursor: {} },
     ]) {
@@ -108,6 +114,30 @@ test('empty Subject and cursor mean the first all-copies page; filters and opaqu
   expect(sameCopiesAddress(address, { ...address, kind: 'ebook' })).toBe(false);
   expect(sameCopiesAddress(address, { ...address, status: 'loan' })).toBe(false);
   expect(sameCopiesAddress(address, { ...address, cursor: null })).toBe(false);
+});
+
+test('location address keeps exact Unicode text and distinguishes blank text, unassigned and all', () => {
+  const location = ' 🪜\r\ne\u0301 ';
+  const exact = copiesAddress({ location, subjectId, kind: 'print', status: 'shelf', cursor: 'c1' }, 'en');
+  expect(exact).toMatchObject({ location, subjectId, kind: 'print', status: 'shelf', cursor: 'c1' });
+  expect(sameCopiesAddress(exact, { ...exact, location: location.normalize('NFC') })).toBe(false);
+  expect(copiesAddress({ location: '🪜'.repeat(200) }, 'en').issue).toBeUndefined();
+  expect(copiesAddress({ location: '🪜'.repeat(201) }, 'en').issue).toBe('location');
+  const blank = copiesAddress({ location: '' }, 'en');
+  expect(blank).toMatchObject({ location: '' });
+  expect(sameCopiesAddress(blank, copiesAddress({}, 'en'))).toBe(false);
+  expect(sameCopiesAddress(blank, copiesAddress({ locationState: 'unassigned' }, 'en'))).toBe(false);
+
+  const invalid = copiesAddress(
+    { subjectId, kind: 'print', location, locationState: 'unassigned', cursor: 'old' },
+    'en',
+  );
+  window.document.body.innerHTML = renderToStaticMarkup(
+    <CopiesAddressRecovery address={invalid} current={() => true} />,
+  );
+  const restart = new URL(window.document.querySelector('nav a')!.getAttribute('href')!, 'https://site.test');
+  expect(Object.fromEntries(restart.searchParams)).toEqual({ subjectId, kind: 'print' });
+  expect(window.document.body.textContent).not.toContain(location);
 });
 
 test('correction is GET navigation; predicate corrections restart cursors and retain the other selected filters', () => {

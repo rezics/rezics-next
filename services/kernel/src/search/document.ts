@@ -95,6 +95,9 @@ function statementFact(statement: IndexedStatement): SubjectFact | undefined {
       };
     case 'quantity':
       return { property, amount: facet.amount, unit: facet.unit, qualifiers };
+    case 'quantity-unproven':
+    case 'time-unproven':
+      return undefined;
   }
 }
 
@@ -324,9 +327,11 @@ export function validateIndexObservation(
       if (facet === undefined) continue;
       if (
         !record(facet) ||
-        !['item', 'code', 'time', 'quantity'].includes(facet.kind) ||
+        !['item', 'code', 'time', 'time-unproven', 'quantity', 'quantity-unproven'].includes(facet.kind) ||
+        (facet.kind === 'time-unproven' && Object.keys(facet).length !== 1) ||
         (facet.kind === 'time' && !isCalendarDate(facet)) ||
-        (facet.kind === 'quantity' && (!Number.isFinite(facet.amount) || typeof facet.unit !== 'string'))
+        (facet.kind === 'quantity' && (!Number.isFinite(facet.amount) || typeof facet.unit !== 'string')) ||
+        (facet.kind === 'quantity-unproven' && typeof facet.unit !== 'string')
       )
         throw new TypeError('Source snapshot contains invalid facet state');
     }

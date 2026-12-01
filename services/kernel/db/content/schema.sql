@@ -178,6 +178,29 @@ $$;
 
 
 --
+-- Name: erase_community_poll_opening(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.erase_community_poll_opening() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  WITH erased AS (
+    UPDATE content.community_poll p SET question = NULL
+    FROM content.thread t
+    WHERE p.route = NEW.route AND p.thread_id = NEW.thread_id AND p.question IS NOT NULL
+      AND t.route = NEW.route AND t.thread_id = NEW.thread_id AND t.first_post_id = NEW.post_id
+    RETURNING p.route, p.thread_id
+  )
+  UPDATE content.community_poll_option o SET label = NULL, subject_id = NULL
+  FROM erased p
+  WHERE (o.route, o.thread_id) = (p.route, p.thread_id);
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_author_item(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -449,6 +472,34 @@ BEGIN
   FOR UPDATE;
   IF claimed THEN
     RAISE EXCEPTION 'Hosted candidate generation is being retired' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_hosted_chapter_purchase_binding(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.guard_hosted_chapter_purchase_binding() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'A Hosted chapter purchase binding retains its revision lineage' USING ERRCODE = '23514';
+  ELSIF TG_OP = 'INSERT' THEN
+    IF NEW.revision <> 1 OR NEW.withdrawn THEN
+      RAISE EXCEPTION 'Invalid initial Hosted chapter purchase binding' USING ERRCODE = '23514';
+    END IF;
+  ELSIF (NEW.route, NEW.benefit_id, NEW.benefit_kind) IS DISTINCT FROM
+        (OLD.route, OLD.benefit_id, OLD.benefit_kind)
+      OR NEW.revision <> OLD.revision + 1
+      OR (OLD.benefit_kind = 'content-edition' AND
+          (NEW.thread_id, NEW.post_id, NEW.body_revision_id, NEW.body_sha256)
+          IS DISTINCT FROM (OLD.thread_id, OLD.post_id, OLD.body_revision_id, OLD.body_sha256))
+  THEN
+    RAISE EXCEPTION 'A Hosted chapter purchase binding requires an exact next revision' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END;
@@ -1225,6 +1276,52 @@ $$;
 
 
 --
+-- Name: guard_protected_work_placement(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.guard_protected_work_placement() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'A protected placement retains its withdrawal' USING ERRCODE = '23514';
+  ELSIF TG_OP = 'INSERT' THEN
+    IF NEW.withdrawn THEN
+      RAISE EXCEPTION 'A protected placement must start published' USING ERRCODE = '23514';
+    END IF;
+  ELSIF OLD.withdrawn OR NOT NEW.withdrawn OR
+    (to_jsonb(NEW) - 'withdrawn') IS DISTINCT FROM (to_jsonb(OLD) - 'withdrawn')
+  THEN
+    RAISE EXCEPTION 'A protected placement may only be withdrawn' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_protected_work_release_source_consent(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.guard_protected_work_release_source_consent() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.consent_revision <> 1 OR NEW.state <> 'issued' THEN
+      RAISE EXCEPTION 'Invalid initial protected source consent' USING ERRCODE = '23514';
+    END IF;
+  ELSIF (to_jsonb(NEW) - 'state' - 'consent_revision') IS DISTINCT FROM
+        (to_jsonb(OLD) - 'state' - 'consent_revision')
+        OR NEW.state = OLD.state OR NEW.consent_revision <> OLD.consent_revision + 1 THEN
+    RAISE EXCEPTION 'Protected source consent requires an exact next lifecycle revision' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_reaction_count(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -1815,6 +1912,43 @@ END;
 $$;
 
 
+--
+-- Name: valid_review_citations(jsonb); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.valid_review_citations(stored jsonb) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE STRICT
+    AS $_$
+DECLARE
+  citations jsonb := CASE WHEN jsonb_typeof(stored) = 'object' THEN jsonb_build_array(stored) ELSE stored END;
+  citation jsonb;
+  questions text[] := '{}';
+BEGIN
+  IF jsonb_typeof(citations) <> 'array' THEN RETURN false; END IF;
+  IF jsonb_array_length(citations) NOT BETWEEN 1 AND 5 THEN
+    RETURN false;
+  END IF;
+  FOR citation IN SELECT value FROM jsonb_array_elements(citations) LOOP
+    IF jsonb_typeof(citation) <> 'object' THEN RETURN false; END IF;
+    IF NOT citation ?& ARRAY['questionId','units','revision']
+       OR citation - ARRAY['questionId','units','revision'] <> '{}'::jsonb
+       OR jsonb_typeof(citation->'questionId') <> 'string'
+       OR citation->>'questionId' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+       OR citation->>'questionId' = ANY(questions)
+       OR jsonb_typeof(citation->'units') <> 'number' OR citation->>'units' !~ '^(0|[1-9][0-9]{0,3})$'
+       OR jsonb_typeof(citation->'revision') <> 'number' OR citation->>'revision' !~ '^[1-9][0-9]{0,9}$' THEN
+      RETURN false;
+    END IF;
+    IF (citation->>'units')::numeric > 4096 OR (citation->>'revision')::numeric > 2147483647 THEN
+      RETURN false;
+    END IF;
+    questions := array_append(questions, citation->>'questionId');
+  END LOOP;
+  RETURN true;
+END;
+$_$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -1836,7 +1970,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0))
 );
@@ -2206,6 +2340,81 @@ CREATE TABLE content.catalogue_report_candidate (
 
 
 --
+-- Name: community_poll; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    question text,
+    closes_at timestamp with time zone,
+    closed_at timestamp with time zone,
+    CONSTRAINT community_poll_question_check CHECK ((((char_length(question) >= 1) AND (char_length(question) <= 500)) AND (btrim(question) <> ''::text)))
+);
+
+
+--
+-- Name: community_poll_ballot; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_ballot (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    option_id uuid,
+    revision integer NOT NULL,
+    CONSTRAINT community_poll_ballot_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: community_poll_ballot_locator; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_ballot_locator (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    write_until timestamp with time zone,
+    CONSTRAINT community_poll_ballot_locator_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT community_poll_ballot_locator_write_until_check CHECK (((write_until IS NULL) OR isfinite(write_until)))
+);
+
+
+--
+-- Name: community_poll_count; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_count (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    option_id uuid NOT NULL,
+    shard smallint NOT NULL,
+    count bigint NOT NULL,
+    CONSTRAINT community_poll_count_count_check CHECK ((count >= 0)),
+    CONSTRAINT community_poll_count_shard_check CHECK (((shard >= 0) AND (shard <= 31)))
+);
+
+
+--
+-- Name: community_poll_option; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_option (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    option_id uuid NOT NULL,
+    ordinal smallint NOT NULL,
+    label text,
+    subject_id uuid,
+    CONSTRAINT community_poll_option_check CHECK ((num_nonnulls(label, subject_id) <= 1)),
+    CONSTRAINT community_poll_option_check1 CHECK ((route = ((get_byte(uuid_send(option_id), 10) * 256) + get_byte(uuid_send(option_id), 11)))),
+    CONSTRAINT community_poll_option_label_check CHECK (((label IS NULL) OR (((char_length(label) >= 1) AND (char_length(label) <= 200)) AND (btrim(label) <> ''::text)))),
+    CONSTRAINT community_poll_option_ordinal_check CHECK (((ordinal >= 0) AND (ordinal <= 15)))
+);
+
+
+--
 -- Name: conversation_activity_board_frontier; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -2299,6 +2508,21 @@ CREATE TABLE content.conversation_activity_repair_frontier (
     CONSTRAINT conversation_activity_repair_frontier_check3 CHECK (((repair_after_route IS NULL) OR ((repair_after_route >= (partition_no * 16)) AND (repair_after_route <= ((partition_no * 16) + 15))))),
     CONSTRAINT conversation_activity_repair_frontier_cut_epoch_check CHECK ((cut_epoch > 0)),
     CONSTRAINT conversation_activity_repair_frontier_cut_position_check CHECK ((cut_position >= 0))
+);
+
+
+--
+-- Name: conversation_notice_mute; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.conversation_notice_mute (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    unmuted_at timestamp with time zone,
+    mute_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT conversation_notice_mute_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT conversation_notice_mute_unmuted_at_check CHECK (isfinite(unmuted_at))
 );
 
 
@@ -2573,6 +2797,37 @@ CREATE SEQUENCE content.hosted_chapter_language_version
     NO MINVALUE
     NO MAXVALUE
     CACHE 1;
+
+
+--
+-- Name: hosted_chapter_purchase_binding; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.hosted_chapter_purchase_binding (
+    route integer NOT NULL,
+    benefit_id uuid NOT NULL,
+    benefit_kind text NOT NULL,
+    revision bigint DEFAULT 1 NOT NULL,
+    withdrawn boolean DEFAULT false NOT NULL,
+    chapter_id uuid NOT NULL,
+    creator_account_id uuid NOT NULL,
+    work_id uuid NOT NULL,
+    programme_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid CONSTRAINT hosted_chapter_purchase_bindin_publication_revision_id_not_null NOT NULL,
+    occurrence_id uuid NOT NULL,
+    body_language text NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    body_revision_id uuid NOT NULL,
+    body_sha256 bytea NOT NULL,
+    CONSTRAINT hosted_chapter_purchase_binding_benefit_kind_check CHECK ((benefit_kind = ANY (ARRAY['content-post'::text, 'content-edition'::text]))),
+    CONSTRAINT hosted_chapter_purchase_binding_body_language_check CHECK (((char_length(body_language) >= 1) AND (char_length(body_language) <= 63))),
+    CONSTRAINT hosted_chapter_purchase_binding_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
+    CONSTRAINT hosted_chapter_purchase_binding_check CHECK (((benefit_kind <> 'content-post'::text) OR (benefit_id = post_id))),
+    CONSTRAINT hosted_chapter_purchase_binding_check1 CHECK (((route = ((get_byte(uuid_send(benefit_id), 10) * 256) + get_byte(uuid_send(benefit_id), 11))) AND (SUBSTRING(uuid_send(benefit_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(post_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(post_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(body_revision_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(publication_revision_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(occurrence_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(work_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(programme_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(work_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(chapter_id) FROM 11 FOR 2)))),
+    CONSTRAINT hosted_chapter_purchase_binding_revision_check CHECK ((revision > 0))
+);
 
 
 --
@@ -3980,6 +4235,7 @@ CREATE TABLE content.knowledge_notebook (
     created_at timestamp with time zone NOT NULL,
     structure_revision_number bigint DEFAULT 1 NOT NULL,
     account_erased boolean DEFAULT false NOT NULL,
+    metadata_revision_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT knowledge_notebook_check CHECK ((route = ((get_byte(uuid_send(notebook_id), 10) * 256) + get_byte(uuid_send(notebook_id), 11)))),
     CONSTRAINT knowledge_notebook_check1 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
     CONSTRAINT knowledge_notebook_created_at_check CHECK (isfinite(created_at)),
@@ -4619,6 +4875,65 @@ CREATE TABLE content.post_revision_restriction (
 
 
 --
+-- Name: protected_work_placement; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.protected_work_placement (
+    route integer NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    occurrence_id uuid NOT NULL,
+    body_language text NOT NULL,
+    work_id uuid NOT NULL,
+    programme_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    body_sha256 bytea NOT NULL,
+    withdrawn boolean DEFAULT false NOT NULL,
+    CONSTRAINT protected_work_placement_body_language_check CHECK (((char_length(body_language) >= 1) AND (char_length(body_language) <= 63))),
+    CONSTRAINT protected_work_placement_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
+    CONSTRAINT protected_work_placement_home CHECK (((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11))) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(publication_revision_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(occurrence_id) FROM 11 FOR 2)))),
+    CONSTRAINT protected_work_placement_target CHECK (((SUBSTRING(uuid_send(work_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(programme_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(post_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(revision_id) FROM 11 FOR 2))))
+);
+
+
+--
+-- Name: protected_work_release_source_consent; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.protected_work_release_source_consent (
+    route integer NOT NULL,
+    consent_id uuid NOT NULL,
+    work_id uuid NOT NULL,
+    programme_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid CONSTRAINT protected_work_release_source__publication_revision_id_not_null NOT NULL,
+    occurrence_id uuid NOT NULL,
+    body_language text NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    body_sha256 bytea NOT NULL,
+    source_post_transaction_id uuid CONSTRAINT protected_work_release_sour_source_post_transaction_id_not_null NOT NULL,
+    source_thread_transaction_id uuid CONSTRAINT protected_work_release_sour_source_thread_transaction__not_null NOT NULL,
+    source_post_security_revision bigint CONSTRAINT protected_work_release_sour_source_post_security_revis_not_null NOT NULL,
+    source_thread_security_revision bigint CONSTRAINT protected_work_release_sour_source_thread_security_rev_not_null NOT NULL,
+    state text NOT NULL,
+    consent_revision bigint NOT NULL,
+    CONSTRAINT protected_work_release_sourc_source_post_security_revisio_check CHECK ((source_post_security_revision >= 0)),
+    CONSTRAINT protected_work_release_sourc_source_thread_security_revis_check CHECK ((source_thread_security_revision >= 0)),
+    CONSTRAINT protected_work_release_source_consent_body_language_check CHECK (((char_length(body_language) >= 1) AND (char_length(body_language) <= 63))),
+    CONSTRAINT protected_work_release_source_consent_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
+    CONSTRAINT protected_work_release_source_consent_consent_revision_check CHECK ((consent_revision > 0)),
+    CONSTRAINT protected_work_release_source_consent_foreign_homes CHECK (((SUBSTRING(uuid_send(work_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(programme_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(publication_revision_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(occurrence_id) FROM 11 FOR 2)))),
+    CONSTRAINT protected_work_release_source_consent_home CHECK (((route = ((get_byte(uuid_send(consent_id), 10) * 256) + get_byte(uuid_send(consent_id), 11))) AND (route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11))) AND (route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11))) AND (route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11))))),
+    CONSTRAINT protected_work_release_source_consent_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT protected_work_release_source_consent_state_check CHECK ((state = ANY (ARRAY['issued'::text, 'revoked'::text])))
+);
+
+
+--
 -- Name: reaction; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -4969,7 +5284,7 @@ CREATE TABLE content.report (
     CONSTRAINT report_check1 CHECK (((octet_length(reason) + COALESCE(octet_length(evidence), 0)) <= 2097152)),
     CONSTRAINT report_check2 CHECK (((revision_id IS NULL) OR (target_kind = ANY (ARRAY['thread'::text, 'post'::text])))),
     CONSTRAINT report_evidence_check CHECK ((char_length(evidence) <= 4096)),
-    CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (outcome = ANY (ARRAY['actioned'::text, 'dismissed'::text])) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND (resolved_by IS NOT NULL)))))),
+    CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND (resolved_by IS NOT NULL)) OR ((outcome = 'withdrawn'::text) AND (decision_id IS NULL) AND (resolved_by IS NULL) AND ((reporter_account_id IS NOT NULL) OR reporter_erased)))))),
     CONSTRAINT report_reason_check CHECK ((reason = ANY (ARRAY['off_topic'::text, 'inappropriate'::text, 'spam'::text, 'illegal'::text, 'other'::text]))),
     CONSTRAINT report_reporter_account_id_check CHECK (((reporter_account_id IS NULL) OR (reporter_account_id <> '00000000-0000-0000-0000-000000000000'::uuid))),
     CONSTRAINT report_reporter_erased_shape CHECK (((NOT reporter_erased) OR ((reporter_account_id IS NULL) AND (evidence IS NULL)))),
@@ -5284,7 +5599,7 @@ CREATE TABLE content.revision (
     CONSTRAINT revision_media_routes_check CHECK (content.media_routes_match(route, media_ids)),
     CONSTRAINT revision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT revision_subject_ids_limit CHECK ((cardinality(subject_ids) <= 128)),
-    CONSTRAINT revision_vote_citation_check CHECK (((vote_citation IS NULL) OR ((jsonb_typeof(vote_citation) = 'object'::text) AND (vote_citation ?& ARRAY['questionId'::text, 'units'::text, 'revision'::text]) AND ((vote_citation - ARRAY['questionId'::text, 'units'::text, 'revision'::text]) = '{}'::jsonb) AND (jsonb_typeof((vote_citation -> 'questionId'::text)) = 'string'::text) AND ((vote_citation ->> 'questionId'::text) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) AND (jsonb_typeof((vote_citation -> 'units'::text)) = 'number'::text) AND ((vote_citation ->> 'units'::text) ~ '^(0|[1-9][0-9]*)$'::text) AND ((((vote_citation ->> 'units'::text))::numeric >= (0)::numeric) AND (((vote_citation ->> 'units'::text))::numeric <= (4096)::numeric)) AND (jsonb_typeof((vote_citation -> 'revision'::text)) = 'number'::text) AND ((vote_citation ->> 'revision'::text) ~ '^[1-9][0-9]*$'::text) AND (((vote_citation ->> 'revision'::text))::numeric <= (2147483647)::numeric))))
+    CONSTRAINT revision_vote_citation_check CHECK (content.valid_review_citations(vote_citation))
 )
 WITH (fillfactor='50');
 ALTER TABLE ONLY content.revision ALTER COLUMN body SET COMPRESSION lz4;
@@ -5463,6 +5778,10 @@ CREATE TABLE content.thread (
     kind text DEFAULT 'discussion'::text NOT NULL,
     review_subject_id uuid,
     review_live boolean DEFAULT true NOT NULL,
+    answer_selection_id uuid,
+    accepted_answer_post_id uuid,
+    accepted_answer_revision_id uuid,
+    CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
     CONSTRAINT thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
@@ -5674,6 +5993,62 @@ ALTER TABLE ONLY content.catalogue_report_candidate
 
 
 --
+-- Name: community_poll_ballot_locator community_poll_ballot_locator_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot_locator
+    ADD CONSTRAINT community_poll_ballot_locator_pkey PRIMARY KEY (route, account_id, thread_id);
+
+
+--
+-- Name: community_poll_ballot community_poll_ballot_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot
+    ADD CONSTRAINT community_poll_ballot_pkey PRIMARY KEY (route, thread_id, account_id);
+
+
+--
+-- Name: community_poll_count community_poll_count_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_count
+    ADD CONSTRAINT community_poll_count_pkey PRIMARY KEY (route, thread_id, option_id, shard);
+
+
+--
+-- Name: community_poll_option community_poll_option_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_pkey PRIMARY KEY (route, thread_id, option_id);
+
+
+--
+-- Name: community_poll_option community_poll_option_route_thread_id_ordinal_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_route_thread_id_ordinal_key UNIQUE (route, thread_id, ordinal);
+
+
+--
+-- Name: community_poll_option community_poll_option_route_thread_id_subject_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_route_thread_id_subject_id_key UNIQUE (route, thread_id, subject_id);
+
+
+--
+-- Name: community_poll community_poll_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll
+    ADD CONSTRAINT community_poll_pkey PRIMARY KEY (route, thread_id);
+
+
+--
 -- Name: conversation_activity_board_frontier conversation_activity_board_frontier_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -5695,6 +6070,14 @@ ALTER TABLE ONLY content.conversation_activity_episode
 
 ALTER TABLE ONLY content.conversation_activity_repair_frontier
     ADD CONSTRAINT conversation_activity_repair_frontier_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: conversation_notice_mute conversation_notice_mute_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.conversation_notice_mute
+    ADD CONSTRAINT conversation_notice_mute_pkey PRIMARY KEY (route, account_id, thread_id);
 
 
 --
@@ -5831,6 +6214,14 @@ ALTER TABLE ONLY content.hosted_chapter_language_namespace
 
 ALTER TABLE ONLY content.hosted_chapter_language_snapshot
     ADD CONSTRAINT hosted_chapter_language_snapshot_pkey PRIMARY KEY (route, catalogue_id, namespace_id, occurrence_id, language);
+
+
+--
+-- Name: hosted_chapter_purchase_binding hosted_chapter_purchase_binding_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_chapter_purchase_binding
+    ADD CONSTRAINT hosted_chapter_purchase_binding_pkey PRIMARY KEY (route, benefit_id);
 
 
 --
@@ -6690,6 +7081,30 @@ ALTER TABLE ONLY content.post
 
 
 --
+-- Name: protected_work_placement protected_work_placement_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.protected_work_placement
+    ADD CONSTRAINT protected_work_placement_pkey PRIMARY KEY (route, catalogue_id, publication_revision_id, occurrence_id, body_language);
+
+
+--
+-- Name: protected_work_release_source_consent protected_work_release_source_consent_binding; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.protected_work_release_source_consent
+    ADD CONSTRAINT protected_work_release_source_consent_binding UNIQUE (route, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language);
+
+
+--
+-- Name: protected_work_release_source_consent protected_work_release_source_consent_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.protected_work_release_source_consent
+    ADD CONSTRAINT protected_work_release_source_consent_pkey PRIMARY KEY (route, consent_id);
+
+
+--
 -- Name: reaction_contribution reaction_contribution_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -7304,6 +7719,27 @@ CREATE INDEX conversation_activity_repair_idx ON content.conversation_activity_e
 
 
 --
+-- Name: conversation_notice_mute_active_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX conversation_notice_mute_active_idx ON content.conversation_notice_mute USING btree (route, account_id, mute_id) WHERE (unmuted_at IS NULL);
+
+
+--
+-- Name: conversation_notice_mute_due_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_notice_mute_due_idx ON content.conversation_notice_mute USING btree (unmuted_at, route) WHERE (unmuted_at IS NOT NULL);
+
+
+--
+-- Name: conversation_notice_mute_expire_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_notice_mute_expire_idx ON content.conversation_notice_mute USING btree (route, unmuted_at, account_id, thread_id) WHERE (unmuted_at IS NOT NULL);
+
+
+--
 -- Name: feed_activity_expiry; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -7549,6 +7985,13 @@ CREATE INDEX knowledge_document_hold ON content.knowledge_document USING btree (
 
 
 --
+-- Name: knowledge_document_trash_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_document_trash_page ON content.knowledge_document USING btree (route, notebook_id, deleted_at DESC, document_id DESC) WHERE ((deleted_at IS NOT NULL) AND (purge_started_at IS NULL) AND (NOT purge_completed) AND (NOT account_erased));
+
+
+--
 -- Name: knowledge_lifecycle_frontier_pending; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -7729,6 +8172,13 @@ CREATE INDEX notice_finalization_route_created_idx ON content.notice_finalizatio
 --
 
 CREATE INDEX notice_recipient_created_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC);
+
+
+--
+-- Name: notice_recipient_mention_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_mention_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'mention'::text);
 
 
 --
@@ -8124,6 +8574,13 @@ CREATE TRIGGER hosted_chapter_language_snapshot_guard BEFORE INSERT OR DELETE OR
 
 
 --
+-- Name: hosted_chapter_purchase_binding hosted_chapter_purchase_binding_guard; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER hosted_chapter_purchase_binding_guard BEFORE INSERT OR DELETE OR UPDATE ON content.hosted_chapter_purchase_binding FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_chapter_purchase_binding();
+
+
+--
 -- Name: hosted_catalogue hosted_locator_pending; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -8467,6 +8924,13 @@ CREATE TRIGGER operation_identity BEFORE INSERT OR DELETE OR UPDATE ON content.o
 
 
 --
+-- Name: post post_erase_community_poll; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER post_erase_community_poll AFTER UPDATE OF availability, purge_started_at, author_erased ON content.post FOR EACH ROW WHEN (((new.reply_to_post_id IS NULL) AND ((new.author_erased AND (NOT old.author_erased)) OR ((new.availability = 'erased'::text) AND ((new.deleted_at IS NULL) OR (new.purge_started_at IS NOT NULL)) AND (NOT ((old.availability = 'erased'::text) AND ((old.deleted_at IS NULL) OR (old.purge_started_at IS NOT NULL)))))))) EXECUTE FUNCTION content.erase_community_poll_opening();
+
+
+--
 -- Name: post post_erasure_guard; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -8492,6 +8956,20 @@ CREATE TRIGGER post_publication_authority AFTER INSERT OR DELETE OR UPDATE OF vi
 --
 
 CREATE TRIGGER post_restored_hosted_locator BEFORE UPDATE OF availability ON content.post FOR EACH ROW EXECUTE FUNCTION content.mark_restored_hosted_locator_pending();
+
+
+--
+-- Name: protected_work_placement protected_work_placement_guard; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER protected_work_placement_guard BEFORE INSERT OR DELETE OR UPDATE ON content.protected_work_placement FOR EACH ROW EXECUTE FUNCTION content.guard_protected_work_placement();
+
+
+--
+-- Name: protected_work_release_source_consent protected_work_release_source_consent_guard; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER protected_work_release_source_consent_guard BEFORE INSERT OR UPDATE ON content.protected_work_release_source_consent FOR EACH ROW EXECUTE FUNCTION content.guard_protected_work_release_source_consent();
 
 
 --
@@ -8680,6 +9158,46 @@ ALTER TABLE ONLY content.board_slow_permit
 
 ALTER TABLE ONLY content.board_slow_permit
     ADD CONSTRAINT board_slow_permit_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.board(route, board_id) ON DELETE CASCADE;
+
+
+--
+-- Name: community_poll_ballot community_poll_ballot_route_thread_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot
+    ADD CONSTRAINT community_poll_ballot_route_thread_id_fkey FOREIGN KEY (route, thread_id) REFERENCES content.community_poll(route, thread_id);
+
+
+--
+-- Name: community_poll_ballot community_poll_ballot_route_thread_id_option_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot
+    ADD CONSTRAINT community_poll_ballot_route_thread_id_option_id_fkey FOREIGN KEY (route, thread_id, option_id) REFERENCES content.community_poll_option(route, thread_id, option_id);
+
+
+--
+-- Name: community_poll_count community_poll_count_route_thread_id_option_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_count
+    ADD CONSTRAINT community_poll_count_route_thread_id_option_id_fkey FOREIGN KEY (route, thread_id, option_id) REFERENCES content.community_poll_option(route, thread_id, option_id);
+
+
+--
+-- Name: community_poll_option community_poll_option_route_thread_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_route_thread_id_fkey FOREIGN KEY (route, thread_id) REFERENCES content.community_poll(route, thread_id);
+
+
+--
+-- Name: community_poll community_poll_route_thread_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll
+    ADD CONSTRAINT community_poll_route_thread_id_fkey FOREIGN KEY (route, thread_id) REFERENCES content.thread(route, thread_id);
 
 
 --
@@ -9883,6 +10401,14 @@ ALTER TABLE ONLY content.post
 
 
 --
+-- Name: protected_work_release_source_consent protected_work_release_source_consent_revision_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.protected_work_release_source_consent
+    ADD CONSTRAINT protected_work_release_source_consent_revision_fkey FOREIGN KEY (route, revision_id) REFERENCES content.revision(route, revision_id) ON DELETE CASCADE;
+
+
+--
 -- Name: realm_discovery_contribution realm_discovery_contribution_route_thread_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9904,6 +10430,14 @@ ALTER TABLE ONLY content.review_census_contribution
 
 ALTER TABLE ONLY content.revision
     ADD CONSTRAINT revision_route_thread_id_post_id_fkey FOREIGN KEY (route, thread_id, post_id) REFERENCES content.post(route, thread_id, post_id);
+
+
+--
+-- Name: thread thread_accepted_answer_revision_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.thread
+    ADD CONSTRAINT thread_accepted_answer_revision_fk FOREIGN KEY (route, thread_id, accepted_answer_post_id, accepted_answer_revision_id) REFERENCES content.revision(route, thread_id, post_id, revision_id);
 
 
 --

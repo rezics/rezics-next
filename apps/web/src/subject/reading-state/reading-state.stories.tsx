@@ -6,7 +6,7 @@ import { PatternStory } from '../../stories/page';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
-const meta = { title: 'Patterns/Subjects/Public reading', parameters: { layout: 'fullscreen' } } satisfies Meta;
+const meta = { title: 'Subjects/Reading/Reading State', parameters: { layout: 'fullscreen' } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

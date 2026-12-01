@@ -117,6 +117,7 @@ test('the shared action exposes localized names, descriptions, visibility and a 
       );
       expect(available).toContain(messages.library_collection_export_download);
       expect(available).toContain(messages.library_collection_export_copy);
+      expect(available).toContain(messages.library_collection_export_markdown_copy);
       expect(available).toContain(messages.library_collection_export_note);
       expect(available).toContain('aria-describedby=');
       expect(available).toContain('role="status"');

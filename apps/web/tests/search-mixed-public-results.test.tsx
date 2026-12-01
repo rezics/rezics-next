@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createRequire } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { locales } from '../src/paraglide/runtime.js';
@@ -173,6 +174,13 @@ test('one mixed native page renders the five kinds in order with current summari
   expect(keys[4]).toBe(JSON.stringify(['library', 'collection', 3, page.hits[0]!.key.id]));
   const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: discovery, locale: 'en' }));
   expect(html.match(/data-slot="list-row"/g)).toHaveLength(7);
+  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { document } = new Window();
+  document.body.innerHTML = html;
+  const hits = Array.from(document.querySelectorAll('[data-slot="discovery-results"] > li'));
+  expect(hits).toHaveLength(discovery.page.hits.length);
+  for (const hit of hits) expect(hit.querySelectorAll('[data-slot="list-row"]')).toHaveLength(1);
+  expect(hits.some((hit) => hit.querySelector('[data-slot="discovery-viewer-facts"]'))).toBe(true);
   expect(html).toContain('/en/collections/00000000-0000-4000-8000-000000000811');
   expect(html).toContain('/en/threads/00000000-0000-4000-8000-000000000811/notes-on-the-atlas');
   expect(html).toContain('/en/subjects/00000000-0000-4000-8000-000000000813/');

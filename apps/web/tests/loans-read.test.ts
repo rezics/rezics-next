@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { KernelClient, LoanMutation } from '@rezics/client';
-import { extendLoan, returnLoan, submitLoan } from '../src/library/loans-read';
+import { createKernelClient, type KernelClient, type LoanMutation } from '@rezics/client';
+import { extendLoan, loadExactLoan, loadLoansPage, returnLoan, submitLoan, voidLoan } from '../src/library/loans-read';
 
 const client = {} as KernelClient;
 const request = new Request('https://site.test/en/library/loans');
@@ -116,4 +116,133 @@ test('loan return posts the mounted copy-loans return path rather than an AIP-13
   );
   expect(paths).toEqual([`POST /v1/copy-loans/${loanId}/return`]);
   expect(result).toEqual({ ok: true, loan: mutation.loan, boundary: mutation.boundary });
+});
+
+test('loan void sends only the exact revision and accepts only its matching void receipt', async () => {
+  const loanId = mutation.loan.id;
+  const idempotencyKey = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+  const terminal = { allowed: false, reason: 'voided' } as const;
+  const voided = {
+    ...mutation.loan,
+    returnedOn: null,
+    state: 'voided',
+    voidedOn: mutation.boundary.today,
+    actions: { extend: terminal, return: terminal, void: terminal },
+  } satisfies LoanMutation['loan'];
+  let reply: LoanMutation['loan'] = voided;
+  let requests = 0;
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      requests++;
+      const actual = new Request(input, init);
+      expect(actual.method).toBe('POST');
+      expect(new URL(actual.url).pathname).toBe(`/v1/copy-loans/${loanId}/void`);
+      expect(actual.headers.get('authorization')).toBe('Bearer owner');
+      expect(actual.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
+      expect(await actual.json()).toEqual({ revision: 1 });
+      return Response.json({ loan: reply, boundary: mutation.boundary });
+    }) as typeof fetch,
+  });
+  const input = { loanId, revision: 1, idempotencyKey };
+  expect(await voidLoan(kernel, authorized, {}, { ...input, revision: 0 })).toEqual({
+    ok: false,
+    reason: 'invalid',
+  });
+  expect(await voidLoan(kernel, authorized, {}, input)).toEqual({
+    ok: true,
+    loan: voided,
+    boundary: mutation.boundary,
+  });
+  reply = { ...voided, revision: 3 };
+  expect(await voidLoan(kernel, authorized, {}, input)).toEqual({ ok: false, reason: 'unavailable' });
+  reply = { ...mutation.loan, returnedOn: null, state: 'voided' };
+  expect(await voidLoan(kernel, authorized, {}, input)).toEqual({ ok: false, reason: 'unavailable' });
+  expect(requests).toBe(3);
+});
+
+test('the private loader admits a voided loan only in History', async () => {
+  const loan = { ...mutation.loan, state: 'voided', returnedOn: null, voidedOn: mutation.boundary.today };
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const filter = new URL(request.url).searchParams.get('filter');
+      return Response.json({
+        filter,
+        boundary: mutation.boundary,
+        generation: 3,
+        items: [
+          {
+            loan,
+            copy: {
+              id: loan.copyId,
+              state: 'missing',
+              revision: null,
+              kind: null,
+              status: null,
+              context: { state: 'missing' },
+            },
+          },
+        ],
+        nextCursor: null,
+      });
+    }) as typeof fetch,
+  });
+  const open = await loadLoansPage(kernel, authorized, {}, { filter: 'open' });
+  expect(open).toMatchObject({ inventoryState: 'unavailable', items: [] });
+  const history = await loadLoansPage(kernel, authorized, {}, { filter: 'history' });
+  expect(history.items.map((item) => item.loan)).toEqual([loan]);
+});
+
+test('the exact loan client reads a private point, accepts terminal history and conceals a missing loan', async () => {
+  const id = mutation.loan.id;
+  const item = {
+    loan: mutation.loan,
+    copy: {
+      id: mutation.loan.copyId,
+      state: 'deleted',
+      revision: null,
+      kind: null,
+      status: null,
+      context: { state: 'missing' },
+    },
+  } as const;
+  let response: { item: { loan: LoanMutation['loan']; copy: typeof item.copy }; boundary: LoanMutation['boundary'] } = {
+    item,
+    boundary: mutation.boundary,
+  };
+  let status = 200;
+  let requests = 0;
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const sent = new Request(input, init);
+      requests++;
+      expect(sent.method).toBe('GET');
+      expect(new URL(sent.url).pathname).toBe(`/v1/copy-loans/${id}`);
+      expect(new URL(sent.url).search).toBe('');
+      expect(sent.headers.get('authorization')).toBe('Bearer owner');
+      expect(sent.cache).toBe('no-store');
+      expect(sent.redirect).toBe('manual');
+      return Response.json(response, { status });
+    }) as typeof fetch,
+  });
+  expect(await loadExactLoan(kernel, authorized, {}, id + '\n')).toEqual({ state: 'unavailable' });
+  expect(await loadExactLoan(kernel, request, {}, id)).toEqual({ state: 'forbidden' });
+  expect(requests).toBe(0);
+  expect(await loadExactLoan(kernel, authorized, {}, id.toUpperCase())).toEqual({
+    state: 'ready',
+    item,
+    boundary: mutation.boundary,
+  });
+  response = { ...response, item: { ...item, loan: { ...item.loan, id: mutation.loan.copyId } } };
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'unavailable' });
+  response = {
+    ...response,
+    item: { ...item, loan: { ...item.loan, actions: { ...item.loan.actions, return: { allowed: true } } } },
+  };
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'unavailable' });
+  status = 404;
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'forbidden' });
+  status = 409;
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'unavailable' });
+  expect(requests).toBe(5);
 });

@@ -1,17 +1,17 @@
 import { expect, test } from 'bun:test';
-import type { RealmDiscoveryCard } from '../src/community/realm-discovery';
+import type { RealmDiscoveryEntry } from '../src/community/realm-discovery';
 import { createRealmDiscoveryWindow, type RealmDiscoveryPage } from '../src/search/realm-discovery-loader';
 import { createRealmPageProgress } from '../src/search/realm-page-progress';
 
 const id = (n: number) => `01a1a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const row = (n: number): RealmDiscoveryCard => ({
+const row = (n: number): RealmDiscoveryEntry => ({
   realmId: id(n),
   spaceId: id(n + 100),
   name: `Realm ${n}`,
   description: '',
   avatar: null,
 });
-const ready = (realms: readonly RealmDiscoveryCard[], next: string | null): RealmDiscoveryPage => ({
+const ready = (realms: readonly RealmDiscoveryEntry[], next: string | null): RealmDiscoveryPage => ({
   kind: 'ready',
   realms,
   next,

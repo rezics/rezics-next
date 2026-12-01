@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { RecordStore, RECORD_LOOKUP_SQL, type RecordRow } from '../src/record-store.ts';
+import { RecordStore, RECORD_LOOKUP_SQL, type RecordRow } from '../src/runtime/record-store.ts';
 
 const row = (source: string, key: string, state: 'present' | 'vanished' = 'present'): RecordRow => ({
   source,

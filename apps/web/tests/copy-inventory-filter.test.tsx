@@ -154,3 +154,36 @@ test('empty native inventories and unavailable inventories have distinct explana
   );
   expect(host.querySelector('form')).toBeNull();
 });
+
+test('the shelf control submits either exact text or unassigned and retains the other predicates', async () => {
+  overwriteGetLocale(() => 'en');
+  const host = window.document.createElement('main');
+  window.document.body.append(host);
+  const root = createRoot(host);
+  const location = ' 🪜 Shelf ';
+  try {
+    await act(async () => root.render(<CopyInventoryFilters {...props} shelf={{ location }} />));
+    const form = host.querySelector('form')!;
+    expect(new window.FormData(form).get('location')).toBe(location);
+    expect(new window.FormData(form).has('locationState')).toBe(false);
+    const mode = form.querySelector<HTMLSelectElement>('select:not([name])')!;
+    await act(async () => {
+      mode.value = 'unassigned';
+      mode.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    expect([...new window.FormData(form).entries()]).toEqual([
+      ['subjectId', query.subjectId],
+      ['kind', 'old.print'],
+      ['status', 'loan'],
+      ['locationState', 'unassigned'],
+    ]);
+    await act(async () => {
+      mode.value = 'all';
+      mode.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    expect([...new window.FormData(form).keys()]).toEqual(['subjectId', 'kind', 'status']);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

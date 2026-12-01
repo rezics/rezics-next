@@ -6,6 +6,7 @@ import type { RealmVotes } from './realm-votes.ts';
 import type { SpaceDependencies, SpaceContext } from './space.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { type RealmPresentation } from './presentation.ts';
+import { type RealmReadingScheduleEntry } from './reading-schedule.ts';
 export type RealmDependencies = SpaceDependencies;
 export type RealmContext = SpaceContext;
 export type RealmInput = Readonly<{
@@ -25,6 +26,7 @@ export type RealmUpdate = Readonly<{
     contextId?: string;
     votes?: RealmVotes;
     presentation?: RealmPresentation;
+    readingSchedule?: readonly RealmReadingScheduleEntry[];
 }>;
 export type Realm = Readonly<{
     realmId: string;

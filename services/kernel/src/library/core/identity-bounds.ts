@@ -17,6 +17,10 @@ const normalize = (sql: string) =>
     .trim();
 
 const equal = (left: string, right: string) => normalize(left) === normalize(right);
+const commandControl = (sql: string, query: IdentityNativeCatalog['time']) =>
+  equal(sql, query.sql) || sql === query.wireSql;
+// Core's compiled JSON codec encodes absent basis and receipts as the JSON null text.
+const absentJson = (value: unknown) => value === null || value === 'null';
 
 function part(values: Partial<LibraryWork> = {}): LibraryWork {
   return {
@@ -114,23 +118,27 @@ function count(value: unknown, max: number): number | undefined {
 function ranged(
   sql: string,
   values: readonly unknown[],
-  limitParameter: number,
+  limit: number | undefined,
   resultBytesPerItem: number,
   candidates: boolean,
   max = 100,
   itemDeclaration?: Bound,
 ): Bound | undefined {
-  const n = count(values[limitParameter - 1], max);
   const query = base(sql, values);
-  if (n === undefined || !query) return undefined;
+  if (limit === undefined || !query) return undefined;
   const item = sumBounds(
     itemDeclaration ?? bound({ candidateKeys: candidates ? 1 : 0, nativeRows: 1 }),
     bound({ bytes: resultBytesPerItem }),
   );
   const tail = bound({ nativeRows: 1, nativePoints: 1, emptySeeks: 1 });
-  const actual = sumBounds(query, repeatBound(item, n), tail);
+  const actual = sumBounds(query, repeatBound(item, limit), tail);
   const ceiling = sumBounds(query, repeatBound(item, max), tail);
   return withinCeiling(actual, ceiling) ? actual : undefined;
+}
+
+/** Standard Query sends this PostgreSQL integer as canonical decimal text. */
+function ownerRawLimit(value: unknown): number | undefined {
+  return typeof value === 'string' && /^(?:[1-9][0-9]?|100)$/.test(value) ? Number(value) : undefined;
 }
 
 function repeatedRows(
@@ -230,6 +238,24 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
     );
   }
 
+  function eventFenceBound(sql: string, values: readonly unknown[], eventType: string): Bound | undefined {
+    if (values.length !== expectedBindCount(sql) || !absentJson(values[3]) || !absentJson(values[4])) return undefined;
+    const events = typeof values[1] === 'string' ? JSON.parse(values[1]) : values[1];
+    if (!Array.isArray(events) || events.length !== 1 || events[0]?.type !== eventType) return undefined;
+    return one(sql, values, 2, 2, 1, 64);
+  }
+
+  function sourceWithdrawalFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
+    if (!Array.isArray(values) || !catalog.selectedBindCeiling(sql, values)) return undefined;
+    let value: Bound | undefined;
+    if (commandControl(sql, catalog.fence)) {
+      value = eventFenceBound(sql, values, 'com.rezics.semantic.identity-scope.retirement.v1');
+    } else if (equal(sql, sqlOf(catalog.commit)) && values[2] === 'identity-scope-cancellation') {
+      value = one(sql, values, 2, 2, 1, 64);
+    }
+    return value ? workDimensions(value) : undefined;
+  }
+
   function nativeOperationBound(sql: string, values: readonly unknown[], work?: IdentityWorkHandle): Bound | undefined {
     if (!Array.isArray(values)) return undefined;
     if (catalog.basisQueries.some((item) => equal(item.sql, sql))) return sourceBasisBound(sql, values);
@@ -250,22 +276,17 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       /^SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/.test(text)
     )
       return point(0, 0, 0, 0);
-    if (equal(sql, sqlOf(catalog.time))) return point(0, 0, 0, 128);
+    if (commandControl(sql, catalog.time)) return point(0, 0, 0, 128);
     if (equal(sql, sqlOf(catalog.partition))) return point(1, 1, 1, 256, 0, 1);
     if (equal(sql, sqlOf(catalog.account))) return point(1, 1, 0, 64, 0, 1);
-    if (equal(sql, sqlOf(catalog.noEffectFence)) && values[2] === null) return point(1, 1, 1, 64, 0, 1);
-    if (equal(sql, sqlOf(catalog.fence)) && values[3] === null && values[4] === null) {
-      if (values.length !== expectedBindCount(sql)) return undefined;
-      const events = typeof values[1] === 'string' ? JSON.parse(values[1]) : values[1];
-      if (
-        !Array.isArray(events) ||
-        events.length !== 1 ||
-        events[0]?.type !== 'com.rezics.semantic.identity-epoch.admitted.v1'
-      )
-        return undefined;
+    if (commandControl(sql, catalog.noEffectFence) && absentJson(values[2])) return point(1, 1, 1, 64, 0, 1);
+    if (commandControl(sql, catalog.fence))
+      return eventFenceBound(sql, values, 'com.rezics.semantic.identity-epoch.admitted.v1');
+    if (
+      equal(sql, sqlOf(catalog.commit)) &&
+      (values[2] === 'library-private-follow-counts' || values[2] === 'identity-scope-registration')
+    )
       return point(2, 2, 1, 64);
-    }
-    if (equal(sql, sqlOf(catalog.commit)) && values[2] === 'library-private-follow-counts') return point(2, 2, 1, 64);
     const plan = selected.plan;
     if (plan && (equal(sql, plan.sql) || equal(sql, catalog.libraryIdentityBoundedPlanSQL)))
       return declaredPoint(sql, values, {
@@ -300,7 +321,7 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       return ranged(
         sql,
         values,
-        6,
+        count(values[5], 100),
         page.output,
         true,
         100,
@@ -343,14 +364,31 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       return repeatedRows(sql, values, 0, rows, points, metadata, output);
     }
     if (equal(sql, sqlOf(catalog.facts))) {
-      const page = ranged(sql, values, 5, 256, true, 100, bound({ candidateKeys: 1, nativeRows: 32, nativePoints: 2 }));
+      const page = ranged(
+        sql,
+        values,
+        ownerRawLimit(values[4]),
+        256,
+        true,
+        100,
+        bound({ candidateKeys: 1, nativeRows: 32, nativePoints: 2 }),
+      );
       return page && sumBounds(page, bound({ nativeRows: 48, nativePoints: 8, emptySeeks: 8 }));
     }
-    if (equal(sql, sqlOf(catalog.labels))) return ranged(sql, values, 5, 256, true);
+    if (equal(sql, sqlOf(catalog.labels))) return ranged(sql, values, ownerRawLimit(values[4]), 256, true);
+    const labelOriginals = catalog.sqlWork.labelOriginals;
+    if (labelOriginals && equal(sql, labelOriginals.sql))
+      return ranged(sql, values, ownerRawLimit(values[4]), labelOriginals.resultBytes, true);
     for (const declaration of Object.values(catalog.sqlWork)) {
       if (!equal(sql, declaration.sql)) continue;
       if (declaration.rangeLimitParameter !== undefined)
-        return ranged(sql, values, declaration.rangeLimitParameter, declaration.resultBytes, true);
+        return ranged(
+          sql,
+          values,
+          count(values[declaration.rangeLimitParameter - 1], 100),
+          declaration.resultBytes,
+          true,
+        );
       const statement = base(sql, values);
       if (!statement) return undefined;
       return sumBounds(
@@ -389,6 +427,7 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       const value = nativeOperationBound(sql, values, work);
       return value ? workDimensions(value) : undefined;
     },
+    sourceWithdrawalFootprint,
     selectedFootprint(sql: string, values: readonly unknown[]) {
       const value = selectedBound(sql, values);
       return value ? workDimensions(value) : undefined;

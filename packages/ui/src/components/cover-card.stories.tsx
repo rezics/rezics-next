@@ -57,6 +57,13 @@ const meta = {
 } satisfies Meta<typeof CoverCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+async function cardActions() {
+  const isSheet = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+  const panel = await settled(await screen.findByRole(isSheet ? 'dialog' : 'menu'));
+  return { panel, remove: within(panel).getByRole(isSheet ? 'button' : 'menuitem', { name: 'Remove' }) };
+}
+
 export const Grid: Story = {
   render: () => <CoverGrid ratio={ratio}>{cards()}</CoverGrid>,
   async play({ canvasElement }) {
@@ -87,16 +94,13 @@ export const Grid: Story = {
     }
     const button = canvas.getByRole('button', { name: /More actions for/ });
     await userEvent.click(button);
-    await expect(
-      within(await settled(await screen.findByRole('menu'))).getByRole('menuitem', { name: 'Remove' }),
-    ).toBeVisible();
+    const actions = await cardActions();
+    await expect(actions.remove).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await dismissed('menu');
-    button.focus();
+    await dismissed(actions.panel);
+    canvas.getByRole('button', { name: /More actions for/ }).focus();
     await userEvent.keyboard('{Enter}');
-    await expect(
-      within(await settled(await screen.findByRole('menu'))).getByRole('menuitem', { name: 'Remove' }),
-    ).toBeVisible();
+    await expect((await cardActions()).remove).toBeVisible();
   },
 };
 export const Row: Story = {
@@ -121,29 +125,14 @@ export const Row: Story = {
 };
 
 export const Shelf: Story = {
-  render: () => (
-    <div className="space-y-6">
-      {(['small', 'medium', 'large'] as const).map((density) => (
-        <CoverGrid key={density} ratio="2:3" density={density}>
-          {subjects.map((subject, index) => (
-            <CoverCard
-              key={subject.id}
-              href={`/${subject.id}`}
-              title={subject.title}
-              cover={{ subject, cover: null, src: () => '' }}
-              status={{ label: 'Reading' }}
-              badge={<span className="rounded bg-primary px-1 text-xs text-primary-foreground">2</span>}
-              meta="Finished yesterday"
-              progress={{ value: 0.42, label: '42%' }}
-              selectable={index === 1}
-              selected={index === 1}
-              onSelectedChange={() => {}}
-              onSelect={() => {}}
-            />
-          ))}
-        </CoverGrid>
-      ))}
-    </div>
+  name: 'Configurable grid density',
+  args: { density: 'medium' },
+  argTypes: { density: { control: 'inline-radio', options: ['small', 'medium', 'large'] } },
+  parameters: { controls: { include: ['density'] } },
+  render: ({ density }) => (
+    <CoverGrid ratio={ratio} density={density}>
+      {cards()}
+    </CoverGrid>
   ),
 };
 
@@ -491,11 +480,10 @@ export const ComposedCompatibility: Story = {
     await userEvent.tab();
     await expect(menuButton).toHaveFocus();
     await userEvent.click(menuButton);
-    await expect(
-      within(await settled(await screen.findByRole('menu'))).getByRole('menuitem', { name: 'Remove' }),
-    ).toBeVisible();
+    const actions = await cardActions();
+    await expect(actions.remove).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await dismissed('menu');
+    await dismissed(actions.panel);
 
     const selectionButton = canvas.getByRole('button', { name: 'Selectable work' });
     await expect(selectionButton).toHaveAttribute('aria-pressed', 'false');
@@ -523,6 +511,7 @@ export const ComposedCompatibility: Story = {
 };
 
 export const Density: Story = {
+  tags: ['!dev', '!autodocs'],
   render: () => (
     <div>
       {(['small', 'medium', 'large'] as const).map((density) => (
@@ -548,6 +537,7 @@ export const Density: Story = {
         const grid = containers[density]!.firstElementChild!;
         await expect(getComputedStyle(grid).gridTemplateColumns.split(' ').length).toBe(counts[density]![index]);
       }
+      containers[density]!.style.width = '';
     }
   },
 };

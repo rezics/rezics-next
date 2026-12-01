@@ -1,5 +1,12 @@
 import type { RefObject } from 'react';
+import {
+  findQuotationMatches,
+  locateQuotationRange,
+  quotationSha256,
+  type QuotationSelector,
+} from '../../knowledge/quotation-location';
 import type { CheckpointAddress, CheckpointView } from './checkpoint-api';
+import { isVisibleChapterBlock } from './chapter-find-text';
 import type { BookPage } from './source';
 
 type DocumentPosition = NonNullable<CheckpointAddress['documentPosition']>;
@@ -8,6 +15,16 @@ type DocumentPosition = NonNullable<CheckpointAddress['documentPosition']>;
 export type CheckpointPosition = {
   capture: (controls: HTMLElement | null) => DocumentPosition | null;
   restore: (checkpoint: CheckpointView, controls: HTMLElement | null) => void;
+  hasAnchor: (position: DocumentPosition) => boolean;
+  reveal: (position: DocumentPosition, controls: HTMLElement | null, options?: { focus: boolean }) => boolean;
+};
+
+type QuotationTarget = { offset: number; length: number } & ({ sha256: string } | { text: string });
+type QuotationReveal = { state: 'opened'; selector: QuotationSelector } | { state: 'retired' | 'unavailable' };
+
+export type ReaderPassagePosition = CheckpointPosition & {
+  findQuotation: (exact: string) => ReturnType<typeof findQuotationMatches>;
+  revealQuotation: (blockId: string, target: QuotationTarget, controls: HTMLElement | null) => Promise<QuotationReveal>;
 };
 
 export function matchesCheckpointChapter(address: CheckpointAddress, page: BookPage): boolean {
@@ -34,15 +51,37 @@ export function sameCheckpointPosition(
 function checkpointInsets(viewport: Window, controls: HTMLElement | null) {
   const frame = controls?.closest<HTMLElement>('[data-slot="reading-position"]');
   const header = frame ? Number.parseFloat(viewport.getComputedStyle(frame).scrollMarginTop) || 0 : 0;
-  return { header, pinned: frame?.dataset.pinned !== 'false' };
+  return { header, panel: frame ?? controls, pinned: frame?.dataset.pinned !== 'false' };
 }
 
 function visibleTop(viewport: Window, controls: HTMLElement | null): number {
-  const { header } = checkpointInsets(viewport, controls);
-  const rect = controls?.getBoundingClientRect();
+  const { header, panel } = checkpointInsets(viewport, controls);
+  const rect = panel?.getBoundingClientRect();
   // Do not select text behind the app header or an on-screen checkpoint panel.
   const covered = rect && rect.top < viewport.innerHeight && rect.bottom > header ? rect.bottom : header;
   return covered + 16;
+}
+
+function checkpointAnchor(body: HTMLElement, blockId: string): HTMLElement | undefined {
+  const css = body.ownerDocument.defaultView?.CSS;
+  if (typeof css?.escape === 'function' && !blockId.includes('\0')) {
+    return body.querySelector<HTMLElement>(`[data-block-id="${css.escape(blockId)}"]`) ?? undefined;
+  }
+  for (const element of body.querySelectorAll<HTMLElement>('[data-block-id]')) {
+    if (element.getAttribute('data-block-id') === blockId) return element;
+  }
+}
+
+function visibleAnchor(body: HTMLElement, anchor: HTMLElement | undefined): anchor is HTMLElement {
+  if (!anchor || !isVisibleChapterBlock(body, anchor)) return false;
+  const rect = anchor.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+function revealReadingTop(viewport: Window, top: number, controls: HTMLElement | null) {
+  const { header, panel, pinned } = checkpointInsets(viewport, controls);
+  const inset = header + (pinned ? (panel?.getBoundingClientRect().height ?? 0) : 0) + 16;
+  viewport.scrollBy({ top: top - inset, behavior: 'instant' });
 }
 
 /** One bounded, explicit Save scan. Geometry chooses a block, never a character offset. */
@@ -72,7 +111,7 @@ export function createCheckpointPosition(
   page: BookPage | null,
   article: RefObject<HTMLElement | null>,
   isCurrent: () => boolean,
-): CheckpointPosition & { connect: () => () => void } {
+): ReaderPassagePosition & { connect: () => () => void } {
   let connected = false;
   let attempted = false;
   let moved = false;
@@ -80,8 +119,23 @@ export function createCheckpointPosition(
   let startX = 0;
   let startY = 0;
   let frame: number | null = null;
+  let quotationIntent: object | null = null;
   const currentArticle = () => (connected && isCurrent() && page?.kind === 'chapter' ? article.current : null);
   const changedViewport = (viewport: Window) => armed && (viewport.scrollX !== startX || viewport.scrollY !== startY);
+  const revealExplicit = (anchor: HTMLElement, top: number, controls: HTMLElement | null, focus?: boolean) => {
+    const viewport = anchor.ownerDocument.defaultView!;
+    quotationIntent = null;
+    attempted = true;
+    if (frame !== null) viewport.cancelAnimationFrame(frame);
+    frame = null;
+    revealReadingTop(viewport, top, controls);
+    if (!focus) return;
+    if (!anchor.hasAttribute('tabindex')) {
+      anchor.setAttribute('tabindex', '-1');
+      anchor.addEventListener('blur', () => anchor.removeAttribute('tabindex'), { once: true });
+    }
+    anchor.focus({ preventScroll: true });
+  };
   return {
     connect() {
       const body = article.current;
@@ -100,6 +154,7 @@ export function createCheckpointPosition(
       });
       const cancel = () => {
         moved = true;
+        quotationIntent = null;
       };
       const pointer = (event: Event) => {
         const target = event.target;
@@ -115,6 +170,7 @@ export function createCheckpointPosition(
         if (changedViewport(viewport)) cancel();
       };
       const key = (event: KeyboardEvent) => {
+        quotationIntent = null;
         if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) cancel();
       };
       viewport.addEventListener('wheel', cancel, { passive: true });
@@ -124,6 +180,7 @@ export function createCheckpointPosition(
       viewport.addEventListener('scroll', scroll, true);
       return () => {
         connected = false;
+        quotationIntent = null;
         viewport.cancelAnimationFrame(arm);
         if (frame !== null) viewport.cancelAnimationFrame(frame);
         viewport.removeEventListener('wheel', cancel);
@@ -136,6 +193,54 @@ export function createCheckpointPosition(
     capture(controls) {
       const body = currentArticle();
       return body ? captureCheckpointBlock(body, controls) : null;
+    },
+    hasAnchor({ blockId }) {
+      const body = currentArticle();
+      return body !== null && visibleAnchor(body, checkpointAnchor(body, blockId));
+    },
+    reveal({ blockId }, controls, options) {
+      const body = currentArticle();
+      if (!body) return false;
+      const anchor = checkpointAnchor(body, blockId);
+      if (!visibleAnchor(body, anchor)) return false;
+      revealExplicit(anchor, anchor.getBoundingClientRect().top, controls, options?.focus);
+      return true;
+    },
+    findQuotation(exact) {
+      const body = currentArticle();
+      return body
+        ? findQuotationMatches(body, exact, (element) => isVisibleChapterBlock(body, element))
+        : { state: 'matches', matches: [] };
+    },
+    async revealQuotation(blockId, target, controls) {
+      const intent = {};
+      quotationIntent = intent;
+      const body = currentArticle();
+      if (!body) return { state: 'retired' };
+      const anchor = checkpointAnchor(body, blockId);
+      if (!visibleAnchor(body, anchor)) return { state: 'unavailable' };
+      const visible = (element: HTMLElement) => isVisibleChapterBlock(body, element);
+      const candidate = locateQuotationRange(anchor, target, visible);
+      if (!candidate || ('text' in target && candidate.text !== target.text)) return { state: 'unavailable' };
+      const stillCurrent = () => quotationIntent === intent && currentArticle() === body;
+      let sha256: string;
+      try {
+        sha256 = await quotationSha256(candidate.text);
+      } catch {
+        return { state: stillCurrent() ? 'unavailable' : 'retired' };
+      }
+      if (!stillCurrent()) return { state: 'retired' };
+      if (('sha256' in target && sha256 !== target.sha256) || !visibleAnchor(body, anchor))
+        return { state: 'unavailable' };
+      const confirmed = locateQuotationRange(anchor, target, visible);
+      if (confirmed?.text !== candidate.text) return { state: 'unavailable' };
+      const rect = confirmed.range.getClientRects()[0];
+      if (!rect || rect.width <= 0 || rect.height <= 0) return { state: 'unavailable' };
+      revealExplicit(anchor, rect.top, controls, true);
+      const selection = anchor.ownerDocument.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(confirmed.range);
+      return { state: 'opened', selector: { offset: target.offset, length: target.length, sha256 } };
     },
     restore(checkpoint, controls) {
       if (attempted) return;
@@ -151,31 +256,13 @@ export function createCheckpointPosition(
         !matchesCheckpointChapter(checkpoint.address, page)
       )
         return;
-      const { blockId } = checkpoint.address.documentPosition;
-      // Look up the exact block within the admitted article without collecting every anchor.
-      const css = body.ownerDocument.defaultView?.CSS;
-      let anchor: HTMLElement | null = null;
-      if (typeof css?.escape === 'function' && !blockId.includes('\0')) {
-        anchor = body.querySelector<HTMLElement>(`[data-block-id="${css.escape(blockId)}"]`);
-      } else {
-        for (const element of body.querySelectorAll<HTMLElement>('[data-block-id]')) {
-          if (element.getAttribute('data-block-id') !== blockId) continue;
-          anchor = element;
-          break;
-        }
-      }
+      const anchor = checkpointAnchor(body, checkpoint.address.documentPosition.blockId);
       if (!anchor) return;
       const viewport = body.ownerDocument.defaultView!;
       frame = viewport.requestAnimationFrame(() => {
         frame = null;
-        if (currentArticle() !== body || moved || changedViewport(viewport) || !body.contains(anchor)) return;
-        const rect = anchor.getBoundingClientRect();
-        // A hidden spoiler or otherwise unrendered anchor must not redirect the viewport.
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const { header, pinned } = checkpointInsets(viewport, controls);
-        // A pinned panel follows the restored block; an unpinned one scrolls out of the way.
-        const inset = header + (pinned ? (controls?.getBoundingClientRect().height ?? 0) : 0) + 16;
-        viewport.scrollBy({ top: rect.top - inset, behavior: 'instant' });
+        if (currentArticle() !== body || moved || changedViewport(viewport) || !visibleAnchor(body, anchor)) return;
+        revealReadingTop(viewport, anchor.getBoundingClientRect().top, controls);
       });
     },
   };

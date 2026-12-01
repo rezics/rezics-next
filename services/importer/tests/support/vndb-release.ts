@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
-import type { CrossMediaPort } from '../../src/cross-media-seed.ts';
+import type { CrossMediaPort } from '../../src/dev-fixtures/seed/cross-media-seed.ts';
 import { reviewedSubjectReadbackFixture, sourceRecordMetadataFixture } from '../transport-driver.ts';
 
 type SuccessfulWrite = Extract<BatchWriteResult['results'][number], { status: 200 | 201 }>;

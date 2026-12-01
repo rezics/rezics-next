@@ -40,7 +40,7 @@ CREATE TABLE launcher.package (
     summary text NOT NULL,
     subject_id uuid,
     live_count bigint NOT NULL,
-    CONSTRAINT package_kind_check CHECK ((kind = ANY (ARRAY['overlay-panel'::text, 'minecraft-mod'::text]))),
+    CONSTRAINT package_kind_check CHECK ((kind = ANY (ARRAY['overlay-panel'::text, 'minecraft-mod'::text, 'native-game'::text]))),
     CONSTRAINT package_live_count_check CHECK ((live_count >= 0))
 );
 
@@ -54,12 +54,23 @@ CREATE TABLE launcher.release (
     id text NOT NULL COLLATE pg_catalog."C",
     version text NOT NULL,
     compatibility jsonb NOT NULL,
-    artifact_url text NOT NULL,
-    artifact_size bigint NOT NULL,
-    artifact_sha256 text NOT NULL,
+    artifact_url text,
+    artifact_size bigint,
+    artifact_sha256 text,
     requirements jsonb NOT NULL,
     published_at timestamp(3) with time zone NOT NULL,
     withdrawn_at timestamp with time zone,
+    provenance jsonb,
+    artifacts jsonb,
+    CONSTRAINT release_artifact_kind_check CHECK (
+CASE (compatibility ->> 'kind'::text)
+    WHEN 'native-game'::text THEN ((artifact_url IS NULL) AND (artifact_size IS NULL) AND (artifact_sha256 IS NULL) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND
+    CASE jsonb_typeof(artifacts)
+        WHEN 'array'::text THEN ((jsonb_array_length(artifacts) >= 1) AND (jsonb_array_length(artifacts) <= 4))
+        ELSE false
+    END AND (requirements = '[]'::jsonb))
+    ELSE ((artifact_url IS NOT NULL) AND (artifact_size IS NOT NULL) AND (artifact_sha256 IS NOT NULL) AND (provenance IS NULL) AND (artifacts IS NULL))
+END),
     CONSTRAINT release_artifact_sha256_check CHECK ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT release_artifact_size_check CHECK (((artifact_size >= 1) AND (artifact_size <= '2147483648'::bigint)))
 );

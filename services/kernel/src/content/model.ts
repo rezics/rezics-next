@@ -83,6 +83,7 @@ export type ItemMetadata = Readonly<{
   sha256: string;
   mediaIds: readonly MediaId[];
   voteCitation: ReviewVoteCitation | null;
+  voteCitations?: ReviewVoteCitation[];
 }>;
 
 export type RevisionMetadata = Readonly<{
@@ -99,6 +100,7 @@ export type RevisionMetadata = Readonly<{
   sha256: string;
   mediaIds: readonly MediaId[];
   voteCitation: ReviewVoteCitation | null;
+  voteCitations?: ReviewVoteCitation[];
 }>;
 
 export type ErasedPlaceholder = Readonly<{
@@ -168,6 +170,8 @@ export type ThreadInput = Readonly<{
   boardId: BoardId;
   visibility: 'published' | 'draft' | 'protected';
   voteCitation?: ReviewVoteCitation;
+  voteCitations?: ReviewVoteCitation[];
+  poll?: import('./community-poll-store.ts').CommunityPollInput;
 }>;
 export type PostInput = Readonly<{
   threadId: ThreadId;
@@ -181,7 +185,7 @@ export type PostInput = Readonly<{
 }>;
 export type RevisionInput = Readonly<{
   threadId: ThreadId;
-  /** Review opening title, committed with this body revision. */
+  /** Thread opening title, committed with this body revision. */
   title?: string;
   visibility?: 'published' | 'draft';
   itemId: PostId;
@@ -190,10 +194,15 @@ export type RevisionInput = Readonly<{
   subjectIds?: readonly ContentId[];
   boardId?: BoardId;
   mediaIds?: readonly MediaId[];
-  /** Head the caller last observed. Null omits the check; the digest still records it. */
+  /** Head the caller last observed. Required for discussion titles; the digest records an omitted head. */
   expectedRevisionId?: string | null;
   voteCitation?: ReviewVoteCitation;
+  voteCitations?: ReviewVoteCitation[];
 }>;
+export type PostBlockRevisionInput = Pick<RevisionInput, 'threadId' | 'itemId'> &
+  Readonly<{
+    block: Readonly<{ baseRevisionId: string; sourceRevisionId: string; blockId: string }>;
+  }>;
 export type RequestContext = Readonly<{ idempotencyKey: string; deadline: number; requestId: string }>;
 export type AnchoredPosition = Readonly<{ partition: Partition; epoch: number; position: bigint }>;
 export type Anchored<T> = Readonly<{ value: T; anchor: AnchoredPosition }>;

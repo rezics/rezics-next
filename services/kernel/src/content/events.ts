@@ -12,6 +12,8 @@ import { REPORT_EVENTS } from './report-events.ts';
 import { SOURCE_FENCE_EVENTS } from './source-fence-events.ts';
 
 export const REACTION_KINDS = ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'] as const;
+export const COMMUNITY_POLL_BALLOT_CHANGED = 'com.rezics.content.community-poll.ballot-changed.v1';
+export const COMMUNITY_POLL_CLOSED = 'com.rezics.content.community-poll.closed.v1';
 const reactionKind = Type.Enum(REACTION_KINDS);
 
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
@@ -92,6 +94,10 @@ export function CONTENT_EVENTS() {
           { notebookId: UUID, subjectId: UUID, structureRevisionId: UUID },
           { additionalProperties: false },
         ),
+        'com.rezics.content.knowledge.notebook.renamed.v1': Type.Object(
+          { notebookId: UUID, metadataRevisionId: UUID },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.knowledge.document.created.v1': Type.Object(
           { notebookId: UUID, documentId: UUID, placementId: UUID, revisionId: UUID, structureRevisionId: UUID },
           { additionalProperties: false },
@@ -169,6 +175,11 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        [COMMUNITY_POLL_BALLOT_CHANGED]: Type.Object(
+          { accountId: UUID, threadId: UUID },
+          { additionalProperties: false },
+        ),
+        [COMMUNITY_POLL_CLOSED]: Type.Object({}, { additionalProperties: false }),
         ...OPERATION_EVENTS,
         ...BOARD_EVENTS,
         'com.rezics.content.author-item.projected.v1': Type.Object(

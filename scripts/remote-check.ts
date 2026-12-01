@@ -335,6 +335,8 @@ export type RemoteCheck = {
   workspace: string;
   /** Disable reusable immutable Git packs in a disposable workspace owned by the caller. */
   reuseGitSnapshotCache?: boolean;
+  /** Explicit compatibility opt-in for callers that own a durable Origin publisher journal. */
+  publishGitSnapshot?: boolean;
   cwd?: string;
   command: string[];
   /** Repository-declared workspace preparation, run after frozen install and before the command. */
@@ -2334,9 +2336,6 @@ flock -u 8
 exec 8>&-
 flock -u 6
 exec 6>&-
-mkdir -p ${ROOT}/bases
-# Retirement holds the bases lock only for renames; the parent slot descriptors stay open meanwhile.
-${retireExpiredBasesShell()}
 echo "SLOTS ${count}"
 run_id=
 run_directory=
@@ -5900,7 +5899,10 @@ export function cleanupScript(id: string, directory: string, unacknowledgedLease
   return `run_id=${quote(id)}
 run_slice=${runSlice(id)}
 run_directory=${quote(directory)}
-${cleanupCommands(true, 'controller-cleanup', false, unacknowledgedLeaseHost)}`;
+${cleanupCommands(true, 'controller-cleanup', false, unacknowledgedLeaseHost)}
+if [ -d ${quote(`${ROOT}/bases`)} ]; then
+  ${retireExpiredBasesShell()} </dev/null >/dev/null 2>&1 || true
+fi`;
 }
 
 export function stopRunScript(id: string, retainLeaseForReturns = false): string {
@@ -5927,37 +5929,35 @@ if systemctl is-active --quiet ${slice}; then exit 1; fi
 printf 'STOPPED\\n'`;
 }
 
-/** Serializes stale-base cleanup and reports the immutable current base used by this upload. */
 /**
- * Moves expired immutable bases aside under `bases/.lock`, then deletes them after the lock is released. A recursive
- * delete under the lock held every base lookup until it finished. Each run retires into its own directory, so
- * concurrent runs cannot remove one another's entries. The current base is never retired.
+ * Moves expired immutable bases aside during run cleanup, once the exclusive lock is available without waiting.
+ * Deletes run after releasing the lock. Both the current pointer and its target are kept.
  */
 export function retireExpiredBasesShell(root: string = ROOT): string {
-  return `retired=${root}/bases/.retired-$$
-mkdir -p "$retired"
-(
-  exec 9>"${root}/bases/.lock"
-  flock -x 9
-  current=$(readlink -f ${root}/bases/current 2>/dev/null || true)
-  for base in ${root}/bases/*; do
-    [ -d "$base" ] || continue
+  const bases = `${root}/bases`;
+  return `(
+  exec 9>>${quote(`${bases}/.lock`)}
+  flock -n -x 9 || exit 0
+  current=$(readlink -f ${quote(`${bases}/current`)} 2>/dev/null || true)
+  retired=$(mktemp -d ${quote(`${bases}/.retired-XXXXXX`)}) || exit 1
+  for base in ${quote(bases)}/*; do
+    [ -d "$base" ] && [ ! -L "$base" ] || continue
     [ "$base" = "$current" ] && continue
     if [ -n "$(find "$base" -maxdepth 0 -mmin +${BASE_RETENTION_SECONDS / 60})" ]; then mv -- "$base" "$retired/" || true; fi
   done
   flock -u 9
-)
-(rm -rf -- "$retired" </dev/null >/dev/null 2>&1 &)`;
+  exec 9>&-
+  (rm -rf -- "$retired" </dev/null >/dev/null 2>&1 &)
+)`;
 }
 
 function baseStateScript(): string {
   return `# REMOTE_CHECK_BASE_STATE
 set -eu
 mkdir -p ${ROOT}/bases
-${retireExpiredBasesShell()}
 current=$(readlink -f ${ROOT}/bases/current 2>/dev/null || true)
-if [ -n "$current" ] && [ -d "$current" ]; then
-  age=$(( $(date +%s) - $(stat -c %Y "$current") ))
+if [ -n "$current" ] && [ -d "$current" ] && modified=$(stat -c %Y "$current" 2>/dev/null); then
+  age=$(( $(date +%s) - modified ))
   printf 'BASE %s\\nAGE %s\\n' "$current" "$age"
 else
   printf 'BASE -\\nAGE -\\n'
@@ -5965,44 +5965,47 @@ fi
 if rsync --version 2>/dev/null | grep -qi zstd; then echo ZSTD 1; else echo ZSTD 0; fi`;
 }
 
-/** Refreshes only when the current immutable base is old enough; replacing the symlink is atomic. */
-function refreshBaseScript(id: string, directory: string, gitArtifactRelativePath?: string): string {
+/** Refreshes an old base when active uploads leave the lock available; replacing current is atomic. */
+export function refreshBaseScript(id: string, directory: string, gitArtifactRelativePath?: string, root = ROOT): string {
+  const bases = `${root}/bases`;
+  const staging = `${bases}/.new-${id}`;
   const removeGitArtifacts =
     gitArtifactRelativePath === undefined
       ? ''
-      : `rm -rf -- ${quote(`${ROOT}/bases/.new-${id}/${gitArtifactRelativePath}`)}`;
+      : `rm -rf -- ${quote(`${staging}/${gitArtifactRelativePath}`)}`;
   const removeProducerControls = [
     ...REMOTE_CHECK_PRODUCER_CONTROL_FILES,
     ...REMOTE_CHECK_PRODUCER_CONTROL_DIRECTORIES,
     ...REMOTE_CHECK_RUN_SCRATCH_PATHS,
   ]
-    .map((path) => `rm -rf -- ${quote(`${ROOT}/bases/.new-${id}/${path}`)}`)
+    .map((path) => `rm -rf -- ${quote(`${staging}/${path}`)}`)
     .join('\n  ');
   return `# REMOTE_CHECK_BASE_REFRESH
 set -eu
 if [ -d ${quote(directory)} ]; then
-mkdir -p ${ROOT}/bases
-exec 9>"${ROOT}/bases/.lock"
-flock -x 9
-current=$(readlink -f ${ROOT}/bases/current 2>/dev/null || true)
+mkdir -p ${quote(bases)}
+(
+exec 9>>${quote(`${bases}/.lock`)}
+flock -n -x 9 || exit 0
+current=$(readlink -f ${quote(`${bases}/current`)} 2>/dev/null || true)
 refresh=0
 if [ -z "$current" ] || [ ! -d "$current" ]; then refresh=1
 else age=$(( $(date +%s) - $(stat -c %Y "$current") )); [ "$age" -ge ${BASE_REFRESH_INTERVAL_SECONDS} ] && refresh=1 || true
 fi
 if [ "$refresh" -eq 1 ]; then
   name="$(date +%s)-${id}"
-  staging=${ROOT}/bases/.new-${id}
-  target=${ROOT}/bases/$name
+  staging=${quote(staging)}
+  target=${quote(bases)}/$name
   rm -rf -- "$staging"
   mkdir -p "$staging"
   cp -a ${quote(directory)}/. "$staging"/
   ${removeProducerControls}
   ${removeGitArtifacts}
   mv -- "$staging" "$target"
-  ln -s "$target" ${ROOT}/bases/.current-${id}
-  mv -Tf ${ROOT}/bases/.current-${id} ${ROOT}/bases/current
+  ln -s "$target" ${quote(`${bases}/.current-${id}`)}
+  mv -Tf ${quote(`${bases}/.current-${id}`)} ${quote(`${bases}/current`)}
 fi
-flock -u 9
+)
 fi`;
 }
 
@@ -7145,8 +7148,8 @@ async function selectPlacement(
   signal: AbortSignal,
   pollMs: number,
   giveUpIfUnanswered: boolean,
+  transportFailedHosts: ReadonlySet<string>,
   onAnswered?: () => void,
-  excluded = new Set<string>(),
 ): Promise<Host | null> {
   let answered = false;
   const waitStarted = performance.now();
@@ -7164,9 +7167,8 @@ async function selectPlacement(
     while (true) {
       if (signal.aborted) throw new Aborted();
       const current = hosts();
-      const available = current.filter(({ name }) => !excluded.has(name));
       const ranked = await rankedHosts(
-        available,
+        current,
         signal,
         requestedSlots,
         estimateMs,
@@ -7204,12 +7206,14 @@ async function selectPlacement(
               : ordinaryCapacity >= requestedSlots,
         );
         if (viable.length > 0) {
-          const immediatelyStartable = viable.filter(({ freeSlots }) => freeSlots >= requestedSlots);
+          const untried = viable.filter(({ host }) => !transportFailedHosts.has(host.name));
+          const preferred = untried.length > 0 ? untried : viable;
+          const immediatelyStartable = preferred.filter(({ freeSlots }) => freeSlots >= requestedSlots);
           const startableOrdinary = immediatelyStartable.filter(({ host }) => !host.fallback);
           if (immediatelyStartable.length > 0)
             return (startableOrdinary.length ? startableOrdinary : immediatelyStartable)[0]!.host;
-          const ordinary = viable.filter(({ host }) => !host.fallback);
-          return (ordinary.length ? ordinary : viable)[0]!.host;
+          const ordinary = preferred.filter(({ host }) => !host.fallback);
+          return (ordinary.length ? ordinary : preferred)[0]!.host;
         }
       } else if (!answered && giveUpIfUnanswered) {
         return null;
@@ -7786,7 +7790,7 @@ type FinishedRsync = { code: number; bytesSent?: number; vanishedFiles: number }
 
 function rsyncProgressBytes(line: string): number | undefined {
   const match = line.match(
-    /^\s*((?:\d+|\d{1,3}(?:,\d{3})+))\s+(100|[1-9]?\d)%(?:\s+(?:(?:\d+(?:\.\d+)?|--\.-)\s*[kMGT]?B\/s\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+\(xfr#\d+,\s+(?:to-chk|ir-chk)=\d+\/\d+\))?))?\s*$/,
+    /^\s*((?:\d+|\d{1,3}(?:,\d{3})+))B?\s+(100|[1-9]?\d)%(?:\s+(?:(?:\d+(?:\.\d+)?|--\.-)\s*[kKMGT]?B\/s\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+\(xfr#\d+,\s+(?:to-chk|ir-chk)=\d+\/\d+\))?))?\s*$/,
   );
   if (!match) return undefined;
   const bytes = Number(match[1]!.replaceAll(',', ''));
@@ -8530,17 +8534,20 @@ async function uploadRun(
       if (!transfer.stage) {
         const directory = mkdtempSync(join(localTemp, `remote-check-git-${id}-`));
         try {
-          const publication = {
-            ref: `refs/checks/${randomUUID()}`,
-            retain: retainCheckGit(options),
-            deadlineMs:
-              Date.now() +
-              configuredTimeout(
-                options.preparationTimeoutMs,
-                'REMOTE_CHECK_PREPARATION_TIMEOUT_MS',
-                DEFAULT_PREPARATION_TIMEOUT_MS,
-              ),
-          };
+          const publication =
+            options.publishGitSnapshot === true
+              ? {
+                  ref: `refs/checks/${randomUUID()}`,
+                  retain: retainCheckGit(options),
+                  deadlineMs:
+                    Date.now() +
+                    configuredTimeout(
+                      options.preparationTimeoutMs,
+                      'REMOTE_CHECK_PREPARATION_TIMEOUT_MS',
+                      DEFAULT_PREPARATION_TIMEOUT_MS,
+                    ),
+                }
+              : undefined;
           const manifest = await stageCheckGit(options.workspace, directory, publication, staging);
           transfer.stage = { directory, manifest };
         } catch (error) {
@@ -8835,8 +8842,8 @@ async function recoverPreparedInputs(prepared: PreparedRun): Promise<RemotePrepa
   const script = `# REMOTE_CHECK_PREPARED_INPUTS\nfile=${quote(file)}; if [ -r "$file" ]; then head -c 4096 "$file"; else exit 4; fi`;
   try {
     const result = await boundedSsh(prepared.host, prepared.connectionId, script, 'prepared input evidence', 5_000);
-    if (result.code !== 0 || Buffer.byteLength(result.output) > 4096) return null;
-    const value: unknown = JSON.parse(result.output);
+    if (result.code !== 0 || Buffer.byteLength(result.stdout) > 4096) return null;
+    const value: unknown = JSON.parse(result.stdout);
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const item = value as Record<string, unknown>;
     if (
@@ -9006,7 +9013,7 @@ print(json.dumps({'native':read_json('physical-run-status.json'),'preparedInputs
     'reconciliation status',
     10_000,
   );
-  if (observed.code !== 0 || Buffer.byteLength(observed.output) > 96 * 1024)
+  if (observed.code !== 0 || Buffer.byteLength(observed.stdout) > 96 * 1024)
     throw new RemoteTransportError(
       host.name,
       'reconciliation status',
@@ -9020,7 +9027,7 @@ print(json.dumps({'native':read_json('physical-run-status.json'),'preparedInputs
   const evidenceFailures: string[] = [];
   let root: Record<string, unknown>;
   try {
-    const value: unknown = JSON.parse(observed.output);
+    const value: unknown = JSON.parse(observed.stdout);
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid reconciliation response');
     root = value as Record<string, unknown>;
     if (
@@ -9850,13 +9857,8 @@ async function runWithTransportRetries(
       console.error(`remote-check: retrying transport failure on ${lastFailure!.host} with code ${lastFailure!.code}`);
       await sleep(delay, signal);
     }
-    const hostProvider: HostProvider = () => {
-      const current = hostsForRound();
-      const preferred = current.filter(({ name }) => !failedHosts.has(name));
-      return preferred.length > 0 ? preferred : current;
-    };
     const host = await selectPlacement(
-      hostProvider,
+      hostsForRound,
       slots,
       options.estimateMs,
       options.gate ?? false,
@@ -9865,6 +9867,7 @@ async function runWithTransportRetries(
       signal,
       options.pollMs ?? 5000,
       giveUpIfUnanswered && !answered,
+      failedHosts,
       () => {
         answered = true;
         onAnswered?.();
@@ -9882,6 +9885,7 @@ async function runWithTransportRetries(
     let managedByRun = false;
     let uploaded = false;
     let allocationPublished = false;
+    let rehomedCleanup: RemoteCleanupReceipt;
     try {
       const control = sshControlContext.getStore();
       if (control) control.run = id;
@@ -9914,13 +9918,12 @@ async function runWithTransportRetries(
         transferTimeout(options),
         prepared.directory,
       );
-      if (!lease) {
-        await cleanupPreparedRun(prepared);
-        continue;
+      if (lease) {
+        prepared.host = lease.host;
+        managedByRun = true;
+        return await runLeased(lease, prepared, options, slotWaitStarted, performance.now(), signal);
       }
-      prepared.host = lease.host;
-      managedByRun = true;
-      return await runLeased(lease, prepared, options, slotWaitStarted, performance.now(), signal);
+      rehomedCleanup = await cleanupPreparedRun(prepared);
     } catch (error) {
       if (!managedByRun && allocationPublished) {
         let cleanup: RemoteCleanupReceipt | null = null;
@@ -9952,7 +9955,13 @@ async function runWithTransportRetries(
       lastFailure = error;
       failedHosts.add(error.host);
       transportAttempts += 1;
+      continue;
     }
+    await options.notStarted?.(
+      { host: host.name, run: id },
+      rehomedCleanup,
+      'placement changed before command execution',
+    );
   }
   throw lastFailure;
 }

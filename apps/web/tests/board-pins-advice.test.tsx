@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { boardPinAdviceInput, receiveBoardPinAdvice, type BoardPinAdviceQuery } from '../src/threads/board-pins/advice';
-import { readBoardPinAdviceRequest } from '../src/threads/board-pins/native';
+import { readBoardPinAdviceRequest, readBoardPinBoardRequest } from '../src/threads/board-pins/native';
 import { productionBoardPinProducer } from '../src/threads/board-pins/producer';
 import { SESSION_COOKIE } from '../src/session/cookies';
+import { boardOpeningCard, boardOpeningExample, boardOpeningId } from '../src/threads/board-opening-fixtures';
 
 const boardId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b3';
 const threadId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b4';
@@ -51,6 +52,39 @@ const sessionRequest = (signal?: AbortSignal) =>
   });
 const adviceInput = { boardId, viewerId, selected, pinRevision: '4' as const };
 
+test('pin readback preserves the filtered Board route and its currently observed question statuses', async () => {
+  const row = boardOpeningCard(2);
+  const questions = [{ threadId: row.thread.id, status: 'unaccepted' }];
+  const page = { ...boardOpeningExample(), threads: [row], pinnedThreads: [] };
+  let projection: typeof questions | undefined = questions;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      expect(url.pathname).toBe(`/v1/boards/${boardOpeningId}/page`);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        sort: 'new',
+        cursor: 'filter/+frontier==',
+        questionStatus: 'unaccepted',
+      });
+      return Response.json({ ...page, questions: projection });
+    }) as typeof fetch,
+  });
+  const read = () =>
+    readBoardPinBoardRequest(
+      { boardId: boardOpeningId, sort: 'new', cursor: 'filter/+frontier==', questionStatus: 'unaccepted' },
+      sessionRequest(),
+      sessionEnv(),
+      client,
+      true,
+    );
+  expect(await read()).toMatchObject({ state: 'ready', opening: { threads: { questions } } });
+  projection = [];
+  expect(await read()).toEqual({ state: 'unavailable' });
+  projection = undefined;
+  expect(await read()).toEqual({ state: 'unavailable' });
+});
+
 test('selected advice input rejects duplicates, foreign parents, malformed revisions and open fields', () => {
   const invalid = [
     { selected: [...selected, ...selected] },
@@ -70,6 +104,16 @@ test('the receiver binds viewer, Board, generation, and the exact bounded select
   const result = receiveBoardPinAdvice(query(), 200, ready());
   expect(result).toEqual(ready());
   expect(Object.isFrozen(result)).toBe(true);
+});
+
+test('exact thread report advice is accepted independently of pin permission', () => {
+  const response = { ...ready(), management: 'denied', threads: [{ threadId, pinned: true, actions: [] }] };
+  const row = response.threads[0]!;
+  const inspectable = { ...response, threads: [{ ...row, reportsReadable: true }] };
+  expect(receiveBoardPinAdvice(query(), 200, inspectable)).toEqual(inspectable);
+  expect(receiveBoardPinAdvice(query(), 200, { ...response, threads: [{ ...row, reportsReadable: false }] })).toEqual({
+    state: 'unavailable',
+  });
 });
 
 test('malformed advice, denial and full capacity never invent selected actions', () => {

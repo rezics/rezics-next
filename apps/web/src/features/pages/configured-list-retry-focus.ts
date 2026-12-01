@@ -25,7 +25,7 @@ const useFocusLayoutEffect = typeof document === 'undefined' ? useEffect : useLa
 export function useConfiguredListRetryFocus(owner: ConfiguredListRetryFocusOwner, outcome: Outcome, retrying: boolean) {
   const statusRef = useRef<HTMLParagraphElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
-  const resultRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const pending = useRef<Pending | null>(null);
   const ownerRef = useRef(owner);
   ownerRef.current = owner;

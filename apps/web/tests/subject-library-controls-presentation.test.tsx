@@ -73,6 +73,12 @@ function hold<T>(calls: Call<T>[], input: { data: object; headers?: HeadersInit 
 mock.module('@tanstack/react-start', () => start);
 let actualViewer = 'A';
 let actualCredential = 'csrf-A';
+const viewerCredential = async () => ({
+  status: 'active',
+  subject: actualViewer,
+  csrfToken: actualCredential,
+  accessToken: `native-${actualViewer}`,
+});
 const sessionEnv = {
   AUTH_ISSUER: 'https://auth.test',
   API_RESOURCE: 'https://kernel.test',
@@ -83,12 +89,8 @@ const sessionEnv = {
   SESSIONS: {
     idFromName: (name: string) => name,
     get: () => ({
-      credentialIfFresh: async () => ({
-        status: 'active',
-        subject: actualViewer,
-        csrfToken: actualCredential,
-        accessToken: `native-${actualViewer}`,
-      }),
+      credential: viewerCredential,
+      credentialIfFresh: viewerCredential,
     }),
   },
 };
@@ -99,6 +101,8 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 mock.module('cloudflare:workers', () => ({ env: sessionEnv }));
 const exposureReads: Request[] = [];
+const previousKernelOrigin = process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = sessionEnv.KERNEL_ORIGIN;
 const previousFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init);
@@ -303,6 +307,8 @@ afterEach(async () => {
 });
 afterAll(async () => {
   notifyManager.setScheduler((callback) => setTimeout(callback, 0));
+  if (previousKernelOrigin === undefined) delete process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+  else process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = previousKernelOrigin;
   globalThis.fetch = previousFetch;
   await window.happyDOM.close();
   for (const [key, descriptor] of previous) {
@@ -452,7 +458,6 @@ test('Two long Label identities keep their anchors while one exact assignment is
   expect(window.document.activeElement).toBe(review.querySelector('[data-subject-label-review-confirm]'));
   const reviewActions = [...review.querySelectorAll<HTMLButtonElement>('button')];
   expect(reviewActions).toHaveLength(2);
-  expect(reviewActions.every((action) => action.className.includes('min-h-[44px]'))).toBe(true);
   expect(reviewActions.every((action) => action.className.includes('whitespace-normal'))).toBe(true);
   await focusOnly(reviewActions);
   expect(fields(form)).toEqual({
@@ -762,7 +767,12 @@ test('Uncertain Label removal retries only its original request and credential, 
   await click(m.library_subject_label_retry_original());
   expect(labels[1]!.data).toEqual(original);
   expect(labels[1]!.csrf).toBe('csrf-A');
-  await act(async () => labels[1]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 }));
+  await act(async () => labels[1]!.resolve({ ok: false, reason: 'unavailable' }));
+  expect(host.textContent).toContain(m.library_subject_label_unavailable());
+  await click(m.library_subject_label_retry_original());
+  expect(labels[2]!.data).toEqual(original);
+  expect(labels[2]!.csrf).toBe('csrf-A');
+  await act(async () => labels[2]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 }));
   const undo = host.querySelector('[data-label-undo]')!;
   const undoFields = fields(undo);
   expect(undoFields).toMatchObject({

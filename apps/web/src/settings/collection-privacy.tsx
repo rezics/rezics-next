@@ -201,6 +201,17 @@ function CollectionRowView({
         {m.settings_privacy_stop_tracking()}
       </Button>
     ) : null;
+  const discardAction = editor.hasDiscardableDraft() ? (
+    <Button
+      className={preferenceActionClassName}
+      type="button"
+      variant="outline"
+      disabled={busy}
+      onClick={() => editor.useCurrent()}
+    >
+      {current && !state.attempt ? m.settings_privacy_use_current() : m.settings_privacy_discard_choice()}
+    </Button>
+  ) : null;
   const abandonmentDialog = state.attempt ? (
     <AlertDialog open={confirmAbandon} onOpenChange={setConfirmAbandon}>
       <AlertDialogContent className="min-w-0 w-[calc(100vw-2rem)] max-w-sm">
@@ -229,6 +240,7 @@ function CollectionRowView({
   ) : null;
   if (!isCurrent()) return null;
   if (state.readRefusal) {
+    const retryRow = state.attempt !== null || state.intent !== undefined;
     return (
       <ListRow className="py-3">
         <ListRowControl className="min-w-0 max-w-full">
@@ -250,6 +262,7 @@ function CollectionRowView({
               {waiting ? <p role="status">{m.settings_privacy_row_retry_wait()}</p> : null}
               {busy ? <p role="status">{m.settings_privacy_reading()}</p> : null}
               {abandonAction}
+              {discardAction}
               <Button
                 className={preferenceActionClassName}
                 type="button"
@@ -257,12 +270,12 @@ function CollectionRowView({
                 disabled={!canRead || busy || readWaiting || !!pageState?.restarting}
                 onClick={() => {
                   if (!pageState?.restarting) {
-                    if (state.attempt) void editor.reload();
+                    if (retryRow) void editor.reload();
                     else void pager?.restart();
                   }
                 }}
               >
-                {state.attempt ? m.settings_privacy_reload_row() : m.settings_privacy_refresh_list()}
+                {retryRow ? m.settings_privacy_reload_row() : m.settings_privacy_refresh_list()}
               </Button>
             </AlertDescription>
           </Alert>
@@ -275,7 +288,13 @@ function CollectionRowView({
   const options = [...new Set([...visibilityOptions(current), ...(desired !== current.visibility ? [desired] : [])])];
   const canChangeVisibility = current.revision !== null && current.allowedVisibilityActions.length > 0;
   const href = `/${getLocale()}/collections/${encodeURIComponent(current.id)}`;
-  const visibilityItems = options.map((value) => ({ value, label: label(value) }));
+  const visibilityItems = options.map((value) => ({
+    value,
+    label:
+      value === desired && value !== current.visibility && !current.allowedVisibilityActions.includes(value)
+        ? m.settings_privacy_unsupported_choice({ visibility: label(value) })
+        : label(value),
+  }));
   return (
     <ListRow className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)] sm:items-center">
       <div className="min-w-0">
@@ -412,17 +431,7 @@ function CollectionRowView({
                       {m.settings_privacy_save_choice()}
                     </Button>
                   ) : null}
-                  {!state.attempt && desired !== current.visibility ? (
-                    <Button
-                      className={preferenceActionClassName}
-                      type="button"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => editor.useCurrent()}
-                    >
-                      {m.settings_privacy_use_current()}
-                    </Button>
-                  ) : null}
+                  {discardAction}
                   {abandonAction}
                   <Button
                     className={preferenceActionClassName}

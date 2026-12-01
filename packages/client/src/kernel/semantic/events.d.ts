@@ -19,6 +19,7 @@ export declare const LINKS_PROJECTED: 'com.rezics.semantic.links.projected.v1';
 export declare const IDENTITY_SCOPE_RETIREMENT: 'com.rezics.semantic.identity-scope.retirement.v1';
 export declare const IDENTITY_SCOPE_NATIVE_ASSOCIATED: 'com.rezics.semantic.identity-scope.native-associated.v1';
 export declare const IDENTITY_SCOPE_DIRECTORY_ENROLLED: 'com.rezics.semantic.identity-scope.directory-enrolled.v1';
+export declare const IDENTITY_SCOPE_PREARM_RECEIVED: 'com.rezics.semantic.identity-scope.prearm-received.v1';
 export declare const IDENTITY_EPOCH_ADMITTED: 'com.rezics.semantic.identity-epoch.admitted.v1';
 export declare const IDENTITY_EPOCH_HOME_AVAILABLE: 'com.rezics.semantic.identity-epoch.home-available.v1';
 export declare const IDENTITY_EPOCH_PROGRESS: 'com.rezics.semantic.identity-epoch.progress.v1';
@@ -31,6 +32,13 @@ export declare const SUBJECT_PAGE_DEPENDENCIES_CHANGED: 'com.rezics.semantic.sub
 export declare const SUBJECT_PAGE_REPAIR_QUEUED: 'com.rezics.semantic.subject_page.repair_queued.v1';
 export declare const SUBJECT_PAGE_REPAIR_REQUESTED: 'com.rezics.semantic.subject_page.repair_requested.v1';
 export declare const SUBJECT_PAGE_WORK_COMMITTED: 'com.rezics.semantic.subject_page.work_committed.v1';
+/** These events fence Source custody. Receivers advance from the exact native receipts. */
+export declare const IDENTITY_SCOPE_PREARM_EVENTS: {
+    readonly "com.rezics.semantic.identity-scope.prearm-received.v1": Type.TObject<{
+        captureId: Type.TString;
+        disposition: Type.TUnion<[Type.TLiteral<"unsafe">, Type.TLiteral<"cancelled">]>;
+    }>;
+};
 /** Closed semantic event catalogue. Envelope identity and ordering belong to the kernel. */
 export declare const SEMANTIC_EVENTS: {
     readonly "com.rezics.semantic.canonical-generation.committed.v1": Type.TObject<{
@@ -180,6 +188,7 @@ export declare const SEMANTIC_EVENTS: {
         deletedAt: Type.TUnion<[Type.TString, Type.TNull]>;
         purgeAfter: Type.TUnion<[Type.TString, Type.TNull]>;
     }>]>;
+    readonly 'com.rezics.source-update.reported.v1': Type.TObject<{}>;
     readonly 'com.rezics.source-record.metadata-changed.v1': Type.TObject<{
         source: Type.TString;
         external_id: Type.TString;

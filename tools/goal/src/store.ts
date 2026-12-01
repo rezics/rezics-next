@@ -1920,17 +1920,31 @@ export class WorkerStore implements AttemptFence {
   clearPromotion(): void {
     this.db.query('DELETE FROM worker_promotions WHERE id=1').run();
   }
-  applyPromotionFailure(culprit: string, dependents: readonly string[]): void {
+  applyPromotionFailure(culprit: string, dependents: readonly string[], revert?: string): void {
     this.db
       .transaction(() => {
+        const rememberReversal = (task: Task) => {
+          if (!revert || !task.integratedCommit || task.brief.target !== undefined || task.workspace) return;
+          this.db
+            .query('INSERT INTO worker_events(task_id,attempt,kind,at,body) VALUES (?,?,?,?,?)')
+            .run(
+              task.id,
+              task.currentAttempt,
+              'promotion-landing-reverted',
+              new Date().toISOString(),
+              JSON.stringify({ landing: task.integratedCommit, revert }),
+            );
+        };
         const task = this.task(culprit);
         if (task.state === 'integrated') {
+          rememberReversal(task);
           task.state = 'landing';
           this.saveTask(task);
         }
         for (const id of dependents) {
           const dependent = this.task(id);
           if (dependent.state === 'integrated') {
+            rememberReversal(dependent);
             dependent.state = 'held';
             this.saveTask(dependent);
           }
@@ -2782,6 +2796,18 @@ export class WorkerStore implements AttemptFence {
       this.db
         .query("INSERT INTO worker_events(task_id,attempt,kind,at,body) VALUES (?,?,'retry-setup-failed',?,?)")
         .run(ref.taskId, ref.attempt, new Date().toISOString(), JSON.stringify(body));
+    });
+  }
+  /** Save the reopened range before Git can create the branch, so a retry after interruption keeps its base. */
+  recordReleasedRetryBase(ref: AttemptRef, base: string): Task {
+    return this.writeTransaction(() => {
+      this.assertRetryAllowed(ref);
+      const task = this.task(ref.taskId);
+      if (!ref.attempt || !retryDrainState(this.attempt(ref)) || task.state === 'cancelled')
+        throw new StaleAttemptError(ref, task.currentAttempt);
+      task.base = base;
+      this.saveTask(task);
+      return task;
     });
   }
   /** Publish the replacement and supersede the predecessor in one transaction. Only a retry may consume its drain. */

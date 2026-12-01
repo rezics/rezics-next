@@ -10,7 +10,7 @@ import { cn } from '@rezics/ui/utils';
 import { XIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { localizedLabel } from '../results';
-import { useSearchRetryWait } from '../search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { FacetContinuationLedger, MAX_CACHED_FACET_PROPERTIES } from './facet-continuation';
 import { refinementHref, type RefinementConditions, type RefinementData, type RefinementProperty } from './model';
 import { PropertyPicker } from './property-picker';
@@ -178,7 +178,7 @@ function RefinementInstance({
   const loadControls = useRef(new Map<string, HTMLElement>());
   const statusRegion = useRef<HTMLElement | null>(null);
   const recoveryAction = useRef<HTMLElement | null>(null);
-  const waiting = useSearchRetryWait(state && state.status !== 'ready' ? state.retryAt : undefined);
+  const waiting = useRetryWait(state && state.status !== 'ready' ? state.retryAt : undefined);
   useEffect(
     () => () => {
       active.current?.abort();
@@ -238,8 +238,9 @@ function RefinementInstance({
     notAdmitted: (unit: string) => m.search_quantity_unit_not_admitted({ unit }, options),
     unavailable: (unit: string) => m.search_quantity_unit_label_unavailable({ unit }, options),
   };
-  const selected = Object.entries(conditions.facetValues).flatMap(([property, values]) =>
-    values.map((value) => ({ property, value })),
+  const facetFields = Object.entries(conditions.facetValues);
+  const selected = facetFields.flatMap(([property, values]) =>
+    Array.from(new Set(values), (value) => ({ property, value })),
   );
   const failed = !perPropertyState && state && state.status !== 'ready';
   const disabled =
@@ -471,7 +472,7 @@ function RefinementInstance({
                 const chip = propertyName ? `${propertyName}: ${text}` : text;
                 const values = conditions.facetValues[property]!.filter((entry) => entry !== value);
                 return (
-                  <li key={`${property}:${value}`} className="min-w-0 max-w-full">
+                  <li key={JSON.stringify([property, value])} className="min-w-0 max-w-full">
                     <a
                       className={cn(
                         buttonVariants({ variant: 'outline', size: 'sm' }),
@@ -608,7 +609,8 @@ function RefinementInstance({
           )}
         </div>
       )}
-      {selected
+      {facetFields
+        .flatMap(([property, values]) => values.map((value, occurrence) => ({ property, value, occurrence })))
         .filter(
           ({ property, value }) =>
             !shown.includes(property) ||
@@ -616,14 +618,14 @@ function RefinementInstance({
               (disabled ||
                 !pages.find((entry) => entry.property === property)?.values.some((entry) => entry.value === value))),
         )
-        .map(({ property, value }) => (
-          <input key={`${property}:${value}`} type="hidden" name={`f.${property}`} value={value} />
+        .map(({ property, value, occurrence }) => (
+          <input key={JSON.stringify([property, occurrence])} type="hidden" name={`f.${property}`} value={value} />
         ))}
       {shown.map((property) => {
         const definition = data.properties.find((entry) => entry.property === property)!;
         const page = pages.find((entry) => entry.property === property);
         const currentState = propertyState(property);
-        const selectedValues = conditions.facetValues[property] ?? [];
+        const selectedValues = [...new Set(conditions.facetValues[property] ?? [])];
         const visibleValues = page?.values ?? [];
         const keepSelectedEditable = preserveSelectedWhenUnavailable.includes(property) && selectedValues.length > 0;
         const values = [
@@ -1133,7 +1135,7 @@ function PropertyFacetStatus({
   retryRef: (node: HTMLButtonElement | null) => void;
 }) {
   const options = { locale: locale as never };
-  const waiting = useSearchRetryWait(state.retryAt);
+  const waiting = useRetryWait(state.retryAt);
   return (
     <div
       ref={statusRef}

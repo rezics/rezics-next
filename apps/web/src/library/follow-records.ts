@@ -1,5 +1,4 @@
-import type { KernelClient } from '@rezics/client';
-import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
+import { isPlatformClosedError, isPlatformClosedProblem, type KernelClient } from '@rezics/client';
 import { MediaProblem } from '../media/kernel';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';

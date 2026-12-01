@@ -65,6 +65,7 @@ import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { serializeIdentityValue as json } from './identity-core/index.ts';
 import { nativeIdentityCapabilities } from './identity-adapter-bind.ts';
 import { selectIdentityEpochRemainder } from './identity-adapters/identity-epoch-read.ts';
+import { reserveSelectedFollowsIdentity } from './selected-follows-identity-admission.ts';
 import type {
   IdentityIntent,
   IdentityJobRef,
@@ -469,6 +470,13 @@ export function createIdentityAdmissionOperations(
       )
     ).rows[0];
     if (closed?.state === 'closed') throw stale();
+    const followsHold = await reserveSelectedFollowsIdentity(
+      tx,
+      cmd().currentCommandResources(tx).pool,
+      input,
+      data.sources,
+      'bound',
+    );
     await assertIdentityGenerationCapacity(tx, home, data.job.jobId);
     await guardIdentityAdmissionReviewedPerson(tx, input);
     const groups = [...new Map(data.sources.map((s) => [s.terminal, s])).values()];
@@ -538,6 +546,7 @@ export function createIdentityAdmissionOperations(
         data.scope,
         transactionId,
         remainderTerminal,
+        followsHold,
       ]);
       await tx.query(insertBases.sql, [home, data.job.jobId, json(data.sources)]);
       await tx.query(handoff.sql, [

@@ -32,6 +32,7 @@ import type {
   ContributionCommand,
   ContributionResult,
 } from '../features/catalogue/contribution-lifecycle';
+import { isRejectedEditionDate } from './correction-resubmission';
 
 export type CandidateTransport = {
   /** Explicit fixture observation; production inherits the prepared session boundary. */
@@ -45,6 +46,13 @@ export type CandidateLifecycle = {
   change: (command: ContributionCommand, work: CandidateWork) => Promise<ContributionResult>;
   read: (address: ContributionAddress, work: CandidateWork) => Promise<ContributionAvailability>;
 };
+
+export type CandidateRepair = (
+  candidate: Candidate,
+  work: CandidateWork,
+  session: string | undefined,
+  trigger: HTMLButtonElement,
+) => void;
 
 /** A session-only region: the owning subject route mounts it only after sign-in hydration. */
 export function CandidateReview(props: Omit<ComponentProps<typeof CandidateReviewLive>, 'work'>) {
@@ -75,6 +83,7 @@ function CandidateReviewLive({
   locale,
   transport,
   lifecycle,
+  onRepair,
   initialProperty,
   exactCandidate,
   context,
@@ -91,6 +100,7 @@ function CandidateReviewLive({
   locale: string;
   transport: CandidateTransport;
   lifecycle?: CandidateLifecycle;
+  onRepair?: CandidateRepair | undefined;
   initialProperty?: string | undefined;
   exactCandidate?: string;
   context?: string;
@@ -206,6 +216,26 @@ function CandidateReviewLive({
           : m.candidate_adopt({}, options)
         : m.candidate_accept({}, options);
 
+  function withdrawPrivateReview() {
+    session.current = undefined;
+    request.current = null;
+    setRead(undefined);
+    setCandidate(undefined);
+    setLifecycleCandidate(undefined);
+    setConfirmation(null);
+    setDrafts({});
+    setResult(undefined);
+  }
+
+  function hasExactCandidate(value: Extract<CandidateRead, { ok: true }>, field: string) {
+    return (
+      !exactCandidate ||
+      value.page?.candidates.some(
+        (item) => item.id === exactCandidate && item.retracted === null && item.statement.property.id === field,
+      )
+    );
+  }
+
   async function load(field = property, cursor?: string) {
     if (!work.live() || running.current || request.current) return;
     running.current = true;
@@ -220,20 +250,21 @@ function CandidateReviewLive({
       const next = await transport.read(field || undefined, cursor, session.current, work);
       if (!work.live()) return;
       if (!next.ok) {
-        setRead(undefined);
         setFailure(next);
-        if (next.reason === 'denied') setDrafts({});
+        if (!isContextReview && (next.clearPrivate || next.reason === 'denied')) withdrawPrivateReview();
+        else {
+          setRead(undefined);
+          if (next.reason === 'denied') setDrafts({});
+        }
         return;
       }
       session.current = next.session ?? session.current;
-      if (
-        exactCandidate &&
-        !next.page?.candidates.some(
-          (item) => item.id === exactCandidate && item.retracted === null && item.statement.property.id === field,
-        )
-      ) {
-        setRead(undefined);
-        setCandidate(undefined);
+      if (!hasExactCandidate(next, field)) {
+        if (!isContextReview) withdrawPrivateReview();
+        else {
+          setRead(undefined);
+          setCandidate(undefined);
+        }
         setFailure({ ok: false, reason: 'unavailable' });
         return;
       }
@@ -354,7 +385,15 @@ function CandidateReviewLive({
         const latest = await transport.read(property, undefined, session.current, work);
         if (!work.live()) return;
         if (!latest.ok) {
+          if (!isContextReview && (latest.clearPrivate || latest.reason === 'denied')) withdrawPrivateReview();
           setActionFailure(latest.reason === 'denied' ? 'denied' : 'unavailable');
+          restoreConfirmationFocus.current = true;
+          setConfirmation(null);
+          return;
+        }
+        if (!isContextReview && !hasExactCandidate(latest, property)) {
+          withdrawPrivateReview();
+          setFailure({ ok: false, reason: 'unavailable' });
           restoreConfirmationFocus.current = true;
           setConfirmation(null);
           return;
@@ -420,7 +459,8 @@ function CandidateReviewLive({
           request.current = null;
           setRequiresReload(true);
         }
-        if (next.reason === 'denied') {
+        if (!isContextReview && (next.clearPrivate || next.reason === 'denied')) withdrawPrivateReview();
+        else if (next.reason === 'denied') {
           setRead(undefined);
           setCandidate(undefined);
           setDrafts({});
@@ -484,6 +524,11 @@ function CandidateReviewLive({
                 ? m.context_confirm_replace({}, options)
                 : m.candidate_confirm_replace({}, options)}
       </p>
+      {!isContextReview && confirmation === 'adopt' && (
+        <p className="text-sm">
+          {m.candidate_confirm_head({ head: current?.page?.adoption?.head?.toString() ?? '—' }, options)}
+        </p>
+      )}
       {isContextReview && confirmation === 'adopt' && (
         <p>
           {mode === 'inherit'
@@ -825,6 +870,22 @@ function CandidateReviewLive({
                       </div>
                       <div className="flex flex-col gap-3">
                         <div className="flex flex-wrap gap-2">
+                          {onRepair &&
+                            !isContextReview &&
+                            candidate.id === exactCandidate &&
+                            publicRead?.subject.type === 'bf:Instance' &&
+                            isRejectedEditionDate(candidate) && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={locked || requiresReload}
+                                onClick={(event) => {
+                                  if (work.live()) onRepair(candidate, work, session.current, event.currentTarget);
+                                }}
+                              >
+                                {m.correction_title({}, options)}
+                              </Button>
+                            )}
                           {candidate.retracted === null &&
                             candidate.decision !== 'accepted' &&
                             actionAllowed('accept') && (

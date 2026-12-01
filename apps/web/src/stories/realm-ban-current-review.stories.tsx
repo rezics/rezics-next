@@ -24,9 +24,17 @@ const episode = (id: string, erased = false): InstalledRealmBanPage['items'][num
   actor: erased ? null : moderatorId,
   reason: 'Exact selected episode',
   at: '2026-11-02T14:05:00Z',
+  expiresAt: erased ? null : '2026-11-06T14:05:00.000Z',
   account: erased ? { state: 'concealed', accountId: id, label: 'Account', destination: null } : identity(id, 'river'),
   moderator: erased ? null : identity(moderatorId, 'moderator'),
-  unban: { state: 'permitted', realmId, accountId: id, observedAt: '2026-11-02T14:05:00Z', membershipRestored: false },
+  unban: {
+    state: 'permitted',
+    realmId,
+    accountId: id,
+    episode: id === accountId ? '01a17a3b-70ea-712a-9ff7-81fc6a938103' : '01a17a3b-70ea-712a-9ff7-81fc6a938104',
+    observedAt: '2026-11-02T14:05:00Z',
+    membershipRestored: false,
+  },
   removal: { state: 'unavailable' },
 });
 const page: BanReadState = {
@@ -55,7 +63,7 @@ const page: BanReadState = {
 const read = async () => page;
 const write = async () => ({ ok: false as const, reason: 'unavailable' as const });
 const meta = {
-  title: 'Community/Moderation/Realm Bans Current Identity Fallback',
+  title: 'Realms/Moderation/Banned Account Identity',
   id: 'patterns-community-realm-bans-current-identity-fallback',
   parameters: {
     layout: 'fullscreen',

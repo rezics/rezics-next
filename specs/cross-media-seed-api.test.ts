@@ -10,7 +10,7 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../services/importer/src/cross-media-seed.ts';
+} from '../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from '../services/importer/tests/transport-driver.ts';
 
 type Persona = 'reader' | 'importer' | 'editor' | 'denied';

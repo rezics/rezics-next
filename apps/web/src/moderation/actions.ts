@@ -86,7 +86,7 @@ export async function sendModerationReportAction(
   const headers = moderationCommandHeaders(authorization, data.idempotencyKey);
   if (data.action === 'dismiss') {
     const result = await client.reports({ id: data.reportId }).$dismiss.post({}, { headers });
-    return reportActionResult(result.status, result.error?.value);
+    return reportActionResult(result.status, result.error?.value, result.response);
   }
   const command =
     data.targetKind === 'board' ? client.boards : data.targetKind === 'thread' ? client.threads : client.posts;
@@ -94,7 +94,7 @@ export async function sendModerationReportAction(
     { reason: reportDecisionReason(data.reason) },
     { headers },
   );
-  return reportActionResult(result.status, result.error?.value);
+  return reportActionResult(result.status, result.error?.value, result.response);
 }
 
 export async function sendModerationAppealResolution(

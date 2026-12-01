@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import { checkBatchWrite, FIELD_GROUPS, type BatchCommand, type BatchWriteResult } from '@rezics/definitions/bulk';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { createImportTransport } from './transport-driver.ts';
 
 const native = JSON.parse(
@@ -52,7 +52,9 @@ function fixture() {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.pathname === '/v1/source-records:setMetadata') return metadata.fetch(request);
-      const observationRoute = /^\/v1\/subjects\/([0-9a-f-]{36})\/source-statistics\/vndb\/observations$/.exec(url.pathname);
+      const observationRoute = /^\/v1\/subjects\/([0-9a-f-]{36})\/source-statistics\/vndb\/observations$/.exec(
+        url.pathname,
+      );
       if (request.method === 'GET' && observationRoute)
         return Response.json(observations.inspect(observationRoute[1]!));
       if (request.method === 'GET' && url.pathname === '/v1/sourceFences:check') {

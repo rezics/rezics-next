@@ -111,7 +111,7 @@ test('the default ThreadList keeps the original pending and uncertain reaction t
             summary: 'A native reading',
             licence: 'CC0-1.0',
             postRevisionId: id,
-            reactions: { like: 2 },
+            reactions: { like: 2, love: 1 },
             viewerReaction: null,
             actions: { reply: 'available' as const, reaction: 'available' as const, watch: null, overflow: false },
           },
@@ -155,17 +155,20 @@ test('the default ThreadList keeps the original pending and uncertain reaction t
     });
   try {
     await render();
-    const chip = host.querySelector<HTMLButtonElement>('[data-slot="reaction-chip"]')!;
-    expect(chip).not.toBeNull();
+    const chips = host.querySelectorAll<HTMLButtonElement>('[data-slot="reaction-chip"]');
+    expect(chips).toHaveLength(2);
+    const chip = chips[0]!;
+    const other = chips[1]!;
     await act(async () => chip.click());
     expect(sends).toHaveLength(1);
     for (const _surface of ['route', 'preview', 'Zone']) {
       await render();
-      expect(host.querySelector('[data-slot="reaction-chip"]')).toBe(chip);
+      expect(host.querySelector('[data-slot="reaction-chip"]') === chip).toBe(true);
       expect(chip.disabled).toBe(true);
+      expect(other.disabled).toBe(true);
       expect(chip.getAttribute('aria-pressed')).toBe('true');
       expect(chip.closest('[data-slot="reactions"]')?.getAttribute('aria-busy')).toBe('true');
-      chip.click();
+      other.click();
       expect(sends).toHaveLength(1);
     }
     await act(async () => settle({ ok: false, reason: 'unavailable' }));

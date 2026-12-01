@@ -6,7 +6,6 @@ import { documentVersion, type DocumentNode, type DocumentSnapshot } from '@rezi
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 import { preparedPostReading, readingSecret } from '../src/stories/post-reading-fixtures';
-import { ThreadPostReadingBody } from '../src/threads/post-reading-body';
 import type { ThreadPost } from '../src/threads/reads';
 import { admitWriting, PortableWritingError, portableWritingLimits } from '../src/threads/portable-writing';
 import {
@@ -57,6 +56,28 @@ function tableNode(children?: DocumentNode[]): DocumentNode {
 
 function snapshot(content: DocumentNode[]): DocumentSnapshot {
   return { version: documentVersion, profile: 'blocks', doc: { type: 'doc', content } };
+}
+
+function wideAuthoredTable(): DocumentNode {
+  return {
+    type: 'table',
+    attrs: { id: 'wide-table' },
+    content: Array.from({ length: 200 }, (_, rowIndex) => ({
+      type: 'tableRow',
+      attrs: { id: `wide-row-${rowIndex}` },
+      content: Array.from({ length: 2 }, (_, columnIndex) => ({
+        type: 'tableCell',
+        attrs: { id: `wide-cell-${rowIndex}-${columnIndex}` },
+        content: [
+          {
+            type: 'paragraph',
+            attrs: { id: `wide-paragraph-${rowIndex}-${columnIndex}` },
+            content: [{ type: 'text', text: `row ${rowIndex}, column ${columnIndex}` }],
+          },
+        ],
+      })),
+    })),
+  };
 }
 
 function codeTextFromNode(node: DocumentNode): string {
@@ -158,7 +179,12 @@ test('wide reading registers bounded disclosed blocks and keeps codec admission 
   expect(() => admitWriting('x'.repeat(portableWritingLimits.fileBytes + 1), 'json')).toThrow('size');
 });
 
-test('published reader preserves exact code, table semantics, clipboard recovery and visit retirement', async () => {
+const wideTableInspection = 'published reader inspects an imported 200 by 2 table';
+
+test.each([
+  wideTableInspection,
+  'published reader preserves exact code, table semantics, clipboard recovery and visit retirement',
+])('%s', async (scenario) => {
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.test/en/threads/reader', width: 390, height: 844 });
@@ -176,8 +202,10 @@ test('published reader preserves exact code, table semantics, clipboard recovery
     HTMLImageElement: window.HTMLImageElement,
     Element: window.Element,
     Node: window.Node,
+    NodeFilter: window.NodeFilter,
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
+    ShadowRoot: window.ShadowRoot,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     Event: window.Event,
@@ -197,6 +225,7 @@ test('published reader preserves exact code, table semantics, clipboard recovery
   window.fetch = globals.fetch;
 
   const { createRoot } = await import('react-dom/client');
+  const { ThreadPostReadingBody } = await import('../src/threads/post-reading-body');
   const supplied = preparedPostReading(2);
   const post = withWideBlocks(supplied.post, exactCode);
   const host = window.document.createElement('main');
@@ -210,6 +239,25 @@ test('published reader preserves exact code, table semantics, clipboard recovery
   setLocale('en', { reload: false });
 
   try {
+    if (scenario === wideTableInspection) {
+      const imported = admitWriting(JSON.stringify(snapshot([wideAuthoredTable()])), 'json');
+      const widePost = { ...supplied.post, body: imported.body };
+      await act(async () =>
+        root.render(<ThreadPostReadingBody post={widePost} mentions={{}} locale="en" readerIdentity="viewer-c" />),
+      );
+      const trigger = button(host, m.wide_document_table_inspect());
+      expect(trigger).not.toBeNull();
+      await act(async () => trigger!.click());
+      const dialog = window.document.body.querySelector<HTMLElement>('[role="dialog"]');
+      const region = dialog?.querySelector<HTMLElement>('[role="region"]');
+      expect(dialog?.textContent).toContain(m.wide_document_table_title());
+      expect(region?.querySelectorAll('tbody > tr')).toHaveLength(200);
+      expect(region?.querySelectorAll('tbody > tr > td')).toHaveLength(400);
+      expect(region?.querySelector('tbody > tr:last-child > td:last-child')?.textContent).toBe('row 199, column 1');
+      expect(network).not.toHaveBeenCalled();
+      return;
+    }
+
     await act(async () =>
       root.render(<ThreadPostReadingBody post={post} mentions={{}} locale="en" readerIdentity="viewer-a" />),
     );

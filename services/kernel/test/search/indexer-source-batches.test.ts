@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { runCommand, type CommandEvent } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
+import type { ProjectionTrace } from '../../src/events/log.ts';
 import { newId } from '../../src/route/route.ts';
 import { bulkLines, documentActions, type SubjectDocument } from '../../src/search/document.ts';
 import { createSubjectIndexer } from '../../src/search/indexer.ts';
@@ -387,10 +388,18 @@ for (const history of [0, 8, 96])
     // A normal relay drains all unrelated history using its unchanged 64-envelope limit.
     let drained = 0;
     for (;;) {
-      const result = await relay.run(partition);
+      const trace: ProjectionTrace[] = [];
+      const result = await relay.run(partition, (edge) => trace.push(edge));
       expect(result.status).toBe('read');
       if (result.status !== 'read') throw new Error('Expected a native batch');
       expect(result.envelopes).toBeLessThanOrEqual(64);
+      expect(trace.map(({ phase }) => phase)).toEqual(['read', 'read_complete']);
+      expect(trace[1]).toMatchObject({
+        phase: 'read_complete',
+        envelopes: result.envelopes,
+        validatedThrough: String(result.position),
+        fastCheckpointCommitted: result.envelopes > 0,
+      });
       drained += result.envelopes;
       if (result.envelopes === 0) break;
     }
@@ -501,7 +510,28 @@ for (const history of [0, 8, 96])
     }
     // Same consumer, real engine: a missing requested key is legitimate absence only in a valid observation.
     observation = current;
-    expect(await relay.run(partition)).toMatchObject({ status: 'read', envelopes: 2, position: obligation });
+    const trace: ProjectionTrace[] = [];
+    expect(await relay.run(partition, (edge) => trace.push(edge))).toMatchObject({
+      status: 'read',
+      envelopes: 2,
+      position: obligation,
+    });
+    expect(trace.map(({ phase }) => phase)).toEqual([
+      'read',
+      'read_complete',
+      'apply',
+      'apply_complete',
+      'checkpoint',
+      'checkpoint_advanced',
+    ]);
+    expect(trace[1]).toMatchObject({
+      phase: 'read_complete',
+      checkpointBefore: before,
+      firstValidated: String(relevant),
+      validatedThrough: String(obligation),
+      envelopes: 2,
+      fastCheckpointCommitted: false,
+    });
     expect(await checkpoint(consumer, partition)).toBe(String(obligation));
     expect([writes.length, listings, sourceCounts]).toEqual([1, 1, 0]);
     expect(actions(writes[0]!.lines).map(({ op, metadata }) => [op, metadata._id, metadata.version])).toEqual([

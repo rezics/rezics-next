@@ -256,6 +256,11 @@ reporter history requirements, independent IDs and opaque return operands.
 
 ## Public author contribution context
 
+The author posts and threads reads accept an optional exact `realmId`. Both the opening read and final disclosure
+require admission to that Realm. Each candidate uses its native thread’s current board and parent Realm. The
+continuation binds the Realm alongside the author, reader and contribution kind. A bounded page can contain no
+matches and still carry a continuation. Omitting the Realm retains the original public profile traversal.
+
 Decision: author source snapshots use one deadline-bound connection lifetime; expired or uncertain reads discard the
 client, while rollback stays bounded by the original deadline and preserves the primary error.
 
@@ -1027,7 +1032,10 @@ thread's native route, which may differ from the Board home. All shape/size/dupl
 No membership or caller-supplied action is accepted. Available output is
 `{ state: "ready", viewer: { kind: "account", id }, boardId, pinRevision, management, threads }`, with only
 selected original thread IDs, current `pinned` and closed `actions` per row. Full native capacity removes only
-`pin`; current pins retain `unpin`. Current read access never supplies curation authority.
+`pin`; current pins retain `unpin`. A row includes `reportsReadable: true` when both protected snapshots observe
+`moderation:read_reports` on that exact selected Thread. It supplies the ordinary Board link to the moderated
+Thread report queue, which independently checks current authority when opened. Current read access never
+supplies curation authority.
 The route uses the authenticated `board:pin_advice` action, separate from anonymous `board:read`.
 
 The reader reuses native Board/Realm disclosure and two exact selected reading-card disclosure rounds, then
@@ -1086,6 +1094,50 @@ Decision: resource initialization records same-command `side='new'` provenance f
 `RETURNING` rows and does not scan role history. The thread growth fixture seeds initialization, provenance and
 slow-permit histories so `ANALYZE` measures the existing point keys at the original 32/256/2048 scales. Thread
 creation keeps its native creation event and separate opening-post publication event.
+
+### Public opening publication evidence
+
+The internal `readPublicOpeningPublication` reader accepts the committed publication locator
+`{partition, epoch, position, eventId}`. It selects the retained `com.rezics.content.post.published.v1`
+original and confirms the exact revision, native opening (`thread.first_post_id`), and author against
+the original account write basis. It returns only `{accountId, sourceEventId, postId, occurredAt}`,
+with the occurrence time from the native outbox. An eligible delegated publication is attributed to
+the same native author. Credential and delegation details stay in editorial provenance.
+
+The caller supplies the same Realm-aware Access used by mounted Content and worker authorization.
+The anonymous, metadata-only Post reader verifies the exact published revision and its current
+Post, Thread, Board, Realm and Access context. An ordinary edit preserves the original
+publication evidence while its exact revision remains publicly readable. Current takedown,
+withdrawal or erasure prevents a fresh positive result. Replies and nonpublic content are
+ineligible. Missing or minimized originals give no evidence. Native dependency, deadline and
+unstable positive observations are retryable failures. Consumers use the original locator and a
+fresh deadline before applying any newly admitted effect.
+
+`readPublicPostPublication` accepts the same locator and returns the same four fields plus
+`documentKind`. It uses the Thread's first Post pointer to distinguish an opening from a reply.
+A top-level reply can have no parent and can have a different author from the Thread. The exact
+reply revision and its own editorial account basis determine attribution. Current anonymous
+ancestor disclosure applies to the reply in both observations. The opening reader continues
+to accept openings only.
+
+The read examines only the selected outbox command position, bounded by the Core event limit,
+and the routed Thread, Post, revision and write-basis points. It repeats the original check with
+retained current Content admission, without loading document bytes. The private Incentive owner
+selects trial recipients and action policy. Linked compensation requires exact committed moderation
+evidence and the original Progression grant.
+
+`readOpeningPublicationTakedown` accepts the retained publication locator and a later whole-Post
+takedown locator. One released read-only snapshot authenticates both originals and their write
+bases, the exact native opening and its published revision, and the same-transaction moderation
+decision by target and security revision. It returns the verified author, original publication
+locator, correction event ID and `source_withdrawn` reason. The proof remains historical when a
+native appeal restores the Post. Current eligibility still uses the anonymous publication reader.
+Progression checks its original grant and owns compensation and deduplication.
+
+The historical read has one active-home point, at most two bounded outbox command positions and
+their write-basis points, the exact opening chain, and one indexed decision point. It reads no
+body, moderation statement, moderator identity or history range. Minimized originals and
+revision-only, thread-only and reply decisions supply no opening-post correction evidence.
 
 ## Notifications
 
@@ -1216,6 +1268,14 @@ retain their independently authorized moderator DTO with required partition and 
 otherwise private report reads return 404. The report GET advertises `account:read` and describes the moderator
 alternative.
 
+The current account can withdraw its own pending report with `POST /v1/reports/{id}:withdraw` and an idempotency
+key. The command requires native `account:update` on that account and locks the one exact report owned by it
+before checking for a replay. Withdrawal, moderator dismissal and action projection update the same report
+outcome from null. The first terminal write wins. Withdrawal commits the `withdrawn` outcome, timestamp,
+command receipt and `com.rezics.content.report.withdrawn.v1` audit event together. The submission and evidence
+remain available under the existing retention and erasure rules. Exact receipt reads and My reports show the
+current outcome. The report leaves pending queues and self-withdrawal emits no moderator decision notice.
+
 When the effect runs, reply precedence excludes the reply recipient before preferences. Each optional candidate
 passes the current Access post read, including the thread, ancestors, independently anchored board and Realm.
 Every source and Access checkout is released before recipient finalization. Mention source selection reads the
@@ -1241,20 +1301,43 @@ Delivery decisions share the existing 180-day retention and recipient-erasure pa
 1000 total records per page). Events older than that horizon cannot reopen an expired decision. Notice cleanup
 remains separate from account lifecycle authority; a late redrive cannot recreate erased recipient state.
 
-`GET /v1/accounts/{accountId}/notifications?limit=&cursor=&selection=` lists the authenticated account's inbox;
+`GET /v1/accounts/{accountId}/notifications?limit=&cursor=&selection=&kind=` lists the authenticated account's inbox;
 `GET /v1/accounts/{accountId}/notifications/count` returns its bounded current-visible unread summary,
 `POST /v1/accounts/{accountId}/notifications:markSeen` advances its seen marker with `{ through: <notice id> }` and an
 `Idempotency-Key`. `POST /v1/accounts/{accountId}/notifications/{noticeId}:markSeen` acknowledges exactly one
 owned item; it never advances the bulk marker. The inbox is private to its account. Naming another account returns 404
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
-index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget; it does not
-walk already-read pages in the consumer. Its opaque shared list cursor (`src/tokens/list-cursor.ts`) binds the account,
-selection, limit, current client and authentication epoch. It contains the last raw candidate examined, so retrying an unavailable
-source repeats the same page. Changing selection starts without a cursor. An account replacement cannot reuse its old cursor.
-The page returns the current viewer, the applied selection and owner-admitted page actions. Bulk `markSeen.through` is a
-displayed notice identity on this page, never a guessed timestamp; unread continuation omits that action so later unseen
-notices cannot be marked from the loaded array.
+index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
+`kind=mention` seeks the recipient's ordered Mention index before applying the candidate cap. Both selections still
+apply current disclosure to every result. The opaque list cursor (`src/tokens/list-cursor.ts`) binds the account,
+selection, requested kind when present, limit, current client and authentication epoch. It contains the last raw
+candidate examined, so retrying an unavailable source repeats the same page. Changing either filter starts without
+a cursor. An account replacement cannot reuse its old cursor.
+
+The page returns the current viewer, applied selection, applied kind when requested and owner-admitted actions.
+Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any Mention
+page offers only individual acknowledgement because a global through mark could include other kinds.
+
+`GET` and `PUT /v1/accounts/{accountId}/notification-mutes/{threadId}` read and set the signed-in account's
+exact discussion mute. The current account and a readable thread with an available opening are required to
+read or set a mute. Clearing a choice after access changes updates only an existing own row. The recipient
+transaction serializes this point with optional delivery for the same thread. An unmute retains its cutoff
+through the notice redrive horizon. Later publications can deliver using normal preference and source checks.
+Compulsory moderation producers and existing Inbox rows are independent of this send gate. Indexed retention
+elects idle routes with expired cutoffs, and account erasure removes active and cleared rows in bounded pages.
+
+`GET /v1/accounts/{accountId}/notification-mutes?limit=&cursor=` lists active choices for the current
+account. It seeks at most twenty active episode IDs per page, plus one for the continuation. Its encrypted
+cursor binds the account, client, authentication epoch and limit. The list rereads ordinary Thread and
+opening Post authority without loading bodies. An unavailable target stays in the inventory with only
+its independent mute ID and a withheld state. It carries no original thread identity, title or link.
+
+`POST /v1/accounts/{accountId}/notification-mutes:clear` accepts that exact `muteId` and requires current
+account update authority. It checks the active episode under the existing recipient and thread ordering
+and retains the existing cutoff. Repeating a clear succeeds when the episode is already absent. Remuting
+creates a new ID, so an older command cannot clear the replacement. Neither operation changes historical
+notices, subscriptions, or required notification delivery.
 
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
@@ -1474,7 +1557,7 @@ that experience gap.
   target-facts point lookup, then either one Board read or the selected Thread, containing Board and optional Post
   point reads, and one current `moderation:takedown` advice check. Report and target writers are not invoked by this
   read.
-- Bound: the route selects one indexed report ID and at most one indexed revision ID. It reads no queue page,
+- Bound: an ordinary inspection selects one indexed report ID and at most one indexed revision ID. It reads no queue page,
   report history, revision range or target-ID substitute. Existing native readers bound body, label, actor and nested
   disclosure work; withheld/unavailable results retain no current target value or destination. Evidence remains
   capped at 4096 characters. Parent, advice and source checks remain subject to their existing finite Access,
@@ -1483,6 +1566,16 @@ that experience gap.
   current viewer advice, reporter compatibility, denial and unknown-ID concealment. Independent 256/1024/4096
   report, revision, authority, nested-disclosure and serialized-byte growth measurements remain deferred; no new
   physical ceiling is claimed.
+
+### Related moderation cases
+
+An exact moderator inspection accepts `GET /v1/reports/{id}?includeRelatedCases=true`. Ordinary inspection and
+reporter receipts omit related cases. Current target readability and
+`moderation:read_reports` authority are checked before the target index scan and again after the case reads.
+One exact target index scan selects at most ten other cases in newest-first order. Each candidate must match its
+native report route, target kind, target ID and creation timestamp. A missing candidate is skipped without refill.
+The response contains each case's ID, timestamps and independent native outcome, including `withdrawn`.
+The selected report is checked again before the result is returned. Each case is inspected and resolved independently.
 
 ## Board moderation decision history
 
@@ -1764,6 +1857,13 @@ deadline is the decision time plus 183 days, inclusive; the next instant is late
 including after resolution. A first appeal after the deadline returns 422. An unrelated account cannot read or
 appeal the decision (404); an overlong statement returns 422 without consuming the author's appeal opportunity.
 
+The returned appeal ID opens `GET /v1/moderation-appeals/{id}` through current self-account `account:read`.
+The same ID appears on the affected author's retained decision page. The exact appeal receipt reads the one
+routed appeal row for its submitting account and returns `id`, `decisionId` and `status`
+(`pending`, `upheld` or `reversed`) with a private, no-store response and its native causal anchor.
+The appeal receipt remains independent of target readability and excludes statements, evidence and actor
+identities. A missing appeal and an authenticated non-owner both receive 404.
+
 An account with `moderation:takedown` on the target, other than the original decider, resolves a pending appeal
 with a statement. The original decider and accounts lacking that authorization receive 403. `uphold` keeps the
 takedown. `reverse` restores the target, makes it readable under its ordinary disclosure rules, raises its security
@@ -1832,11 +1932,19 @@ container evidence but do not replace this current command-connection check.
 
 ## Post revision provenance
 
+An ordinary discussion author can change the opening title in the existing `post.revise` command for a saved
+draft or a published discussion. A title-bearing discussion revision requires the exact current opening
+revision (`If-Match` over HTTP). The normal Post author and current Access checks apply. A reply cannot change
+the Thread title. The opening revision and title commit together on the same Thread ID, including when the
+same command publishes a draft. The ordinary revision event supplies downstream current-state readback.
+The Website derives the canonical slug from the current title and resolves incoming links by Thread ID.
+
 Ordinary site edits omit `licence`, allowing the native revision command to inherit the stored SPDX identifier.
 New posts retain the site's default licence. This journey offers no relicensing control. Edits preserve the
 canonical document and its block IDs, and a 412 retains the author's draft for recovery.
 
-The post and history interfaces display each revision's own `subjectIds`, licence and optional `voteCitation`.
+The post and history interfaces display each revision's own `subjectIds`, licence and eligible vote citations.
+The first eligible citation is also exposed as `voteCitation` for clients of the singular interface.
 Current thread references and later votes never replace these immutable values. Labels reuse the existing bounded
 Semantic subject summaries: one deduplicated page-level lookup within the four-subject display bound. Every stored
 reference remains visible; unresolved labels use neutral reference text and the recorded ID without a link.
@@ -1845,13 +1953,40 @@ History retains its 20-revision cursor page; label resolution adds no per-revisi
 Readers see citation units, question ID and vote revision. Only the authenticated author can receive a differing
 current vote through the existing own-vote GET. An absent, cleared or unavailable own-vote read adds no comparison.
 
+## Community polls
+
+A discussion author can publish one poll with a question and two to sixteen ordered choices. A choice has its
+own ID and carries either a text label or an exact Semantic Subject ID. Two Characters with the same name
+remain distinct choices. The current reader-bound Subject projection supplies labels, covers, and links.
+Concealed or redirected references supply no ID, presentation, or count. The response omits a total.
+
+The opening and poll commit in the same `POST /v1/threads` command. The reading page signals the poll with
+`hasPoll`. `GET /v1/threads/{id}/poll` returns visible choices and counts, current actions, and the caller's own
+ballot. Current board and thread disclosure apply. One eligible account has one ballot per poll. `PUT
+/v1/threads/{id}/poll/ballot` requires the observed ballot revision and may select, replace, or withdraw a choice.
+The caller can withdraw a concealed choice without receiving its ID. Exact replay returns the acknowledgement
+under current authority.
+
+The author or current moderator can close the poll through `POST /v1/threads/{id}/poll:close`. An optional
+deadline closes the window at the authoritative attempt time. Polls, options, ballots, and tally shards share
+the thread home. Cast and close take conflicting native locks. A ballot changes at most two counter shards
+in the same transaction. Reading a tally examines at most sixteen options and 512 shard counters.
+
+Account erasure pages through actor-home custody keys and removes each ballot and its count at the poll home.
+The private choice stays in the ballot row. History applies its native minimization rules to the ballot receipt
+and event. Permanent opening erasure clears the question and option targets. Restorable deletion preserves the
+poll for a later authorized restore.
+
 ## Reviews
 
 Global Context may hold several reviews boards, and a Realm one.
 
 A review is a thread of kind `review` on a reviews board, with exactly one target subject. Its opening post may
-cite the author's current vote by question, units and revision. Each citation is stored on an immutable post
-revision and is never rewritten when the vote changes; a later post revision may cite a newer vote.
+cite up to five of the author's votes on distinct questions. Each citation stores question, units and revision
+on the immutable post revision. A later vote leaves that snapshot intact. Editing the review keeps the prior
+selection unless the author supplies a replacement list. An empty list removes all citations, while adding or
+replacing one requires the author's current vote. The prior singular input still selects one vote. Readers
+receive only citations whose question remains visible to the current reader.
 
 The review thread, its posts and its revisions live at the author's route, in the author's partition. This keeps
 the vote primary-key read and the one-live-review index probe in the same partition as the write, and distributes
@@ -1866,6 +2001,36 @@ and discussion threads require a discussion board. The `board_identity` trigger 
 command check cannot race a purpose change. Thread insert and update triggers never read the board. Board
 listings and the subject thread index receive reviews through the same projections as discussion threads whose
 boards live in other partitions.
+
+### Accepted answers on the configured Board
+
+The Kernel HTTP configuration can name one discussion Board by its routed UUID in
+`CONTENT_ACCEPTED_ANSWER_BOARD_ID`. With the setting absent, the accepted-answer endpoint returns 404 and the
+ordinary reading page does not look up a selection. The command and both reads bind the exact Board on the
+native Thread. The ordinary Board, Thread and reply disclosure rules still apply.
+
+An author with current revise authority on the opening Post or a moderator with current takedown authority on
+the Board's Realm or Global Board can choose one exact current reply revision or clear the observed selection.
+Each change checks the selection ID and a successful withdrawal retains a new selection ID. The reading page
+shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
+reader links to the exact revision. Votes and ratings are independent.
+
+The same setting enables public question states in the Board reading and discussion-search responses. The native
+list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
+including an empty array when the page contains no classified questions. Other Boards omit `questions` and reject
+the operand. Questions and replies must pass current anonymous disclosure. `answered` means the exact selected
+reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
+native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
+contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
+read. The status payload carries the thread ID and status.
+
+The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
+same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search
+examines one bounded candidate round. A sparse page may carry a continuation. Both chronological and ranked
+cursors bind the selected question status. The producer reads
+indexed reply keys in fixed chunks up to a positive witness or exhaustion under the request deadline and confirms
+the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
+requires a retry. Reply pages and reaction or activity projections supply no status authority.
 
 ### Public review discovery
 
@@ -2059,9 +2224,9 @@ The actual shared callsites are `createContentWork` → `registerReviewDiscovery
 `com.rezics.content.review-discovery.opened.v1`, and the `content.review-discovery.invalidate` DBOS workflow.
 No Search source interface, registration, generation writer or query consumer is changed. No route is added.
 The existing post-revision HTTP handler spreads `RevisionInputSchema` into `revisePost`; that handler and native
-`revisePost` callers are the shared title-revision callsites. An optional `title` revises only a review's opening
-post, under its existing author, revision precondition and authorization, in the same transaction as the body revision.
-It emits the existing original revision event, so a title-only edit still supplies a fresh current body revision.
+`revisePost` callers are the shared title-revision callsites. A review opening still accepts an optional `title`
+under its existing author, optional revision precondition and authorization. The title and body revision commit
+in the same transaction and emit the existing original revision event, including for a title-only edit.
 
 Thread creation, opening title/body revisions, opening publication, soft deletion, restoration, takedown and
 erasure invalidate their retained review identities. Replies have no opening-post dependency and therefore produce
@@ -4961,6 +5126,24 @@ receipt-key fixture, matching the native HTTP fixture. Existing projection tests
 workspace declaration publication covers compiler-only query annotations without adding a mirrored runtime test.
 
 ## Native Knowledge first loop
+
+### Publication preview and confirmation
+
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents/{documentId}/publication-preview` uses
+current owner authority with `account:update`. The request names the selected revision, observed head and observed
+public pointer. The owner receives the prospective shared public projection and a digest in a private response.
+The digest binds the source identity, lifecycle generation and current projection policy. Previewing never writes
+a public selection, an outbox event or a media retention marker.
+
+Positive `publication:select` requires the preview digest. Replay checks the exact native receipt under the current
+owner fence before re-projecting. Fresh selection runs the same preview checks and compares the locked head, pointer
+and lifecycle generation. Withdrawal uses its existing pointer and head preconditions.
+
+- Touches: the exact owner, notebook path, saved revision, public associations, one-hop references and admitted images.
+- Bound: at most 65 source Subjects, 64 reference entries and 32 managed images per projection. The command adds one
+  exact receipt lookup and rechecks policy once per attempt. No private tree or outgoing target references are loaded.
+- Growth check: the mounted preview, public reading and Media cases use the same fixed source neighborhood. Preview
+  additionally verifies zero changes to publication rows, selection, receipt and outbox, and exact media retention.
 
 `knowledgeRoutes` mounts native account-home notebooks, private documents and immutable canonical revisions.
 Writes use `account:update`, native receipts and structure/head/publication CAS; owner reads use `account:read`.

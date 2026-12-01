@@ -1,0 +1,102 @@
+# REZICS Desktop
+
+REZICS Desktop opens the existing Web app in its main Electron window. First-party links that
+request a new window open a separate Web view in the same profile. Sign-in and sign-out use the
+Website client and the same Auth issuer and callbacks as Web. The desktop window has its own
+persistent Chromium profile for these sessions.
+
+## Open a Subject
+
+Use **File → Open Subject Link…** to paste a normal REZICS Subject URL, or use the registered
+`rezics-desktop://open/` protocol with the same Web path:
+
+```text
+https://rezics.com/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01/kokoro
+rezics-desktop://open/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01/kokoro
+```
+
+The locale and slug may be omitted. The UUID identifies the Subject. The Web router resolves its
+current address and controls what the signed-in account can see. A valid external activation
+targets the same window if the app is already running.
+
+Right-click an external web link and choose **Open link in browser…** to review its host and open
+it in the system browser. **File → Open Collection Export…** selects one local Web Collection
+JSON-LD export up to 4 MB and opens it in the system's associated app.
+The Web app's Collection and private Library exports use the system Save dialog.
+
+On restart, Desktop restores its window bounds and reopens its most recent Subject by ID and
+locale. The Web app loads current data and permissions. The desktop workspace file holds these
+coordinates and the maximized state. Auth credentials and page contents stay in their existing
+Web and Auth paths. If a monitor moves or disconnects, Desktop fits the window on an available display.
+
+Use **File → Pin Current Subject** from a public Subject overview. **File → Pinned Subjects** opens or removes
+up to five pins, each identified by its exact Subject ID and language. Desktop saves those two fields locally
+and checks the current anonymous Web classification before saving or reopening a pin. Opening delegates the
+localized Subject route to Web. Confirmed withdrawal retires the pin. A temporary check failure leaves it
+available for another attempt.
+
+## Open a shared Book chapter
+
+Desktop accepts a complete localized Web chapter URL when it is passed to the app. The registered
+`rezics-desktop://open/` protocol uses the same path and query. A running instance opens it in the
+existing Web view. The hosted Book reader resolves the frozen publication and occurrence, checks
+the selected body and its language, and applies the current viewer's authority.
+
+Desktop can restore the last exact public chapter after restart. It retains the interface locale,
+catalogue, publication, occurrence and exact body coordinates. Desktop asks Web for a fresh
+anonymous admission when saving and restoring that location. Confirmed withdrawal removes it and
+falls back to the saved Subject or the Web home. A temporary check failure opens Home and leaves
+the chapter available for a later restart. Selecting a Subject makes it the next restore location.
+
+## Build and check
+
+Install the repository's pinned dependencies, then run:
+
+```sh
+bun run --cwd apps/desktop check
+bun run --cwd apps/desktop package
+```
+
+The regular package pins `https://rezics.com` and `https://auth.rezics.com`. On the corresponding
+native hosts, it builds a Linux AppImage, macOS DMG, or Windows NSIS installer with scheme metadata.
+The target desktop environment controls its installed protocol association. Desktop requires a
+working Chromium sandbox on each host.
+
+For a private Linux dev check, start the ordinary Web app in one terminal and build the package in
+another. Without a Kernel origin, Web supplies its existing fixture Subject reads.
+
+```sh
+bun run --cwd apps/web dev --host 127.0.0.1 --port 3000
+```
+
+```sh
+bun run --cwd apps/desktop package:dev
+bun run --cwd apps/desktop accept:linux
+```
+
+The dev package bakes in loopback origins, defaulting to Web at `127.0.0.1:3000` and Auth at
+`127.0.0.1:4200`. Set `REZICS_DESKTOP_WEB_ORIGIN` and `REZICS_DESKTOP_AUTH_ORIGIN` when packaging
+against a different local stack. To exercise account flows, use the
+[local Web and Auth stack](../../docs/development/local-stack.md). Each dev Web and Auth origin pair
+uses its own desktop profile and running instance.
+
+The Linux check uses GIO to dispatch the packaged executable through a temporary desktop entry
+in an isolated profile. It checks two actual Web Subject routes, warm and malformed activations,
+and restart restoration. Each release target needs its own installed protocol and packaging check.
+Set `REZICS_DESKTOP_ACCEPT_BOOK_CHAPTERS` to run the optional live chapter witness with exact
+`cold` and `warm` fixtures. Each fixture supplies its relative Web `path` and visible body `text`.
+The fixture owner revokes the warm chapter's native source when the driver reports readiness.
+
+## Native boundary
+
+The bundled shell and the Web app run in separate sandboxed renderers. The shell bridge handles
+the Subject entry form and connection retry. Its handlers check the exact shell WebContents and
+main frame. Only the bundled shell has a preload bridge. Main-frame documents and redirects stay on
+the exact Web or Auth origin. The Web view admits a new window only for a first-party Web destination,
+and applies the same sandbox and navigation policy to that window. Both renderers deny embedded
+webviews and permission requests. External browser and file-open handoffs originate from native
+menu actions. The native Save dialog chooses destinations for admitted Web exports.
+Native pin commands start from the application menu and use a credential-free Web `HEAD` request.
+A pinned navigation allows canonical slug redirects for the exact Subject and language.
+[Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security) ·
+[Electron deep links](https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app)

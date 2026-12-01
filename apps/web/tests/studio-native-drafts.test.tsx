@@ -280,6 +280,88 @@ test('a saved text opening exposes the native image tool in the mounted account 
   }
 });
 
+test('an authorized draft locates a heading issue and reopens with its last edit and word target', async () => {
+  const fixture = port();
+  const accountPort: StudioPort = { ...fixture.value, draftDeviceAccount: () => projectId };
+  const draft = await selection({
+    body: {
+      ...body,
+      doc: {
+        type: 'doc',
+        content: [
+          { type: 'heading', attrs: { level: 2, id: 'opening' }, content: [{ type: 'text', text: 'Opening' }] },
+          { type: 'heading', attrs: { level: 4, id: 'jump' }, content: [{ type: 'text', text: 'A jump' }] },
+          { type: 'paragraph', attrs: { id: 'last' }, content: [{ type: 'text', text: 'Alpha beta' }] },
+        ],
+      },
+    },
+  });
+  const mount = (selection: StudioSelection) =>
+    mountAuthoringFixture(createElement(StudioWorkspace, { input: input(selection), port: accountPort }));
+  const editorView = (host: HTMLElement) => {
+    const element = getByRole(host, 'textbox', { name: m.studio_workspace_article_document() });
+    return (
+      element as HTMLElement & {
+        editor: {
+          view: {
+            state: {
+              doc: { content: { size: number } };
+              selection: { $head: { parent: { attrs: { id: string } }; parentOffset: number } };
+              tr: { insertText: (text: string, from: number) => unknown };
+            };
+            dispatch: (transaction: unknown) => void;
+          };
+        };
+      }
+    ).editor.view;
+  };
+  const button = (host: HTMLElement, name: string) =>
+    getByRole(host, 'button', { name, exact: true }) as HTMLButtonElement;
+  const first = await mount(draft);
+  try {
+    await act(async () => button(first.host, m.editor_workbench_outline()).click());
+    const finding = m.editor_workbench_outline_skipped_heading({ number: '2', previousLevel: '2', level: '4' });
+    await act(async () => button(first.host, finding).click());
+    const view = editorView(first.host);
+    expect(view.state.selection.$head.parent.attrs.id).toBe('jump');
+    expect(queryByRole(first.host, 'button', { name: m.studio_workspace_resume_editing() })).toBeNull();
+
+    const target = getByRole(first.host, 'textbox', { name: m.studio_word_target_label() });
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(target, '7');
+      target.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    await act(async () => button(first.host, m.studio_word_target_save()).click());
+    expect(getByRole(first.host, 'progressbar').getAttribute('aria-valuetext')).toBe('5 of 7 words');
+
+    await act(async () => view.dispatch(view.state.tr.insertText(' revised', view.state.doc.content.size - 1)));
+    await waitFor(() => expect(button(first.host, m.studio_workspace_save()).disabled).toBe(false));
+    await act(async () => button(first.host, m.studio_workspace_save()).click());
+    await waitFor(() => expect(fixture.current()?.revision.exact.revisionId).toBe(publishedRevisionId));
+  } finally {
+    await first.close();
+  }
+
+  const saved = fixture.current()!;
+  const reopened = await mount(saved);
+  try {
+    await waitFor(() => expect(button(reopened.host, m.studio_workspace_resume_editing())).toBeTruthy());
+    const view = editorView(reopened.host);
+    expect(view.state.selection.$head.parent.attrs.id).not.toBe('last');
+    await act(async () => button(reopened.host, m.studio_workspace_resume_editing()).click());
+    expect(view.state.selection.$head.parent.attrs.id).toBe('last');
+    expect(view.state.selection.$head.parentOffset).toBe('Alpha beta revised'.length);
+    await act(async () => button(reopened.host, m.editor_workbench_outline()).click());
+    expect(getByRole(reopened.host, 'progressbar').getAttribute('aria-valuetext')).toBe('6 of 7 words');
+    expect(fixture.current()).toBe(saved);
+    expect(fixture.publishCalls).toHaveLength(0);
+  } finally {
+    await reopened.close();
+    window.localStorage.removeItem(`rezics.studio.edit-position.v1:${JSON.stringify([projectId, postId])}`);
+    window.localStorage.removeItem(`rezics:studio:word-target:v1:${JSON.stringify([projectId, postId])}`);
+  }
+});
+
 const structuredHtml =
   '<h2>First structured heading</h2><p>A <strong>formatted</strong> opening with a <a href="https://example.org/source">source</a>.</p><ul><li><p>First point</p></li><li><p>Second point</p></li></ul><table><tbody><tr><th><p>Column</p></th></tr><tr><td><p>Preserved cell</p></td></tr></tbody></table><pre><code>const draft = "unsaved";</code></pre>';
 

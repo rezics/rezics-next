@@ -10,6 +10,7 @@ import {
   markInboxSeen,
   readInboxPage,
   readUnreadCount,
+  type InboxKindFilter,
   type InboxNoticeSeenAttempt,
   type InboxPage,
   type InboxPageQuery,
@@ -28,6 +29,28 @@ export function inboxViewerQueryKey(viewer: InboxViewer) {
   return [...inboxKey, viewer.subject, viewer.epoch] as const;
 }
 
+export function inboxPageQueryKey(
+  viewer: InboxViewer,
+  episode: number,
+  address: {
+    selection: InboxSelection;
+    kind?: InboxKindFilter | undefined;
+    cursor: string | undefined;
+    readId: number;
+  },
+  pageInstance: string,
+) {
+  return [
+    ...inboxViewerQueryKey(viewer),
+    episode,
+    address.selection,
+    address.kind ?? null,
+    address.cursor ?? null,
+    pageInstance,
+    address.readId,
+  ];
+}
+
 export type InboxPageLoader = (query: InboxPageQuery, signal?: AbortSignal) => Promise<InboxPage>;
 
 const loadNativeInboxPage: InboxPageLoader = (query, signal) =>
@@ -42,13 +65,18 @@ export function inboxPageQuery(
   ownerCurrent: () => boolean = () => viewer.isCurrent(),
   pageInstance = 'default',
   readId = 0,
+  kind?: InboxKindFilter,
 ) {
-  const query: InboxPageQuery = { selection, ...(cursor ? { cursor } : {}) };
+  const query: InboxPageQuery = {
+    selection,
+    ...(kind === undefined ? {} : { kind }),
+    ...(cursor ? { cursor } : {}),
+  };
   return queryOptions({
     ...productionInboxShellPort.personalRead,
     // Each direction change and mounted return receives a fresh key. A prior cached payload
     // can never stand in for native admission of the same opaque address.
-    queryKey: [...inboxViewerQueryKey(viewer), episode, selection, cursor ?? null, pageInstance, readId],
+    queryKey: inboxPageQueryKey(viewer, episode, { selection, kind, cursor, readId }, pageInstance),
     queryFn: ({ signal }) =>
       forInboxViewer(
         viewer,
@@ -194,9 +222,12 @@ async function acknowledgeInboxViewer(
   csrfToken: string,
   send: () => Promise<InboxSeenResult>,
   now: InboxClock,
+  ownerCurrent: () => boolean = () => true,
 ): Promise<InboxObservationRecovery | null> {
   return forInboxCredential(client, viewer, csrfToken, async () => {
+    if (!ownerCurrent()) throw new DOMException('Inbox route changed', 'AbortError');
     const result = await forInboxViewer(viewer, send);
+    if (!ownerCurrent()) throw new DOMException('Inbox route changed', 'AbortError');
     if ('failure' in result) throw new InboxSeenError(result.failure);
     if (!result.signedIn) throw new InboxSeenError({ status: 401, code: 'unauthorized' });
     const [countObservation, pageObservation] = await Promise.all([
@@ -207,13 +238,7 @@ async function acknowledgeInboxViewer(
         { queryKey: unreadCountQueryFor(viewer, now).queryKey, exact: true },
         now,
       ),
-      followInboxAcknowledgementRead(
-        client,
-        viewer,
-        csrfToken,
-        { queryKey: inboxViewerQueryKey(viewer) },
-        now,
-      ),
+      followInboxAcknowledgementRead(client, viewer, csrfToken, { queryKey: inboxViewerQueryKey(viewer) }, now),
     ]);
     if (!countObservation && !pageObservation) return null;
     return inboxObservationRecovery(
@@ -234,6 +259,7 @@ export async function markInboxViewerNoticeSeen(
   csrfToken: string,
   now: InboxClock,
   send: NoticeSeenTransport = markInboxItemSeen,
+  ownerCurrent?: () => boolean,
 ): Promise<InboxObservationRecovery | null> {
   if (attempt.accountId !== viewer.subject) throw new InboxSeenError({ status: 403, code: 'forbidden' });
   return acknowledgeInboxViewer(
@@ -242,6 +268,7 @@ export async function markInboxViewerNoticeSeen(
     csrfToken,
     () => send({ data: attempt, headers: { 'X-CSRF-Token': csrfToken } }),
     now,
+    ownerCurrent,
   );
 }
 

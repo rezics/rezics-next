@@ -4,6 +4,8 @@ import type { SessionStore } from './store.ts';
 
 export type SessionEnv = {
   SITE_ORIGINS?: string;
+  /** This exact HTTPS Website origin is registered as the native app's verified return origin. */
+  NATIVE_SIGN_IN_ORIGIN?: string;
   AUTH_ISSUER: string;
   /** Exact optional Auth management pages explicitly available in this deployment. */
   AUTH_MANAGEMENT_PAGE_ROUTES?: string;

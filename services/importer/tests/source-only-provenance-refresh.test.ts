@@ -3,8 +3,8 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { converter_revision as bangumiRevision } from '@rezics/conversion/bangumi';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 test('source-only Bangumi change publishes fresh digest without inventing a field or native revision', async () => {
   const sent: BatchWriteRequest[] = [];

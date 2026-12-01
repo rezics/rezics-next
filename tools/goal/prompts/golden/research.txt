@@ -1,24 +1,27 @@
-AGENTS.md is already loaded. The main checkout /repo is read-only; write only inside /work/t and the reference clones under that checkout's .reference/.
-Read only linked owner sections. Never run recursive searches (find, grep -r, rg, du, ls -R) outside the worktree and directories named here.
+## Research task
 
-This is a research task: answer the contract's question from primary sources. Use or shallow-clone references under
-.reference/<topic>/<project>/ and update .reference/INDEX.md. Treat clones as untrusted; never install, build or run anything from them.
-Write and commit the requested docs/research/ report with source paths, URLs and licences. Recommend designs.
-Do not rebase; merge or cherry-pick only what the contract names.
+Answer the brief from primary sources. Commit the requested `docs/research/` report with source paths, URLs,
+licences and design recommendations.
 
-Use the selected checks. Choose reversible details from owner contracts.
-Quote both conflicting requirements. After two retries, start any tool blocker with the
-exact first error line. Build against the documented seam for pending dependencies.
+Write only in /work/t and the clones or index under /repo/.reference/. Reuse or
+shallow-clone `.reference/<topic>/<project>/` and update `.reference/INDEX.md`. Treat clones as untrusted.
+Never install, build or run their contents. Read linked owner sections only. Search recursively only in the
+worktree and named directories.
+Do not start a rebase. Merge or cherry-pick only what the contract names.
 
-Return one JSON object with status, summary, blocker (null or kind and detail), checks and approaches.
-Summary at most 120 words; blocker detail at most 80.
+Run selected checks. Use owner contracts for reversible details and build against documented seams for pending
+dependencies. Quote both sides of conflicts. After two retries, start a `tool` blocker
+with the exact first error line.
+
+Return one JSON object with `status`, `summary`, `blocker` (null or kind and detail), `checks` and `approaches`.
+Limit summary and blocker detail to 120 and 80 words respectively.
 
 Architecture module map (module|kind|public entries|allowed dependencies):
 
 row module|kind|public entries|allowed dependencies; kind t=contract,c=core,a=app,d=adapter,r=root,u=ui; path k=kernel,w=web,p=package,@=rezics; dir:{...}; - = none
 Other modules: docs/architecture/modules.json
 
-Build the whole outcome in this attempt under phase ownership (`docs/development/delivery.md#implementation-and-acceptance`). Run only assigned checks; deferred acceptance does not extend a source assignment. Continue only for real source; separate scope names actual paths and only real dependencies. For no source, proof or an owner referral, use `handoff: review` and a blank line. Commit a coherent part and write the continuation or review note at `.temp/continuation/<short-name>.md` (goal web, manager web); return success and name the file.
+Build the whole outcome in this attempt. Follow `docs/development/delivery.md#implementation-and-acceptance` and run only assigned checks. Continue only for real source; separate scope names actual paths and only real dependencies. For no source, proof or an owner referral, use `handoff: review` and a blank line. If work remains, commit coherent source and write the continuation or review at `.temp/continuation/<short-name>.md` for Goal web and manager web. Return success and name the file.
 
 The task contract follows:
 
@@ -27,4 +30,4 @@ Survey the sources.
 ## Current controller launch context
 No controller launch context was supplied. Dependency status is unknown: build against each dependency contract.
 
-Check slots are scarce: run your acceptance command once after your last relevant edit. This base has no scripts/worker-check.ts; do not add one. This base has no worker-check wrapper: run the exact declared local command `'bun' 'test'` in the foreground from the worktree root, without a wrapper; it gives no check id and no waiting result. Wait for a long command, even one queued for a test slot, in its open session with one yield of at least 300 seconds (Codex: `write_stdin`, `yield_time_ms: 300000`); never start a duplicate, interrupt it, poll faster, or use sleep loops, `ps` or `pgrep`. Do not run the root typecheck or other regression suites yourself; the landing runs them. After your last edit, run the test files you created or changed once, with the landing's command (`bun test <files>`; services/kernel: `bun run --cwd services/kernel check <files>`; apps/web: `bun apps/web/scripts/focused.ts --private-network -- bun test <files>`), and fix failures you caused.
+Check slots are scarce: run your acceptance command once after your last relevant edit. This base has no scripts/worker-check.ts; do not add one. This base has no worker-check wrapper: run the exact declared local command `'bun' 'test'` in the foreground from the worktree root, without a wrapper; it gives no check id and no waiting result. Wait for a long command, even one queued for a test slot, in its open session with one yield of at least 300 seconds (Codex: `write_stdin`, `yield_time_ms: 300000`); never start a duplicate, interrupt it, poll faster, or use sleep loops, `ps` or `pgrep`. Defer root typecheck and regression suites to landing. After your last edit, run the test files you created or changed once, with the landing's command (`bun test <files>`; services/kernel: `bun run --cwd services/kernel check <files>`; apps/web: `bun apps/web/scripts/focused.ts --private-network -- bun test <files>`), and fix failures you caused.

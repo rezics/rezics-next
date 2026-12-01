@@ -28,7 +28,7 @@ for (const view of ['overview', 'posts'] as const) {
       import('@tanstack/react-query'),
       import('../src/accounts/public-profile/reader-presentation/adapter'),
       import('../src/accounts/public-profile/page'),
-      import('../src/stories/pages/accounts-public-profile/fixtures'),
+      import('../src/stories/account/profile/fixtures'),
       import('../src/features/pages/route-support'),
       import('../src/features/pages/views'),
       import('../src/accounts/public-profile/contributions/navigation'),

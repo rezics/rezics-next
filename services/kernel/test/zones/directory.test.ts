@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { ZoneDirectoryPage as ClientDirectoryPage } from '@rezics/client';
+import { UI_LOCALES, type ZoneLanguage } from '@rezics/composition';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { ZoneDirectoryPage } from '../../src/zones/contract.ts';
 import { createBody, page, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
@@ -44,8 +45,17 @@ async function publish(zone: { id: string; revision: string }, visibility: 'priv
   return result.body.zone as { id: string; revision: string };
 }
 
-async function list(limit: number, cursor?: string, who: 'anonymous' | 'owner' = 'anonymous') {
-  const query = new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) });
+async function list(
+  limit: number,
+  cursor?: string,
+  who: 'anonymous' | 'owner' = 'anonymous',
+  primaryLanguage?: ZoneLanguage,
+) {
+  const query = new URLSearchParams({
+    limit: String(limit),
+    ...(cursor ? { cursor } : {}),
+    ...(primaryLanguage ? { primaryLanguage } : {}),
+  });
   const response = await fixture.call(who, 'GET', `${directory}?${query}`);
   expect(response.status, JSON.stringify(response.body)).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -134,4 +144,68 @@ test('the public directory follows current native Zone disclosure and resumes in
   const resumed = await list(1, beforeSecond);
   expect(resumed.zones.every(({ id }) => id > expected[1]!)).toBe(true);
   expect((await list(24)).zones.map(({ id }) => id)).toEqual([expected[0], expected[2]]);
+}, 120_000);
+
+test('a directory language seek follows the current disclosed primary language', async () => {
+  async function createLanguageRoom(name: string, primaryLanguage?: ZoneLanguage) {
+    const created = await fixture.call('owner', 'POST', '/v1/zones', {
+      ...createBody(),
+      configuration: {
+        labels: primaryLanguage
+          ? { ja: name, ...(primaryLanguage === 'en' ? { en: name } : {}) }
+          : Object.fromEntries(UI_LOCALES.map((language) => [language, name])),
+        ...(primaryLanguage ? { primaryLanguage } : {}),
+        scope: [],
+        pages: [{ route: '', document: page(name) }],
+      },
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    return publish(created.body.zone, 'public');
+  }
+
+  const translation = await createLanguageRoom('Translation', 'en');
+  const legacy = await createLanguageRoom('Legacy');
+  const first = await createLanguageRoom('First Japanese Room', 'ja');
+  const second = await createLanguageRoom('Second Japanese Room', 'ja');
+  const withheld = await createLanguageRoom('Withheld Language', 'ja');
+  const redacted = await fixture.call(
+    'operator',
+    'POST',
+    `/v1/zones/${withheld.id}:takedown`,
+    { pointers: ['/primaryLanguage'] },
+    fixture.conditional(withheld.revision),
+  );
+  expect(redacted.status, JSON.stringify(redacted.body)).toBe(200);
+
+  const unfiltered = await list(24);
+  for (const { id } of [translation, legacy, withheld]) {
+    expect(unfiltered.zones.some((zone) => zone.id === id)).toBe(true);
+  }
+  const sorted = [first.id, second.id].sort();
+  const firstPage = await list(1, undefined, 'anonymous', 'ja');
+  expect(firstPage.zones.map(({ id }) => id)).toEqual([sorted[0]]);
+  expect(firstPage.next).toBeString();
+  expect(await list(1, firstPage.next!, 'anonymous', 'ja')).toMatchObject({
+    zones: [{ id: sorted[1], primaryLanguage: 'ja' }],
+    next: null,
+  });
+
+  for (const primaryLanguage of ['', 'en']) {
+    const query = new URLSearchParams({ limit: '1', cursor: firstPage.next! });
+    if (primaryLanguage) query.set('primaryLanguage', primaryLanguage);
+    const result = await fixture.call('anonymous', 'GET', `${directory}?${query}`);
+    expect(result.status).toBe(400);
+    expect(result.body.code).toBe('invalid_cursor');
+  }
+
+  const hidden = first.id === sorted[1] ? first : second;
+  const updated = await fixture.call(
+    'operator',
+    'POST',
+    `/v1/zones/${hidden.id}:takedown`,
+    { pointers: ['/primaryLanguage'] },
+    fixture.conditional(hidden.revision),
+  );
+  expect(updated.status).toBe(200);
+  expect(await list(1, firstPage.next!, 'anonymous', 'ja')).toEqual({ zones: [], next: null });
 }, 120_000);

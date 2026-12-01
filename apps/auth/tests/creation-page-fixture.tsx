@@ -55,7 +55,7 @@ const readBrowserSession: typeof nativeSession.requestAccountSession = async (si
   );
 };
 // Load DOM-aware UI modules only after installing the browser fixture.
-export const { fill, button, session } = await import('../src/stories/accounts-operations/story');
+export const { fill, button, session } = await import('../src/stories/support/auth-story');
 const { createRoot } = await import('react-dom/client');
 const { createBrowserHistory } = await import('@tanstack/react-router');
 const localeRuntime = await import('../src/paraglide/runtime.js');

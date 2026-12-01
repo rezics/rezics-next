@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react';
+import type { AnchorHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../utils.ts';
 
 /** Shared hover, focus and press surface for ContentItem rows and tiles. */
@@ -7,30 +7,33 @@ export const listRowFrameClassName = cn(
   '[@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100 has-[:focus-visible]:before:opacity-100 active:before:opacity-100 data-[overlay=visible]:before:opacity-100 motion-reduce:before:transition-none',
 );
 
-export interface ListRowProps extends Omit<HTMLAttributes<HTMLLIElement>, 'children'> {
+export type ListRowProps = (
+  | (Omit<ComponentPropsWithRef<'li'>, 'children'> & { as?: 'li' })
+  | (Omit<ComponentPropsWithRef<'div'>, 'children'> & { as: 'div' })
+) & {
   children: ReactNode;
-  ref?: Ref<HTMLLIElement>;
   /** Show the row overlay in a story or visual regression capture. */
   forceOverlay?: boolean;
-}
+};
 
 /**
  * Shared row for item lists: use ListRow, omit dividers, and make its translucent rounded overlay the only hover
  * state. Prefer a larger cover over denser rows. Put ordinary content alongside ListRowLink and wrap controls or
  * secondary links in ListRowControl so they stay above the stretched primary link.
  */
-export function ListRow({ children, forceOverlay = false, className, ref, ...props }: ListRowProps) {
-  return (
-    <li
-      ref={ref}
-      {...props}
-      data-slot="list-row"
-      data-overlay={forceOverlay ? 'visible' : undefined}
-      className={cn(listRowFrameClassName, className)}
-    >
-      {children}
-    </li>
-  );
+export function ListRow({ children, forceOverlay = false, className, ...element }: ListRowProps) {
+  const surface = {
+    'data-slot': 'list-row',
+    'data-overlay': forceOverlay ? 'visible' : undefined,
+    className: cn(listRowFrameClassName, className),
+    children,
+  };
+  if (element.as === 'div') {
+    const { as: Row, ...props } = element;
+    return <Row {...props} {...surface} />;
+  }
+  const { as: Row = 'li', ...props } = element;
+  return <Row {...props} {...surface} />;
 }
 
 export type ListRowLinkProps = AnchorHTMLAttributes<HTMLAnchorElement>;

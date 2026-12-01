@@ -3,6 +3,7 @@ import { gameReaderEntry } from '../../catalogue/game-reader/model';
 import { isScreenType } from '../../catalogue/screen-profile';
 import type { RelationDefinition } from '../../../subject/relations';
 import type { Related, Subject } from '../../../subject/types';
+import { relationSummaryId } from '../../../subject/relation-summary';
 import { bestRank, isRecord, type Stmt } from '../shared';
 import { relationItemRows } from '../relation-item-identity';
 import type { ProfileRelationWindow } from '../views';
@@ -130,7 +131,9 @@ export function relationRelated(value: unknown): Related {
   if (!isRecord(value)) return {};
   const related: Related = {};
   for (const [id, summary] of Object.entries(value)) {
-    if (!isRecord(summary) || summary.id !== id) continue;
+    if (!isRecord(summary)) continue;
+    const canonical = relationSummaryId(id, summary);
+    if (!canonical) continue;
     const label = summary.label;
     const labels =
       isRecord(label) && typeof label.value === 'string' && typeof label.language === 'string'
@@ -139,8 +142,7 @@ export function relationRelated(value: unknown): Related {
           ? { en: label }
           : {};
     // A merged subject's summary names its survivor, so an assertion that still names the original resolves.
-    const redirect = typeof summary.redirect === 'string' ? summary.redirect : undefined;
-    related[id] = { labels, ...(redirect ? { redirect } : {}) };
+    related[id] = { labels, ...(canonical !== id ? { redirect: canonical } : {}) };
   }
   return related;
 }

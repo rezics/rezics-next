@@ -12,7 +12,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Home: Story = { play: discoveryHomePlay('Software', 'On the go', 'We ♥ Games') };
+export const Home: Story = zonePreviewState('', 'Software');
 export const Categories: Story = { ...zonePreviewState('topics', 'Tasks') };
 export const Catalogue: Story = { ...zonePreviewState('tools', 'All Tools') };
 export const IOSAndAndroid: Story = {
@@ -42,3 +42,7 @@ export const DocumentToolsOnWindows: Story = {
   ...zonePreviewState('tasks/organize-documents', 'Organize documents', 'platform=windows'),
 };
 export const MissingTask: Story = { ...zonePreviewState('tasks/missing', 'Page not found') };
+export const HomeBrowsingInteraction: Story = {
+  tags: ['!dev', 'interaction'],
+  play: discoveryHomePlay('Software', 'On the go', 'We ♥ Games'),
+};

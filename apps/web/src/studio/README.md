@@ -10,6 +10,10 @@ The generated `thread.create` operation receives draft visibility and one stable
 use the current exact-resume reader and the conditional revision writer for later edits. The editor retains one
 selection and one working document; it does not add a second body store.
 
+Saving an edited discussion title uses the selected opening Post's revision in `If-Match`. Studio updates the
+draft row and offers publication review with the new title after the current Thread and saved Post revision
+agree with the submitted edit. A title change keeps the Thread ID.
+
 ## Structured initial drafts
 
 Decision: native creation uses the installed shared rich editor and its admitted `DocumentSnapshot` from the first
@@ -104,6 +108,16 @@ implementation stays in Content and Studio remains the receiving owner.
 
 Shared Studio puts the document first; Shell owns its sidebar and phone drawer.
 [Editing language](workspace-language.md) owns localized feedback and evidence.
+
+After admitting the current private draft, Studio offers **Resume editing here**. It retains one stable block ID
+and block-relative caret offset per signed-in account and Post on this device. Only manuscript-editing transactions
+record positions. Resume locates the block in the current editor, clamps the caret to the block if it has shortened,
+and reports if the block is unavailable. A selection-only transaction preserves the manuscript and its undo history.
+
+In Outline and statistics, the writer can set or remove a device-local target of 1 to 1,000,000 words for the
+current private draft. The editor's existing locale-aware count drives progress. The preference belongs to the
+current account and Post across saved revisions. Studio continues to save and review the native draft and
+publication selection through their existing commands.
 
 ## Writing workbench
 
@@ -280,6 +294,16 @@ separately runs that suite and `tests/studio-workspace-language.test.tsx`, plus 
 keyboard, phone, themes and all eight locales. Tests, typing, builds, browser and capture remain unverified in this
 source attempt.
 
+## Revision conflict recovery
+
+A stale draft save leaves the working editor and its undo history available. **Review revision conflict** makes an
+authorized read of the current head for the same draft and compares changed text by stable block ID. The writer can
+copy an unsent passage, close the review, or continue editing. Closing the review leaves both bodies intact.
+
+The review owns its read lifetime. A canceled or retired review discards late results, and a comparison never
+advances the writer’s original save baseline. Reopening the draft through the existing Studio flow loads the
+current head after the writer has chosen how to keep their unsent changes.
+
 ## Saved-version language
 
 Decision: Book and column version comparison uses complete `studio_revision_*` messages in all eight launch locales,
@@ -289,6 +313,12 @@ each saved time retains its exact native datetime and an inspectable unmodified 
 selected exact version beside the current saved draft, while unsaved working text stays in the editor. Copy remains
 a deliberate draft-only action under the existing permissions, pending/upload and unresolved-command guards;
 publication stays separate.
+
+The comparison summarizes visible title changes and added, edited, removed or reordered top-level blocks from
+the two admitted saved revisions. Stable block IDs establish correspondence. Edits use structured node
+equality. Reordering counts only when the relative order of retained IDs changes. The summary displays
+aggregate counts based on the two loaded snapshots.
+The compact rows draw on [affectUI Change Summary](https://www.affectui.com/components/change-summary).
 
 Decision: saved-version navigation keeps one native metadata page of at most 20 rows, eight predecessor
 cursors and one staged address. Previous, Next and explicit First commit their coordinate only after success;
@@ -308,6 +338,12 @@ Sources read before design: this owner document, `revisions.tsx`, `controller.ts
 `tests/studio-post-revision-headers.test.tsx`, the existing Studio mounted fixtures and Web's
 [acceptance](../../../../docs/goals/web.md#acceptance).
 The native one-page header continuation and explicitly selected body reader already support this workflow.
+
+An author comparing two exact versions of the same private Post can apply one changed top-level paragraph to
+the saved draft. The action uses the paragraph's stable ID and is available with a clean working editor.
+Content compares the complete selected paragraph with the current head and retains the current sibling blocks.
+Studio accepts the exact saved revision receipt, retains the editor on a selected-paragraph conflict, and uses
+the original command key when the result is uncertain.
 
 Deferred acceptance: the dev verifier runs `bun run --cwd apps/web test src/studio/version-navigation.test.ts
  tests/studio-version-browsing.test.tsx tests/studio-saved-version-language.test.tsx
@@ -474,7 +510,7 @@ keyboard/phone/theme/eight-locale review. This source-only continuation claims n
 Sources read before design: this owner's Stable draft outline anchors and Native author outline window sections;
 `hosted-draft-points.ts`, `hosted-draft-point-lifecycle.ts`, `hosted-draft-point-view.tsx`, `hosted-native.ts`,
 `hosted-contract.ts` and `hosted-actions.ts`; Content's
-[point-command contract](../../../../services/kernel/src/content/hosted-chapters.md#versioned-outline-adoption);
+[point-command contract](../../../../services/kernel/src/content/hosted-chapters.md#authoring-and-release);
 the installed `hosted-chapters-routes.d.ts` move declaration; entry/workspace/window/picker callers and existing point
 and update acceptance; [Web acceptance](../../../../docs/goals/web.md#acceptance); and the read-only main checkout
 `.reference/INDEX.md`. The base supplies the native move and bounded readers but lacks the move request/caller/UI.
@@ -904,6 +940,10 @@ Post editing keep their existing owners. Authors enter the published language/ti
 and explicitly attach. The canonical default can declare a language only with its unchanged exact target; other
 bodies remain alternatives. No Post ID entry, new picker, body copy or Post write is added.
 
+To remove a language alternative from the draft, enter its canonical language code and review the removal in the
+same form. Confirmation sends the exact draft head and chapter occurrence through the existing language command.
+The action applies to alternatives. The next prepared release uses the updated draft associations.
+
 The Book organizer sends the association through its existing CAS, idempotency and uncertain-command pipeline.
 Unknown recovery retains the original version, language, title, default choice and key; native failure preserves
 saved Posts. The form also composes the existing exact source-permission control as a separate explicit action.
@@ -1027,6 +1067,9 @@ page at the retained source revision. A changed pointer requires fresh review; n
 while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
 progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
 
+Available chapter choices show the pinned default body revision and its declared language from that outline page.
+Adding an occurrence submits its default body and all associated language alternatives together.
+
 Selection sources read before design: the [Prepared Book publication contract](../../../../services/kernel/src/content/hosted-chapters.md#prepared-book-publication),
 `hosted-publication-preparation-routes.ts` and schemas, the existing preparation visit and transport,
 `HostedOutlineWindow`, and the owner outline transport. Focused deferred acceptance adds
@@ -1072,6 +1115,12 @@ Each explicit check advances one native page of at most 20 targets; pause retain
 uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
 The final Activate action is separate. Progress, pass identity and decimal counts come from native replies.
 
+Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
+page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
+the returned source revision and publication before showing added, changed or removed chapter-language targets.
+Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
+Comparison reads never advance the authority pass or send an activation command.
+
 An ambiguous command retains its original body, idempotency key, viewer comparison and CSRF credential in memory for
 exact replay. Reading a current publication cannot settle that command. Once activation is acknowledged, current
 owner publication and exact native publication metadata are reread before the existing anonymous exact-reader
@@ -1088,7 +1137,7 @@ Sources read before design: [Web Book acceptance](../../../../docs/goals/web.md#
 `hosted-publication-activation-currentness.test.ts`, preparation contract/controller/entry/actions/native/view,
 `hosted-release-reader-link.ts`, its anonymous admission/action, and the existing preparation tests and stories.
 
-Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-chapters.md#release-candidate-disposition-and-implementation-handoff)
+Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-chapters.md#release-candidate-disposition-and-acceptance)
 and the producer mounted by `hosted-chapters-routes.ts`. The generated stage at
 `client.hostedCatalogues({ id }).publicationPreparations({ stageId })` supplies `$startActivation`,
 `$advanceActivation` and `$activate`. Each posts the strict empty body `{}` with the retained idempotency key and

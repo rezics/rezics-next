@@ -13,7 +13,10 @@ import {
 } from '../src/kernel/fake/creator-statements';
 import { m } from '../src/paraglide/messages.js';
 
-const story = readFileSync(new URL('../src/stories/creator-statements.stories.tsx', import.meta.url), 'utf8');
+const story = readFileSync(
+  new URL('../src/stories/commerce/creator-earnings/statement-history.stories.tsx', import.meta.url),
+  'utf8',
+);
 const listPath = /^\/v1\/payoutStatements(?:\/([^/]+)(\/lines)?)?$/;
 
 async function list(url: string) {
@@ -33,14 +36,16 @@ async function render(page: ReactElement) {
 }
 
 test('A later empty creator statement page keeps the actual route, first-page recovery and no-visible wording', async () => {
-  expect(story).toContain('<PageStory visitor="Signed In" path="/creator/statements" />');
+  expect(story).toMatch(/<PageStory\s+visitor="Signed In"[\s\S]*?path="\/creator\/statements"/);
+  expect(story).toContain('accountId={creatorStatementFixture.creatorAccountId}');
+  expect(story).toContain('credentialMode="session"');
   expect(story).toContain('export const InspectAndBack: Story =');
   expect(story).toContain("render: () => render('later-empty')");
   expect(story).toContain("click(view.getByRole('link', { name: m.statements_next() }))");
   expect(story).toContain('m.statements_page_empty()');
   expect(story).toContain('m.statements_empty()');
   expect(story).toContain('click(restart)');
-  expect(story).toContain('constructed presentation responses');
+  expect(story).toContain('Constructed presentation responses');
   expect(story).toContain('do not establish native authorization');
 
   selectCreatorStatementStory('later-empty');

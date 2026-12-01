@@ -152,6 +152,21 @@ retention cannot be determined, keep the data. Historical deletion and legal ret
 [deletion policy](deletion.md). Reuse the lifecycle contract across owners; share an implementation only where
 transaction, authority and retention invariants match.
 
+### Content identity, publication and routed presentation
+
+The content owner assigns the identity of a work, release, document or post. A route, publication or new
+presentation continues to address that identity. Community Spaces and Realms and the separate Zone resource
+share routed site capabilities. Each retains its own source, lifecycle and access rules.
+
+A Realm publication records which content is admitted in that venue and which venue rules apply. A Zone route
+selects a configured document over its admitted catalogue scope or mounted Collection. A scoped route resolves
+that actual publication or source and checks the content and venue authorities it uses. Its URL alone supplies
+no authorization. An outbound link can address another venue without admitting the destination into the current
+one. The discussion contract supplies the thread target and visibility independently of the selected renderer.
+
+[Community](../services/kernel/src/community/README.md), [Subject pages](subject-pages.md) and [Zones](zones.md)
+own the corresponding operation and routing contracts.
+
 ## Modules and boundaries
 
 Decision: a dev candidate that adds boundary violations lands; the architecture check does not hold it. The train
@@ -276,14 +291,11 @@ Decision: configured Presentation pages and scoped Search consume Library runtim
 through declared entries; composition binds the existing producers, while Platform session and Kernel HTTP hosts are
 public entries. Existing authorization and nested page/source budgets stay unchanged.
 
-**Enforcement.** One static architecture check (manifest validation plus a dependency-graph check) runs on every
-landing's final candidate. It needs no database and runs in seconds. Workers run the same check with `--changed`
-before handoff. Receive changes through that manifest and check using actual public edges; do not add another writer,
-an alias edge or an allowance. Every worker prompt carries the compact module-map rows for the modules that own the
-brief's paths, plus those modules' allowed dependencies, and a one-line pointer to `docs/architecture/modules.json` for
-the rest. The formatter groups public entries by directory. When a selected map exceeds 6,800 characters, keep
-the owned rows with their public entries and allowed dependency names. Read dependency entries from the manifest
-when needed.
+**Enforcement.** One fast, database-free check validates the manifest and dependency graph on every landing's final
+candidate. If assigned before handoff, run it with `--changed`. Follow the check timing in
+[phase ownership](development/delivery.md#implementation-and-acceptance). Use the manifest and actual public edges
+without adding a writer, alias edge or allowance. Worker prompts carry the path-selected map. Read missing dependency
+entries in `docs/architecture/modules.json`. [Architecture commands](architecture/README.md#commands-and-exit-codes)
 
 The production Kernel has one `createKernel` composition for module, route, event and resource registrations. Queue
 registration completes before DBOS launch, and the composition injects one clock. Exposure, initializer and event

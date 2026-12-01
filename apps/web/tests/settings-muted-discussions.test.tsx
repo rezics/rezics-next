@@ -1,0 +1,243 @@
+import { afterAll, expect, mock, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
+import { act } from 'react';
+import * as start from '../.storybook/react-start';
+import type { MutedDiscussionsIO, MutedDiscussionsRead } from '../src/settings/muted-discussions-native';
+import { performanceAmbientTree } from './performance-ambient';
+import { installPostReadingDom } from './post-reading-dom';
+
+mock.module('cloudflare:workers', () => ({ env: {} }));
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
+
+const dom = installPostReadingDom();
+afterAll(dom.restore);
+const { createRoot } = await import('react-dom/client');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
+  await import('@tanstack/react-router');
+const { sessionQuery } = await import('../src/session/query');
+const { SettingsWatchesOwner } = await import('../src/settings/settings-page');
+const { unavailableWatchManagement } = await import('../src/settings/watch-native');
+const { clearNativeMutedDiscussion, decodeMutedDiscussionsPage, readNativeMutedDiscussions } =
+  await import('../src/settings/muted-discussions-native');
+const { m } = await import('../src/paraglide/messages.js');
+const { getLocale } = await import('../src/paraglide/runtime.js');
+
+const alice = '00000000-0000-7000-8000-000000000001';
+const bob = '00000000-0000-7000-8000-000000000002';
+const firstMute = '00000000-0000-7000-8000-000000000010';
+const hiddenMute = '00000000-0000-7000-8000-000000000011';
+const firstThread = '00000000-0000-7000-8000-000000000020';
+const hiddenThread = '00000000-0000-7000-8000-000000000021';
+const cursor = 'opaque+/=owner-page-two';
+const firstTitle = 'Evening readers';
+const firstHref = `/${getLocale()}/threads/${firstThread}/evening-readers`;
+const laterTitle = 'A discussion with changing access';
+const laterHref = `/${getLocale()}/threads/${hiddenThread}/a-discussion-with-changing-access`;
+
+test('native transport scopes the page and sends only the exact episode when clearing', async () => {
+  const requests: { method: string; pathname: string; query: [string, string][]; body: unknown }[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    headers: { authorization: 'Bearer alice' },
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      expect(request.headers.get('authorization')).toBe('Bearer alice');
+      requests.push({
+        method: request.method,
+        pathname: url.pathname,
+        query: [...url.searchParams],
+        body: request.method === 'POST' ? await request.json() : null,
+      });
+      if (request.method === 'POST') return new Response(null, { status: 204 });
+      return Response.json({
+        viewer: { accountId: alice },
+        items: [
+          { id: firstMute, target: { state: 'available', threadId: firstThread, title: firstTitle } },
+          { id: hiddenMute, target: { state: 'withheld' } },
+        ],
+        next: null,
+      });
+    }) as typeof fetch,
+  });
+  const signal = new AbortController().signal;
+  expect(await readNativeMutedDiscussions(client, alice, cursor, signal)).toEqual({
+    kind: 'page',
+    page: {
+      accountId: alice,
+      items: [
+        { id: firstMute, target: { title: firstTitle, href: firstHref } },
+        { id: hiddenMute, target: null },
+      ],
+      next: null,
+    },
+  });
+  expect(await clearNativeMutedDiscussion(client, alice, hiddenMute, signal)).toBe('cleared');
+  expect(requests).toEqual([
+    {
+      method: 'GET',
+      pathname: `/v1/accounts/${alice}/notification-mutes`,
+      query: [
+        ['limit', '20'],
+        ['cursor', cursor],
+      ],
+      body: null,
+    },
+    {
+      method: 'POST',
+      pathname: `/v1/accounts/${alice}/notification-mutes:clear`,
+      query: [],
+      body: { muteId: hiddenMute },
+    },
+  ]);
+});
+
+test('the native decoder rejects a foreign page, concealed target data, duplicate ids and looping cursors', () => {
+  const withheld = { id: hiddenMute, target: { state: 'withheld' } };
+  for (const value of [
+    { viewer: { accountId: bob }, items: [withheld], next: null },
+    {
+      viewer: { accountId: alice },
+      items: [{ ...withheld, target: { state: 'withheld', threadId: hiddenThread, title: 'Private discussion' } }],
+      next: null,
+    },
+    { viewer: { accountId: alice }, items: [withheld, withheld], next: null },
+    { viewer: { accountId: alice }, items: [withheld], next: cursor },
+  ]) {
+    expect(decodeMutedDiscussionsPage(value, alice, cursor)).toEqual({ kind: 'unavailable' });
+  }
+});
+
+async function mount(io: MutedDiscussionsIO) {
+  const client = new QueryClient();
+  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: alice, csrfToken: 'csrf-alice' });
+  const base = createRootRoute();
+  const settings = createRoute({
+    getParentRoute: () => base,
+    path: '/settings',
+    component: () => (
+      <SettingsWatchesOwner io={unavailableWatchManagement} mutedDiscussionsIO={io} initialReturn={null} />
+    ),
+  });
+  const router = createRouter({
+    routeTree: base.addChildren([settings]),
+    history: createMemoryHistory({ initialEntries: ['/settings#watches'] }),
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => {
+    await router.load();
+    root.render(
+      <QueryClientProvider client={client}>
+        {performanceAmbientTree(<RouterProvider router={router} />)}
+      </QueryClientProvider>,
+    );
+  });
+  const region = () => host.querySelector('[aria-labelledby="settings-muted-discussions-heading"]');
+  const click = async (label: string) => {
+    const button = [...(region()?.querySelectorAll('button') ?? [])].find((item) => item.textContent === label);
+    expect(button?.disabled).toBe(false);
+    await act(async () => button?.click());
+  };
+  return {
+    client,
+    region,
+    click,
+    async close() {
+      await act(async () => root.unmount());
+      host.remove();
+      client.clear();
+    },
+  };
+}
+
+test('Settings Watches finds saved mutes on a fresh mount and pages and clears a concealed episode', async () => {
+  const reads: { accountId: string; cursor: string | null }[] = [];
+  const clears: { accountId: string; muteId: string; csrfToken: string }[] = [];
+  let targetWithheld = false;
+  const mounted = await mount({
+    read: async (accountId, pageCursor) => {
+      reads.push({ accountId, cursor: pageCursor });
+      return {
+        kind: 'page',
+        page: {
+          accountId,
+          items:
+            pageCursor === null
+              ? [{ id: firstMute, target: { title: firstTitle, href: firstHref } }]
+              : clears.length
+                ? []
+                : [{ id: hiddenMute, target: targetWithheld ? null : { title: laterTitle, href: laterHref } }],
+          next: pageCursor === null ? cursor : null,
+        },
+      };
+    },
+    clear: async (accountId, muteId, csrfToken) => {
+      clears.push({ accountId, muteId, csrfToken });
+      return 'cleared';
+    },
+  });
+  try {
+    expect(reads).toHaveLength(0);
+    await mounted.click(m.settings_muted_discussions_show());
+    expect(mounted.region()?.querySelector('a')?.getAttribute('href')).toBe(firstHref);
+    await mounted.click(m.settings_muted_discussions_next());
+    expect(mounted.region()?.querySelector('a')?.getAttribute('href')).toBe(laterHref);
+    targetWithheld = true;
+    await mounted.click(m.settings_muted_discussions_refresh());
+    expect(mounted.region()?.textContent).toContain(m.settings_muted_discussions_withheld());
+    expect(mounted.region()?.textContent).not.toContain(firstTitle);
+    expect(mounted.region()?.textContent).not.toContain(laterTitle);
+    expect(mounted.region()?.innerHTML).not.toContain(hiddenThread);
+    expect(mounted.region()?.querySelector('a')).toBeNull();
+    expect(clears).toHaveLength(0);
+    await mounted.click(m.settings_muted_discussions_unmute());
+    expect(clears).toEqual([{ accountId: alice, muteId: hiddenMute, csrfToken: 'csrf-alice' }]);
+    expect(mounted.region()?.textContent).toContain(m.settings_muted_discussions_cleared());
+    expect(mounted.region()?.textContent).toContain(m.settings_muted_discussions_empty_page());
+    await mounted.click(m.settings_watches_previous());
+    expect(mounted.region()?.textContent).toContain(firstTitle);
+    expect(reads).toEqual([
+      { accountId: alice, cursor: null },
+      { accountId: alice, cursor },
+      { accountId: alice, cursor },
+      { accountId: alice, cursor },
+      { accountId: alice, cursor: null },
+    ]);
+  } finally {
+    await mounted.close();
+  }
+});
+
+test('account replacement aborts an outstanding read and cannot expose its late page', async () => {
+  const pending = Promise.withResolvers<MutedDiscussionsRead>();
+  let signal: AbortSignal | undefined;
+  const mounted = await mount({
+    read: (_accountId, _cursor, requestSignal) => {
+      signal = requestSignal;
+      return pending.promise;
+    },
+    clear: async () => 'denied',
+  });
+  try {
+    await mounted.click(m.settings_muted_discussions_show());
+    expect(signal?.aborted).toBe(false);
+    await act(async () => {
+      mounted.client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: bob, csrfToken: 'csrf-bob' });
+      pending.resolve({
+        kind: 'page',
+        page: {
+          accountId: alice,
+          next: null,
+          items: [{ id: firstMute, target: { title: firstTitle, href: firstHref } }],
+        },
+      });
+    });
+    expect(signal?.aborted).toBe(true);
+    expect(mounted.region()).toBeNull();
+  } finally {
+    await mounted.close();
+  }
+});

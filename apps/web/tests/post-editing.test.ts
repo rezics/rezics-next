@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import type { KernelClient } from '@rezics/client';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import type { ReadingPage } from '../src/threads/thread-page';
@@ -377,7 +377,7 @@ const fake = Bun.serve({
           const stale = posts.posts.find((entry) => entry.id === id(12)) ?? current.thread.firstPost;
           const changed = { ...stale, body: snapshot('Current version on the server'), revisionId: id(333) };
           posts = { ...posts, posts: posts.posts.map((entry) => (entry.id === id(12) ? changed : entry)) };
-          current = { thread: { ...current.thread, firstPost: changed } };
+          current = { thread: { ...current.thread, title: 'Current title on the server', firstPost: changed } };
         }
         const responseBody = {
           type: `https://rezics.com/problems/${failure.code}`,
@@ -393,18 +393,18 @@ const fake = Bun.serve({
           headers: { 'content-type': 'application/problem+json' },
         });
       }
-      const draft = body as { body: Snapshot; mediaIds?: string[]; licence?: string };
+      const draft = body as { body: Snapshot; title?: string; mediaIds?: string[]; licence?: string };
       const updated = {
         ...(posts.posts.find((entry) => entry.id === id(12)) ?? current.thread.firstPost),
         body: draft.body,
         mediaIds: draft.mediaIds ?? [],
         licence: draft.licence ?? licence,
-        revisionId: id(900),
+        revisionId: draft.title === undefined ? id(900) : id(901),
         revisedAt: '2026-05-06T12:34:56.000Z',
       };
       posts = { ...posts, posts: posts.posts.map((entry) => (entry.id === id(12) ? updated : entry)) };
       current = {
-        thread: { ...current.thread, firstPost: updated },
+        thread: { ...current.thread, title: draft.title ?? current.thread.title, firstPost: updated },
       };
       return Response.json({ post: updated });
     }
@@ -617,6 +617,7 @@ async function open(
   try {
     await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
     await hydrated(page);
+    await replyRegion(page).waitFor({ timeout: 120_000 });
     return { page, access: accessTokens.at(-1) };
   } catch (error) {
     try {
@@ -654,6 +655,21 @@ const postSlot = (page: Page, index = 0) => page.locator('main ol[id^="thread-"]
 const inlineEditor = (slot: ReturnType<typeof postSlot>) => slot.locator('.ProseMirror[contenteditable="true"]');
 const saveEdit = (slot: ReturnType<typeof postSlot>) => slot.getByRole('button', { name: 'Save changes', exact: true });
 const moreActions = (slot: ReturnType<typeof postSlot>) => slot.getByRole('button', { name: 'More actions' });
+const replyRegion = (page: Page) => page.getByRole('region', { name: 'Reply', exact: true });
+const readingBody = (slot: Locator, text: string) =>
+  slot.locator('[data-slot="post-reading-body"]').getByText(text, { exact: true });
+
+async function readAcknowledgedEdit(slot: Locator, rendered: Locator) {
+  const complete = slot.getByRole('button', { name: 'Complete and return', exact: true });
+  await rendered.or(complete).first().waitFor();
+  if (!(await rendered.isVisible())) {
+    await complete.click();
+    const discard = slot.page().getByRole('alertdialog').getByRole('button', { name: 'Discard edit', exact: true });
+    await rendered.or(discard).first().waitFor();
+    if (await discard.isVisible()) await discard.click();
+  }
+  await rendered.waitFor();
+}
 async function openOverflow(slot: ReturnType<typeof postSlot>) {
   const trigger = moreActions(slot);
   await trigger.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
@@ -666,35 +682,66 @@ async function dismissOverflow(page: Page) {
   await menu.waitFor({ state: 'hidden', timeout: 10_000 });
 }
 
-// The owner can revise the first post through its menu and the reply has the same menu.
 test(
-  'an author edits their post from its more-actions menu and sees the new revision',
+  'an author edits their post and retitles their discussion from its more-actions menu',
   async () => {
     reset();
     posts = {
       posts: [post(12, snapshot('Existing contribution')), { ...post(13, snapshot('A reply')), parentId: id(12) }],
       next: null,
     };
-    const { page, access } = await open(threadPath());
+    const boardReturn = `${boardPath()}?query=reading#board-thread-${id(2)}--ordinary-0`;
+    const oldPath = `${threadPath()}/a-shared-reading?boardReturn=${encodeURIComponent(boardReturn)}`;
+    const { page, access } = await open(oldPath);
     try {
       const slot = postSlot(page);
+      await openOverflow(slot);
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      const title = 'Reading together';
+      const titleInput = slot.getByRole('textbox', { name: 'Title', exact: true });
+      expect(await titleInput.inputValue()).toBe('A shared reading');
+      await titleInput.fill('   ');
+      expect(await saveEdit(slot).isDisabled()).toBe(true);
+      await titleInput.fill(title);
+      await saveEdit(slot).click();
+      const renamedPath = `${threadPath()}/reading-together`;
+      await readAcknowledgedEdit(slot, page.getByRole('heading', { name: title, exact: true }));
+      await page.waitForURL(
+        (url) => url.pathname === renamedPath && url.searchParams.get('boardReturn') === boardReturn,
+      );
+      await readingBody(slot, 'Existing contribution').waitFor();
+      const revisions = () =>
+        calls.filter((call) => call.method === 'POST' && call.path === `/v1/posts/${id(12)}/revisions`);
+      expect(revisions()[0]).toMatchObject({ ifMatch: `"${id(112)}"`, body: { title } });
+
       await openOverflow(slot);
       await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
       await inlineEditor(slot).waitFor({ state: 'visible' });
       expect(await inlineEditor(slot).innerText()).toContain('Existing contribution');
       await inlineEditor(slot).fill('A revised contribution');
       await saveEdit(slot).click();
-      await slot.getByText('A revised contribution', { exact: true }).waitFor();
-
-      const revision = calls.find((call) => call.method === 'POST' && call.path === `/v1/posts/${id(12)}/revisions`)!;
+      await readAcknowledgedEdit(slot, readingBody(slot, 'A revised contribution'));
+      const revision = revisions()[1]!;
       expect(revision).toMatchObject({
         authorization: `Bearer ${access}`,
-        ifMatch: `"${id(112)}"`,
+        ifMatch: `"${id(901)}"`,
         body: { licence, mediaIds: [] },
       });
       expect(JSON.parse(revision.key!)).toMatch(/^[0-9a-f-]{36}$/i);
       expect(JSON.stringify(revision.body)).toContain('A revised contribution');
-      expect(await postSlot(page, 1).getByRole('button', { name: 'More actions' }).count()).toBe(1);
+      expect(revision.body).not.toHaveProperty('title');
+
+      await page.goto(new URL(oldPath, page.url()).href, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL(
+        (url) => url.pathname === renamedPath && url.searchParams.get('boardReturn') === boardReturn,
+      );
+      await page.getByRole('heading', { name: title, exact: true }).waitFor();
+      await replyRegion(page).waitFor({ timeout: 120_000 });
+      const reply = postSlot(page, 1);
+      await openOverflow(reply);
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      await inlineEditor(reply).waitFor({ state: 'visible' });
+      expect(await reply.getByRole('textbox', { name: 'Title', exact: true }).count()).toBe(0);
     } finally {
       await page.context().close();
     }
@@ -744,6 +791,8 @@ test(
       await openOverflow(slot);
       await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
       const draft = 'A draft that must remain';
+      const titleInput = slot.getByRole('textbox', { name: 'Title', exact: true });
+      await titleInput.fill('A title that must remain');
       await inlineEditor(slot).fill(draft);
 
       await saveEdit(slot).click();
@@ -755,6 +804,7 @@ test(
       await saveEdit(slot).click();
       await page.getByRole('alert').filter({ hasText: 'changed elsewhere' }).waitFor();
       expect(await inlineEditor(slot).innerText()).toContain(draft);
+      expect(await titleInput.inputValue()).toBe('A title that must remain');
       await slot.getByRole('button', { name: 'Review current version', exact: true }).waitFor();
       expect(new Set(calls.filter((call) => call.path.endsWith('/revisions')).map((call) => call.key)).size).toBe(1);
 
@@ -771,6 +821,7 @@ test(
       await slot.getByRole('button', { name: 'Review current version', exact: true }).click();
       await recovery.getByRole('button', { name: 'Replace draft with current', exact: true }).click();
       expect(await inlineEditor(slot).innerText()).toContain('Current version on the server');
+      expect(await titleInput.inputValue()).toBe('Current title on the server');
     } finally {
       await page.context().close();
     }

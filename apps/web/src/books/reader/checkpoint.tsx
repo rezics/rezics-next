@@ -8,7 +8,10 @@ import {
   writeNativeHostedCheckpoint,
   type CheckpointObservation,
 } from './native-checkpoint';
-import type { CheckpointCommand, CheckpointWrite } from './checkpoint-api';
+import type { CheckpointCommand, CheckpointView, CheckpointWrite, DeviceCheckpoint } from './checkpoint-api';
+import { DeviceCheckpointReview, type DeviceCheckpointChoice } from './device-checkpoint-review';
+import { readDeviceCheckpoint, subscribeOfflineBookChanges, type DeviceCheckpointObservation } from './native-offline';
+import { offlineBookHref } from './offline-source';
 import {
   captureCheckpointIntent,
   checkpointConfirmsIntent,
@@ -18,7 +21,7 @@ import {
   type CheckpointTransport,
 } from './checkpoint-intent';
 import type { BookPage } from './source';
-import type { CheckpointPosition } from './checkpoint-position';
+import { matchesCheckpointChapter, sameCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
 
 const nativeTransport: CheckpointTransport = {
   read: (request) => readNativeHostedCheckpoint(request),
@@ -32,7 +35,19 @@ type Reading = {
   owner: CheckpointLifetime;
   observation: CheckpointObservation | null;
   outcome: Outcome | null;
+  device: DeviceCheckpointObservation | null;
+  choice: DeviceCheckpointChoice | null;
+  keepingServer?: boolean;
 };
+
+function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page: BookPage): boolean {
+  return (
+    server.state !== 'saved' ||
+    server.resume.availability !== 'available' ||
+    !matchesCheckpointChapter(server.address, page) ||
+    !sameCheckpointPosition(server.address.documentPosition, local)
+  );
+}
 export type HostedBookCheckpointProps = {
   subjectId: string;
   viewer: string;
@@ -40,6 +55,7 @@ export type HostedBookCheckpointProps = {
   locale: Locale;
   isCurrent: () => boolean;
   reload: () => void;
+  navigate?: (href: string) => void;
   position: CheckpointPosition;
   /** Stories and acceptance use this component with installed native response shapes. */
   transport?: CheckpointTransport;
@@ -53,6 +69,7 @@ export function HostedBookCheckpoint({
   locale,
   isCurrent,
   reload,
+  navigate,
   position,
   transport = nativeTransport,
 }: HostedBookCheckpointProps) {
@@ -65,23 +82,38 @@ export function HostedBookCheckpoint({
   const controlVisit = useRef({ visit, key: 0 });
   if (controlVisit.current.visit !== visit) controlVisit.current = { visit, key: controlVisit.current.key + 1 };
   const options = { locale };
+  const deviceHref =
+    page.kind === 'chapter' && page.address.publication.releaseRevisionId
+      ? offlineBookHref(page.address, locale)
+      : undefined;
 
   const read = async (owner: CheckpointLifetime, restore: boolean) => {
     if (!owner.current() || owner.read || owner.intent) return;
     const request = {};
     owner.read = request;
-    setReading((previous) => (previous?.owner === owner ? { ...previous, observation: null } : previous));
-    let observation: CheckpointObservation;
-    try {
-      observation = await transport.read({ data: { subjectId, viewer, locale }, signal: owner.controller.signal });
-    } catch {
-      observation = { state: 'unavailable' };
-    }
+    setReading((previous) =>
+      previous?.owner === owner ? { ...previous, observation: null, device: null, choice: null } : previous,
+    );
+    const signal = owner.controller.signal;
+    const [serverRead, deviceRead] = await Promise.allSettled([
+      (async () => transport.read({ data: { subjectId, viewer, locale }, signal }))(),
+      readDeviceCheckpoint(deviceHref, viewer, signal),
+    ]);
+    const observation: CheckpointObservation =
+      serverRead.status === 'fulfilled' ? serverRead.value : { state: 'unavailable' };
+    const device: DeviceCheckpointObservation =
+      deviceRead.status === 'fulfilled' ? deviceRead.value : { state: 'unavailable' };
     if (!owner.current() || owner.read !== request) return;
     owner.read = null;
     // Reading observes current state; it cannot confirm an earlier uncertain command.
-    setReading((previous) => (previous?.owner === owner ? { ...previous, observation } : previous));
-    if (restore && observation.state === 'ready') position.restore(observation.value, controls.current);
+    setReading((previous) => (previous?.owner === owner ? { ...previous, observation, device } : previous));
+    if (
+      restore &&
+      observation.state === 'ready' &&
+      (device.state !== 'ready' || !device.position || !needsDeviceReview(device.position, observation.value, page))
+    ) {
+      position.restore(observation.value, controls.current);
+    }
   };
 
   useEffect(() => {
@@ -94,9 +126,23 @@ export function HostedBookCheckpoint({
       intent: null,
     };
     active.current = owner;
-    setReading({ owner, observation: null, outcome: null });
+    setReading({ owner, observation: null, outcome: null, device: null, choice: null });
     void read(owner, true);
+    const unsubscribe = deviceHref
+      ? subscribeOfflineBookChanges((change) => {
+          if (change.kind !== 'removed' || change.href !== deviceHref || !owner.current()) return;
+          // Drop the superseded read. A previously dispatched save retains its original replay intent.
+          owner.read = null;
+          setReading((previous) =>
+            previous?.owner === owner
+              ? { ...previous, device: { state: 'ready', position: null }, choice: null }
+              : previous,
+          );
+          if (!owner.write) void read(owner, false);
+        })
+      : undefined;
     return () => {
+      unsubscribe?.();
       owner.controller.abort();
       owner.intent = null;
       owner.read = null;
@@ -127,10 +173,14 @@ export function HostedBookCheckpoint({
     );
   }
   const { owner, observation, outcome } = reading;
+  const device = reading.device?.state === 'ready' ? reading.device.position : null;
+  const deviceUnavailable = reading.device?.state === 'unavailable';
   const value = observation?.state === 'ready' ? observation.value : null;
-  const busy = outcome?.state === 'sending' || observation === null;
+  const withheldResume = value?.state === 'saved' && value.resume.availability === 'unavailable' ? value.resume : null;
+  const busy = outcome?.state === 'sending' || observation === null || reading.keepingServer === true;
   const needsRecovery = outcome?.state === 'conflict' || outcome?.state === 'changed';
-  const blocked = busy || !observation?.csrfToken || owner.intent !== null || needsRecovery;
+  const comparison = device && value && needsDeviceReview(device, value, page) ? { device, value } : null;
+  const blocked = busy || deviceUnavailable || !observation?.csrfToken || owner.intent !== null || needsRecovery;
 
   const send = async (intent: CheckpointIntent) => {
     const owning = intent.owner;
@@ -153,10 +203,10 @@ export function HostedBookCheckpoint({
     if (result.state !== 'uncertain') owning.intent = null;
     setReading((previous) => {
       if (previous?.owner !== owning) return previous;
-      if (result.state === 'denied') return { owner: owning, observation: result, outcome: null };
+      if (result.state === 'denied') return { ...previous, observation: result, outcome: null };
       if (result.state === 'ready') {
         return {
-          owner: owning,
+          ...previous,
           observation: { ...result, csrfToken: intent.request.headers['X-CSRF-Token'] },
           outcome: {
             intent,
@@ -194,7 +244,11 @@ export function HostedBookCheckpoint({
   };
   const save = () => {
     if (!owner.current() || blocked || !value || page.kind !== 'chapter') return;
+    if (comparison && (reading.choice !== 'device' || !position.hasAnchor(comparison.device))) return;
     const { publication, selection } = page.address;
+    const documentPosition = comparison
+      ? { blockId: comparison.device.blockId, offset: comparison.device.offset }
+      : position.capture(controls.current);
     start(
       {
         kind: 'save',
@@ -208,7 +262,7 @@ export function HostedBookCheckpoint({
           targetPostId: selection.body.postId,
           targetRevisionId: selection.body.revisionId,
           targetSha256: selection.body.sha256,
-          documentPosition: position.capture(controls.current),
+          documentPosition,
         },
       },
       { kind: 'save', title: page.title },
@@ -240,6 +294,38 @@ export function HostedBookCheckpoint({
           title: value.resume.title,
         }
       : null;
+  const keepServer = async (discard: (signal: AbortSignal) => Promise<boolean>) => {
+    if (blocked || !owner.current() || owner.read || owner.write || reading.choice !== 'server') return;
+    const request = {};
+    owner.write = request;
+    setReading((previous) => (previous === reading ? { ...previous, keepingServer: true } : previous));
+    try {
+      const removed = await discard(owner.controller.signal);
+      if (!owner.current() || owner.write !== request) return;
+      if (!removed) {
+        owner.write = null;
+        void read(owner, false);
+        return;
+      }
+      setReading((previous) =>
+        previous?.owner === owner
+          ? { ...previous, device: { state: 'ready', position: null }, choice: null }
+          : previous,
+      );
+      if (resume && value?.state === 'saved' && !matchesCheckpointChapter(value.address, page)) {
+        navigate?.(resume.href);
+      }
+    } catch {
+      if (owner.current() && owner.write === request)
+        setReading((previous) =>
+          previous?.owner === owner ? { ...previous, device: { state: 'unavailable' }, choice: null } : previous,
+        );
+    } finally {
+      if (owner.write === request) owner.write = null;
+      if (owner.current())
+        setReading((previous) => (previous?.owner === owner ? { ...previous, keepingServer: false } : previous));
+    }
+  };
   const message =
     outcome?.state === 'sending'
       ? outcome.intent.context.kind === 'save'
@@ -287,12 +373,47 @@ export function HostedBookCheckpoint({
       }
     : undefined;
   const retry =
-    observation && observation.state !== 'ready' && !owner.intent ? () => void read(owner, true) : undefined;
+    observation && (observation.state !== 'ready' || deviceUnavailable) && !owner.intent
+      ? () => void read(owner, true)
+      : undefined;
   const recoverCurrent = needsRecovery
     ? () => {
         if (owner.current()) reload();
       }
     : undefined;
+  const discard = reading.device?.state === 'ready' ? reading.device.discard : undefined;
+  const positionReview =
+    comparison && page.kind === 'chapter' ? (
+      <DeviceCheckpointReview
+        locale={locale}
+        chapterTitle={page.title}
+        server={comparison.value}
+        choice={reading.choice}
+        deviceLocated={position.hasAnchor(comparison.device)}
+        blocked={blocked}
+        choose={(choice) => {
+          if (blocked || !owner.current()) return;
+          if (choice === 'device' && !position.reveal(comparison.device, controls.current)) return;
+          const server = comparison.value;
+          if (
+            choice === 'server' &&
+            server.state === 'saved' &&
+            server.resume.availability === 'available' &&
+            server.address.documentPosition &&
+            matchesCheckpointChapter(server.address, page)
+          ) {
+            position.reveal(server.address.documentPosition, controls.current);
+          }
+          setReading((previous) => (previous === reading ? { ...previous, choice } : previous));
+        }}
+        save={save}
+        keep={discard ? () => void keepServer(discard) : undefined}
+      />
+    ) : deviceUnavailable && observation?.state === 'ready' ? (
+      <p className="px-2 text-sm text-muted-foreground" role="status">
+        {m.editor_preferences_device({}, options)} · {m.book_reader_checkpoint_unavailable({}, options)}
+      </p>
+    ) : null;
 
   return (
     <HostedBookCheckpointControls
@@ -302,15 +423,17 @@ export function HostedBookCheckpoint({
       chapter={page.kind === 'chapter'}
       message={message}
       saved={value?.state === 'saved'}
-      withheld={value?.state === 'saved' && value.resume.availability === 'unavailable'}
+      withheld={withheldResume !== null}
       resume={resume}
+      publicContentsHref={withheldResume?.publicContentsHref}
       busy={busy}
       blocked={blocked}
       isCurrent={current}
       originalAction={originalAction}
       observed={observed}
-      {...(value && page.kind === 'chapter' ? { save } : {})}
-      {...(value?.state === 'saved' ? { clear } : {})}
+      positionReview={positionReview}
+      {...(value && page.kind === 'chapter' && !comparison ? { save } : {})}
+      {...(value?.state === 'saved' && !comparison ? { clear } : {})}
       {...(replay ? { replay } : {})}
       {...(retry ? { retry } : {})}
       {...(recoverCurrent ? { recoverCurrent } : {})}

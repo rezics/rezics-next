@@ -7,6 +7,41 @@ import { withCommandPhase } from './command-phases.ts';
 import { prepareReyloAnalysisCache } from './reylo-cache.ts';
 import { runKernelTypecheck } from './typecheck.ts';
 
+test('generation-only client emission uses the admitted compiler database and return tree', async () => {
+  const databaseUrl = 'postgres://rezics:rezics@127.0.0.1:5432/rezics';
+  const events: string[] = [];
+  const status = await runKernelTypecheck(
+    {},
+    {
+      recognize: () => ({
+        outcome: 'admitted',
+        runId: 'kernel-generation-only-test',
+        scope: 'kernel-generation-only-test.scope',
+        supervisor: { pid: 1, started: '1', group: 1 },
+      }),
+      outputTree: async (_root, run) => {
+        events.push('return tree');
+        return run();
+      },
+      withThrowawayDatabase: async (run, options) => {
+        expect(options).toEqual({ analysis: false });
+        events.push('compiler database');
+        return run({ DATABASE_URL: databaseUrl });
+      },
+      typecheck: async (env, emitClient, emitSchema, emitOpenApi, _prepareSqlAnalysis, generationOnly) => {
+        expect(env.DATABASE_URL).toBe(databaseUrl);
+        expect([emitClient, emitSchema, emitOpenApi, generationOnly]).toEqual([true, undefined, false, true]);
+        events.push('generation');
+        return 0;
+      },
+    },
+    ['--generate-only', '--emit-client'],
+  );
+
+  expect(status).toBe(0);
+  expect(events).toEqual(['return tree', 'compiler database', 'generation']);
+});
+
 test('Kernel typecheck reuses SQL analysis, keeps diagnostics, and scopes invalidation to changed inputs', async () => {
   const repository = mkdtempSync(join(tmpdir(), 'kernel-typecheck-cache-'));
   const workspace = join(repository, 'services/kernel');

@@ -315,7 +315,7 @@ export function ShelfToolbar(p: Props) {
             </Tabs>
           }
         />
-        <div className="hidden min-w-0 items-center gap-2 sm:flex">
+        <div className="hidden min-w-0 flex-wrap items-center gap-2 sm:flex">
           <Menu
             title={l.sort}
             entries={[]}

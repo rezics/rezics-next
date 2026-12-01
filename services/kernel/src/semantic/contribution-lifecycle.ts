@@ -11,6 +11,7 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { readRelease } from './definition-release-read.ts';
 import { redirectOf } from './subject-redirect.ts';
 import { writeContributionRetentionLifecycle } from './retention-lifecycle.ts';
+import { reserveSelectedFollowsCandidateRestore } from './selected-follows-adoption-reservation.ts';
 import readSubject from './moderation-read-subject.sql';
 import readState from './contribution-lifecycle-read-state.sql';
 import bumpSecurity from './moderation-bump-security.sql';
@@ -96,6 +97,16 @@ async function changeContribution(
       if (input.action === 'restore' && state?.state !== 'deleted') throw new ContributionLifecycleConflictError();
       const release = await readRelease(tx, current.release);
       if (!release) throw new Error('Subject release is missing');
+      const finishFollowsReservation =
+        input.action === 'restore'
+          ? await reserveSelectedFollowsCandidateRestore(
+              tx,
+              located.property,
+              { subject: input.subject, id: located.slot_id },
+              input.candidate,
+              () => new ContributionLifecycleConflictError(),
+            )
+          : undefined;
       const publicationBefore = await subjectPageSlot(
         tx,
         input.subject,
@@ -139,6 +150,7 @@ async function changeContribution(
           throw new ContributionLifecycleConflictError();
         throw error;
       }
+      await finishFollowsReservation?.();
       const row = await readState.run(tx, { route, subject_id: input.subject, candidate_id: input.candidate });
       if (!row) throw new ContributionLifecycleConflictError();
       const updated = await bumpSecurity.run(tx, {

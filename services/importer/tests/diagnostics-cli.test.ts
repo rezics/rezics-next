@@ -5,9 +5,9 @@ import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { Importer } from '../src/importer.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 
@@ -322,6 +322,112 @@ test('interrupted Open Library import reopens staging diagnostics without creden
     } finally {
       await importer.close();
     }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('Open Library CLI quarantines one invalid ISBN and replays valid neighbours without duplicate writes', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'diag-quarantine-'));
+  try {
+    const state = join(directory, 'state.sqlite');
+    const input = join(directory, 'editions.tsv');
+    const keyPath = join(directory, 'key.jwk');
+    const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    await writeFile(
+      keyPath,
+      JSON.stringify({ ...pair.privateKey.export({ format: 'jwk' }), kid: randomUUID(), alg: 'ES256' }),
+      { mode: 0o600 },
+    );
+    const first = edition(1, 'May 1980');
+    const invalid = { ...edition(2, 'May 1980'), isbn_13: ['9780306406158'] };
+    const last = { ...edition(3, '1981'), isbn_13: ['9780140328721'] };
+    await writeFile(input, dump([first, invalid, last]));
+
+    const args = [
+      '--source',
+      source,
+      '--dump',
+      input,
+      '--state',
+      state,
+      '--api',
+      'https://api.import.test',
+      '--auth',
+      'https://auth.import.test',
+      '--account-key',
+      keyPath,
+      '--account',
+      '00000000-0000-4000-8000-000000000001',
+      '--client',
+      'diag',
+    ];
+    const sent: BatchWriteRequest[] = [];
+    const local = transport();
+    const invoke = () =>
+      runImportCli(args, {
+        createImporter: (options) =>
+          new Importer({
+            ...options,
+            transport: {
+              ...local,
+              async batchWrite(request) {
+                sent.push(structuredClone(request));
+                return local.batchWrite(request);
+              },
+            },
+          }),
+        fetch: (async (_input: Parameters<typeof fetch>[0]): Promise<Response> => {
+          throw new Error('Local quarantine proof must not contact Auth or the API');
+        }) as typeof fetch,
+      });
+    const imported = await invoke();
+    expect(imported.code, imported.stderr).toBe(0);
+    expect(imported.openHandles).toBe(0);
+    expect(imported.stdout).toContain('Import complete with quarantined records');
+    const generation = imported.stderr.match(/--generation ([1-9][0-9]*) --phase quarantine/)?.[1];
+    expect(generation).toBeDefined();
+    const commands = sent.flatMap(({ commands }) => commands);
+    const created = commands.flatMap((command) => (command.op === 'create' ? [command.source.external_id] : []));
+    expect(created.sort()).toEqual([first.key, last.key]);
+    expect(commands.some((command) => command.op === 'propose')).toBe(true);
+
+    const report = await runImportCli([
+      'diagnostics',
+      '--source',
+      source,
+      '--state',
+      state,
+      '--generation',
+      generation!,
+      '--phase',
+      'quarantine',
+      '--format',
+      'json',
+    ]);
+    expect(report.code, report.stderr).toBe(0);
+    const result = JSON.parse(report.stdout);
+    expect(result).toMatchObject({
+      source,
+      generation,
+      nextCursor: null,
+      records: [
+        {
+          recordKey: invalid.key,
+          phase: 'quarantine',
+          digestKind: 'diagnostic-fingerprint',
+          diagnostics: [{ pointer: '/isbn_13/0', code: 'invalid_isbn13_checksum' }],
+        },
+      ],
+    });
+    expect(result.records).toHaveLength(1);
+    expect(report.stdout).not.toContain(invalid.isbn_13[0]!);
+
+    const count = sent.length;
+    const replay = await invoke();
+    expect(replay.code, replay.stderr).toBe(0);
+    expect(replay.openHandles).toBe(0);
+    expect(sent).toHaveLength(count);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

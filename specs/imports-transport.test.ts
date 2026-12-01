@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { SESSION_HEADER } from '@rezics/client';
-import { createImportFetch } from '../services/importer/src/import-fetch';
+import { createImportFetch } from '../services/importer/src/api/import-fetch';
 import {
   checkBatchWrite,
   checkBatchWriteResult,

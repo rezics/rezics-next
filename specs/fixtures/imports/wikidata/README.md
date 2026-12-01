@@ -8,3 +8,10 @@ No Wikipedia article body is included or fetched from the sitelink.
 Wikidata's [copyright policy](https://www.wikidata.org/wiki/Wikidata:Copyright) distinguishes CC0 structured data
 from other namespaces' text. The tests require CC0-1.0 source citations with the exact entity revision;
 user/talk text and private account fields never receive that structured-data treatment.
+
+`Q76-2565156187.jsonl` is a bounded CC0 slice of
+[Wikidata revision 2565156187](https://www.wikidata.org/w/index.php?title=Q76&oldid=2565156187), retained from
+`Special:EntityData/Q76.json` on 2026-11-05. It keeps the entity identity, revision, modification time, English label
+and complete P31, P569, P2048 and P22 claim arrays with their original statement IDs, qualifiers and references.
+The fixture exercises the historical lowercase claim prefix and exact date and quantity evidence. Other properties,
+language terms and sitelinks are omitted.

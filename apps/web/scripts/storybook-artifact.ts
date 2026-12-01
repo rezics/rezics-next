@@ -203,6 +203,7 @@ export async function readStorybookArtifactIdentity(
     'apps/web/.storybook',
     'apps/web/src',
     'apps/web/public',
+    'fixtures/literature',
     'apps/auth/src',
   ]) {
     const absolute = join(root, path);
@@ -259,6 +260,7 @@ export async function readStorybookArtifactIdentity(
   for (const path of [
     'apps/web/scripts/screenshots.ts',
     'apps/web/scripts/storybook-artifact.ts',
+    'scripts/paraglide-filesystem.ts',
     ...(mode === 'full'
       ? [
           'apps/web/scripts/generate.ts',

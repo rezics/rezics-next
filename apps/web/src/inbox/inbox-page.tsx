@@ -1,12 +1,23 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import { Bell, Flag, Gavel, MessageCircleReply } from 'lucide-react';
 import {
   inboxPageQuery,
+  inboxPageQueryKey,
   inboxViewerQueryKey,
   markInboxViewerNoticeSeen,
   markInboxViewerSeen,
@@ -14,6 +25,7 @@ import {
 } from './inbox-query';
 import { useInboxAmbient } from './adapters/ambient-view.tsx';
 import { InboxUnreadSummary } from './unread-badge';
+import { renderInboxCatchUp, revealInboxConversation } from './conversation-catch-up';
 import { inboxViewerCsrfToken, useInboxViewer, type InboxViewer } from './inbox-viewer';
 import { InboxEntryState, retryInboxSession } from './inbox-entry-state';
 import { m } from '../paraglide/messages.js';
@@ -43,16 +55,21 @@ import {
   inboxKindLabel,
   inboxTargetContext,
   inboxSeenFailure,
+  type InboxKindFilter,
   type InboxNoticeSeenAttempt,
   type InboxPage,
+  type InboxPageQuery,
   type InboxSeenAttempt,
   type InboxSelection,
   type NativeInboxFailure,
   type ResolvedInboxPage,
 } from './inbox-read';
 import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
+import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
+import { inboxNoticeDetailHref } from './inbox-notice-detail';
+import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 import {
   inboxAcknowledgementRecovery,
   inboxAcknowledgementRetryAllowed,
@@ -69,12 +86,22 @@ type InboxLoadedSeenIntent = Readonly<{
 type InboxPageIntent = Readonly<{
   viewer: InboxViewer;
   selection: InboxSelection;
+  kind: InboxKindFilter | undefined;
   cursor: string | undefined;
   readId: number;
 }>;
 
 function kindLabel(item: ResolvedInboxPage['items'][number]) {
   return inboxKindLabel(item);
+}
+
+function mutableConversation(item: ResolvedInboxPage['items'][number]): string | null {
+  if (item.kind === 'moderation_decision' || item.target?.state !== 'available') return null;
+  const open = item.actions?.open;
+  if (open?.kind === 'thread' && open.threadId === item.target.threadId) return open.threadId;
+  if (open?.kind === 'thread_post' && open.threadId === item.target.threadId && open.postId === item.target.postId)
+    return open.threadId;
+  return null;
 }
 
 function accessRefused(failure: NativeInboxFailure | undefined) {
@@ -96,6 +123,7 @@ function acknowledgementFailureMessage(failure: NativeInboxFailure) {
 export function InboxRows({
   page,
   content,
+  groupConversations = false,
   onLoadMore,
   loading = false,
   onMarkSeen,
@@ -109,9 +137,12 @@ export function InboxRows({
   confirmedNoticeId,
   returnNoticeId,
   onOpenNotice,
+  noticeDetailHref,
+  renderConversationMute,
 }: {
   page: Pick<ResolvedInboxPage, 'items' | 'next'>;
   content: InboxContentPort;
+  groupConversations?: boolean;
   onLoadMore?: () => void;
   loading?: boolean;
   onMarkSeen?: (noticeId: string) => void;
@@ -124,7 +155,9 @@ export function InboxRows({
   acknowledgementBlocked?: boolean;
   confirmedNoticeId?: string | null;
   returnNoticeId?: string | null;
-  onOpenNotice?: (noticeId: string) => void;
+  onOpenNotice?: (noticeId: string, destination?: 'preferences') => void;
+  noticeDetailHref?: (noticeId: string) => string;
+  renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
   const locale = getLocale();
   const exactDate = new Intl.DateTimeFormat(locale, {
@@ -155,12 +188,17 @@ export function InboxRows({
           const row = anchor.closest<HTMLElement>('[data-notice-id]');
           const noticeId = row?.dataset.noticeId;
           const item = noticeId ? page.items.find((candidate) => candidate.id === noticeId) : undefined;
-          if (!row || !noticeId || !item?.href || anchor.getAttribute('href') !== item.href || !onOpenNotice) return;
+          if (!noticeId || !item || !onOpenNotice) return;
+          const preferences = anchor.hasAttribute('data-inbox-notice-preference');
+          const href = preferences ? inboxNoticeReason(item, !!item.href)?.preference?.href : item.href;
+          if (!href || anchor.getAttribute('href') !== href) return;
           event.preventDefault();
-          onOpenNotice?.(noticeId);
+          if (preferences) onOpenNotice(noticeId, 'preferences');
+          else onOpenNotice(noticeId);
         }}
       >
-        {page.items.map((item) => {
+        {renderInboxCatchUp(page.items, groupConversations, (item) => {
+          const conversationMute = renderConversationMute?.(item);
           const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
           const hiddenLegacyItem = item.unavailable && !hasComposedDisclosure;
           const href = hiddenLegacyItem ? undefined : item.href || undefined;
@@ -180,12 +218,7 @@ export function InboxRows({
             inboxNoticeSummary(item) ??
             (hiddenLegacyItem ? m.inbox_unavailable_item() : item.text) ??
             m.inbox_unavailable_item();
-          const explanation =
-            item.kind === 'thread_watch' || item.watch === 'thread'
-              ? m.inbox_thread_activity_text()
-              : item.kind === 'board_activity' || item.watch === 'board'
-                ? m.inbox_board_activity_text()
-                : undefined;
+          const reason = inboxNoticeReason(item, !!href);
           const readState = item.unread ? m.inbox_notice_unread() : m.inbox_notice_read();
           const date = exactDate.format(new Date(item.createdAt));
           const context = item.context ?? inboxTargetContext(item.target);
@@ -225,7 +258,7 @@ export function InboxRows({
                 </Button>
               )
             ) : null;
-          const primaryLinkLabel = [text, context, actor.label, kind, explanation, readState, date]
+          const primaryLinkLabel = [text, context, actor.label, kind, reason?.text, readState, date]
             .filter(Boolean)
             .join('. ');
           const fallbackVisual =
@@ -308,12 +341,12 @@ export function InboxRows({
                       text
                     )}
                   </h2>
-                  {explanation ? (
+                  {reason ? (
                     <div
                       data-content-item-slot="preview"
                       className="mt-2 max-w-prose wrap-anywhere text-sm leading-relaxed"
                     >
-                      <p>{explanation}</p>
+                      <InboxNoticeReason reason={reason} />
                     </div>
                   ) : null}
                   {context ? (
@@ -339,9 +372,15 @@ export function InboxRows({
                       </span>
                     </Badge>
                   </div>
-                  {chosenAction ? (
-                    <div data-content-item-slot="actions" className="flex min-w-0 max-w-full items-start">
+                  {chosenAction || conversationMute || (noticeDetailHref && hasComposedDisclosure) ? (
+                    <div data-content-item-slot="actions" className="grid min-w-0 max-w-full justify-items-start gap-1">
+                      {noticeDetailHref && hasComposedDisclosure ? (
+                        <a className="text-sm underline" href={noticeDetailHref(item.id)}>
+                          {m.inbox_notice_detail_heading()}
+                        </a>
+                      ) : null}
                       {chosenAction}
+                      {conversationMute}
                     </div>
                   ) : null}
                 </div>
@@ -381,12 +420,16 @@ export function InboxPageView({
   loadPage,
   acknowledgeNotice,
   historyKey: suppliedHistoryKey,
+  initialAddress = { selection: 'all' },
   content,
+  additionalNotices,
 }: {
   loadPage?: InboxPageLoader;
   acknowledgeNotice?: NoticeSeenStoryTransport;
   historyKey?: string;
+  initialAddress?: InboxPageQuery;
   content: InboxContentPort;
+  additionalNotices?: ReactNode;
 }) {
   const router = useRouter({ warn: false });
   const routedHistoryKey = useRouterState({
@@ -424,22 +467,26 @@ export function InboxPageView({
   if (viewer)
     return (
       <ViewerInboxPage
-        key={episode}
+        key={JSON.stringify([episode, initialAddress.selection, initialAddress.kind, initialAddress.cursor])}
         viewer={viewer}
         csrfToken={csrfToken}
         episode={episode}
         historyKey={historyKey}
+        initialAddress={initialAddress}
         loadPage={loadPage}
         acknowledgeNotice={acknowledgeNotice}
         content={content}
+        additionalNotices={additionalNotices}
       />
     );
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">{m.inbox_heading()}</h1>
-      <InboxPreferencesLink />
-      <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
-    </div>
+    <>
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+        <h1 className="font-display text-3xl font-semibold tracking-tight">{m.inbox_heading()}</h1>
+        <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
+      </div>
+      {additionalNotices}
+    </>
   );
 }
 
@@ -449,17 +496,21 @@ export function ViewerInboxPage({
   csrfToken,
   episode,
   historyKey,
+  initialAddress,
   loadPage,
   acknowledgeNotice,
   content,
+  additionalNotices,
 }: {
   viewer: InboxViewer;
   csrfToken: string | null;
   episode: number;
   historyKey: string;
+  initialAddress: InboxPageQuery;
   loadPage?: InboxPageLoader | undefined;
   acknowledgeNotice?: NoticeSeenStoryTransport | undefined;
   content: InboxContentPort;
+  additionalNotices?: ReactNode;
 }) {
   const ambient = useInboxAmbient();
   const router = useRouter({ warn: false });
@@ -484,11 +535,10 @@ export function ViewerInboxPage({
     () => viewer.isCurrent() && inboxViewerCsrfToken(queryClient, viewer) === csrfToken,
     [csrfToken, queryClient, viewer],
   );
-  const [pagination, setPagination] = useState(() =>
-    admittedReturn
-      ? inboxPaginationFor(admittedReturn.selection, episode, 0, admittedReturn.cursor)
-      : inboxPaginationFor('all', episode),
-  );
+  const [pagination, setPagination] = useState(() => {
+    const address = admittedReturn ?? initialAddress;
+    return inboxPaginationFor(address.selection, episode, 0, address.cursor, address.kind);
+  });
   const boundaryId = useId();
   const boundary = useRef<HTMLHeadingElement>(null);
   const continuation = useRef<{
@@ -504,16 +554,17 @@ export function ViewerInboxPage({
   const [returnNoticeId, setReturnNoticeId] = useState<string | null>(null);
   const resolvedReturnId = useRef<string | null>(null);
   const returnDataUpdateCount = useRef<number | null>(null);
-  const { cursor, selection, readId } = pagination;
+  const { cursor, selection, kind, readId } = pagination;
   const pageIntentRef = useRef<InboxPageIntent | null>(null);
   if (
     !pageIntentRef.current ||
     pageIntentRef.current.viewer !== viewer ||
     pageIntentRef.current.selection !== selection ||
+    pageIntentRef.current.kind !== kind ||
     pageIntentRef.current.cursor !== cursor ||
     pageIntentRef.current.readId !== readId
   )
-    pageIntentRef.current = Object.freeze({ viewer, selection, cursor, readId });
+    pageIntentRef.current = Object.freeze({ viewer, selection, kind, cursor, readId });
   const pageIntent = pageIntentRef.current!;
   const pageRetryAtRef = useRef<{ intent: InboxPageIntent; deadline: number }>({ intent: pageIntent, deadline: 0 });
   const markedThrough = useRef<string | null>(null);
@@ -540,6 +591,7 @@ export function ViewerInboxPage({
   const accessPending = useRef(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [accessCheck, setAccessCheck] = useState<'checked' | 'unavailable'>();
+  const [openMute, setOpenMute] = useState<{ intent: InboxPageIntent; noticeId: string } | null>(null);
   const pageQueryOptions = inboxPageQuery(
     viewer,
     cursor,
@@ -549,6 +601,7 @@ export function ViewerInboxPage({
     episodeOwnerCurrent,
     pageInstance,
     readId,
+    kind,
   );
   const pageQuery = useQuery(pageQueryOptions);
   const received = receiveInboxPage(pagination, pageQuery.data, pageQuery.isError);
@@ -557,10 +610,48 @@ export function ViewerInboxPage({
   const readable = readableInboxPage(received);
   const visibleItems = readable?.items ?? [];
   const page =
-    !observationRecoveryView?.page && !pageQuery.isError && pageQuery.data?.signedIn && pageQuery.data.state === 'ready'
+    !observationRecoveryView?.page &&
+    !pageQuery.isError &&
+    pageQuery.data?.signedIn &&
+    pageQuery.data.state === 'ready' &&
+    pageQuery.data.selection === selection &&
+    pageQuery.data.kind === kind
       ? pageQuery.data
       : null;
   const admittedMarkSeen = page?.actions?.markSeen ?? null;
+  const isConversationMuteCurrent = (noticeId: string, threadId: string) => {
+    if (!active.current || !episodeOwnerCurrent() || pageIntentRef.current !== pageIntent) return false;
+    const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
+    if (
+      current?.status !== 'success' ||
+      current.fetchStatus !== 'idle' ||
+      !current.data?.signedIn ||
+      current.data.state !== 'ready' ||
+      current.data.selection !== pageIntent.selection ||
+      current.data.kind !== pageIntent.kind ||
+      current.data.viewer.accountId !== viewer.subject
+    )
+      return false;
+    const notice = current.data.items.findLast((candidate) => candidate.id === noticeId);
+    return !!notice && mutableConversation(notice) === threadId;
+  };
+  const renderConversationMute = (item: ResolvedInboxPage['items'][number]) => {
+    const threadId = mutableConversation(item);
+    if (!page || received.result !== page || pageQuery.isFetching || !csrfToken || !threadId) return null;
+    const expanded = openMute?.intent === pageIntent && openMute.noticeId === item.id;
+    return (
+      <ConversationMute
+        owner={{ viewer, csrfToken, admission: pageIntent, isCurrent: isConversationMuteCurrent }}
+        noticeId={item.id}
+        threadId={threadId}
+        expanded={expanded}
+        onToggle={() => {
+          if (isConversationMuteCurrent(item.id, threadId))
+            setOpenMute(expanded ? null : { intent: pageIntent, noticeId: item.id });
+        }}
+      />
+    );
+  };
   const operationState = pageQuery.data?.signedIn && pageQuery.data.state !== 'ready' ? pageQuery.data : null;
   const pageRetryAt = operationState
     ? preferenceRetryDeadline(operationState.failure.retryAfter, pageQuery.dataUpdatedAt)
@@ -646,14 +737,7 @@ export function ViewerInboxPage({
     (intent: InboxPageIntent) => {
       if (intent.viewer !== viewer || !episodeOwnerCurrent()) return true;
       return (
-        queryClient.getQueryState([
-          ...inboxViewerQueryKey(viewer),
-          episode,
-          intent.selection,
-          intent.cursor ?? null,
-          pageInstance,
-          intent.readId,
-        ])?.fetchStatus === 'fetching'
+        queryClient.getQueryState(inboxPageQueryKey(viewer, episode, intent, pageInstance))?.fetchStatus === 'fetching'
       );
     },
     [episode, episodeOwnerCurrent, pageInstance, queryClient, viewer],
@@ -668,14 +752,9 @@ export function ViewerInboxPage({
       if (!active.current || !episodeOwnerCurrent()) return;
       setPagination((current) => {
         if (!active.current || !episodeOwnerCurrent()) return current;
-        const refreshed = queryClient.getQueryState<InboxPage>([
-          ...inboxViewerQueryKey(viewer),
-          episode,
-          current.selection,
-          current.cursor ?? null,
-          pageInstance,
-          current.readId,
-        ]);
+        const refreshed = queryClient.getQueryState<InboxPage>(
+          inboxPageQueryKey(viewer, episode, current, pageInstance),
+        );
         return confirm(
           receiveInboxPage(current, refreshed?.data, refreshed?.status === 'error' || (observation?.page ?? false)),
         );
@@ -704,8 +783,10 @@ export function ViewerInboxPage({
     const currentPage = received.current;
     const matchesAddress =
       data.selection === receipt.selection &&
+      data.kind === receipt.kind &&
       data.viewer.accountId === viewer.subject &&
       received.selection === receipt.selection &&
+      received.kind === receipt.kind &&
       received.cursor === receipt.cursor &&
       currentPage?.viewer.accountId === viewer.subject;
     const item = matchesAddress ? currentPage?.items.find((candidate) => candidate.id === receipt.noticeId) : undefined;
@@ -716,13 +797,16 @@ export function ViewerInboxPage({
     setReturnNoticeState(item ? 'found' : 'missing');
     setReturnNoticeId(item ? item.id : null);
     if (!completed.restoreFocus || !episodeOwnerCurrent() || !completed.receipt.owner.isCurrent()) return;
-    if (item?.unread) {
+    const preferences = completed.receipt.source === 'preferences';
+    if (item && (preferences || item.unread)) {
       const row = Array.from(document.querySelectorAll<HTMLElement>('[data-notice-id]')).find(
         (candidate) => candidate.dataset.noticeId === item.id,
       );
-      const action = row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]');
-      if (action && !action.disabled) action.focus();
-      else boundary.current?.focus();
+      revealInboxConversation(row);
+      const action = preferences
+        ? row?.querySelector<HTMLAnchorElement>('[data-inbox-notice-preference]')
+        : row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)');
+      (action ?? boundary.current)?.focus();
     } else {
       boundary.current?.focus();
     }
@@ -888,9 +972,11 @@ export function ViewerInboxPage({
     void sendSeenAttempt(intent, false, pageIntent);
   };
 
-  const captureNoticeDeparture = (noticeId: string) => {
-    const item = readable?.items.find((candidate) => candidate.id === noticeId && candidate.href);
-    if (!item?.href) return;
+  const captureNoticeDeparture = (noticeId: string, destination?: 'preferences') => {
+    const item = readable?.items.find((candidate) => candidate.id === noticeId);
+    if (!item) return;
+    const href = destination === 'preferences' ? inboxNoticeReason(item, !!item.href)?.preference?.href : item.href;
+    if (!href) return;
     const read = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
     if (
       historyKey &&
@@ -902,6 +988,7 @@ export function ViewerInboxPage({
       read.data?.signedIn &&
       read.data.state === 'ready' &&
       read.data.selection === selection &&
+      read.data.kind === kind &&
       read.data.viewer.accountId === viewer.subject &&
       read.data.items.some((candidate) => candidate.id === noticeId)
     ) {
@@ -911,8 +998,10 @@ export function ViewerInboxPage({
       armInboxReturn(router, {
         historyKey,
         selection,
+        ...(kind === undefined ? {} : { kind }),
         cursor,
         noticeId,
+        ...(destination === 'preferences' ? { source: destination } : {}),
         owner: {
           admitDeparture: () => {
             const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
@@ -927,6 +1016,7 @@ export function ViewerInboxPage({
               !current.data?.signedIn ||
               current.data.state !== 'ready' ||
               current.data.selection !== selection ||
+              current.data.kind !== kind ||
               current.data.viewer.accountId !== viewer.subject ||
               !current.data.items.some((candidate) => candidate.id === noticeId)
             )
@@ -942,10 +1032,10 @@ export function ViewerInboxPage({
         },
       });
     }
-    void router.navigate({ href: item.href });
+    void router.navigate({ href });
   };
 
-  const chooseSelection = (next: InboxSelection) => {
+  const chooseFilters = (nextSelection: InboxSelection, nextKind: InboxKindFilter | undefined) => {
     if (
       !active.current ||
       pageIntentRef.current !== pageIntent ||
@@ -956,7 +1046,7 @@ export function ViewerInboxPage({
       pageWaitActive(pageIntent)
     )
       return;
-    const first = selectInboxPage(received, next);
+    const first = selectInboxPage(received, nextSelection, nextKind);
     if (first === received) return;
     retireInboxReturn(router);
     setReturnNoticeState(null);
@@ -1179,6 +1269,12 @@ export function ViewerInboxPage({
   const showPageFailure = failed && !recoveringPageObservation;
   const noticeAttemptRowVisible =
     noticeAttemptView !== null && visibleItems.some((item) => item.id === noticeAttemptView.noticeId);
+  const emptyPageTitle =
+    selection === 'unread'
+      ? m.inbox_triage_no_unread_loaded()
+      : kind !== undefined || readable?.next
+        ? m.inbox_triage_no_loaded()
+        : m.inbox_empty();
   const failure = showPageFailure ? (
     <section
       id={`${boundaryId}-failure`}
@@ -1337,14 +1433,14 @@ export function ViewerInboxPage({
     </>
   );
 
-  return (
+  const inbox = (
     <div className="mx-auto w-full max-w-5xl pb-8">
       <header className="min-w-0 border-b border-border pb-5">
         <h1 id={boundaryId} ref={boundary} tabIndex={-1} className="font-display text-3xl font-semibold tracking-tight">
           {m.inbox_heading()}
         </h1>
         <InboxUnreadSummary />
-        <InboxPreferencesLink />
+        {!pageSignedOut ? <InboxPreferencesLink /> : null}
       </header>
       <p role="status" aria-atomic="true" className="sr-only">
         {continuationMessage}
@@ -1392,30 +1488,42 @@ export function ViewerInboxPage({
             <section aria-label={m.inbox_triage_scope()} className="mt-4 min-w-0">
               <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-2">
-                  <div
-                    role="group"
-                    aria-label={m.inbox_triage_filter_group()}
-                    className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1"
-                  >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      role="group"
+                      aria-label={m.inbox_triage_filter_group()}
+                      className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1"
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-pressed={selection === 'all'}
+                        aria-disabled={pageQuery.isFetching}
+                        className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
+                        onClick={() => chooseFilters('all', kind)}
+                      >
+                        {m.inbox_triage_filter_all()}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-pressed={selection === 'unread'}
+                        aria-disabled={pageQuery.isFetching}
+                        className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
+                        onClick={() => chooseFilters('unread', kind)}
+                      >
+                        {m.inbox_triage_filter_unread()}
+                      </Button>
+                    </div>
                     <Button
                       type="button"
                       variant="outline"
-                      aria-pressed={selection === 'all'}
+                      aria-pressed={kind === 'mention'}
                       aria-disabled={pageQuery.isFetching}
-                      className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
-                      onClick={() => chooseSelection('all')}
+                      className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal aria-pressed:border-primary aria-pressed:font-semibold"
+                      onClick={() => chooseFilters(selection, kind === 'mention' ? undefined : 'mention')}
                     >
-                      {m.inbox_triage_filter_all()}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-pressed={selection === 'unread'}
-                      aria-disabled={pageQuery.isFetching}
-                      className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
-                      onClick={() => chooseSelection('unread')}
-                    >
-                      {m.inbox_triage_filter_unread()}
+                      {m.inbox_kind_mention()}
                     </Button>
                   </div>
                   <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_triage_scope()}</p>
@@ -1497,20 +1605,23 @@ export function ViewerInboxPage({
               {m.inbox_loading()}
             </p>
           ) : readable ? (
-            readable.items.length === 0 && !readable.next ? (
-              !failed && !pageQuery.isFetching ? (
-                <p role="status" className="mt-6 text-muted-foreground">
-                  {m.inbox_empty()}
-                </p>
+            readable.items.length === 0 ? (
+              readable.next || (!failed && !pageQuery.isFetching) ? (
+                <EmptyState
+                  className="mt-6"
+                  density="compact"
+                  role="status"
+                  title={emptyPageTitle}
+                  description={
+                    readable.next ? (
+                      <>
+                        {m.inbox_selection_sparse()} <br />
+                        {m.inbox_triage_older_pages()}
+                      </>
+                    ) : undefined
+                  }
+                />
               ) : null
-            ) : readable.items.length === 0 ? (
-              <section className="mt-6 space-y-3">
-                <p role="status" className="text-muted-foreground">
-                  {selection === 'unread' ? m.inbox_triage_no_unread_loaded() : m.inbox_triage_no_loaded()}
-                </p>
-                <p className="text-sm text-muted-foreground">{m.inbox_selection_sparse()}</p>
-                {readable.next ? <p className="text-sm text-muted-foreground">{m.inbox_triage_older_pages()}</p> : null}
-              </section>
             ) : (
               <InboxRows
                 page={{
@@ -1518,6 +1629,9 @@ export function ViewerInboxPage({
                   items: visibleItems,
                 }}
                 content={content}
+                groupConversations={
+                  page !== null && received.current?.viewer.accountId === viewer.subject && episodeOwnerCurrent()
+                }
                 onMarkSeen={markNoticeSeen}
                 onRetrySeen={retryNoticeSeen}
                 pendingNoticeId={noticePendingId}
@@ -1540,6 +1654,14 @@ export function ViewerInboxPage({
                 confirmedNoticeId={noticeConfirmedId}
                 returnNoticeId={returnNoticeId}
                 onOpenNotice={captureNoticeDeparture}
+                noticeDetailHref={(noticeId) =>
+                  inboxNoticeDetailHref(noticeId, {
+                    selection,
+                    ...(kind === undefined ? {} : { kind }),
+                    ...(cursor === undefined ? {} : { cursor }),
+                  })
+                }
+                renderConversationMute={renderConversationMute}
               />
             )
           ) : null}
@@ -1585,5 +1707,11 @@ export function ViewerInboxPage({
         </>
       )}
     </div>
+  );
+  return (
+    <>
+      {inbox}
+      {kind === undefined ? additionalNotices : null}
+    </>
   );
 }

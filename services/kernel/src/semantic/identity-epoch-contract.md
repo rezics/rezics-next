@@ -1476,6 +1476,12 @@ catalogue/DDL/trigger costs and installation waiting remain visible in their act
 
 ### Bootstrap, export, receiving custody and exact-head ACK
 
+A committed redirect can reach a native singleton without a terminal-directory enrollment. The
+successor's home checks the certified birth, the current owner epoch, the clean captured revision
+and the open group before capturing one dirty revision. The ordinary export and acknowledgment
+establish directory custody before the predecessor can take a successor ticket. Replays leave a
+pending revision in place.
+
 - Touches: indexed topology slots, base/member/dirty
   keysets, source export, native control receipt/frontier, released source ACK.
 

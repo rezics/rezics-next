@@ -5,6 +5,7 @@ import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SubjectPage } from '../../features/pages/subject';
+import { subjectBody } from '../../features/pages/subject-read';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../../features/pages/subject-page-summary';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectHeaderActions } from '../../features/pages/subject-reactions-view';
@@ -30,6 +31,10 @@ import {
 import { SubjectLibrarySlot } from '../../library/subject-slot-view';
 import { ClassificationAssessmentProviders } from '../../features/pages/subject-classification-assessment-view';
 import { useClassificationAssessmentVisit } from '../../features/pages/subject-classification-assessment-live';
+import { BookShareDialog } from '../../media/book-share-dialog';
+import { shareCardPath } from '../../media/share-card';
+import { catalogueCoverReport } from '../../moderation/cover-evidence';
+import { pageHeadContext } from '../../shell/head-context';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -53,6 +58,8 @@ export function SubjectOverview({
   const locale = getLocale();
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
   const id = page.subject!;
+  const coverRead = subjectBody(page);
+  const coverReport = coverRead && catalogueCoverReport(coverRead.subject, coverRead.summary?.cover);
   // The region checks this exact loader source. Observe it without starting a second read.
   useQuery({
     ...subjectPageQuery(id, locale, 'overview', data.realm, initialReader, page.requestedBoard),
@@ -113,6 +120,7 @@ export function SubjectOverview({
   const returnTo = contextHref(currentHref.split(/[?#]/, 1)[0]!, realm);
   const router = useRouter();
   const nonce = router.options.ssr?.nonce;
+  const share = data.shareCard?.kind === 'ready' ? data.shareCard.page : undefined;
   const assessment = useClassificationAssessmentVisit({
     identity: null,
     locale,
@@ -228,16 +236,29 @@ export function SubjectOverview({
                     }}
                     returnTo={returnTo}
                     verification={verification}
+                    {...(coverReport ? { coverReport } : {})}
+                    bookExtras={
+                      <>
+                        {session === 'signed-in' && (
+                          <Link
+                            to="/my/footprints"
+                            search={{ targetId: id, add: true }}
+                            className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
+                          >
+                            {m.footprint_add()}
+                          </Link>
+                        )}
+                        {share?.book && (
+                          <BookShareDialog
+                            key={`${share.id}/${share.locale}`}
+                            href={new URL(share.book.href, pageHeadContext(share.book.href).origin).href}
+                            poster={share.book.edition ? undefined : shareCardPath(share, 'poster')}
+                            title={share.title}
+                          />
+                        )}
+                      </>
+                    }
                   >
-                    {session === 'signed-in' && (
-                      <Link
-                        to="/my/footprints"
-                        search={{ targetId: id, add: true }}
-                        className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
-                      >
-                        {m.footprint_add()}
-                      </Link>
-                    )}
                     {session === 'signed-in' &&
                       (subject.type === 'schema:SoftwareApplication' || subject.type === 'schema:ProductModel') && (
                         <Link

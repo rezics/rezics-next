@@ -1,6 +1,7 @@
 import { sweepCheckGit } from '../../../scripts/check-git.ts';
+import { readJsonFile, writeAtomicJson } from '../../../scripts/check-custody.ts';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { opendir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -9,6 +10,7 @@ const execFileAsync = promisify(execFile);
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { WorkerStore } from './store.ts';
 import type { Settings, Task, WorktreeCleanupDisposition } from './types.ts';
+import type { GateOutcome, LandingRequest } from './contracts.ts';
 import { acquireDirectoryLease, LeaseHeldError, type DirectoryLease } from './lease.ts';
 import { hasLiveProcessUnderAsync } from './process.ts';
 import { makeOwnedTreeWritableAsync, removeOwnedTreeAsync } from './task-workspace.ts';
@@ -573,6 +575,102 @@ function leftoverStillOwned(
   );
 }
 
+const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+type CloseoutGit = (cwd: string, ...args: string[]) => Promise<string>;
+type PendingDevCloseout = { schema: 1; taskId: string; attempt: number; worktree: string; ref: string; source: string };
+
+function devCloseoutPath(settings: Settings, task: Task): string {
+  const key = createHash('sha256').update(task.id).digest('hex');
+  return join(settings.stateDirectory, 'worktree-closeout', `${key}.json`);
+}
+
+function pendingDevSource(path: string, task: Task, ref: string): string | undefined {
+  if (!statIfPresent(path)?.isFile()) return undefined;
+  const pending = readJsonFile<PendingDevCloseout>(path);
+  if (
+    pending?.schema === 1 &&
+    pending.taskId === task.id &&
+    pending.attempt === task.currentAttempt &&
+    pending.worktree === task.worktree &&
+    pending.ref === ref &&
+    typeof pending.source === 'string' &&
+    objectId.test(pending.source)
+  )
+    return pending.source;
+  return undefined;
+}
+
+function acknowledgedDevLanding(store: WorkerStore, task: Task) {
+  if (
+    !task.integratedCommit ||
+    !store.db.query("SELECT 1 FROM sqlite_master WHERE name='landing_queue' AND type='table'").get()
+  )
+    return undefined;
+  const row = store.db
+    .query('SELECT request, outcome, candidate FROM landing_queue WHERE task=? AND attempt=? AND delivered=1')
+    .get(task.id, task.currentAttempt) as { request: string; outcome: string | null; candidate: string | null } | null;
+  if (!row?.candidate || !objectId.test(row.candidate) || !row.outcome) return undefined;
+  const request = JSON.parse(row.request) as LandingRequest;
+  const outcome = JSON.parse(row.outcome) as GateOutcome;
+  if (
+    request.taskId !== task.id ||
+    request.attempt !== task.currentAttempt ||
+    request.branch !== task.branch ||
+    request.worktree !== task.worktree ||
+    !request.workerCommit ||
+    !objectId.test(request.workerCommit) ||
+    outcome.taskId !== task.id ||
+    outcome.attempt !== task.currentAttempt ||
+    outcome.passed !== true ||
+    outcome.stage !== 'merge' ||
+    !outcome.mergedCommit ||
+    !objectId.test(outcome.mergedCommit) ||
+    (task.integratedCommit !== row.candidate && task.integratedCommit !== outcome.mergedCommit)
+  )
+    return undefined;
+  return { source: request.workerCommit, candidate: row.candidate, landed: outcome.mergedCommit };
+}
+
+async function coveredByGit(git: CloseoutGit, checkout: string, source: string, published: string): Promise<boolean> {
+  try {
+    await git(checkout, 'merge-base', '--is-ancestor', source, published);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readTaskBranch(git: CloseoutGit, checkout: string, ref: string) {
+  const [name, head, worktree, symbolic] = (
+    await git(checkout, 'for-each-ref', '--format=%(refname)%00%(objectname)%00%(worktreepath)%00%(symref)', ref)
+  ).split('\0');
+  if (name !== ref || !head || !objectId.test(head) || symbolic !== '') return undefined;
+  return { head, worktree };
+}
+
+async function releaseTaskBranch(
+  git: CloseoutGit,
+  io: LifetimeRuntime,
+  checkout: string,
+  ref: string,
+  source: string,
+): Promise<boolean> {
+  const branch = await readTaskBranch(git, checkout, ref);
+  if (branch?.head !== source) return true;
+  if (branch.worktree !== '') return false;
+  await io.command('git', ['update-ref', '--no-deref', '-d', ref, source], checkout);
+  return true;
+}
+
+async function hasNestedWorktree(git: CloseoutGit, checkout: string, worktree: string): Promise<boolean> {
+  const registered = (await git(checkout, 'worktree', 'list', '--porcelain', '-z')).split('\0');
+  return registered.some((entry) => {
+    if (!entry.startsWith('worktree ')) return false;
+    const path = resolve(entry.slice('worktree '.length));
+    return path !== resolve(worktree) && inside(worktree, path);
+  });
+}
+
 export async function removeFinishedWorktree(
   settings: Settings,
   store: WorkerStore,
@@ -599,6 +697,48 @@ export async function removeFinishedWorktree(
     for (let index = 0; index < taskBackfill.examined; index++) io.observe?.('maintenance-backfill-task-row');
     const candidates = store.worktreeMaintenanceCandidates(MAINTENANCE_CANDIDATE_BATCH_SIZE, false);
     const gitDeadlineMs = Math.min(Date.now() + 10_000, options.deadlineMs ?? Infinity);
+    const closeoutGit: CloseoutGit = async (cwd, ...args) => {
+      const timeout = gitDeadlineMs - Date.now();
+      if (timeout <= 0) throw new Error('Worktree cleanup Git deadline expired');
+      const { stdout } = await execFileAsync('git', ['--no-optional-locks', '--no-replace-objects', ...args], {
+        cwd,
+        encoding: 'utf8',
+        timeout,
+        ...(options.signal ? { signal: options.signal } : {}),
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      });
+      return stdout.trimEnd();
+    };
+    let originDev: Promise<string | undefined> | undefined;
+    const publishedDev = () =>
+      (originDev ??= (async () => {
+        const ref = `refs/heads/${settings.integrationBranch}`;
+        const advertisement = await closeoutGit(
+          settings.mainCheckout,
+          'ls-remote',
+          '--exit-code',
+          '--refs',
+          'origin',
+          ref,
+        );
+        const [head, name] = advertisement.split('\t');
+        return name === ref && head && objectId.test(head) ? head : undefined;
+      })().catch(() => undefined));
+    const sourcePublished = async (task: Task, source: string): Promise<boolean> => {
+      const integrated = task.integratedCommit;
+      if (!integrated || !objectId.test(integrated)) return false;
+      const published = await publishedDev();
+      if (!published) return false;
+      const covered = (commit: string, by: string) => coveredByGit(closeoutGit, settings.mainCheckout, commit, by);
+      if (await covered(source, published)) return integrated === source || (await covered(integrated, published));
+      // A replay or squash need not retain the source OID as a Git ancestor.
+      const landing = acknowledgedDevLanding(store, task);
+      return (
+        landing?.source === source &&
+        (await covered(landing.candidate, landing.landed)) &&
+        (await covered(landing.landed, published))
+      );
+    };
     const roots = worktreeRoots(settings);
     const pressureWaits = { value: 0 };
     const completed: typeof candidates = [];
@@ -630,8 +770,28 @@ export async function removeFinishedWorktree(
           completed.push(candidate);
           continue;
         }
+        const devTask = current.brief.target === undefined && !current.workspace;
+        const devRef =
+          devTask && current.branch === `${settings.branchPrefix}${current.id}`
+            ? `refs/heads/${current.branch}`
+            : undefined;
+        const closeoutPath = devRef ? devCloseoutPath(settings, current) : undefined;
         const worktreeStat = observedPathStat(io, current.worktree);
         if (!worktreeStat) {
+          // A previous pass may have unregistered the worktree before the branch CAS could finish.
+          if (devRef && closeoutPath && (current.state === 'integrated' || current.state === 'merged')) {
+            const source = pendingDevSource(closeoutPath, current, devRef);
+            if (source) {
+              const branch = await readTaskBranch(closeoutGit, settings.mainCheckout, devRef);
+              if (
+                branch?.head === source &&
+                (!(await sourcePublished(current, source)) ||
+                  !(await releaseTaskBranch(closeoutGit, io, settings.mainCheckout, devRef, source)))
+              )
+                continue;
+              rmSync(closeoutPath, { force: true });
+            }
+          }
           store.clearWorktreeCleanup(current.id);
           completed.push(candidate);
           store.markWorktreePruneNeeded();
@@ -665,6 +825,11 @@ export async function removeFinishedWorktree(
 
         io.observe?.('candidate-path-stat');
         if (!hasGitEntry(current.worktree)) {
+          // There is no Git index against which to prove the remaining bytes are scratch files.
+          if (devTask) {
+            completed.push(candidate);
+            continue;
+          }
           // A partial unregister is resumed through its task path; no history-sized root scan is needed.
           const live = await observedProcessCwd(io, current.worktree);
           if (live !== false) {
@@ -731,6 +896,10 @@ export async function removeFinishedWorktree(
           completed.push(candidate);
           continue;
         }
+        if (devTask && (current.state === 'cancelled' || !devRef)) {
+          completed.push(candidate);
+          continue;
+        }
 
         if (!(await waitForIdleIo(io, pressureWaits))) break;
         // Recheck task state and directory identity after waiting; state may change under I/O pressure.
@@ -738,6 +907,9 @@ export async function removeFinishedWorktree(
         if (
           !finished.has(afterPressure.state) ||
           protectedStates.has(afterPressure.state) ||
+          afterPressure.currentAttempt !== current.currentAttempt ||
+          afterPressure.branch !== current.branch ||
+          afterPressure.brief.target !== current.brief.target ||
           resolve(afterPressure.worktree) !== resolve(current.worktree) ||
           !eligibleDirectory(afterPressure, roots, () => io.observe?.('permission-path-component'))
         )
@@ -752,20 +924,69 @@ export async function removeFinishedWorktree(
         )
           continue;
 
+        let approvedDevSource: string | undefined;
+        if (devTask) {
+          if (afterPressure.state === 'cancelled' || !devRef || !closeoutPath) {
+            completed.push(candidate);
+            continue;
+          }
+          const branch = await readTaskBranch(closeoutGit, settings.mainCheckout, devRef);
+          if (
+            !branch ||
+            branch.worktree !== afterPressure.worktree ||
+            (await closeoutGit(afterPressure.worktree, 'rev-parse', '--verify', 'HEAD^{commit}')) !== branch.head ||
+            (await closeoutGit(
+              afterPressure.worktree,
+              'status',
+              '--porcelain=v1',
+              '--untracked-files=normal',
+              '--ignore-submodules=none',
+            ))
+          )
+            continue;
+          if (
+            !(await sourcePublished(afterPressure, branch.head)) ||
+            (await hasNestedWorktree(closeoutGit, settings.mainCheckout, afterPressure.worktree))
+          )
+            continue;
+          approvedDevSource = branch.head;
+          writeAtomicJson(closeoutPath, {
+            schema: 1,
+            taskId: afterPressure.id,
+            attempt: afterPressure.currentAttempt,
+            worktree: afterPressure.worktree,
+            ref: devRef,
+            source: approvedDevSource,
+          } satisfies PendingDevCloseout);
+        }
+
         let removed = false;
         let reclaimed = 0;
         try {
           // Remote-check caches and similar owned 0555 trees must be writable before Git unregisters the worktree.
           io.observe?.('worktree-permission-expansion');
           reclaimed = await makeOwnedTreeWritableAsync(afterPressure.worktree, () => io.observe?.('worktree-tree-entry'));
+          if (devTask && (await hasNestedWorktree(closeoutGit, settings.mainCheckout, afterPressure.worktree))) continue;
           io.observe?.('git-worktree-remove');
           await io.command(
             'ionice',
-            ['-c', '3', 'nice', '-n', '19', 'git', 'worktree', 'remove', '--force', afterPressure.worktree],
+            [
+              '-c',
+              '3',
+              'nice',
+              '-n',
+              '19',
+              'git',
+              'worktree',
+              'remove',
+              ...(devTask ? [] : ['--force']),
+              afterPressure.worktree,
+            ],
             settings.mainCheckout,
           );
           removed = observedPathStat(io, afterPressure.worktree) === undefined;
           if (!removed) {
+            if (devTask) throw new Error(`git worktree remove left the task path in place: ${afterPressure.worktree}`);
             reclaimed = await deleteTree(afterPressure.worktree, io);
             removed = observedPathStat(io, afterPressure.worktree) === undefined;
             if (!removed) throw new Error(`git worktree remove left the task path in place: ${afterPressure.worktree}`);
@@ -773,6 +994,19 @@ export async function removeFinishedWorktree(
         } catch (error) {
           if (observedPathStat(io, afterPressure.worktree) === undefined) {
             removed = true;
+          } else if (devTask) {
+            if (isPermissionFailure(error))
+              recordPermissionFailure(
+                afterPressure,
+                beforeRemoval,
+                error,
+                store,
+                hooks.blocked,
+                settings.mainCheckout,
+                io,
+              );
+            else hooks.failed?.(afterPressure, error, afterPressure.worktree);
+            continue;
           } else if (isPermissionFailure(error) || isNotWorkingTree(error)) {
             const remaining = observedPathStat(io, afterPressure.worktree);
             const expectedDev = oldDisposition?.worktreeIdentity.dev ?? String(worktreeStat.dev);
@@ -807,6 +1041,19 @@ export async function removeFinishedWorktree(
           }
         }
         if (!removed) continue;
+        if (devRef && closeoutPath && approvedDevSource) {
+          try {
+            if (!(await releaseTaskBranch(closeoutGit, io, settings.mainCheckout, devRef, approvedDevSource))) {
+              removedId = afterPressure.id;
+              break;
+            }
+            rmSync(closeoutPath, { force: true });
+          } catch (error) {
+            hooks.failed?.(afterPressure, error, afterPressure.worktree);
+            removedId = afterPressure.id;
+            break;
+          }
+        }
         store.clearWorktreeCleanup(afterPressure.id);
         if (reclaimed)
           recordStrayReclaim(settings.stateDirectory, {

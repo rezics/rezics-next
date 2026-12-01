@@ -1,3 +1,4 @@
+import type { FeedPostPhoto } from './contract/feed.ts';
 import type { Static } from 'typebox';
 import type { AccountDiscoverySummary } from '../search/index.ts';
 import type { ViewerReactionKind } from './reads.ts';
@@ -63,6 +64,7 @@ export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
 }>;
 export type FeedSubjectReactions = Static<typeof FeedSubjectReactionsSchema>;
 export type FeedContentSummary = {
+    photos?: readonly FeedPostPhoto[];
     author?: FeedAuthor;
     excerpt?: string;
     reviewContext?: FeedReviewContext;

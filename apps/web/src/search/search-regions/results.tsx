@@ -1,6 +1,6 @@
 import { SearchCoverage } from '../search-context/coverage';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -9,6 +9,7 @@ import { SearchSort } from '../sort.tsx';
 import { type LegacySearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery } from '../empty-recovery';
+import { BookZeroResults, bookZeroResultsHref } from '../book-zero-results';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search-params';
 import { ResultKindNavigation } from '../result-kind-navigation';
 import { DiscoveryResults } from '../discovery-results';
@@ -99,6 +100,17 @@ export function SearchResultsRegion({
   const hrefFor = (state: SearchLoaderDeps) => hrefForState?.(state) ?? discoverySearchHref(locale, state);
   const executedState = retryState ?? data?.queryState;
   const savedQuery = selectionFromExecuted(executedState);
+  const discoveryPage = data?.discovery?.status === 'ready' ? data.discovery.page : undefined;
+  const terminalMiss = data?.discovery
+    ? discoveryPage?.hits.length === 0 && discoveryPage.next === null
+    : result?.subjects.length === 0 && result.next === null;
+  const bookRecoveryHref =
+    !invalid && terminalMiss && data?.recovery?.status === 'ready' && executedState
+      ? bookZeroResultsHref(executedState, hrefFor)
+      : undefined;
+  const bookRecoveryAction = bookRecoveryHref ? (
+    <BookZeroResults href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
+  ) : undefined;
   const retryWithoutWaiting = onRetry
     ? () => {
         void onRetry();
@@ -244,8 +256,10 @@ export function SearchResultsRegion({
               factDefinitions={data.conditionMetadata?.properties}
               subjectHrefFor={subjectHrefFor}
               restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
+              emptyAction={bookRecoveryAction}
             />
-            {data.recovery?.status === 'ready' &&
+            {!bookRecoveryAction &&
+            data.recovery?.status === 'ready' &&
             executedState &&
             data.discovery.status === 'ready' &&
             data.discovery.page.hits.length === 0 &&
@@ -273,12 +287,16 @@ export function SearchResultsRegion({
           </>
         ) : result?.subjects.length === 0 ? (
           <>
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyTitle className="text-base font-normal">{m.search_no_results({}, options)}</EmptyTitle>
-              </EmptyHeader>
-            </Empty>
-            {data &&
+            <EmptyState
+              title={m.search_no_results({}, options)}
+              headingLevel={3}
+              density="compact"
+              role="status"
+              className="border"
+              actions={bookRecoveryAction}
+            />
+            {!bookRecoveryAction &&
+            data &&
             executedState &&
             executedState.cursor === undefined &&
             result.next === null &&

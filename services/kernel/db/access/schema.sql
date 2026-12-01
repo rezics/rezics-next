@@ -185,15 +185,77 @@ END $$;
 
 
 --
+-- Name: advance_action_grant_frontier(uuid, timestamp with time zone); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.advance_action_grant_frontier(p_subject uuid, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS timestamp with time zone
+    LANGUAGE sql
+    AS $$
+  INSERT INTO access.current_action_grant_frontier(subject_route,version,processed_at)
+  SELECT get_byte(uuid_send(p_subject),10)*256+get_byte(uuid_send(p_subject),11),
+    1,greatest(i.installed_at,p_at)
+  FROM access.current_action_grant_install i WHERE i.singleton
+  ON CONFLICT (subject_route) DO UPDATE SET
+    version=current_action_grant_frontier.version+1,
+    processed_at=greatest(current_action_grant_frontier.processed_at,EXCLUDED.processed_at)
+  RETURNING processed_at;
+$$;
+
+
+--
+-- Name: advance_current_action_grants(timestamp with time zone); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.advance_current_action_grants(p_at timestamp with time zone DEFAULT clock_timestamp()) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE install access.current_action_grant_install; source access.resource_grant;
+  item access.current_action_grant_due; anchor timestamptz;
+BEGIN
+  LOCK TABLE access.resource_grant IN ACCESS SHARE MODE;
+  SELECT * INTO STRICT install FROM access.current_action_grant_install WHERE singleton FOR UPDATE;
+  IF NOT install.complete THEN
+    SELECT * INTO source FROM access.resource_grant
+    WHERE erasure_key > install.after_key AND erasure_key <= install.cut
+    ORDER BY erasure_key LIMIT 1 FOR SHARE;
+    IF NOT FOUND THEN
+      UPDATE access.current_action_grant_install SET complete=true WHERE singleton;
+      RETURN true;
+    END IF;
+    PERFORM access.index_current_action_grant(source);
+    UPDATE access.current_action_grant_install SET after_key=source.erasure_key,complete=(source.erasure_key=install.cut)
+    WHERE singleton;
+    RETURN true;
+  END IF;
+
+  SELECT * INTO item FROM access.current_action_grant_due
+  WHERE due_at <= p_at ORDER BY due_at,interval_key LIMIT 1;
+  IF NOT FOUND THEN RETURN false; END IF;
+  SELECT * INTO source FROM access.resource_grant WHERE erasure_key=item.interval_key FOR SHARE;
+  IF NOT FOUND THEN RETURN true; END IF;
+  DELETE FROM access.current_action_grant_due WHERE interval_key=item.interval_key AND due_at=item.due_at
+    AND subject_kind=item.subject_kind AND subject_id=item.subject_id AND subject_role=item.subject_role
+    AND action=item.action;
+  IF NOT FOUND THEN RETURN true; END IF;
+  anchor := access.advance_action_grant_frontier(source.subject_id,item.due_at);
+  DELETE FROM access.current_action_grant_key WHERE interval_key=source.erasure_key;
+  PERFORM access.project_action_grant(source,anchor);
+  RETURN true;
+END; $$;
+
+
+--
 -- Name: advance_current_resource_roles(timestamp with time zone); Type: FUNCTION; Schema: access; Owner: -
 --
 
 CREATE FUNCTION access.advance_current_resource_roles(p_at timestamp with time zone DEFAULT clock_timestamp()) RETURNS integer
     LANGUAGE plpgsql
     AS $$
-DECLARE install access.current_resource_role_install; source access.resource_role_grant;
-  item access.current_resource_role_due; anchor timestamptz; touched integer := 0;
+DECLARE install access.current_resource_role_install; subjects access.current_resource_role_subject_install;
+  source access.resource_role_grant; item access.current_resource_role_due;
+  anchor timestamptz; touched integer := 0;
 BEGIN
+  LOCK TABLE access.resource_role_grant IN ACCESS SHARE MODE;
   SELECT * INTO STRICT install FROM access.current_resource_role_install WHERE singleton FOR UPDATE;
   IF NOT install.complete THEN
     FOR source IN SELECT * FROM access.resource_role_grant
@@ -208,23 +270,46 @@ BEGIN
       complete=(touched < 100 OR install.after_key=install.cut) WHERE singleton;
     RETURN touched;
   END IF;
-  -- Each iteration removes one exact due reference. The index supplies its next start key.
-  FOR counter IN 1..100 LOOP
+
+  SELECT * INTO STRICT subjects FROM access.current_resource_role_subject_install WHERE singleton;
+  IF NOT subjects.complete THEN
+    FOR source IN SELECT * FROM access.resource_role_grant
+      WHERE erasure_key > subjects.after_key AND erasure_key <= subjects.cut
+      ORDER BY erasure_key LIMIT 25 FOR SHARE
+    LOOP
+      SELECT processed_at INTO STRICT anchor FROM access.current_resource_role_frontier
+        WHERE route=source.route AND resource_id=source.resource_id;
+      PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
+      UPDATE access.current_resource_role_due SET subject_kind=source.subject_kind,
+        subject_id=source.subject_id,subject_role=source.subject_role,grant_role=source.grant_role
+        WHERE route=source.route AND interval_key=source.erasure_key AND subject_id IS NULL;
+      subjects.after_key := source.erasure_key;
+      touched := touched+1;
+    END LOOP;
+    UPDATE access.current_resource_role_subject_install SET after_key=subjects.after_key,
+      complete=(touched < 25 OR subjects.after_key=subjects.cut) WHERE singleton;
+  END IF;
+
+  FOR counter IN touched+1..100 LOOP
     SELECT * INTO item FROM access.current_resource_role_due WHERE due_at <= p_at
       ORDER BY due_at,route,resource_id,interval_key LIMIT 1;
     EXIT WHEN NOT FOUND;
+    -- Take the same source-before-frontier order as the source writer and recheck the scheduled key.
+    SELECT * INTO source FROM access.resource_role_grant WHERE route=item.route AND erasure_key=item.interval_key FOR SHARE;
+    IF NOT FOUND THEN CONTINUE; END IF;
     SELECT processed_at INTO STRICT anchor FROM access.current_resource_role_frontier
       WHERE route=item.route AND resource_id=item.resource_id FOR UPDATE;
-    -- A concurrent source writer may have removed/replaced this boundary before the frontier lock.
     DELETE FROM access.current_resource_role_due WHERE route=item.route AND resource_id=item.resource_id
       AND due_at=item.due_at AND interval_key=item.interval_key;
     IF NOT FOUND THEN CONTINUE; END IF;
     anchor := greatest(anchor,item.due_at);
+    PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
     DELETE FROM access.current_resource_role_key WHERE route=item.route AND interval_key=item.interval_key;
-    INSERT INTO access.current_resource_role_key
-      SELECT route,resource_id,grant_role,subject_kind,subject_id,subject_role,erasure_key
-      FROM access.resource_role_grant WHERE route=item.route AND erasure_key=item.interval_key AND valid @> anchor
-      ON CONFLICT DO NOTHING;
+    IF source.valid @> anchor THEN
+      INSERT INTO access.current_resource_role_key VALUES
+        (source.route,source.resource_id,source.grant_role,source.subject_kind,source.subject_id,source.subject_role,source.erasure_key)
+        ON CONFLICT DO NOTHING;
+    END IF;
     UPDATE access.current_resource_role_frontier SET processed_at=anchor,version=version+1
       WHERE route=item.route AND resource_id=item.resource_id;
     touched := touched+1;
@@ -921,12 +1006,33 @@ END; $$;
 
 
 --
+-- Name: capture_current_action_grant(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.capture_current_action_grant() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    IF TG_OP = 'DELETE' OR OLD.subject_id IS DISTINCT FROM NEW.subject_id THEN
+      PERFORM access.advance_action_grant_frontier(OLD.subject_id);
+    END IF;
+    DELETE FROM access.current_action_grant_key WHERE interval_key=OLD.erasure_key;
+    DELETE FROM access.current_action_grant_due WHERE interval_key=OLD.erasure_key;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN PERFORM access.index_current_action_grant(NEW); END IF;
+  RETURN NULL;
+END; $$;
+
+
+--
 -- Name: capture_current_resource_role(); Type: FUNCTION; Schema: access; Owner: -
 --
 
 CREATE FUNCTION access.capture_current_resource_role() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE anchor timestamptz;
 BEGIN
   IF TG_OP <> 'INSERT' THEN
     -- Even deletion of the final source row advances the native resource version.
@@ -934,9 +1040,12 @@ BEGIN
     SELECT OLD.route,OLD.resource_id,initialized_at FROM access.current_resource_role_install WHERE singleton
     ON CONFLICT DO NOTHING;
     UPDATE access.current_resource_role_frontier SET version=version+1
-    WHERE route=OLD.route AND resource_id=OLD.resource_id;
-    DELETE FROM access.current_resource_role_key WHERE interval_key=OLD.erasure_key;
-    DELETE FROM access.current_resource_role_due WHERE interval_key=OLD.erasure_key;
+    WHERE route=OLD.route AND resource_id=OLD.resource_id RETURNING processed_at INTO STRICT anchor;
+    IF TG_OP = 'DELETE' OR OLD.subject_id IS DISTINCT FROM NEW.subject_id THEN
+      PERFORM access.touch_current_resource_role_subject(OLD.subject_id,anchor);
+    END IF;
+    DELETE FROM access.current_resource_role_key WHERE route=OLD.route AND interval_key=OLD.erasure_key;
+    DELETE FROM access.current_resource_role_due WHERE route=OLD.route AND interval_key=OLD.erasure_key;
   END IF;
   -- A new interval key has no dependent rows. An update already removed its old keys above.
   IF TG_OP <> 'DELETE' THEN PERFORM access.index_current_resource_role(NEW, false); END IF;
@@ -1931,6 +2040,50 @@ $$;
 
 
 --
+-- Name: resource_grant; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.resource_grant (
+    route integer NOT NULL,
+    resource_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    subject_role text DEFAULT ''::text NOT NULL,
+    action text NOT NULL,
+    valid tstzrange NOT NULL,
+    transaction_id uuid NOT NULL,
+    subject_kind text DEFAULT 'identity'::text NOT NULL,
+    erasure_key bigint NOT NULL,
+    CONSTRAINT resource_grant_action_check CHECK ((action ~ '^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$'::text)),
+    CONSTRAINT resource_grant_check CHECK ((route = ((get_byte(uuid_send(resource_id), 10) * 256) + get_byte(uuid_send(resource_id), 11)))),
+    CONSTRAINT resource_grant_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT resource_grant_subject_check CHECK ((((subject_kind = 'identity'::text) AND (subject_id <> '00000000-0000-0000-0000-000000000000'::uuid)) OR ((subject_kind = 'active_accounts'::text) AND (subject_id = '00000000-0000-0000-0000-000000000000'::uuid) AND (subject_role = ''::text)))),
+    CONSTRAINT resource_grant_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['identity'::text, 'active_accounts'::text]))),
+    CONSTRAINT resource_grant_subject_role_check CHECK ((subject_role = ANY (ARRAY[''::text, 'owner'::text, 'member'::text]))),
+    CONSTRAINT resource_grant_valid_check CHECK (((NOT isempty(valid)) AND (lower_inf(valid) OR lower_inc(valid)) AND (NOT upper_inc(valid))))
+);
+
+
+--
+-- Name: index_current_action_grant(access.resource_grant); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.index_current_action_grant(source access.resource_grant) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE anchor timestamptz;
+BEGIN
+  anchor := access.advance_action_grant_frontier(source.subject_id);
+  DELETE FROM access.current_action_grant_key WHERE interval_key=source.erasure_key;
+  DELETE FROM access.current_action_grant_due WHERE interval_key=source.erasure_key;
+  PERFORM access.project_action_grant(source,anchor);
+  INSERT INTO access.current_action_grant_due
+  SELECT source.subject_kind,source.subject_id,source.subject_role,source.action,boundary,source.erasure_key
+  FROM (VALUES (lower(source.valid)),(upper(source.valid))) b(boundary)
+  WHERE isfinite(boundary) AND boundary > anchor;
+END; $$;
+
+
+--
 -- Name: resource_role_grant; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -1979,16 +2132,19 @@ BEGIN
   ON CONFLICT DO NOTHING;
   UPDATE access.current_resource_role_frontier SET version=version+1
   WHERE route=source.route AND resource_id=source.resource_id RETURNING processed_at INTO STRICT anchor;
+  PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
   IF replace_existing THEN
-    DELETE FROM access.current_resource_role_key WHERE interval_key=source.erasure_key;
-    DELETE FROM access.current_resource_role_due WHERE interval_key=source.erasure_key;
+    DELETE FROM access.current_resource_role_key WHERE route=source.route AND interval_key=source.erasure_key;
+    DELETE FROM access.current_resource_role_due WHERE route=source.route AND interval_key=source.erasure_key;
   END IF;
   IF source.valid @> anchor THEN
     INSERT INTO access.current_resource_role_key VALUES
       (source.route,source.resource_id,source.grant_role,source.subject_kind,source.subject_id,source.subject_role,source.erasure_key);
   END IF;
   INSERT INTO access.current_resource_role_due
-    SELECT source.route,source.resource_id,boundary,source.erasure_key
+    (route,resource_id,due_at,interval_key,subject_kind,subject_id,subject_role,grant_role)
+    SELECT source.route,source.resource_id,boundary,source.erasure_key,
+      source.subject_kind,source.subject_id,source.subject_role,source.grant_role
     FROM (VALUES (lower(source.valid)),(upper(source.valid))) b(boundary)
     WHERE boundary > anchor ON CONFLICT DO NOTHING;
 END; $$;
@@ -2232,7 +2388,7 @@ BEGIN
  IF p_route IS NULL OR p_route NOT BETWEEN 0 AND 65535 OR p_occurrence IS NULL OR p_occurrence<=0 THEN
    RAISE EXCEPTION 'Invalid native role occurrence key' USING ERRCODE='22023';
  END IF;
- PERFORM 1 FROM core.partition WHERE partition_no=p_route/16 AND write_state='active' FOR UPDATE;
+ PERFORM 1 FROM core.partition WHERE partition_no=p_route/16 AND write_state='active' FOR NO KEY UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Native Context home unavailable' USING ERRCODE='40001'; END IF;
  SELECT * INTO source FROM access.resource_role_provenance
    WHERE route=p_route AND occurrence=p_occurrence FOR UPDATE;
@@ -2412,6 +2568,20 @@ END; $$;
 
 
 --
+-- Name: project_action_grant(access.resource_grant, timestamp with time zone); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.project_action_grant(source access.resource_grant, p_at timestamp with time zone) RETURNS void
+    LANGUAGE sql
+    AS $$
+  INSERT INTO access.current_action_grant_key
+  SELECT source.subject_kind,source.subject_id,source.subject_role,source.action,
+    source.route,source.resource_id,source.erasure_key
+  WHERE source.valid @> p_at;
+$$;
+
+
+--
 -- Name: record_native_continuation_roles(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -2506,6 +2676,75 @@ $$;
 
 
 --
+-- Name: record_resource_denial_version(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.record_resource_denial_version() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE old_route integer; new_route integer;
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    old_route := get_byte(uuid_send(OLD.subject_id),10)*256+get_byte(uuid_send(OLD.subject_id),11);
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    new_route := get_byte(uuid_send(NEW.subject_id),10)*256+get_byte(uuid_send(NEW.subject_id),11);
+  END IF;
+  INSERT INTO access.resource_denial_version(route,version)
+  SELECT DISTINCT route,1 FROM unnest(ARRAY[old_route,new_route]) AS bucket(route)
+  WHERE route IS NOT NULL ORDER BY route
+  ON CONFLICT (route) DO UPDATE SET version=resource_denial_version.version+1;
+  RETURN NULL;
+END; $$;
+
+
+--
+-- Name: replace_resource_denial_source(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.replace_resource_denial_source() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE access.resource_denial_source SET epoch=gen_random_uuid() WHERE singleton;
+  DELETE FROM access.resource_denial_version;
+  RETURN NULL;
+END; $$;
+
+
+--
+-- Name: reset_current_action_grants(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.reset_current_action_grants() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE access.current_action_grant_install
+  SET epoch=gen_random_uuid(),cut=0,after_key=0,installed_at=clock_timestamp(),complete=true
+  WHERE singleton;
+  DELETE FROM access.current_action_grant_frontier;
+  RETURN NULL;
+END; $$;
+
+
+--
+-- Name: reset_current_resource_role_subjects(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.reset_current_resource_role_subjects() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE access.current_resource_role_subject_install
+    SET epoch=gen_random_uuid(),cut=0,after_key=0,initialized_at=clock_timestamp(),complete=true
+    WHERE singleton;
+  DELETE FROM access.current_resource_role_subject_frontier;
+  RETURN NULL;
+END; $$;
+
+
+--
 -- Name: stamp_discovery_population(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -2516,6 +2755,23 @@ BEGIN
   NEW.last_discovery_transaction := pg_current_xact_id();
   RETURN NEW;
 END
+$$;
+
+
+--
+-- Name: touch_current_resource_role_subject(uuid, timestamp with time zone); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.touch_current_resource_role_subject(p_subject uuid, p_at timestamp with time zone) RETURNS void
+    LANGUAGE sql
+    AS $$
+  INSERT INTO access.current_resource_role_subject_frontier(subject_route,version,processed_at)
+  SELECT get_byte(uuid_send(p_subject),10)*256+get_byte(uuid_send(p_subject),11),
+    1,greatest(i.initialized_at,p_at)
+  FROM access.current_resource_role_subject_install i WHERE i.singleton
+  ON CONFLICT (subject_route) DO UPDATE SET
+    version=current_resource_role_subject_frontier.version+1,
+    processed_at=greatest(current_resource_role_subject_frontier.processed_at,EXCLUDED.processed_at);
 $$;
 
 
@@ -2659,10 +2915,20 @@ BEGIN
  FOR idx IN 0..1 LOOP
   component := CASE WHEN idx=0 THEN NEW.verified ELSE NEW.reversed END;
   receiving := NEW.receivers->idx;
-  SELECT * INTO technical FROM access.agent_identity_technical_source t
+  SELECT t.* INTO technical FROM access.agent_identity_technical_source t
+   JOIN core.agent_identity_inventory i ON i.partition_no=t.source_partition
+    AND (i.source_route,i.source_account_id,i.source_direction,i.source_receipt_id)=
+        (t.route,t.account_id,t.direction,t.receipt_id)
+    AND (i.source_digest,i.source_epoch,i.source_position,i.source_transaction_id)=
+        (t.source_digest,t.source_epoch,t.source_position,t.source_transaction_id)
+    AND i.domain_generation=t.domain_generation AND i.receiver_epoch=NEW.owner_epoch
+    AND i.state='sealed' AND i.native_writer_state='closed'
+   JOIN dbos.workflow_writer_fence_domain r ON r.singleton AND r.restore_generation=i.restore_generation
    WHERE t.route=NEW.route AND t.account_id=NEW.account_id
     AND t.direction=CASE WHEN idx=0 THEN 'account-agent.verify' ELSE 'account-agent.unverify' END
-    AND t.receipt_id=CASE WHEN idx=0 THEN NEW.verification_receipt_id ELSE NEW.reversal_receipt_id END;
+    AND t.receipt_id=CASE WHEN idx=0 THEN NEW.verification_receipt_id ELSE NEW.reversal_receipt_id END
+    AND r.restore_generation::text=component->>'restoreGeneration'
+   FOR SHARE OF t,i,r;
   IF NOT FOUND OR technical.source_digest IS DISTINCT FROM component->>'digest'
    OR jsonb_build_object('partition',technical.source_partition,'epoch',technical.source_epoch,
      'position',technical.source_position::text,'transactionId',technical.source_transaction_id)
@@ -2670,7 +2936,7 @@ BEGIN
    OR jsonb_build_object('partition',technical.source_partition,'epoch',technical.receiving_epoch,
      'position',technical.receiving_position::text,'transactionId',technical.receiving_transaction_id)
        IS DISTINCT FROM receiving
-   OR technical.domain_generation<>NEW.domain_generation OR technical.receiving_epoch<>NEW.owner_epoch
+   OR technical.receiving_epoch<>NEW.owner_epoch
    OR NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_receipt_binding b
     JOIN semantic.identity_epoch_receipt_claim c USING(partition_no,receipt_key,generation)
     JOIN semantic.identity_epoch_receipt_claim_commit k USING(partition_no,receipt_key,generation)
@@ -2682,7 +2948,7 @@ BEGIN
      AND p.position>=n.position AND p.position>=u.position AND p.write_state='active' AND p.moved_to IS NULL
     WHERE b.partition_no=NEW.partition_no AND c.receipt=component->'receipt'
      AND b.receipt_key='[' || to_json(component->'receipt'->>'kind')::text || ',' ||
-      to_json(component->'receipt'->>'account')::text || ',' || to_json(component->'receipt'->>'receipt')::text || ']' 
+      to_json(component->'receipt'->>'account')::text || ',' || to_json(component->'receipt'->>'receipt')::text || ']'
      AND b.state='accepted' AND b.intent_digest=technical.source_digest AND c.intent_digest=b.intent_digest
      AND c.intent=technical.intent AND b.accepted_job=c.job_id AND b.accepted_epoch=c.job_epoch
      AND c.job_id=technical.accepted_job_id AND c.job_epoch=technical.accepted_job_epoch
@@ -2691,8 +2957,7 @@ BEGIN
      AND jsonb_build_object('generation',c.generation::text,'transactionId',k.transaction_id,
        'home',c.job_home,'scope',c.scope_digest,'sources',c.sources,
        'job',jsonb_build_object('jobId',c.job_id,'epoch',c.job_epoch::text))=component->'binding'
-     AND b.consumer_undo_generation::text=component->>'undoGeneration'
-     AND NEW.domain_generation::text=component->>'restoreGeneration') THEN
+     AND b.consumer_undo_generation::text=component->>'undoGeneration') THEN
    RAISE EXCEPTION 'Account reversal settlement lacks exact original accepted input/receiver' USING ERRCODE='23514';
   END IF;
  END LOOP;
@@ -3338,6 +3603,61 @@ CREATE TABLE access.credential_floor_receipt (
 
 
 --
+-- Name: current_action_grant_due; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.current_action_grant_due (
+    subject_kind text NOT NULL,
+    subject_id uuid NOT NULL,
+    subject_role text NOT NULL,
+    action text NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    interval_key bigint NOT NULL
+);
+
+
+--
+-- Name: current_action_grant_frontier; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.current_action_grant_frontier (
+    subject_route integer NOT NULL,
+    version bigint NOT NULL,
+    processed_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: current_action_grant_install; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.current_action_grant_install (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch uuid DEFAULT gen_random_uuid() NOT NULL,
+    cut bigint NOT NULL,
+    after_key bigint DEFAULT 0 NOT NULL,
+    installed_at timestamp with time zone NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    CONSTRAINT current_action_grant_install_singleton_check CHECK (singleton)
+);
+
+
+--
+-- Name: current_action_grant_key; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.current_action_grant_key (
+    subject_kind text NOT NULL,
+    subject_id uuid NOT NULL,
+    subject_role text NOT NULL,
+    action text NOT NULL,
+    route integer NOT NULL,
+    resource_id uuid NOT NULL,
+    interval_key bigint NOT NULL
+);
+
+
+--
 -- Name: current_resource_role_due; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -3345,7 +3665,11 @@ CREATE TABLE access.current_resource_role_due (
     route integer NOT NULL,
     resource_id uuid NOT NULL,
     due_at timestamp with time zone NOT NULL,
-    interval_key bigint NOT NULL
+    interval_key bigint NOT NULL,
+    subject_kind text,
+    subject_id uuid,
+    subject_role text,
+    grant_role text
 );
 
 
@@ -3387,6 +3711,32 @@ CREATE TABLE access.current_resource_role_key (
     subject_id uuid NOT NULL,
     subject_role text NOT NULL,
     interval_key bigint NOT NULL
+);
+
+
+--
+-- Name: current_resource_role_subject_frontier; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.current_resource_role_subject_frontier (
+    subject_route integer NOT NULL,
+    version bigint NOT NULL,
+    processed_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: current_resource_role_subject_install; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.current_resource_role_subject_install (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch uuid DEFAULT gen_random_uuid() NOT NULL,
+    cut bigint NOT NULL,
+    after_key bigint DEFAULT 0 NOT NULL,
+    initialized_at timestamp with time zone NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    CONSTRAINT current_resource_role_subject_install_singleton_check CHECK (singleton)
 );
 
 
@@ -3671,6 +4021,8 @@ CREATE TABLE access.lifecycle_fence_receipt (
     operator_account_id uuid,
     operator_reservation_id uuid,
     operator_continuation_id uuid,
+    barrier_purpose text,
+    CONSTRAINT lifecycle_fence_barrier_purpose CHECK (((barrier_purpose IS NULL) OR ((kind = 'fence'::text) AND (prior_operator_account_id IS NULL) AND (barrier_purpose = ANY (ARRAY['consent-reduction'::text, 'recovery'::text, 'email-change'::text]))))),
     CONSTRAINT lifecycle_fence_operator_origin CHECK ((((operator_account_id IS NULL) AND (operator_reservation_id IS NULL) AND (operator_continuation_id IS NULL)) OR ((operator_account_id IS NOT NULL) AND (operator_reservation_id IS NOT NULL) AND (operator_continuation_id IS NOT NULL)))),
     CONSTRAINT lifecycle_fence_receipt_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT lifecycle_fence_receipt_kind_check CHECK ((kind = ANY (ARRAY['fence'::text, 'tombstone'::text]))),
@@ -4257,26 +4609,24 @@ ALTER TABLE access.resource_denial ALTER COLUMN erasure_key ADD GENERATED ALWAYS
 
 
 --
--- Name: resource_grant; Type: TABLE; Schema: access; Owner: -
+-- Name: resource_denial_source; Type: TABLE; Schema: access; Owner: -
 --
 
-CREATE TABLE access.resource_grant (
+CREATE TABLE access.resource_denial_source (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT resource_denial_source_singleton_check CHECK (singleton)
+);
+
+
+--
+-- Name: resource_denial_version; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.resource_denial_version (
     route integer NOT NULL,
-    resource_id uuid NOT NULL,
-    subject_id uuid NOT NULL,
-    subject_role text DEFAULT ''::text NOT NULL,
-    action text NOT NULL,
-    valid tstzrange NOT NULL,
-    transaction_id uuid NOT NULL,
-    subject_kind text DEFAULT 'identity'::text NOT NULL,
-    erasure_key bigint NOT NULL,
-    CONSTRAINT resource_grant_action_check CHECK ((action ~ '^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$'::text)),
-    CONSTRAINT resource_grant_check CHECK ((route = ((get_byte(uuid_send(resource_id), 10) * 256) + get_byte(uuid_send(resource_id), 11)))),
-    CONSTRAINT resource_grant_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT resource_grant_subject_check CHECK ((((subject_kind = 'identity'::text) AND (subject_id <> '00000000-0000-0000-0000-000000000000'::uuid)) OR ((subject_kind = 'active_accounts'::text) AND (subject_id = '00000000-0000-0000-0000-000000000000'::uuid) AND (subject_role = ''::text)))),
-    CONSTRAINT resource_grant_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['identity'::text, 'active_accounts'::text]))),
-    CONSTRAINT resource_grant_subject_role_check CHECK ((subject_role = ANY (ARRAY[''::text, 'owner'::text, 'member'::text]))),
-    CONSTRAINT resource_grant_valid_check CHECK (((NOT isempty(valid)) AND (lower_inf(valid) OR lower_inc(valid)) AND (NOT upper_inc(valid))))
+    version bigint NOT NULL,
+    CONSTRAINT resource_denial_version_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
 
@@ -4727,6 +5077,54 @@ ALTER TABLE ONLY access.credential_floor_receipt
 
 
 --
+-- Name: current_action_grant_due current_action_grant_due_interval_key_due_at_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_due
+    ADD CONSTRAINT current_action_grant_due_interval_key_due_at_key UNIQUE (interval_key, due_at);
+
+
+--
+-- Name: current_action_grant_due current_action_grant_due_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_due
+    ADD CONSTRAINT current_action_grant_due_pkey PRIMARY KEY (subject_kind, subject_id, subject_role, action, due_at, interval_key);
+
+
+--
+-- Name: current_action_grant_frontier current_action_grant_frontier_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_frontier
+    ADD CONSTRAINT current_action_grant_frontier_pkey PRIMARY KEY (subject_route);
+
+
+--
+-- Name: current_action_grant_install current_action_grant_install_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_install
+    ADD CONSTRAINT current_action_grant_install_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: current_action_grant_key current_action_grant_key_interval_key_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_key
+    ADD CONSTRAINT current_action_grant_key_interval_key_key UNIQUE (interval_key);
+
+
+--
+-- Name: current_action_grant_key current_action_grant_key_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_key
+    ADD CONSTRAINT current_action_grant_key_pkey PRIMARY KEY (subject_kind, subject_id, subject_role, action, route, resource_id, interval_key);
+
+
+--
 -- Name: current_resource_role_due current_resource_role_due_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -4756,6 +5154,22 @@ ALTER TABLE ONLY access.current_resource_role_install
 
 ALTER TABLE ONLY access.current_resource_role_key
     ADD CONSTRAINT current_resource_role_key_pkey PRIMARY KEY (route, resource_id, grant_role, subject_kind, subject_id, subject_role, interval_key);
+
+
+--
+-- Name: current_resource_role_subject_frontier current_resource_role_subject_frontier_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_resource_role_subject_frontier
+    ADD CONSTRAINT current_resource_role_subject_frontier_pkey PRIMARY KEY (subject_route);
+
+
+--
+-- Name: current_resource_role_subject_install current_resource_role_subject_install_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_resource_role_subject_install
+    ADD CONSTRAINT current_resource_role_subject_install_pkey PRIMARY KEY (singleton);
 
 
 --
@@ -5167,6 +5581,22 @@ ALTER TABLE ONLY access.resource_denial
 
 
 --
+-- Name: resource_denial_source resource_denial_source_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.resource_denial_source
+    ADD CONSTRAINT resource_denial_source_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: resource_denial_version resource_denial_version_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.resource_denial_version
+    ADD CONSTRAINT resource_denial_version_pkey PRIMARY KEY (route);
+
+
+--
 -- Name: resource_grant resource_grant_erasure_key_key; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -5396,10 +5826,24 @@ CREATE INDEX committed_continuation_operator_latest ON access.committed_continua
 
 
 --
+-- Name: current_action_grant_due_work; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX current_action_grant_due_work ON access.current_action_grant_due USING btree (due_at, interval_key);
+
+
+--
 -- Name: current_resource_role_due_source; Type: INDEX; Schema: access; Owner: -
 --
 
 CREATE INDEX current_resource_role_due_source ON access.current_resource_role_due USING btree (route, interval_key);
+
+
+--
+-- Name: current_resource_role_due_subject; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX current_resource_role_due_subject ON access.current_resource_role_due USING btree (subject_kind, subject_id, subject_role, grant_role, due_at, interval_key);
 
 
 --
@@ -5414,6 +5858,13 @@ CREATE INDEX current_resource_role_due_work ON access.current_resource_role_due 
 --
 
 CREATE INDEX current_resource_role_key_source ON access.current_resource_role_key USING btree (route, interval_key);
+
+
+--
+-- Name: current_resource_role_key_subject; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX current_resource_role_key_subject ON access.current_resource_role_key USING btree (subject_kind, subject_id, subject_role, grant_role, route, resource_id, interval_key);
 
 
 --
@@ -6131,6 +6582,20 @@ CREATE INDEX resource_denial_permission ON access.resource_denial USING gist (ro
 
 
 --
+-- Name: resource_denial_subject_end; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX resource_denial_subject_end ON access.resource_denial USING btree (subject_id, subject_role, action, upper(valid)) WHERE (upper(valid) IS NOT NULL);
+
+
+--
+-- Name: resource_denial_subject_start; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX resource_denial_subject_start ON access.resource_denial USING btree (subject_id, subject_role, action, lower(valid)) WHERE (lower(valid) IS NOT NULL);
+
+
+--
 -- Name: resource_grant_pkey_lookup; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -6494,6 +6959,27 @@ CREATE TRIGGER context_directory_owner_dirty AFTER INSERT OR DELETE OR UPDATE ON
 
 
 --
+-- Name: resource_grant current_action_grant_reset; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER current_action_grant_reset AFTER TRUNCATE ON access.resource_grant FOR EACH STATEMENT EXECUTE FUNCTION access.reset_current_action_grants();
+
+
+--
+-- Name: resource_grant current_action_grant_writer; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER current_action_grant_writer AFTER INSERT OR DELETE OR UPDATE ON access.resource_grant FOR EACH ROW EXECUTE FUNCTION access.capture_current_action_grant();
+
+
+--
+-- Name: resource_role_grant current_resource_role_subject_reset; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER current_resource_role_subject_reset AFTER TRUNCATE ON access.resource_role_grant FOR EACH STATEMENT EXECUTE FUNCTION access.reset_current_resource_role_subjects();
+
+
+--
 -- Name: resource_role_grant current_resource_role_writer; Type: TRIGGER; Schema: access; Owner: -
 --
 
@@ -6851,6 +7337,20 @@ CREATE TRIGGER resource_denial_publication_authority AFTER INSERT OR DELETE OR U
 
 
 --
+-- Name: resource_denial resource_denial_source_reset; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER resource_denial_source_reset AFTER TRUNCATE ON access.resource_denial FOR EACH STATEMENT EXECUTE FUNCTION access.replace_resource_denial_source();
+
+
+--
+-- Name: resource_denial resource_denial_version_writer; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER resource_denial_version_writer AFTER INSERT OR DELETE OR UPDATE ON access.resource_denial FOR EACH ROW EXECUTE FUNCTION access.record_resource_denial_version();
+
+
+--
 -- Name: resource_grant resource_grant_publication_authority; Type: TRIGGER; Schema: access; Owner: -
 --
 
@@ -7104,6 +7604,22 @@ ALTER TABLE ONLY access.auth_receiving_obligation
 
 ALTER TABLE ONLY access.committed_continuation
     ADD CONSTRAINT committed_continuation_route_account_id_fkey FOREIGN KEY (route, account_id) REFERENCES access.account(route, account_id);
+
+
+--
+-- Name: current_action_grant_due current_action_grant_due_interval_key_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_due
+    ADD CONSTRAINT current_action_grant_due_interval_key_fkey FOREIGN KEY (interval_key) REFERENCES access.resource_grant(erasure_key) ON DELETE CASCADE;
+
+
+--
+-- Name: current_action_grant_key current_action_grant_key_interval_key_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.current_action_grant_key
+    ADD CONSTRAINT current_action_grant_key_interval_key_fkey FOREIGN KEY (interval_key) REFERENCES access.resource_grant(erasure_key) ON DELETE CASCADE;
 
 
 --

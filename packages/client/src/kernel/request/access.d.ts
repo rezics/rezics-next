@@ -117,6 +117,10 @@ export type AccessContext = {
     /** Trusted accounting only; never permission, identity or an extra allowance. */
     work?: AccessWorkAccounting;
 };
+export type AuthenticationContext = Pick<AccessContext, 'pool' | 'deadline'> & {
+    /** The inbound HTTP lifetime, when resolving a bearer actor for a request. */
+    signal?: AbortSignal;
+};
 export type AccessClient = Pick<PoolClient, 'query'>;
 /** Ordinary permission plus the same formula with public floor and grant roles disabled. */
 export type AccessDecision = Readonly<{
@@ -186,10 +190,7 @@ export interface Access {
      */
     readonly kindAudience?: KindAudienceAccess;
     /** Authentication has no authorization-time input; preserve its native request contract. */
-    authenticate(token: string, context: {
-        pool: Pool;
-        deadline: number;
-    }): Promise<AccountActor>;
+    authenticate(token: string, context: AuthenticationContext): Promise<AccountActor>;
     prepareReadDecisions?(input: PrepareReadDecisionsInput): Promise<ReadDecisions>;
     prepare?(actor: Actor, action: string, resource: Resource, context: AccessContext): Promise<unknown>;
     preparePage?(actor: Actor, action: string, page: ResourcePage, context: AccessContext): Promise<unknown>;
@@ -209,5 +210,5 @@ export interface Access {
  * only, never a body.
  */
 export declare function accessCommandAuthorization(access: Access, actor: Actor, action: string, resource: Resource, context: AccessContext, denied: () => Error): Promise<AccessCommandAuthorization>;
-export declare function actorOf(access: Access, request: Request, context: AccessContext): Promise<Actor>;
+export declare function actorOf(access: Access, request: Request, context: AccessContext & AuthenticationContext): Promise<Actor>;
 export declare const anonymousAccess: Access;

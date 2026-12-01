@@ -85,17 +85,19 @@ export async function readErasureStatus(
   authorization: string,
   selection: Selection,
   fetcher: typeof fetch = globalThis.fetch,
+  caller?: AbortSignal,
 ): Promise<Page> {
   try {
     parseSelection(selection);
     if (!origin || !authorization) return { status: 'unavailable' };
     const url = new URL(`/v1/accounts/${selection.accountId}/erasureStatus`, origin);
+    const timeout = AbortSignal.timeout(10_000);
     const response = await fetcher(url, {
       method: 'GET',
       cache: 'no-store',
       redirect: 'manual',
       headers: { authorization, accept: 'application/json', 'cache-control': 'no-store' },
-      signal: AbortSignal.timeout(10_000),
+      signal: caller ? AbortSignal.any([caller, timeout]) : timeout,
     });
     if (response.status !== 200) {
       await response.body?.cancel();

@@ -241,7 +241,7 @@ export function minecraftDesktop(
       });
       if (!source || packSelection !== request) return null;
       try {
-        const { digest, preview } = await core.inspectModrinthPack(source, request.controller.signal);
+        const { digest, preview } = await core.inspectModrinthPack(source, request.controller.signal, instanceId);
         if (packSelection !== request) return null;
         pendingPack = { token: request.token, source, digest, preview, instanceId };
         return { token: request.token, preview };
@@ -259,7 +259,7 @@ export function minecraftDesktop(
       const instanceId = optionalText(id);
       const request = await nextPackPreview();
       try {
-        const staged = await core.stageOnlineModrinthPack(projectId, versionId, request.controller.signal);
+        const staged = await core.stageOnlineModrinthPack(projectId, versionId, request.controller.signal, instanceId);
         if (packSelection !== request) {
           await releasePack(staged);
           return null;

@@ -4,7 +4,7 @@ import { type IdentityExpiry } from './identity-expiry.ts';
 import { type KernelClock } from '../clock.ts';
 import { requireAccessDeadline } from './unavailable.ts';
 import { type FetchImplementation } from 'jose';
-import { type AccessContext, type AccountActor } from './check.ts';
+import { type AccessContext, type AccountActor, type AuthenticationContext } from './check.ts';
 import { type DurableIdentity } from './durable-identity.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { type ApprovedIdentity } from './approved-identity.ts';
@@ -30,10 +30,7 @@ type Identity = IdentityExpiry & {
 };
 /** Each factory owns its key cache and its opaque, immutable request identities. */
 export declare function createAuthenticator(configuration?: AuthenticationConfig, clock?: KernelClock): {
-    authenticate: (token: string, context: {
-        pool: import("pg").Pool;
-        deadline: number;
-    }) => Promise<AccountActor>;
+    authenticate: (token: string, context: AuthenticationContext) => Promise<AccountActor>;
     /** Refresh only an identity already verified by THIS authenticator/pool.
      * No cryptography or key-fetch callback is treated as zero work. */
     refresh(actor: AccountActor, context: AccessContext): Promise<boolean>;

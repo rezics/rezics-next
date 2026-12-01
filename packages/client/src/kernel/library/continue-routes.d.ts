@@ -529,6 +529,90 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
 } & {
     v1: {
         subjects: {
+            isbn: {
+                get: {
+                    body: unknown;
+                    params: {};
+                    query: {
+                        isbn: string;
+                    };
+                    headers: unknown;
+                    response: {
+                        200: {
+                            complete: boolean;
+                            editions: {
+                                id: string;
+                                label: string;
+                            }[];
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: 'validation';
+                            code: 'validation';
+                            title: 'Validation Error';
+                            status: 422;
+                            detail?: string;
+                            on: string;
+                            found?: unknown;
+                            property?: string;
+                            expected?: unknown;
+                            errors?: {
+                                message?: string;
+                                [key: string]: unknown;
+                            }[];
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        subjects: {
             ":id": {
                 get: {
                     body: unknown;
@@ -4779,6 +4863,96 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     v1: {
         statements: {
             ":id": {
+                consent: {
+                    get: {
+                        body: unknown;
+                        params: {
+                            id: string;
+                        };
+                        query: {
+                            subject: string;
+                            property: string;
+                            target?: string;
+                            sameAs?: string;
+                            key?: string;
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                state: "available" | "refused" | "terminal" | "unavailable";
+                                disclosed?: boolean;
+                                operations?: ("statement.disclose" | "statement.retract")[];
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        statements: {
+            ":id": {
                 disclose: {
                     post: {
                         body: unknown;
@@ -7069,7 +7243,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     }>;
     response: {
         readonly 200: import("typebox").TUnsafe<Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>>;
         readonly 400: import("typebox").TObject<{
@@ -7170,7 +7344,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     };
     status: import("elysia").SelectiveStatus<{
         readonly 200: Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>;
         readonly 400: {
@@ -7231,7 +7405,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     }>;
     problem: import("elysia").SelectiveProblem<{
         readonly 200: Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>;
         readonly 400: {
@@ -7299,7 +7473,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         }>;
         response: {
             readonly 200: import("typebox").TUnsafe<Readonly<{
-                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                 next: string | null;
             }>>;
             readonly 400: import("typebox").TObject<{
@@ -7437,7 +7611,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     readonly authorize: (resource: import("../request/access.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("../request/access.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../request/access.ts").Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<Readonly<{
-    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
     next: string | null;
 }>>, {
     query: import("typebox").TObject<{
@@ -7448,7 +7622,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     }>;
     response: {
         readonly 200: import("typebox").TUnsafe<Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>>;
         readonly 400: import("typebox").TObject<{
@@ -7548,7 +7722,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         };
         status: import("elysia").SelectiveStatus<{
             readonly 200: Readonly<{
-                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                 next: string | null;
             }>;
             readonly 400: {
@@ -7609,7 +7783,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         }>;
         problem: import("elysia").SelectiveProblem<{
             readonly 200: Readonly<{
-                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                 next: string | null;
             }>;
             readonly 400: {
@@ -7680,7 +7854,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
             };
             response: {
                 readonly 200: Readonly<{
-                    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                     next: string | null;
                 }>;
                 readonly 400: {

@@ -20,7 +20,7 @@ test('Specialized creators recover from an accidentally added language without l
         '--testNamePattern=Language Row Recovery',
         '--reporter=json',
         `--outputFile=${report}`,
-        'src/stories/catalogue-album-profile.stories.tsx',
+        'src/stories/catalogue/albums/catalogue-album-profile.stories.tsx',
         'src/stories/catalogue-character-profile.stories.tsx',
         'src/stories/recipe-editor.stories.tsx',
       ],

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { Access, AccessCheck, Actor, Resource } from '../access/index.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { AccountDiscoveryEnrollment, enrollAccountDiscoveryHome, enrollNewAccountDiscoveryHomes } from '../access/adapters/index.ts';
@@ -97,11 +97,29 @@ export type SourceBindingRepairSettlement = Readonly<{
 /** Search owns filter/text planning, retained consumer custody and generation evidence. */
 export type PublicFilterSearchBindingPort = Readonly<{
     deriveDependencyKeys(meaning: PublicFilterProjectionMeaning, input: SourceBindingCaptureInput): readonly PublicFilterDependencyKey[];
+    readTerminalDiscoveryWindow?(receipt: object, start: object, target: string, incarnation: string, capture: Extract<SourceBindingCaptureInput, {
+        representation: string;
+    }>): readonly {
+        id: string;
+        partition: number;
+        securityRevision: string;
+    }[] | undefined;
+    readTerminalSubjectWindow?(receipt: object, start: object, target: string, incarnation: string, capture: PublicFilterConsumerCaptureInput): readonly {
+        id: string;
+        partition: number;
+        securityRevision: number;
+    }[] | undefined;
+    readTerminalSuggestionWindow?(receipt: object, start: object, target: string, incarnation: string, capture: PublicSuggestionCaptureInput, scoped?: boolean): readonly {
+        id: string;
+        partition: number;
+        securityRevision: number;
+    }[] | undefined;
     catalogue(consumer: PublicFilterConsumer, mixed: boolean): unknown;
     encodeConsumer(consumer: PublicFilterConsumer): string;
     encodeState(value: unknown): string;
     encodedStateByteLength(value: unknown): number;
     decodeState<T>(value: string): T;
+    coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined;
     coverageStart(context: PublicFilterConsumerContext): string | null;
     readConsumerCustody(pool: Pool, request: Readonly<{
         queried: PublicFilterQueriedObservation;

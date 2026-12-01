@@ -3,7 +3,7 @@ import {
   createWritableProgressSink,
   ImportProgressOutputError,
   ImportProgressReporter,
-} from '../src/import-progress.ts';
+} from '../src/cli/import-progress.ts';
 
 const signal = new AbortController();
 

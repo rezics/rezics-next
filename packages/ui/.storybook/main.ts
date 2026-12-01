@@ -33,6 +33,7 @@ const config: StorybookConfig = {
   stories: [
     ...(testPackage !== 'editor' ? ['../src/**/*.stories.tsx'] : []),
     ...(testPackage !== 'ui' ? ['../../editor/src/**/*.stories.tsx'] : []),
+    ...(!testPackage ? ['../src/**/*.mdx'] : []),
     ...(process.env.REZICS_UI_ACCESSIBILITY_PROBE === '1' ? ['../tests/fixtures/accessibility-probe.stories.tsx'] : []),
   ],
   storySorts: [
@@ -53,7 +54,12 @@ const config: StorybookConfig = {
       ],
     },
   ],
-  addons: ['@storybook/addon-vitest', '@storybook/addon-a11y', '@storybook/addon-mcp'],
+  addons: [
+    '@storybook/addon-vitest',
+    '@storybook/addon-a11y',
+    '@storybook/addon-mcp',
+    ...(!testPackage ? ['@storybook/addon-docs'] : []),
+  ],
   core: { disableTelemetry: true },
   async viteFinal(config) {
     config.plugins ??= [];

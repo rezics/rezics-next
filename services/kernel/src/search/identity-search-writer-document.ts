@@ -164,16 +164,11 @@ export async function prepareCanonicalIdentityDocument(
     roles: input.roles,
     ...(input.statementInput && { statementInput: input.statementInput }),
     async compare(tx, close) {
+      // A moved component needs a fresh Source snapshot on the next durable Search turn.
+      if (close.partition !== partition || close.epoch !== input.epoch || close.position !== input.position + 1n)
+        throw new CommandUnavailableError('contention', partition);
       const release = await activeRelease(tx, 'native');
-      if (
-        close.partition !== partition ||
-        close.epoch !== input.epoch ||
-        close.position !== input.position + 1n ||
-        release?.digest !== input.runtime.digest ||
-        release.head !== input.runtime.head
-      )
-        // Roll back the close and let the durable Search step rebuild the document
-        // from a fresh snapshot before it uses the next native version.
+      if (release?.digest !== input.runtime.digest || release.head !== input.runtime.head)
         throw new CommandUnavailableError('contention', partition);
     },
   };

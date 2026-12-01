@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { lockCountOwner } from './follow-count-source.ts';
+import identityFollowRecipients from './identity-follow-recipients-page.sql';
 
 type FollowIdentityClient = Pick<PoolClient, 'query'>;
 
@@ -85,6 +86,17 @@ async function removeOldPair(tx: FollowIdentityClient, original: string, targetI
   if (removed.rows[0]?.eligible) await changeSupport(tx, targetId, accountId, -1);
 }
 
+/** A target admitted to the pending Mapping predecessor applies the one OLD pair. */
+export async function withdrawMappedFollowPair(
+  tx: FollowIdentityClient,
+  original: string,
+  previousTerminal: string,
+  accountId: string,
+): Promise<void> {
+  await lockTotals(tx, [previousTerminal]);
+  await removeOldPair(tx, original, previousTerminal, accountId);
+}
+
 async function writeNewPair(
   tx: FollowIdentityClient,
   input: { original: string; targetId: string; accountId: string; revision: bigint; eligible: boolean },
@@ -118,6 +130,15 @@ async function writeNewPair(
   return true;
 }
 
+/** Install one revision-ordered pair at an already admitted Mapping target. */
+export async function applyMappedFollowPair(
+  tx: FollowIdentityClient,
+  input: { original: string; targetId: string; accountId: string; revision: bigint; eligible: boolean },
+): Promise<boolean> {
+  await lockTotals(tx, [input.targetId]);
+  return writeNewPair(tx, input);
+}
+
 /** Re-key one bounded indexed page. Global discovery returns locators only; a foreign owner/target is
  * retained as a precise handoff. Source rows remain on their account home and negative rows are included.
  */
@@ -131,6 +152,8 @@ export async function applyFollowIdentityPage(
     disposition: Disposition;
     after: FollowIdentityCursor;
     limit?: number;
+    /** Mapping's ordinary cursor reads one recipient without borrowing a second raw key. */
+    mappingCursor?: true;
   }>,
 ): Promise<FollowIdentityPage> {
   const limit = input.limit ?? 100;
@@ -142,29 +165,22 @@ export async function applyFollowIdentityPage(
   if (input.previousTerminal === input.terminal && input.disposition !== 'first-apply')
     return { after: input.after, exhausted: true, examined: 0, handoffs: [] };
 
-  const rows = await tx.query<{ owner_partition: number; account_id: string }>(
-    `SELECT owner_partition,account_id::text FROM (
-       SELECT s.partition_no AS owner_partition,s.account_id FROM library.follow_count_source s
-       WHERE s.target_type='subject' AND s.target_id=$1
-       UNION
-       SELECT ((get_byte(uuid_send(p.account_id),10)*256+get_byte(uuid_send(p.account_id),11)) >> 4),p.account_id
-       FROM library.follow_count_pair p
-       WHERE p.route=$2 AND p.target_type='subject' AND p.target_id=$3 AND p.original_id=$1
-     ) followers
-     WHERE ($4::integer IS NULL OR (owner_partition,account_id)>($4,$5::uuid))
-     ORDER BY owner_partition,account_id LIMIT $6`,
-    [
-      input.original,
-      oldRoute,
-      input.previousTerminal,
-      input.after?.partition ?? null,
-      input.after?.accountId ?? null,
-      limit + 1,
-    ],
-  );
+  const readLimit = limit + (input.mappingCursor ? 0 : 1);
+  const rows = await tx.query<{ owner_partition: number; account_id: string }>(identityFollowRecipients.sql, [
+    input.original,
+    oldRoute,
+    input.previousTerminal,
+    input.after?.partition ?? null,
+    input.after?.accountId ?? null,
+    readLimit,
+  ]);
   const selected = rows.rows.slice(0, limit);
   const handoffs: FollowIdentityHandoff[] = [];
-  const targetHomes = new Set([partitionOf(oldRoute), partitionOf(newRoute)]);
+  // OLD only removes support on its predecessor. NEW and first-apply still need both
+  // homes for the retained fence and destination update under their existing contract.
+  const targetHomes =
+    input.disposition === 'OLD' ? [partitionOf(oldRoute)] : [partitionOf(oldRoute), partitionOf(newRoute)];
+  const foreignTargetHome = targetHomes.find((home) => home !== input.partition);
 
   for (const candidate of selected) {
     const accountId = candidate.account_id;
@@ -174,10 +190,10 @@ export async function applyFollowIdentityPage(
       handoffs.push({ accountId, ownerPartition: accountPartition, reason: 'foreign-owner' });
       continue;
     }
-    if ([...targetHomes].some((home) => home !== input.partition)) {
+    if (foreignTargetHome !== undefined) {
       handoffs.push({
         accountId,
-        ownerPartition: [...targetHomes].find((home) => home !== input.partition)!,
+        ownerPartition: foreignTargetHome,
         reason: 'foreign-target',
       });
       continue;
@@ -219,8 +235,7 @@ export async function applyFollowIdentityPage(
     }
 
     if (input.disposition === 'OLD') {
-      await lockTotals(tx, [input.previousTerminal]);
-      await removeOldPair(tx, input.original, input.previousTerminal, accountId);
+      await withdrawMappedFollowPair(tx, input.original, input.previousTerminal, accountId);
       continue;
     }
 
@@ -248,22 +263,36 @@ export async function applyFollowIdentityPage(
       eligible: owner.active && following && !destinationFence.rowCount,
     });
     if (!accepted) continue;
-    await tx.query(
-      `DELETE FROM library.follow_count_destination
-       WHERE route=$1 AND account_id=$2 AND target_type='subject' AND original_id=$3`,
-      [accountRoute, accountId, input.original],
-    );
-    await tx.query(
-      `INSERT INTO library.follow_count_destination(route,account_id,target_type,original_id,destination_route,destination_id)
-       VALUES($1,$2,'subject',$3,$4,$5)`,
-      [accountRoute, accountId, input.original, newRoute, input.terminal],
-    );
+    if (input.mappingCursor) {
+      await tx.query(
+        `DELETE FROM library.follow_count_destination
+         WHERE route=$1 AND account_id=$2 AND target_type='subject' AND original_id=$3
+           AND (destination_route,destination_id)=($4,$5)`,
+        [accountRoute, accountId, input.original, oldRoute, input.previousTerminal],
+      );
+      await tx.query(
+        `INSERT INTO library.follow_count_destination(route,account_id,target_type,original_id,destination_route,destination_id)
+         VALUES($1,$2,'subject',$3,$4,$5) ON CONFLICT DO NOTHING`,
+        [accountRoute, accountId, input.original, newRoute, input.terminal],
+      );
+    } else {
+      await tx.query(
+        `DELETE FROM library.follow_count_destination
+         WHERE route=$1 AND account_id=$2 AND target_type='subject' AND original_id=$3`,
+        [accountRoute, accountId, input.original],
+      );
+      await tx.query(
+        `INSERT INTO library.follow_count_destination(route,account_id,target_type,original_id,destination_route,destination_id)
+         VALUES($1,$2,'subject',$3,$4,$5)`,
+        [accountRoute, accountId, input.original, newRoute, input.terminal],
+      );
+    }
   }
 
   const last = selected.at(-1);
   return {
     after: last ? { partition: last.owner_partition, accountId: last.account_id } : input.after,
-    exhausted: rows.rows.length <= limit,
+    exhausted: rows.rows.length < readLimit,
     examined: selected.length,
     handoffs,
   };

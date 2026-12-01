@@ -10,9 +10,9 @@ import {
   type BatchWriteRequest,
   type BatchWriteResult,
 } from '@rezics/definitions/bulk';
-import { Importer, type ImportMediaResolver, type ImportRunResult } from '../src/importer.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer, type ImportMediaResolver, type ImportRunResult } from '../src/runtime/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { runImportCli as runCli } from '../src/cli.ts';
 
 const registration = createSourceRegistration('bangumi');

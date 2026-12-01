@@ -27,6 +27,11 @@ exposure, route and native source replacement. Explicit recovery admits a fresh 
 its exact decision, statement, key and credentials for explicit retry; acknowledgement and current readback remain
 independent. Original intent, drafts and late callbacks retire with the visit.
 
+When the affected author's decision contains an existing appeal, its appeal section can check the exact appeal
+receipt through `GET /v1/moderation-appeals/{id}`. The response must match the displayed appeal and decision
+IDs and the original private reader before the current outcome is shown. The existing decision and Inbox routes
+remain the places to rediscover the appeal.
+
 ### Cost
 
 - Touches: one selected composed decision read plus existing session preparation; one explicit appeal command and
@@ -51,10 +56,12 @@ return frontiers, focus recovery, original uncertain retries and feature gates k
 
 ## Workbench queue and scope
 
-An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected board or catalogue
-queue at a time. Board and catalogue deep links may be entered directly; a board does not need a Realm parent. Every
-selected queue repeats its exact native authorization. A board grant does not grant Global catalogue access, and
-there is no platform-wide appeal adjudication or cross-board case search.
+An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board, Space,
+Realm or catalogue queue at a time. Each deep link repeats its exact native authorization. The Space and Realm
+management entries use current native advice and open reports about the selected container. Exact advice is
+bounded by a read deadline. Returning to a scope or reader prepares a fresh observation before its link reappears.
+A Realm directory filter still lists its admitted Board scopes. A Board may have no Realm parent. A Board grant confers no Global
+catalogue access. Appeals remain within their existing owner scope.
 
 Decision: discovery always retains manual Board-ID queue entry and an independent catalogue entry; native queue reads check access. Opening decision history retains the exact appeal ID, queue filters and cursor for return.
 
@@ -66,8 +73,9 @@ only. It does not hydrate target documents or reported revisions. Private eviden
 when that list returned them. Denied, unavailable and retired reads render no cases. Viewer or session replacement
 retires the mounted private owner. Installed list failures use the numeric top-level HTTP status: 400/409 cursor
 failures remain stale, 401/403/404 deny Reports or close Appeals, and 503 keeps Reports retryable and Appeals
-unavailable. The Board actions menu delegates its signed-in gate to the localized Reports destination; a ready empty
-Appeals page retains Refresh without rows or resolution actions.
+unavailable. The Board actions menu displays the localized Reports link after `viewerActions` admits `board.reports`
+for the selected Board and reader. The destination rechecks current queue access. A ready empty Appeals page retains
+Refresh without rows or resolution actions.
 
 The local public directory contract in `workbench-queue/directory.ts` is backed by the installed
 `nativeModerationDirectory` adapter and generated `GET /v1/me/moderation-directory` call. Unselected discovery reads
@@ -110,10 +118,11 @@ owns account, credential/session, locale and route retirement and async generati
 
 ## Workbench case and exact appeal
 
-A board, thread or post case uses `/moderation/cases/{reportId}` and selects that exact report independently of queue
-pagination. The captured board, queue, status, filters, order and cursor restore only the return destination; the case
-route never advances pages to find an ID. Unknown and concealed IDs share the unavailable response. Subject reports
-remain on `/moderation/catalogue` and are never converted to board, thread or post targets. See the
+A Board, Thread, Post, Space or Realm case uses `/moderation/cases/{reportId}` and selects that exact report independently
+of queue pagination. Its captured scope, queue, status, filters, order and cursor restore the return destination.
+Unknown and concealed IDs share the unavailable response. Space and Realm case inspection requires both ordinary
+container read and exact report-read authority. The case offers native dismissal advice and keeps lifecycle commands
+at their owning resource. Subject reports remain on `/moderation/catalogue`. See the
 [case and appeal guide](workbench-case.md) for the source, disclosure, retirement and operation Cost boundaries.
 
 Report, decision, appeal and target IDs remain distinct references. The case route uses the stable report ID, and an
@@ -133,8 +142,9 @@ or the owner retired. Pending or uncertain resolution blocks refresh until settl
 
 ## Installed producer bindings and remaining limits
 
-Connected list and case reads are `boards/{id}.reports`, `boards/{id}.appeals`, catalogue reports (with status and
-order forwarded through the existing catalogue client seam), and exact moderator report inspection at
+Connected list and case reads are `boards/{id}.reports`, `boards/{id}.appeals`, `spaces/{id}.reports`,
+`realms/{id}.reports`, catalogue reports (with status and order forwarded through the existing catalogue client
+seam), and exact moderator report inspection at
 `GET /v1/reports/{reportId}`. Exact case inspection takes the report ID independently of queue pagination; the
 captured queue state restores only the return context. Workbench rows preserve their report or appeal ID when opening
 the corresponding case, catalogue or appeal destination.
@@ -196,6 +206,13 @@ own observed outcome and explanation, then presents timeline, submitted reason/e
 inspectable references as plain sections. It retains the submitted target reference even when that exact status
 response marks the target unavailable; availability never
 creates target navigation. Only history's supplied public target destination is an independent target link.
+
+While the current exact report is pending, its status page offers a confirmed withdrawal. Web sends the one
+report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key
+for retry within the visit. A command receipt or refusal triggers a fresh exact report read under the original
+browser and reader binding. That read can admit the new native position after withdrawal. If the same report
+still reads pending, the visit shows generic withdrawal feedback. The status and history show the withdrawn
+outcome and keep the original submission available.
 
 Loading drops private rows and controls. Preparation, unavailable selection, sparse continuation, failed same-cursor
 retry and expiry keep their distinct notices and explicit recovery. Exact status loading, failure, closed platform

@@ -5,6 +5,30 @@ Context. This is derived discovery; acceptance and selection remain separate nat
 Bangumi music and live-action subjects now enter that queue as MusicAlbum, Movie or TVSeries records with
 ordinary source provenance; screenshot review of those pages remains Web-owned.
 
+## Review an Open Library Edition page-count refresh
+
+Capture the previous provider record and incoming record with `rezics-import preview` against the same
+importer baseline. Use the previous capture on the left and the incoming capture on the right.
+
+```sh
+rezics-import compare --left <previous-preview-dir> --right <incoming-preview-dir> \
+  --record /books/OL7353617M --state <importer-sqlite-path> --api <kernel-https-origin>
+```
+
+The review gives each provider observation its configured source, exact Edition key, source revision, digest
+and converter revision. It separately rereads the public Global selection on the native Edition bound to that
+key and API origin. It reports editorial or provider provenance when the selected statement is visible in the
+bounded native candidate page. It preserves quantity bounds and explicit unknown or no-value selections.
+An unavailable or ambiguous selection is reported as such.
+
+The optional read is for a single Open Library Edition and its released page-count property. It uses anonymous
+GETs, with at most one Subject read and one candidate page, and refuses to follow canonical redirects. The
+SQLite binding and destination are read together without mutating the ledger. The current observation is
+refreshed every time the review is opened, including when reopening a retained comparison. Without `--state`
+and `--api`, comparison runs offline. The refresh submits proposals. An independently adopted correction
+stays selected. Provider-owned candidates can be superseded as their source evidence changes, and selecting
+the new candidate requires separate authorized acceptance and adoption.
+
 ## Cross-media dump seed
 
 `scripts/datasets/cross-media-seed.ts` imports the Steins;Gate, Clannad and Fate families from extracted native
@@ -146,7 +170,9 @@ Post-integration proof is `bun run --cwd services/kernel check test/semantic/pro
 acceptance of the served `/imports/review` BFF is `apps/web/tests/native/catalogue-provider-review.host.test.ts`.
 Story and visual review remain separate from source/type verification.
 
-Review stories use `Pages/Imports/Review queue`: `pages-imports-review-queue--loaded`, `--preparing`, `--empty`,
-`--denied`, `--unavailable`, `--invalid`, `--loading` and `--decision` (each suffix uses the same full prefix).
-The loaded story changes the status filter; preparation and unavailable stories exercise explicit continuation
-and preparation. Web story review and Root screenshots at phone390/desktop1280 in both themes remain pending.
+Use **Imports → Official Review** to review the signed-in importer journey. **Review Queue** contains the
+[Source and Current Context](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--named-current-context)
+interaction, along with preparation, denial and queue recovery states. **Review Decisions** covers selection,
+confirmation, partial results and explicit retries. **Person Comparison** follows Bangumi and VNDB claim choices,
+independent evidence, reviewer consent and a separate publication read. Use the locale toolbar to review translated
+labels in the same canvas. The older locale-specific review links remain available for repeatable checks.

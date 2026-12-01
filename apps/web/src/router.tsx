@@ -6,7 +6,9 @@ import { checkoutCurrentVisit } from './session/index';
 import { createRouter } from '@tanstack/react-router';
 import { parseSearch, stringifySearch } from './router-search';
 import { anonymousReadMode } from './kernel/credential';
+import { rememberPrivateReaderDocument } from './moderation/private-reader-navigation';
 import { createDefaultReaderQueryClient } from './shell/default-reader';
+import { createReadingHistory } from './shell/reading-history';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { ClosedErrorPage } from './shell/closed';
 import { NotFoundPage } from './shell/shell';
@@ -98,6 +100,7 @@ export function getRouter() {
   const cspNonce = nonce();
   const queryClient = createDefaultReaderQueryClient();
   const router = createRouter({
+    ...(typeof window === 'undefined' ? {} : { history: createReadingHistory(window) }),
     context: {
       queryClient,
       credentialMode: anonymousReadMode,
@@ -114,6 +117,7 @@ export function getRouter() {
     ssr: cspNonce ? { nonce: cspNonce } : {},
     rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
   });
+  rememberPrivateReaderDocument(router);
   setupRouterSsrQueryIntegration({ router, queryClient });
   return router;
 }

@@ -39,6 +39,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
+const { createReadingHistory } = await import('../src/shell/reading-history');
 const { ConversationBranches } = await import('../src/threads/conversation-branches');
 const { ReplyContext, ReplyButton, ReplyParentReader } = await import('../src/threads/reply-context');
 const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
@@ -63,6 +64,7 @@ const host = browser.document.createElement('main') as unknown as HTMLElement;
 browser.document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
 let queryClient: InstanceType<typeof QueryClient> | undefined;
+let readingHistory: ReturnType<typeof createReadingHistory> | undefined;
 let scope = {};
 function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<typeof ReplyParentReader> }) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -127,6 +129,8 @@ afterEach(async () => {
   root = undefined;
   queryClient?.clear();
   queryClient = undefined;
+  readingHistory?.destroy();
+  readingHistory = undefined;
   scope = {};
 });
 afterAll(async () => {
@@ -138,6 +142,10 @@ afterAll(async () => {
 });
 
 test('follow, exact Reply selection, local collapse and keyboard return retain order, cursor and mounted writing', async () => {
+  readingHistory = createReadingHistory(browser as unknown as Window);
+  const navigation = mock(() => {});
+  readingHistory.subscribe(navigation);
+  const entryState = browser.history.state;
   await paint();
   const ordered = [...host.querySelectorAll('[data-conversation-row]')];
   expect(row(0).dataset.conversationPart).toBe('opening');
@@ -164,6 +172,7 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   follow.focus();
   await click(follow);
   expect(browser.document.activeElement?.id).toBe(`post-${id(2)}`);
+  expect(browser.location.hash).toBe(`#post-${id(2)}`);
   expect(browser.location.search).toBe('?cursor=opaque%2Fcursor');
   await click(button(row(1), m.thread_branch_collapse({ count: 1 })));
   expect(row(3).hidden).toBe(true);
@@ -174,6 +183,9 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   await click(back);
   expect(row(3).hidden).toBe(false);
   expect(browser.document.activeElement).toBe(follow);
+  expect(browser.location.hash).toBe(`#post-${id(4)}`);
+  expect(browser.history.state).toEqual(entryState);
+  expect(navigation).not.toHaveBeenCalled();
   expect([...host.querySelectorAll('[data-conversation-row]')]).toEqual(ordered);
   expect(host.contains(composer)).toBe(true);
   const collapse = button(row(0), m.thread_branch_collapse({ count: 2 }));

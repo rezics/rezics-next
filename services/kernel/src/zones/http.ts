@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { bindKernelDispatch } from '../telemetry.ts';
 import { t } from 'elysia';
 import { withHeaders } from '@elysia/openapi';
 import type { Pool } from 'pg';
@@ -16,6 +17,7 @@ import { createZoneCollectionAdapter } from '../library/zone-collection-adapter.
 import {
   ZoneCollectionListResponseSchema,
   ZoneCreateInputSchema,
+  ZoneDuplicateInputSchema,
   ZoneConfigureInputSchema,
   ZonePublishInputSchema,
   ZoneTakedownInputSchema,
@@ -28,6 +30,7 @@ import {
   ZoneConfigurationResponseSchema,
   ZoneListSchema,
   ZoneDirectorySchema,
+  ZonePrimaryLanguageSchema,
   ZonePageRequestSchema,
   ZonePageResponseSchema,
   ZoneSubjectListResponseSchema,
@@ -163,6 +166,29 @@ export function zoneRoutes(
         return result.value;
       },
     )
+    .post(
+      customMethod('/v1/zones/:id', 'duplicate'),
+      {
+        params,
+        headers: conditionalHeaders(),
+        body: zoneSchema(ZoneDuplicateInputSchema()),
+        response: { 201: zoneSchema(ZoneResponseSchema()), ...failures() },
+        detail: { ...detail('duplicate', 'zone:create', false, true), 'x-resource-types': ['semantic.zone'] },
+      },
+      async ({ params, body, headers, actor, admission, job, session, set }) => {
+        requireZoneAccount(actor);
+        const expected = zoneIfMatch(headers['if-match']);
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const result = await admission.run('normal', job, () =>
+          commands().duplicate(actor, params.id, body, expected, key, job.deadline),
+        );
+        session.record(result);
+        set.status = 201;
+        set.headers.location = `/v1/zones/${result.value.zone.id}`;
+        cache(set, result.value.zone.revision);
+        return result.value;
+      },
+    )
     .get(
       '/v1/zones',
       {
@@ -205,6 +231,7 @@ export function zoneRoutes(
           {
             limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|2[0-4])$' })),
             cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+            primaryLanguage: t.Optional(ZonePrimaryLanguageSchema()),
           },
           closed,
         ),
@@ -219,6 +246,7 @@ export function zoneRoutes(
             {
               ...(query.limit ? { limit: Number(query.limit) } : {}),
               ...(query.cursor ? { cursor: query.cursor } : {}),
+              ...(query.primaryLanguage ? { primaryLanguage: query.primaryLanguage } : {}),
             },
             job.deadline,
           ),
@@ -352,7 +380,7 @@ export function zoneRoutes(
               body,
               request,
               clientAction: actionForRequest(app, request, route),
-              dispatch: (request) => Promise.resolve(app.handle(request)),
+              dispatch: (request) => Promise.resolve(app.handle(bindKernelDispatch(request))),
               deadline: job.deadline,
             },
           ),

@@ -9,7 +9,6 @@ import react from '@vitejs/plugin-react';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { createWorkerPersistence } from '../../scripts/worker-persistence.ts';
 import { devResponseCompression } from './scripts/dev-bundled-transport.ts';
 import { devDocumentStylesheet } from './scripts/dev-document-stylesheet.ts';
@@ -17,7 +16,9 @@ import { bundledWebStartupPlugin, catalogueWebOutputEnv, releaseWebOutput } from
 import { ensureMessagesReady } from './scripts/messages-ready.ts';
 import { messageImports } from './scripts/message-imports.ts';
 import { generatedMessageSourceMaps } from './scripts/generated-message-source-maps.ts';
+import { shareCardFontAssets } from './scripts/share-card-font-assets.ts';
 import {
+  appMessagePlugin,
   catalogueLocaleModules,
   catalogueParaglideImports,
   catalogueParaglideRuntime,
@@ -25,6 +26,7 @@ import {
 } from './scripts/paraglide-vite.ts';
 import { clientModuleSelectorEsm } from './scripts/client-module-esm.ts';
 import { traceWebVitePlugins, webStartupLog, webStartupMode, webStartupTraceId } from './scripts/web-startup.ts';
+import { supervisedWebRestart, webDevRestartEnv } from './scripts/web-dev-restart.ts';
 import { logWebStartupMemory, webStartupMemoryAdmitted } from './tests/native/native-memory.ts';
 import {
   alignViteLockfileHashes,
@@ -457,6 +459,7 @@ export default defineConfig((context) => {
     ...(previewRoot ? { root: previewRoot, cacheDir: join(previewRoot, '.vite') } : {}),
     ...previewEnv,
     server: {
+      ...(process.env.ANDROID_OFFLINE_FIXTURE_NO_WATCH === '1' ? { watch: null, hmr: false } : {}),
       // The native stack binds 127.0.0.1 in an isolated network; publication tests prove a foreign Host never reaches page URLs.
       allowedHosts: process.env.WEB_DEV_ALLOW_ANY_HOST === '1' ? true : [],
       ...(nativeWebTls ? { https: { cert: nativeWebCertificate!, key: nativeWebKey! } } : {}),
@@ -596,6 +599,9 @@ export default defineConfig((context) => {
         },
       },
       // Finite checks and catalogue walks prepare messages before starting the Worker.
+      ...(!testRuntime && !context.isPreview && process.env[webDevRestartEnv] === '1' && process.send
+        ? [supervisedWebRestart()]
+        : []),
       devDocumentStylesheet(appRoot),
       {
         name: 'dev-response-compression',
@@ -607,9 +613,10 @@ export default defineConfig((context) => {
           );
         },
       },
-      ...(testRuntime || compactMessages ? [] : [paraglideVitePlugin(paraglide)]),
+      ...(testRuntime || compactMessages ? [] : [appMessagePlugin(appRoot, paraglide)]),
       compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot),
       generatedMessageSourceMaps(appRoot, compactMessages ? catalogueParaglideRuntime : undefined),
+      shareCardFontAssets(),
       // The generated client route tree references every route. Split loaders and page components so their feature
       // graphs load with the visited route instead of blocking the root shell.
       tanstackStart({

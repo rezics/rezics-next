@@ -537,6 +537,14 @@ export async function readHostedVersionReleaseCandidateProgress(
   actorInput: Actor,
   locator: HostedPublicationStagingLocator,
 ): Promise<HostedVersionReleaseCandidateCheckpoint | null> {
+  return (await readHostedVersionReleaseCandidateSnapshot(tx, actorInput, locator))?.checkpoint ?? null;
+}
+
+export async function readHostedVersionReleaseCandidateSnapshot(
+  tx: CommandTransaction,
+  actorInput: Actor,
+  locator: HostedPublicationStagingLocator,
+) {
   const actor = accountActor(actorInput);
   const route = routeOf(locator.catalogueId);
   const source = (
@@ -582,8 +590,7 @@ export async function readHostedVersionReleaseCandidateProgress(
   const row = await readCandidate(tx, sourceSeal, false);
   if (!row) return null;
   assertCandidateBinding(row, actor, sourceSeal);
-  await currentSnapshot(tx, row);
-  return checkpoint(row);
+  return { snapshot: await currentSnapshot(tx, row), checkpoint: checkpoint(row) };
 }
 
 /** Bind one exact staging seal to an isolated temporal candidate generation. */

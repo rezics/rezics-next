@@ -17,6 +17,8 @@ import {
   type MinecraftSettings,
   type ModrinthPackInstallControl,
   type ModrinthPackPreview,
+  type OpenSourceReleaseReview,
+  type Instance,
   type OverlayPanel,
   type Session,
   type SaveSelection,
@@ -53,6 +55,7 @@ import { existingModFolder, inspectModFolder, setManualModEnabled } from './mine
 import { hasUnmanagedMinecraftMods, parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';
 import type { MinecraftModTarget } from './modrinth.ts';
 import { ModrinthRequests } from './modrinth-requests.ts';
+import { OpenSourceGames } from './open-source-release/verified-artifact.ts';
 import { overlayExtensionRevision, overlayExtensionViews, Packages, selectOverlayPanels } from './packages.ts';
 import { createRezicsLibraryReader } from './rezics-library.ts';
 import { createBuiltinPlugins, prepareGameSession } from './plugins/builtin-plugins.ts';
@@ -95,6 +98,14 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  previewModrinthPackRollback(
+    instanceId: string,
+  ): Promise<{ current: ModrinthPackPreview; previous: ModrinthPackPreview; revision: string } | null>;
+  rollbackModrinthPack(
+    instanceId: string,
+    revision: string,
+    control?: ModrinthPackInstallControl,
+  ): Promise<ModrinthPackPreview>;
   visualNovelInstallations(): Promise<VisualNovelInstallation[]>;
   editVisualNovelSettings(
     instanceId: string,
@@ -103,6 +114,8 @@ export type Launcher = LauncherApi & {
   ): Promise<VisualNovelSettingsResult>;
   previewCatalogInstall(ref: ReleaseRef, instanceId?: string, signal?: AbortSignal): Promise<CatalogInstallPreview>;
   installReviewedCatalogPackage(ref: ReleaseRef, review: CatalogInstallReview, instanceId?: string): Promise<void>;
+  reviewOpenSourceRelease(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview>;
+  repairOpenSourceGame(instanceId: string, signal?: AbortSignal): Promise<Instance>;
   listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
   repairOverlayExtension(id: string, revision: string, signal?: AbortSignal): Promise<void>;
   reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
@@ -194,6 +207,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const fetcher = options.fetch ?? fetch;
   const modrinth = new ModrinthRequests(fetcher, options.launcherVersion);
   const packages = new Packages(options.catalogUrl, options.launcherVersion, fetcher, modrinth);
+  const openSource = new OpenSourceGames(packages.catalog, instances, fetcher);
   const plugins = createBuiltinPlugins({
     dataDir: root,
     instanceDirectory: (id) => instances.directory(id),
@@ -760,6 +774,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
     );
   }
 
+  async function packComparisonTarget(id: string) {
+    const { minecraft } = await requireMinecraft(id);
+    return { instanceDir: instances.directory(id), gameDir: instances.gamePath(id), selection: minecraft };
+  }
+
   async function checkMigrationSourceIdle(id: string) {
     closed(id);
     if (!session) return;
@@ -922,10 +941,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return directory;
       });
     },
-    inspectModrinthPack: (source, signal) => modrinthPacks.inspect(source, signal),
+    async inspectModrinthPack(source, signal, id) {
+      return modrinthPacks.inspect(source, signal, id ? await packComparisonTarget(id) : undefined);
+    },
     searchModrinthPacks: (query, cursor) => packProvider.search(query, cursor),
     listModrinthPackVersions: (projectId, cursor) => packProvider.list(projectId, cursor),
-    stageOnlineModrinthPack: (projectId, versionId, signal) => packProvider.stage(projectId, versionId, signal),
+    async stageOnlineModrinthPack(projectId, versionId, signal, id) {
+      return packProvider.stage(projectId, versionId, signal, id ? await packComparisonTarget(id) : undefined);
+    },
     async importModrinthPack(source, digest, preview, id, control, java) {
       if (id) {
         if (java) throw new Error('Choose a separate instance to select Java for this pack.');
@@ -942,6 +965,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
               digest,
               instance.minecraft,
               control,
+              preview.update?.revision,
             );
             return instanceView(instance);
           },
@@ -1009,6 +1033,30 @@ export function createLauncher(options: LauncherOptions): Launcher {
           const instance = await requireMinecraft(id);
           await modStore(id).recover();
           return modrinthPacks.repair(instances.directory(id), instances.gamePath(id), instance.minecraft, control);
+        },
+        control?.signal,
+      );
+    },
+    previewModrinthPackRollback(id) {
+      return locks.run(instanceLock(id), async () => {
+        await requireMinecraft(id);
+        return modrinthPacks.previewRollback(instances.directory(id), instances.gamePath(id));
+      });
+    },
+    rollbackModrinthPack(id, revision, control) {
+      return locks.run(
+        instanceLock(id),
+        async () => {
+          closed(id);
+          const instance = await requireMinecraft(id);
+          await modStore(id).recover();
+          return modrinthPacks.restorePrevious(
+            instances.directory(id),
+            instances.gamePath(id),
+            instance.minecraft,
+            revision,
+            control,
+          );
         },
         control?.signal,
       );
@@ -1125,7 +1173,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 ? launchIssues.java
                 : instance.kind === 'visual-novel'
                   ? visualNovelExecutableIssue
-                  : launchIssues.executable;
+                  : instance.openSource
+                    ? launchIssues['open-source-game']
+                    : launchIssues.executable;
             const recording = diagnostics.begin(id, instance.kind === 'minecraft', startupIssue);
             const completeSession = await prepareGameSession(plugins, instance.subjectId);
             let child: ChildProcess;
@@ -1209,6 +1259,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 });
               } else {
                 try {
+                  if (instance.openSource) await openSource.verify(instance);
                   child = spawn(instance.executable, [], {
                     cwd: instance.workingDirectory,
                     stdio: ['ignore', 'pipe', 'pipe'],
@@ -1493,6 +1544,20 @@ export function createLauncher(options: LauncherOptions): Launcher {
       ),
     listPackages: (kind, q, cursor) => packages.catalog.list(kind, q, cursor),
     listReleases: (id, cursor) => packages.catalog.releases(id, cursor),
+    readInstalledOpenSourceRelease: (id, cursor) => openSource.readInstalledRelease(id, cursor),
+    reviewOpenSourceRelease: (ref, signal?: AbortSignal) => openSource.review(ref, signal),
+    async openOpenSourceCommit(ref) {
+      const { release } = await openSource.confirm(ref);
+      const { repository, commit } = release.provenance;
+      await options.openExternal(`${repository}/commit/${commit}`);
+    },
+    installOpenSourceRelease: (review, control) => openSource.install(review, control),
+    repairOpenSourceGame(id, signal?: AbortSignal) {
+      return locks.run(instanceLock(id), async () => {
+        closed(id);
+        return openSource.repair(await instances.find(id), signal);
+      });
+    },
     listInstalled(instanceId) {
       return locks.run(instanceId ? instanceLock(instanceId) : 'extensions', async () => {
         if (instanceId) await modTarget(instanceId);

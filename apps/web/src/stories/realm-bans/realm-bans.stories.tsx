@@ -7,7 +7,7 @@ import { exampleAccountId, fullBanReason, RealmBansExample } from './example';
 const currentAccount = '01a1a000-0000-7000-8000-000000000082';
 
 const meta = {
-  title: 'Community/Moderation/Realm Bans Workflow',
+  title: 'Realms/Moderation/Realm Bans Workflow',
   id: 'patterns-community-realm-bans',
   component: RealmBansExample,
   excludeStories: ['submitBan', 'banAndUnban'],

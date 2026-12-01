@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { projectSourceClassification, type SourceClassificationProjection } from '@rezics/conversion';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 
 test('staging retains only bounded, validated converter classification output', () => {
   const store = new RunStore<SourceProjection>(':memory:', { projectionMode: 'source-record' });

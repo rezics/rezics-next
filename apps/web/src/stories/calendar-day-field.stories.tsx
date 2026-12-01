@@ -18,13 +18,6 @@ const meta = {
           'Decision: each open Calendar field owns one roving available local day; arrows move by day or week, Home and End use the locale week, PageUp, PageDown and month buttons move within bounds, Escape returns focus to the field, and disabling ends the visit.',
       },
     },
-    viewport: {
-      defaultViewport: 'phone390',
-      options: {
-        phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' }, type: 'mobile' },
-        desktop1280: { name: 'Desktop 1280', styles: { width: '1280px', height: '900px' }, type: 'desktop' },
-      },
-    },
   },
 } satisfies Meta;
 export default meta;
@@ -86,8 +79,7 @@ function displayDay(value: string): string {
   );
 }
 
-export const PhoneKeyboardJourney: Story = {
-  name: 'Phone: localized selection, bounds and close',
+export const KeyboardSelectionAndBounds: Story = {
   render: () => <CalendarFields />,
   async play({ canvasElement }) {
     const page = within(canvasElement);

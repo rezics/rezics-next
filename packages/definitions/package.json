@@ -16,9 +16,12 @@
       "browser": "./src/bundled-browser.ts",
       "default": "./src/bundled.ts"
     },
+    "./bundled-display": "./src/bundled-display.ts",
     "./reviewed-vocabulary": "./src/reviewed-vocabulary.ts",
     "./validate": "./src/validate.ts",
     "./bulk": "./src/bulk.ts",
+    "./source-classification": "./src/source-classification.ts",
+    "./source-statistic-observation": "./src/source-statistic-observation.ts",
     "./media-import": "./src/media-import.ts",
     "./knowledge-media": "./src/knowledge-media.ts",
     "./slug": "./src/slug.ts",

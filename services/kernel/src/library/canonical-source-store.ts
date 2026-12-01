@@ -205,6 +205,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { CollectionSourceLedger } from './collection-native-work.ts';
 import {
+  captureCanonicalEverythingFirstPage,
   createNativeLibrarySourceCustody,
   type NativeSourceIdentity,
   type NativeSourceFrontier,
@@ -247,6 +248,7 @@ type Generation = {
   query_capture_id?: string | null;
   query_capture_revision?: string | null;
 };
+type LockedGeneration = Generation & { identity_held: boolean };
 type Client = Pick<PoolClient, 'query'>;
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -707,7 +709,7 @@ export async function readCanonicalSourceState(pool: Pool, input: CanonicalCall)
 }
 export async function seekCanonicalSourceGroup(
   pool: Pool,
-  input: CanonicalBoundCall & { generation: string; afterSubjectId: string | null },
+  input: CanonicalBoundCall & { generation: string; afterSubjectId: string | null; detectEnd?: true },
 ): Promise<CanonicalCandidateSeek> {
   input = bindSemanticObservations(input);
   const l = ledger(input);
@@ -718,8 +720,10 @@ export async function seekCanonicalSourceGroup(
     const generation = await readGeneration(pool, input, input.generation, l);
     if (!generation || generation.state !== 'complete' || !same(generation.basis, input.basis))
       return notReady(l, 'unbuilt');
-    const [row] = await withBoundedReadConnection(pool, l.deadline, (client) =>
-      query<{ subject: string }>(client, l, CANONICAL_SOURCE_STATEMENTS().seek, [
+    const statements = CANONICAL_SOURCE_STATEMENTS();
+    const detectEnd = input.detectEnd && l.allowance().remaining.candidateKeys >= 2;
+    const [row, next] = await withBoundedReadConnection(pool, l.deadline, (client) =>
+      query<{ subject: string }>(client, l, detectEnd ? statements.seekBoundary : statements.seek, [
         input.route,
         input.collectionId,
         input.generation,
@@ -730,11 +734,14 @@ export async function seekCanonicalSourceGroup(
       state: 'ready',
       subjectId: row?.subject ?? null,
       coveredThrough: row?.subject ?? input.afterSubjectId,
-      exhausted: !row,
-      work: work(
-        l,
-        canonicalSourceRawSplit(row ? [{ driver: 'member', storedSubjectId: row.subject, factId: row.subject }] : []),
-      ),
+      exhausted: !row || (detectEnd === true && !next),
+      work: work(l, {
+        candidateKeys: row ? 1 : 0,
+        lookaheadKeys: next ? 1 : 0,
+        aliasKeys: 0,
+        duplicateKeys: 0,
+        internalDriverKeys: 0,
+      }),
     };
   } catch (error) {
     if (error instanceof Error) Object.defineProperty(error, 'work', { get: () => l.receipt(), configurable: true });
@@ -803,10 +810,11 @@ export async function beginCanonicalSourceRepair(pool: Pool, input: CanonicalBou
     const observed = await current(pool, input, l);
     if (!observed) return notReady(l, 'stale');
     const result = await mutate(pool, input, l, observed.metadata, async (tx) => {
-      const [existing] = await query<Generation>(tx, l, CANONICAL_SOURCE_STATEMENTS().workingGeneration, [
+      const [existing] = await query<LockedGeneration>(tx, l, CANONICAL_SOURCE_STATEMENTS().workingGeneration, [
         input.route,
         input.collectionId,
       ]);
+      if (existing?.identity_held) return null;
       if (existing && same(existing.basis, input.basis)) return repair(existing);
       if (existing)
         await query(tx, l, CANONICAL_SOURCE_STATEMENTS().abandon, [
@@ -911,12 +919,12 @@ export async function repairCanonicalSourceStep(
       return { state: 'basis_changed', repair: input.repair, examined: page.rows.map((r) => r.key), work: work(l) };
     const examined = page.rows.map((r) => r.key);
     const result = await mutate(pool, input, l, observed.metadata, async (tx) => {
-      const [locked] = await query<Generation>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
+      const [locked] = await query<LockedGeneration>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
         input.route,
         input.collectionId,
         row.generation,
       ]);
-      if (!locked || locked.version !== row.version || locked.state !== 'working') return null;
+      if (!locked || locked.identity_held || locked.version !== row.version || locked.state !== 'working') return null;
       for (const item of page.rows) {
         const mapping = mappings[originals.indexOf(item.key.storedSubjectId)];
         if (!mapping || mapping.state !== 'mapped') throw new ProblemError('dependency_unavailable');
@@ -982,13 +990,13 @@ export async function publishCanonicalSourceRepair(
     const observed = await current(pool, input, l);
     if (!observed) return { state: 'basis_changed', work: work(l) };
     const result = await mutate(pool, input, l, observed.metadata, async (tx) => {
-      const [row] = await query<Generation>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
+      const [row] = await query<LockedGeneration>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
         input.route,
         input.collectionId,
         input.repair.generation,
       ]);
       if (!row || !same(row.basis, input.basis)) return 'basis_changed' as const;
-      if (!row.source_exhausted || row.state === 'abandoned') return 'incomplete' as const;
+      if (row.identity_held || !row.source_exhausted || row.state === 'abandoned') return 'incomplete' as const;
       if (observed.metadata.createdAt === null) {
         // The real Semantic summary stays locked through the query capture and ready-head publication.
         await commitObservedScope(tx, l, observed.metadata, observed.capture, semanticObservations(input));
@@ -1008,6 +1016,87 @@ export async function publishCanonicalSourceRepair(
     if (error instanceof Error) Object.defineProperty(error, 'work', { get: () => l.receipt(), configurable: true });
     throw error;
   }
+}
+
+type ForeignServingCut = {
+  generation: string;
+  plan_key: string;
+  job_id: string;
+  job_epoch: string;
+  job_transaction_id: string;
+  scope_digest: string;
+  seal_transaction_id: string;
+};
+
+/** The job-home observation is released before this Source command. Published control
+ * is terminal for that job. The Source rechecks its own current capture, finish and
+ * sealed generation under lock before changing its real canonical serving pointer.
+ */
+export async function publishForeignIdentityCanonicalSource(pool: Pool, input: CanonicalBoundCall): Promise<boolean> {
+  input = bindSemanticObservations(input);
+  const l = ledger(input);
+  const observed = await current(pool, input, l);
+  if (
+    !observed ||
+    observed.metadata.createdAt !== null ||
+    observed.metadata.builtinKind !== 'everything' ||
+    !observed.metadata.curatorAccountId ||
+    observed.metadata.curatorAccountId !== input.ownerAccountId
+  )
+    return false;
+
+  const { metadata, capture } = observed;
+  const revision = capture.committedRevision.toString();
+  const scopeValues = [
+    input.route,
+    input.collectionId,
+    metadata.curatorAccountId,
+    JSON.stringify(nativeSourceIdentity(metadata)),
+    capture.captureId,
+    revision,
+  ];
+  const statements = CANONICAL_SOURCE_STATEMENTS();
+  const readCut = async (client: Client) =>
+    (await query<ForeignServingCut>(client, l, statements.foreignServingCut, scopeValues))[0];
+  const expected = await withBoundedReadConnection(pool, l.deadline, readCut);
+  if (!expected) return false;
+  const jobRoute = routeOf(expected.job_id);
+  if (jobRoute === null || partitionOf(jobRoute) === partitionOf(input.route)) return false;
+  const published = await withBoundedReadConnection(pool, l.deadline, (client) =>
+    query(client, l, statements.foreignServingPublishedJob, [
+      partitionOf(jobRoute),
+      expected.job_id,
+      expected.job_epoch,
+      expected.scope_digest,
+      expected.job_transaction_id,
+    ]),
+  );
+  if (published.length !== 1) return false;
+
+  return (
+    (await mutate(pool, input, l, metadata, async (tx) => {
+      if (!isDeepStrictEqual(await readCut(tx), expected)) return false;
+      const [seal] = await query<{ transactionId: string }>(tx, l, statements.foreignServingNativeSeal, [
+        input.route,
+        input.collectionId,
+        expected.plan_key,
+      ]);
+      if (seal?.transactionId !== expected.seal_transaction_id) return false;
+      await commitObservedScope(tx, l, metadata, capture, semanticObservations(input));
+      const completed = await query(tx, l, statements.completeForeignServingCut, [
+        input.route,
+        input.collectionId,
+        expected.generation,
+        capture.captureId,
+        revision,
+        JSON.stringify(input.basis),
+        expected.plan_key,
+      ]);
+      if (completed.length !== 1) return false;
+      await query(tx, l, statements.publishHead, [input.route, input.collectionId, expected.generation]);
+      return true;
+    })) ?? false
+  );
 }
 
 async function commitObservedScope(
@@ -1030,6 +1119,36 @@ async function commitObservedScope(
     (result) => result.work,
   );
   if (committed.value !== undefined) throw new TypeError('Semantic capture commit returned an unexpected value');
+}
+
+async function restartUnpublishedCapture(
+  pool: Pool,
+  input: CanonicalCall,
+  l: CollectionSourceLedger,
+  metadata: NativeCollectionMetadata,
+  saved: ScopeRow,
+  fence: string,
+): Promise<boolean> {
+  const old = saved.frontier;
+  if (!old || saved.capture !== null || saved.revision !== null) return false;
+  return (await mutate(pool, input, l, metadata, async (tx) => {
+    // The owner still binds this Source. Discard only the exact unfinished scan without a receipt or plan.
+    const [reset] = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().restartScopeCapture, [
+      input.route,
+      input.collectionId,
+      fence,
+      JSON.stringify(old),
+      old.captureId,
+    ]);
+    if (!reset) return false;
+    await enqueueIntent(tx, {
+      queue: 'maintenance',
+      workflowName: CANONICAL_SOURCE_WORKFLOW,
+      workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:${old.captureId}:restart`,
+      input: { accounts: [metadata.curatorAccountId!], collectionId: input.collectionId },
+    });
+    return true;
+  })) === true;
 }
 
 /** Bounded native population capture precedes canonical mapping; source originals include rejects/order inputs. */
@@ -1061,11 +1180,25 @@ export async function advanceCanonicalSourceCapture(
     if (!row) {
       const identity = nativeSourceIdentity(metadata);
       await mutate(pool, input, l, metadata, async (tx) => {
-        const retained = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().retainedScopes, [
+        const retained = await query<{ source_fence: string }>(tx, l, CANONICAL_SOURCE_STATEMENTS().retainedScopes, [
           input.route,
           input.collectionId,
         ]);
-        if (retained.length === 2) return; // Missing disposition retains custody and consumes capacity.
+        if (retained.length === 2) {
+          if (metadata.createdAt !== null || retained.some((scope) => scope.source_fence === fence)) return;
+          // The worker holds the current logical Source and fact head. A superseded empty reservation
+          // that never opened native custody can be dropped before admitting the new cut.
+          const retired = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().retireEmptyLogicalScope, [
+            input.route,
+            input.collectionId,
+            retained.map((scope) => scope.source_fence),
+            fence,
+            metadata.curatorAccountId,
+            metadata.sourceGeneration,
+            metadata.stamp.epoch,
+          ]);
+          if (retired.length !== 1) return;
+        }
         await query(tx, l, CANONICAL_SOURCE_STATEMENTS().insertScope, [
           input.route,
           input.collectionId,
@@ -1106,16 +1239,22 @@ export async function advanceCanonicalSourceCapture(
     const custody = createNativeLibrarySourceCustody({ pool });
     if (!row.frontier || row.frontier.driver !== 'done') {
       if (l.allowance().remaining.candidateKeys < 1) return notReady(l, 'allowance');
-      const page = await l.run((allowance) =>
-        custody.capturePage({
-          identity: row.identity,
+      const page = await l.run((allowance) => {
+        const capture = { identity: row.identity, deadline: input.deadline, allowance };
+        if (metadata.createdAt === null && row.frontier === null)
+          return captureCanonicalEverythingFirstPage(pool, capture);
+        return custody.capturePage({
+          ...capture,
           frontier: row.frontier,
           limit: Math.min(100, allowance.remaining.candidateKeys),
-          deadline: input.deadline,
-          allowance,
-        }),
-      );
-      if (page.status !== 'pending') return notReady(l, 'identity');
+          replayCommittedPage: true,
+        });
+      });
+      if (page.status !== 'pending') {
+        if (page.reason === 'writer' && (await restartUnpublishedCapture(pool, input, l, metadata, row, fence)))
+          return notReady(l, 'incomplete');
+        return notReady(l, 'identity');
+      }
       await mutate(pool, input, l, metadata, async (tx) => {
         const changed = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().updateScopeFrontier, [
           input.route,
@@ -1137,7 +1276,11 @@ export async function advanceCanonicalSourceCapture(
     const completed = await l.run((allowance) =>
       custody.finishCapture({ identity: row.identity, frontier: row.frontier!, deadline: input.deadline, allowance }),
     );
-    if (completed.status !== 'complete') return notReady(l, 'identity');
+    if (completed.status !== 'complete') {
+      if (completed.reason === 'writer' && (await restartUnpublishedCapture(pool, input, l, metadata, row, fence)))
+        return notReady(l, 'incomplete');
+      return notReady(l, 'identity');
+    }
     const [predecessor] = await withBoundedReadConnection(pool, l.deadline, (client) =>
       query<ScopeRow>(client, l, CANONICAL_SOURCE_STATEMENTS().predecessorScope, [
         input.route,

@@ -350,6 +350,7 @@ function CollectionContentLifetime({
     <CollectionResultLifetime
       key={JSON.stringify([mode, authority])}
       page={page}
+      {...(publicPage ? { publicPage } : {})}
       input={input}
       {...(search.returnTo === undefined ? {} : { returnTo: search.returnTo })}
       layout={search.layout ?? 'list'}
@@ -370,6 +371,7 @@ function CollectionContentLifetime({
 
 function CollectionResultLifetime({
   page,
+  publicPage,
   input,
   returnTo,
   layout,
@@ -382,6 +384,7 @@ function CollectionResultLifetime({
   navigateWindow,
 }: {
   page: CollectionPageResult;
+  publicPage?: CollectionPageResult;
   input: CollectionReadAddress;
   returnTo?: string;
   layout: 'grid' | 'list';
@@ -522,6 +525,7 @@ function CollectionResultLifetime({
   ) : (
     <CollectionPage
       page={page}
+      {...(publicPage ? { publicExportPage: publicPage } : {})}
       cursor={input.cursor}
       layout={layout}
       {...(input.search ? { search: input.search } : {})}

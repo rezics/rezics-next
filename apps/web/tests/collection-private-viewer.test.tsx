@@ -110,6 +110,9 @@ spyOn(dynamicModule, 'DynamicCollectionPage').mockImplementation((props) => {
 });
 const { Route } = await import('../src/routes/collections/$id');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
+const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
 const moveReads = await import('../src/library/collection-move-read');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -208,7 +211,7 @@ function CommitSnapshot({ observe }: { observe: () => void }) {
   useLayoutEffect(observe);
   return null;
 }
-async function mount(initialAddress: typeof address = { id: 'original' }) {
+async function mount(initialAddress: typeof address = { id: 'original' }, { observeViewer = false } = {}) {
   calls.length = 0;
   pageProps = undefined;
   dynamicProps = undefined;
@@ -220,19 +223,30 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnMount: false, gcTime: Infinity } },
   });
+  const exposure = observeViewer ? viewerExposureLifetime(client) : undefined;
+  const stopExposure = exposure?.subscribe(() => {});
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const invalidations = spyOn(router, 'invalidate').mockResolvedValue(undefined);
   const commits: string[] = [];
+  const content = () => (
+    <>
+      <Screen />
+      <CommitSnapshot
+        observe={() => {
+          commits.push(host.textContent ?? '');
+        }}
+      />
+    </>
+  );
   const tree = () => (
     <StrictMode>
       <QueryClientProvider client={client}>
         <RouterContextProvider router={router}>
-          <Screen />
-          <CommitSnapshot
-            observe={() => {
-              commits.push(host.textContent ?? '');
-            }}
-          />
+          {observeViewer ? (
+            <LibraryApplicationContext value={libraryApplication}>{content()}</LibraryApplicationContext>
+          ) : (
+            content()
+          )}
         </RouterContextProvider>
       </QueryClientProvider>
     </StrictMode>
@@ -247,8 +261,19 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
         subject,
         csrfToken: patch.csrf === undefined ? 'csrf' : patch.csrf,
       });
-      client.setQueryData(exposureQuery.queryKey, patch.admitted === false ? [] : ['collections']);
-      client.setQueryData(['exposure', 'anonymous'], ['collections']);
+      const admitted = patch.admitted === false ? [] : ['collections'];
+      if (exposure) {
+        const reader = exposure.getSnapshot();
+        if (reader.state === 'signed-in')
+          client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
+            subject: reader.observation.subject,
+            admitted,
+          });
+        client.setQueryData(['exposure', 'anonymous'], { subject: null, admitted: ['collections'] });
+      } else {
+        client.setQueryData(exposureQuery.queryKey, admitted);
+        client.setQueryData(['exposure', 'anonymous'], ['collections']);
+      }
       client.setQueryData(libraryNavigationQuery('en', 100).queryKey, { pins: { state: 'closed' }, collections: [] });
       root.render(tree());
     });
@@ -275,6 +300,7 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
     async close() {
       await act(async () => root.unmount());
       invalidations.mockRestore();
+      stopExposure?.();
       client.clear();
       host.remove();
     },
@@ -756,6 +782,55 @@ test('dynamic member callbacks validate actual provenance and retire on replacem
     await settle(() => unmountedCall.work.resolve(members(unmountedCall, 'bob')));
     await retired;
     expect(ui.host.textContent).toBe('');
+  } finally {
+    await ui.close();
+  }
+});
+
+test('filtered Everything retries the private first page and keeps the native cursor and exact Subject', async () => {
+  const id = 'builtin-everything';
+  const range = 'r.schema:datePublished';
+  const filters = { [range]: '1990,1999' };
+  const filter = { statement: { property: 'schema:datePublished', range: { gte: 1990, lte: 1999 } } };
+  const nativeCursor = 'everything/range+window==';
+  const ui = await mount({ id, filters }, { observeViewer: true });
+  const navigation = () => ui.host.querySelector(`nav[aria-label="${m.library_collection_members()}"]`);
+  try {
+    await ui.show('bob');
+    const first = calls.at(-1)!;
+    expect(first.input).toMatchObject({ id, search: filters, credentialMode: 'session' });
+    expect(first.input.cursor).toBeUndefined();
+    await ui.answer(first, { ...dynamic(first, 'bob'), title: 'Everything', unavailable: true, filter });
+    expect(navigation()).toBeNull();
+
+    const retry = [...ui.host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.library_dynamic_retry_unavailable(),
+    );
+    expect(retry).toBeDefined();
+    await settle(() => retry!.click());
+    const retried = calls.at(-1)!;
+    expect(retried.kind).toBe('members');
+    expect(retried.input).toMatchObject({ id, search: filters, credentialMode: 'session' });
+    expect(retried.input.cursor).toBeUndefined();
+    await settle(() => retried.work.resolve({ ...members(retried, 'bob'), next: nativeCursor }));
+
+    const more = navigation()?.querySelector('a');
+    expect(more?.textContent).toBe(m.library_collection_more());
+    const continuation = new URL(more!.getAttribute('href')!, window.location.origin);
+    const continuationSearch = Route.options.validateSearch!(Object.fromEntries(continuation.searchParams));
+    expect(continuation.pathname).toBe(`/en/collections/${id}`);
+    expect(continuationSearch).toEqual({ filters, cursor: nativeCursor, layout: 'list' });
+
+    address = { id, ...continuationSearch };
+    await ui.show('bob');
+    const next = calls.at(-1)!;
+    expect(next.input).toMatchObject({ id, search: filters, credentialMode: 'session', cursor: nativeCursor });
+    const subject = subjectOf(membersRecording.members[1]!.subject);
+    await ui.answer(next, { ...dynamic(next, 'bob'), title: 'Everything', filter, members: [{ subject }] });
+    const links = ui.host.querySelectorAll<HTMLAnchorElement>('[data-collection-members] a[data-slot="list-row-link"]');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toContain('The Tale of Genji');
+    expect(links[0]?.getAttribute('href')).toContain(`/en/subjects/${subject.id}/`);
   } finally {
     await ui.close();
   }

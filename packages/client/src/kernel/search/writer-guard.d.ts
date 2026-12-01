@@ -7,6 +7,7 @@ import type { StoredSource } from './identity-receiving-native-internal.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
 import repairWriters from './public-filter-custody-repair-writers.sql.d.ts';
 import { type IndexAction, type SubjectDocument } from './document.ts';
+import type { PreparedIdentityIndexDocument } from './identity-search-writer-document.ts';
 import { type OpenSearch, type SearchRequestWork } from './opensearch.ts';
 import { type SubjectListingSource, type SubjectSource } from './source.ts';
 import { readDiscoveryWriterPhysicalTarget, type DiscoveryProjection, type DiscoveryRepairEffect } from './account-discovery.ts';
@@ -82,15 +83,20 @@ type RepairOwner = Readonly<{
     position: bigint | string;
 }>;
 type RepairWriter = Omit<RetainedSearchRepairWriter, 'original_id'>;
-/** The old receipt came from this execution's immutable repair_effect. A later Account repair
- * may carry the same public facts at its own external version, with two independent native writes. */
+/** A later repair may carry the same public facts at a newer version. Verify both native writes
+ * and the complete action bodies before using the current writer for the original execution. */
 export declare function retainedRepairWriterWinner(index: string, original: PublicFilterRepairWriterReceipt, gate: RepairGate | undefined, writer: RepairWriter | undefined, owner: RepairOwner | undefined): PublicFilterRepairWriterReceipt;
 /** Dispatch by original physical family; no mixed receipt is accepted by the Subject verifier. */
 export declare function validatePublicFilterRepairWriterEvidence(index: string, receipt: PublicFilterRepairWriterReceipt): void;
 export declare function readPublicFilterRepairPhysicalTarget(db: Pick<Pool, 'query'>, search: OpenSearch, index: string): Promise<Readonly<{
     incarnation: string;
     writeAlias: string;
-}>>;
+    calendarCurrent?: boolean;
+}> | {
+    incarnation: string;
+    allocation: string;
+    writeAlias: string;
+}>;
 export declare function verifyPublicFilterRepairWriterReceipt(db: Pick<Pool, 'query'>, search: OpenSearch, index: string, receipt: PublicFilterRepairWriterReceipt): Promise<void>;
 export declare function verifyDiscoveryRepairWriterReceipts(db: Pick<Pool, 'query'>, search: OpenSearch, index: string, receipts: readonly DiscoveryRepairWriterReceipt[]): Promise<void>;
 /** Read the exact physical winners after native receipt and writer checks. */
@@ -194,7 +200,7 @@ export type SearchWriterNativeCustody = SearchWriterGuard & Readonly<{
         fenceGeneration: string;
         close: string | null;
     }>>;
-    prepareIdentityAction(tx: CommandTransaction, job: IdentityJobRef, original: string, planId: string, admission: SearchIdentityWriterAdmission, document?: SubjectDocument): Promise<Readonly<{
+    prepareIdentityAction(tx: CommandTransaction, job: IdentityJobRef, original: string, planId: string, admission: SearchIdentityWriterAdmission, canonical?: Pick<PreparedIdentityIndexDocument, 'document' | 'compare'>): Promise<Readonly<{
         close: IdentityNativeReceipt;
         physicalGeneration: number;
         enrollmentGeneration: bigint;
@@ -282,6 +288,8 @@ export declare function createSearchWriterGuard(options: {
     listing: SubjectListingSource;
     /** Live relay replay can replace undispatched enrollments and reconcile dispatched writes. */
     recoverRelayEnrollment?: true;
+    /** Retain the complete action for a singleton ordinary index before it can send. */
+    retainRelayReady?: true;
 }): SearchWriterNativeCustody & SearchWriterPublicationGuard;
 export type SearchIdentityWriterFence = Readonly<{
     state: 'draining' | 'closed';

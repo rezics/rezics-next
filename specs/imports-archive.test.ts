@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
-import { VndbTablesStore } from '../services/importer/src/vndb-tables.ts';
+import { VndbTablesStore } from '../services/importer/src/providers/vndb/vndb-tables.ts';
 import { loadArchiveDriver, type ArchiveDriver, type ArchiveOptions } from './imports-archive-driver.ts';
 import type { Entry } from './imports-vndb-tables-driver.ts';
 

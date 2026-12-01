@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, screen, userEvent, within } from 'storybook/test';
+import { expect, fireEvent, fn, screen, userEvent, within } from 'storybook/test';
 import { useSelection } from '../hooks/use-selection.tsx';
 import { Button } from '../shadcn/button.tsx';
-import { SelectionBar } from './selection-bar.tsx';
+import { SelectionBar, type SelectionBarProps } from './selection-bar.tsx';
 
-function Example() {
+function Example(args: SelectionBarProps) {
   const selection = useSelection({ ids: ['One', 'Two', 'Three'] });
   return (
     <div>
@@ -22,26 +22,50 @@ function Example() {
       ))}
       {selection.active && (
         <SelectionBar
+          {...args}
           count={selection.selected.size}
-          label={(count) => `${count} selected`}
           actions={<Button onClick={selection.selectAll}>All</Button>}
-          onCancel={selection.exit}
-          cancelLabel="Cancel"
-          moreLabel="More"
+          onCancel={() => {
+            selection.exit();
+            args.onCancel();
+          }}
         />
       )}
     </div>
   );
 }
-const meta = { title: 'Actions/Shelf Selection', component: Example } satisfies Meta<typeof Example>;
+const meta = {
+  title: 'Data Display/Shelves/Selection Bar',
+  id: 'actions-shelf-selection',
+  component: SelectionBar,
+  tags: ['autodocs'],
+  args: {
+    count: 0,
+    label: (count) => `${count} selected`,
+    actions: null,
+    onCancel: fn(),
+    cancelLabel: 'Cancel',
+    moreLabel: 'More',
+    ariaLabel: 'Shelf selection',
+  },
+  render: (args) => <Example {...args} />,
+} satisfies Meta<typeof SelectionBar>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 function enterSelection(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   return userEvent.click(canvas.getByRole('button', { name: 'Select' }));
 }
+async function selectAllControl(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  if (window.matchMedia('(width < 40rem)').matches) {
+    await userEvent.click(canvas.getByRole('button', { name: 'More' }));
+    const more = await screen.findByRole('dialog', { name: 'More' });
+    return within(more).getByRole('button', { name: 'All' });
+  }
+  return canvas.getByRole('button', { name: 'All' });
+}
 export const Selection: Story = {
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await enterSelection(canvasElement);
@@ -54,14 +78,14 @@ export const Selection: Story = {
     await expect(canvas.getByText('1 selected')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
     await enterSelection(canvasElement);
-    const all = canvas.getByRole('button', { name: 'All' });
+    const all = await selectAllControl(canvasElement);
     all.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByText('3 selected')).toBeInTheDocument();
   },
 };
 export const CompactSelection: Story = {
-  globals: { viewport: { value: 'phone390', isRotated: false } },
+  name: 'Touch selection and actions',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const link = canvas.getByRole('link', { name: 'One' });
@@ -73,9 +97,22 @@ export const CompactSelection: Story = {
     await expect(canvas.getByText('1 selected')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await enterSelection(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'More' }));
-    const more = await screen.findByRole('dialog', { name: 'More' });
-    await userEvent.click(within(more).getByRole('button', { name: 'All' }));
+    await userEvent.click(await selectAllControl(canvasElement));
     await expect(canvas.getByText('3 selected')).toBeInTheDocument();
+  },
+};
+
+const reviewSelection = fn();
+
+export const PrimaryActionOnly: Story = {
+  args: { count: 2, primaryAction: <Button onClick={reviewSelection}>Review selection</Button> },
+  render: (args) => <SelectionBar {...args} />,
+  async play({ canvasElement }) {
+    const bar = within(within(canvasElement).getByRole('region', { name: 'Shelf selection' }));
+    await expect(bar.getByText('2 selected')).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await expect(bar.queryByRole('button', { name: 'More' })).toBeNull();
+    await userEvent.click(bar.getByRole('button', { name: 'Review selection' }));
+    await expect(reviewSelection).toHaveBeenCalled();
   },
 };

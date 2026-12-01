@@ -4,6 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFile } from 'node:fs/promises';
 import { ReporterStatusPage, ReporterStatusView } from '../src/moderation/reporter-status-view';
 import { reporterStatusResponse, type ReporterStatus } from '../src/moderation/reporter-status-model';
+import {
+  bindPrivateReaderRoute,
+  privateReaderRouteCoordinates,
+  rememberPrivateReaderDocument,
+  type PrivateReaderRouteRead,
+} from '../src/moderation/private-reader-navigation';
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -12,6 +18,11 @@ import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { getLocale, overwriteGetLocale } from '../src/paraglide/runtime.js';
+import { m } from '../src/paraglide/messages.js';
+import { RecentSearchBinding } from '../src/session/recent-search-binding';
+import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view';
+import { SettingsAmbientProvider } from '../src/settings/adapters/ambient-view';
+import { createPerformanceAmbient } from '../src/session/performance-ambient';
 import { setStoryRequestContext } from '../.storybook/react-start';
 
 const submission: ReporterStatus = {
@@ -32,9 +43,16 @@ test('reporter presentation retains submission and reference after removal, with
     [null, 'Pending review'],
     ['actioned', 'Actioned'],
     ['dismissed', 'Dismissed'],
+    ['withdrawn', 'Withdrawn'],
   ] as const) {
     const report = { ...submission, outcome, resolvedAt: outcome ? '2026-10-31T10:00:00.000Z' : null };
-    const html = renderToStaticMarkup(createElement(ReporterStatusView, { report }));
+    const html = renderToStaticMarkup(
+      createElement(ReporterStatusView, {
+        report,
+        withdrawal: { submit: () => {}, failed: false, pending: false },
+      }),
+    );
+    expect(html.includes('Withdraw report')).toBe(outcome === null);
     for (const value of [
       label,
       submission.evidence!,
@@ -60,13 +78,17 @@ test('only the own-submission DTO is accepted and private additions cannot cross
     reporterStatusResponse({ report: { ...moderator, partition: 1, transactionId: 'transaction' } }),
   ).toThrow();
   expect(() => reporterStatusResponse({ report: { ...submission, reporterId: null } })).toThrow();
+  const withdrawn = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
+  expect(reporterStatusResponse({ report: withdrawn })).toEqual(withdrawn);
+  expect(() => reporterStatusResponse({ report: { ...withdrawn, resolvedAt: null } })).toThrow();
 });
 
 test('successful receipt is retained and the served status route uses the private owning reader', async () => {
-  const [actions, route, reader] = await Promise.all([
+  const [actions, route, reader, router] = await Promise.all([
     readFile(new URL('../src/report/content-actions.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/routes/moderation/reports.$id.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/moderation/reporter-status-read.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/router.tsx', import.meta.url), 'utf8'),
   ]);
   expect(actions).toContain('setReportId(result.reportId)');
   expect(actions).toContain('/moderation/reports/${reportId}');
@@ -74,7 +96,46 @@ test('successful receipt is retained and the served status route uses the privat
   expect(route).toContain('noindex, nofollow');
   expect(reader).toContain('private, no-store');
   expect(reader).toContain('result.status === 404');
+  expect(router).toContain('rememberPrivateReaderDocument(router)');
   expect(isSignedInPath('/en/moderation/reports/report-1')).toBe(true);
+});
+
+test('a prepared private document keeps its original browser entry across later navigation', () => {
+  const href = `/en/moderation/reports/${submission.id}?cursor=original#submission`;
+  const entry = (publicHref: string, key: string) => ({ publicHref, state: { __TSR_key: key, __TSR_index: 0 } });
+  const document = entry(href, 'browser-first-document');
+  const router = { isServer: false, state: { location: document } };
+  rememberPrivateReaderDocument(router);
+  const read = {
+    readNavigation: privateReaderRouteCoordinates(entry(href, 'server-memory-history')),
+    readerBinding: {
+      id: 'server-read',
+      source: 'server-reader',
+      revision: 1,
+      key: submission.id,
+      placement: 'server',
+      expected: null,
+      retired: false,
+    },
+  } satisfies PrivateReaderRouteRead;
+  const matches = bindPrivateReaderRoute(router, read);
+  expect(matches(document)).toBe(true);
+  expect(matches(entry(href.replace('original', 'new'), document.state.__TSR_key))).toBe(false);
+  expect(matches(entry(href.replace('#submission', ''), document.state.__TSR_key))).toBe(false);
+  expect(matches(entry(href.replace('/en/', '/fr/'), document.state.__TSR_key))).toBe(false);
+
+  const laterVisit = entry(href, 'later-browser-entry');
+  router.state.location = laterVisit;
+  rememberPrivateReaderDocument(router);
+  expect(matches(laterVisit)).toBe(false);
+  expect(bindPrivateReaderRoute(router, read)(laterVisit)).toBe(false);
+  expect(
+    bindPrivateReaderRoute(router, {
+      ...read,
+      readerBinding: { ...read.readerBinding, placement: 'browser' },
+      readNavigation: privateReaderRouteCoordinates(laterVisit),
+    })(laterVisit),
+  ).toBe(true);
 });
 
 test('the served receipt explains its actioned disposition and separates submitted evidence, timeline and copyable reference', () => {
@@ -93,7 +154,7 @@ test('the served receipt explains its actioned disposition and separates submitt
   for (const value of [
     'Your report',
     'Actioned',
-    'a later appeal does not change it',
+    m.reporter_status_actioned_explanation(),
     'Submitted',
     'Reviewed',
     'Your submission',
@@ -155,6 +216,7 @@ test('actual submitted report page resolves its owned source and renders exactly
   const previousContext = runtime.__rezicsStoryContext;
   setStoryRequestContext({ visitor: 'Signed In', url: path });
   const queryClient = new QueryClient();
+  const ambient = createPerformanceAmbient();
   try {
     const calls: string[] = [];
     const recordedFetch = createStoryRecordedKernelFetch();
@@ -199,7 +261,17 @@ test('actual submitted report page resolves its owned source and renders exactly
     await router.load();
     const render = () =>
       renderToStaticMarkup(
-        createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router })),
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(SettingsAmbientProvider, {
+            ambient: ambient.settings,
+            children: createElement(InboxAmbientProvider, {
+              ambient: ambient.inbox,
+              children: createElement(RecentSearchBinding, null, createElement(RouterProvider, { router })),
+            }),
+          }),
+        ),
       );
     const html = render();
     expect(html.match(/<main\b/g)).toHaveLength(1);
@@ -229,6 +301,57 @@ test('actual submitted report page resolves its owned source and renders exactly
     queryClient.clear();
     if (previousContext) runtime.__rezicsStoryContext = previousContext;
     else delete runtime.__rezicsStoryContext;
+  }
+});
+
+test('withdrawal readback re-admits a rotated native position for the same private receipt', async () => {
+  const { loadPrivateReporterStatus } = await import('../src/moderation/reporter-status-read');
+  const { createReporterStatusJourney, prepareReporterStatusRead } =
+    await import('../src/moderation/reporter-status-read-model');
+  const viewer = { subject: submission.reporterId, csrfToken: 'reporter-session' };
+  for (const readback of ['withdrawn', 'refused', 'unavailable', 'ordinary-refresh', 'other-reporter'] as const) {
+    const cache = new QueryClient();
+    cache.setQueryData(['session'], { state: 'signed-in', ...viewer });
+    let report = submission;
+    let source = 'native-before-withdrawal';
+    let status = 200;
+    const client = createKernelClient('https://kernel.test', {
+      fetch: (async () =>
+        Response.json(status === 200 ? { report } : { code: 'dependency_unavailable' }, {
+          status,
+          headers: { 'rezics-session-token': source },
+        })) as typeof fetch,
+    });
+    const read: import('../src/moderation/reporter-status-read-model').ReporterStatusReader = ({ id, generation }) =>
+      loadPrivateReporterStatus(client, id, generation, 'Bearer reporter', viewer);
+    const initial = await prepareReporterStatusRead(cache, submission.id, read);
+    const journey = createReporterStatusJourney(cache, initial, read);
+    const stop = journey.subscribe(() => {});
+    try {
+      expect(journey.canWithdraw()).toBe(true);
+      source = 'native-after-withdrawal';
+      if (readback === 'withdrawn' || readback === 'unavailable')
+        report = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
+      if (readback === 'unavailable') status = 503;
+      if (readback === 'other-reporter') report = { ...submission, reporterId: submission.target.id };
+      if (readback === 'ordinary-refresh') await journey.refresh();
+      else await journey.revalidateWithdrawal();
+      if (readback === 'unavailable') {
+        expect(journey.snapshot()).toEqual({ state: 'unavailable' });
+        status = 200;
+        await journey.retry();
+      }
+      if (readback === 'ordinary-refresh' || readback === 'other-reporter')
+        expect(journey.snapshot()).toEqual({ state: 'concealed' });
+      else {
+        expect(journey.snapshot()).toMatchObject({ state: 'loaded', report });
+        await journey.refresh();
+        expect(journey.snapshot()).toMatchObject({ state: 'loaded', report });
+      }
+    } finally {
+      stop();
+      cache.clear();
+    }
   }
 });
 
@@ -543,8 +666,8 @@ test('Subject, Space and Realm status labels are readable in the retained journe
   try {
     for (const [locale, labels] of [
       ['en', ['Subject', 'Space', 'Realm']],
-      ['zh-Hant', ['條目', '空間', '領域']],
-      ['ja', ['項目', 'スペース', 'レルム']],
+      ['zh-Hant', ['條目', '空間', '社群']],
+      ['ja', ['項目', 'スペース', 'コミュニティ']],
     ] as const) {
       overwriteGetLocale(() => locale);
       for (const [index, kind] of ['subject', 'space', 'realm'].entries()) {

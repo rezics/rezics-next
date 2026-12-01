@@ -4,8 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { episodeTypeConceptUri, episodeTypeSchemeUri } from '../../../importer/src/bangumi-episode-fidelity.ts';
-import { planCrossMediaSeed, seedCrossMedia } from '../../../importer/src/cross-media-seed.ts';
+import {
+  episodeTypeConceptUri,
+  episodeTypeSchemeUri,
+} from '../../../importer/src/dev-fixtures/showcase/bangumi/bangumi-episode-fidelity.ts';
+import { planCrossMediaSeed, seedCrossMedia } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { identitySupport } from './identity-fixture.ts';

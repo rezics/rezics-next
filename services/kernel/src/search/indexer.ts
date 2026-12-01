@@ -107,11 +107,12 @@ export function createSubjectIndexer(options: {
 }): Relay {
   return {
     consumer: options.consumer,
-    run(partition) {
+    run(partition, trace) {
       let selected: string[] | undefined;
       return projectBatch(options.pool, {
         consumer: options.consumer,
         partition,
+        ...(trace ? { trace } : {}),
         ...(options.envelopes === undefined ? {} : { envelopes: options.envelopes }),
         // An independent coverage guard can have work even when no document changes.
         ...(options.aroundApply

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { currentCommand, noEffect, runCommand } from '../../src/command/command.ts';
 import { enrollRevisionErasureSource, recordSemanticSourceCommit } from '../../src/semantic/erasure-producer.ts';
 import { acknowledgeSearchErasure } from '../../src/search/erasure.ts';
@@ -319,28 +321,107 @@ test('repeated native Source capture keeps one write-basis row and reopens a com
     await capture();
     const owned = await row();
     expect(owned).toBeDefined();
-    const pending = await client.query(
-      "SELECT 1 FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND store='write_basis' AND record_key=$3 AND state='pending'",
-      [home, actor.accountId, owned.key],
-    );
-    expect(pending.rowCount).toBe(1);
+    const locatorAddress = [home, actor.accountId, owned.key];
+    const locator = async () =>
+      (
+        await client.query<{ state: string; position: string; version: string }>(
+          `SELECT state,source_position::text AS position,ctid::text AS version
+           FROM semantic.erasure_locator
+           WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND store='write_basis' AND record_key=$3`,
+          locatorAddress,
+        )
+      ).rows[0]!;
+    const homeState = async () =>
+      (
+        await client.query<{ state: string }>(
+          'SELECT state FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2',
+          [home, actor.accountId],
+        )
+      ).rows[0]?.state;
+    const pending = await locator();
+    expect(pending.state).toBe('pending');
     await client.query(
       "INSERT INTO semantic.erasure_home(partition_no,account_id,at,state) VALUES($1,$2,now(),'complete')",
       [home, actor.accountId],
     );
+    await client.query('SAVEPOINT before_reopen');
     await capture();
     expect(await row()).toEqual(owned);
-    expect(
-      (
-        await client.query('SELECT state FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2', [
-          home,
-          actor.accountId,
-        ])
-      ).rows[0]?.state,
-    ).toBe('local');
+    expect(await locator()).toEqual(pending);
+    expect(await homeState()).toBe('local');
+    await client.query('ROLLBACK TO SAVEPOINT before_reopen');
+    expect(await homeState()).toBe('complete');
+
+    await client.query(
+      `UPDATE semantic.erasure_locator SET state='minimized'
+       WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND store='write_basis' AND record_key=$3`,
+      locatorAddress,
+    );
+    const minimized = await locator();
+    expect(minimized.state).toBe('minimized');
+    // Report only this locator. The Subject's other pending locators must not reopen the home on its behalf.
+    await client.query("SELECT semantic.record_erasure_locator($1,$2,'actor','write_basis',$3,$4,$5)", [
+      ...locatorAddress,
+      revision.tx,
+      minimized.position,
+    ]);
+    expect(await locator()).toEqual(minimized);
+    expect(await homeState()).toBe('complete');
   } finally {
     await client.query('ROLLBACK');
     client.release();
+  }
+}, 60_000);
+
+test('independent homes can commit interleaved locator capture without a completed home', async () => {
+  const provenance = async (home: number) => {
+    const { accountId } = await f.author();
+    const origin = randomUUID();
+    const { rows } = await f.db.admin.query<{ key: string }>(
+      'INSERT INTO semantic.erasure_provenance(partition_no,transaction_id) VALUES($1,$2) RETURNING record_key::text AS key',
+      [home, origin],
+    );
+    return { home, accountId, origin, key: rows[0]!.key };
+  };
+  const left = await provenance(64);
+  const right = await provenance(128);
+  const record = (client: PoolClient, source: typeof left, role: 'actor' | 'operator') =>
+    client.query("SELECT semantic.record_erasure_locator($1,$2,$3,'write_basis',$4,$5,1)", [
+      source.home,
+      source.accountId,
+      role,
+      source.key,
+      source.origin,
+    ]);
+
+  const first = await f.db.pool.connect();
+  try {
+    const second = await f.db.pool.connect();
+    try {
+      await first.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      await second.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      // Interleave the first home's writes with the full second transaction to expose a shared predicate lock.
+      await record(first, left, 'operator');
+      await record(second, right, 'operator');
+      await record(second, right, 'actor');
+      await second.query('COMMIT');
+      await record(first, left, 'actor');
+      await first.query('COMMIT');
+    } finally {
+      await second.query('ROLLBACK').finally(() => second.release());
+    }
+  } finally {
+    await first.query('ROLLBACK').finally(() => first.release());
+  }
+
+  for (const source of [left, right]) {
+    const { rows } = await f.db.admin.query<{ role: string }>(
+      `SELECT role FROM semantic.erasure_source_record
+       WHERE partition_no=$1 AND account_id=$2 AND store='write_basis' AND record_key=$3
+         AND source_transaction_id=$4 AND native_present ORDER BY role`,
+      [source.home, source.accountId, source.key, source.origin],
+    );
+    expect(rows).toEqual([{ role: 'actor' }, { role: 'operator' }]);
   }
 }, 60_000);
 
