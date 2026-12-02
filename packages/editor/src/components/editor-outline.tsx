@@ -197,9 +197,9 @@ function LocalOutline({
       ) : null}
       {wordTarget?.settings}
       {outline.issues.length ? (
-        <div className="min-w-0 rounded-md border p-2">
+        <div className="min-w-0 space-y-1 border-t border-border pt-2">
           <h3 className="text-sm font-medium">{labels.outlineIssues}</h3>
-          <ul>
+          <ul className="divide-y divide-border">
             {outline.issues.map((issue) => (
               <li key={`${issue.heading.id}:${issue.kind}`}>
                 <Button

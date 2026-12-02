@@ -1,10 +1,6 @@
 import type { ComponentPropsWithoutRef, ComponentPropsWithRef, ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 
-/** Official card surface. Radius and ring follow the shared theme tokens. */
-export const authPanelClass =
-  'rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10 [overflow-wrap:anywhere]';
-
 /** Focus for programmatic targets. Matches the generated Mira ring. */
 export const authFocusClass = 'outline-none focus-visible:ring-2 focus-visible:ring-ring/30';
 
@@ -36,7 +32,7 @@ export function AuthNotice({ children, className, ...props }: ComponentPropsWith
     <div
       {...props}
       className={cn(
-        'relative grid w-full min-w-0 gap-0.5 rounded-lg border bg-card px-2 py-1.5 text-left text-sm/relaxed text-card-foreground empty:sr-only [overflow-wrap:anywhere] [&_p]:m-0',
+        'relative grid w-full min-w-0 gap-0.5 rounded-lg bg-muted/40 px-3 py-2 text-start text-sm/relaxed empty:sr-only [overflow-wrap:anywhere] [&_p]:m-0',
         className,
       )}
     >

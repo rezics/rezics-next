@@ -72,13 +72,13 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
       </div>
       {page ? (
         page.rows.length ? (
-          <ItemGroup aria-label={m.auth_inventory_clients_heading()}>
+          <ItemGroup className="auth-inventory-rows" aria-label={m.auth_inventory_clients_heading()}>
             {page.rows.map((row, index) => {
               const name = row.display_name?.trim() ? row.display_name : m.auth_inventory_unnamed();
               const expanded = review.expanded === row.client_id;
               const detailsId = `${id}-details-${index}`;
               return (
-                <Item key={row.client_id} render={<li />} size="sm" variant="outline" className="min-w-0">
+                <Item key={row.client_id} render={<li />} size="sm">
                   <ItemContent className="min-w-0 gap-3">
                     <p className="font-medium wrap-anywhere">{name}</p>
                     <div className="grid min-w-0 gap-1">
@@ -106,7 +106,7 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
                         id={detailsId}
                         role="region"
                         aria-labelledby={`${detailsId}-heading`}
-                        className="grid min-w-0 gap-3 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
+                        className="grid min-w-0 gap-3 border-t border-border pt-3"
                       >
                         <h3
                           ref={detailsHeading}

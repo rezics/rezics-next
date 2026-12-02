@@ -126,7 +126,7 @@ export function EditorMediaPropertiesDialog({
         }}
       >
         {target ? (
-          <p className="rounded-md border bg-muted/30 p-2 text-sm text-muted-foreground">
+          <p className="rounded-md bg-muted/30 p-2 text-sm text-muted-foreground">
             <bdi className="line-clamp-2 wrap-break-word">{target}</bdi>
           </p>
         ) : null}
@@ -142,9 +142,7 @@ export function EditorMediaPropertiesDialog({
                     onDraftChange({ ...draft, decorative: checked === true });
                   }}
                 />
-                <FieldLabel htmlFor={`${field}-decorative`}>
-                  {controlLabel(labels, 'imageDecorative')}
-                </FieldLabel>
+                <FieldLabel htmlFor={`${field}-decorative`}>{controlLabel(labels, 'imageDecorative')}</FieldLabel>
               </Field>
               <Field className="min-w-0">
                 <FieldLabel htmlFor={`${field}-alt`}>{labels.imageAlt}</FieldLabel>
@@ -160,9 +158,7 @@ export function EditorMediaPropertiesDialog({
                     onDraftChange({ ...draft, alt: event.target.value });
                   }}
                 />
-                <FieldDescription id={`${field}-alt-help`}>
-                  {controlLabel(labels, 'imageAltHelp')}
-                </FieldDescription>
+                <FieldDescription id={`${field}-alt-help`}>{controlLabel(labels, 'imageAltHelp')}</FieldDescription>
               </Field>
               <Field className="min-w-0">
                 <FieldLabel htmlFor={`${field}-title`}>{controlLabel(labels, 'imageTitle')}</FieldLabel>
@@ -281,7 +277,7 @@ function OpaqueView({ node, editor, selected, fallback }: NodeViewProps & { fall
       data-block-id={node.attrs.id}
       data-id={node.attrs.id}
       data-drag-handle={!node.isInline ? '' : undefined}
-      className={`${node.isInline ? 'inline' : 'my-3 block p-3'} rounded-xl border border-border text-sm ${selected ? 'ring-2 ring-ring' : ''}`}
+      className={`${node.isInline ? 'inline' : 'my-3 block p-3'} rounded-xl text-sm ${editor.isEditable ? 'border border-border' : 'bg-muted'} ${selected ? 'ring-2 ring-ring' : ''}`}
     >
       {node.attrs.fallback || unavailable}
     </NodeViewWrapper>
@@ -458,7 +454,7 @@ function MediaView({ node, editor, getPos, selected, fallback }: NodeViewProps &
       contentEditable={false}
       data-block-id={node.attrs.id}
       data-id={node.attrs.id}
-      className={`my-3 min-w-0 max-w-full space-y-2 rounded-xl border p-3 font-sans text-sm ${selected ? 'ring-2 ring-ring' : 'border-border'}`}
+      className={`my-3 min-w-0 max-w-full space-y-2 rounded-xl font-sans text-sm ${editor.isEditable ? 'border border-border p-3' : ''} ${selected ? 'ring-2 ring-ring' : ''}`}
     >
       <div data-drag-handle>
         {image ? (

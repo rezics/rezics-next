@@ -201,7 +201,7 @@ export function Saves({
   }
 
   return (
-    <section className="section stack" aria-labelledby="saves-heading">
+    <section className="stack" aria-labelledby="saves-heading">
       <div className="section-heading">
         <h2 id="saves-heading" tabIndex={-1}>
           Save history
@@ -329,15 +329,15 @@ export function Saves({
       {action.pending && <Pending>Working on saves…</Pending>}
       {history.pending && !history.data && <Pending>Loading save history…</Pending>}
       {issues && issues.length > 0 && (
-        <div className="rounded-md border p-3">
+        <div className="space-y-1">
           <p className="font-medium">
             {issues.length} {issues.length === 1 ? 'backup record' : 'backup records'} could not be read
           </p>
           <details>
             <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
-            <ul className="mt-2 grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            <ul className="mt-2 divide-y divide-border text-sm text-muted-foreground [overflow-wrap:anywhere]">
               {issues.map(({ id, reason }) => (
-                <li className="grid" key={id}>
+                <li className="grid py-1.5" key={id}>
                   <code>{id}</code>
                   <span>{reason === 'invalid-metadata' ? 'Invalid metadata' : 'Metadata unavailable'}</span>
                 </li>

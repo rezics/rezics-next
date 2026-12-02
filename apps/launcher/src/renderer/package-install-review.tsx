@@ -166,14 +166,14 @@ function PackageInstallReview({
   const preview = useRemote(load);
   const reviewed = preview.pending || preview.error ? undefined : preview.data;
   return (
-    <section className="grid min-w-0 gap-3 rounded-lg border p-3" aria-labelledby={heading}>
+    <section className="grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
       <h4 className="text-sm font-semibold" id={heading}>
         {title}
       </h4>
       {preview.pending && <Pending>Checking required packages…</Pending>}
       <Failure error={preview.error} retry={preview.reload} />
       {reviewed && (
-        <ul className="grid gap-1 text-sm" aria-label="Package changes">
+        <ul className="divide-y divide-border text-sm" aria-label="Package changes">
           {reviewed.changes.map((change) => {
             const version =
               change.action === 'replace'
@@ -184,7 +184,7 @@ function PackageInstallReview({
                   ? null
                   : change.version;
             return (
-              <li key={change.key} className="flex flex-wrap items-baseline gap-x-2">
+              <li key={change.key} className="flex flex-wrap items-baseline gap-x-2 py-1.5">
                 <Badge variant="secondary">{packageInstallAction[change.action]}</Badge>
                 <span className="wrap-anywhere">{change.title}</span>
                 {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
@@ -196,7 +196,7 @@ function PackageInstallReview({
       )}
       <PackageInstallControls
         revision={reviewed?.revision}
-        space={reviewed?.space}
+        {...(reviewed?.space ? { space: reviewed.space } : {})}
         install={install}
         stopInstall={stopInstall}
         onProgress={onProgress}

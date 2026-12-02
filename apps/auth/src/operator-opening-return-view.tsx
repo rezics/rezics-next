@@ -36,7 +36,7 @@ export function OpeningReturnHistoryView({
       id="opening-return-history"
       ref={focusRef}
       aria-labelledby="opening-return-heading"
-      className="space-y-3 rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+      className="space-y-3"
       role="status"
       tabIndex={-1}
     >

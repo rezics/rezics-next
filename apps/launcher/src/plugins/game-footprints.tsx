@@ -25,7 +25,7 @@ function GameFootprints({ api }: { api: FootprintsApi }) {
   useEffect(() => api.onFootprintRecordingChanged(reload), [api, reload]);
   const busy = status.pending || action.pending;
   return (
-    <details className="space-y-2 rounded-md border p-3">
+    <details className="space-y-2">
       <NativeDisclosureSummary className="font-medium">Manage game footprints</NativeDisclosureSummary>
       <p className="text-sm text-muted-foreground">
         Record completed runs of games linked to a REZICS Subject. Export the local records and import them from

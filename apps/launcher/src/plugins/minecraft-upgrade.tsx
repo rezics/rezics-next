@@ -159,7 +159,7 @@ export function MinecraftUpgradePanel({
   }
 
   return (
-    <section className="section stack" aria-labelledby="minecraft-version-change-heading">
+    <section className="stack" aria-labelledby="minecraft-version-change-heading">
       <h2 id="minecraft-version-change-heading" tabIndex={-1}>
         Change Minecraft version
       </h2>

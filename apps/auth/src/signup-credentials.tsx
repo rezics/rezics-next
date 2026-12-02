@@ -46,10 +46,7 @@ export function SignupCredentials({
 }) {
   return (
     <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
-      <section
-        aria-label={m.auth_signup_handle()}
-        className="grid min-w-0 gap-3 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
-      >
+      <section aria-label={m.auth_signup_handle()} className="grid min-w-0 gap-3">
         <Field className="min-w-0 gap-2" data-invalid={Boolean(errors.handle)}>
           <FieldLabel htmlFor={ids.handle}>{m.auth_signup_handle()}</FieldLabel>
           <Input
@@ -79,7 +76,7 @@ export function SignupCredentials({
       </section>
       <section
         aria-label={`${m.auth_signup_email()}, ${m.auth_signup_password()}, ${m.auth_signup_confirm_password()}`}
-        className="grid min-w-0 gap-3 rounded-lg bg-muted/40 p-4 ring-1 ring-foreground/10"
+        className="grid min-w-0 gap-3 border-t border-border pt-4"
       >
         <p className="max-w-prose text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {m.auth_signup_email()} · {m.auth_signup_password()}

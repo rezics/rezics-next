@@ -1566,9 +1566,9 @@ function SecurityPageView({
                         </div>
                       ) : null}
                       {passkeys.length ? (
-                        <ItemGroup aria-label={m.auth_security_passkeys_heading()}>
+                        <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_passkeys_heading()}>
                           {passkeys.map((passkey) => (
-                            <Item key={passkey.id} render={<li />} variant="outline">
+                            <Item key={passkey.id} render={<li />}>
                               <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
                                 <ItemContent className="min-w-0 w-full sm:w-auto">
                                   <ItemTitle className="line-clamp-none wrap-anywhere">
@@ -1700,7 +1700,7 @@ function SecurityPageView({
                 ) : null}
                 {otherSessions?.phase === 'dispatch' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
                 {otherSessions?.phase === 'readback' ? (
-                  <div className="auth-login-form rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+                  <div className="auth-login-form rounded-lg bg-muted/40 p-4">
                     <div role="status" tabIndex={-1} ref={sessionNotice ? undefined : sessionStatus}>
                       {otherSessions.reading
                         ? m.auth_security_target_checking()
@@ -1755,7 +1755,7 @@ function SecurityPageView({
                 {page?.sessions.kind === 'ready' && !orderedSessions.length ? (
                   <p>{m.auth_security_sessions_empty()}</p>
                 ) : null}
-                <ItemGroup aria-label={m.auth_security_sessions_heading()}>
+                <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_sessions_heading()}>
                   {orderedSessions.map((session) => {
                     const parsedDevice = securityDevice(session.user_agent);
                     const device = parsedDevice
@@ -1771,7 +1771,7 @@ function SecurityPageView({
                     const rawClientId =
                       !session.client_display_name?.trim() && !['login', 'rezics-website'].includes(session.client_id);
                     return (
-                      <Item key={session.id} render={<li />} variant="outline">
+                      <Item key={session.id} render={<li />}>
                         <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
                           <ItemContent className="min-w-0 w-full sm:w-auto">
                             <ItemTitle className="line-clamp-none wrap-anywhere">

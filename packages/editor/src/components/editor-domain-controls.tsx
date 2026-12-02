@@ -214,7 +214,7 @@ function AnnotationDialog({
         }}
       >
         {panel !== 'ruby' && (targetText.trim() || target.footnote) ? (
-          <div className="min-w-0 rounded-md border bg-muted/30 p-2 text-sm">
+          <div className="min-w-0 rounded-md bg-muted/30 p-2 text-sm">
             <p className="text-xs text-muted-foreground">
               {target.footnote
                 ? t('footnote')
