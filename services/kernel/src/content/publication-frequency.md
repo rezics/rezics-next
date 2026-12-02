@@ -23,6 +23,7 @@ and partition epoch. At most ten candidates and one lookahead are selected. A wi
 sparse page and does not move the raw frontier backwards. The list returns no account identifiers, other burst members,
 reporter, or content bodies.
 
-Signals expire after seven days. The private hourly worker prunes the indexed due windows and signals in Board-local
-batches of up to 100. Writes do not recreate expired counting windows. Delayed pruning leaves expired rows inaccessible
+Signals expire after seven days. The private worker prunes the indexed due windows and signals in Board-local
+batches of up to 100. Due-index selection can step over fenced routes. A once-per-minute workflow gives the whole
+sweep one 40-second deadline and bounds each table to 16 pages. Writes do not recreate expired counting windows. Delayed pruning leaves expired rows inaccessible
 through the review endpoint.

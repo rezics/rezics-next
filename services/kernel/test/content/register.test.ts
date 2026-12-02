@@ -364,9 +364,9 @@ if (process.argv.includes('--content-registration')) {
         automaticBackfill: false,
       },
       {
-        scheduleName: 'content.publication-frequency.retention.hourly',
+        scheduleName: 'content.publication-frequency.retention.every-minute',
         workflowName: 'content.publication-frequency.retention',
-        schedule: '0 * * * *',
+        schedule: '* * * * *',
         queueName: 'maintenance',
         cronTimezone: 'UTC',
         automaticBackfill: false,
