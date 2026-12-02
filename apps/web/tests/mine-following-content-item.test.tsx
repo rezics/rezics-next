@@ -161,7 +161,7 @@ test('Following uses shared item headings and independent native actions while p
     const rows = [nativeRows[2]!, nativeRows[3]!, nativeRows[1]!, nativeRows[0]!];
     expect(host.textContent).not.toContain(m.library_directory_address_invalid());
     expect(rows).toHaveLength(4);
-    expect(rows.map((row) => row.querySelector('h3')?.textContent)).toEqual([
+    expect(rows.map((row) => row.querySelector('h2')?.textContent)).toEqual([
       'こころ',
       m.library_subject_unavailable(),
       collection.target!.label,
@@ -169,7 +169,7 @@ test('Following uses shared item headings and independent native actions while p
     ]);
     expect(host.querySelector('ul')?.getAttribute('aria-label')).toBe(m.library_following_heading());
     const primary = rows[0]!.querySelector<HTMLAnchorElement>('a')!;
-    const heading = rows[0]!.querySelector<HTMLHeadingElement>('h3')!;
+    const heading = rows[0]!.querySelector<HTMLHeadingElement>('h2')!;
     expect(primary.getAttribute('href')).toBe(subjectHref({ id: 'canonical-subject', label: 'こころ' }, 'en').href);
     expect(primary.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(primary.getAttribute('aria-label')).toBeNull();
@@ -178,11 +178,11 @@ test('Following uses shared item headings and independent native actions while p
     expect(heading.closest('[aria-hidden="true"]')).toBeNull();
     expect(heading.tabIndex).toBe(-1);
     expect(rows[0]!.querySelectorAll('a')).toHaveLength(2);
-    expect(rows[0]!.querySelector('a a, a button, h3 a')).toBeNull();
+    expect(rows[0]!.querySelector('a a, a button, h2 a')).toBeNull();
     expect(rows[2]!.querySelector('a')?.getAttribute('href')).toBe(
       `/en/collections/${encodeURIComponent(collection.target!.id)}`,
     );
-    expect(rows[2]!.querySelector('a')?.getAttribute('aria-labelledby')).toBe(rows[2]!.querySelector('h3')!.id);
+    expect(rows[2]!.querySelector('a')?.getAttribute('aria-labelledby')).toBe(rows[2]!.querySelector('h2')!.id);
     expect(rows[1]!.querySelector('a')).toBeNull();
     expect(rows[3]!.querySelector('a')).toBeNull();
     expect(rows[0]!.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain('Book');
@@ -198,7 +198,7 @@ test('Following uses shared item headings and independent native actions while p
       await tick();
     });
     expect(rows[2]!.querySelector('a')).toBeNull();
-    expect(rows[2]!.querySelector('h3')?.textContent).toBe(collection.target!.label);
+    expect(rows[2]!.querySelector('h2')?.textContent).toBe(collection.target!.label);
     expect(rows[2]!.querySelector('button')).not.toBeNull();
 
     let navigations = 0;

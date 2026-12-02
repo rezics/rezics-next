@@ -150,7 +150,8 @@ function page(follows: FollowEdge[], next: string | null, targetType: string | n
 function list(request: Request) {
   const query = new URL(request.url).searchParams;
   const targetType = query.get('targetType');
-  listReads.push({ cursor: query.get('cursor'), targetType });
+  // The shell's smaller community lists use the same endpoint as the 20-row directory.
+  if (query.get('limit') === '20') listReads.push({ cursor: query.get('cursor'), targetType });
   if (mode === 'unavailable' || admission === 'unavailable')
     return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
   if (admission === 'denied') return { status: 403, code: 'forbidden' };

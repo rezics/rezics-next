@@ -151,7 +151,7 @@ export async function mountFollowing(initial: MineFollowingPage, readSpace?: Fol
     inspect: async (id: string) => {
       const row = [...host.querySelectorAll<HTMLElement>('li[data-slot="list-row"]')].find(
         (row) =>
-          row.querySelector('h3')?.textContent === initial.follows.find((item) => item.targetId === id)?.target?.label,
+          row.querySelector('h2')?.textContent === initial.follows.find((item) => item.targetId === id)?.target?.label,
       );
       const button = row?.querySelector<HTMLButtonElement>('button[aria-label^="Inspect "]');
       if (!button) throw new Error(`Missing inspect control ${id}`);

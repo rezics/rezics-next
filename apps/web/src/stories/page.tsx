@@ -592,17 +592,25 @@ export const libraryCopiesReady = libraryReady(
   () => libraryCopiesRecording.copies[0]?.subject.label,
 );
 
-async function followingActionReady(trigger: HTMLElement) {
+async function followingActionReady(getTrigger: () => HTMLElement, label: string) {
+  const trigger = getTrigger();
   trigger.focus();
   await userEvent.keyboard('{Enter}');
-  const label = m.library_follow_unfollow();
-  if (window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches) {
-    const sheet = await within(document.body).findByRole('dialog');
-    await expect(await within(sheet).findByRole('button', { name: label })).toBeVisible();
-  } else {
-    await expect(await within(document.body).findByRole('menuitem', { name: label })).toBeVisible();
-  }
+
+  const { ownerDocument } = trigger;
+  const phone = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
+  const menu = await within(ownerDocument.body).findByRole(
+    phone ? 'dialog' : 'menu',
+    phone ? { name: label } : undefined,
+  );
+  const action = await within(menu).findByRole(phone ? 'button' : 'menuitem', { name: m.library_follow_unfollow() });
+  await waitFor(() => expect(action).toBeVisible());
+  await waitFor(() => expect(menu.contains(ownerDocument.activeElement)).toBe(true));
+
   await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(menu).not.toBeVisible());
+  // Changing from the dropdown trigger to the sheet can replace the DOM node.
+  await waitFor(() => expect(getTrigger()).toHaveFocus());
 }
 
 /** Following row actions wait for current-viewer personal_library admission after the heading. */
@@ -620,8 +628,9 @@ export async function libraryFollowingReady(context: { canvasElement: HTMLElemen
 export async function libraryFollowingKeyboardInteraction(context: { canvasElement: HTMLElement }) {
   await libraryFollowingReady(context);
   const title = libraryFollowsRecording.follows[0]!.target.label;
-  const trigger = await viewOf(context).findByRole('button', { name: m.library_follow_more_actions({ title }) });
-  await followingActionReady(trigger);
+  const label = m.library_follow_more_actions({ title });
+  const view = viewOf(context);
+  await followingActionReady(() => view.getByRole('button', { name: label }), label);
 }
 export async function libraryProgressReady(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
