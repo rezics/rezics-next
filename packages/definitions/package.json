@@ -22,6 +22,7 @@
     "./bulk": "./src/bulk.ts",
     "./source-classification": "./src/source-classification.ts",
     "./source-statistic-observation": "./src/source-statistic-observation.ts",
+    "./vndb-work-tag-snapshot": "./src/vndb-work-tag-snapshot.ts",
     "./media-import": "./src/media-import.ts",
     "./knowledge-media": "./src/knowledge-media.ts",
     "./slug": "./src/slug.ts",

@@ -1,9 +1,22 @@
-import type { WorkTagSourceHierarchy } from '../../../features/catalogue/work-tag-reading/hierarchy';
+import {
+  projectVndbWorkTagSnapshot,
+  VNDB_WORK_TAG_ATTRIBUTION,
+  type VndbWorkTagSnapshotInput,
+} from '@rezics/definitions/vndb-work-tag-snapshot';
 
 // Public tag metadata captured from https://vndb.org/v17/tags#tags.
 // VNDB contributors, ODbL 1.0 (database) and DbCL 1.0 (contents).
-export const ever17Tags: WorkTagSourceHierarchy = {
+export const ever17TagCapture: VndbWorkTagSnapshotInput = {
+  version: 1,
   workId: 'v17',
+  capture: 'display',
+  source: {
+    url: 'https://vndb.org/v17/tags#tags',
+    asOf: '2026-12-02',
+    attribution: VNDB_WORK_TAG_ATTRIBUTION,
+    databaseLicence: 'ODbL-1.0',
+    contentsLicence: 'LicenseRef-DbCL-1.0',
+  },
   snapshots: [
     [
       ['g20', 'Character', null, 0, null, 'heading', false, false, null],
@@ -728,3 +741,5 @@ export const ever17Tags: WorkTagSourceHierarchy = {
     ],
   ],
 };
+
+export const ever17Tags = projectVndbWorkTagSnapshot(ever17TagCapture, 'v17');

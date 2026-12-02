@@ -1,31 +1,15 @@
 import { useId, useState } from 'react';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { cn } from '@rezics/ui/utils';
+import type { VndbWorkTagDisplayRow, VndbWorkTagSnapshot } from '@rezics/definitions/vndb-work-tag-snapshot';
 import { m } from '../../../paraglide/messages.js';
-
-export type WorkTagSourceRow = readonly [
-  id: `g${number}`,
-  label: string,
-  score: string | null,
-  depth: number,
-  votes: number | null,
-  kind: 'heading' | 'parent' | 'inherited' | 'direct',
-  isLie: boolean,
-  ignoredScore: boolean,
-  spoiler: 'Minor spoiler' | 'Major spoiler' | null,
-];
-
-export type WorkTagSourceHierarchy = {
-  workId: `v${number}`;
-  snapshots: readonly [readonly WorkTagSourceRow[], readonly WorkTagSourceRow[], readonly WorkTagSourceRow[]];
-};
 
 const source = 'https://vndb.org';
 const linkClass =
   'rounded-sm text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** Renders an admitted public source snapshot. Labels, scores and counts come from VNDB. */
-export function WorkTagHierarchy({ data, locale }: { data: WorkTagSourceHierarchy; locale: string }) {
+export function WorkTagHierarchy({ data, locale }: { data: VndbWorkTagSnapshot; locale: string }) {
   const headingId = useId();
   const [threshold, setThreshold] = useState<0 | 1 | 2>(0);
   const options = { locale: locale as never };
@@ -72,10 +56,10 @@ export function WorkTagHierarchy({ data, locale }: { data: WorkTagSourceHierarch
       </ul>
       <p className="border-t border-border pt-2 text-xs text-muted-foreground" lang="en">
         Tag data from{' '}
-        <a className={linkClass} href={`${source}/${data.workId}/tags#tags`}>
-          The Visual Novel Database
+        <a className={linkClass} href={data.provenance.url}>
+          {data.provenance.attribution}
         </a>
-        .{' '}
+        . Captured <time dateTime={data.provenance.asOf}>{data.provenance.asOf}</time>.{' '}
         <a className={linkClass} href="https://opendatacommons.org/licenses/odbl/1-0/">
           ODbL 1.0
         </a>{' '}
@@ -92,7 +76,7 @@ export function WorkTagHierarchy({ data, locale }: { data: WorkTagSourceHierarch
   );
 }
 
-function TagHierarchyRow({ row, workId }: { row: WorkTagSourceRow; workId: WorkTagSourceHierarchy['workId'] }) {
+function TagHierarchyRow({ row, workId }: { row: VndbWorkTagDisplayRow; workId: string }) {
   const [id, label, score, depth, votes, kind, isLie, ignoredScore, spoiler] = row;
   const href = `${source}/${id}`;
   return (
