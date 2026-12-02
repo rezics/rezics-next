@@ -1,0 +1,43 @@
+import { ArgTypes, Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './responsive-dialog.stories';
+
+<Meta of={Stories} />
+
+# Responsive Dialog
+
+Use one controlled Responsive Dialog when the same open interaction needs a centered desktop Dialog and
+a phone Bottom Sheet. The Collection filters example keeps the draft in the caller.
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Part</th>
+      <th scope="col">Responsibility</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Dialog</th>
+      <td>Mount the same form through the presentation change and announce its title and description.</td>
+    </tr>
+    <tr>
+      <th scope="row">Caller</th>
+      <td>Own the open state, preserve the draft, submit it and supply a connected focus target for dismissal.</td>
+    </tr>
+    <tr>
+      <th scope="row">Form</th>
+      <td>Keep the last action reachable when the popup scrolls.</td>
+    </tr>
+  </tbody>
+</table>
+
+<Canvas of={Stories.Draft} />
+
+Open <a href="./?path=/story/overlays-responsive-dialog--long-copy-form" target="_parent">Long Copy Form</a>, edit the Note, and switch between
+phone 390 and desktop 1280 with the form open. Check that the selection and draft survive, then scroll to the
+actions. Test Escape followed by reopening to see the caller's retained filter draft.
+
+<ArgTypes
+  of={Stories.Draft}
+  include={['open', 'title', 'description', 'closeLabel', 'onOpenChange', 'onOpenChangeComplete']}
+/>

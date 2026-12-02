@@ -485,43 +485,44 @@ Named owner lifecycle states use recorded Library rows and native-shaped import 
 
 ## apps/web/src/routes/offers/$id.tsx
 
-| Route                              | State                   | Viewer    | Desktop                                          | Phone   |
-| ---------------------------------- | ----------------------- | --------- | ------------------------------------------------ | ------- |
-| apps/web/src/routes/offers/$id.tsx | populated               | anonymous | apps/web/src/stories/offer.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/offers/$id.tsx | populated               | member    | apps/web/src/stories/offer.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/offers/$id.tsx | populated               | suspended | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | empty                   | anonymous | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | empty                   | member    | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | empty                   | suspended | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | long content            | anonymous | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | long content            | member    | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | long content            | suspended | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | anonymous | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | member    | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | suspended | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | error                   | anonymous | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | error                   | member    | missing                                          | missing |
-| apps/web/src/routes/offers/$id.tsx | error                   | suspended | missing                                          | missing |
+| Route                              | State                   | Viewer    | Desktop                                                                 | Phone   |
+| ---------------------------------- | ----------------------- | --------- | ----------------------------------------------------------------------- | ------- |
+| apps/web/src/routes/offers/$id.tsx | populated               | anonymous | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/offers/$id.tsx | populated               | member    | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#SignedIn  | missing |
+| apps/web/src/routes/offers/$id.tsx | populated               | suspended | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | empty                   | anonymous | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | empty                   | member    | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | empty                   | suspended | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | long content            | anonymous | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | long content            | member    | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | long content            | suspended | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | anonymous | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | member    | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | suspended | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | error                   | anonymous | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | error                   | member    | missing                                                                 | missing |
+| apps/web/src/routes/offers/$id.tsx | error                   | suspended | missing                                                                 | missing |
 
 ## apps/web/src/routes/orders/$id.tsx
 
-| Route                              | State                   | Viewer    | Desktop                                        | Phone   |
-| ---------------------------------- | ----------------------- | --------- | ---------------------------------------------- | ------- |
-| apps/web/src/routes/orders/$id.tsx | populated               | anonymous | apps/web/src/stories/order.stories.tsx#Pending | missing |
-| apps/web/src/routes/orders/$id.tsx | populated               | member    | apps/web/src/stories/order.stories.tsx#Paid    | missing |
-| apps/web/src/routes/orders/$id.tsx | populated               | suspended | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | empty                   | anonymous | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | empty                   | member    | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | empty                   | suspended | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | long content            | anonymous | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | long content            | member    | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | long content            | suspended | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | anonymous | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | member    | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | suspended | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | error                   | anonymous | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | error                   | member    | missing                                        | missing |
-| apps/web/src/routes/orders/$id.tsx | error                   | suspended | missing                                        | missing |
+| Route                              | State                   | Viewer    | Desktop                                                                | Phone   |
+| ---------------------------------- | ----------------------- | --------- | ---------------------------------------------------------------------- | ------- |
+| apps/web/src/routes/orders/$id.tsx | populated               | anonymous | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | populated               | member    | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Paid    | missing |
+| apps/web/src/routes/orders/$id.tsx | payment processing      | member    | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Pending | missing |
+| apps/web/src/routes/orders/$id.tsx | populated               | suspended | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | empty                   | anonymous | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | empty                   | member    | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | empty                   | suspended | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | long content            | anonymous | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | long content            | member    | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | long content            | suspended | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | anonymous | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | member    | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | suspended | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | error                   | anonymous | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | error                   | member    | missing                                                                | missing |
+| apps/web/src/routes/orders/$id.tsx | error                   | suspended | missing                                                                | missing |
 
 ## apps/web/src/routes/realms/$id.tsx
 

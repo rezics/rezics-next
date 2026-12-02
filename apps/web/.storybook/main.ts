@@ -23,7 +23,7 @@ const scopedReview = zonesReview || achievementReview;
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
-    : { ui: { title: 'UI Library', url: process.env.STORYBOOK_UI_URL ?? 'http://localhost:6007' } };
+    : { ui: { title: 'UI Library', url: process.env.STORYBOOK_UI_URL ?? 'http://127.0.0.1:6007' } };
 
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.
 const result = spawnSync('node', ['.storybook/generate-routes.ts'], { cwd: app, stdio: 'inherit' });
@@ -40,6 +40,7 @@ const config: StorybookConfig = {
     viewportStoryGlobals: true,
     componentsManifest: !testBuild && !scopedReview,
     docgenServer: false,
+    sidebarOnboardingChecklist: false,
   } as NonNullable<StorybookConfig['features']> & {
     viewportStoryGlobals: true;
   },
