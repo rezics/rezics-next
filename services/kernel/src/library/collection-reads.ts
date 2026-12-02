@@ -442,6 +442,7 @@ export function createCollectionReads(
         original.rule.filter,
         { time: finalTime, read: true },
         deadline,
+        original.rule.geo,
       );
       const terminal = await capture(checks, finalTime);
       if (
@@ -1431,9 +1432,10 @@ export function createCollectionReads(
           const checks = await prepareCollectionRuleAuthority(
             dependencies,
             viewer,
-            admission.filter!,
+            admission.filter,
             { time: at, read: true },
             deadline,
+            saved.geo,
           );
           await readOnly(pool, deadline, (client) => authorizeCollectionRule(client, { time: at }, checks));
           await revalidate();
@@ -1450,7 +1452,8 @@ export function createCollectionReads(
               sourceGeneration: saved.sourceGeneration,
               reader: firstLifetime,
             },
-            filter: admission.filter!,
+            ...(admission.filter ? { filter: admission.filter } : {}),
+            ...(saved.geo ? { geo: saved.geo, sort: saved.sort } : {}),
             release: { digest: saved.releaseDigest, release: admission.release! },
             limit,
             ...(options.cursor === undefined ? {} : { cursor: options.cursor }),

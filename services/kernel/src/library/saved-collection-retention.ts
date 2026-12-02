@@ -104,8 +104,9 @@ export async function purgeSavedCollectionPage(
     }
   }
   const cleared = await tx.query(
-    `UPDATE library.collection SET rule_filter=NULL,rule_sort=NULL,
-    rule_release_digest=NULL,rule_revision=0 WHERE route=$1 AND collection_id=$2 AND rule_filter IS NOT NULL`,
+    `UPDATE library.collection SET rule_filter=NULL,rule_geo=NULL,rule_sort=NULL,rule_source=NULL,
+    rule_release_digest=NULL,rule_revision=0
+    WHERE route=$1 AND collection_id=$2 AND (rule_filter IS NOT NULL OR rule_geo IS NOT NULL)`,
     keys,
   );
   if (cleared.rowCount) return { status: 'progress', removed: 1 };
