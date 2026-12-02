@@ -176,7 +176,7 @@ function ConnectedShelfJourney() {
     setPeerWrites((count) => count + 1);
   };
   const lifecycleControls = (
-    <fieldset className="grid min-w-0 gap-2 rounded-md border p-2">
+    <fieldset className="grid min-w-0 gap-2">
       <legend>Configuration visit controls</legend>
       <div className="flex min-w-0 flex-wrap gap-2">
         <Button size="sm" onClick={() => setColumns((current) => [...current].reverse())}>
@@ -339,7 +339,7 @@ function ConnectedShelfJourney() {
           />
         </div>
       )}
-      <section className="min-w-0 space-y-2 rounded-md border p-3" aria-label="Independent controlled picker">
+      <section className="min-w-0 space-y-2 border-t pt-3" aria-label="Independent controlled picker">
         <h2 className="font-semibold">Independent controlled picker</h2>
         <div className="flex min-w-0 flex-wrap gap-2">
           {peerMounted ? (

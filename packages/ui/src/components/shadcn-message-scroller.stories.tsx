@@ -33,7 +33,7 @@ const Thread = ({
   defaultScrollPosition?: 'start' | 'end';
 }) => (
   <MessageScrollerProvider defaultScrollPosition={defaultScrollPosition}>
-    <MessageScroller className="relative max-w-sm rounded-2xl border">
+    <MessageScroller className="relative max-w-sm">
       <MessageScrollerViewport aria-label="Discussion thread" className="h-72 overflow-y-auto p-4 pb-14">
         <MessageScrollerContent aria-label="Messages in the discussion thread" className="gap-3">
           {items.map((line) => (
