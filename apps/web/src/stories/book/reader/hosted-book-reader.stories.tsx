@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import { useEffect, useState } from 'react';
@@ -516,7 +516,8 @@ export const ChapterReadingTools: Story = {
 
     await userEvent.click(account);
     const accountPanel = within(account.parentElement!);
-    await expect(await accountPanel.findByText(m.book_reader_bookmarks_empty())).toBeVisible();
+    const empty = await accountPanel.findByText(m.book_reader_bookmarks_empty());
+    await waitFor(() => expect(empty).toBeVisible());
     await userEvent.click(account);
     await expect(account.parentElement).not.toHaveAttribute('open');
 
@@ -556,7 +557,8 @@ export const IndependentToolRecovery: Story = {
     const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
     await userEvent.click(account);
     const accountPanel = within(account.parentElement!);
-    await expect(await accountPanel.findByText(m.feed_action_unavailable())).toBeVisible();
+    const unavailable = await accountPanel.findByText(m.feed_action_unavailable());
+    await waitFor(() => expect(unavailable).toBeVisible());
     await userEvent.click(account);
     await expect(shortChapter).toBeVisible();
     const language = await summaryFor(canvasElement, m.book_reader_language_heading());

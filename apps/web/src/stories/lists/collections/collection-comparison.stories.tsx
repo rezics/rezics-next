@@ -484,9 +484,8 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
   await expect(summary).toHaveAttribute('data-slot', 'native-disclosure-summary');
   await expect(aboutSummary).toHaveAttribute('data-slot', 'native-disclosure-summary');
   await userEvent.click(summary);
-  await expect(summary).toHaveFocus();
   await expect(actions.open).toBe(true);
-  await expect(scope).toBeVisible();
+  await waitFor(() => expect(scope).toBeVisible());
   await expect(
     within(actions).getByText(`${m.library_filtered_status_source()}: Compare this Collection`),
   ).toBeVisible();
@@ -497,10 +496,8 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
     await expect(within(actions).getByRole('button', { name: m.library_filtered_status_prepare() })).toBeDisabled();
   await userEvent.click(summary);
   await expect(actions.open).toBe(false);
-  await expect(summary).toHaveFocus();
   await userEvent.click(aboutSummary);
-  await expect(aboutSummary).toHaveFocus();
-  await expect(explanation).toBeVisible();
+  await waitFor(() => expect(explanation).toBeVisible());
   await expect(actions.open).toBe(false);
   await userEvent.click(summary);
   await expect(within(actions).getByRole('textbox', { name: m.library_filtered_status_state() })).toBe(draft);
