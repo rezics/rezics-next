@@ -308,6 +308,26 @@ Decision: Reviewed VNDB tag and staff-credit bindings scan every native statemen
 
 VNDB weights need the exact current Kana `/vn` response for the same selected work/tag, retaining decimal rating, endpoint and response digest. Exclude user IDs, notes and votes; COPY aggregates never supply weights or statistics. Character traits and appearances use the exact selected rows, source-supported parents and separate taxonomy Schemes. `lie=true`, unsupported role codes, unavailable parents or missing current identities cannot fabricate shared Concepts or memberships. Preserve VNDB spoiler levels and character roles as distinct qualifiers. The one mapper/publisher remains the shared vocabulary flow.
 
+### Dated VNDB Work-tag observations
+
+The [capture contract](../../packages/definitions/src/vndb-work-tag-snapshot.ts) accepts an explicitly supplied
+anonymous public Work-tag aggregate. Supply version `1`, the exact Work ID independently selected for intake,
+the Work Tags URL, the calendar date of the capture and the licensed VNDB attribution. The result carries an
+immutable evidence digest and the `captured` provenance state. The digest identifies the supplied document.
+
+`capture: "display"` retains the source's three ordered spoiler modes and exact positive-ballot counts. A direct
+row's visible weight may round to `0.0`. `capture: "primary-tree"` accepts a complete ancestor closure with explicit
+primary parents and exact direct aggregates from the same capture. It retains direct scores, uses the mean of
+immediate child scores for inherited branches, and applies spoiler visibility after scoring. Counts belong to
+direct source rows. The public catalogue entity importer continues to use the separate current Kana weight
+contract. The archive and Kana API do not expose VNDB's exact direct-cache positive-ballot count as an aggregate.
+The reader uses one local JSON document and returns its dated Work-tag reading projection. [Data licence](https://vndb.org/d17#4)
+and [source display rules](https://code.blicky.net/yorhel/vndb/src/commit/d6ed06b44589564426bd6f6ec40e86710793c6bb/lib/VNWeb/VN/Page.pm#L924).
+
+```sh
+bun services/importer/src/providers/vndb/vndb-work-tag-snapshot.ts v17 .temp/vndb-v17-tag-capture.json
+```
+
 ### Bangumi facts, books and sites
 
 For actual type-1 Persons, names use `und`; `name_cn` or exact PersonDetail infobox key `简体中文名` is `zh`. Biography, names, careers and credits remain separate source facts. Career proposals require the exact Person/source key, source-owned Careers Scheme and current bound Concept. Keep Chinese names beside careers and retain the independent evidence for each. TVAnime original-run conversion reads at most 64 infobox fields and emits at most three date/end-date/episode facts; no episode or broadcaster discovery. Website fields stay distinct: official TVAnime sites are `schema:url`, descriptive links are cited P973, copyright text grants no rights. Only an admitted source site containing a public Bangumi `/subject/N` URL supplies exact P5732; Person/Character URLs, titles and adaptations never resolve identity. Game environments, genres, websites and work links use released bindings and separate citations.
@@ -410,6 +430,7 @@ A final selected-cover journal adds no media call.
   `services/kernel/test/library/list-import-vndb-http.test.ts` covers the native score choice, Progress readback and
   changed-export Library return.
 - VNDB tag seed: ≤96 selected works, 512 dictionary tags, 256 associations, 1,024 parent edges, 8 closure steps, 512 vocabulary records and 64 KiB per selected-work record. Kana reads ≤512 bound tags, each ≤64 KiB, 6 MiB total, 3.5 seconds/request and 120 seconds/run; pending replay adds no request. Growth/native evidence: `tests/showcase-tags.test.ts`, `tests/showcase-cross-provider-tags.test.ts`, `tests/showcase-publication.test.ts`, `services/kernel/test/imports/m1-cross-provider-tags.test.ts`, `services/kernel/test/imports/vndb-public-tags.test.ts`.
+- Dated VNDB Work-tag observations accept one explicitly supplied public aggregate JSON object for an independently selected Work. The reader caps input at 160 KiB and each of the three displayed spoiler modes at 512 rows. It checks the exact official Work Tags URL, capture date, contributor attribution and ODbL/DbCL terms. Individual ballot and user records are outside the input contract. [Capture contract](#dated-vndb-work-tag-observations)
 - VNDB work links/franchise relations: at most three families, 256 works/family and 32 links/owner (`W≤768`, `L≤32`); selected joins/candidates are O(W×L), dictionary work O(selected keys). No extra per-field permission queries. `tests/showcase-work-links.test.ts`, `tests/showcase-vndb-work-relations.test.ts`, `tests/showcase-franchise.test.ts` and `services/kernel/test/imports/showcase-work-links.test.ts` cover exact joins, typed reciprocal provenance, limits, adoption, reopen and facts fences.
 - Selected VNDB release dates/states: ≤64 releases, 64 vocabulary rows, 300 candidates; one date/state per Release and one status per Work; supersession depth 8 and ≤128 relation rows. `tests/showcase-vndb-releases.test.ts` and `services/kernel/test/imports/showcase-vndb-releases.test.ts` cover changed classification, retraction, reopen and reads.
 - Bangumi book seed: input passes cap at 1,000,000 relation, 1,000,000 subject, 3,000,000 subject-person and 150,000 person rows (512/1024/256/128 MiB). The pinned October 20 snapshot has 697,963 subjects (990,267,761 bytes), 2,232,175 subject-person rows and 104,055 Persons. Keep ≤32 members/family, 16 creators and 64 selected credits; excess or ambiguous source rows become gaps. `tests/showcase-book-series.test.ts` and `tests/showcase-books.test.ts` cover order, roles, endpoints, adoption and reopen; `tests/showcase-bangumi-genres.test.ts` covers complete selected-keyword recovery across a reopened paginated listing. Decision: development publication explicitly includes both independently selected book families alongside its finite cross-media selection; ordinary selected callers remain opt-in.
