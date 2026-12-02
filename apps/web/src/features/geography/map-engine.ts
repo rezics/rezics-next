@@ -3,7 +3,6 @@ import {
   Map as MapLibreMap,
   NavigationControl,
   setWorkerUrl,
-  type ExpressionSpecification,
   type GeoJSONSource,
   type LngLatBounds,
   type MapMovementEvent,
@@ -16,12 +15,12 @@ import type { GeoMapBounds, GeoMapCamera, GeoMapFeature, GeoMapViewport, MapCanv
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './map-canvas.css';
 
-const sourceId = 'rezics-geography-results';
+const sourcePrefix = 'rezics-geography-results';
 const areaLayer = 'rezics-geography-area';
 const lineLayer = 'rezics-geography-outline';
 const pointLayer = 'rezics-geography-point';
 const featureLayers = [areaLayer, lineLayer, pointLayer];
-const activeState: ExpressionSpecification = ['boolean', ['feature-state', 'selected'], false];
+const activeState = ['boolean', ['feature-state', 'selected'], false] as const;
 const normalColor = '#195a83';
 const activeColor = '#873506';
 const programmaticMove = { rezicsGeographyMove: true };
@@ -71,15 +70,14 @@ function collection(features: readonly GeoMapFeature[]): Parameters<GeoJSONSourc
   };
 }
 
-function installLayers(map: MapLibreMap, features: readonly GeoMapFeature[]) {
-  map.addSource(sourceId, { type: 'geojson', data: collection(features), promoteId: 'placementId' });
+function installLayers(map: MapLibreMap, sourceId: string) {
   map.addLayer({
     id: areaLayer,
     type: 'fill',
     source: sourceId,
     paint: {
-      'fill-color': ['case', activeState, activeColor, normalColor],
-      'fill-opacity': ['case', activeState, 0.36, 0.17],
+      'fill-color': ['case', [...activeState], activeColor, normalColor],
+      'fill-opacity': ['case', [...activeState], 0.36, 0.17],
     },
   });
   map.addLayer({
@@ -87,8 +85,8 @@ function installLayers(map: MapLibreMap, features: readonly GeoMapFeature[]) {
     type: 'line',
     source: sourceId,
     paint: {
-      'line-color': ['case', activeState, activeColor, normalColor],
-      'line-width': ['case', activeState, 3, 2],
+      'line-color': ['case', [...activeState], activeColor, normalColor],
+      'line-width': ['case', [...activeState], 3, 2],
     },
   });
   map.addLayer({
@@ -96,8 +94,8 @@ function installLayers(map: MapLibreMap, features: readonly GeoMapFeature[]) {
     type: 'circle',
     source: sourceId,
     paint: {
-      'circle-color': ['case', activeState, activeColor, normalColor],
-      'circle-radius': ['case', activeState, 8, 5],
+      'circle-color': ['case', [...activeState], activeColor, normalColor],
+      'circle-radius': ['case', [...activeState], 8, 5],
       'circle-stroke-color': '#ffffff',
       'circle-stroke-width': 2,
     },
@@ -121,6 +119,13 @@ type GeoMapOptions = Pick<
   onFailure: (accessDenied: boolean) => void;
 };
 
+interface Overlay {
+  sourceId: string;
+  featureIds: Set<string>;
+  visible: boolean;
+  pickedId: string | null;
+}
+
 export interface GeoMap {
   remove: () => void;
   setCamera: (camera: GeoMapCamera) => void;
@@ -140,6 +145,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     dragRotate: false,
     touchPitch: false,
     scrollZoom: false,
+    localIdeographFontFamily: false,
     trackResize: false,
     transformRequest: options.transformRequest,
     ...(options.locale && { locale: options.locale }),
@@ -151,9 +157,9 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
   canvas.setAttribute('aria-label', options.label);
 
   let features = options.features;
-  let featureIds = new Set(features.map(({ id }) => id));
   let selectedId = options.selectedId;
-  let pickedId: string | null = null;
+  let overlay: Overlay | null = null;
+  let overlayRevision = 0;
   let ready = false;
   let failed = false;
 
@@ -167,16 +173,58 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     });
   }
 
-  function updateSelection() {
+  function updateSelection(current: Overlay) {
+    const { sourceId, featureIds, pickedId } = current;
     const nextId = selectedId && featureIds.has(selectedId) ? selectedId : null;
     if (nextId === pickedId) return;
     if (pickedId) map.removeFeatureState({ source: sourceId, id: pickedId }, 'selected');
     if (nextId) map.setFeatureState({ source: sourceId, id: nextId }, { selected: true });
-    pickedId = nextId;
+    current.pickedId = nextId;
+  }
+
+  function replaceOverlay() {
+    const prior = overlay;
+    overlay = null;
+    if (prior) {
+      canvas.style.cursor = '';
+      if (prior.visible) for (const layer of featureLayers) map.removeLayer(layer);
+      map.removeSource(prior.sourceId);
+      // Clear the previous WebGL frame before sending the replacement to the worker.
+      if (prior.visible) map.redraw();
+    }
+    if (features.length === 0) return;
+
+    // A new source owns new tiles. An earlier source's cached geometry cannot render under this revision.
+    const next: Overlay = {
+      sourceId: `${sourcePrefix}-${++overlayRevision}`,
+      featureIds: new Set(features.map(({ id }) => id)),
+      visible: false,
+      pickedId: null,
+    };
+    overlay = next;
+    map.addSource(next.sourceId, { type: 'geojson', data: collection([]), promoteId: 'placementId' });
+    const source = map.getSource<GeoJSONSource>(next.sourceId);
+    if (!source) {
+      fail(false);
+      return;
+    }
+
+    void source
+      .setData(collection(features))
+      .then(() => {
+        if (failed || overlay !== next) return;
+        installLayers(map, next.sourceId);
+        next.visible = true;
+        updateSelection(next);
+      })
+      .catch(() => {
+        if (overlay === next) fail(false);
+      });
   }
 
   function pick(point: Point): string | undefined {
-    if (!ready || failed) return;
+    if (!overlay?.visible || failed) return;
+    const { featureIds } = overlay;
     const { x, y } = point;
     const radius = 6;
     const rows = map.queryRenderedFeatures(
@@ -197,15 +245,16 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
 
   map.on('load', () => {
     if (failed) return;
-    installLayers(map, features);
-    updateSelection();
     ready = true;
+    replaceOverlay();
+    if (failed) return;
     options.onReady();
     reportViewport('initial');
   });
-  map.on('error', ({ error }) => {
-    const accessDenied = accessWasDenied(error);
-    if (accessDenied || !ready) fail(accessDenied);
+  map.on('error', (event) => {
+    const accessDenied = accessWasDenied(event.error);
+    const overlayFailed = overlay && 'sourceId' in event && event.sourceId === overlay.sourceId;
+    if (accessDenied || !ready || overlayFailed) fail(accessDenied);
   });
   map.on('webglcontextlost', () => fail(false));
   map.on('moveend', (event: MapMovementEvent & { rezicsGeographyMove?: boolean }) => {
@@ -226,6 +275,8 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
 
   return {
     remove() {
+      failed = true;
+      overlay = null;
       observer.disconnect();
       map.remove();
     },
@@ -244,16 +295,13 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     },
     setFeatures(nextFeatures, nextSelectedId) {
       if (failed) return;
+      selectedId = nextSelectedId;
       if (features !== nextFeatures) {
         features = nextFeatures;
-        featureIds = new Set(features.map(({ id }) => id));
-        void map
-          .getSource<GeoJSONSource>(sourceId)
-          ?.setData(collection(features))
-          .catch(() => fail(false));
+        if (ready) replaceOverlay();
+      } else if (overlay?.visible) {
+        updateSelection(overlay);
       }
-      selectedId = nextSelectedId;
-      if (ready) updateSelection();
     },
     setLabel(label) {
       canvas.setAttribute('aria-label', label);

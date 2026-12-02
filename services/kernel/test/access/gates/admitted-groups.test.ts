@@ -268,6 +268,34 @@ test('Knowledge controls receive only the mounted operations for the current Acc
   ]);
 });
 
+test('Knowledge collaboration distinguishes the platform grant from the exact reading and editing scopes', async () => {
+  const gate = 'knowledge_collaboration';
+  const readScope = 'knowledge_notebook:read';
+  const reviseScope = 'knowledge_notebook:revise';
+  const readOperations = [
+    'knowledge_notebook.collaboration',
+    'knowledge_notebook.collaboration_outline',
+    'knowledge_document.collaboration_read',
+  ];
+  const editOperations = ['knowledge_document.collaboration_compare', 'knowledge_document.collaboration_revise'];
+  const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', readScope]);
+  const reviseOnly = await bearer(ordinaryId, undefined, ['exposure:read', reviseScope]);
+  const both = await bearer(ordinaryId, undefined, ['exposure:read', readScope, reviseScope]);
+
+  expect(await read(both)).not.toContain(gate);
+  await grant(ordinaryId, `gate:${gate}`);
+  try {
+    expect(await read(readOnly, readOperations)).toContain(gate);
+    expect(await read(reviseOnly, editOperations)).toContain(gate);
+    expect(await read(both, [...readOperations, ...editOperations])).toContain(gate);
+  } finally {
+    await pool.query(
+      'DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action=$4',
+      [GLOBAL_CONTEXT.route, GLOBAL_CONTEXT.id, ordinaryId, `gate:${gate}`],
+    );
+  }
+});
+
 test('Library label controls receive exact mounted operations only for a scoped viewer of an admitted group', async () => {
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:read', 'library_entry:list']);
   const writeOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:update']);

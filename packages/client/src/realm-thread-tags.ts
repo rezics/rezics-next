@@ -1,4 +1,4 @@
-export type RealmThreadTag = Readonly<{ id: string; name: string; topicCount?: number }>;
+export type RealmThreadTag = Readonly<{ id: string; name: string; minimumTopicCount: number }>;
 export type RealmTaggedDiscussion = Readonly<{ id: string; boardId: string; title: string | null }>;
 export type RealmThreadTagQuery = Readonly<{ tag?: string; tagCursor?: string; threadCursor?: string }>;
 export type RealmThreadTagPage = Readonly<{
