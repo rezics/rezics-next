@@ -3,10 +3,12 @@ import { admitGroup, authorizeExposureGroup } from '../access/gates/admission.ts
 import { GEO_IMPORT_GATE, GEO_MANAGE_GATE, GEO_READ_GATE } from '../access/gates/catalogue.ts';
 import { resourceAuthorization } from '../access/resource-authorization.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
 import {
   createNativePlacePinEvidence,
   createNativePlaceReadEvidence,
   createNativePlaceWriteEvidence,
+  readPlaceDetails,
   readPlaceGeometryPins,
 } from '../geo/gazetteer/index.ts';
 import type { PlaceRoutePorts } from '../geo/gazetteer/http.ts';
@@ -21,13 +23,14 @@ import type { KeyRing } from '../tokens/seal.ts';
 
 const group = { 'geo:read': GEO_READ_GATE, 'geo:import': GEO_IMPORT_GATE, 'geo:manage': GEO_MANAGE_GATE } as const;
 
-export function readNativeGeoSelection(
+export async function readNativeGeoSelection(
   deps: {
     pool: Pool;
     routeKey: Uint8Array;
     access: () => Access;
     actor: Actor;
     deadline: number;
+    administrativeArea?: string;
   },
   exactVersions: readonly SelectedLocation[],
 ) {
@@ -38,7 +41,16 @@ export function readNativeGeoSelection(
     deadline,
     prepareSubjectRead: (resource) => accessCheck(access(), actor, 'subject:read', resource, { pool, deadline }),
   });
-  return readPlaceGeometryPins(pool, exactVersions, evidence, deadline);
+  const admitted = await readPlaceGeometryPins(pool, exactVersions, evidence, deadline);
+  const area = deps.administrativeArea;
+  if (area === undefined) return admitted;
+  const related = new Set<string>();
+  for (const { subjectId, versionId } of exactVersions) {
+    if (!admitted.has(subjectId)) continue;
+    const current = await readPlaceDetails(pool, { subjectId }, evidence, deadline);
+    if (current?.geometryVersionId === versionId && current.parents.includes(area)) related.add(subjectId);
+  }
+  return related;
 }
 
 export function composeGeoGazetteer(deps: {
@@ -96,31 +108,41 @@ export function composeGeoGazetteer(deps: {
   const places: PlaceRoutePorts = {
     pool,
     readEvidence: evidence,
-    assertAccess: (actor, action, deadline) =>
-      admitGroup({ pool, access, clock, actor, group: group[action], clientAction: action, deadline }),
+    async assertAccess(actor, action, deadline) {
+      await admitGroup({ pool, access, clock, actor, group: group[action], clientAction: action, deadline });
+      if (action === 'geo:read') return;
+      const check = await accessCheck(access(), actor, action, globalContextAnchor.resource, { pool, deadline });
+      if (!(await withBoundedReadConnection(pool, deadline, check))) throw new ProblemError('forbidden');
+    },
     authorization(actor, action, subjectId, deadline) {
       const route = routeOf(subjectId);
       if (route === null) throw new ProblemError('invalid_request');
-      return resourceAuthorization({
+      const native = resourceAuthorization({
         access: access(),
         actor,
         action,
-        anchor: {
-          resource: globalContextAnchor.resource,
-          validate: async (client, time) =>
-            (await globalContextAnchor.validate(client, time)) &&
-            authorizeExposureGroup({
+        anchor: globalContextAnchor,
+        context: { pool, deadline, partition: partitionOf(route) },
+      });
+      return {
+        ...native,
+        async prepare(attempt) {
+          const time = attempt.time;
+          if (
+            !(await authorizeExposureGroup({
               access: access(),
               actor,
               group: group[action],
               clientAction: action,
               context: { pool, deadline, time },
-              client,
               at: authoritativeTimeValue(time),
-            }),
+            }))
+          )
+            throw new ProblemError('platform_closed');
+          if (!(await evidence(actor, deadline).canReadSubject(subjectId))) throw new ProblemError('not_found');
+          return native.prepare?.(attempt);
         },
-        context: { pool, deadline, partition: partitionOf(route) },
-      });
+      };
     },
     async writeEvidence(actor, deadline, subjectIds) {
       const checks = new Map<string, AccessCheck>();

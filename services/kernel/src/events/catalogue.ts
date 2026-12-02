@@ -1,5 +1,4 @@
 import { PLACE_EVENTS } from '../geo/gazetteer/events.ts';
-import { GEO_SUBSCRIPTION_EVENTS } from '../library/geo-subscription-events.ts';
 import { memoizedValue } from '../memoized.ts';
 import { RECENT_SEARCH_EVENTS, TRENDING_SEARCH_EVENTS, SEARCH_ERASURE_EVENTS } from '../search/query-events.ts';
 import { Type, type TSchema } from 'typebox';
@@ -19,6 +18,15 @@ import { SEARCH_IDENTITY_EVENTS } from '../search/identity-epoch-participant-eve
 
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 const digest = Type.String({ pattern: '^sha256:[0-9a-f]{64}$' });
+const spatialEvents = Object.fromEntries(
+  ['frame', 'anchor', 'binding'].flatMap((resource) =>
+    ['create', 'revise', 'delete'].map((action) => [
+      `com.rezics.geo.spatial.${resource}.${action}.v1`,
+      Type.Object({}, { additionalProperties: false }),
+    ]),
+  ),
+);
+
 function productEventTypes() {
   return memoizedValue(
     productEventTypes,
@@ -43,7 +51,7 @@ function productEventTypes() {
         ...contentDeclaredEvents(),
         ...FOOTPRINT_EVENTS,
         ...PLACE_EVENTS,
-        ...GEO_SUBSCRIPTION_EVENTS,
+        ...spatialEvents,
         ...LIBRARY_EVENTS,
         ...GEO_SUBSCRIPTION_EVENTS,
         ...launcherEvents(),

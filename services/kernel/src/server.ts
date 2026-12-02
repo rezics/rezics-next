@@ -341,7 +341,6 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       routeKey: config.routeKey,
       clock: defaults.clock,
       ...(search === undefined ? {} : { search }),
-      ...(geo === undefined ? {} : { geo }),
     });
     const economyConfig =
       config.economyBookId === undefined || config.economyNode === undefined
@@ -418,7 +417,6 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
           routeKey: config.routeKey,
           clock: defaults.clock,
           ...(search === undefined ? {} : { search }),
-          ...(geo === undefined ? {} : { geo }),
         });
         if (openSearch && searchConfig) {
           if (!rated) throw new Error('Discovery Subject source composition is incomplete');

@@ -32,7 +32,8 @@ export function geoSubscriptionSources(deps: {
         deadline,
         prepareSubjectRead: (resource) => accessCheck(access(), actor, 'subject:read', resource, { pool, deadline }),
       });
-      return (await source.isSourceCurrent(version.source)) ? version : null;
+      if (!(await source.isSourceCurrent(version.source))) return null;
+      return version.location?.geometry.type === 'Point' ? version : { ...version, location: null };
     },
   };
 }
