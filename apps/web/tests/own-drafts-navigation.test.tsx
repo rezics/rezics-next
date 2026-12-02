@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { act } from 'react';
+import { m } from '../src/paraglide/messages.js';
 import type { OwnDraftPageData, OwnDraftReader } from '../src/threads/own-drafts/model';
 import { accountId, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
 
@@ -252,8 +253,12 @@ test.each(['viewer', 'epoch'] as const)('%s mismatch permanently retires paginat
   try {
     await f.render({ identity, active: true, reader });
     await f.click('Continue to older drafts');
-    expect(f.host.textContent).toContain('This private inventory is unavailable for the current account.');
+    expect(f.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_denied({}, { locale: 'en' }));
+    expect(f.host.textContent).not.toContain('Admitted window');
+    expect(f.host.textContent).not.toContain('Retired window');
     expect([...f.host.querySelectorAll('button')]).toHaveLength(0);
+    await f.render({ identity, active: false, reader });
+    expect(f.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_sign_in({}, { locale: 'en' }));
     expect(reads).toBe(2);
   } finally {
     await f.close();

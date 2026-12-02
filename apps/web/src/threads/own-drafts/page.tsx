@@ -917,12 +917,12 @@ function BoundOwnDraftsPage({
 
   if (!active || !current()) {
     return (
-      <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6">
+      <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6">
         <h1 ref={inventoryHeading} tabIndex={-1} className="text-2xl font-semibold">
           {m.own_drafts_title({}, { locale })}
         </h1>
-        <p role="status">{m.own_drafts_sign_in({}, { locale })}</p>
-      </main>
+        <p role="status">{(page?.state === 'denied' ? m.own_drafts_denied : m.own_drafts_sign_in)({}, { locale })}</p>
+      </div>
     );
   }
 
@@ -932,7 +932,7 @@ function BoundOwnDraftsPage({
         ? (selection.entry.title ?? m.own_drafts_no_title({}, { locale }))
         : m.own_drafts_title({}, { locale });
     return (
-      <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6" aria-busy={selection.state === 'loading'}>
+      <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6" aria-busy={selection.state === 'loading'}>
         <Button
           type="button"
           variant="outline"
@@ -1232,12 +1232,12 @@ function BoundOwnDraftsPage({
             ) : null}
           </>
         ) : null}
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6" aria-busy={!page || page.state === 'loading'}>
+    <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6" aria-busy={!page || page.state === 'loading'}>
       <h1 ref={inventoryHeading} tabIndex={-1} className="text-2xl font-semibold">
         {m.own_drafts_title({}, { locale })}
       </h1>
@@ -1253,7 +1253,6 @@ function BoundOwnDraftsPage({
           </Button>
         </div>
       ) : null}
-      {page?.state === 'denied' ? <p role="status">{m.own_drafts_denied({}, { locale })}</p> : null}
       {page?.state === 'unavailable' ? (
         <div className="space-y-2" role="alert">
           <p>{m.own_drafts_unavailable({}, { locale })}</p>
@@ -1351,6 +1350,6 @@ function BoundOwnDraftsPage({
           </div>
         </>
       ) : null}
-    </main>
+    </div>
   );
 }
