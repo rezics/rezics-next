@@ -4,6 +4,7 @@ import { useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
+import { websiteSignInHref } from '../session/return-target';
 import { getLocale } from '../paraglide/runtime.js';
 import { exportKnowledgePublicTransferRequest } from './transfer-server';
 import {
@@ -27,6 +28,7 @@ export function KnowledgeTransferCaller({
   binding = null,
   blocked = false,
   lifetime = '',
+  signInReturn,
   onSourceLost,
 }: {
   source: KnowledgeTransferSource;
@@ -36,6 +38,7 @@ export function KnowledgeTransferCaller({
   binding?: KnowledgeTransferBinding | null;
   blocked?: boolean;
   lifetime?: string;
+  signInReturn?: string;
   onSourceLost?: () => void;
 }) {
   const client = useQueryClient();
@@ -75,6 +78,7 @@ export function KnowledgeTransferCaller({
   const admitted = !!viewer && !!csrfToken && exposure.state === 'signed-in' && exposure.observation.subject === viewer;
   const canExport = (source.representation === 'public' ? publicExport : ownExport) === 'available';
   const canCopy = admitted && [copy, owned, outline, privateRead].every((value) => value === 'available');
+  const signInHref = signInReturn && session.state === 'signed-out' ? websiteSignInHref(signInReturn) : undefined;
   const owner = JSON.stringify([
     source,
     viewer,
@@ -139,6 +143,7 @@ export function KnowledgeTransferCaller({
       blocked={blocked}
       canExport={canExport}
       canCopy={canCopy}
+      signInHref={signInHref}
       {...(onSourceLost ? { onSourceLost } : {})}
     />
   );

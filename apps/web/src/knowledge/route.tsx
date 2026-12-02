@@ -8,6 +8,7 @@ import { readerSessionSource } from '../reader/lifetime';
 import { getLocale } from '../paraglide/runtime.js';
 import { KnowledgeDocumentPage } from './page';
 import {
+  knowledgeExactHref,
   readKnowledgeDocument,
   sameKnowledgeRequest,
   type KnowledgeReadRequest,
@@ -172,17 +173,27 @@ export function KnowledgeDocumentCaller({
         request={request}
         page={page}
         onRetry={retry}
-        transfer={(document, onSourceLost) => (
-          <KnowledgeTransferCaller
-            key={`${document.documentId}:${document.revisionId}`}
-            source={{ representation: 'public', documentId: document.documentId, revisionId: document.revisionId }}
-            title={document.title}
-            publicPreview={{ licence: document.licence, provenance: document.provenance ?? null }}
-            lifetime={document.publicationId}
-            locale={request.locale}
-            onSourceLost={onSourceLost}
-          />
-        )}
+        transfer={(document, onSourceLost) => {
+          const exactAddress = knowledgeExactHref(request.locale, document.documentId, document.revisionId, {
+            sha256: document.sourceSha256,
+            publicationId: document.publicationId,
+            ...(request.citation?.blockId !== undefined ? { blockId: request.citation.blockId } : {}),
+          });
+          return (
+            <KnowledgeTransferCaller
+              key={`${document.documentId}:${document.revisionId}`}
+              source={{ representation: 'public', documentId: document.documentId, revisionId: document.revisionId }}
+              title={document.title}
+              publicPreview={{ licence: document.licence, provenance: document.provenance ?? null }}
+              lifetime={document.publicationId}
+              locale={request.locale}
+              signInReturn={
+                subjectReturn ? `${exactAddress}&returnTo=${encodeURIComponent(subjectReturn)}` : exactAddress
+              }
+              onSourceLost={onSourceLost}
+            />
+          );
+        }}
       />
     </>
   );
