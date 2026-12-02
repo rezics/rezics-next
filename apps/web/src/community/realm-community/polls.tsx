@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   Pagination,
@@ -18,6 +18,7 @@ import { useSession } from '../../session/query';
 import { threadLocation } from '../../threads/thread-href';
 import { useSpacePageLifetime } from '../space-page-lifetime';
 import { pollDirectoryHref, pollDirectoryReturnHref, pollDirectorySearch } from './polls-address';
+import { currentPollDirectoryViewer } from './polls-admission';
 import type { PollDirectoryResult } from './polls-server';
 import { realmVisit } from './views';
 
@@ -53,13 +54,26 @@ export function RealmCommunityPolls({
   const observation = reader.state === 'signed-in' ? reader.observation : undefined;
   const subject =
     session.state === 'signed-in' && observation?.subject === session.subject ? session.subject : undefined;
+  const router = useRouter();
   const location = useLocation();
-  const { path } = realmVisit(location.publicHref);
+  const origin = location.publicHref;
+  const { path } = realmVisit(origin);
   const search = pollDirectorySearch(location.search);
   const { status, cursor } = search;
-  const authorized = admission === 'available' && pageCurrent && current() && !!subject;
+  const queryKey = ['realm-polls', realmId, status, cursor, locale, origin, subject, observation?.id];
+  function visitIsCurrent() {
+    return (
+      current() &&
+      (!lifetime || lifetime.admission.realmId === realmId) &&
+      getLocale() === locale &&
+      router.state.location.publicHref === origin &&
+      !!subject &&
+      !!currentPollDirectoryViewer(client, observation)
+    );
+  }
+  const authorized = admission === 'available' && pageCurrent && visitIsCurrent();
   const directory = useQuery({
-    queryKey: ['realm-polls', realmId, status, cursor, locale, subject, observation?.id],
+    queryKey,
     enabled: authorized,
     gcTime: 0,
     retry: false,
@@ -67,9 +81,10 @@ export function RealmCommunityPolls({
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
     queryFn: async ({ signal }): Promise<PollDirectoryResult> => {
-      if (!current() || !subject) return { state: 'denied' };
+      if (!subject || !visitIsCurrent()) return { state: 'denied' };
       const { readRealmPollDirectory } = await import('./polls-server');
       signal.throwIfAborted();
+      if (!visitIsCurrent()) return { state: 'denied' };
       return readRealmPollDirectory({
         data: { realmId, status, ...(cursor === undefined ? {} : { cursor }), viewerId: subject },
         signal,
@@ -78,7 +93,10 @@ export function RealmCommunityPolls({
   });
   useEffect(() => {
     if (directory.data?.state === 'denied' && directory.data.refreshExposure && observation)
-      void client.invalidateQueries({ queryKey: viewerExposureQuery(observation).queryKey, exact: true });
+      void client.invalidateQueries(
+        { queryKey: viewerExposureQuery(observation).queryKey, exact: true },
+        { cancelRefetch: false },
+      );
   }, [client, directory.data, observation]);
 
   const view: DirectoryView =
@@ -95,8 +113,13 @@ export function RealmCommunityPolls({
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const navigate = useNavigate();
   const href = pollDirectoryHref(path, { status });
-  function visit(event: MouseEvent<HTMLAnchorElement>) {
-    if (!authorized || !current()) {
+  function resultIsCurrent() {
+    const active = client.getQueryState(queryKey);
+    return visitIsCurrent() && active?.data === directory.data && active?.fetchStatus === 'idle';
+  }
+
+  function visit(event: MouseEvent<HTMLAnchorElement>, needsResult = false) {
+    if (!(needsResult ? resultIsCurrent() : visitIsCurrent())) {
       event.preventDefault();
       return;
     }
@@ -156,7 +179,7 @@ export function RealmCommunityPolls({
                       )}
                       className="inline-flex min-h-8 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
                       onClick={(event) => {
-                        if (!current()) event.preventDefault();
+                        if (!resultIsCurrent()) event.preventDefault();
                       }}
                     >
                       {poll.question}
@@ -183,7 +206,7 @@ export function RealmCommunityPolls({
               <PaginationContent role="list">
                 {cursor ? (
                   <PaginationItem>
-                    <PaginationLink href={href} size="default" onClick={visit}>
+                    <PaginationLink href={href} size="default" onClick={(event) => visit(event, true)}>
                       {m.realms_first_page()}
                     </PaginationLink>
                   </PaginationItem>
@@ -194,7 +217,7 @@ export function RealmCommunityPolls({
                       aria-label={m.prq_next()}
                       text={m.prq_next()}
                       href={pollDirectoryHref(path, { status, cursor: view.page.next })}
-                      onClick={visit}
+                      onClick={(event) => visit(event, true)}
                     />
                   </PaginationItem>
                 ) : null}
@@ -212,11 +235,22 @@ export function RealmCommunityPolls({
                 : m.realm_polls_unavailable()}
           </p>
           {view.state === 'expired' ? (
-            <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={href} onClick={visit}>
+            <a
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              href={href}
+              onClick={(event) => visit(event, true)}
+            >
               {m.realms_first_page()}
             </a>
           ) : authorized && view.state === 'unavailable' ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => void directory.refetch()}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (resultIsCurrent()) void directory.refetch();
+              }}
+            >
               {m.thread_poll_refresh()}
             </Button>
           ) : null}

@@ -108,6 +108,15 @@ async function projectDetail(client: PoolClient, entry: Summary & { members: Mes
 
 type Operation<T> = (store: MessagingStore, client: PoolClient, accountId: string) => Promise<T>;
 
+export async function requireMessagingViewer(client: PoolClient, allowed: AccessCheck, accountId: string) {
+  if (!(await allowed(client))) throw new ProblemError('forbidden');
+  const route = routeOf(accountId);
+  if (route === null) throw new ProblemError('forbidden');
+  const current = await readAccountCommandState(client, route, accountId);
+  if (current?.state !== 'active' || current.fenced || current.kind !== 'actor') throw new ProblemError('forbidden');
+  if (!(await readExplicitExposureGrant(client, MESSAGING_GATE, accountId))) throw new ProblemError('platform_closed');
+}
+
 export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, tokens: KeyRing) {
   const id = t.String({ pattern: idPattern, minLength: 36, maxLength: 36 });
   const closed = { additionalProperties: false } as const;
@@ -184,14 +193,7 @@ export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, t
     try {
       return await admission.run('normal', job, async (permit) => {
         const allowed = await ctx.authorize({ route, id: accountId }, permit);
-        const authorizeViewer = async (client: PoolClient) => {
-          if (!(await allowed(client))) throw new ProblemError('forbidden');
-          const current = await readAccountCommandState(client, route, accountId);
-          if (current?.state !== 'active' || current.fenced || current.kind !== 'actor')
-            throw new ProblemError('forbidden');
-          if (!(await readExplicitExposureGrant(client, MESSAGING_GATE, accountId)))
-            throw new ProblemError('platform_closed');
-        };
+        const authorizeViewer = (client: PoolClient) => requireMessagingViewer(client, allowed, accountId);
         if (!mutation) {
           return withBoundedReadOnlyTransaction(pool, job.deadline, async (client) => {
             await authorizeViewer(client);

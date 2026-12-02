@@ -17,6 +17,8 @@
     "organization:create",
     "subject:create",
     "subject:batch_write",
+    "geo:import",
+    "geo:manage",
     "source_statistic:write",
     "source_fence:read",
     "source_fence:takedown",

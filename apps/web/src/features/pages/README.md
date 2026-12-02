@@ -408,6 +408,9 @@ appearance. The compact projection shows selected current facts and a statement-
 inline spoilers removed, while the character's ordinary Subject route owns its full reading. It
 does not fetch VNDB from a native visit.
 
+Recurring birthdays on a Character display the localized month and day. The released stated age
+is a profile fact with years as its unit. Appearance ages continue to come from the exact relationship qualifier.
+
 The attributed Ever17 Storybook recording preserves the 8, 10 and 16 visible character records at the
 three source preferences. Database metadata, locally written descriptions and placeholder portraits
 carry the separate provenance described in the fixture owner notes.

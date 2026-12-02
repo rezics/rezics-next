@@ -99,6 +99,7 @@ import {
   type VndbCreditVocabularyRequirement,
 } from '../showcase/vndb/showcase-vndb-credits.ts';
 import type { VndbCreditVocabularyReadFailure } from '../showcase/vndb/vndb-staff-credits.ts';
+import { vndbTagCandidatesToRetain } from '../showcase/vndb/vndb-public-tags.ts';
 import {
   parseVndbCharacterProfileReferences,
   planVndbCharacterProfile,
@@ -2511,6 +2512,8 @@ export type CrossMediaSeedExtras = {
   sourceSnapshotAsOf?: string;
   vocabularyAdmission?: ImporterOptions['vocabularyAdmission'];
   vocabularyAdmissions?: readonly NonNullable<ImporterOptions['vocabularyAdmission']>[];
+  /** A bounded public-tag read could not represent the Work's whole selected set. */
+  tagRefreshWithheld?: readonly string[];
   /** Native IDs returned by the common explicit reviewed-catalogue publisher. */
   episodeCatalogueSubjects?: Readonly<Record<string, string>>;
   entitiesFirst?: boolean;
@@ -2584,6 +2587,7 @@ export async function seedCrossMedia(
     ...(extras?.vocabularyAdmissions ?? []),
     ...(episodeBindings ? [showcaseEpisodeVocabularyAdmission(episodeBindings)] : []),
   );
+  const tagRefreshWithheld = new Set(extras?.tagRefreshWithheld);
   let importer!: ReturnType<typeof createImporter>;
   let graphStore: CrossMediaGraph | undefined;
   const openGraph = () => (graphStore ??= new CrossMediaGraph(importer.session.store.database));
@@ -2640,10 +2644,12 @@ export async function seedCrossMedia(
     ...(vocabularyAdmission ? { vocabularyAdmission } : {}),
     separatelyOwnedCandidates(candidates) {
       const graphOwned = openGraph().ownedCandidates(candidates);
-      if (!hasBangumiFidelityInput || reconcileBangumiFidelity) return graphOwned;
+      const heldTags = vndbTagCandidatesToRetain(candidates, tagRefreshWithheld, crossMediaAliases.vndb);
+      const retained = heldTags.length ? new Set([...graphOwned, ...heldTags]) : graphOwned;
+      if (!hasBangumiFidelityInput || reconcileBangumiFidelity) return retained;
       // Baseline and unbound passes cannot reconcile vocabulary facts from the bound fidelity pass.
       return new Set([
-        ...graphOwned,
+        ...retained,
         ...candidates
           .filter((candidate) => ownsBangumiCharacterFidelityCandidate(candidate, crossMediaAliases.bangumi))
           .map(({ candidate }) => candidate),
@@ -3964,6 +3970,7 @@ async function runSeedCli(
       vndbCharacterProfileBindings: characterProfileBindings,
       ...(episodeCatalogueSubjects ? { episodeCatalogueSubjects } : {}),
       ...(vocabularyAdmissions.length ? { vocabularyAdmissions } : {}),
+      ...(preparedPublicTags ? { tagRefreshWithheld: preparedPublicTags.tagRefreshWithheld } : {}),
       ...(gameGenreBindings ? { bangumiGameGenreBindings: gameGenreBindings } : {}),
       ...(gameEnvironmentBindings ? { bangumiGameEnvironment: { bindings: gameEnvironmentBindings } } : {}),
       bangumiGenrePort: importPort,

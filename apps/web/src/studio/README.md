@@ -977,6 +977,11 @@ Post/thread and account/authn epoch before its existing owner href can open Book
 replacement, including the same viewer, aborts requests and discards late responses. This creates a private outline;
 the Post body, visibility and ordinary article publication lifecycle remain independent.
 
+Before the Book has a publication and while the opening remains a draft, the writer can use Subject search on
+that same opening and save the chosen references through its existing conditional revision. The save preserves
+the Book and Post identity. A Subject-only save keeps the manuscript and editor history. Studio leaves device
+draft recovery focused on manuscript content. Content owns prepublication admission and public discovery.
+
 Sources read before design: this owner note, `routes/studio.tsx`, `account-port.ts`, `workspace.tsx`,
 `hosted-actions.ts`, `hosted-contract.ts`, `hosted-native.ts`, `hosted-inventory.ts`, the native
 [Hosted catalogue authoring contract](../../../../services/kernel/src/content/hosted-chapters.md#authoring-and-release),

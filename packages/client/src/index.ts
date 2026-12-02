@@ -23,6 +23,7 @@ import type { BuyerPaymentMethodRoutes } from './buyer-payment-methods.ts';
 import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/request.ts';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
 import type { KnowledgeCollaborationRoutes, KnowledgeCollaboratorRoutes } from './knowledge-collaboration.ts';
+import type { KnowledgePortabilityAccounts, KnowledgePortabilityRoutes } from './knowledge-portability.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
 import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
@@ -43,6 +44,21 @@ export {
   withPlatformClosedRecognition,
 } from './platform-closed.ts';
 
+export {
+  geoBatchGet,
+  geoQuery,
+  geoPlaceGet,
+  geoPlaceSearch,
+  geoPlaceReverse,
+  geoPlaceCandidate,
+  geoPlaceBoundaryCandidate,
+  geoPlaceProposeBoundary,
+  geoPlaceAdopt,
+  geoPlacePropose,
+  geoPlaceRetire,
+  type GeoCommandOptions,
+  type GeoReadOptions,
+} from './geo.ts';
 export {
   contentFavorites,
   type FavoriteEntry,
@@ -329,8 +345,8 @@ type ClientApp = Elysia<
           definitions: InstalledDefinitionRoutes;
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
-          knowledge: KnowledgeCollaborationRoutes;
-          accounts: InstalledAccountRoutes;
+          knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
+          accounts: KnowledgePortabilityAccounts<InstalledAccountRoutes>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

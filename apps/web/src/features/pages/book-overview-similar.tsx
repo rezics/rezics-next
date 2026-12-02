@@ -18,6 +18,7 @@ import { OutgoingRelations, statementItems, type Item, type OverviewValue } from
 import { OverviewSection, useOverview, viewHref } from './overview-section';
 import { subjectCanonicalQuery, subjectRatingQuery } from './subject-queries';
 import { hasPublicMean } from './subject-ratings';
+import { subjectStreamHref } from './subject-streams';
 import { pageText, spoilerLevel } from './shared';
 
 export const similarBookProperty = 'rezics:bangumiRelatedTo';
@@ -49,7 +50,7 @@ export function BookOverviewSimilar({ node }: { node: string }) {
       node={node}
       value={value}
       items={[...unique.values()]}
-      href={href}
+      href={subjectStreamHref(href, node)}
     />
   );
 }

@@ -8,12 +8,23 @@ import { discoveryCandidateScanBound } from './service-request.ts';
 export const GEO_SEARCH_PREFIX_LIMIT = 100;
 const GEO_SEARCH_ROUNDS = 3;
 const GEO_CURSOR_VERSION = 'geo-v1';
+export const GEO_PREPARATION_CURSOR = 'geo-preparation-v1';
 const GEO_POSITION_MAX_BYTES = 768;
 const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const versionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function unavailable(): never {
   throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+}
+
+export class GeoSearchPagePreparing extends ProblemError {
+  constructor(readonly next: string) {
+    super('index_not_ready', { headers: { 'retry-after': '1' } });
+  }
+}
+
+export function geoSearchPreparationNext(error: unknown): string | undefined {
+  return error instanceof GeoSearchPagePreparing ? error.next : undefined;
 }
 
 function position(value: unknown): value is string {

@@ -1,6 +1,8 @@
 import { carryRecoveryCut, recoveryCut, type RecoveryCut } from './recovery-cut.ts';
 import {
   geoSearchAfter,
+  GEO_PREPARATION_CURSOR,
+  GeoSearchPagePreparing,
   matchSearchGeo,
   readGeoDistancePage,
   readGeoRankPage,
@@ -1298,6 +1300,13 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         invalid('/cursor', 'invalid_format');
       }
       if (cursor?.ok && geo) cursor = { ...cursor, after: readGeoSearchAfter(geo, cursor.after) };
+      const preparationCheckpoint = geo && cursor?.after[0] === GEO_PREPARATION_CURSOR ? cursor.after[1] : undefined;
+      const geoOpeningAfter =
+        typeof preparationCheckpoint === 'string' && /^[A-Za-z0-9_-]{43}$/.test(preparationCheckpoint)
+          ? cursor!.after.length > 2
+            ? cursor!.after.slice(2)
+            : undefined
+          : cursor?.after;
       const geographicCohort = geo && !distanceOrder ? await sourceRequest(() => searchGeoCohort(geo)) : undefined;
       const directGeo = geo !== undefined;
 
@@ -1929,7 +1938,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     geo: geo.basis,
                     index: directIndexUuid,
                     cohort: geographicCohort ? [...geographicCohort].sort() : null,
-                    start: cursor?.after ?? null,
+                    start: geoOpeningAfter ?? null,
                   })!,
                 )
                 .digest('hex')
@@ -1956,7 +1965,23 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 await assertCurrentRelease();
                 if (!(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
                 const owner = createHash('sha256').update(principal).digest('hex');
-                await sourceRequest(() => scopePreparation.saveGeoPage(geoScope, owner, record, progress, deadline));
+                const saved = await sourceRequest(() =>
+                  scopePreparation.saveGeoPage(geoScope, owner, record, progress, deadline),
+                );
+                if (saved && readContext?.geoConsumer) {
+                  const checkpoint = createHash('sha256').update(canonicalize(progress.frontier)!).digest('base64url');
+                  const next = await encodeSearchCursor(
+                    cursors,
+                    binding,
+                    {
+                      generation,
+                      ...directCursor,
+                      after: geoSearchAfter(geo, [GEO_PREPARATION_CURSOR, checkpoint, ...(geoOpeningAfter ?? [])]),
+                    },
+                    now,
+                  );
+                  throw new GeoSearchPagePreparing(next);
+                }
               },
             });
             if (record) settleGeoPage = () => scopePreparation.settleGeoPage(geoScope, record, deadline);
@@ -1980,7 +2005,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                   ...preparation,
                   geo,
                   limit,
-                  ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                  ...(geoOpeningAfter === undefined ? {} : { after: geoOpeningAfter }),
                   readCandidates: readGeoCandidates,
                 }),
               )
@@ -1988,7 +2013,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 readGeoRankPage({
                   ...preparation,
                   limit,
-                  ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                  ...(geoOpeningAfter === undefined ? {} : { after: geoOpeningAfter }),
                   readCandidates: readGeoCandidates,
                   async read(after, size) {
                     const page = await readGeoHits(geographicCohort, after, size);

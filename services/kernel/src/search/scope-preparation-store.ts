@@ -161,20 +161,20 @@ export function createScopePreparationStore(pool: Pool, prefix: string, work?: W
       previous: GeoScopeRecord<Position> | undefined,
       progress: GeoPageProgress<Position>,
       deadline: number,
-    ): Promise<void> {
+    ): Promise<boolean> {
       const now = Date.now();
       const state = JSON.stringify(progress);
       if (previous) {
-        await query(
+        const updated = await query(
           deadline,
           `UPDATE search.scope_preparation SET ordered_state=$4,revision=revision+1
            WHERE partition_no=0 AND prefix=$1 AND scope_id=$2 AND revision=$3
              AND state='ready' AND definition->>'kind'='geo-page' AND expires_at=$5 AND expires_at>$6`,
           [prefix, scopeId, previous.revision, state, previous.expires_at, now],
         );
-        return;
+        return updated.rowCount === 1;
       }
-      await withScopePreparationTransaction(pool, deadline, async (client) => {
+      return withScopePreparationTransaction(pool, deadline, async (client) => {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
           JSON.stringify(['search.geo-page', prefix, owner]),
         ]);
@@ -193,13 +193,14 @@ export function createScopePreparationStore(pool: Pool, prefix: string, work?: W
         );
         if (active.rowCount === GEO_SCOPE_ACCOUNT_LIMIT)
           throw new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
-        await client.query(
+        const inserted = await client.query(
           `INSERT INTO search.scope_preparation
            (partition_no,prefix,scope_id,definition,frontier,ordered_state,due_at,expires_at,state)
            VALUES (0,$1,$2,$3,'{}'::jsonb,$4,$5,$6,'ready')
            ON CONFLICT (partition_no,prefix,scope_id) DO NOTHING`,
           [prefix, scopeId, JSON.stringify({ kind: 'geo-page', owner }), state, now, now + GEO_SCOPE_LIFETIME_MS],
         );
+        return inserted.rowCount === 1;
       });
     },
     async resetGeoPage(scopeId: string, previous: GeoScopeRecord<GeoPagePosition>, deadline: number) {

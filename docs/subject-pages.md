@@ -201,9 +201,10 @@ Book Overview keeps the shelf state and collection shortcut together. Library op
 and public collections. More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
-excerpt. Book Overview links to the canonical Reviews view after the window. Review title search opens that view and
+excerpt. Book Overview links to the canonical Reviews view after the window. Review text search opens that view and
 starts a fresh review window in the current place. When an admitted rating criterion is available, Filters uses its
-native query and retains any title search. The review card supplies author identity, media and permitted actions.
+native query and retains the text query. The query matches titles and the current opening's unspoiled text.
+The review card supplies author identity, media and permitted actions.
 Reviewer totals, a follow target and reader-assigned review tags are outside that card read. Atlas and Harbour Lights
 supply those examples as local Storybook data. Following in those demos updates the shown follower count for the visit.
 Reviews use unboxed rows, a linked title, and the shared feed engagement bar. The bar reads reactions and comment
@@ -268,6 +269,9 @@ node and cursor. Moving focus cancels automatic restoration. Subject, source inc
 reader or credential replacement retires the preceding reading, including A-to-B-to-A. Read retirement never clears
 private drafts or cancels a command. Canonical work links use only the currently admitted native disclosure; no
 parent resolver or per-target read is added.
+
+The hosted reading link carries the validated literary address through publication selection and chapter reading.
+Returning restores the originating Contents or Editions visit with its native window and reader anchor.
 
 Decision: Previous retains at most eight prior addresses, evicting the oldest; it reloads current native facts and restores focus only when the exact assertion remains disclosed. A removed row leaves a currentness message and the available Restart or Next actions.
 

@@ -5,6 +5,7 @@ import {
   KnowledgeReferencesSchema,
 } from './knowledge-portable.ts';
 import { t } from 'elysia';
+import { KNOWLEDGE_BACKUP_DOCUMENT_LIMIT } from './knowledge-restore-portable.ts';
 
 const UUID = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 function documentInput() {
@@ -139,6 +140,61 @@ export const KnowledgePlacementMoveSchema = t.Object(
     expectedStructureRevisionId: UUID,
     destinationParentPlacementId: t.Union([UUID, t.Null()]),
     beforePlacementId: t.Union([UUID, t.Null()]),
+  },
+  { additionalProperties: false },
+);
+
+export const KnowledgeDocumentRestorePreviewInputSchema = t.Object(
+  { document: t.Unknown() },
+  { additionalProperties: false },
+);
+export const KnowledgeDocumentRestoreInputSchema = t.Object(
+  {
+    ...KnowledgeDocumentRestorePreviewInputSchema.properties,
+    sha256,
+    expectedStructureRevisionId: UUID,
+    parentPlacementId: t.Union([UUID, t.Null()]),
+  },
+  { additionalProperties: false },
+);
+export const KnowledgeDocumentRestorePreviewSchema = t.Object(
+  {
+    sha256,
+    title: t.String({ minLength: 1, maxLength: 512 }),
+    language: t.Union([t.String({ minLength: 1, maxLength: 64 }), t.Null()]),
+    licence: t.String({ minLength: 1, maxLength: 128 }),
+    structureRevisionId: UUID,
+    snapshot: t.Unknown(),
+    referenceCount: t.Integer({ minimum: 0, maximum: 64 }),
+  },
+  { additionalProperties: false },
+);
+export const KnowledgeDocumentRestoreReceiptSchema = t.Object(
+  { notebookId: UUID, documentId: UUID, placementId: UUID, revisionId: UUID, structureRevisionId: UUID },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRestorePreviewInputSchema = t.Object(
+  { backup: t.Unknown() },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRestoreInputSchema = t.Object(
+  { ...KnowledgeNotebookRestorePreviewInputSchema.properties, sha256 },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRestorePreviewSchema = t.Object(
+  {
+    sha256,
+    title: notebookTitle,
+    subjectId: UUID,
+    documentCount: t.Integer({ minimum: 0, maximum: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT }),
+  },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRestoreReceiptSchema = t.Object(
+  {
+    notebookId: UUID,
+    structureRevisionId: UUID,
+    documentCount: t.Integer({ minimum: 0, maximum: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT }),
   },
   { additionalProperties: false },
 );
