@@ -42,6 +42,7 @@ export const operationGroups = {
   'realm.thread_tags': 'realm_thread_tags',
   'thread.list_polls': 'community_poll_directory',
   'provider_review.list': 'provider_review.list',
+  'messaging.list': 'messaging',
   'agent_verification.request': 'agent_verification',
   'agent_verification.withdraw': 'agent_verification',
   'content_favorite.list': 'content_favorite.list',

@@ -386,6 +386,19 @@ Decision: Library states with an existing API but no exact story export are `mis
 the mixed Inbox fixture. `#ReportOutcome` shows a reporter receipt with unavailable target context and the captured
 Unread return address. Both stories mount the signed-in Inbox Detail route with illustrative native responses.
 
+## apps/web/src/routes/messages.tsx
+
+`apps/web/src/stories/account/messaging/messaging.stories.tsx#Inbox` and `#InboxPhone` render a granted account's
+conversation list with incoming and outgoing requests on desktop and phone. `#Empty`, `#RecoverInbox` and `#Closed`
+show an empty inbox, recovery after a failed read and denial on a deep link. `#AcceptRequest` opens a request and
+switches to the active conversation after acceptance. `#ExistingDirectFromProfile` opens an existing request from
+the public profile's message address.
+
+`#GroupConversation` and `#GroupConversationPhone` show group history and management at both widths.
+`#RetrySend` checks replay of a failed send through the same command ID. `#LeaveGroup` withdraws an invitation
+and checks that departure removes the conversation and its history from view. The stories mount the routed workspace
+with illustrative Messaging port responses. Native SDK verification runs separately.
+
 ## apps/web/src/routes/library/collections.tsx
 
 | Route                                       | State                          | Viewer                          | Desktop                                                                        | Phone                                                                          |
