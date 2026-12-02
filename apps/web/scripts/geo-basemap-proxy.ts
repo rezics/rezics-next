@@ -31,7 +31,7 @@ export function geoBasemapProxy(configured: string | undefined): Plugin[] {
         hostname: '127.0.0.1',
         port,
         path: original.slice(route.length - 1),
-        method: request.method,
+        method: request.method ?? 'GET',
         headers,
       },
       (asset) => {

@@ -31,6 +31,10 @@ owns attendance, XP grants and correction disclosure. The routed synthetic stori
 
 ## Content routes
 
+- `/favorites` uses the shared Favorites list in `apps/web/src/stories/community/favorites/private-favorites.stories.tsx#PrivateList`
+  and `#Empty`. The populated fixture covers private notes, manual order, date sort, removal, exact post links
+  and withheld sources at `interfaces-community-favorites--private-list`.
+
 - `/studio` mounts the actual signed-in entry with a constructed inventory response in `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Empty`, `apps/web/src/stories/content/studio/studio-entry.stories.tsx#NewDraft` and `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Unavailable`.
 - `/editions`, `/editions/new` and `/editions/$id` have the routed examples `apps/web/src/stories/content/editions/creator-editions.stories.tsx#Editions`, `apps/web/src/stories/content/editions/edition-publication.stories.tsx#Selection` and `apps/web/src/stories/content/editions/content-edition.stories.tsx#Published`.
 - The notebook and document routes are connected in `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#Writing` and `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#PublicReading`.

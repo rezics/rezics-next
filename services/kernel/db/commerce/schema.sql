@@ -708,6 +708,74 @@ CREATE TABLE commerce.benefit_acquisition (
 
 
 --
+-- Name: buyer_payment_method; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.buyer_payment_method (
+    route integer NOT NULL,
+    buyer_account_id uuid NOT NULL,
+    provider_namespace text NOT NULL,
+    livemode boolean NOT NULL,
+    profile_revision uuid NOT NULL,
+    method_id uuid NOT NULL,
+    setup_id uuid NOT NULL,
+    payment_method_id text,
+    state text NOT NULL,
+    CONSTRAINT buyer_payment_method_home CHECK ((SUBSTRING(uuid_send(method_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(buyer_account_id) FROM 11 FOR 2))),
+    CONSTRAINT buyer_payment_method_payment_method_id_check CHECK ((payment_method_id ~ '^pm_[A-Za-z0-9]{1,120}$'::text)),
+    CONSTRAINT buyer_payment_method_provider_state CHECK (((payment_method_id IS NULL) = (state = 'removed'::text))),
+    CONSTRAINT buyer_payment_method_state_check CHECK ((state = ANY (ARRAY['ready'::text, 'removing'::text, 'removed'::text])))
+);
+
+
+--
+-- Name: buyer_payment_profile; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.buyer_payment_profile (
+    route integer NOT NULL,
+    buyer_account_id uuid NOT NULL,
+    provider_namespace text NOT NULL,
+    livemode boolean NOT NULL,
+    profile_revision uuid NOT NULL,
+    first_attempt_at timestamp with time zone,
+    customer_id text,
+    provider_erased boolean DEFAULT false NOT NULL,
+    CONSTRAINT buyer_payment_profile_customer_id_check CHECK ((customer_id ~ '^cus_[A-Za-z0-9]{1,120}$'::text)),
+    CONSTRAINT buyer_payment_profile_home CHECK (((route = ((get_byte(uuid_send(buyer_account_id), 10) * 256) + get_byte(uuid_send(buyer_account_id), 11))) AND (SUBSTRING(uuid_send(profile_revision) FROM 11 FOR 2) = SUBSTRING(uuid_send(buyer_account_id) FROM 11 FOR 2)))),
+    CONSTRAINT buyer_payment_profile_livemode_check CHECK ((livemode = false)),
+    CONSTRAINT buyer_payment_profile_provider_attempt CHECK (((customer_id IS NULL) OR (first_attempt_at IS NOT NULL))),
+    CONSTRAINT buyer_payment_profile_provider_namespace_check CHECK ((provider_namespace ~ '^[A-Za-z0-9_-]{1,64}$'::text))
+);
+
+
+--
+-- Name: buyer_payment_setup; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.buyer_payment_setup (
+    route integer NOT NULL,
+    buyer_account_id uuid NOT NULL,
+    provider_namespace text NOT NULL,
+    livemode boolean NOT NULL,
+    profile_revision uuid NOT NULL,
+    setup_id uuid NOT NULL,
+    request_key_hash text NOT NULL,
+    consented_at timestamp with time zone NOT NULL,
+    consent_terms text NOT NULL,
+    first_attempt_at timestamp with time zone,
+    setup_intent_id text,
+    state text NOT NULL,
+    CONSTRAINT buyer_payment_setup_consent_terms_check CHECK ((consent_terms = 'on-session-reuse-v1'::text)),
+    CONSTRAINT buyer_payment_setup_home CHECK ((SUBSTRING(uuid_send(setup_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(buyer_account_id) FROM 11 FOR 2))),
+    CONSTRAINT buyer_payment_setup_provider_attempt CHECK (((setup_intent_id IS NULL) OR ((state = 'pending'::text) AND (first_attempt_at IS NOT NULL)))),
+    CONSTRAINT buyer_payment_setup_request_key_hash_check CHECK ((request_key_hash ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT buyer_payment_setup_setup_intent_id_check CHECK ((setup_intent_id ~ '^seti_[A-Za-z0-9]{1,120}$'::text)),
+    CONSTRAINT buyer_payment_setup_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'succeeded'::text, 'canceled'::text])))
+);
+
+
+--
 -- Name: checkout_creation_attempt; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1413,6 +1481,78 @@ ALTER TABLE ONLY commerce.benefit_acquisition
 
 
 --
+-- Name: buyer_payment_method buyer_payment_method_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_method
+    ADD CONSTRAINT buyer_payment_method_pkey PRIMARY KEY (route, buyer_account_id, provider_namespace, livemode, method_id);
+
+
+--
+-- Name: buyer_payment_method buyer_payment_method_provider_namespace_livemode_payment_me_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_method
+    ADD CONSTRAINT buyer_payment_method_provider_namespace_livemode_payment_me_key UNIQUE (provider_namespace, livemode, payment_method_id);
+
+
+--
+-- Name: buyer_payment_method buyer_payment_method_route_buyer_account_id_provider_namesp_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_method
+    ADD CONSTRAINT buyer_payment_method_route_buyer_account_id_provider_namesp_key UNIQUE (route, buyer_account_id, provider_namespace, livemode, setup_id);
+
+
+--
+-- Name: buyer_payment_profile buyer_payment_profile_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_profile
+    ADD CONSTRAINT buyer_payment_profile_pkey PRIMARY KEY (route, buyer_account_id, provider_namespace, livemode);
+
+
+--
+-- Name: buyer_payment_profile buyer_payment_profile_provider_namespace_livemode_customer__key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_profile
+    ADD CONSTRAINT buyer_payment_profile_provider_namespace_livemode_customer__key UNIQUE (provider_namespace, livemode, customer_id);
+
+
+--
+-- Name: buyer_payment_profile buyer_payment_profile_route_buyer_account_id_provider_names_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_profile
+    ADD CONSTRAINT buyer_payment_profile_route_buyer_account_id_provider_names_key UNIQUE (route, buyer_account_id, provider_namespace, livemode, profile_revision);
+
+
+--
+-- Name: buyer_payment_setup buyer_payment_setup_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_setup
+    ADD CONSTRAINT buyer_payment_setup_pkey PRIMARY KEY (route, buyer_account_id, provider_namespace, livemode, setup_id);
+
+
+--
+-- Name: buyer_payment_setup buyer_payment_setup_provider_namespace_livemode_setup_inten_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_setup
+    ADD CONSTRAINT buyer_payment_setup_provider_namespace_livemode_setup_inten_key UNIQUE (provider_namespace, livemode, setup_intent_id);
+
+
+--
+-- Name: buyer_payment_setup buyer_payment_setup_route_buyer_account_id_provider_namespa_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_setup
+    ADD CONSTRAINT buyer_payment_setup_route_buyer_account_id_provider_namespa_key UNIQUE (route, buyer_account_id, provider_namespace, livemode, request_key_hash);
+
+
+--
 -- Name: checkout_creation_attempt checkout_creation_attempt_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -1641,6 +1781,20 @@ ALTER TABLE ONLY commerce.work_upgrade_credit
 --
 
 CREATE UNIQUE INDEX benefit_acquisition_account_page ON commerce.benefit_acquisition USING btree (route, buyer_account_id, slot_id);
+
+
+--
+-- Name: buyer_payment_method_active; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX buyer_payment_method_active ON commerce.buyer_payment_method USING btree (route, buyer_account_id, provider_namespace, livemode, method_id) WHERE (state <> 'removed'::text);
+
+
+--
+-- Name: buyer_payment_setup_one_pending; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE UNIQUE INDEX buyer_payment_setup_one_pending ON commerce.buyer_payment_setup USING btree (route, buyer_account_id, provider_namespace, livemode) WHERE (state = 'pending'::text);
 
 
 --
@@ -2089,6 +2243,30 @@ CREATE TRIGGER work_subscription_renewal_attempt_guard BEFORE UPDATE ON commerce
 --
 
 CREATE TRIGGER work_subscription_renewal_state_guard BEFORE UPDATE ON commerce.work_subscription_renewal_state FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_subscription_renewal_state();
+
+
+--
+-- Name: buyer_payment_method buyer_payment_method_profile; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_method
+    ADD CONSTRAINT buyer_payment_method_profile FOREIGN KEY (route, buyer_account_id, provider_namespace, livemode, profile_revision) REFERENCES commerce.buyer_payment_profile(route, buyer_account_id, provider_namespace, livemode, profile_revision);
+
+
+--
+-- Name: buyer_payment_method buyer_payment_method_setup; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_method
+    ADD CONSTRAINT buyer_payment_method_setup FOREIGN KEY (route, buyer_account_id, provider_namespace, livemode, setup_id) REFERENCES commerce.buyer_payment_setup(route, buyer_account_id, provider_namespace, livemode, setup_id);
+
+
+--
+-- Name: buyer_payment_setup buyer_payment_setup_profile; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.buyer_payment_setup
+    ADD CONSTRAINT buyer_payment_setup_profile FOREIGN KEY (route, buyer_account_id, provider_namespace, livemode, profile_revision) REFERENCES commerce.buyer_payment_profile(route, buyer_account_id, provider_namespace, livemode, profile_revision);
 
 
 --

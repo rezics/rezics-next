@@ -30,6 +30,9 @@ records the upstream evidence for the supported journey and provider boundaries.
 - A curator can publish an exact open-source game release with a source commit and declared licence.
   A player reviews and installs the compatible executable, starts it, then repairs a failed start and
   resumes the same save in the original instance. Reject a same-size invalid artifact before publication.
+- An explicitly admitted Web reader can hand the exact published release to the installed Launcher with the
+  HTTPS download still available. Cold and warm activation open the existing Review, withdrawal and a wrong
+  version block a new install, and confirmation opens the same installed release receipt on replay.
 - Players can browse, retain or delete backups, recover a specific selected Minecraft world or VN save,
   and move a portable backup to another local installation. Tests preserve unrelated worlds, instances
   and files across restore and interruption.

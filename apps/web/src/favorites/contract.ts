@@ -1,0 +1,78 @@
+import type { FavoriteSort } from '@rezics/client';
+
+export type { FavoriteEntry, FavoritePage, FavoriteSort, FavoriteStates } from '@rezics/client';
+
+export const favoriteBatchLimit = 40;
+export const favoriteNoteLimit = 1_000;
+
+export type FavoriteListRead = { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
+export type FavoriteStatesRead = { subject: string; kind: 'states'; threadId: string; postIds: string[] };
+export type FavoriteRead = FavoriteListRead | FavoriteStatesRead;
+export type FavoriteCommand =
+  | { kind: 'save'; threadId: string; postId?: string }
+  | { kind: 'annotate'; id: string; note: string | null }
+  | { kind: 'move'; id: string }
+  | { kind: 'remove'; id: string };
+export type FavoriteWrite = FavoriteCommand & {
+  subject: string;
+  csrfFingerprint: string;
+  idempotencyKey: string;
+};
+
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid favorite request');
+  return value as Record<string, unknown>;
+}
+
+function string(value: unknown, limit: number): string {
+  if (typeof value !== 'string' || value.length < 1 || value.length > limit)
+    throw new Error('Invalid favorite request');
+  return value;
+}
+
+function id(value: unknown): string {
+  const result = string(value, 128);
+  if (result.includes(',')) throw new Error('Invalid favorite ID');
+  return result;
+}
+
+export function parseFavoriteSort(value: unknown): FavoriteSort {
+  return value === 'newest' || value === 'oldest' ? value : 'manual';
+}
+
+export function validateFavoriteRead(value: unknown): FavoriteRead {
+  const input = object(value);
+  const subject = string(input.subject, 256);
+  if (input.kind === 'list')
+    return {
+      subject,
+      kind: 'list',
+      sort: parseFavoriteSort(input.sort),
+      ...(input.cursor === undefined ? {} : { cursor: string(input.cursor, 4096) }),
+    };
+  if (input.kind === 'states' && Array.isArray(input.postIds) && input.postIds.length <= favoriteBatchLimit)
+    return { subject, kind: 'states', threadId: id(input.threadId), postIds: input.postIds.map(id) };
+  throw new Error('Invalid favorite read');
+}
+
+export function validateFavoriteWrite(value: unknown): FavoriteWrite {
+  const input = object(value);
+  const owner = {
+    subject: string(input.subject, 256),
+    csrfFingerprint: string(input.csrfFingerprint, 64),
+    idempotencyKey: string(input.idempotencyKey, 36),
+  };
+  if (input.kind === 'save')
+    return {
+      ...owner,
+      kind: 'save',
+      threadId: id(input.threadId),
+      ...(input.postId === undefined ? {} : { postId: id(input.postId) }),
+    };
+  if (input.kind === 'move' || input.kind === 'remove') return { ...owner, kind: input.kind, id: id(input.id) };
+  if (input.kind === 'annotate' && input.note === null)
+    return { ...owner, kind: 'annotate', id: id(input.id), note: null };
+  if (input.kind === 'annotate')
+    return { ...owner, kind: 'annotate', id: id(input.id), note: string(input.note, favoriteNoteLimit) };
+  throw new Error('Invalid favorite write');
+}

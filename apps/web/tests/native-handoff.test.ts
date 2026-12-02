@@ -3,10 +3,12 @@ import { createHash } from 'node:crypto';
 import {
   matchesNativeHandoff,
   nativeHandoffCompletePath,
+  nativeHandoffPreparation,
+  nativeHandoffPreparePath,
   nativeHandoffReturnPath,
   nativeHandoffSeconds,
-  nativeHostedBookReturn,
   nativeLoginBinding,
+  nativeReturnTarget,
   readNativeHandoffCompletion,
 } from '../src/session/native-handoff';
 
@@ -25,6 +27,11 @@ const hosted = `/zh-Hant/books/${catalogue}/read`;
 const contents = `${hosted}?release=${release}&view=contents`;
 const chapter = `${hosted}?release=${release}&occurrence=${occurrence}&bodyPost=${post}&bodyRevision=${revision}&bodySha256=${digest}&bodyLanguage=en`;
 const edition = `/fr/editions/${catalogue}`;
+const subjectId = 'aaaaaaaa-bbbb-0000-0000-cccccccccccc';
+const realmId = '11111111-2222-0000-0000-333333333333';
+const subject = `/zh-Hant/subjects/${subjectId}`;
+const subjectSlug = `${subject}/${encodeURIComponent('東京-夜讀')}`;
+const collection = `/fr/collections/${catalogue}`;
 const invalid = { problem: { status: 400, code: 'invalid_request' } };
 
 function login(returnTo = chapter, site = origin) {
@@ -50,7 +57,8 @@ test('native auth binds the configured HTTPS origin and keeps the existing exact
   expect(nativeHandoffSeconds).toBe(60);
   expect(nativeLoginBinding(new URL('/auth/sign-in?return_to=%2Fen%2Flibrary', origin))).toBeUndefined();
   for (const destination of [contents, chapter, edition]) {
-    expect(nativeHostedBookReturn(destination, origin)).toBe(destination);
+    expect(nativeReturnTarget(destination, origin)).toBe(destination);
+    expect(nativeReturnTarget(destination, origin, true)).toBe(destination);
     expect(nativeLoginBinding(login(destination), origin)).toEqual({ attempt, challenge, origin });
   }
 });
@@ -81,13 +89,112 @@ test('native auth refuses defaulted, partial, cross-host and changed destination
     `${hosted}?release=${release}&occurrence=${occurrence}&bodyPost=${post}`,
     '/en/library',
   ];
-  for (const destination of unsafe)
-    expect(() => nativeHostedBookReturn(destination, origin)).toThrow('invalid_request');
+  for (const destination of unsafe) expect(() => nativeReturnTarget(destination, origin)).toThrow('invalid_request');
   for (const url of [missing, duplicate, competingReturn, malformed, login(chapter, 'https://other.example')])
     expect(() => nativeLoginBinding(url, origin)).toThrow('invalid_request');
   const http = 'http://web.example';
   expect(() => nativeLoginBinding(login(chapter, http), http)).toThrow('invalid_request');
   expect(() => nativeLoginBinding(login())).toThrow('invalid_request');
+});
+
+test('shared native returns require opt-in and preserve exact Subject and Collection addresses', () => {
+  const versionEightCollection = '/en/collections/0192f3a0-6c1e-8b2a-9d4e-000000000001';
+  for (const destination of [
+    subject,
+    `${subject}?realm=${realmId}`,
+    subjectSlug,
+    `${subjectSlug}?realm=${realmId}`,
+    `${subject}/${encodeURIComponent('𠮷'.repeat(60))}`,
+    collection,
+    `${collection}?layout=grid`,
+    `${versionEightCollection}?layout=list`,
+  ]) {
+    expect(() => nativeReturnTarget(destination, origin)).toThrow('invalid_request');
+    expect(() => nativeLoginBinding(login(destination), origin)).toThrow('invalid_request');
+    expect(nativeReturnTarget(destination, origin, true)).toBe(destination);
+    expect(nativeLoginBinding(login(destination), origin, true)).toEqual({ attempt, challenge, origin });
+  }
+});
+
+test('enabled shared returns refuse malformed identities, unsupported route tails and query operands', () => {
+  const unsafe = [
+    `/zz/subjects/${subjectId}/sample`,
+    `/en/subjects/${subjectId.toUpperCase()}/sample`,
+    `${subject}/`,
+    `${subject}/sample/edit`,
+    `${subject}/sample--title`,
+    `${subject}/-sample`,
+    `${subject}/sample-`,
+    `${subject}/sample%2Ftitle`,
+    `${subject}/sample%5Ctitle`,
+    `${subject}/sample%00title`,
+    `${subject}/sample%FFtitle`,
+    `${subject}/${encodeURIComponent('𠮷'.repeat(61))}`,
+    `${subjectSlug}?realm=${realmId}&realm=${subjectId}`,
+    `${subjectSlug}?realm=%31${realmId.slice(1)}`,
+    `${subjectSlug}?realm=wrong`,
+    `${subjectSlug}?board=${realmId}`,
+    `${subjectSlug}?return_to=${encodeURIComponent(collection)}`,
+    `${subjectSlug}?realm=${realmId}#same-route`,
+    `/fr/collections/${catalogue.toUpperCase()}`,
+    '/fr/collections/0192f3a0-6c1e-4b2a-9d4e-000000000001',
+    `${collection}/edit`,
+    `${collection}?layout=wide`,
+    `${collection}?layout=grid&layout=list`,
+    `${collection}?%6Cayout=grid`,
+    `${collection}?layout=grid&returnTo=${encodeURIComponent(subjectSlug)}`,
+    `${collection}#member`,
+    `//other.example${collection}`,
+  ];
+  for (const destination of unsafe)
+    expect(() => nativeReturnTarget(destination, origin, true)).toThrow('invalid_request');
+  expect(() =>
+    nativeLoginBinding(login(`${subjectSlug}?realm=${realmId}`, 'https://other.example'), origin, true),
+  ).toThrow('invalid_request');
+});
+
+test('native handoff preparation is a fixed inert same-origin form document', async () => {
+  expect(nativeHandoffPreparePath).toBe('/auth/mobile/prepare');
+  const response = nativeHandoffPreparation(new Request(origin + nativeHandoffPreparePath), origin, true);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toMatch(/^text\/html(?:;|$)/u);
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  expect(response.headers.get('referrer-policy')).toBe('same-origin');
+  expect(response.headers.get('set-cookie')).toBeNull();
+  expect(response.headers.get('location')).toBeNull();
+  const directives = response.headers
+    .get('content-security-policy')
+    ?.split(';')
+    .map((directive) => directive.trim());
+  expect(directives).toContain("default-src 'none'");
+  expect(directives).toContain("form-action 'self'");
+  expect(directives).toContain("base-uri 'none'");
+  expect(directives).toContain("frame-ancestors 'none'");
+  const html = await response.text();
+  expect(html).toMatch(/\bdata-native-sign-in-prepare\b/u);
+  expect(html).not.toMatch(/<(?:script|form|iframe|img|link)\b/iu);
+});
+
+test('native handoff preparation stays unavailable outside its enabled exact HTTPS GET', async () => {
+  const path = nativeHandoffPreparePath;
+  const http = 'http://web.example';
+  for (const [request, configuredOrigin, enabled] of [
+    [new Request(origin + path), origin, false],
+    [new Request(origin + path), undefined, true],
+    [new Request(http + path), http, true],
+    [new Request(`https://other.example${path}`), origin, true],
+    [new Request(`${origin}${path}/`), origin, true],
+    [new Request(`${origin}${path}?`), origin, true],
+    [new Request(`${origin}${path}?return_to=${encodeURIComponent(subjectSlug)}`), origin, true],
+    [new Request(origin + path, { method: 'POST' }), origin, true],
+    [new Request(origin + path, { method: 'HEAD' }), origin, true],
+  ] as const) {
+    const response = nativeHandoffPreparation(request, configuredOrigin, enabled);
+    expect(response.status).toBe(404);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(response.headers.get('location')).toBeNull();
+    expect(await response.text()).not.toContain('data-native-sign-in-prepare');
+  }
 });
 
 test('a same-origin WebView form redeems through a navigation POST', async () => {

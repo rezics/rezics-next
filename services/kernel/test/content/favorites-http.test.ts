@@ -1,0 +1,226 @@
+import { expect, test } from 'bun:test';
+import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
+
+const favorites = '/v1/contentFavorites';
+const favoriteGate = 'gate:content_favorites';
+const exposurePath = '/v1/platform/exposure';
+
+type FavoriteEntry = {
+  id: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  target: { threadId: string; postId: string | null; title: string | null } | null;
+};
+type FavoritePage = { entries: FavoriteEntry[]; nextCursor: string | null };
+
+test('native private favorites preserve the owner’s notes and order through current Content revocation', async () => {
+  const fixture = await replyNoticeFixture();
+  try {
+    const { actor: owner, principal: peer, recipient: author, grant } = fixture.accounts;
+    const { call } = fixture;
+    const get = (actor: string | null, path = favorites) => call(actor, 'GET', path);
+    const save = (actor: string, body: { threadId: string; postId?: string }, key?: string) =>
+      call(actor, 'PUT', `${favorites}/target`, body, key);
+    const change = (actor: string, id: string, body: { note?: string | null; moveToFirst?: true }, key?: string) =>
+      call(actor, 'PATCH', `${favorites}/${id}`, body, key);
+    const remove = (actor: string, id: string, key?: string) =>
+      call(actor, 'DELETE', `${favorites}/${id}`, undefined, key);
+    const page = async (actor: string, query = ''): Promise<FavoritePage> => {
+      const response = await get(actor, favorites + query);
+      expect(response.status, JSON.stringify(response.value)).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return response.value;
+    };
+    const states = (actor: string, threadId: string, postId: string) =>
+      get(actor, `${favorites}/states?threadId=${threadId}&postIds=${postId}`);
+
+    await grant(owner, 'gate:any', PLATFORM_RESOURCE);
+    expect(await get(null)).toMatchObject({ status: 403, value: { code: 'platform_closed' } });
+    expect(await get(owner)).toMatchObject({ status: 403, value: { code: 'platform_closed' } });
+    expect((await get(owner, exposurePath)).value.admitted).not.toContain('content_favorite.list');
+    await grant(owner, 'exposure:open', PLATFORM_RESOURCE);
+    expect(await call(owner, 'POST', '/v1/platform/exposure/content_favorites:open')).toMatchObject({
+      status: 403,
+      value: { code: 'forbidden' },
+    });
+    await grant(owner, favoriteGate, PLATFORM_RESOURCE);
+    await grant(peer, favoriteGate, PLATFORM_RESOURCE);
+    expect((await get(owner, exposurePath)).value.admitted).toEqual(
+      expect.arrayContaining([
+        'content_favorite.list',
+        'content_favorite.states',
+        'content_favorite.save',
+        'content_favorite.update',
+        'content_favorite.remove',
+      ]),
+    );
+    expect(await page(owner)).toEqual({ entries: [], nextCursor: null });
+
+    const thread = await fixture.thread();
+    const reply = await fixture.post(thread.id, author, thread.firstPost.id);
+    const unrelated = await fixture.thread();
+    const threadTarget = { threadId: thread.id };
+    const replyTarget = { threadId: thread.id, postId: reply.id };
+    const threadPath = `/v1/threads/${thread.id}`;
+    const postPath = `/v1/posts/${reply.id}`;
+    expect((await get(owner, threadPath)).status).toBe(200);
+    expect((await get(owner, postPath)).status).toBe(200);
+    expect((await save(owner, { threadId: unrelated.id, postId: reply.id })).status).toBe(404);
+
+    const replySaved = await save(owner, replyTarget);
+    expect(replySaved).toMatchObject({ status: 200, value: { id: expect.any(String) } });
+    const replyId: string = replySaved.value.id;
+    const saveKey = crypto.randomUUID();
+    const discussionSaved = await save(owner, threadTarget, saveKey);
+    expect(discussionSaved).toMatchObject({ status: 200, value: { id: expect.any(String) } });
+    const discussionId: string = discussionSaved.value.id;
+    expect(replyId).not.toBe(discussionId);
+    expect(await save(owner, threadTarget, saveKey)).toMatchObject({ status: 200, value: { id: discussionId } });
+    expect(await save(owner, threadTarget)).toMatchObject({ status: 200, value: { id: discussionId } });
+    expect((await save(owner, replyTarget, saveKey)).status).toBe(422);
+
+    expect(await states(owner, thread.id, reply.id)).toMatchObject({
+      status: 200,
+      value: {
+        available: true,
+        threadId: thread.id,
+        threadFavoriteId: discussionId,
+        posts: [{ postId: reply.id, favoriteId: replyId }],
+      },
+    });
+    expect(await states(peer, thread.id, reply.id)).toMatchObject({
+      status: 200,
+      value: {
+        available: true,
+        threadId: thread.id,
+        threadFavoriteId: null,
+        posts: [],
+      },
+    });
+    expect(await page(peer)).toEqual({ entries: [], nextCursor: null });
+    const absentId = newId(routeOf(peer)!);
+    const foreign = await change(peer, replyId, { note: 'Foreign change' });
+    const absent = await change(peer, absentId, { note: 'Foreign change' });
+    expect(foreign).toMatchObject({ status: 404, value: { code: 'not_found' } });
+    expect(absent).toMatchObject({ status: foreign.status, value: { code: foreign.value.code } });
+    for (const id of [replyId, absentId]) {
+      const deletion = await remove(peer, id);
+      expect(deletion.status).toBe(200);
+      expect(deletion.value).toEqual({});
+    }
+
+    expect((await page(owner)).entries.map(({ id }) => id)).toEqual([discussionId, replyId]);
+    const note = 'My private reply note';
+    const editKey = crypto.randomUUID();
+    expect(await change(owner, replyId, { note, moveToFirst: true }, editKey)).toMatchObject({
+      status: 200,
+      value: { id: replyId },
+    });
+    const first = await page(owner, '?limit=1');
+    expect(first.entries).toEqual([
+      {
+        id: replyId,
+        note,
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+        target: { ...replyTarget, title: 'Reply notices' },
+      },
+    ]);
+    expect(first.nextCursor).toBeString();
+    const nextQuery = `?limit=1&cursor=${encodeURIComponent(first.nextCursor!)}`;
+    const next = await page(owner, nextQuery);
+    expect(await get(peer, favorites + nextQuery)).toMatchObject({
+      status: 400,
+      value: { code: 'invalid_cursor' },
+    });
+    expect(next.entries).toMatchObject([
+      { id: discussionId, note: null, target: { ...threadTarget, postId: null, title: 'Reply notices' } },
+    ]);
+    expect(next.nextCursor).toBeNull();
+    const oldest = await page(owner, '?sort=oldest');
+    const newest = await page(owner, '?sort=newest');
+    expect(newest.entries.map(({ id }) => id)).toEqual(oldest.entries.map(({ id }) => id).reverse());
+
+    const secondDevice = await fixture.newReadClient(owner);
+    expect(await secondDevice(favorites)).toMatchObject({
+      status: 200,
+      value: { entries: [first.entries[0], next.entries[0]], nextCursor: null },
+    });
+    expect((await secondDevice(postPath)).status).toBe(200);
+
+    await seedResourceDenial(fixture.db.pool, routeOf(reply.id)!, reply.id, owner, ['post:read']);
+    expect((await secondDevice(postPath)).status).toBe(404);
+    expect((await secondDevice(threadPath)).status).toBe(200);
+    expect((await page(owner)).entries).toEqual([{ ...first.entries[0], target: null }, next.entries[0]]);
+    expect(await states(owner, thread.id, reply.id)).toMatchObject({
+      status: 200,
+      value: { threadId: thread.id, threadFavoriteId: discussionId, posts: [] },
+    });
+
+    const restorePostRead = (postId: string) =>
+      fixture.db.admin.query(
+        `DELETE FROM access.resource_denial
+         WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='post:read'`,
+        [routeOf(postId), postId, owner],
+      );
+    await restorePostRead(reply.id);
+    expect((await secondDevice(postPath)).status).toBe(200);
+
+    // An opener-only denial also conceals the discussion and its descendant reply.
+    const opener = thread.firstPost.id;
+    await seedResourceDenial(fixture.db.pool, routeOf(opener)!, opener, owner, ['post:read']);
+    expect((await secondDevice(threadPath)).status).toBe(404);
+    expect((await secondDevice(postPath)).status).toBe(404);
+    expect((await page(owner)).entries).toEqual([
+      { ...first.entries[0], target: null },
+      { ...next.entries[0], target: null },
+    ]);
+    expect((await save(owner, threadTarget)).status).toBe(404);
+    expect((await save(owner, replyTarget)).status).toBe(404);
+    await restorePostRead(opener);
+    expect((await page(owner)).entries).toEqual([first.entries[0], next.entries[0]]);
+
+    for (const actor of [owner, peer])
+      await seedResourceDenial(fixture.db.pool, routeOf(thread.id)!, thread.id, actor, ['thread:read']);
+    expect((await secondDevice(threadPath)).status).toBe(404);
+    expect((await get(author, threadPath)).status).toBe(200);
+    const redacted = await page(owner);
+    expect(redacted.entries).toEqual([
+      { ...first.entries[0], target: null },
+      { ...next.entries[0], target: null },
+    ]);
+    for (const secret of [thread.id, reply.id, 'Reply notices']) {
+      expect(JSON.stringify(redacted)).not.toContain(secret);
+    }
+    const unknownThread = newId(routeOf(thread.id)!);
+    const unknownPost = newId(routeOf(reply.id)!);
+    const hiddenState = await states(peer, thread.id, reply.id);
+    expect(hiddenState.value).toEqual((await states(peer, unknownThread, unknownPost)).value);
+    expect(hiddenState.value).toEqual({ available: true, threadId: null, threadFavoriteId: null, posts: [] });
+    const hiddenSave = await save(peer, replyTarget);
+    const absentSave = await save(peer, { threadId: unknownThread, postId: unknownPost });
+    expect(hiddenSave).toMatchObject({ status: 404, value: { code: 'not_found' } });
+    expect(absentSave).toMatchObject({ status: hiddenSave.status, value: { code: hiddenSave.value.code } });
+    expect((await save(owner, threadTarget, saveKey)).status).toBe(404);
+    expect(await page(peer)).toEqual({ entries: [], nextCursor: null });
+
+    expect((await change(owner, replyId, { note: 'Updated after loss of access' })).status).toBe(200);
+    expect((await change(owner, replyId, { note, moveToFirst: true }, editKey)).status).toBe(200);
+    expect((await page(owner)).entries[0]).toMatchObject({
+      id: replyId,
+      note: 'Updated after loss of access',
+      target: null,
+    });
+    const removeKey = crypto.randomUUID();
+    expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
+    expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
+    expect(await remove(owner, replyId)).toMatchObject({ status: 200, value: {} });
+    expect((await page(owner)).entries).toEqual([{ ...next.entries[0], target: null }]);
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);

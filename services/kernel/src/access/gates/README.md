@@ -32,6 +32,22 @@ current `gate:economy` identity grant on the Global Context, plus the regular na
 The account grant uses one temporal full-key probe. The group remains closed to platform-wide opening and to
 wildcard and broad-account grant admission. Govern individual grants through the ordinary Global access controls.
 
+OAuth Device Authorization uses the grant-only `device_authorization` group for the signed-in human at review
+and token exchange. Use the ordinary Global access controls to grant or revoke `gate:device_authorization` on
+an individual account. A bounded native snapshot checks the human's active account, authentication floor and
+exact temporal grant for each decision. Revoking the platform grant closes new exchanges. Device session
+revocation advances the existing account floor and invalidates already-issued tokens at that epoch.
+Admission uses one read-only checkout and at most two partition keys, one account key and one exact temporal grant.
+
+Issuer deployments provision `rezics-launcher` with the trusted Auth `registerClient` operation, using
+`create-or-match`, the first-party flag and the Launcher scope ceiling exported by `@rezics/auth-contract`.
+Operators separately assign the direct platform grant through Global access management.
+
+Content favorites use the same direct-account rule via `gate:content_favorites`, scoped to the mounted list and
+manage actions. Exposure discovery includes each visible `content_favorite.*` operation so a read-only first-party
+session can open its list while save, note, move and remove controls still require command scope. The exact grant
+is checked independently of current source disclosure. Grant management uses the normal Global Context controls.
+
 Geo has three independent grant-only groups. `geo_read` admits disclosure surfaces, `geo_import` admits ingestion,
 and `geo_manage` admits Geo administration. The actor and a distinct authenticated delegation principal each
 need the current direct grant for the operation's group on the Global Context. Admission reads at most two exact
@@ -52,8 +68,9 @@ receive `gate:any`, `access:grant`, `exposure:open`, and `exposure:close` throug
 `platform.governance` action list.
 
 The mounted operator page links to ordinary Global resource-access management for tester grant/revoke. That
-reader prepares the current native Context owner, forwards authoritative T, and offers only installed mounted
-gate actions that current native grant authority can delegate, including the existing `gate:any` covering rule.
+reader prepares the current native Context owner, forwards authoritative T, and offers installed mounted gate
+actions and the device authorization gate when current native grant authority can delegate them, including the
+existing `gate:any` covering rule.
 The link supplies no authority; grant refusal remains independent of management-read and open/close advice.
 
 Opening and closing are idempotent commands:
