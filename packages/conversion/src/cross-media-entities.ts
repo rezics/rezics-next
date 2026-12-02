@@ -45,7 +45,7 @@ import { projectBangumiPersonBirthDate, type BangumiPersonBirthDate } from './ba
 import { liveActionWorkType } from './bangumi-subject-profile.ts';
 export { liveActionWorkType };
 
-export const converter_revision = 'cross-media-entities@16';
+export const converter_revision = 'cross-media-entities@17';
 
 /** Archive role and CharacterDetail type carry the same source enumeration in different fields. */
 export function bangumiCharacterKind(record: Readonly<Record<string, unknown>>): unknown {
@@ -98,12 +98,13 @@ export const vndbCharacterNameLimits = Object.freeze({
   stringBytes: 4096,
   maxCodepoints: 1500,
   recordBytes: 65_536,
-  maxCommands: 257,
+  maxCommands: 259,
 });
 const gregorianCalendar = 'http://www.wikidata.org/entity/Q1985727';
 const durationSecond = 'http://www.wikidata.org/entity/Q11574';
 const centimeter = 'http://www.wikidata.org/entity/Q174728';
 const kilogram = 'http://www.wikidata.org/entity/Q11570';
+const year = 'http://www.wikidata.org/entity/Q577';
 const episodeOrdinalPattern = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 /** Finite admitted staff aliases per person; overflow is rejected, never truncated. */
 export const vndbStaffNameLimit = 64;
@@ -677,8 +678,7 @@ export function vndbCharacterQuantity(
   release: Pick<Release, 'types' | 'properties'> = bundledRelease,
 ): { amount: string; unit: string } | 'unknown' | 'invalid' | 'unadmitted' {
   if (value === undefined || value === null) return 'unknown';
-  if (typeof value !== 'string' || !value.isWellFormed() || Buffer.byteLength(value, 'utf8') > 5) return 'invalid';
-  if (!copySmallint.test(value) || (value.length === 5 && value > smallintMax)) return 'invalid';
+  if (!unsignedCopySmallint(value)) return 'invalid';
   if (value === '0') return 'unknown';
   const unit = property === 'schema:height' ? centimeter : kilogram;
   const definition = release.properties[property];
@@ -692,6 +692,15 @@ export function vndbCharacterQuantity(
   if (definition.minimum !== undefined && Number(value) < definition.minimum) return 'invalid';
   if (definition.maximum !== undefined && Number(value) > definition.maximum) return 'invalid';
   return { amount: `+${value}`, unit };
+}
+
+function unsignedCopySmallint(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 5 &&
+    copySmallint.exec(value)?.[0] === value &&
+    (value.length < 5 || value <= smallintMax)
+  );
 }
 
 const profiles: Record<EntityKind, { type: string; identifier: string; sourceKind: 'bangumi' | 'vndb' }> = {
@@ -760,7 +769,7 @@ type Projected = {
 };
 
 function releasedCharacterQuantity(
-  property: 'schema:height' | 'schema:weight',
+  property: 'schema:height' | 'schema:weight' | 'rezics:characterAge',
   quantity: { amount: string; unit: string },
 ): boolean {
   const character = bundledRelease.types['wd:Q95074'];
@@ -1218,6 +1227,10 @@ function retainedCharacterProfile(
 }
 
 function projectVndbCharacterProfile(raw: object, normalized: Normalized, diagnostics: ConversionDiagnostic[]): void {
+  for (const field of ['age', 'birthday'] as const) {
+    const value = own(raw, field, `/${field}`);
+    if (value !== undefined) normalized[field] = value;
+  }
   const retained = retainedCharacterProfile(raw, diagnostics);
   if (retained) {
     normalized.characterProfile = retained;
@@ -1863,6 +1876,24 @@ function convert(
         continue;
       }
       facts.push(fact(property, result));
+    }
+    const { age, birthday } = projected.normalized;
+    if (age !== undefined && age !== null) {
+      if (!unsignedCopySmallint(age)) diagnostics.push({ pointer: '/age', code: 'invalid_source_value' });
+      else {
+        const quantity = { amount: `+${age}`, unit: year };
+        if (releasedCharacterQuantity('rezics:characterAge', quantity))
+          facts.push(fact('rezics:characterAge', quantity));
+        else diagnostics.push({ pointer: '/age', code: 'unadmitted_quantity' });
+      }
+    }
+    if (birthday !== undefined && birthday !== null && birthday !== '0') {
+      // The VNDB COPY cell is month * 100 + day. Keep both components and no year.
+      const encoded = unsignedCopySmallint(birthday) ? birthday.padStart(4, '0') : '';
+      const monthDay = `--${encoded.slice(0, 2)}-${encoded.slice(2)}`;
+      if (matchesReleasedStringValue('rezics:characterBirthday', monthDay))
+        facts.push(fact('rezics:characterBirthday', monthDay));
+      else diagnostics.push({ pointer: '/birthday', code: 'invalid_source_value' });
     }
   }
   const proposals: BatchCommand[] = [];
