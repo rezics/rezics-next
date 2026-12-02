@@ -1,5 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { act, StrictMode, type ReactElement } from 'react';
+import { act, startTransition, StrictMode, Suspense, type ReactElement } from 'react';
 import * as start from '../.storybook/react-start';
 import { installPostReadingDom } from './post-reading-dom';
 import {
@@ -64,19 +64,27 @@ async function mount(
   const host = dom.window.document.createElement('main') as unknown as HTMLElement;
   dom.window.document.body.append(host);
   const root = createRoot(host);
-  const render = (nextVisit: KnowledgeDocumentVisit, nextRequest: KnowledgeReadRequest, nextLoading = loading) => (
+  const render = (
+    nextVisit: KnowledgeDocumentVisit,
+    nextRequest: KnowledgeReadRequest,
+    nextLoading = loading,
+    sibling?: ReactElement,
+  ) => (
     <StrictMode>
       <QueryClientProvider client={client}>
         <RouterContextProvider router={router}>
-          <KnowledgeDocumentCaller
-            visit={nextVisit}
-            request={nextRequest}
-            loading={nextLoading}
-            returnTo={returnTo}
-            onRetry={() => {
-              retries.push({ ...nextRequest });
-            }}
-          />
+          <Suspense>
+            <KnowledgeDocumentCaller
+              visit={nextVisit}
+              request={nextRequest}
+              loading={nextLoading}
+              returnTo={returnTo}
+              onRetry={() => {
+                retries.push({ ...nextRequest });
+              }}
+            />
+            {sibling}
+          </Suspense>
         </RouterContextProvider>
       </QueryClientProvider>
     </StrictMode>
@@ -92,6 +100,18 @@ async function mount(
       await act(async () => {
         root.render(render(nextVisit, nextRequest, nextLoading) as ReactElement);
       });
+    },
+    async suspendNavigation(nextVisit: KnowledgeDocumentVisit, nextRequest: KnowledgeReadRequest) {
+      const pending = new Promise<never>(() => {});
+      let suspended = false;
+      function PendingDestination(): never {
+        suspended = true;
+        throw pending;
+      }
+      await act(async () => {
+        startTransition(() => root.render(render(nextVisit, nextRequest, false, <PendingDestination />)));
+      });
+      expect(suspended).toBe(true);
     },
     async click(name: string) {
       const button = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === name);
@@ -160,6 +180,24 @@ test('replacement retires the old public body and ignores a late former result',
     expect(mounted.host.textContent).not.toContain('Late former title');
     expect(mounted.host.textContent).not.toContain(knowledgePublicationText);
     expect(mounted.host.textContent).toContain(m.knowledge_unavailable());
+  } finally {
+    await mounted.dispose();
+  }
+});
+
+test('an abandoned navigation leaves the committed public document and its exact sign-in available', async () => {
+  const first = visitOf(knowledgeLiveRequest, knowledgeReady);
+  const next = { ...knowledgeLiveRequest, documentId: knowledgeOtherRevisionId };
+  const mounted = await mount(first, knowledgeLiveRequest);
+  const signInHref = () => mounted.host.querySelector('a[href^="/auth/sign-in?"]')?.getAttribute('href');
+  try {
+    const originalHref = signInHref();
+    expect(originalHref).toBeDefined();
+    await mounted.suspendNavigation(visitOf(next, { state: 'preparing' }), next);
+    expect(mounted.host.textContent).toContain(knowledgePublicationText);
+    await mounted.show(first, knowledgeLiveRequest);
+    expect(mounted.host.textContent).toContain(knowledgePublicationText);
+    expect(signInHref()).toBe(originalHref);
   } finally {
     await mounted.dispose();
   }
