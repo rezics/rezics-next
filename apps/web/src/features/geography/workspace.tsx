@@ -1,7 +1,8 @@
+import type { GeoCluster } from '@rezics/geo-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
@@ -22,6 +23,8 @@ import {
   type GeoReaderPort,
   type GeoSearch,
 } from './model';
+
+import { useScopedGeoClusters } from './use-scoped-geo-clusters';
 
 const MapCanvas = lazy(() => import('./map-canvas'));
 const radii = [1, 5, 25, 50] as const;
@@ -74,10 +77,10 @@ export function GeographyWorkspace({
   fixedScope = false,
 }: GeographyWorkspaceProps) {
   const titleId = useId();
-  const { q, subject, area, zone, layer, bounds, cursor } = search;
+  const { q, subject, area, zone, layer, bounds, cursor, searchVisit } = search;
   const query = useMemo(
-    () => queryForSearch({ q, subject, area, zone, layer, bounds, cursor }),
-    [q, subject, area, zone, layer, bounds, cursor],
+    () => queryForSearch({ q, subject, area, zone, layer, bounds, cursor, ...(searchVisit ? { searchVisit } : {}) }),
+    [q, subject, area, zone, layer, bounds, cursor, searchVisit],
   );
   const queryKey = JSON.stringify(query);
   const [result, setResult] = useState<Result>();
@@ -99,16 +102,42 @@ export function GeographyWorkspace({
   const cursorTrail = useRef<readonly string[]>([]);
   const activeGeolocation = useRef<object | undefined>(undefined);
   const localized = { locale };
+  const clusterQuery = useMemo(
+    () =>
+      !subject && !zone && (searchVisit || q || area || (layer && layer !== 'all'))
+        ? queryForSearch({ q, area, layer, bounds, ...(searchVisit ? { searchVisit } : {}) })
+        : undefined,
+    [area, bounds, layer, q, searchVisit, subject, zone],
+  );
+  const clusterPort = port.clusters;
+  const canShowClusters = !busy && page !== undefined && !visible?.nearby;
+  const loadClusters = useMemo(
+    () =>
+      canShowClusters && clusterQuery && clusterPort
+        ? (criteria: Parameters<typeof clusterPort>[1], signal: AbortSignal) =>
+            clusterPort(clusterQuery, criteria, signal)
+        : undefined,
+    [canShowClusters, clusterPort, clusterQuery],
+  );
+  const {
+    clusters,
+    onViewportChange: settleClusters,
+    onViewportMoving: retireClusters,
+  } = useScopedGeoClusters({
+    scopeKey: clusterQuery ? JSON.stringify(clusterQuery) : undefined,
+    load: loadClusters,
+    onDenied,
+  });
   const mapFeatures = useMemo(
     () => page?.items.map(({ id, geometry, label }) => ({ id, geometry, label })) ?? [],
     [page],
   );
   const focusedCamera = useMemo(
     () =>
-      (subject || area) && page?.items.length
+      (subject || area || searchVisit) && page?.items.length
         ? cameraForGeometry(page.items.map(({ geometry }) => geometry))
         : undefined,
-    [subject, area, page],
+    [subject, area, searchVisit, page],
   );
   const styleCenter = basemap?.center;
   const initialCamera = focusedCamera
@@ -167,6 +196,10 @@ export function GeographyWorkspace({
     void load(query, { key: queryKey, nearby: false, cursors: trail });
   }, [cursor, load, query, queryKey]);
 
+  useLayoutEffect(() => {
+    if (searchVisit) activeGeolocation.current = undefined;
+  }, [searchVisit]);
+
   useEffect(() => {
     defaultVisit();
     return () => {
@@ -200,7 +233,15 @@ export function GeographyWorkspace({
     };
   }, [basemapRetry, port, viewport]);
 
+  function leaveSearchVisit() {
+    activeGeolocation.current = undefined;
+    cursorTrail.current = [];
+    setClipboard(undefined);
+    onSearch(geoSearch({ lon: search.lon, lat: search.lat, z: search.z }));
+  }
+
   function changeFilters(next: GeoSearch) {
+    if (searchVisit) return;
     activeGeolocation.current = undefined;
     setTemporaryCamera(undefined);
     setClipboard(undefined);
@@ -210,6 +251,7 @@ export function GeographyWorkspace({
   }
 
   function goToViewport(next: GeoMapViewport) {
+    settleClusters(next);
     setViewport((current) =>
       current && JSON.stringify(basemapViewport(current)) === JSON.stringify(basemapViewport(next)) ? current : next,
     );
@@ -227,11 +269,19 @@ export function GeographyWorkspace({
     );
   }
 
+  function selectCluster(cluster: GeoCluster) {
+    const [lon, latitude] = cluster.center;
+    const lat = Math.max(-85, Math.min(85, latitude));
+    const z = Math.min(22, Math.floor(camera.zoom) + 2);
+    onSearch(geoSearch({ ...search, lon, lat, z }), true);
+  }
+
   function selectPlacement(id: string) {
     onSearch(geoSearch({ ...search, selected: id }), true);
   }
 
   function searchNearby(center: GeoPoint) {
+    if (searchVisit) return;
     const request: GeoQuery = {
       search: { q, layer },
       window: { kind: 'radius', center, radiusMeters: radius * 1_000 },
@@ -240,6 +290,7 @@ export function GeographyWorkspace({
   }
 
   function requestDeviceLocation() {
+    if (searchVisit) return;
     const geolocation = navigator.geolocation;
     setLocationError(false);
     if (!geolocation) {
@@ -298,55 +349,64 @@ export function GeographyWorkspace({
           </Link>
         </div>
       </header>
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <form
-          key={q ?? ''}
-          className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const text = new FormData(event.currentTarget).get('query');
-            if (typeof text === 'string') changeFilters({ q: text });
-          }}
-        >
-          <label className="grid min-w-36 flex-1 gap-1.5 text-sm font-medium">
-            {m.geography_search_label({}, localized)}
-            <input type="search" name="query" defaultValue={q ?? ''} maxLength={120} className={fieldClass} />
-          </label>
-          <Button type="submit" variant="outline">
-            {m.geography_search({}, localized)}
-          </Button>
-        </form>
-        <label className="grid gap-1.5 text-sm font-medium">
-          {m.geography_layers({}, localized)}
-          <NativeSelect
-            value={layer ?? 'all'}
-            onChange={(event) => changeFilters({ layer: event.currentTarget.value as GeoLayer })}
-          >
-            {geoLayers.map((kind) => (
-              <NativeSelectOption value={kind} key={kind}>
-                {layerLabel(kind, locale)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
-        {((!fixedScope && (subject || area || bounds)) || q || layer) && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() =>
-              changeFilters({
-                subject: fixedScope ? subject : undefined,
-                area: undefined,
-                q: undefined,
-                layer: undefined,
-                bounds: undefined,
-              })
-            }
-          >
+      {searchVisit ? (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-sm text-muted-foreground">{m.guide_search_results({}, localized)}</p>
+          <Button type="button" variant="outline" onClick={leaveSearchVisit}>
             {m.geography_clear({}, localized)}
           </Button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          <form
+            key={q ?? ''}
+            className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const text = new FormData(event.currentTarget).get('query');
+              if (typeof text === 'string') changeFilters({ q: text });
+            }}
+          >
+            <label className="grid min-w-36 flex-1 gap-1.5 text-sm font-medium">
+              {m.geography_search_label({}, localized)}
+              <input type="search" name="query" defaultValue={q ?? ''} maxLength={120} className={fieldClass} />
+            </label>
+            <Button type="submit" variant="outline">
+              {m.geography_search({}, localized)}
+            </Button>
+          </form>
+          <label className="grid gap-1.5 text-sm font-medium">
+            {m.geography_layers({}, localized)}
+            <NativeSelect
+              value={layer ?? 'all'}
+              onChange={(event) => changeFilters({ layer: event.currentTarget.value as GeoLayer })}
+            >
+              {geoLayers.map((kind) => (
+                <NativeSelectOption value={kind} key={kind}>
+                  {layerLabel(kind, locale)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+          {((!fixedScope && (subject || area || bounds)) || q || layer) && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() =>
+                changeFilters({
+                  subject: fixedScope ? subject : undefined,
+                  area: undefined,
+                  q: undefined,
+                  layer: undefined,
+                  bounds: undefined,
+                })
+              }
+            >
+              {m.geography_clear({}, localized)}
+            </Button>
+          )}
+        </div>
+      )}
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <div className="h-[clamp(19rem,48dvh,34rem)] overflow-hidden rounded-xl border bg-muted lg:h-[34rem]">
@@ -362,6 +422,10 @@ export function GeographyWorkspace({
                   style={basemap}
                   camera={camera}
                   features={mapFeatures}
+                  clusters={clusters}
+                  onClusterSelect={selectCluster}
+                  clusterLabel={(count) => m.geography_cluster_results({ count }, localized)}
+                  onViewportMoving={retireClusters}
                   selectedId={selected?.id}
                   onSelect={selectPlacement}
                   onViewportChange={goToViewport}
@@ -379,6 +443,9 @@ export function GeographyWorkspace({
               </p>
             )}
           </div>
+          {clusters?.length ? (
+            <p className="mt-2 text-sm text-muted-foreground">{m.geography_cluster_scope({}, localized)}</p>
+          ) : null}
           {basemapUnavailable && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
               <p>{m.geography_basemap_unavailable({}, localized)}</p>
@@ -388,22 +455,24 @@ export function GeographyWorkspace({
             </div>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!viewport || busy || fixedScope}
-              onClick={() => {
-                if (!viewport) return;
-                const { west, south, east, north } = viewport.bounds;
-                changeFilters({
-                  bounds: encodeGeoBox([west, south, east, north]),
-                  subject: undefined,
-                  area: undefined,
-                });
-              }}
-            >
-              {m.geography_search_area({}, localized)}
-            </Button>
+            {!searchVisit && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!viewport || busy || fixedScope}
+                onClick={() => {
+                  if (!viewport) return;
+                  const { west, south, east, north } = viewport.bounds;
+                  changeFilters({
+                    bounds: encodeGeoBox([west, south, east, north]),
+                    subject: undefined,
+                    area: undefined,
+                  });
+                }}
+              >
+                {m.geography_search_area({}, localized)}
+              </Button>
+            )}
             <Button type="button" variant="ghost" onClick={copyMapLink} disabled={visible?.nearby}>
               {m.geography_copy_link({}, localized)}
             </Button>
@@ -415,7 +484,7 @@ export function GeographyWorkspace({
               </span>
             )}
           </div>
-          {!fixedScope && (
+          {!fixedScope && !searchVisit && (
             <fieldset className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border px-3 pb-3 pt-1">
               <legend className="px-1 text-sm font-medium">{m.geography_nearby({}, localized)}</legend>
               <label className="grid gap-1 text-xs font-medium">
@@ -468,17 +537,20 @@ export function GeographyWorkspace({
             else defaultVisit();
           }}
           onSelect={selectPlacement}
-          onArea={(id) =>
-            changeFilters({
-              area: id,
-              subject: undefined,
-              bounds: undefined,
-              q: undefined,
-              layer: undefined,
-              lon: undefined,
-              lat: undefined,
-              z: undefined,
-            })
+          onArea={
+            searchVisit
+              ? undefined
+              : (id) =>
+                  changeFilters({
+                    area: id,
+                    subject: undefined,
+                    bounds: undefined,
+                    q: undefined,
+                    layer: undefined,
+                    lon: undefined,
+                    lat: undefined,
+                    z: undefined,
+                  })
           }
           onPage={(next) => {
             cursorTrail.current = next;

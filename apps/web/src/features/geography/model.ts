@@ -1,13 +1,23 @@
-import type { BoundingBox, EarthGeometry, GeoWindow as NativeGeoWindow, Position } from '@rezics/geo-contract';
+import type {
+  BoundingBox,
+  EarthGeometry,
+  GeoWindow as NativeGeoWindow,
+  GeoScopedClusterRequest,
+  Position,
+} from '@rezics/geo-contract';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
 import type { GeoMapCamera, MapCanvasProps } from './map-canvas';
+import type { GeoClusterReply } from './use-scoped-geo-clusters';
 
 export const geoLayers = ['all', 'cities', 'areas', 'places', 'events', 'other'] as const;
 export type GeoLayer = (typeof geoLayers)[number];
 export type GeoPoint = Position;
 export type GeoBox = BoundingBox;
 
+export const geographySearchCursorLimit = 4864;
+
 export type GeoSearch = {
+  searchVisit?: string;
   q?: string;
   subject?: string;
   area?: string;
@@ -22,6 +32,7 @@ export type GeoSearch = {
 };
 export type GeoWindow = Extract<NativeGeoWindow, { kind: 'viewport' | 'radius' }>;
 export type GeoQuery = {
+  searchVisit?: string;
   search: Pick<GeoSearch, 'q' | 'subject' | 'area' | 'zone' | 'layer'>;
   window: GeoWindow;
   cursor?: string;
@@ -47,6 +58,7 @@ export type GeoReply<T> = { state: 'ready'; data: T } | { state: 'denied' | 'una
 
 export type GeoReaderPort = {
   query: (query: GeoQuery, signal: AbortSignal) => Promise<GeoReply<GeoPage>>;
+  clusters?: (query: GeoQuery, criteria: GeoScopedClusterRequest, signal: AbortSignal) => Promise<GeoClusterReply>;
   details: (row: GeoRow, signal: AbortSignal, zone?: string) => Promise<GeoReply<GeoDetails>>;
   basemap: (signal: AbortSignal, selection?: GeoBasemapViewport) => Promise<Exclude<MapCanvasProps['style'], string>>;
 };
@@ -84,7 +96,10 @@ export function geoSearch(raw: Record<string, unknown>): GeoSearch {
   const search: GeoSearch = {};
   const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, 120) : '';
   if (q) search.q = q;
-  if (typeof raw.cursor === 'string' && raw.cursor.length > 0 && raw.cursor.length <= 4096) search.cursor = raw.cursor;
+  if (typeof raw.searchVisit === 'string' && raw.searchVisit) search.searchVisit = raw.searchVisit;
+  const cursorLimit = search.searchVisit ? geographySearchCursorLimit : 4096;
+  if (typeof raw.cursor === 'string' && raw.cursor.length > 0 && raw.cursor.length <= cursorLimit)
+    search.cursor = raw.cursor;
   const { subject, area, zone, selected } = raw;
   for (const [key, value] of Object.entries({ subject, area, zone, selected })) {
     const id = identity(value);
@@ -106,8 +121,17 @@ export function encodeGeoBox(bbox: GeoBox): string {
 }
 
 export function geoAddress(search: GeoSearch, locale: string): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(geoSearch(search))) params.set(key, String(value));
+  const address = geoSearch(search);
+  const params = new URLSearchParams(address.searchVisit);
+  if (address.searchVisit) {
+    params.set('searchVisit', '1');
+    for (const key of ['lon', 'lat', 'z', 'selected'] as const) {
+      if (address[key] !== undefined) params.set(key, String(address[key]));
+    }
+    if (address.cursor) params.set('mapCursor', address.cursor);
+  } else {
+    for (const [key, value] of Object.entries(address)) params.set(key, String(value));
+  }
   const query = params.toString();
   return `/${locale}/geography${query ? `?${query}` : ''}`;
 }
@@ -115,7 +139,8 @@ export function geoAddress(search: GeoSearch, locale: string): string {
 export function queryForSearch(search: GeoSearch): GeoQuery {
   const { q, subject, area, zone, layer } = search;
   return {
-    search: { q, subject, area, zone, layer },
+    search: search.searchVisit ? {} : { q, subject, area, zone, layer },
+    ...(search.searchVisit ? { searchVisit: search.searchVisit } : {}),
     window: { kind: 'viewport', bbox: parseGeoBox(search.bounds) ?? worldBounds },
     ...(search.cursor ? { cursor: search.cursor } : {}),
   };

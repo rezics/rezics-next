@@ -127,6 +127,7 @@ function RelationEditorLive({
   propertyIds,
   excludedProperties,
   initialProperty,
+  initialSlot,
   initialTarget,
   resolveTarget,
 }: {
@@ -154,6 +155,7 @@ function RelationEditorLive({
   excludedProperties?: readonly string[] | undefined;
   /** Preselects one admitted field after the current subject read arrives. */
   initialProperty?: string | undefined;
+  initialSlot?: RelationSlot | undefined;
   /** Selects an already created target once the admitted field is current; proposing stays explicit. */
   initialTarget?: { id: string; title: string; types: readonly string[] } | undefined;
   resolveTarget?: (
@@ -183,7 +185,7 @@ function RelationEditorLive({
     structuredClone(composition?.statement ?? blankDraft(initialProperty ?? '')),
   );
   const initialProposal = useRef(JSON.stringify([composition?.statement ?? blankDraft(initialProperty ?? ''), '']));
-  const [slot, setSlot] = useState<RelationSlot | undefined>(composition?.slot);
+  const [slot, setSlot] = useState<RelationSlot | undefined>(composition?.slot ?? initialSlot);
   const [candidate, setCandidate] = useState<Candidate>();
   const [rank, setRank] = useState<'normal' | 'preferred'>('normal');
   const [citation, setCitation] = useState('');

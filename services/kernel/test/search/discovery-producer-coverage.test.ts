@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
-import { nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';
+import { createDiscoveryProjection, nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';
 import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts';
 import {
   assertDiscoveryProducerCoverage,
@@ -50,4 +50,43 @@ test('bundled discovery definitions have native producers for every discoverable
     ),
   ).not.toThrow();
   expect(connections).toBe(0);
+});
+
+test('mixed replay can retry the metadata population lookup on the same projection', async () => {
+  const failure = new Error('Population inventory read unavailable');
+  let reads = 0;
+  const pool = {
+    async connect() {
+      return {
+        async query(text: string, values: unknown[]) {
+          expect(text).toContain('search.discovery_population');
+          expect(values).toEqual(['retry-', 1, ['collection', 'review', 'space']]);
+          if (++reads === 1) throw failure;
+          return { rows: [{ owner: 'collection' }] };
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+  const unavailable = async () => {
+    throw new Error('An unregistered owner must not read the engine or source');
+  };
+  const registry = await nativeDiscoveryRegistry(
+    pool,
+    new Uint8Array(32),
+    { read: unavailable, count: unavailable },
+    { release: bundledRelease, accounts: { read: unavailable, count: unavailable, page: unavailable } },
+  );
+  const projection = createDiscoveryProjection({
+    pool,
+    registry,
+    search: { request: unavailable, bulk: unavailable },
+    listing: { read: unavailable },
+    target: { prefix: 'retry-', generation: 1, uuid: 'index', incarnation: 'original' },
+  });
+
+  await expect(projection.projectOwner('space', 0, [])).rejects.toBe(failure);
+  await expect(projection.projectOwner('space', 0, [])).resolves.toBeUndefined();
+  await expect(projection.hasMetadataPopulation('collection')).resolves.toBe(true);
+  expect(reads).toBe(2);
 });

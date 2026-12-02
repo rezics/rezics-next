@@ -7,6 +7,7 @@ import type { Static, TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { Access } from '../request/access.ts';
+import { geoClusterPageSchema } from '../geo/http-schema.ts';
 import { problemSchema } from '../http/problem.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
@@ -359,16 +360,20 @@ export function zoneRoutes(
       customMethod('/v1/zones/:id', 'readPage'),
       {
         params,
+        headers: t.Object({ 'if-match': t.Optional(t.String()) }),
         query: zoneSchema(ZonePageQuerySchema()),
         body: zoneSchema(ZonePageRequestSchema()),
         response: {
           ...failures(),
           403: t.Union([failures()[403], problemSchema('platform_closed')]),
-          200: zoneSchema(ZonePageResponseSchema()),
+          200: zoneSchema(t.Union([ZonePageResponseSchema(), geoClusterPageSchema])),
           202: zoneSchema(ZonePageReadProgressSchema()),
-          503: withHeaders(failures()[503], { 'retry-after': t.String() }),
+          422: t.Union([failures()[422], problemSchema('unsupported_query')]),
+          503: withHeaders(t.Union([failures()[503], problemSchema('index_not_ready')]), {
+            'retry-after': t.String(),
+          }),
         },
-        detail: detail('read_page', 'zone:read', true),
+        detail: { ...detail('read_page', 'zone:read', true), 'x-private-response': true },
       },
       async ({ params, body, actor, request, route, admission, job, session, set }) => {
         const result = await admission.run('normal', job, () =>

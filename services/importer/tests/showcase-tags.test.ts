@@ -3,7 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
+import { BATCH_LIMIT, type BatchCommand, type BatchWriteResult } from '@rezics/definitions/bulk';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { converter_revision, vndbRecordUrl } from '@rezics/conversion/cross-media-entities';
 import {
   vndbTagsRatingDocumentation,
@@ -27,6 +28,7 @@ import {
 import { VNDB_PUBLIC_TAG_COLUMNS, vndbPublicTagLimits } from '../src/providers/vndb/vndb-tables.ts';
 import {
   captureShowcaseCommands,
+  publishShowcase,
   ShowcaseJournal,
   type ShowcaseReviewPort,
 } from '../src/dev-fixtures/showcase/showcase-publication.ts';
@@ -681,6 +683,238 @@ function journaledPort(journal: ShowcaseJournal, commands: BatchCommand[]) {
     identities: Map<string, string>;
   };
 }
+
+test('198 VNDB tags cross proposal envelopes and target adoptions and survive a partial refresh', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'showcase-dense-vndb-tags-'));
+  const journal = new ShowcaseJournal(':memory:');
+  const commands: BatchCommand[] = [];
+  const transport = journaledPort(journal, commands);
+  const source = 'vndb_cross_media';
+  const work = 'v410';
+  const property = 'schema:genre';
+  const codes = Array.from({ length: 198 }, (_, index) => `g${1000 + index}`);
+  const concepts = codes.map((code) => ({ category: 'cont' as const, code, id: randomUUID() }));
+  const targets = new Set<string>(concepts.map(({ id }) => id));
+  const envelopes: number[] = [];
+  const wrapped = {
+    ...transport,
+    async batch(request: Parameters<CrossMediaPort['batch']>[0]) {
+      const count = request.commands.filter(
+        (command) => command.op === 'propose' && command.statement.property.id === property,
+      ).length;
+      if (count) envelopes.push(count);
+      expect(request.commands.length).toBeLessThanOrEqual(BATCH_LIMIT);
+      expect(Buffer.byteLength(JSON.stringify(request))).toBeLessThanOrEqual(65536);
+      return transport.batch(request);
+    },
+  };
+  const nativeStatement = (id: string, statement: Extract<BatchCommand, { op: 'propose' }>['statement']) => {
+    const nativeSnak = (part: Pick<typeof statement, 'property' | 'value'>) => ({
+      property: { id: part.property.id, data_type: bundledRelease.properties[part.property.id]!.datatype },
+      value: part.value,
+    });
+    return {
+      id,
+      ...nativeSnak(statement),
+      rank: 'normal' as const,
+      qualifiers: (statement.qualifiers ?? []).map(nativeSnak),
+      references: (statement.references ?? []).map(({ parts }) => ({
+        hash: showcaseDigest(parts),
+        parts: parts.map(nativeSnak),
+      })),
+      rezics: { release: bundledDigest, revision: 1 },
+    };
+  };
+  const tablesFor = (selected: readonly string[]) =>
+    publicationTables({
+      'vndb/tags': parseAuthoredVndbCopy(
+        'tags',
+        tagsHeader,
+        selected.map((tag) => `${tag}\tcont\t0\tt\tt\tDense fixture tag ${tag}\t\\N\t\\N`),
+      ),
+      'vndb/tags_parents': [],
+      'vndb/tags_vn': parseAuthoredVndbCopy('tags_vn', associationHeader, [
+        ...Array.from(
+          { length: 1100 },
+          (_, index) => `2026-10-24\t${selected[0]}\t${work}\tu${index + 1}\t3\t0\tf\tf\t\\N`,
+        ),
+        ...selected.map((tag) => `2026-10-24\t${tag}\t${work}\tu9001\t3\t0\tf\tf\t\\N`),
+      ]),
+    });
+  for (const { code, id } of concepts) {
+    transport.subjects.set(id, {
+      subject: {
+        id,
+        type: 'skos:Concept',
+        statements: {
+          'schema:url': [nativeTagValueStatement('schema:url', vndbPublicTagConceptUri('cont', code))],
+          'skos:inScheme': [nativeTagValueStatement('skos:inScheme', schemeIds.cont)],
+        },
+      },
+    });
+  }
+  transport.subjects.set(schemeIds.cont, subjects[schemeIds.cont] as ReturnType<typeof transport.subjects.get> & {});
+  const run = (selected: readonly string[]) =>
+    importShowcaseTags({
+      tables: tablesFor(selected),
+      selectedVids: [work],
+      path: join(directory, 'state.sqlite'),
+      port: wrapped,
+      journal,
+      known: { schemes: [{ category: 'cont', id: schemeIds.cont }], concepts },
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            more: false,
+            results: [{ id: work, tags: codes.map((id) => ({ id, rating: 1.25, spoiler: 0, lie: false })) }],
+          }),
+        ),
+    });
+
+  try {
+    const result = await run(codes);
+    expect(result.admitted).toHaveLength(198);
+    expect(result.tagWeightObservations[0]).toMatchObject({ state: 'available' });
+    expect(envelopes.length).toBeGreaterThan(3);
+    expect(envelopes.reduce((total, count) => total + count, 0)).toBe(396);
+
+    const id = transport.identities.get(work)!;
+    const candidateRecords = journal
+      .acknowledgedCommands()
+      .flatMap(({ command, candidateId }) =>
+        command.op === 'propose' && command.subject === id && candidateId
+          ? [{ command, candidate: candidateId, statement: nativeStatement(candidateId, command.statement) }]
+          : [],
+      );
+    type Selection = { candidate: string; rank: 'normal' | 'preferred' | 'deprecated' }[];
+    const adopted = new Map<string, { head: number; selection: Selection }>();
+    const accepted = new Set<string>();
+    const findGroup = (candidate: (typeof candidateRecords)[number]) => {
+      const term = candidate.command.statement;
+      return term.property.id === property && term.value.type === 'value'
+        ? String(term.value.content)
+        : term.property.id;
+    };
+    const selected = (key: string) => adopted.get(key)?.selection ?? [];
+    const selectedRank = (record: (typeof candidateRecords)[number]) =>
+      selected(findGroup(record)).find(({ candidate }) => candidate === record.candidate)?.rank ?? null;
+    const read = async (subject: string): Promise<ReviewedSubjectRead> => {
+      if (subject !== id) return transport.readReviewedSubject(subject);
+      const current = transport.subjects.get(id)!.subject;
+      const statements: Record<string, unknown[]> = {};
+      for (const record of candidateRecords) {
+        if (record.command.statement.property.id === property) continue;
+        const rank = selectedRank(record);
+        const name = record.command.statement.property.id;
+        if (rank) (statements[name] ??= []).push({ ...record.statement, rank });
+        else if (name === 'wdt:P3180') statements[name] = current.statements[name] ?? [];
+      }
+      return { subject: { ...current, statements } } as ReviewedSubjectRead;
+    };
+    const review: ShowcaseReviewPort = {
+      readReviewedSubject: read,
+      fence: transport.fence,
+      async reviewedCandidates(subject, query) {
+        expect(subject).toBe(id);
+        const key = query.target ?? query.property;
+        if (query.property === property) expect(targets.has(key)).toBe(true);
+        const current = adopted.get(key);
+        return {
+          candidates: candidateRecords
+            .filter((row) => findGroup(row) === key)
+            .map((row) => ({
+              id: row.candidate,
+              source: row.command.source,
+              statement: row.statement,
+              head: accepted.has(row.candidate) ? 2 : 1,
+              decision: accepted.has(row.candidate) ? ('accepted' as const) : null,
+              retracted: null,
+              retraction: null,
+              release: bundledDigest,
+              revision: 1,
+              rank: selectedRank(row),
+            })),
+          next: null,
+          adoption: current ? { mode: 'replace', head: current.head } : null,
+        };
+      },
+      async acceptReviewedCandidate(_subject, candidate) {
+        accepted.add(candidate);
+        return { acceptance: { context: globalContext, candidate, decision: 'accept', head: 2 }, revision: 2 };
+      },
+      async adoptReviewedCandidates(subject, body) {
+        expect(subject).toBe(id);
+        const key = body.target ?? body.property;
+        const head = adopted.get(key)?.head ?? null;
+        expect(body.expected_head).toBe(head);
+        for (const row of body.selection) {
+          expect(accepted.has(row.candidate)).toBe(true);
+          expect(findGroup(candidateRecords.find(({ candidate }) => candidate === row.candidate)!)).toBe(key);
+        }
+        adopted.set(key, { head: (head ?? 0) + 1, selection: body.selection });
+        return {
+          adoption: { context: body.context, property: body.property, mode: body.mode, ...adopted.get(key)! },
+          revision: 2,
+        };
+      },
+    };
+    const publication = await publishShowcase({
+      plan: await planShowcaseTags({ tables: tablesFor(codes), selectedVids: [work] }),
+      result,
+      aliases: { bangumi: 'bangumi_cross_media', vndb: source },
+      journal,
+      review,
+      publicClient: {
+        readSubject: read,
+        async readSelectedSynopsis() {
+          throw new Error('Unexpected synopsis');
+        },
+        async readSubjectRelations(subject, listedProperty, cursor) {
+          expect([subject, listedProperty]).toEqual([id, property]);
+          const rows = candidateRecords.flatMap((record) => {
+            const rank = selectedRank(record);
+            return record.command.statement.property.id === property && rank ? [{ ...record.statement, rank }] : [];
+          });
+          const offset = Number(cursor ?? 0);
+          const next = offset + 20;
+          return { statements: rows.slice(offset, next), next: rows.length > next ? String(next) : null };
+        },
+      },
+      tagAssociationRefreshes: result.associationRefreshes,
+      tagAssociations: result.associationBindings,
+      tagWeightObservations: result.tagWeightObservations,
+      tagWeightRefreshes: result.tagWeightRefreshes,
+      onProgress() {},
+    });
+    expect(publication.omissions).toEqual([]);
+    const published = publication.published
+      .find(({ sourceKey }) => sourceKey === work)
+      ?.assertions.filter((row) => row.property === property);
+    expect(published).toHaveLength(396);
+    expect([...targets].every((target) => selected(target).length === 2)).toBe(true);
+    expect(journal.vndbTagRatingSource(work)?.pending).toBe(false);
+
+    const before = commands.length;
+    const overLimit = Array.from({ length: vndbPublicTagLimits.perWork + 1 }, (_, index) => `g${2000 + index}`);
+    const partial = await run(overLimit);
+    expect(partial.truncated).toBe(true);
+    expect(partial.admitted).toEqual([]);
+    expect(partial.associationRefreshes).toEqual([]);
+    expect(partial.tagWeightRefreshes).toEqual([]);
+    expect(
+      commands
+        .slice(before)
+        .filter(
+          (command) =>
+            command.op === 'retract' || (command.op === 'propose' && command.statement.property.id === property),
+        ),
+    ).toEqual([]);
+    expect([...targets].every((target) => selected(target).length === 2)).toBe(true);
+  } finally {
+    journal.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 30_000);
 
 test('default seed publishes dictionary without a UUID file, rereads, and withholds changed or overflowing tags', async () => {
   const tables = publicationTables();

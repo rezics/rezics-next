@@ -8,6 +8,7 @@ import type {
   GeoPort,
   GeoProjectionChange,
   GeoProjectionMarker,
+  GeoProjectionObservation,
 } from './contract';
 import { clusterCursor, featureCursor } from './cursor';
 import {
@@ -80,6 +81,30 @@ async function currentMarker(tx: SQL, previous?: GeoProjectionMarker): Promise<G
     throw new GeoProjectionChangedError('Geo projection changed or its observation expired.');
   }
   return previous;
+}
+
+async function observeProjection(tx: SQL): Promise<GeoProjectionObservation> {
+  // Use the same cutoff as marker verification. The existing validity indexes
+  // provide one bounded backward seek each, and formatting in SQL preserves microseconds.
+  const observedAt = tx`date_trunc('milliseconds', transaction_timestamp())`;
+  const [state] = await tx<{ generation: string; as_of: Date; validity_boundary: string | null }[]>`
+    SELECT generation::text, ${observedAt} AS as_of,
+      EXTRACT(EPOCH FROM GREATEST(
+          (SELECT valid_from FROM geo.location
+           WHERE valid_from <= ${observedAt}
+           ORDER BY valid_from DESC LIMIT 1),
+          (SELECT valid_until FROM geo.location
+           WHERE valid_until <= ${observedAt}
+           ORDER BY valid_until DESC LIMIT 1)
+      ))::text AS validity_boundary
+    FROM geo.projection_state WHERE singleton
+  `;
+  if (!state) throw new Error('Geo projection state is missing.');
+  return {
+    generation: state.generation,
+    asOf: state.as_of.toISOString(),
+    validityBoundary: state.validity_boundary,
+  };
 }
 
 function active(tx: SQL, asOf: string) {
@@ -230,7 +255,7 @@ export function createPostgresGeoPort(db: SQL): GeoPort {
       });
     },
 
-    observeProjection: () => boundedRead(db, (tx) => currentMarker(tx)),
+    observeProjection: () => boundedRead(db, observeProjection),
 
     async verifyProjection(marker) {
       const expected = parseMarker(marker);

@@ -1,3 +1,5 @@
+import { isTargetSlottedClassification } from '@rezics/definitions/contract';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { randomUUID } from 'node:crypto';
 import type { BatchWriteResult, Rights, Source as SourceEnvelope } from '@rezics/definitions/bulk';
 import { parseDocument, serializeDocument } from '@rezics/document';
@@ -306,8 +308,13 @@ export async function openApiObserver(runtime: ApiRuntime, options: { reviewedMe
       ).id;
       contexts.set(id, context);
     }
+    const slot =
+      typeof value === 'string' &&
+      isTargetSlottedClassification(property, bundledRelease.properties[property]?.relation)
+        ? { target: value }
+        : {};
     const listing = await required(
-      `/v1/subjects/${id}/candidates?${new URLSearchParams({ property, context, limit: '100' })}`,
+      `/v1/subjects/${id}/candidates?${new URLSearchParams({ property, context, limit: '100', ...slot })}`,
     );
     const current = (listing.candidates as Candidate[]).filter(hasStatement);
     let candidate = current.find(
@@ -338,6 +345,7 @@ export async function openApiObserver(runtime: ApiRuntime, options: { reviewedMe
     await required(`/v1/subjects/${id}:adopt`, {
       context,
       property,
+      ...slot,
       mode: 'replace',
       selection: [{ candidate, rank: 'normal' }],
       expected_head: (listing.adoption as { head: number } | null)?.head ?? null,

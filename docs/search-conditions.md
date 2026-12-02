@@ -211,6 +211,22 @@ two raw prefixes of up to 100 points or geometries. A completed turn may rehydra
 locators. Preparation expires after 15 minutes. A reader can hold up to 32 unfinished page records. Retried
 requests reobserve the covered physical Search cut, the effective Geo validity cut, and the reader's current
 Subject authorization. Current geometry disclosure and the explicit Geo grant still apply at output.
+The Geo basis includes the latest effective location validity boundary. Passage of time can change eligible
+locations without a projection write. Ranked cursors and retained checkpoints start a new cut after that change.
+
+#### Scoped map clusters
+
+Search and configured Zone pages opt in with `geoClusters: {viewport, zoom, limit?, cursor?}` on their
+existing POST routes. Search sends the same Geo operand and catalogue predicates. Zone sends its authored
+route and the strong `If-Match` revision from the displayed Zone page. The render viewport clips the
+proved member selection after its native geographic and catalogue conditions have run. Use the cluster
+cursor only with the same reader, selection, render window, and exact current cut.
+
+The first supported cut proves the native selection exhausted with at most 100 disclosed Subjects. As
+needed, prepare it in bounded Search turns and retry readiness using the same request. Return
+`503 index_not_ready` when the complete cohort is unavailable, including when it exceeds the supported
+bound. The private response contains aggregate cells and their continuation. The aggregation uses
+the cohort's admitted immutable location versions and rechecks current authority before publication.
 
 ## Text and order
 

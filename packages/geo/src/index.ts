@@ -38,6 +38,8 @@ export type GeoLocation = {
 
 export type GeoFeature = { kind: 'feature'; location: GeoLocation; distanceMeters?: number };
 export type GeoCluster = { kind: 'cluster'; cellId: string; center: Position; count: number };
+export type GeoScopedClusterRequest = { viewport: BoundingBox; zoom: number; limit?: number; cursor?: string };
+export type GeoClusterPage = { items: GeoCluster[]; next: string | null };
 export type GeoQueryPage = { items: (GeoFeature | GeoCluster)[]; next: string | null };
 export type GeoBatchQuery = { subjectIds: string[] };
 export type GeoBatchPage = { locations: GeoLocation[] };

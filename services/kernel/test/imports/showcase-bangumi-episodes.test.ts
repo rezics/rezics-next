@@ -166,9 +166,9 @@ test('default seed exposes adopted Episode kind and exact parent, then rechecks 
     const proposed = await runtime.importTransport.batch({ commands: proposals });
     expect(proposed.results.every((item) => item.status === 201)).toBe(true);
 
-    async function acceptAdopt(subjectId: string, property: string) {
+    async function acceptAdopt(subjectId: string, property: string, target?: string) {
       const page = await editor.http(
-        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context, limit: '100' })}`,
+        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context, limit: '100', ...(target ? { target } : {}) })}`,
       );
       expect(page.status).toBe(200);
       const listing = page.body as { candidates: Candidate[]; adoption: { head: number } | null };
@@ -181,6 +181,7 @@ test('default seed exposes adopted Episode kind and exact parent, then rechecks 
       const adopted = await editor.http(`/v1/subjects/${subjectId}:adopt`, {
         context,
         property,
+        ...(target ? { target } : {}),
         mode: 'replace',
         expected_head: listing.adoption?.head ?? null,
         selection: [{ candidate: candidate.id, rank: candidate.statement.rank ?? 'normal' }],
@@ -223,7 +224,7 @@ test('default seed exposes adopted Episode kind and exact parent, then rechecks 
     const parentId = identity(parent!);
     expect(episodeId && parentId && episodeId !== parentId).toBe(true);
 
-    await acceptAdopt(episodeId, 'schema:keywords');
+    await acceptAdopt(episodeId, 'schema:keywords', type1Id);
     await acceptAdopt(episodeId, 'schema:isPartOf');
     const current = await editor.http(`/v1/subjects/${episodeId}?context=${context}`);
     expect(current.status).toBe(200);

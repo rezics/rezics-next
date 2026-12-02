@@ -56,6 +56,7 @@ type DeliveryRequest = {
   admission: Admission;
   job: JobContext;
   request: Request;
+  set: { headers: Record<string, unknown> };
 };
 
 type Dependencies = Readonly<{ pool: Pool; access: () => Access; tokens: KeyRing }>;
@@ -69,6 +70,7 @@ export function messagingDeliveryRoutes(app: ReturnType<typeof createApp>, { poo
     mutation = false,
     refresh = false,
   ): Promise<T> {
+    context.set.headers['cache-control'] = 'private, no-store';
     const { actor, admission, job, request } = context;
     if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
     const { accountId } = actor;

@@ -36,7 +36,12 @@ test('a catalogue rule stores one Geo selection and its native radius order with
   const geo = { window: { kind: 'radius', center: [139.76, 35.68], radiusMeters: 1500 } };
   expect(parseCollectionRule({ geo, sort: 'distance', source })).toEqual({ geo, sort: 'distance', source });
   expect(parseCollectionRule({ filter, geo, source })).toEqual({ filter, geo, sort: 'id', source });
-  expect(refusal({ filter, geo, sort: 'distance' })).toMatchObject({ code: 'unsupported_query' });
+  expect(parseCollectionRule({ filter, geo, sort: 'distance', source })).toEqual({
+    filter,
+    geo,
+    sort: 'distance',
+    source,
+  });
   expect(
     refusal({
       source,

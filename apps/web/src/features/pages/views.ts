@@ -311,7 +311,7 @@ function previewCount(
   }
   if (read.kind === 'subjectThreads' && Array.isArray(body.threads)) {
     const items = body.threads.length;
-    const count = countReviews ? communityWindowCount(items, body.next) : undefined;
+    const count = countReviews ? communityWindowCount(items, body.next, body.reviewTotal) : undefined;
     return { items, ...(count ? { count } : {}) };
   }
   if (read.kind === 'relations' && Array.isArray(body.relations)) {
