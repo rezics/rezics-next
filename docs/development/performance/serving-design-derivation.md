@@ -703,6 +703,19 @@ bind the same native observation and START still proves its own reference and pe
 [Native reference control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
 [Request wiring](../../../services/kernel/src/search/public-filter-consumer.ts)
 
+In an isolated PostgreSQL comparison, the handoff returned the exact parent proof and a
+START in the same repeatable-read transaction consumed it. It produced the original START
+row and started the same page with no second execution of the parent proof. START still
+read its own lease and compiler-only pending keys. START withheld on a missing lease or
+a receipt with a mismatched parent, child, definition, incarnation, owner epoch, coverage
+generation or withdrawal bytes. Extra pending compiler scope returned the original refusal.
+The second proof carries a fixed 41-key charge before changed tag entries. The comparison
+does not price the final transaction and response shape. Share the proof only inside a
+transaction that binds the exact adopted observation and its first page. Dispatch engine
+requests outside that transaction. Keep the independent
+post-ranked FINAL so commits after START still prevent disclosure when they affect the result.
+[Same-transaction control](../../../.temp/book-handoff-start-control/native.log)
+
 For each ranked Book PIT window, the committed reserve now precedes one combined index
 qualification. The native Book view, generation state, exact mounted kinds, active Definitions
 head and release digest are checked in one PostgreSQL statement. One OpenSearch index read
