@@ -36,14 +36,26 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 
 ## Control sizes
 
-Maia gives catalogue pages open spacing, rounded controls and lightly outlined surfaces. Use its standard Button for ordinary actions, `lg` for the main action, `sm` for repeated row controls and `xs` for inline tools. Use the matching icon size with an accessible name. Links styled with `buttonVariants` share these choices. Let controls with long translated labels wrap, and provide room for touch actions in the layouts that need it.
+Maia gives catalogue pages open spacing and rounded controls. Use its standard Button for ordinary actions, `lg` for the main action, `sm` for repeated row controls and `xs` for inline tools. Use the matching icon size with an accessible name. Links styled with `buttonVariants` share these choices. Let controls with long translated labels wrap, and provide room for touch actions in the layouts that need it.
+
+## Presentation surfaces
+
+Use aligned headings, type and spacing for ordinary page sections. Use the shared `Card` from
+`@rezics/ui/shadcn/card` for a self-contained preview that benefits from the theme's card surface. Its fill and
+spacing describe the grouping. Keep the outside edge free of borders, rings and outline-like shadows, including
+slot overrides. Header or footer separators can distinguish content within the preview.
+
+Use flat `ContentItem` rows for feeds and lists. The owning list may add simple dividers between repeated rows.
+Cover tiles keep their artwork frame and use the shared focus and selection affordances. Keep visible control
+boundaries and feedback for keyboard focus, selection, dragging and errors. Keep separators that describe a table
+or divide regions within a control.
 
 ## Form fields
 
 Compose `FormSection`, `FormFields`, and `FormActions` from `@rezics/ui/form-layout` for forms that need a
 labelled section, fields that stack on a phone, or a wrapping action row. Hosts supply section headings and
-localized help. Compose shadcn `Field` controls inside the layout and keep submission, errors, and field names
-with their owning form.
+localized help. Section spacing aligns the headings and fields. Compose shadcn `Field` controls inside the layout
+and keep submission, errors, and field names with their owning form.
 
 Use `FileDropzone` from `@rezics/ui/file-dropzone` for a native file field that also takes dropped files.
 Supply localized instructions and drop errors, a field label, and the accepted types. The caller owns file reads,
@@ -53,9 +65,9 @@ Use `NativeTextDisclosure` from `@rezics/ui/native-disclosure` for an excerpt th
 page. Supply the excerpt, the admitted full text and localized “Read more” and “Show less” labels. The browser
 handles activation, focus and the open state before hydration. Use `NativeDisclosureSummary` inside an existing
 `details` to preserve its attributes and handlers, with localized open and close labels or its existing specific
-action. `NativeDisclosure` supplies the bordered panel for a specific action. Use `DisclosureLabels` inside a button
-with `aria-expanded` when the caller owns the open state. A row that leads to a full view uses a link with an end
-chevron.
+action. `NativeDisclosure` uses an inline, keyboard-focusable summary and a separator above the revealed body.
+Use `DisclosureLabels` inside a button with `aria-expanded` when the caller owns the open state. A row that
+leads to a full view uses a link with an end chevron.
 
 Fixed-choice fields and toolbar selectors default to `Select` from `@rezics/ui/shadcn/select`. Use a labelled
 `SelectTrigger`, `SelectValue`, and `SelectItem`s inside a `SelectGroup`. For a form, use `Field` and `FieldLabel`

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../shadcn/card.tsx';
 
 const meta = {
@@ -30,4 +31,17 @@ export const EventSummary: Story = {
       </CardContent>
     </Card>
   ),
+  async play({ canvasElement }) {
+    const card = canvasElement.querySelector('[data-slot=card]')!;
+    const style = getComputedStyle(card);
+    await expect(style.boxShadow).toBe('none');
+    for (const width of [
+      style.borderTopWidth,
+      style.borderRightWidth,
+      style.borderBottomWidth,
+      style.borderLeftWidth,
+    ]) {
+      await expect(width).toBe('0px');
+    }
+  },
 };

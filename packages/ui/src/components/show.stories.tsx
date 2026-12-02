@@ -29,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const RatingSummary = ({ hasRatings = true }: { hasRatings?: boolean }) => (
-  <section className="rounded-2xl border border-border/60 bg-card p-6 text-foreground">
+  <section className="text-foreground">
     <h2 className="font-semibold text-foreground">《三体》 community rating</h2>
     <Show
       fallback={

@@ -6,6 +6,9 @@ keeps the existing visual, context, title, metadata, preview, state, action and 
 buttons. Titles and supplied context wrap at narrow widths. The control rail moves beside the text only when the
 row has at least 40 rem of width; its width stays bounded so actions cannot consume the title column.
 
+Rows and tiles stay flat at rest. The owning feed can add dividers between adjacent rows. The shared interaction
+frame shows hover, focus and press feedback, and a cover tile keeps its artwork frame and keyboard focus ring.
+
 ## Reading hierarchy
 
 Lead with the item's identity and primary destination. Keep supplied context and distinguishing facts beside that

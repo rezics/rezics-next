@@ -29,7 +29,7 @@ function Examples() {
               src: () => '',
             }}
           />
-          <article className="min-w-0 overflow-hidden rounded-lg bg-card shadow-sm">
+          <article className="min-w-0">
             <Withheld shape="image" ratio={3 / 4} />
             <div className="flex min-h-24 flex-col gap-1 p-3 text-center text-sm">
               <h2 className="work-title">A coastal journal</h2>

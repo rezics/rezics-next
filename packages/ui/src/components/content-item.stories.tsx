@@ -2,7 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { EllipsisIcon, RotateCwIcon } from 'lucide-react';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button.tsx';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
 import { waitForFocus } from '../test/focus.ts';
@@ -129,12 +129,13 @@ export const Composed: Story = {
     await expect(canvas.getByRole('checkbox', { name: 'Select book' })).not.toBeChecked();
     const statusTrigger = canvas.getByRole('button', { name: 'Reading' });
     await userEvent.click(statusTrigger);
-    const menu = await settled(await screen.findByRole('menu'));
-    await expect(within(menu).getByRole('menuitemradio', { name: 'Completed' })).toBeVisible();
-    await waitForFocus(menu);
+    const isSheet = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const panel = await settled(await screen.findByRole(isSheet ? 'dialog' : 'menu'));
+    await expect(within(panel).getByRole(isSheet ? 'radio' : 'menuitemradio', { name: 'Completed' })).toBeVisible();
+    await waitForFocus(panel);
     await userEvent.keyboard('{Escape}');
-    await dismissed(menu);
-    await expect(statusTrigger).toHaveFocus();
+    await dismissed(panel);
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Reading' })).toHaveFocus());
   },
 };
 

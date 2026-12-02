@@ -25,10 +25,7 @@ export function FormSection({
       {...props}
       aria-labelledby={labelledBy ?? (title != null ? headingId : undefined)}
       data-slot="form-section"
-      className={cn(
-        'grid min-w-0 gap-4 rounded-xl border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:gap-5 sm:p-5',
-        className,
-      )}
+      className={cn('grid min-w-0 gap-4 [overflow-wrap:anywhere] sm:gap-5', className)}
     >
       {title != null || description != null ? (
         <header className="grid min-w-0 gap-1">
