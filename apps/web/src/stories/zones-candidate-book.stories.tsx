@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PageStory, pageReady } from './page';
 import { followZoneHome, followZoneMenu } from './zone-navigation';
+import { m } from '../paraglide/messages.js';
 import {
   BOOK_CANDIDATE_SUBJECT_IDS,
   BOOK_CANDIDATE_ZONE_IDS,
@@ -76,8 +77,9 @@ export const AdmittedFictionalPreview: Story = {
     );
 
     await userEvent.click(winter);
-    await within(canvasElement).findByRole('heading', { name: 'The Mapmaker’s Winter', level: 1 });
-    await followZoneHome(canvasElement);
+    await within(canvasElement).findByRole('heading', { name: 'The Mapmaker’s Winter', level: 2 });
+    const back = await within(canvasElement).findByRole('link', { name: m.zone_subject_return({ name: 'Books' }) });
+    await userEvent.click(back);
     await within(canvasElement).findByRole('heading', { name: 'Books', level: 1 });
   },
 };
