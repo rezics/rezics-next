@@ -9,6 +9,7 @@ export type LanguageValue = { language: string; value: string };
 
 export const MAX_RELATION_FACET_VALUES = 128;
 export const MAX_RELATION_FACET_PROBES = 256;
+export const BOOK_KEYWORD_PREFIX_LIMIT = 8;
 
 /** Adopted Global relation membership; all qualifiers constrain the same native statement. */
 export type RelationFacetProbe = {
@@ -24,6 +25,12 @@ export type RelationFacetProbe = {
 
 /** `true` and `false` are definitive; `not_proven` is bounded witness uncertainty and never `false`. */
 export type RelationFacetMatch = boolean | 'not_proven';
+
+/** One shared positive keyword set over a retained window of Book originals. */
+export type RetainedBookKeywordPage = Readonly<{
+  matches: readonly RelationFacetMatch[];
+  revalidate(): Promise<boolean>;
+}>;
 
 /** Complete current work-link evidence. Concealed or malformed values carry no identity. */
 export type NativeWorkLinkValue = { kind: 'work'; id: string } | { kind: 'unknown' };
@@ -160,6 +167,11 @@ export interface SubjectSource {
    */
   /** Gather all indexed keys and current cuts before authorizing any page witness dispatch. */
   prepareRelationFacets?(probes: readonly RelationFacetProbe[]): Promise<RetainedRelationFacetPage>;
+  prepareBookKeywords?(
+    subjects: readonly string[],
+    keywords: readonly string[],
+    deadline: number,
+  ): Promise<RetainedBookKeywordPage>;
   matchRelationFacets?(partition: number, probes: readonly RelationFacetProbe[]): Promise<RelationFacetMatch[]>;
   /** Read the complete adopted Global exampleOfWork selection for current visible releases. */
   readCompleteWorkLinks?(

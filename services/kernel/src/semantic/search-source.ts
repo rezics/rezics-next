@@ -412,6 +412,7 @@ export function subjectSource(
 
     matchRelationFacets: relations.match,
     prepareRelationFacets: relations.preparePage,
+    prepareBookKeywords: relations.prepareBookKeywords,
     conceptBrowse: relations.conceptBrowse,
     readConceptStatements: relations.readConceptStatements,
     readCompleteWorkLinks: relations.readCompleteWorkLinks,

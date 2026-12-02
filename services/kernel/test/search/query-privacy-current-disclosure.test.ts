@@ -412,8 +412,9 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   const read = (
     allowDefiniteRelationNonmatches?: true,
     initialBookTerms?: Parameters<typeof currentDiscoveryCandidates>[4]['initialBookTerms'],
+    requestFilter = filter,
   ) =>
-    currentDiscoveryCandidates(mounted, candidates, filter, bundledRelease, {
+    currentDiscoveryCandidates(mounted, candidates, requestFilter, bundledRelease, {
       ...context,
       ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches }),
       ...(initialBookTerms === undefined ? {} : { initialBookTerms }),
@@ -477,6 +478,35 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   source.readBookFilterCandidates = unused;
   expect(await read(undefined, null)).toEqual(reference);
   expect(wide).toBeGreaterThan(0);
+
+  const keywords = [tag, ...Array.from({ length: 63 }, (_, index) => id(index + 100))];
+  const wideFilter: DiscoveryFilterDocument = {
+    and: [filter.and[0]!, { statement: { property: 'schema:keywords', in: keywords } }, filter.and[2]!],
+  };
+  let grouped = 0;
+  let currentRelation = true;
+  source.prepareRelationFacets = unused;
+  source.prepareBookKeywords = async (ids, values) => {
+    grouped++;
+    expect(ids).toEqual(rows.map(({ id }) => id));
+    expect(values).toEqual([...keywords].sort());
+    return { matches: [false, true], revalidate: async () => currentRelation };
+  };
+  const wideResult = await read(true, terms, wideFilter);
+  expect([...wideResult.keys()]).toEqual(candidates.slice(1));
+  expect(selectCurrentPredicatePage(candidates, wideResult, { limit: 1, exhausted: true }).consumed).toBe(2);
+  currentRelation = false;
+  await expect(read(true, terms, wideFilter)).rejects.toMatchObject({ code: 'index_not_ready' });
+  const belowRange = new Map(
+    [...terms].map(([partition, value]) => [
+      partition,
+      { ...value, subjects: value.subjects.map((subject) => ({ ...subject, statements: [] })) },
+    ]),
+  );
+  const anchorCount = anchorPages;
+  expect((await read(true, belowRange, wideFilter)).size).toBe(0);
+  expect(grouped).toBe(2);
+  expect(anchorPages).toBe(anchorCount + 1);
 });
 
 test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {

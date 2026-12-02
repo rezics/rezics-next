@@ -9,7 +9,11 @@ import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts
 import bookStatements from '../../src/semantic/search-candidate-statements.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
 import { withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { relationSource } from '../../src/semantic/search-relations.ts';
+import readBookKeywordPrefix from '../../src/semantic/search-book-keyword-prefix.sql';
+import readRelationCursors from '../../src/semantic/search-selected-cursors.sql';
+import { anyCurrentMatch } from '../../src/search/current-filter-plan.ts';
 import { prepareProjectionBuildSql } from '../../src/semantic/public-filter-projection-build-write.ts';
 import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
 import { readPopulationProjection } from '../../src/search/public-filter-preparation-segment.ts';
@@ -27,6 +31,57 @@ import {
   snak,
   statement,
 } from './support/public-filter-source.ts';
+
+test('native Book keyword any-of gives the same current witness without probing every literal', async () => {
+  const f = await fixture({ bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const subject = await f.create('schema:Book', { 'schema:keywords': [statement('schema:keywords', tag)] });
+    const tags = [...Array.from({ length: 63 }, (_, index) => newId(index)), tag];
+    const source = relationSource(f.db.pool, f.config.routeKey);
+    const individual = () =>
+      source.match(
+        partitionOf(routeOf(subject)!),
+        tags.map((value) => ({
+          subject,
+          value,
+          property: 'schema:keywords',
+          proveAbsence: true,
+        })),
+      );
+    const prepare = () => source.prepareBookKeywords([subject], tags, Date.now() + 5000);
+    const observe = async <T>(run: () => Promise<T>) => {
+      const reads = { prefix: 0, literal: 0 };
+      const result = await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, values, dispatch) {
+            if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
+            if (sql === readRelationCursors['~standard'].query.text)
+              reads.literal += JSON.parse(values.at(-1) as string).length;
+            return dispatch();
+          },
+        },
+        run,
+      );
+      return { result, reads };
+    };
+    const baseline = await observe(individual);
+    expect(anyCurrentMatch(baseline.result)).toBe(true);
+    expect(baseline.reads).toEqual({ prefix: 0, literal: 64 });
+    const { result: page, reads } = await observe(prepare);
+    expect(page.matches).toEqual([true]);
+    expect(reads).toEqual({ prefix: 1, literal: 1 });
+    expect(await page.revalidate()).toBe(true);
+    await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the Book keyword witness' });
+    expect(await page.revalidate()).toBe(false);
+    const unavailable = await prepare();
+    expect(unavailable.matches).toEqual([anyCurrentMatch(await individual())]);
+    expect(unavailable.matches).toEqual(['not_proven']);
+  } finally {
+    await f.close();
+  }
+});
 
 test('native public Subject identity batches retain the same anchors without creating projection builds', async () => {
   const { publicFilterSource } = await nativeProducer();

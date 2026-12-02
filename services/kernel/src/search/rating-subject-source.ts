@@ -102,6 +102,7 @@ export function withPublicRatings(
     count: source.count.bind(source),
     ...(source.countPartitions && { countPartitions: source.countPartitions.bind(source) }),
     ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
+    ...(source.prepareBookKeywords ? { prepareBookKeywords: source.prepareBookKeywords.bind(source) } : {}),
     ...(source.matchRelationFacets ? { matchRelationFacets: source.matchRelationFacets.bind(source) } : {}),
     ...(source.readCompleteWorkLinks ? { readCompleteWorkLinks: source.readCompleteWorkLinks.bind(source) } : {}),
     ...(source.creditSearch ? { creditSearch: source.creditSearch } : {}),

@@ -35,22 +35,27 @@ import { readFences } from '../content/source-fences.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import {
+  BOOK_KEYWORD_PREFIX_LIMIT,
   MAX_RELATION_FACET_PROBES,
   MAX_RELATION_FACET_VALUES,
+  SUBJECT_CANDIDATE_BATCH,
   type CompleteWorkLinkReservation,
   type NativeWorkLinkEvidence,
   type NativeWorkLinkValue,
   type IndexedStatement,
   type RelationFacetMatch,
   type RelationFacetProbe,
+  type RetainedBookKeywordPage,
   type RetainedRelationFacetPage,
 } from '../search/source.ts';
 import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { sourceTuple } from './fences.ts';
 import { readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
+import { anyCurrentMatch } from '../search/current-filter-plan.ts';
 import { indexedStatement, inSearchSnapshot, readSearchCanonicalGeneration } from './search-source.ts';
 import readSubjects from './search-source-subjects.sql';
+import readBookKeywordPrefix from './search-book-keyword-prefix.sql';
 import readBatch from './search-selected-batch.sql';
 import readProbeBatch from './search-selected-probe-batch.sql';
 import readCursors from './search-selected-cursors.sql';
@@ -816,7 +821,88 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     };
   }
 
+  async function prepareBookKeywords(
+    subjects: readonly string[],
+    requested: readonly string[],
+    deadline: number,
+  ): Promise<RetainedBookKeywordPage> {
+    const ids = [...subjects];
+    const keywords = [...requested];
+    if (
+      ids.length > SUBJECT_CANDIDATE_BATCH ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => routeOf(id) === null) ||
+      keywords.length < 1 ||
+      keywords.length > 64 ||
+      new Set(keywords).size !== keywords.length ||
+      keywords.some((keyword) => routeOf(keyword) === null)
+    )
+      throw new TypeError('Invalid Book keyword page');
+    const values = new Set(keywords);
+    const witness = (subject: string, value: string): RelationFacetProbe => ({
+      subject,
+      property: 'schema:keywords',
+      value,
+      proveAbsence: true,
+    });
+    // A prefix is a shortlist only. Exact native relation disclosure still
+    // authorizes each witness. Unresolved Books use the complete old probe set.
+    const prefix = ids.length
+      ? await withBoundedReadConnection(
+          pool,
+          deadline,
+          (client) =>
+            readBookKeywordPrefix.run(client, {
+              books: ids.map((subject_id) => ({ route: routeOf(subject_id)!, subject_id })),
+              prefix_limit: BOOK_KEYWORD_PREFIX_LIMIT,
+            }),
+          {
+            deadlineError: () => new AccessUnavailableError('deadline'),
+            isUncertainSettledQueryError: () => true,
+          },
+        )
+      : [];
+    const bookIds = new Set(ids);
+    const shortlisted = new Map<string, Set<string>>();
+    for (const { subject, value } of prefix) {
+      if (!subject || !bookIds.has(subject) || value === null || !values.has(value)) continue;
+      const group = shortlisted.get(subject) ?? new Set<string>();
+      group.add(value);
+      shortlisted.set(subject, group);
+    }
+    const primary = [...shortlisted].flatMap(([subject, group]) => [...group].map((value) => witness(subject, value)));
+    const prepare = (probes: RelationFacetProbe[]) =>
+      prepareCharacterPersonPage(probes, (partition, input) => prepareMatch(partition, input, deadline));
+    const selected = primary.length ? await prepare(primary) : undefined;
+    const results = new Map(ids.map((id) => [id, [] as RelationFacetMatch[]]));
+    const selectedMatches = selected ? await selected.match() : [];
+    for (const [index, { subject }] of primary.entries()) results.get(subject)!.push(selectedMatches[index]!);
+    const secondary = ids.flatMap((id) =>
+      results.get(id)!.includes(true)
+        ? []
+        : keywords.filter((value) => !shortlisted.get(id)?.has(value)).map((value) => witness(id, value)),
+    );
+    const fallback = secondary.length ? await prepare(secondary) : undefined;
+    const fallbackMatches = fallback ? await fallback.match() : [];
+    for (const [index, { subject }] of secondary.entries()) results.get(subject)!.push(fallbackMatches[index]!);
+    return {
+      matches: ids.map((id) => anyCurrentMatch(results.get(id)!)),
+      async revalidate() {
+        return (!selected || (await selected.revalidate())) && (!fallback || (await fallback.revalidate()));
+      },
+    };
+  }
+
   const source = {
+    prepareBookKeywords(ids: readonly string[], keywords: readonly string[], deadline: number) {
+      return withRequestDeadline(deadline, async () => {
+        const page = await prepareBookKeywords(ids, keywords, deadline);
+        return {
+          matches: page.matches,
+          revalidate: () => withRequestDeadline(deadline, () => page.revalidate()),
+        };
+      });
+    },
     readConceptStatements,
     async projectSelectedRelationsInSnapshot(
       tx: CommandTransaction,

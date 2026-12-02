@@ -455,6 +455,38 @@ coverage savings alongside the independent relation work before changing the pag
 [Disclosure controls](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts) ·
 [Native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-shared-terms-pg19/identity.log)
 
+For a single positive keyword set wider than eight literals, Discovery checks the current
+scalar clauses first and submits the remaining Book IDs with one shared keyword set. The Semantic
+reader takes an eight-row selected-keyword prefix per ID in one native statement. A matching
+stored value shortlists an exact relation probe. The existing retained relation path still checks
+visibility, dispositions, fences and current relation meaning. When no shortlisted witness
+proves true, the remaining values use the exact per-literal path. Prefix misses and overflow
+cannot prove absence. Candidate anchors and retained relation evidence are checked again before
+the result can be disclosed.
+
+In the migrated PostgreSQL control, a Book with one live keyword and 64 requested values used
+one prefix statement and one exact literal probe. The reference proved the same result with
+64 literal probes. Hiding the tag retired the retained witness and made a fresh observation agree with the
+reference's unknown result. The portable two-home case kept the original consumed prefix after
+one definite nonmatch and still reanchored a page rejected solely by word count. This change
+reduces current predicate work. The 1,084-input coverage subtotal and HTTP acceptance remain open.
+[Bounded prefix](../../../services/kernel/src/semantic/search-book-keyword-prefix.sql) ·
+[Exact relation path](../../../services/kernel/src/semantic/search-relations.ts) ·
+[Native witness control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-keyword-witness-pg19/identity.log)
+
+The current pre-query cut still verifies each cold literal against Subject, Redirect and, for
+version-eight IDs, Access erasure. An empty redirect or erasure route range can save those point
+reads in the fixture. Dense ranges must pay for point fallback, and this range density is absent
+from the retained workload evidence. The publication-side candidate is an owner-maintained
+eligibility projection addressable by tag, with its completeness and changes bound to the ready
+Book view. Keep blocking, same-transaction invalidation for a lost Concept, redirect, erasure or
+placement change. Compare cold requests across many homes, including a populated exception
+range and an in-flight revocation. The new owner path has to remove pre-query work for these cases
+and still account for PIT renewal and closure. Measure the publication costs surfaced by that
+projection under the same ordinary Create workload.
+[Cold tag checks](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql) ·
+[Transactional tag invalidation](../../../services/kernel/db/semantic/migrations/20261202162500_discovery_book_tag_cut.sql)
+
 #### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page

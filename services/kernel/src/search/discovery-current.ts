@@ -513,6 +513,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         ? { readAnchors: (ids: readonly string[]) => source.readAnchors!(ids, context.deadline) }
         : {}),
       ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
+      ...(source.prepareBookKeywords ? { prepareBookKeywords: source.prepareBookKeywords.bind(source) } : {}),
       ...(source.matchRelationFacets ? { matchRelationFacets: source.matchRelationFacets.bind(source) } : {}),
       read: createCurrentSourceReader({
         current: source.read.bind(source),
@@ -567,7 +568,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
                 currentText: (subject: IndexedSubject) => context.currentTextMatches!(subject, context.textQuery!),
               }),
         relationProperties: currentRelationProperties(currentFilter, release),
-        ...(context.allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches: true }),
+        ...(context.allowDefiniteRelationNonmatches && {
+          allowDefiniteRelationNonmatches: true,
+          candidateTermsDeadline: context.deadline,
+        }),
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
         ...(context.observeRelationRelease === undefined
           ? {}
