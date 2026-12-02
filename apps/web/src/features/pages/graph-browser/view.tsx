@@ -570,7 +570,7 @@ function GraphBranches({
         {branches.map((branch) => (
           <li
             key={`${branch.node}:${branch.property}:${branch.direction}`}
-            className="min-w-0 space-y-2 rounded-lg border p-3"
+            className="min-w-0 space-y-2 border-t border-border pt-3"
           >
             <p className="text-sm">
               {nodeLabel(projection.nodeById.get(branch.node), locale)} ·{' '}
@@ -1380,7 +1380,7 @@ export function GraphBrowserPage({
             </Button>
           </div>
           <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-            <div id={workspaceId} className="min-w-0 space-y-4 rounded-lg border p-3 sm:p-4">
+            <div id={workspaceId} className="min-w-0 space-y-4">
               <Button
                 type="button"
                 variant="link"
@@ -1411,7 +1411,7 @@ export function GraphBrowserPage({
               </div>
             </div>
             <section
-              className="min-w-0 self-start space-y-4 rounded-lg border bg-muted/20 p-4 lg:sticky lg:top-4"
+              className="min-w-0 self-start space-y-4 border-t border-border pt-4 lg:sticky lg:top-4 lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0"
               aria-labelledby={inspectorId}
               aria-live="polite"
             >

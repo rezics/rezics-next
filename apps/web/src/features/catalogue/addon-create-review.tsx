@@ -63,7 +63,7 @@ export function AddonCreateReview({
   return (
     <section
       data-addon-create-review
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4"
       aria-label={m.addon_create_review_title({}, o)}
     >
       <ContentItemHeading level={2} className="text-lg font-semibold">

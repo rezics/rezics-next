@@ -156,7 +156,7 @@ function FactVisit({
           tabIndex={-1}
           aria-label={m.value_why({}, o)}
           data-slot="people-fact-visit"
-          className="min-w-0 space-y-4 rounded border p-3 focus-visible:outline-2 focus-visible:outline-ring sm:p-5"
+          className="min-w-0 space-y-4 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-ring"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.preventDefault();

@@ -114,7 +114,7 @@ function AllLocales() {
           locale,
         );
         return (
-          <section key={locale} lang={locale} className="rounded-xl border border-border p-4">
+          <section key={locale} lang={locale} className="min-w-0 border-t border-border pt-4">
             <p className="mb-3 text-xs font-medium uppercase">{locale}</p>
             <PeopleCurrentVisitView
               locale={locale}

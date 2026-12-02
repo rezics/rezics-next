@@ -121,7 +121,7 @@ function TagEvidence({
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      className="min-w-0 space-y-4 rounded-lg border border-border bg-muted/30 p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
       data-slot="work-tag-evidence"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -301,7 +301,7 @@ export function SubjectConceptTags({
                   <li
                     key={`${tag.property}:${tag.statement.id}:${index}`}
                     data-tag-index={index}
-                    className="min-w-0 space-y-2 rounded-lg border border-border p-3"
+                    className="min-w-0 space-y-2 border-t border-border pt-3"
                   >
                     <a
                       href={browseHref}

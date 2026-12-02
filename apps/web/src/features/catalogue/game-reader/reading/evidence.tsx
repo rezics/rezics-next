@@ -86,11 +86,8 @@ export function GameEvidence({
           {m.release_fidelity_historical({}, o)}
         </p>
       ) : null}
-      <details
-        data-slot="game-fact-evidence"
-        className="min-w-0 overflow-hidden rounded-md border border-border text-sm"
-      >
-        <NativeDisclosureSummary className="min-h-7 px-2 py-1 text-sm">
+      <details data-slot="game-fact-evidence" className="min-w-0 border-t border-border pt-2 text-sm">
+        <NativeDisclosureSummary className="min-h-7 py-1 text-sm">
           {m.game_reader_evidence({}, o)}
         </NativeDisclosureSummary>
         <div className="min-w-0 space-y-3 border-t border-border bg-muted/20 p-3">
@@ -102,11 +99,7 @@ export function GameEvidence({
             </dl>
           ) : null}
           {statement.references.map((reference, index) => (
-            <dl
-              key={index}
-              data-reference={reference.hash}
-              className="min-w-0 space-y-2 rounded-md border border-border bg-muted/30 p-3"
-            >
+            <dl key={index} data-reference={reference.hash} className="min-w-0 space-y-2 border-t border-border pt-3">
               {reference.parts.map((part, n) => (
                 <div key={n} className="min-w-0">
                   <dt className="break-words font-medium" lang={page.labels[part.property.id]?.lang ?? undefined}>

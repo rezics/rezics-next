@@ -170,7 +170,7 @@ function BookRealmPublicationVisit({
   };
 
   return (
-    <section aria-labelledby={formId + '-title'} className="min-w-0 space-y-3 rounded-xl border border-border p-4">
+    <section aria-labelledby={formId + '-title'} className="min-w-0 space-y-3 border-t border-border pt-4">
       <h2 id={formId + '-title'} className="text-lg font-semibold">
         {m.realm_publication_actions({ title })}
       </h2>

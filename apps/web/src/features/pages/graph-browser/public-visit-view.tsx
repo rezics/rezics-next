@@ -16,10 +16,7 @@ export function GraphPublicVisitNotice({
   const unsupported = graphPublicVisitUnsupported(visit);
   const returnHref = visit.kind === 'origin' ? visit.origin.returnHref : undefined;
   return (
-    <section
-      role="status"
-      className="mx-auto w-full min-w-0 max-w-4xl space-y-3 [overflow-wrap:anywhere] rounded-md border p-4"
-    >
+    <section role="status" className="mx-auto w-full min-w-0 max-w-4xl space-y-3 [overflow-wrap:anywhere]">
       <p className="text-sm text-muted-foreground">
         {unsupported ? m.graph_public_unsupported({}, options) : m.graph_public_invalid({}, options)}
       </p>

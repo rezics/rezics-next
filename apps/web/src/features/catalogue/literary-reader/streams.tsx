@@ -34,7 +34,7 @@ export function LiteraryStreams({
   const o = { locale: locale as never };
   const navigation = (
     <nav aria-label={heading}>
-      <ul className="grid min-w-0 gap-2 sm:grid-cols-2">
+      <ul className="min-w-0 divide-y divide-border">
         {candidates.map((native) => {
           const property = definitions.properties[native.property];
           const label = pageText(
@@ -56,7 +56,7 @@ export function LiteraryStreams({
               data-stream-node={native.node}
               data-stream-property={native.property}
               data-stream-direction={native.direction}
-              className="min-w-0 rounded-lg border border-border p-2"
+              className="min-w-0 py-2"
             >
               <a
                 href={hrefFor(native, current)}

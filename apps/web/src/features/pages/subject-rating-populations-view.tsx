@@ -653,13 +653,13 @@ function PopulationVisit({
             <p role="status">{m.search_recovery_wait({}, options)}</p>
           )}
           {comparisons?.incomplete && <p role="status">{m.rating_population_concealed({}, options)}</p>}
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="divide-y divide-border">
             {comparisons?.items.map((item) => (
               <li key={item.id} data-slot="rating-comparison" className="min-w-0">
                 <ContentItemFrame
                   as="div"
                   data-slot="content-item-frame"
-                  className="min-w-0 space-y-3 rounded-lg border p-4 wrap-anywhere"
+                  className="min-w-0 space-y-3 py-4 wrap-anywhere"
                 >
                   <ContentItemHeading
                     level={4}

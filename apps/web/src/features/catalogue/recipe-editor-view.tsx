@@ -837,7 +837,7 @@ function RecipeEditorLive({
         readUnavailable ||
         (read && selectedOccurrence && !occurrenceAvailable) ||
         (read && read.fields.length === 0)) && (
-        <section className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
+        <section className="min-w-0 space-y-3 rounded-xl bg-muted/20 p-4 sm:p-5">
           {observesCreate && !created ? (
             <CreateAuthorityStatus
               locale={locale}
@@ -883,7 +883,7 @@ function RecipeEditorLive({
         </section>
       )}
       {created ? (
-        <section className="min-w-0 space-y-4 rounded-xl border border-border bg-muted/20 p-4 sm:p-6">
+        <section className="min-w-0 space-y-4 rounded-xl bg-muted/20 p-4 sm:p-6">
           <p role="status">{m.recipe_created({}, o)}</p>
           {created.reader.state === 'ready' ? (
             <a className={buttonVariants({ className: recipeActionClassName })} href={created.reader.href}>
@@ -966,7 +966,7 @@ function RecipeEditorLive({
             {!id && (
               <fieldset
                 disabled={locked || session !== 'signed-in'}
-                className={`${recipePanelControlsClassName} min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6`}
+                className={`${recipePanelControlsClassName} min-w-0 space-y-5`}
               >
                 <legend className="mb-4 font-semibold">{m.catalogue_create_terms({}, o)}</legend>
                 {terms.map((term, index) => (

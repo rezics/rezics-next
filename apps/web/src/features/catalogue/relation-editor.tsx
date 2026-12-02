@@ -1626,7 +1626,7 @@ function RelationEditorLive({
                           {targetChecking && <p role="status">{m.candidate_loading({}, options)}</p>}
                           {targetFailureText && <p role="alert">{targetFailureText}</p>}
                           {createdCreditIdentity && draft.value.type === 'somevalue' && (
-                            <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+                            <div className="space-y-2 rounded-lg bg-muted/30 p-3">
                               <p>
                                 {createdCreditIdentity.label} · {createdCreditIdentity.type} ·{' '}
                                 <code className="break-all">{createdCreditIdentity.id}</code>
@@ -1642,7 +1642,7 @@ function RelationEditorLive({
                             </div>
                           )}
                           {createdRelatedWork && draft.value.type === 'somevalue' && (
-                            <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+                            <div className="space-y-2 rounded-lg bg-muted/30 p-3">
                               <p>
                                 {createdRelatedWork.label} · {createdRelatedWork.type} ·{' '}
                                 <code className="break-all">{createdRelatedWork.id}</code>

@@ -386,7 +386,7 @@ function CharacterRelationshipsLive({
                 {m.character_relationships_changes({}, o)}
               </a>
             </p>
-            <details className="rounded-lg border border-border p-4 text-sm">
+            <details className="border-t border-border pt-4 text-sm">
               <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
                 {m.catalogue_technical_details({}, o)}
               </NativeDisclosureSummary>

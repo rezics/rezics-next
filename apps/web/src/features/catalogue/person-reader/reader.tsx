@@ -276,9 +276,7 @@ function PersonFacts(reading: Reading) {
       )}
       <div className="min-w-0 space-y-7">{primary.map(renderGroup)}</div>
       {essentialFields.length > 0 && (
-        <div className="min-w-0 rounded-lg border border-border bg-muted/20 p-4 sm:p-5">
-          {renderScalars(essentialFields)}
-        </div>
+        <div className="min-w-0 border-t border-border pt-4 sm:pt-5">{renderScalars(essentialFields)}</div>
       )}
       <div className="border-t border-border pt-4">
         <Link className={control} href="#connections">
@@ -337,7 +335,7 @@ export function ProfileDefinitions({
   return release || result?.release ? (
     children((release ?? result!.release)!)
   ) : (
-    <div className="flex max-w-prose flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+    <div className="flex max-w-prose flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <p role="status" className="min-w-0 text-sm leading-6 text-muted-foreground">
         {result ? m.candidate_value_unavailable({}, options(locale)) : m.candidate_loading({}, options(locale))}
       </p>

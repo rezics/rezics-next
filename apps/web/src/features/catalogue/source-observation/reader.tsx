@@ -230,7 +230,7 @@ export function SourceObservationReader({
       data-slot="subject-source-observation"
       aria-labelledby={titleId}
       aria-busy={state.kind === 'loading'}
-      className="min-w-0 space-y-4 rounded-lg border p-4 [overflow-wrap:anywhere] sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
     >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <h2 id={titleId} className="min-w-0 text-xl font-semibold">

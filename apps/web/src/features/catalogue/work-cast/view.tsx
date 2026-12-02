@@ -459,17 +459,12 @@ export function WorkCastWindow({
       {items.length === 0 ? (
         <p role="status">{m.subject_relation_empty_page({}, options)}</p>
       ) : presentation === 'credit-order' ? (
-        <ol aria-label={label} className="min-w-0 list-none space-y-4 p-0">
+        <ol aria-label={label} className="min-w-0 list-none divide-y divide-border p-0">
           {items.map((item) => {
             const statement = item.statement;
             if (!statement) return null;
             return (
-              <li
-                key={statement}
-                data-statement={statement}
-                data-work-cast-row={statement}
-                className="min-w-0 rounded-md border p-2"
-              >
+              <li key={statement} data-statement={statement} data-work-cast-row={statement} className="min-w-0 py-3">
                 {card(item, { statement }, label)}
               </li>
             );
@@ -480,7 +475,7 @@ export function WorkCastWindow({
           {projected.groups.map(({ character, performances }) => (
             <section key={character.id} className="min-w-0 space-y-3">
               <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">{character.label}</h3>
-              <ul aria-label={character.label} className="grid min-w-0 gap-4">
+              <ul aria-label={character.label} className="min-w-0 divide-y divide-border">
                 {performances.map(({ performer, character: target }) => {
                   const performerItem: Item = {
                     ...performer,
@@ -513,7 +508,7 @@ export function WorkCastWindow({
                       key={`${performer.statement}:${target.id}`}
                       data-statement={performer.statement}
                       data-character={target.id}
-                      className="grid min-w-0 gap-3 rounded-md border p-3 sm:grid-cols-2"
+                      className="grid min-w-0 gap-3 py-4 sm:grid-cols-2"
                     >
                       <div className="min-w-0 space-y-2">
                         <h4 className="font-medium">{m.work_cast_character({}, options)}</h4>
@@ -554,11 +549,7 @@ export function WorkCastWindow({
                 {projected.unpaired.map((item, index) => {
                   const statement = item.statement ?? `unpaired-${index}`;
                   return (
-                    <div
-                      key={`${statement}:${index}`}
-                      data-work-cast-row={item.statement}
-                      className="min-w-0 rounded-md border p-2"
-                    >
+                    <div key={`${statement}:${index}`} data-work-cast-row={item.statement} className="min-w-0 py-3">
                       {card(item, { statement: item.statement ?? '' }, m.work_cast_unpaired({}, options))}
                     </div>
                   );

@@ -154,7 +154,7 @@ export function WorkRelation({
       )}
       <details
         ref={explanation}
-        className="min-w-0 space-y-3 rounded-lg border border-border p-3"
+        className="min-w-0 space-y-3 border-t border-border pt-3"
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !explanation.current?.open) return;
           event.preventDefault();

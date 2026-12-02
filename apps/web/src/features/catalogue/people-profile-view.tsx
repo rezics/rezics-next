@@ -128,7 +128,7 @@ function ProfileIntro({ read, locale, returnHref }: { read: Current; locale: str
       )}
       {profile && <p lang={profile.descriptionLang ?? undefined}>{profile.description}</p>}
       {subject && (
-        <dl className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2">
+        <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
           {[
             ...new Set([
               ...Object.keys(subject.labels),

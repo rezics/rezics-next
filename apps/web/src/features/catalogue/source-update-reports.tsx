@@ -85,9 +85,9 @@ export function SourceUpdateReports({ locale, read, write }: SourceUpdateReports
         <p role="status">{m.sources_updates_loading({}, options)}</p>
       ) : reading.kind === 'ready' ? (
         reading.reports.length ? (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="divide-y divide-border">
             {reading.reports.map((report) => (
-              <li key={report.id} className="min-w-0 space-y-1 rounded-md border p-3 text-sm">
+              <li key={report.id} className="min-w-0 space-y-1 py-3 text-sm">
                 <div>
                   <span className="me-2 text-muted-foreground">{m.sources_updates_date({}, options)}</span>
                   <time dateTime={report.sourceModifiedOn} dir="ltr">

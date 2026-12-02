@@ -125,7 +125,7 @@ function RecipeAssertionPreview({
   const label = pickText(definition.labels, locale);
   return (
     <div className="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]">
-      <div className="min-w-0 space-y-1 rounded-lg border border-border bg-background/70 p-3">
+      <div className="min-w-0 space-y-1">
         <p lang={label.lang ?? undefined} className="font-medium">
           {label.text || statement.property.id}
         </p>
@@ -133,7 +133,7 @@ function RecipeAssertionPreview({
       </div>
       <RecipeAuthoredPreview statement={statement} locale={locale} />
       {original !== undefined && (
-        <p className="min-w-0 rounded-lg border border-border bg-background/70 p-3 font-medium">
+        <p className="min-w-0 font-medium">
           {original ? m.recipe_original({}, o) : m.correction_error_required({}, o)}
         </p>
       )}
@@ -206,15 +206,11 @@ export function RecipeCreateReview({
         </p>
       )}
       <CreateTermsReview terms={terms} heading={m.catalogue_create_terms({}, o)} locale={locale} editTerm={editTerm} />
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 divide-y divide-border">
         {rows.map((row) => {
           const label = pickText(row.definition.labels, locale);
           return (
-            <ContentItemFrame
-              key={row.id}
-              as="div"
-              className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-4 sm:p-5"
-            >
+            <ContentItemFrame key={row.id} as="div" className="min-w-0 space-y-3 py-4">
               <ContentItemHeading level={3} className="text-base font-semibold" lang={label.lang ?? undefined}>
                 {label.text || row.statement.property.id}
               </ContentItemHeading>
@@ -277,7 +273,7 @@ export function RecipeCorrectionReview({
         </p>
       )}
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
+        <ContentItemFrame as="div" className="min-w-0 space-y-3">
           <h4 className="text-sm font-semibold text-muted-foreground">{m.recipe_review_current({}, o)}</h4>
           {current ? (
             <RecipeAssertionPreview statement={current} definition={row.definition} read={read} locale={locale} />
@@ -285,7 +281,10 @@ export function RecipeCorrectionReview({
             <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
           )}
         </ContentItemFrame>
-        <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl border border-primary/30 bg-card p-4 sm:p-5">
+        <ContentItemFrame
+          as="div"
+          className="min-w-0 space-y-3 border-t border-border pt-4 lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0"
+        >
           <h4 className="text-sm font-semibold">{m.recipe_review_statement({}, o)}</h4>
           <RecipeAssertionPreview
             statement={row.statement}
@@ -296,9 +295,9 @@ export function RecipeCorrectionReview({
           />
         </ContentItemFrame>
       </div>
-      <ol className="min-w-0 space-y-3 text-sm" aria-label={m.correction_references({}, o)}>
+      <ol className="min-w-0 divide-y divide-border text-sm" aria-label={m.correction_references({}, o)}>
         {groups.map((group, index) => (
-          <li key={index} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
+          <li key={index} className="min-w-0 space-y-2 py-3">
             <p className="font-medium">
               {m.correction_references({}, o)} {index + 1} · {changeLabel[group.change]}
             </p>

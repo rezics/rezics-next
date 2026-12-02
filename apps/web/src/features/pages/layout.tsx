@@ -16,7 +16,7 @@ export const pageDefinitions = platformRegistry.components.map((component) => ({
 const rootClass = [
   'flex w-full flex-col gap-8 font-sans text-base text-foreground',
   'data-[density=compact]:gap-4',
-  'data-[surface=cards]:[&>*]:rounded-lg data-[surface=cards]:[&>*]:border data-[surface=cards]:[&>*]:border-border',
+  'data-[surface=cards]:[&>*]:rounded-lg',
   'data-[surface=cards]:[&>*]:bg-card data-[surface=cards]:[&>*]:text-card-foreground',
   'data-[surface=cards]:[&>*]:px-6 data-[surface=cards]:[&>*]:py-5',
   'data-[density=compact]:data-[surface=cards]:[&>*]:px-4 data-[density=compact]:data-[surface=cards]:[&>*]:py-3',

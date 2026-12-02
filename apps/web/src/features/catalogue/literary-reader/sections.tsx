@@ -204,7 +204,7 @@ export function LiteraryNativeWindow({
         </div>
       )}
       {(state === 'ready' || state === 'preparing') && window.rows.length > 0 && (
-        <ul className={compact ? 'divide-y divide-border rounded-lg border border-border' : 'space-y-3'}>
+        <ul className="min-w-0 divide-y divide-border">
           {window.rows.map((row) => {
             const type = pageText(definitions.types[row.type]?.labels, locale);
             const rowFocus = `${native.node}:${row.statement.id}`;
@@ -249,11 +249,7 @@ export function LiteraryNativeWindow({
                 )}
                 <li
                   data-statement-id={row.statement.id}
-                  className={
-                    compact
-                      ? 'min-w-0 space-y-1 px-4 py-1.5 sm:px-5'
-                      : 'min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5'
-                  }
+                  className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 space-y-3 py-4 sm:py-5'}
                 >
                   <a
                     id={literaryFocusId(rowFocus)}

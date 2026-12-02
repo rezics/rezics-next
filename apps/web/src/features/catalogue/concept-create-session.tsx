@@ -483,10 +483,7 @@ function ConceptCreateSessionLive({
         <p role="alert">{m.classification_create_handoff_invalid({}, o)}</p>
       )}
       {currentHandoff && (
-        <section
-          aria-labelledby={titleId}
-          className="mx-auto max-w-3xl space-y-3 rounded-xl border border-border bg-muted/30 p-4"
-        >
+        <section aria-labelledby={titleId} className="mx-auto max-w-3xl space-y-3 rounded-xl bg-muted/30 p-4">
           <h2 id={titleId} className="text-lg font-semibold">
             {m.classification_create_source({}, o)}
           </h2>
@@ -512,7 +509,7 @@ function ConceptCreateSessionLive({
         createForm
       )}
       {disclosedIdentity && (
-        <section className="mx-auto max-w-3xl space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+        <section className="mx-auto max-w-3xl space-y-3 rounded-xl bg-muted/30 p-4">
           <h2 className="text-lg font-semibold">{m.concept_create_reader_disclosure({}, o)}</h2>
           <dl className="space-y-2">
             <div>

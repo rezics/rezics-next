@@ -148,7 +148,7 @@ export function ReleaseSelectedDetail({
               <section key={group.id} className="min-w-0 space-y-3">
                 <h4 className="font-semibold">{groupLabel(group.id)}</h4>
                 {group.rows.map((fact) => (
-                  <div key={fact.property} className="min-w-0 space-y-2 rounded-md border p-3">
+                  <div key={fact.property} className="min-w-0 space-y-2 border-t border-border pt-3">
                     <p className="break-words text-sm text-muted-foreground" lang={fact.label.lang ?? undefined}>
                       {fact.label.text || fact.property}
                     </p>
@@ -255,7 +255,7 @@ export function ReleaseStatementEvidence({
         <PropertyStatement key={index} property={part.property.id} statement={part} read={read} locale={locale} />
       ))}
       {statement.references.map((reference, index) => (
-        <section key={index} className="min-w-0 space-y-1 rounded-md border p-3">
+        <section key={index} className="min-w-0 space-y-1 border-t border-border pt-3">
           <h5 className="text-sm font-semibold">
             {m.correction_references({}, o)} {index + 1}
           </h5>

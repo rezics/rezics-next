@@ -433,7 +433,7 @@ export function ValueExplanationPage({
               </p>
             </div>
           )}
-          <details className="min-w-0 rounded-xl border border-border p-4 text-sm">
+          <details className="min-w-0 border-t border-border pt-4 text-sm">
             <NativeDisclosureSummary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.catalogue_technical_details({}, o)}
             </NativeDisclosureSummary>

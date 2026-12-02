@@ -73,10 +73,7 @@ function MembershipEvidence({
   const o = options(locale);
   const label = entry.label || entry.typeLabel.text || m.screen_episode_reader_episode({}, o);
   return (
-    <div
-      className="mt-3 space-y-3 rounded-md border border-border p-3"
-      id={`screen-episode-evidence-${entry.membershipId}`}
-    >
+    <div className="mt-3 space-y-3 border-t border-border pt-3" id={`screen-episode-evidence-${entry.membershipId}`}>
       <h4 className="font-medium">{m.screen_episode_reader_evidence({}, o)}</h4>
       {qualifiers.map((part, index) => (
         <EvidencePart
@@ -241,10 +238,8 @@ export function ScreenEpisodeList({
         <ul
           aria-label={title}
           className={cn(
-            'grid min-w-0',
-            seasonShelf
-              ? 'gap-4 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))]'
-              : 'divide-y divide-border rounded-lg border border-border',
+            'grid min-w-0 divide-y divide-border',
+            seasonShelf && 'sm:grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] sm:gap-6 sm:divide-y-0',
           )}
         >
           {entries.map((entry) => {
@@ -259,7 +254,7 @@ export function ScreenEpisodeList({
             const elementId = screenEpisodeEntryElementId(entry.membershipId);
             const expanded = selected === entry.membershipId;
             const content = (
-              <div className={cn('min-w-0 p-3 sm:p-4', seasonShelf && 'h-full rounded-lg border border-border')}>
+              <div className={cn('min-w-0 py-3 sm:py-4', seasonShelf && 'h-full sm:py-0')}>
                 <div
                   className={cn(
                     'flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 sm:flex-nowrap',

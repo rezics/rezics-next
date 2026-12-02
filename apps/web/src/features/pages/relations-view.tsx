@@ -119,7 +119,7 @@ export function RelationsView({
           </a>
         </>
       ) : items.length === 0 ? (
-        <Empty className="border" role="status" data-state="empty">
+        <Empty role="status" data-state="empty">
           <EmptyHeader>
             <EmptyTitle className="text-base font-normal">
               {next ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}

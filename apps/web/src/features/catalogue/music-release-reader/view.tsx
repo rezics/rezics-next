@@ -239,7 +239,7 @@ export function MusicReleaseReader(props: Props) {
         />
       ) : (
         <div
-          className="min-w-0 space-y-3 rounded-lg border border-border p-4 [overflow-wrap:anywhere]"
+          className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
           data-slot="music-release-recovery"
           aria-busy={recovery?.status === 'pending'}
         >
@@ -530,7 +530,7 @@ export function MusicReleaseWindow({
                           setDisclosureKey((currentKey) => (open ? key : currentKey === key ? null : currentKey));
                           if (!open && selectedKey === key) clearSelection();
                         }}
-                        className="min-w-0 rounded-lg border border-border p-3"
+                        className="min-w-0 border-t border-border pt-3"
                       >
                         <NativeDisclosureSummary className={`${action} cursor-pointer`}>
                           {m.album_tracks_inspect({}, o)}
@@ -564,7 +564,7 @@ export function MusicReleaseWindow({
                               role="region"
                               aria-labelledby={`${inspectionId}-heading`}
                               data-slot="music-release-inspection"
-                              className="min-w-0 space-y-4 rounded-lg border border-border p-4 [overflow-wrap:anywhere]"
+                              className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
                             >
                               <header className="flex min-w-0 items-start justify-between gap-3">
                                 <h3
@@ -688,7 +688,7 @@ function MusicReleaseWindowIdentity({
   const o = { locale: locale as never };
   if (!page.stream) return null;
   return (
-    <dl className="grid min-w-0 gap-3 rounded-lg border border-border p-3 sm:grid-cols-2 [overflow-wrap:anywhere]">
+    <dl className="grid min-w-0 gap-3 sm:grid-cols-2 [overflow-wrap:anywhere]">
       <div>
         <dt className="text-sm text-muted-foreground">{m.music_release_edition({}, o)}</dt>
         <dd lang={page.identity.label.lang ?? undefined}>{page.identity.label.text || page.identity.id}</dd>
@@ -742,7 +742,7 @@ function MusicReleasePendingWindow({
   const requested = page?.streams.find((stream) => stream.key === pending.address.stream);
   return (
     <div
-      className="min-w-0 space-y-3 rounded-lg border border-border p-3 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 rounded-lg bg-muted/30 p-3 [overflow-wrap:anywhere]"
       data-slot="music-release-pending"
     >
       <h3 className="font-semibold">{m.music_release_pending_request({}, o)}</h3>

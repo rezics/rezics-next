@@ -707,7 +707,7 @@ function NativeNeighbourhood({
   const [depth, setDepth] = useState<1 | 2>(1);
   const nodes = new Map(graph?.ok ? graph.body.nodes.map((node) => [node.id, node]) : []);
   return (
-    <details className="min-w-0 space-y-4 rounded-lg border border-border p-4">
+    <details className="min-w-0 space-y-4 border-t border-border pt-4">
       <DisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
         {m.subject_connections_explore({}, o)}
       </DisclosureSummary>

@@ -100,7 +100,7 @@ export function ConceptHierarchy({
         <p>{m.concept_explore_hierarchy_lagging({}, o)}</p>
       ) : null}
       {visit.retained && (
-        <p className="rounded-md border border-border p-3" data-slot="retained-hierarchy">
+        <p className="text-sm text-muted-foreground" data-slot="retained-hierarchy">
           {m.concept_explore_retained_page({ page: visit.index + 1 }, o)}
         </p>
       )}

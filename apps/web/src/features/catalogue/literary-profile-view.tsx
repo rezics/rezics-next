@@ -998,10 +998,7 @@ function LiteraryCorrection({
         </Button>
         {subject && read && (
           <>
-            <section
-              aria-label={m.literary_identity({}, o)}
-              className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
-            >
+            <section aria-label={m.literary_identity({}, o)} className="min-w-0 space-y-4">
               <h2 className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-2xl font-semibold">
                 <a
                   lang={title.lang ?? undefined}
@@ -1085,7 +1082,7 @@ function LiteraryCorrection({
                   if (canOpen() && event.currentTarget.open)
                     setOpened((previous) => ({ ...previous, relations: true }));
                 }}
-                className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6"
+                className="min-w-0 border-t border-border pt-4"
               >
                 {visible && (
                   <>
@@ -1105,7 +1102,7 @@ function LiteraryCorrection({
                 onToggle={(event) => {
                   if (canOpen() && event.currentTarget.open) setOpened((previous) => ({ ...previous, authored: true }));
                 }}
-                className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6"
+                className="min-w-0 border-t border-border pt-4"
               >
                 {visible && (
                   <>

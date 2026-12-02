@@ -209,10 +209,7 @@ export function IdentityIntakePanel({
     hit.labels[0] ?? { value: m.identity_intake_metadata_unavailable({}, options) };
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-muted/20 p-4 sm:p-5"
-    >
+    <section aria-labelledby={headingId} className="min-w-0 space-y-4 border-t border-border pt-4">
       <div className="min-w-0 space-y-2">
         <h2 id={headingId} className="text-lg font-semibold">
           {m.identity_intake_heading({}, options)}
@@ -275,7 +272,7 @@ export function IdentityIntakePanel({
       {page?.results.length ? (
         <div role="region" aria-label={m.identity_intake_results({}, options)} className="min-w-0 space-y-3">
           <h3 className="text-base font-semibold">{m.identity_intake_results({}, options)}</h3>
-          <ul className="grid min-w-0 gap-3">
+          <ul className="min-w-0 divide-y divide-border">
             {page.results.map((hit) => {
               const label = primaryLabel(hit);
               const alternateLabels = hit.labels.filter(
@@ -293,7 +290,7 @@ export function IdentityIntakePanel({
                 : m.identity_intake_grain_unavailable({}, options);
               const href = subjectHref({ id: hit.id, label: linkLabel }, locale).href;
               return (
-                <li key={hit.id} className="min-w-0 rounded-lg border border-border bg-background p-3 sm:p-4">
+                <li key={hit.id} className="min-w-0 py-3 sm:py-4">
                   <article aria-labelledby={candidateId} className="min-w-0 space-y-3">
                     <div className="min-w-0 space-y-1">
                       <h4 id={candidateId} lang={label.language} className="break-words font-medium">

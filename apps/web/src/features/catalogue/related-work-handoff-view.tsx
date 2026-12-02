@@ -250,7 +250,7 @@ export function RelatedWorkCreate({
         <p role="alert">{m.related_work_handoff_invalid({}, options)}</p>
       )}
       {visibleHandoff && (
-        <section aria-labelledby={titleId} className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+        <section aria-labelledby={titleId} className="space-y-3 rounded-xl bg-muted/30 p-4">
           <h2 id={titleId} className="text-lg font-semibold">
             {m.related_work_source({}, options)}
           </h2>

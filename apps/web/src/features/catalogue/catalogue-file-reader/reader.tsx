@@ -640,7 +640,7 @@ function InspectionPanel({
         data-slot="catalogue-file-inspection"
         role="region"
         aria-labelledby="catalogue-file-inspection-heading"
-        className="min-w-0 space-y-3 rounded-lg border border-border bg-muted/30 p-4"
+        className="min-w-0 space-y-3 rounded-lg bg-muted/30 p-4"
       >
         <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <h2 id="catalogue-file-inspection-heading" ref={heading} tabIndex={-1} className="text-lg font-semibold ">
@@ -660,7 +660,7 @@ function InspectionPanel({
       role="region"
       aria-labelledby="catalogue-file-inspection-heading"
       aria-live="polite"
-      className="min-w-0 space-y-4 rounded-lg border border-border bg-muted/30 p-4"
+      className="min-w-0 space-y-4 rounded-lg bg-muted/30 p-4"
       data-slot="catalogue-file-inspection"
     >
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
@@ -1099,10 +1099,7 @@ export function CatalogueFileReader({
           </p>
         )}
         {visit.state === 'unavailable' && (
-          <div
-            className="min-w-0 space-y-3 rounded-lg border border-border bg-muted/20 p-4"
-            data-slot="catalogue-file-reader-recovery"
-          >
+          <div className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4" data-slot="catalogue-file-reader-recovery">
             <div className="flex min-w-0 flex-wrap gap-2">
               <button
                 ref={recoveryButton}
@@ -1176,10 +1173,7 @@ export function CatalogueFileReader({
             <ProfileBoundNotes bounds={visit.bounds} locale={visit.locale} />
             <ProfileSourceList sources={visit.sources} locale={visit.locale} />
             {!visit.correction && correctionAvailability && correctionAvailability !== 'allowed' && (
-              <p
-                className="rounded-lg border border-border bg-muted/20 p-4"
-                data-slot="catalogue-file-correction-advice"
-              >
+              <p className="rounded-lg bg-muted/20 p-4" data-slot="catalogue-file-correction-advice">
                 {correctionAvailability === 'denied'
                   ? m.changes_correction_denied({}, o)
                   : m.correction_actions_unavailable({}, o)}

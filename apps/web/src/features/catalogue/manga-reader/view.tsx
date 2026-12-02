@@ -237,7 +237,7 @@ export function MangaReader({
         data-slot="manga-reader"
         data-state={retired ? 'stale' : state}
         aria-labelledby="manga-reader-title"
-        className={`${port.sectionClass} min-w-0 space-y-5 rounded-lg border border-border p-4 sm:p-6`}
+        className={`${port.sectionClass} min-w-0 space-y-5`}
         onFocusCapture={(event) => {
           focused.current = event.target;
         }}
@@ -287,9 +287,9 @@ export function MangaReader({
                   )
                 : ''}
             </p>
-            <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <ul className="min-w-0 divide-y divide-border">
               {states.map(({ key, label, status, next, kind }) => (
-                <li key={key} role="status" className="min-w-0 space-y-2 rounded-md border border-border p-3">
+                <li key={key} role="status" className="min-w-0 space-y-2 py-3">
                   <h3 className="font-medium [overflow-wrap:anywhere]">
                     {streamLabel ??
                       (kind === 'editions'

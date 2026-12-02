@@ -51,7 +51,9 @@ export function AuthoredPublicVisitNotice({
     <section
       role={state === 'fresh' ? 'status' : 'alert'}
       aria-live={state === 'fresh' ? 'polite' : 'assertive'}
-      className="space-y-3 rounded-lg border border-border bg-background p-4 text-sm"
+      className={
+        state === 'fresh' ? 'space-y-3 text-sm' : 'space-y-3 rounded-lg border border-border bg-background p-4 text-sm'
+      }
       data-authored-public-visit={state}
     >
       <p>{message}</p>

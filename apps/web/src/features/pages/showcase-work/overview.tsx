@@ -159,7 +159,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
               key={`${journey.key}:${window.node}:${stream}`}
               data-work-stream={stream}
               data-work-node={window.node}
-              className="min-w-0 space-y-3 rounded-lg border border-border p-3 sm:p-4"
+              className="min-w-0 space-y-3 border-t border-border pt-4"
             >
               <h3 ref={journey.streamFocusFor(stream, window.node)} tabIndex={-1} className="text-lg font-semibold">
                 {group.label || m.work_franchise_relation_label_unavailable({}, options)}
@@ -378,7 +378,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
       <h2 id={heading} ref={journey.heading} tabIndex={-1} className="text-xl font-semibold">
         {m.work_franchise_title({}, options)}
       </h2>
-      <ul className="grid min-w-0 gap-3 md:grid-cols-2">
+      <ul className="min-w-0 divide-y divide-border">
         {destinations.map(({ id, property, statement, relation, target, kind }) => {
           const title = pickText(target.labels, locale);
           const label = title.text || m.subject_value_unlabelled({}, options);
@@ -404,7 +404,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
           );
           const key = `${subject.id}:${subject.revision}:${subject.release}:${property}:${statement.id}`;
           return (
-            <li key={key} className="min-w-0 rounded-lg border border-border p-3 sm:p-4">
+            <li key={key} className="min-w-0 py-3 first:pt-0 last:pb-0">
               {spoilerLevel(statement) > readerSpoiler ? (
                 <SpoilerGate
                   label={m.thread_reveal_spoiler({}, options)}

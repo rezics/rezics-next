@@ -82,10 +82,7 @@ function Evidence({ fact, presentation }: { fact: OrganizationFact; presentation
             : m.changes_rank_deprecated({}, o)}
       </p>
       {!!fact.qualifiers.length && (
-        <section
-          className="min-w-0 space-y-2 rounded-lg border bg-background p-3"
-          aria-label={m.correction_qualifiers({}, o)}
-        >
+        <section className="min-w-0 space-y-2 border-t border-border pt-3" aria-label={m.correction_qualifiers({}, o)}>
           <h5 className="text-sm font-semibold">{m.correction_qualifiers({}, o)}</h5>
           <dl className="space-y-2">
             {fact.qualifiers.map((part, index) => (
@@ -104,14 +101,14 @@ function Evidence({ fact, presentation }: { fact: OrganizationFact; presentation
           </dl>
         </section>
       )}
-      <section className="min-w-0 space-y-2 rounded-lg border bg-background p-3">
+      <section className="min-w-0 space-y-2 border-t border-border pt-3">
         <h5 className="text-sm font-semibold">{m.correction_references({}, o)}</h5>
         {!fact.references.length && (
           <p className="text-sm text-muted-foreground">{m.organization_reader_no_citation({}, o)}</p>
         )}
-        <ol className="space-y-3">
+        <ol className="divide-y divide-border">
           {fact.references.map((reference, index) => (
-            <li key={reference.hash || index} className="min-w-0 rounded-lg border p-3">
+            <li key={reference.hash || index} className="min-w-0 py-3">
               <dl className="space-y-2">
                 {reference.parts.map((part, at) => (
                   <div
@@ -131,7 +128,7 @@ function Evidence({ fact, presentation }: { fact: OrganizationFact; presentation
           ))}
         </ol>
       </section>
-      <details className="rounded-lg border bg-background px-3">
+      <details className="border-t border-border pt-3">
         <NativeDisclosureSummary className={control}>{m.organization_reader_identity({}, o)}</NativeDisclosureSummary>
         <code className="block break-all">{fact.id}</code>
         <p>{m.changes_revision({ revision: fact.rezics.revision }, o)}</p>
@@ -285,7 +282,7 @@ export function OrganizationReader({
       {available ? (
         <ReadingDisclosureScope.Provider value={`organization:${episode.key}`}>
           {changed && (
-            <div className="space-y-3 rounded-lg border border-dashed bg-muted/20 p-4" role="status">
+            <div className="space-y-3 rounded-lg bg-muted/20 p-4" role="status">
               <p className="leading-relaxed">{m.organization_reader_changed({}, o)}</p>
               <button
                 type="button"
@@ -335,7 +332,7 @@ export function OrganizationReader({
           />
         </ReadingDisclosureScope.Provider>
       ) : (
-        <div className="min-w-0 space-y-3 rounded-xl border bg-muted/20 p-4 sm:p-5">
+        <div className="min-w-0 space-y-3 border-t border-border pt-4">
           <p role="status" className="leading-relaxed text-muted-foreground">
             {m.organization_reader_unavailable({}, o)}
           </p>
@@ -408,7 +405,7 @@ function Inspection({
       tabIndex={-1}
       role="region"
       aria-label={m.organization_reader_inspect({}, o)}
-      className="min-w-0 space-y-4 rounded-xl border bg-card p-4 focus-visible:outline-2 focus-visible:outline-ring sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-ring"
     >
       <Evidence fact={fact} presentation={presentation} />
       <div className="space-y-3 border-t pt-3">
@@ -570,10 +567,7 @@ function OrganizationFacts({
   ]);
   if (!model)
     return (
-      <p
-        role="status"
-        className="rounded-lg border border-dashed bg-muted/20 p-4 leading-relaxed text-muted-foreground"
-      >
+      <p role="status" className="leading-relaxed text-muted-foreground">
         {m.organization_reader_unavailable({}, o)}
       </p>
     );
@@ -598,16 +592,7 @@ function OrganizationFacts({
   );
   const secondary = model.fields.filter((field) => !primary.includes(field));
   const renderField = (field: (typeof model.fields)[number]) => (
-    <section
-      key={field.id}
-      className={`min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5 ${
-        field.kind === 'dates'
-          ? 'border-t-4 border-t-primary/70'
-          : field.kind === 'relations'
-            ? 'border-t-4 border-t-muted-foreground/50'
-            : ''
-      }`}
-    >
+    <section key={field.id} className="min-w-0 space-y-3 border-t border-border pt-4">
       <h3
         ref={(node) => {
           if (node) fieldHeadings.current.set(field.id, node);
@@ -626,7 +611,7 @@ function OrganizationFacts({
         </p>
       )}
       {!field.facts.length && (
-        <p className="rounded-lg border border-dashed bg-muted/20 p-3 text-sm leading-relaxed text-muted-foreground">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           {field.unavailable
             ? m.candidate_value_unavailable({}, o)
             : subject.resolution[field.id] === 'suppressed'
@@ -636,7 +621,7 @@ function OrganizationFacts({
                 : m.people_biography_absent({}, o)}
         </p>
       )}
-      <ul className="grid min-w-0 gap-3 lg:grid-cols-2">
+      <ul className="min-w-0 divide-y divide-border">
         {field.facts.map((fact) => {
           const inspecting =
             selected?.episode === episode.key && selected.id === fact.id && selected.property === field.id;
@@ -686,7 +671,7 @@ function OrganizationFacts({
             </div>
           );
           return (
-            <li key={fact.id} className="min-w-0 rounded-lg border bg-background p-3 [overflow-wrap:anywhere] sm:p-4">
+            <li key={fact.id} className="min-w-0 py-3 [overflow-wrap:anywhere]">
               {spoilerLevel(fact) > preferences.spoilerLevel ? (
                 <OrganizationFactDisclosure
                   key={`${preferences.spoilerLevel}:${preferences.suitability}`}
@@ -714,18 +699,16 @@ function OrganizationFacts({
   const descriptions = Object.entries(subject.descriptions);
   return (
     <>
-      {!!primary.length && <div className="grid min-w-0 gap-4 md:grid-cols-2">{primary.map(renderField)}</div>}
+      {!!primary.length && <div className="min-w-0 space-y-5">{primary.map(renderField)}</div>}
       {!model.fields.length && (
-        <p className="rounded-lg border border-dashed bg-muted/20 p-4 text-sm leading-relaxed text-muted-foreground">
-          {m.organization_reader_no_fields({}, o)}
-        </p>
+        <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_no_fields({}, o)}</p>
       )}
       {model.limited && (
-        <p role="status" className="rounded-lg border border-dashed p-3 text-sm leading-relaxed text-muted-foreground">
+        <p role="status" className="text-sm leading-relaxed text-muted-foreground">
           {m.organization_reader_bounded({}, o)}
         </p>
       )}
-      <section className="min-w-0 space-y-3 rounded-xl border bg-muted/20 p-4 sm:p-5">
+      <section className="min-w-0 space-y-3 border-t border-border pt-4">
         <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_navigation({}, o)}</p>
         <nav className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label={m.facts_title({}, o)}>
           <CurrentLink
@@ -759,25 +742,25 @@ function OrganizationFacts({
             ))}
           </div>
         )}
-        {!!secondary.length && <div className="grid min-w-0 gap-4 md:grid-cols-2">{secondary.map(renderField)}</div>}
-        <div className="min-w-0 space-y-2 rounded-lg border border-dashed bg-muted/20 p-4">
+        {!!secondary.length && <div className="min-w-0 space-y-5">{secondary.map(renderField)}</div>}
+        <div className="min-w-0 space-y-2">
           <p lang={model.grain.lang ?? undefined} className="font-medium">
             {model.grain.text}
           </p>
           <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_intro({}, o)}</p>
         </div>
         {model.authoredUnsupported && (
-          <p role="status" className="rounded-lg border border-dashed p-3 text-sm leading-relaxed">
+          <p role="status" className="text-sm leading-relaxed">
             {m.people_biography_title({}, o)}: {m.people_biography_unsupported({}, o)}
           </p>
         )}
         {!model.fields.some((field) => field.kind === 'dates') && (
-          <p role="status" className="rounded-lg border border-dashed p-3 text-sm leading-relaxed">
+          <p role="status" className="text-sm leading-relaxed">
             {m.producer_history_dates({}, o)}: {m.people_biography_unsupported({}, o)}
           </p>
         )}
         {!!model.unreleased.length && (
-          <p role="status" className="rounded-lg border border-dashed p-3 text-sm leading-relaxed">
+          <p role="status" className="text-sm leading-relaxed">
             {m.producer_history_unreleased({}, o)}{' '}
             {model.unreleased
               .map((field) =>
@@ -797,7 +780,7 @@ function OrganizationFacts({
           >
             {m.facts_title({}, o)}
           </CurrentLink>
-          <div className={sources.length ? 'min-w-0 space-y-3 rounded-xl border bg-muted/20 p-4' : 'min-w-0 space-y-3'}>
+          <div className="min-w-0 space-y-3">
             <ProfileSourceList sources={sources} locale={locale} />
             {sources
               .filter((record) => record.licence)

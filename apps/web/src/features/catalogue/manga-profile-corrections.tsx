@@ -219,7 +219,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     <div ref={surface} className="space-y-6">
       {subject && current && groups && (
         <>
-          <header className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3 rounded-xl border bg-card p-5">
+          <header className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3">
             <h2
               className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-2xl font-semibold"
               lang={label?.lang ?? undefined}

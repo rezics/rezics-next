@@ -283,7 +283,7 @@ function FactInspection({
       id="recording-fact-inspection"
       aria-labelledby="recording-fact-inspection-heading"
       tabIndex={-1}
-      className="min-w-0 space-y-4 rounded-lg border border-s-border/70 border-s-4 bg-muted/20 p-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring sm:p-5"
+      className="min-w-0 space-y-4 rounded-lg border-s-4 border-s-border/70 bg-muted/20 p-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring sm:p-5"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -461,7 +461,7 @@ export function RecordingReader({
         </h2>
       </header>
       {visit.state !== 'ready' || showRecovery ? (
-        <section className="min-w-0 space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4 sm:p-5">
+        <section className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4 sm:p-5">
           {visit.state !== 'ready' ? (
             <p
               role={visit.state === 'loading' || visit.state === 'empty' ? 'status' : 'alert'}
@@ -539,10 +539,7 @@ export function RecordingReader({
       ) : null}
 
       {selection.selectedStatement && !selectedFact && (visit.state === 'ready' || visit.state === 'empty') ? (
-        <section
-          aria-live="polite"
-          className="min-w-0 space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4 sm:p-5"
-        >
+        <section aria-live="polite" className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4 sm:p-5">
           <p role="status" className="min-w-0 text-sm leading-relaxed [overflow-wrap:anywhere]">
             {m.recording_reader_fact_retired({}, options(locale))}
           </p>
@@ -554,7 +551,7 @@ export function RecordingReader({
 
       {incomplete.length ? (
         <section
-          className="min-w-0 space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4 sm:p-5"
+          className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4 sm:p-5"
           aria-label={m.recording_reader_associations({}, options(locale))}
         >
           <ul className="space-y-2 text-sm text-muted-foreground">
