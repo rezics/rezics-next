@@ -35,9 +35,16 @@ export { isExposureGroup };
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
 
-/** Private reward and contribution groups require the account's exact platform grant. */
+/** Studio admissions borrow the ordinary action scope and require the exact Global account grant. */
+export const studioFeatureGates = new Map([
+  ['studio_device_drafts', 'post:revise'],
+  ['studio_book_import', 'thread:create'],
+]);
+
+/** Grant-only groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
+    studioFeatureGates.has(group) ||
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
