@@ -142,7 +142,7 @@ function RealmRoute() {
         locale={locale}
         credentialMode={current.request.credentialMode}
       >
-        <SpacePage page={current.page} />
+        <SpacePage page={current.page} realmTabs />
       </SpacePageLifetimeHost>
     </>
   );

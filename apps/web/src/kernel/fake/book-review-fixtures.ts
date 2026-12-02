@@ -84,6 +84,49 @@ export const atlasReviewExamples: readonly Example[] = [
   { title: 'A gentle book with firm edges', text: 'Some of the promises made me uneasy. I kept reading.', units: 18 },
 ];
 
+const atlasScenes = [
+  ['the folded map', 'The folds hide the little footbridge until the reader is looking for it.'],
+  ['the fish market', 'The fishmongers know who has borrowed a day before the ledger shows it.'],
+  ['the north stair', 'The changing stair count makes the houses stand out on a second reading.'],
+  ['the print shop', 'The typesetter keeps an uneven line because the missing letter has a name.'],
+  ['the island boat', 'The boatman is the first person to admit he cannot remember the crossing.'],
+  ['the council window', 'Watching the meeting from the yard makes its verdict feel oddly distant.'],
+  ['the message basket', 'The bundle of undelivered messages is more revealing than the ones Sora opens.'],
+  ['the keeper’s watch', 'The worn watch face explains why the keeper insists on reading the timetable aloud.'],
+  ['the door without a number', 'The neighbours each give a different reason for leaving the door unmarked.'],
+  ['the night ferry', 'The lights from the town are still visible when the ferry seems to be going the wrong way.'],
+  ['the festival lanterns', 'The lanterns make it easier to follow which procession has already crossed the square.'],
+  ['the salt-stained receipt', 'The receipt records an ordinary purchase on a day everyone remembers differently.'],
+] as const;
+
+const atlasReadingNotes = [
+  'A detail worth returning to',
+  'After the second reading',
+  'The hardest scene to picture',
+  'My favourite interlude',
+  'Better aloud',
+  'Something the illustrations caught',
+  'The translator’s choice of words',
+  'A scene that took its time',
+  'What I missed on the first pass',
+  'The part I would read first again',
+  'A chapter we disagreed about',
+  'The part that felt like home',
+  'More fitting on a rainy afternoon',
+  'What stayed with me at the end',
+] as const;
+
+export const atlasReviewPopulation: readonly Example[] = [
+  ...atlasReviewExamples,
+  ...atlasReadingNotes.flatMap((note, perspective) =>
+    atlasScenes.map(([scene, text], index) => ({
+      title: `${note} – ${scene}`,
+      text: `${text} I marked this page because it altered how I remembered the chapters on either side of it.`,
+      units: 4 + ((perspective + index * 3) % 17),
+    })),
+  ),
+];
+
 export const chamberReviewExamples: readonly Example[] = [
   {
     title: 'The conversations between the poems',

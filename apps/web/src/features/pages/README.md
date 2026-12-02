@@ -391,6 +391,27 @@ integrated RecordingOverview verification, including its unsupported and release
   to Recording relation destinations and finite-view links. Invalid, nested or cross-locale addresses are omitted by
   the existing return-address validator.
 
+## Visual novel characters
+
+The Visual Novel Characters view groups the current forward `schema:character` window by its admitted
+`wdt:P3831` appearance roles. VNDB's imported role labels `main`, `primary`, `side` and `appears`
+supply the four group names. Other roles retain their original label and destination. Repeated
+characters on distinct statements keep those statement identities. The three display levels filter
+appearance and profile spoiler qualifiers before rendering. A malformed spoiler qualifier stays hidden.
+The controls apply to the current visit.
+
+The frame, native cursor, retry and stale-visit rules remain in the existing RelationStream. The Web
+loader may admit up to 24 exact character profile reads for that one window, in batches of at most six,
+with an overall 2.4-second budget. A selected continuation that lacks the work type rechecks the
+work in the same Context before reading its character profiles. Profile failure retains the admitted
+appearance. The compact projection shows selected current facts and a statement-bound excerpt with
+inline spoilers removed, while the character's ordinary Subject route owns its full reading. It
+does not fetch VNDB from a native visit.
+
+The attributed Ever17 Storybook recording preserves the 8, 10 and 16 visible character records at the
+three source preferences. Database metadata, locally written descriptions and placeholder portraits
+carry the separate provenance described in the fixture owner notes.
+
 ## Work tag evidence and visits
 
 Decision: keep a 24-assertion overview preview, use Details for the rest of the supplied reading and the existing

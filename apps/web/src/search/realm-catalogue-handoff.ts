@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { parseRealmView } from '../community/realm-community/views';
 import { realmReadingSearch } from '../community/realm-reading-return';
 import { locales } from '../paraglide/runtime.js';
 import { parseSearch } from '../router-search';
@@ -66,12 +67,15 @@ export function realmCatalogueReturnHref(value: unknown, locale?: string): strin
     )
       return;
     const host = parseSearch(url.search);
-    if (overlay && Object.keys(host).some((key) => !community || (key !== 'node' && key !== 'cursor'))) return;
+    if (overlay && Object.keys(host).some((key) => !community || !['node', 'cursor', 'view'].includes(key))) return;
+    const view = parseRealmView(host.view);
+    if (host.view !== undefined && (!community || !view || view === 'settings' || (!overlay && view !== 'catalogue')))
+      return;
     if (community && !validShelfSearch(host)) return;
     const params = overlay ? parseSearch(overlay.search) : host;
     const embedded = community && !overlay;
     for (const key of Object.keys(params)) {
-      if (key === 'node' || key === 'searchCursor') {
+      if (key === 'node' || key === 'searchCursor' || key === 'view') {
         if (!embedded) return;
       } else if (!searchIntentKeys.has(key) && !key.startsWith('f.') && !key.startsWith('r.')) return;
     }

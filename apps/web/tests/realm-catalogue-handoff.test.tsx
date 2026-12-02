@@ -71,6 +71,11 @@ test('Connections returns to the current Realm overlay and keeps the two indepen
   ).toBeUndefined();
   expect(realmCatalogueReturnHref(searchOverlayHref('/ja/spaces/anime', filters), 'en')).toBeUndefined();
   expect(realmCatalogueReturnHref(`${expected}&node=boards`, 'en')).toBeUndefined();
+  const catalogue = searchOverlayHref('/en/spaces/reading?view=catalogue', filters);
+  expect(realmCatalogueReturnHref(catalogue, 'en')).toBe(catalogue);
+  expect(
+    realmCatalogueReturnHref(searchOverlayHref('/en/spaces/reading?view=settings', filters), 'en'),
+  ).toBeUndefined();
 });
 
 test('Realm route preserves Search query state beside its independent shelf cursor', () => {

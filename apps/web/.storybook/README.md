@@ -2,7 +2,7 @@
 
 The published review site combines two Storybooks into one entry point. The web Storybook is at `/`; it lists the
 product stories by area. The UI Storybook is built once into `/ui/` and composed into the same sidebar through a relative ref.
-During development, the ref uses the UI dev server at `http://localhost:6007`.
+During development, the ref uses the UI dev server at `http://127.0.0.1:6007`.
 Set `STORYBOOK_UI_URL` to the own-worktree UI origin when using isolated ports; Web's local source remains available
 when the composed catalogue is offline.
 Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1`; it exercises the Web page catalogue without requiring
@@ -10,13 +10,70 @@ the separately served UI Library. Ordinary local review keeps the composed refer
 
 For an isolated worktree dev server, its local `/mcp` connection and component manifest, follow
 [Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
-query context while preserving page and per-story providers. Both catalogues use the alpha's React docgen manifest
+query context while preserving page and per-story providers. Both catalogues use the React docgen manifest
 generator with deferred prop extraction for selected components. Server startup, index readiness and manifest readiness are
 separate stages; select canonical component/story IDs through the installed MCP documentation tools.
 
 Both previews leave the initial viewport unset so Storybook opens at its responsive default. Viewport options are
 manual choices; do not initialize an unregistered `responsive` option, which the installed Storybook resolves through
 its first available device before clearing it. Normal story opening must not traverse phone sizes.
+
+## Local CLI and MCP review
+
+Run the pinned Storybook CLI from your worktree. Use your UI dev server's actual port in place of `16498`.
+Read the installed skills with `storybook skills --all` or get the MCP version of a skill with
+`storybook skills ui-review --mcp`. Use the repository's fake kernel, recordings and fixture seams
+when a skill suggests a mock.
+
+```sh
+sb=./packages/ui/node_modules/.bin/storybook
+"$sb" skills --cwd packages/ui component-docs
+"$sb" skills --cwd packages/ui ui-review
+"$sb" tools --port 16498 --attach docs list --withStoryIds
+"$sb" tools --port 16498 --attach docs show --id actions-button
+"$sb" tools --port 16498 --attach docs show-story --storyId actions-button--variants
+"$sb" tools --port 16498 --attach stories preview --input '{
+  "stories":[{"storyId":"actions-button--variants","globals":{
+    "theme":"dark","locale":"fr","viewport":{"value":"phone390","isRotated":false}
+  }}]
+}'
+"$sb" tools --port 16498 --attach review create --input '{
+  "title":"Button examples",
+  "description":"Compare the shared button variants and sizes.",
+  "collections":[{
+    "title":"Shared buttons",
+    "rationale":"These examples show the available visual variants and sizes.",
+    "storyIds":["actions-button--variants","actions-button--sizes"]
+  }],
+  "changedFiles":[]
+}'
+```
+
+`review create` updates the active review on that local server. Keep the JSON inputs and the exact source revision to
+recreate the review. For a change review, run `stories changed` after the final edit. Use
+`stories find-by-component --input '{"componentPaths":["/absolute/source/file.tsx"],"maxDistance":3}'`
+to trace a component left out of the result. For an offline UI lookup, run
+`"$sb" tools --no-attach --cwd packages/ui stories changed --since <base-ref>` from the repository root with your
+review's base ref. Web's fast `STORYBOOK_REVIEW=1` mode skips the live change scan and builder prop inference.
+Check the named consumer stories against the index when a graph lookup leaves gaps.
+
+For MCP, initialize the same dev server's `/mcp` endpoint and run `tools/list`. The pinned addon advertises
+`docs-list`, `docs-show`, `docs-show-story`, `stories-preview`, `stories-changed`,
+`stories-find-by-component`, `review-create` and `test-run`. Tool discovery is separate from tool readiness.
+Start UI first and check that `/iframe.html` and `/index.json` respond before starting Web. Check UI's
+`/manifests/components.json` before asking Web for composed docs. In a composed MCP response,
+use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager's
+`ui_` prefix is for composed browser URLs. UI's own CLI, MCP and index use the original story ID.
+If a composed read times out while extracting Web metadata, read `/manifests/components.json` directly to
+verify local metadata readiness. For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`.
+
+Use **Measure** and **Outline** for layout inspection, the **Accessibility** panel and vision filter for
+accessibility review, and **Interactions** to inspect play steps. UI Docs show example source next to each
+canvas. The **Code** panel is enabled on stories with a concise, authored snippet. The canvas background
+follows the Theme global so reviewers see the application surface. Add a design link when there is an approved
+reference for that story.
+For sharing outside the active development server, use the published manager URL and record the commit from
+Overview with any selected toolbar globals and steps to reproduce the state.
 
 ## Complex data review
 

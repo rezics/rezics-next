@@ -10,7 +10,13 @@ import {
 } from './subject-ratings';
 
 /** The native votes may use half-points. Each bar includes only the actual steps printed in its label. */
-export function workRatingBands(question: RatingQuestion, figure: Figure, population: string, headline?: PublicFigure) {
+export function workRatingBands(
+  question: RatingQuestion,
+  figure: Figure,
+  population: string,
+  headline?: PublicFigure,
+  display: 'points' | 'stars' = 'points',
+) {
   const { min, max, displayStep } = question.scale;
   const bins = figure.histogram;
   if (
@@ -40,7 +46,8 @@ export function workRatingBands(question: RatingQuestion, figure: Figure, popula
   bins.forEach((votes, index) => {
     const units = min + index * displayStep;
     const score = question.id === QUESTION ? displayRating(units, question.scale) : units;
-    const band = Math.min(4, Math.floor((5 * (units - min)) / (max - min)));
+    const position = (5 * (units - min)) / (max - min);
+    const band = display === 'stars' ? Math.max(0, Math.ceil(position) - 1) : Math.min(4, Math.floor(position));
     const group = groups[band] ?? { min: score, max: score, count: 0 };
     group.max = score;
     group.count += votes;
@@ -55,16 +62,19 @@ export function WorkRatingDistribution({
   population,
   headline,
   locale,
+  display = 'points',
 }: {
   question: RatingQuestion;
   figure: Figure;
   population: string;
   headline?: PublicFigure | undefined;
   locale: string;
+  display?: 'points' | 'stars';
 }) {
-  const bands = workRatingBands(question, figure, population, headline);
+  const bands = workRatingBands(question, figure, population, headline, display);
   if (!bands) return null;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const percent = new Intl.NumberFormat(locale, { style: 'percent' });
   const label = m.subject_ratings_distribution({}, { locale: locale as never });
   return (
     <figure
@@ -72,16 +82,17 @@ export function WorkRatingDistribution({
       data-slot="work-rating-distribution"
       className="m-0 min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
-      <figcaption className="mb-2 text-sm font-medium">{label}</figcaption>
-      <ol className="grid gap-1.5" aria-label={label}>
-        {bands.map((band) => (
+      <figcaption className={display === 'stars' ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</figcaption>
+      <ol className={display === 'stars' ? 'grid gap-3 sm:gap-4' : 'grid gap-1.5'} aria-label={label}>
+        {bands.map((band, index) => (
           <li
             key={band.min}
             className="grid grid-cols-[4rem_minmax(0,1fr)_minmax(2rem,auto)] items-center gap-2 text-xs tabular-nums sm:gap-4"
           >
             <span className="font-medium">
-              {number.format(band.min)}
-              {band.max !== band.min && `–${number.format(band.max)}`}
+              {display === 'stars'
+                ? `${number.format(bands.length - index)} ★`
+                : `${number.format(band.min)}${band.max !== band.min ? `–${number.format(band.max)}` : ''}`}
             </span>
             <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
               <span
@@ -92,6 +103,7 @@ export function WorkRatingDistribution({
             <span className="text-end text-muted-foreground">
               <span className="sr-only">{m.subject_ratings_bucket_count({}, { locale: locale as never })} </span>
               {number.format(band.count)}
+              {display === 'stars' && ` (${percent.format(band.count / figure.count)})`}
             </span>
           </li>
         ))}
