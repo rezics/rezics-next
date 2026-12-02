@@ -1,0 +1,197 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { admitDeviceDraftViewer, deviceViewerObservationTime } from '../session/device-draft-viewer';
+import { useStudioAuthoringAdmission } from './use-studio-authoring-admission';
+import { readStudioAuthoringAdmission } from './authoring-admission';
+import type { StudioController, WorkingDocument } from './controller';
+import type { DeviceDraftEntry, DeviceDraftScope } from './device-draft';
+import { openGrantedStudioDeviceDraft, quarantineStudioDeviceDraft } from './device-draft-vault';
+import { canStoreDeviceDraft, DeviceDraftVisit, type DeviceDraftStatus } from './device-draft-visit';
+import { DeviceDraftVersions, deviceDraftCopy as copy } from './device-draft-versions';
+import { deviceDraftOfflineHref, prepareDeviceDraftOffline } from './device-draft-offline-link';
+
+export type StudioDeviceDraftViewer = Readonly<{ accountId: string; authnEpoch: number }>;
+
+export function DeviceDraftControl({
+  controller,
+  viewer,
+  selected,
+}: {
+  controller: StudioController;
+  viewer: StudioDeviceDraftViewer;
+  selected: WorkingDocument | null;
+}) {
+  const granted = useStudioAuthoringAdmission(viewer.accountId, 'studio_device_drafts') === 'available';
+  if (!canStoreDeviceDraft(selected)) return null;
+  const scope = {
+    accountId: viewer.accountId,
+    authorizationEpoch: String(viewer.authnEpoch),
+    projectId: controller.input.projectId,
+    postId: selected.source.revision.exact.postId,
+  };
+  return <DeviceDraftSelection key={JSON.stringify(scope)} {...{ controller, granted, scope, selected }} />;
+}
+
+function DeviceDraftSelection({
+  controller,
+  granted,
+  scope,
+  selected,
+}: {
+  controller: StudioController;
+  granted: boolean;
+  scope: DeviceDraftScope;
+  selected: WorkingDocument;
+}) {
+  const [shown, setShown] = useState(false);
+  const [status, setStatus] = useState<DeviceDraftStatus | 'opening' | 'locked' | 'denied'>();
+  const [entry, setEntry] = useState<DeviceDraftEntry | null>(null);
+  const [offlineReady, setOfflineReady] = useState(false);
+  const [visit, setVisit] = useState<DeviceDraftVisit>();
+  const request = useRef<AbortController | null>(null);
+  const lifetime = useRef<AbortController | null>(null);
+  const id = useId();
+
+  useEffect(() => {
+    const active = new AbortController();
+    lifetime.current = active;
+    return () => {
+      active.abort();
+      request.current?.abort();
+    };
+  }, []);
+  useEffect(() => visit?.connect(), [visit]);
+
+  if (!granted && !visit) return null;
+  async function unlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!granted || visit || request.current || window.navigator.onLine === false) return;
+    const form = event.currentTarget;
+    const passphrase = new FormData(form).get('passphrase');
+    if (typeof passphrase !== 'string') return;
+    form.reset();
+    const pending = new AbortController();
+    request.current = pending;
+    const { signal } = pending;
+    const observedAt = deviceViewerObservationTime();
+    const current = () =>
+      !signal.aborted &&
+      controller.current() &&
+      controller.snapshot().selected?.source.revision.exact.postId === scope.postId;
+    setStatus('opening');
+    controller.setDeviceNativeBlocked(true);
+    try {
+      const grant = await readStudioAuthoringAdmission({
+        data: { accountId: scope.accountId, feature: 'studio_device_drafts' },
+        signal,
+      });
+      if (!current()) return;
+      if (grant !== 'available') {
+        if (grant === 'denied') void quarantineStudioDeviceDraft(scope);
+        return setStatus(grant);
+      }
+      const head = await controller.readDeviceDraftHead(scope.postId, signal);
+      if (!current()) return;
+      if (!head.ok) {
+        if (head.error.kind === 'denied' || head.error.kind === 'withdrawn') void quarantineStudioDeviceDraft(scope);
+        return setStatus(head.error.kind === 'denied' ? 'denied' : 'unavailable');
+      }
+      const opened = await openGrantedStudioDeviceDraft(scope, passphrase, signal);
+      if (!current() || navigator.onLine === false) {
+        if (opened.state === 'ready') opened.vault.close();
+        if (current()) setStatus('unavailable');
+        return;
+      }
+      if (opened.state !== 'ready') return setStatus(opened.state === 'locked' ? 'locked' : 'unavailable');
+      if (!admitDeviceDraftViewer(scope.accountId, scope.authorizationEpoch, observedAt)) {
+        opened.vault.close();
+        return setStatus('unavailable');
+      }
+      if (opened.entry && !controller.restoreDeviceDraft(opened.entry.draft, head.value)) {
+        opened.vault.close();
+        setStatus('changed');
+        return;
+      }
+      if (!opened.entry) controller.observeDeviceDraftHead(head.value);
+      const next = new DeviceDraftVisit(
+        controller,
+        scope,
+        opened.vault,
+        opened.entry,
+        head.value.revision,
+        selected.source.revision,
+        (nextStatus, currentEntry) => {
+          setEntry(currentEntry);
+          setStatus(nextStatus);
+        },
+        () => {
+          setEntry(null);
+          setVisit(undefined);
+          setStatus('denied');
+        },
+      );
+      setEntry(opened.entry);
+      setVisit(next);
+      setStatus('ready');
+      const active = lifetime.current;
+      void prepareDeviceDraftOffline().then((ready) => {
+        if (!active?.signal.aborted && current()) setOfflineReady(ready);
+      });
+    } catch {
+      if (!signal.aborted) setStatus('unavailable');
+    } finally {
+      if (current()) controller.setDeviceNativeBlocked(false);
+      if (request.current === pending) request.current = null;
+    }
+  }
+
+  return (
+    <section data-slot="studio-device-draft" className="studio-stack" aria-labelledby={id}>
+      <h3 id={id}>{copy.heading}</h3>
+      {!visit && !shown ? (
+        <Button className="w-fit" variant="outline" onClick={() => setShown(true)}>
+          {copy.unlock}
+        </Button>
+      ) : null}
+      {!visit && shown ? (
+        <form className="studio-stack" onSubmit={(event) => void unlock(event)}>
+          <label htmlFor={id + '-key'}>{copy.passphrase}</label>
+          <Input
+            id={id + '-key'}
+            type="password"
+            name="passphrase"
+            required
+            minLength={12}
+            maxLength={512}
+            autoComplete="off"
+            disabled={status === 'opening'}
+          />
+          <p className="studio-help">{copy.passphraseHelp}</p>
+          <Button type="submit" className="w-fit" variant="outline" disabled={status === 'opening'}>
+            {copy.unlock}
+          </Button>
+        </form>
+      ) : null}
+      {status ? <p role="status">{copy[status]}</p> : null}
+      {visit && status === 'unavailable' ? (
+        <Button className="w-fit" variant="outline" onClick={visit.retry}>
+          {copy.retry}
+        </Button>
+      ) : null}
+      {entry ? (
+        <>
+          {offlineReady ? (
+            <a className="studio-skip" href={deviceDraftOfflineHref(scope)}>
+              {copy.offlineLink}
+            </a>
+          ) : null}
+          <DeviceDraftVersions
+            draft={entry.draft}
+            local={{ ...entry.draft.local, title: selected.title, body: selected.body }}
+          />
+        </>
+      ) : null}
+    </section>
+  );
+}

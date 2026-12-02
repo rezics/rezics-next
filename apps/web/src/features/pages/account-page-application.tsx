@@ -57,14 +57,54 @@ export type AccountListSpec = {
 
 /** The first page of one of the account's lists. A preview links to the view; a view links to the next page. */
 export function AccountList({ props, spec }: { props: Record<string, unknown>; spec: AccountListSpec }) {
-  const collectionPagesAdmitted = useOperation('account.collections');
+  const state = useOverview(props.id);
   const profilePort = useContext(AccountProfileContext);
+  const actionPage = profilePort.useContributionPage();
+  const windowRoute = profilePort.useContributionRoute();
+  const list = <AccountListContent {...{ props, spec, state, profilePort, actionPage, windowRoute }} />;
+  const account = actionPage?.page.account;
+  const profile = state?.value.profile;
+  const { ContributionSearch } = profilePort;
+  if (
+    !ContributionSearch ||
+    !windowRoute ||
+    props.paged !== true ||
+    (spec.view !== 'posts' && spec.view !== 'discussion') ||
+    actionPage?.view !== spec.view ||
+    !account?.handle ||
+    !state ||
+    state.value.account?.id !== account.id ||
+    !profile ||
+    profile.handle !== account.handle ||
+    profile.publicViews.posts !== true
+  )
+    return list;
+  return (
+    <ContributionSearch accountId={account.id} handle={account.handle} view={spec.view} locale={state.value.locale}>
+      {list}
+    </ContributionSearch>
+  );
+}
+
+function AccountListContent({
+  props,
+  spec,
+  state,
+  profilePort,
+  actionPage,
+  windowRoute,
+}: {
+  props: Record<string, unknown>;
+  spec: AccountListSpec;
+  state: ReturnType<typeof useOverview>;
+  profilePort: AccountProfilePort;
+  actionPage: ReturnType<AccountProfilePort['useContributionPage']>;
+  windowRoute: boolean;
+}) {
+  const collectionPagesAdmitted = useOperation('account.collections');
   const collectionWindows = profilePort.useCollectionWindow();
   const { CollectionControls, ContributionControls, ContributionList } = profilePort;
   const windowed = spec.kind === 'accountCollections' && props.paged === true && collectionWindows;
-  const state = useOverview(props.id);
-  const actionPage = profilePort.useContributionPage();
-  const windowRoute = profilePort.useContributionRoute();
   const sectionRef = useRef<HTMLElement | null>(null);
   if (!state) return null;
   const { value, section } = state;
