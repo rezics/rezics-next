@@ -4,6 +4,8 @@ import { readBookReadiness } from '../../src/search/book-readiness.ts';
 import { observeDiscoveryShardCheckpoint } from '../../src/search/discovery-shard-custody.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
+import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { discoveryPhysicalTargetMatches } from '../../src/search/indices.ts';
 
 const view = {
   prefix: 'native-',
@@ -135,4 +137,43 @@ test('cold Book admission requires a matching published receiver and every searc
     status: 'waiting',
     reason: 'physical-checkpoint',
   });
+});
+
+test('Book ranking binds canonical mappings and the exact physical allocation in one observation', async () => {
+  const mapping = discoveryIndexDefinition().mappings;
+  const canonical = { ...mapping, _meta: { ...mapping._meta, incarnation: view.incarnation } };
+  const requestPaths: string[] = [];
+  let body: unknown = {
+    [index]: { settings: { index: { uuid: view.uuid } }, mappings: canonical },
+  };
+  const search: OpenSearch = {
+    async request<T>(method: string, path: string, _body: unknown, options?: Parameters<OpenSearch['request']>[3]) {
+      expect(method).toBe('GET');
+      expect(options?.query).toEqual({ filter_path: '*.settings.index.uuid,*.mappings,error,status' });
+      requestPaths.push(path);
+      return { status: 200, body: body as T };
+    },
+    async bulk() {
+      throw new Error('Rank admission must not dispatch writes');
+    },
+  };
+  const check = () => discoveryPhysicalTargetMatches(search, view, 'canonical');
+  expect(await check()).toBe(true);
+  expect(requestPaths).toEqual(['/' + index]);
+
+  for (const mappings of [
+    { ...canonical, _meta: { ...canonical._meta, comparator: 'other-order' } },
+    { ...canonical, _meta: { ...canonical._meta, incarnation: 'replacement-allocation' } },
+    { ...canonical, properties: { ...canonical.properties, credited_names: { type: 'object' } } },
+    { ...canonical, properties: { ...canonical.properties, facts: { type: 'nested' } } },
+  ]) {
+    body = { [index]: { settings: { index: { uuid: view.uuid } }, mappings } };
+    expect(await check()).toBe(false);
+  }
+
+  body = { [index]: { settings: { index: { uuid: 'replacement-uuid' } }, mappings: canonical } };
+  expect(await check()).toBe(false);
+  body = { [index]: allocation[index], 'other-index': allocation[index] };
+  await expect(check()).rejects.toThrow();
+  expect(requestPaths).toEqual(Array(7).fill('/' + index));
 });

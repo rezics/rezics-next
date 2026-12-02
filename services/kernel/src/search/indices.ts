@@ -160,20 +160,22 @@ async function readPhysicalSearchIdentity(
   search: OpenSearch,
   index: string,
   alias?: string,
-  options?: { work: SearchRequestWork; lexical?: boolean },
+  options?: { work?: SearchRequestWork; lexical?: boolean; requireDiscoveryFormat?: true },
 ): Promise<DiscoveryPhysicalIdentity | null> {
   let response: { status: number; body: unknown };
   try {
     // The alias, its sole physical target and both identity witnesses are observed together.
     const identity =
       '*.settings.index.uuid,*.mappings._meta.incarnation,*.mappings._meta.calendar_range_format,error,status';
-    const fields = options?.lexical
-      ? identity +
-        ',*.mappings.properties.search_text.type,*.mappings.properties.search_text.analyzer,*.mappings.properties.search_text.search_analyzer,*.mappings.properties.search_text.search_quote_analyzer'
-      : identity;
+    const fields = options?.requireDiscoveryFormat
+      ? '*.settings.index.uuid,*.mappings,error,status'
+      : options?.lexical
+        ? identity +
+          ',*.mappings.properties.search_text.type,*.mappings.properties.search_text.analyzer,*.mappings.properties.search_text.search_analyzer,*.mappings.properties.search_text.search_quote_analyzer'
+        : identity;
     response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
       query: { filter_path: alias ? `*.aliases.${alias},${fields}` : fields },
-      ...(options && { work: options.work }),
+      ...(options?.work && { work: options.work }),
     });
   } catch (error) {
     if (error instanceof OpenSearchError && error.status === 404) return null;
@@ -195,6 +197,7 @@ async function readPhysicalSearchIdentity(
   const mapping = record(entry.mappings) ? entry.mappings._meta : undefined;
   if (!record(settings) || typeof settings.uuid !== 'string' || !settings.uuid)
     throw new SearchUnavailableError('Discovery physical identity is malformed');
+  if (options?.requireDiscoveryFormat && !hasDiscoveryDocumentFormat(entry.mappings)) return null;
   const properties = record(entry.mappings) ? entry.mappings.properties : undefined;
   return {
     ...(options?.lexical && { searchTextMapping: record(properties) ? properties.search_text : undefined }),
@@ -218,9 +221,14 @@ export async function readCalendarPhysicalIndexUuid(search: OpenSearch, index: s
 export async function discoveryPhysicalTargetMatches(
   search: OpenSearch,
   target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>,
-  mode: 'current' | 'historical' = 'current',
+  mode: 'current' | 'historical' | 'canonical' = 'current',
 ): Promise<boolean> {
-  const physical = await readDiscoveryPhysicalIdentity(search, discoveryIndexName(target.prefix, target.generation));
+  const physical = await readDiscoveryPhysicalIdentity(
+    search,
+    discoveryIndexName(target.prefix, target.generation),
+    undefined,
+    mode === 'canonical' ? { requireDiscoveryFormat: true } : undefined,
+  );
   return (
     physical?.uuid === target.uuid &&
     physical.incarnation === target.incarnation &&

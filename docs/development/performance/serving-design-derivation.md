@@ -523,6 +523,25 @@ used scripted responses. Installed HTTP, OpenSearch closure, mixed-load latency 
 multiple requests still need their own verification. [Native close control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-pit-close-pg19/native.log) ·
 [OpenSearch exact PIT deletion](https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/)
 
+For each ranked Book PIT window, the committed reserve now precedes one combined index
+qualification. The native Book view, generation state, exact mounted kinds, active Definitions
+head and release digest are checked in one PostgreSQL statement. One OpenSearch index read
+checks the physical UUID, allocation and complete canonical mapping together. Earlier the
+window repeated a generation read and fetched the mapping and settings separately after
+checking the small physical identity. Reused windows and FINAL retain their own current
+physical checks. A change after ranking still prevents disclosure when the published Book
+view, Definitions head or physical identity is no longer current.
+
+The paired two-window control used the installed Book view and real PostgreSQL checks with a
+scripted OpenSearch transport. PostgreSQL qualification submissions fell from four to two,
+and OpenSearch metadata calls fell from six to two. A changed native UUID, malformed
+canonical mapping, mismatched kind directory and changed active release head all refused.
+The staged page still required the exact paid prefix and the current owner proof. These
+submission counts leave the existing input-key subtotal in place.
+[Rank dispatch](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Paired native control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-ranked-admission-pg19/native.log) ·
+[OpenSearch index metadata](https://docs.opensearch.org/latest/api-reference/index-apis/get-index/)
+
 #### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page

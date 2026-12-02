@@ -1683,6 +1683,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // A missing claim or stale work cannot undo the completed, paid execution or grant a continuation.
     if (firstWindow && !completed.saved) throw new ConsumerFailure('source_pending');
   }
+  function matchesDiscoveryKinds(kinds: readonly string[]) {
+    return (
+      !!config.registry &&
+      isDeepStrictEqual([...kinds].sort(), config.registry.entries.map((entry) => entry.kind).sort())
+    );
+  }
   async function mixedGeneration(m: Meter): Promise<void> {
     if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
     const match = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
@@ -1695,11 +1701,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         [match[1], match[2], Boolean(config.discoveryPreparation)],
       )
     ).rows[0];
-    if (
-      !row?.index_uuid ||
-      !isDeepStrictEqual([...row.kinds].sort(), config.registry.entries.map((entry) => entry.kind).sort())
-    )
-      throw new ConsumerFailure('dependency_unavailable');
+    if (!row?.index_uuid || !matchesDiscoveryKinds(row.kinds)) throw new ConsumerFailure('dependency_unavailable');
     const mapping = await m.native.request<unknown>('GET', `/${target}/_mapping`);
     const settings = await m.native.request<unknown>('GET', `/${target}/_settings`, undefined, {
       query: INDEX_UUID_QUERY,
@@ -1723,7 +1725,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     )
       throw new ConsumerFailure('incarnation_changed');
   }
-  async function physical(q: PublicFilterQueriedObservation, m: Meter, context: PublicFilterConsumerContext) {
+  async function physical(
+    q: PublicFilterQueriedObservation,
+    m: Meter,
+    context: PublicFilterConsumerContext,
+    rankedBook = false,
+  ) {
     if (q.consumer.physicalTarget !== target || q.consumer.meaningDigest !== meaning.digest)
       throw new ConsumerFailure('incarnation_changed');
     if (config.discoveryTarget) {
@@ -1735,8 +1742,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (writer.allocation !== scope.incarnation || writer.incarnation !== scope.uuid)
           throw new ConsumerFailure('incarnation_changed');
       } else if (config.discoveryBookView) {
-        const bound = await m.sql(
-          `SELECT 1 FROM search.discovery_book_view b
+        const bound = await m.sql<{ kinds?: string[] }>(
+          `SELECT ${rankedBook ? 'g.kinds' : '1'} FROM search.discovery_book_view b
            JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
              (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation) AND g.state IN ('ready','active','retiring')
            JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release
@@ -1744,7 +1751,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
            WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=($1,$2,$3,$4::uuid,$5)`,
           [scope.prefix, scope.generation, scope.uuid, scope.incarnation, meaning.digest],
         );
-        if (bound.rowCount !== 1 || !(await discoveryPhysicalTargetMatches(m.native, scope)))
+        if (bound.rowCount !== 1) throw new ConsumerFailure('incarnation_changed');
+        if (rankedBook) {
+          const kinds = bound.rows[0]?.kinds;
+          if (!kinds || !matchesDiscoveryKinds(kinds)) throw new ConsumerFailure('dependency_unavailable');
+        }
+        if (!(await discoveryPhysicalTargetMatches(m.native, scope, rankedBook ? 'canonical' : 'current')))
           throw new ConsumerFailure('incarnation_changed');
       } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
@@ -2311,6 +2323,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     servingPage = false,
+    rankedBook = false,
   ) {
     if (q.snapshot.kind !== 'pit') throw new ConsumerFailure('observation_lost');
     let current = q;
@@ -2322,7 +2335,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     };
     if ('representation' in plan) {
       if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
-      await mixedGeneration(m);
+      if (rankedBook) await physical(q, m, context, true);
+      else await mixedGeneration(m);
       const compiled = compileDiscoveryConsumerCapture(plan, meaning, config.registry);
       const sort =
         plan.sort === 'relevance'
@@ -3869,12 +3883,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const started = page ? { start: page.start! } : await observe(q, null, undefined, m, context);
       if ('blocking' in started && !observationIsDisclosableFromUnknown(started)) return preparing();
       if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
-      await physical(q, m, context);
+      const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
+      // Booking the engine window precedes the combined Book index admission.
+      // Windows entirely covered by retained rows still check the physical cut.
+      const rankedBook = Boolean(
+        engine && page && mixed && config.discoveryTarget && config.discoveryBookView && !config.discoveryPreparation,
+      );
+      if (!rankedBook) await physical(q, m, context);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
       const execution = randomUUID();
       let encoded: string;
       if (page) {
-        const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
         encoded = await reservePage(page, use, execution, prefix, size, work, loaded.encoded, engine);
       } else {
         work.rounds++;
@@ -3906,7 +3925,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         exhausted = previous!.exhausted && reused.length <= size;
       } else {
         const tail = reused.at(-1)?.sort ?? after;
-        const result = await nativeBatch(q, plan, size - reused.length, tail, use, m, context, page !== undefined);
+        const result = await nativeBatch(
+          q,
+          plan,
+          size - reused.length,
+          tail,
+          use,
+          m,
+          context,
+          page !== undefined,
+          rankedBook,
+        );
         q = result.queried;
         raw = [...reused, ...result.raw];
         exhausted = result.exhausted;
