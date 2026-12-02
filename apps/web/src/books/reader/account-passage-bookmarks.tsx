@@ -17,9 +17,18 @@ import { passageBookmarkNameLimit, type PassageBookmarkChapter, type PassageBook
 type Ready = Extract<PassageBookmarkRead, { state: 'ready' }>;
 type Intent = { command: PassageBookmarkCommand; key: string; csrfToken: string };
 
+type PassageBookmarkRequest = {
+  data: { chapter: PassageBookmarkChapter; viewer: string; locale: Locale };
+  signal: AbortSignal;
+};
+
 export type PassageBookmarkTransport = {
-  read: (...args: Parameters<typeof readAccountPassageBookmarks>) => ReturnType<typeof readAccountPassageBookmarks>;
-  write: (...args: Parameters<typeof writeAccountPassageBookmark>) => ReturnType<typeof writeAccountPassageBookmark>;
+  read: (request: PassageBookmarkRequest) => Promise<PassageBookmarkRead>;
+  write: (request: {
+    data: PassageBookmarkRequest['data'] & { command: PassageBookmarkCommand; key: string };
+    headers: { 'X-CSRF-Token': string };
+    signal: AbortSignal;
+  }) => ReturnType<typeof writeAccountPassageBookmark>;
 };
 
 const nativePassageBookmarks: PassageBookmarkTransport = {
