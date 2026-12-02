@@ -16,7 +16,10 @@ import { fromPlainText } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import type { SubjectPageData } from '../../features/pages/subject';
 import {
+  atlasBiographyDocument,
+  atlasBiographyDocumentId,
   book,
+  bookAuthor,
   bookContext,
   bookId,
   bookLong,
@@ -32,6 +35,7 @@ import {
   bookSummary,
   isBookShowcase,
 } from '../fixtures/book-showcase';
+import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import { communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
@@ -59,7 +63,7 @@ function createBookVisit(scenario: BookScenario) {
       votes.set(id, { units: 17, revision: 1 });
       libraryEntries.set(id, { state: recordedBookState(1)!, revision: 1 });
     }
-  return { scenario, failed: false, votes, libraryEntries };
+  return { scenario, failed: false, followingAtlasAuthor: false, votes, libraryEntries };
 }
 type BookVisit = ReturnType<typeof createBookVisit>;
 let selected = createBookVisit('rich');
@@ -433,6 +437,50 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 
 export const routes: FakeRoute[] = [
+  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: `/v1/follows/${bookAuthor.id}`,
+    story: ({ request }) => {
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      if (method !== 'GET') selected.followingAtlasAuthor = method === 'PUT';
+      return {
+        status: 200,
+        follow: {
+          targetId: bookAuthor.id,
+          targetType: 'subject',
+          state: selected.followingAtlasAuthor ? 'following' : 'unfollowed',
+          reason: 'explicit',
+          updatedAt: '2026-11-01T00:00:00.000Z',
+        },
+      };
+    },
+  })),
+  {
+    method: 'GET',
+    path: `/v1/followCounts/subject/${bookAuthor.id}`,
+    story: ({ request }) =>
+      request.headers.has('authorization')
+        ? {
+            status: 200,
+            targetType: 'subject',
+            targetId: bookAuthor.id,
+            followerCount: atlasAuthorFollowerCount,
+          }
+        : { status: 403, code: 'forbidden' },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/figure$/,
+    story: ({ match }) => {
+      const sample = atlasSimilarBooks.find(({ ordinal }) => bookId(ordinal) === match?.[1]);
+      if (!sample) return;
+      const { figure } = ratingsFixtures['book-showcase-ratings'].preview;
+      return {
+        status: 200,
+        figure: { ...figure, subjectId: match![1]!, count: sample.count, mean: sample.mean, score: sample.mean },
+      };
+    },
+  },
   { method: 'POST', path: '/v1/pages:read', story: pageAnswer },
   {
     method: 'GET',
@@ -444,6 +492,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/documents\/([^/]+)$/,
     story: ({ match }) => {
+      if (match?.[1] === atlasBiographyDocumentId) return { status: 200, document: atlasBiographyDocument() };
       const id = match?.[1] === bookId(90) ? book.id : match?.[1] === bookId(91) ? bookLong.id : undefined;
       return id ? { status: 200, document: bookSynopsisDocument(id) } : undefined;
     },
@@ -539,8 +588,11 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const property = query.get('property')!;
       const inverse = match![2] === 'links';
+      const type = query.get('type');
       const page = windowOf(
-        relationRows(match![1]!, property, inverse, language(request)),
+        relationRows(match![1]!, property, inverse, language(request)).filter(
+          (row) => !type || row.summary.types.includes(type),
+        ),
         Number(query.get('limit') ?? 12),
         property,
         query.get('cursor') ?? undefined,
