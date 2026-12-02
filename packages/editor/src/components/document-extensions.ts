@@ -117,7 +117,7 @@ const block = (name: string, tag: string, extra: Attribute = {}, parseHTML: TagP
       const outputTag = name === 'heading' ? `h${safeHeadingLevel(node.attrs.level)}` : tag;
       const attributes = {
         ...HTMLAttributes,
-        ...(isDraggable ? { draggable: 'true' } : {}),
+        ...(node.type.spec.draggable ? { draggable: 'true' } : {}),
         ...(['taskList', 'taskItem'].includes(name) ? { 'data-type': name } : {}),
         ...(['paragraph', 'heading'].includes(name) && safeAlignment(node.attrs.textAlign)
           ? { style: `text-align:${safeAlignment(node.attrs.textAlign)}` }
@@ -331,7 +331,10 @@ const FootnoteDefinition = Node.create({
   ],
   renderHTML: ({ node, HTMLAttributes }) => [
     'aside',
-    mergeAttributes(HTMLAttributes, { 'data-footnote-definition': node.attrs.label, draggable: 'true' }),
+    mergeAttributes(HTMLAttributes, {
+      'data-footnote-definition': node.attrs.label,
+      ...(node.type.spec.draggable ? { draggable: 'true' } : {}),
+    }),
     0,
   ],
 });
@@ -764,6 +767,11 @@ export const documentExtensions: Extensions = [
     renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
   }),
 ];
+
+// Draggable ancestors suppress text selection in browser reading surfaces.
+export const documentReadingExtensions: Extensions = documentExtensions.map((extension) =>
+  extension instanceof Node && extension.config.draggable ? extension.extend({ draggable: false }) : extension,
+);
 
 /** Select only the node names admitted by a document profile. */
 export function documentExtensionsForProfile(profile: DocumentProfile): Extensions {
