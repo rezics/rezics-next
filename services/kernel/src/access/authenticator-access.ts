@@ -15,7 +15,7 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { accessClock } from './access-clock.ts';
 import { readAccount, readAccountCommandState } from './account-data.ts';
 import { AuthBindingDeniedError } from './auth-bindings.ts';
-import { GLOBAL_CONTEXT, readExplicitExposureGrant } from './gates/catalogue.ts';
+import { GLOBAL_CONTEXT, readExplicitExposureGrant, requireExposurePartition } from './gates/catalogue.ts';
 import { requireAccessDeadline } from './unavailable.ts';
 import { accessCheck } from './check.ts';
 import { commandAccessContext } from './command-admission.ts';
@@ -66,7 +66,9 @@ export function createAuthenticatorAccess(config: {
       const route = routeOf(accountId);
       if (route === null || !Number.isSafeInteger(epoch) || epoch < 1) return false;
       const at = clock().toISOString();
-      return withBoundedReadConnection(pool, deadline, async (connection) => {
+      return withManagementReadSnapshot(pool, deadline, async (connection) => {
+        for (const home of new Set([partitionOf(GLOBAL_CONTEXT.route), partitionOf(route)]))
+          await requireExposurePartition(connection, home);
         const account = await readAccountCommandState(connection, route, accountId);
         return (
           account?.kind === 'actor' &&
@@ -123,6 +125,7 @@ export function createAuthenticatorAccess(config: {
             async authorize(tx, attempt, check) {
               if (typeof check !== 'function' || !(await check(tx, attempt.time))) return false;
               const at = authoritativeTimeValue(attempt.time);
+              await requireExposurePartition(tx, partitionOf(GLOBAL_CONTEXT.route));
               const grant = await tx.query(
                 `SELECT 1 FROM access.resource_grant
                  WHERE route=0 AND resource_id=$1 AND subject_kind='identity' AND subject_id=$2 AND subject_role=''

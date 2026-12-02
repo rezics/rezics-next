@@ -87,7 +87,7 @@ export async function readExplicitExposureGrant(
 
 export type ExposureState = { open: boolean; at: string };
 
-async function requireOpeningPartition(client: AccessClient, home: number) {
+export async function requireExposurePartition(client: AccessClient, home: number) {
   const partition = await readPartition(client, home);
   if (!partition) throw new CommandUnavailableError('overloaded', home);
   if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', home, partition.movedTo);
@@ -109,7 +109,7 @@ export async function readExposureGroups(
   remaining(deadline);
   if (!groups.length) return [];
   const open = await withManagementReadSnapshot(pool, deadline, async (client) => {
-    await requireOpeningPartition(client, partitionOf(GLOBAL_CONTEXT.route));
+    await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
     const rows = await openGroups.run(client, { groups: [...groups], at });
     const opened = new Set<string>();
     for (const row of rows) {
@@ -171,7 +171,7 @@ export async function readExposure(
                 throw new CommandUnavailableError('moved', input.partition_no, target.movedTo);
               }
             } else {
-              await requireOpeningPartition(bounded, input.partition_no);
+              await requireExposurePartition(bounded, input.partition_no);
             }
           }
           const input = { group, at: instant };
