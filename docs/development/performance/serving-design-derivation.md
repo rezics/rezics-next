@@ -534,6 +534,22 @@ control needs at least 33 fewer existing keys just to admit a stable page. The m
 additional space for the examined suffix and any required engine work.
 [Two-window closure ledger](#selected-repair-and-first-decision-gate)
 
+The isolated PostgreSQL control exercised the detached suffix after a real Book word-count
+adoption and ordinary Discovery copy settlement. The original FINAL accepted the retained page.
+The suffix found the exact new version and used one scripted predicate read to distinguish a
+disjoint query from a query with a new matching Book. An unsettled copy withheld proof before
+engine dispatch. The stable suffix used 15 input keys and no engine requests. The single-copy
+comparison used 26 keys including the final native recheck. With 25 keys available, the candidate
+stopped after its 16-key native read and made no engine request. Reserve the entire moved-cut
+comparison before external dispatch.
+
+The full three-rotation ledger therefore needs a physical reduction of at least 44 input keys
+to fit even this one live changed copy, including the 18-key PIT bracket. These controls leave
+ranking to the original PIT and use scripted engine responses for the predicate result. The
+release comparison must still demonstrate the actual engine's predicate, changed prefix and
+cursor outcome. Keep the production guard opt-in while replacing overlapping foreground work.
+[PostgreSQL and predicate transport control](../../../.temp/book-rank-suffix-control/native.log)
+
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
 enclosing Source statement. START and FINAL also reuse the exact completed parent preparation
 returned by the current withdrawal proof. The original home-4095 root, retained execution,
