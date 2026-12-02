@@ -445,6 +445,55 @@ test('the shared reader can move to a new copy while Book retains its original f
   }
 });
 
+test('a delayed old Book check cannot retire the factory that won the cutover', async () => {
+  const first = { prefix: 'unit-', generation: 1, uuid: 'incarnation', incarnation: 'allocation-1' };
+  const second = { ...first, generation: 2, uuid: 'copy-2', incarnation: 'allocation-2' };
+  let selected = first;
+  let delayed = false;
+  let arrived!: () => void;
+  let proceed!: () => void;
+  const checkedOld = new Promise<void>((resolve) => {
+    arrived = resolve;
+  });
+  const unblock = new Promise<void>((resolve) => {
+    proceed = resolve;
+  });
+  const bookScope = spyOn(discoveryOwners, 'readBookDiscoveryScope').mockImplementation(async () => ({
+    digest,
+    head: 1,
+    release,
+    scope: { ...selected, state: 'ready', metadataKinds: [], capability: null },
+  }));
+  const physical = spyOn(indices, 'discoveryPhysicalTargetMatches').mockImplementation(async (_engine, scope) => {
+    if (delayed && scope.generation === first.generation) {
+      arrived();
+      await unblock;
+    }
+    return true;
+  });
+  const publicRuntime = runtime();
+  const offset = factories.length;
+  const registry = { entries: [] } as unknown as DiscoveryRegistry;
+  const cursor = queriedOf(indices.discoveryIndexName(first.prefix, first.generation), 'old-book');
+  try {
+    await publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view');
+    delayed = true;
+    const older = publicRuntime.openDiscovery(registry, first, digest, context(), cursor, 'book-view');
+    await checkedOld;
+    selected = second;
+    const newer = await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view');
+    proceed();
+    await expect(older).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(factories.slice(offset).map(({ closed }) => closed)).toEqual([1, 0]);
+    expect(await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view')).toBe(newer);
+  } finally {
+    proceed();
+    await publicRuntime.close();
+    physical.mockRestore();
+    bookScope.mockRestore();
+  }
+});
+
 test('the Book pointer is selected only for a positive title, tag and word-count request', () => {
   const filter = {
     and: [

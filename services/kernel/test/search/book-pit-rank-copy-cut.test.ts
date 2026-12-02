@@ -1,12 +1,99 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
+import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
+import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
+
+test('the admitted Book UUID replays only an exact registration and PIT opening still checks the live index', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const custody = createPublicFilterCustody(pool);
+  const input = {
+    physicalTarget: `book-register-${crypto.randomUUID().slice(0, 8)}-discovery-g1`,
+    consumerGeneration: 'fixture',
+    projectionGeneration: 'fixture',
+    bookReplayIncarnation: 'expected-native-uuid',
+  };
+  const meaning = { digest: bundledDigest, release: bundledRelease };
+  const capture: DiscoveryConsumerCaptureInput = {
+    representation: 'discovery-v1',
+    comparator: 'mixed-public-v1',
+    filterDocument: { type: { in: ['schema:Book'] } },
+    text: undefined,
+    sort: 'id',
+    size: 2,
+    pageSize: 1,
+  };
+  const definition = {
+    source: { id: crypto.randomUUID(), partition: 0, epoch: 1, configuration: crypto.randomUUID() },
+    readDefinition: crypto.randomUUID(),
+    meaning,
+    capture,
+    dependencyKeys: compileDiscoveryConsumerCapture(capture, meaning, undefined).dependencyKeys,
+  };
+  let engineUuid = input.bookReplayIncarnation;
+  let checks = 0;
+  const engine: OpenSearch = {
+    async request<T>(method: string, path: string) {
+      assert.equal(method, 'GET');
+      assert.equal(path, `/${input.physicalTarget}/_settings`);
+      checks++;
+      return { status: 200, body: { [input.physicalTarget]: { settings: { index: { uuid: engineUuid } } } } as T };
+    },
+    async bulk() {
+      throw new Error('Unexpected engine bulk');
+    },
+  };
+  const context = () => ({ deadline: Date.now() + 15_000 });
+  try {
+    const first = await custody.register({ ...input, definition }, engine, context());
+    assert.equal(first.status, 'registered', JSON.stringify(first));
+    assert.equal(checks, 1);
+    if (first.status !== 'registered') throw new Error('Expected a native registration');
+
+    const repeated = await custody.register({ ...input, definition }, engine, context());
+    assert.equal(repeated.status, 'registered');
+    assert.equal(checks, 1, 'the same registered definition must reuse the already observed UUID');
+    assert.equal(repeated.cost.frontierWrites, 0);
+
+    engineUuid = 'replacement-uuid';
+    const opened = await custody.openPit(
+      {
+        registration: first.registration,
+        covered: { observation: 'fixture' },
+        keepAliveMs: 30_000,
+      },
+      engine,
+      context(),
+    );
+    assert.ok('reason' in opened && opened.reason === 'binding_mismatch');
+    assert.equal(checks, 2, 'the changed index must refuse before a physical PIT is opened');
+
+    const miss = await custody.register(
+      { ...input, definition: { ...definition, readDefinition: crypto.randomUUID() } },
+      engine,
+      context(),
+    );
+    assert.ok('reason' in miss && miss.reason === 'binding_mismatch');
+    assert.equal(checks, 3);
+    const stored = await pool.query(
+      `SELECT t.incarnation,r.id FROM search.public_filter_target t
+      JOIN search.public_filter_registration r USING (partition_no,physical_target)
+      WHERE (t.partition_no,t.physical_target)=(0,$1)`,
+      [input.physicalTarget],
+    );
+    assert.deepEqual(stored.rows, [{ incarnation: input.bookReplayIncarnation, id: first.registration.id }]);
+  } finally {
+    await custody.close();
+    await pool.end();
+  }
+});
 
 test('the native PIT opener retains only a bracketed managed Book copy cut', async () => {
   const pool = createPool(process.env.DATABASE_URL!);

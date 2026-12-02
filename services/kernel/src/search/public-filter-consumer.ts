@@ -1725,6 +1725,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     )
       throw new ConsumerFailure('incarnation_changed');
   }
+  async function qualifyBookTarget(
+    scope: NonNullable<typeof config.discoveryTarget>,
+    m: Meter,
+    requireCanonical: boolean,
+  ) {
+    const bound = await m.sql<{ kinds?: string[] }>(
+      `SELECT ${requireCanonical ? 'g.kinds' : '1'} FROM search.discovery_book_view b
+       JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
+         (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation) AND g.state IN ('ready','active','retiring')
+       JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release
+         ON (release.head,release.digest)=(b.release_head,b.release_digest)
+       WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=($1,$2,$3,$4::uuid,$5)`,
+      [scope.prefix, scope.generation, scope.uuid, scope.incarnation, meaning.digest],
+    );
+    if (bound.rowCount !== 1) throw new ConsumerFailure('incarnation_changed');
+    if (requireCanonical) {
+      const kinds = bound.rows[0]?.kinds;
+      if (!kinds || !matchesDiscoveryKinds(kinds)) throw new ConsumerFailure('dependency_unavailable');
+    }
+    if (!(await discoveryPhysicalTargetMatches(m.native, scope, requireCanonical ? 'canonical' : 'current')))
+      throw new ConsumerFailure('incarnation_changed');
+  }
   async function physical(
     q: PublicFilterQueriedObservation,
     m: Meter,
@@ -1741,24 +1763,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const writer = await readDiscoveryWriterPhysicalTarget(m.pool, m.native, target);
         if (writer.allocation !== scope.incarnation || writer.incarnation !== scope.uuid)
           throw new ConsumerFailure('incarnation_changed');
-      } else if (config.discoveryBookView) {
-        const bound = await m.sql<{ kinds?: string[] }>(
-          `SELECT ${rankedBook ? 'g.kinds' : '1'} FROM search.discovery_book_view b
-           JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
-             (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation) AND g.state IN ('ready','active','retiring')
-           JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release
-             ON (release.head,release.digest)=(b.release_head,b.release_digest)
-           WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=($1,$2,$3,$4::uuid,$5)`,
-          [scope.prefix, scope.generation, scope.uuid, scope.incarnation, meaning.digest],
-        );
-        if (bound.rowCount !== 1) throw new ConsumerFailure('incarnation_changed');
-        if (rankedBook) {
-          const kinds = bound.rows[0]?.kinds;
-          if (!kinds || !matchesDiscoveryKinds(kinds)) throw new ConsumerFailure('dependency_unavailable');
-        }
-        if (!(await discoveryPhysicalTargetMatches(m.native, scope, rankedBook ? 'canonical' : 'current')))
-          throw new ConsumerFailure('incarnation_changed');
-      } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
+      } else if (config.discoveryBookView) await qualifyBookTarget(scope, m, rankedBook);
+      else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
       return;
     }
@@ -3361,8 +3367,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         !isDeepStrictEqual(resolved.definition.meaning, meaning)
       )
         return m.unavailable('registration_missing');
-      if ('representation' in canonical && !config.registry) return m.unavailable('dependency_unavailable');
-      if ('representation' in canonical) await mixedGeneration(m);
+      let bookReplayIncarnation: string | undefined;
+      if ('representation' in canonical) {
+        if (!config.registry) return m.unavailable('dependency_unavailable');
+        const scope = config.discoveryTarget;
+        if (config.discoveryBookView && scope && !config.discoveryPreparation) {
+          if (target !== discoveryIndexName(scope.prefix, scope.generation))
+            return m.unavailable('incarnation_changed');
+          await qualifyBookTarget(scope, m, true);
+          bookReplayIncarnation = scope.uuid;
+        } else await mixedGeneration(m);
+      }
       if (mixedPage) mixedPage.captureWitness = { stage: 'registration' };
       const registered = m.take(
         await custody.register(
@@ -3372,6 +3387,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             consumerGeneration: publication?.consumer.consumerGeneration ?? resolved.definition.source.configuration,
             projectionGeneration: resolved.definition.readDefinition,
             catalogue: null,
+            ...(bookReplayIncarnation === undefined ? {} : { bookReplayIncarnation }),
           },
           config.search,
           context,

@@ -291,6 +291,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   // Mixed factories retain PIT ownership until exhaustion or runtime shutdown. Reusing the
   // active factory avoids closing signed continuations at the end of their HTTP request.
   const mixed = new Map<string, Promise<PublicDiscoveryConsumerOperations>>();
+  let bookFamily: { allocation: string } | undefined;
   // Subject factories use the same native close contract. The runtime retains one current
   // factory so request cleanup cannot drain a continuation or a bounded repair.
   const subjects = new Map<string, Promise<PublicDiscoveryConsumerOperations>>();
@@ -617,23 +618,28 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     openDiscovery(registry, scope, digest, context, queried, mode = 'shared') {
       return track(async () => {
         checkDeadline(context);
-        const book =
-          mode === 'book-view' ? await readBookDiscoveryScope(config.pool, config.prefix, context.deadline) : undefined;
-        const release = mode === 'book-view' ? book : await requestMeaning(context);
-        if (!release) notReady();
-        if (release.digest !== digest) throw new ProblemError('search_restart_required');
-        if (mode === 'book-view') {
-          const bound = book?.scope;
+        const originalBookFamily = bookFamily;
+        const bookScopeUnavailable = () => {
+          if (queried) throw new ProblemError('search_restart_required');
+          notReady();
+        };
+        const currentBook = async () => {
+          const book = await readBookDiscoveryScope(config.pool, config.prefix, context.deadline);
+          if (!book) notReady();
+          if (book.digest !== digest) throw new ProblemError('search_restart_required');
+          const bound = book.scope;
           if (
             !bound ||
             bound.generation !== scope.generation ||
             bound.uuid !== scope.uuid ||
             bound.incarnation !== scope.incarnation
-          ) {
-            if (queried) throw new ProblemError('search_restart_required');
-            notReady();
-          }
-        }
+          )
+            bookScopeUnavailable();
+          return book;
+        };
+        const release = mode === 'book-view' ? await currentBook() : await requestMeaning(context);
+        if (!release) notReady();
+        if (release.digest !== digest) throw new ProblemError('search_restart_required');
         const target = discoveryIndexName(config.prefix, scope.generation);
         const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
         if (scope.prefix !== config.prefix || !scope.uuid || !(await matches(requestSearch(context), scope)))
@@ -647,6 +653,17 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           throw new ProblemError('search_restart_required');
         const familyKey = mode === 'book-view' ? 'book:' : 'shared:';
         const allocationKey = familyKey + JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
+        if (mode === 'book-view') {
+          // A slow old index response cannot retire a factory installed by another
+          // request after this request's original Book selection.
+          const installed = bookFamily;
+          if (installed !== originalBookFamily && installed?.allocation !== allocationKey) {
+            await currentBook();
+            if (bookFamily !== installed && bookFamily?.allocation !== allocationKey) bookScopeUnavailable();
+          }
+          checkDeadline(context);
+          if (bookFamily?.allocation !== allocationKey) bookFamily = { allocation: allocationKey };
+        }
         const kinds = discoveryKindDirectory(registry).map(({ kind }) => kind);
         const key = allocationKey + ':' + JSON.stringify([mode, kinds]);
         let operations = mixed.get(key);

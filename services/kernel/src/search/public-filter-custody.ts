@@ -1690,6 +1690,12 @@ export function createPublicFilterCustody(
       text(input.consumerGeneration);
       text(input.projectionGeneration);
       canonicalDiscoveryCatalogue(input.catalogue ?? null);
+      if (input.bookReplayIncarnation !== undefined) {
+        text(input.bookReplayIncarnation);
+        requireValue(
+          'representation' in input.definition.capture && /discovery-g[1-9][0-9]*$/.test(input.physicalTarget),
+        );
+      }
       return run(context, async (meter, context) => {
         const grouped =
           'bookTypeList' in input.definition.capture &&
@@ -1789,7 +1795,7 @@ export function createPublicFilterCustody(
             };
           // The scalar owner handles legacy embedded definitions and reports its exact replay error.
         }
-        const incarnation = await native(search, meter, context, input.physicalTarget);
+        const incarnation = input.bookReplayIncarnation ?? (await native(search, meter, context, input.physicalTarget));
         const { consumer, identity } = publicFilterRegistrationIdentity(input, incarnation);
         const installed = await hasReleaseAuthority(pool, meter, input.definition.meaning.digest);
         const encodedDefinition = storedDefinition(input.definition, installed);
@@ -1807,6 +1813,13 @@ export function createPublicFilterCustody(
             cost: meter,
           };
         }
+        // A miss may write the physical target and registration. Reobserve the actual
+        // UUID before those writes, even when the caller qualified it for replay.
+        if (
+          input.bookReplayIncarnation !== undefined &&
+          (await native(search, meter, context, input.physicalTarget)) !== incarnation
+        )
+          throw new Failure('binding_mismatch');
         await transaction(meter, async (client) => {
           if ((await lockCopyAdmission(client, meter, consumer.physicalTarget)).rowCount) {
             // An exact registration replay needs no new target or copy and cannot change incarnation.

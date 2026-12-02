@@ -164,6 +164,8 @@ export interface PublicFilterCustody {
       consumerGeneration: string;
       projectionGeneration: string;
       catalogue?: KindCataloguePin | null;
+      /** UUID from the same request's canonical Book admission. Only exact read-only registration replay may reuse it. */
+      bookReplayIncarnation?: string;
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,

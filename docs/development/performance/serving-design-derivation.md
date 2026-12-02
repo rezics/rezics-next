@@ -776,6 +776,21 @@ publication refuses the appropriate continuation, and the active release remains
 the established first-page readiness path. A verified cached release body needs only that
 initial statement. A cold body is read by digest on the same checkout.
 
+Book capture qualifies the named allocation, active release and mounted kinds before registration.
+One canonical physical read carries both the mapping and the UUID. An exact read-only registration
+replay uses that UUID. A registration that needs a write reobserves it before changing target or
+registration rows. This reduces the OpenSearch metadata submissions within capture qualification
+and registration from three to one on replay and from three to two on a miss. PIT opening still
+brackets the physical copy. The PostgreSQL custody control exercised a replay, a changed UUID at
+PIT opening and a registration miss after replacement, with the old registration left intact.
+A delayed old runtime selection also rechecks the live Book pointer if another request has
+changed the installed factory. A scripted cutover confirmed the old cursor receives its restart
+and cannot close that newer factory. These controls exercise the named operations and do not
+price installed HTTP latency or sustained throughput.
+[Capture qualification](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Native registration and PIT receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-capture-admission/native.log) ·
+[Runtime cutover control](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts)
+
 Published mixed Book windows follow the same completion rule as the composed Subject Book page.
 The exact window and its own rows are stored before returning provisional candidates internally.
 FINAL binds the original registration, adopted cut, START, every retained child and the current
