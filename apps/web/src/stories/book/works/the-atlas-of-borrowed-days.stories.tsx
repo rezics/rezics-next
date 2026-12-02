@@ -447,7 +447,7 @@ export const NestedContentsReturnInteraction: Story = {
     await expect(restored.closest('li')!).toHaveAttribute('data-statement-id', statement.id);
     await waitFor(() => expect(restored).toHaveFocus());
     await expect(
-      context.canvasElement.querySelectorAll('[data-slot="literary-window"][data-node="parts"] [data-statement-id]'),
+      context.canvasElement.querySelectorAll('[data-slot="literary-window"][data-node="parts"] li[data-statement-id]'),
     ).toHaveLength(5);
 
     await historyTo(context, 'back', 'overview');
