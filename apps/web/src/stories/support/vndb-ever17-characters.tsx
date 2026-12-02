@@ -35,6 +35,7 @@ const recordings = source.map((rows) =>
     original: row.original,
     originalLanguage: 'ja',
     role: row.role as VisualNovelCharacter['role'],
+    ...(row.identity ? { identity: row.identity } : {}),
     href: `https://vndb.org/${row.id}`,
     portrait: row.portrait ? null : false,
     ...(row.portrait ? { portraitRatio: row.portrait as NonNullable<VisualNovelCharacter['portraitRatio']> } : {}),
