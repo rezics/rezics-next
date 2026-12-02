@@ -88,11 +88,9 @@ function SimilarRail({
       headingId={`${node}-title`}
       title={title}
       titleLang="en"
-      className="border-t border-border pt-5"
-    >
-      <Carousel opts={shelfOptions} setApi={setApi} aria-labelledby={`${node}-title`}>
-        {position.pages > 1 && (
-          <div className="mb-2 flex justify-end gap-0.5">
+      action={
+        position.pages > 1 ? (
+          <div className="flex max-w-full flex-wrap justify-end gap-0.5">
             {Array.from({ length: position.pages }, (_, index) => (
               <Button
                 key={index}
@@ -113,7 +111,11 @@ function SimilarRail({
               </Button>
             ))}
           </div>
-        )}
+        ) : undefined
+      }
+      className="border-t border-border pt-5"
+    >
+      <Carousel opts={shelfOptions} setApi={setApi} aria-labelledby={`${node}-title`}>
         <CarouselContent>
           {items.map((item, index) => (
             <CarouselItem key={item.id} className="basis-[44%] sm:basis-1/3 lg:basis-1/4">
@@ -125,7 +127,23 @@ function SimilarRail({
             </CarouselItem>
           ))}
         </CarouselContent>
-        <div className="mt-4 flex items-center justify-between gap-2">
+        {position.pages > 1 && (
+          <>
+            {position.current > 0 && (
+              <CarouselPrevious
+                className="start-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                aria-label="Previous similar books"
+              />
+            )}
+            {position.current + 1 < position.pages && (
+              <CarouselNext
+                className="end-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                aria-label="Next similar books"
+              />
+            )}
+          </>
+        )}
+        <div className="mt-4 flex items-center gap-2">
           <a
             href={href}
             lang="en"
@@ -133,12 +151,6 @@ function SimilarRail({
           >
             All similar books <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
           </a>
-          {items.length > 1 && (
-            <div className="flex gap-1">
-              <CarouselPrevious className="static m-0 min-h-11 min-w-11" aria-label="Previous similar books" />
-              <CarouselNext className="static m-0 min-h-11 min-w-11" aria-label="Next similar books" />
-            </div>
-          )}
         </div>
       </Carousel>
     </OverviewSection>
