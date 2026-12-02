@@ -295,9 +295,13 @@ test('a filtered Subject Reviews region requires the native acknowledgement and 
     reviewQuery,
   } as const;
   const body = page([], 'next-cursor');
-  const read = { status: 200, body: { ...body, reviewQuery } };
+  const reviewTotal = { state: 'exact', value: 181 };
+  const read = { status: 200, body: { ...body, reviewQuery, reviewTotal } };
   const region = composedCommunityRegion(read, expected);
-  expect(region).toMatchObject({ state: 'ready', request: expected, threads: [], next: 'next-cursor' });
+  expect(region).toMatchObject({ state: 'ready', request: expected, threads: [], next: 'next-cursor', reviewTotal });
+  expect(
+    composedCommunityRegion({ ...read, body: { ...read.body, reviewTotal: { state: 'exact', value: -1 } } }, expected),
+  ).toMatchObject({ state: 'ready', reviewTotal: { state: 'incomplete' } });
   expect(composedCommunityRegion({ status: 200, body }, expected).state).toBe('unavailable');
   expect(
     composedCommunityRegion({ status: 200, body: { ...body, reviewQuery: { q: 'wrong title' } } }, expected).state,

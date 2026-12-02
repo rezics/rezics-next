@@ -11,6 +11,7 @@ import { subjectVisitReturn } from './subject-visit-navigation';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { CharacterRelationshipsEntry } from '../catalogue/character-relationships/entry';
 import { CharacterRelationshipsGroups } from './character-relationships';
+import { SubjectGeographyEntry } from '../geography/subject-entry';
 import type { CharacterRelationshipsRead } from '../catalogue/character-relationships/reading';
 import { ClassificationAssessmentSection } from './subject-classification-assessment-view';
 import { renderWorkTagReading } from './subject-page-composition';
@@ -126,6 +127,7 @@ export function SubjectExploreSlot({
   subjectType,
   label,
   locale,
+  geographyZone,
   context,
   realm,
   returnTo,
@@ -136,6 +138,7 @@ export function SubjectExploreSlot({
   subjectType: string;
   label: string;
   locale: string;
+  geographyZone?: string | undefined;
   context?: string | undefined;
   realm?: string | undefined;
   returnTo?: string | undefined;
@@ -213,6 +216,7 @@ export function SubjectExploreSlot({
       ) : null}
       {concepts && <CompanionLink href={concepts.href} label={concepts.label} />}
       {music && <CompanionLink href={music.href} label={music.label} />}
+      <SubjectGeographyEntry subjectId={subjectId} locale={locale} zone={geographyZone} />
       {music && realm && <p role="status">{m.music_context_realm_unsupported({}, o)}</p>}
     </section>
   );

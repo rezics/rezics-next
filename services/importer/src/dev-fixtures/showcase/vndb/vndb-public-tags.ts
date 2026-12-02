@@ -172,8 +172,9 @@ export function vndbTagCandidatesToRetain(
   owned: readonly Candidate[],
   works: ReadonlySet<string>,
   sourceAlias: string,
+  partialRatings: ReadonlySet<string> = new Set(),
 ): string[] {
-  if (!works.size) return [];
+  if (!works.size && !partialRatings.size) return [];
   return owned.flatMap((entry) => {
     const command = (JSON.parse(entry.bytes) as BatchWriteRequest).commands[0];
     if (
@@ -181,7 +182,7 @@ export function vndbTagCandidatesToRetain(
       command.source.source !== sourceAlias ||
       command.source.field_group !== 'facts' ||
       command.statement.property.id !== 'schema:genre' ||
-      !works.has(command.source.external_id)
+      (!works.has(command.source.external_id) && !partialRatings.has(command.source.external_id))
     )
       return [];
     const work = command.source.external_id;
@@ -199,7 +200,7 @@ export function vndbTagCandidatesToRetain(
       ({ property, value }) =>
         property.id === 'rezics:sourceTagWeightMetric' && value.type === 'value' && value.content === 'vndbTagsRating',
     );
-    return plain || weighted ? [entry.candidate] : [];
+    return weighted || (plain && works.has(work)) ? [entry.candidate] : [];
   });
 }
 
@@ -277,7 +278,6 @@ export function vndbPublicTagVocabularyAdmission(
               converterRevision: vndbVocabularyRevision,
             },
           });
-          if (rows.length >= 128) break;
         }
       }
       if (!rows.length) return;
@@ -306,11 +306,11 @@ function associationPath(vid: string, tag: string): string {
   return `/tags_vn/${vid}/${tag}/tag`;
 }
 
-export type VndbPublicTagPlan = CrossMediaPlan & { admitted: AdmittedPublicTag[] };
+export type VndbPublicTagPlan = CrossMediaPlan & { admitted: AdmittedPublicTag[]; incompleteTagWorks: string[] };
 
 /** Select admitted VNDB works and public tag associations from extracted COPY tables. */
 export async function planVndbPublicTags(input: CrossMediaTables): Promise<VndbPublicTagPlan> {
-  const plan: VndbPublicTagPlan = { ...emptyCrossMediaPlan(), admitted: [] };
+  const plan: VndbPublicTagPlan = { ...emptyCrossMediaPlan(), admitted: [], incompleteTagWorks: [] };
   const gap = (table: string, record: Row, reason: string) => {
     const safe: Row = {};
     for (const field of ['id', 'tag', 'vid', 'cat', 'spoiler', 'applicable']) {
@@ -337,14 +337,10 @@ export async function planVndbPublicTags(input: CrossMediaTables): Promise<VndbP
     dictionary.set(projected.id, projected);
   }
 
-  const seen = new Map<string, string>();
-  let associations = 0;
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  const truncatedWorks = new Set<string>();
   for await (const row of input.rows('vndb', 'tags_vn')) {
-    if (associations >= vndbPublicTagLimits.associations) {
-      gap('tags_vn', row, 'Tag associations exceed the bounded import cap');
-      continue;
-    }
-    associations += 1;
     const projected = tryProjectAssociation(row);
     if (!projected) {
       gap('tags_vn', row, 'Invalid VNDB tag association row');
@@ -363,12 +359,21 @@ export async function planVndbPublicTags(input: CrossMediaTables): Promise<VndbP
     }
     const key = `${projected.vid}\0${projected.tag}`;
     if (seen.has(key)) {
-      gap('tags_vn', { tag: projected.tag, vid: projected.vid }, 'Duplicate tag association is not aggregated');
+      if (!duplicates.has(key)) {
+        duplicates.add(key);
+        gap('tags_vn', { tag: projected.tag, vid: projected.vid }, 'Duplicate tag association is not aggregated');
+      }
       continue;
     }
-    seen.set(key, path);
+    if (seen.size >= vndbPublicTagLimits.associations) {
+      if (!truncatedWorks.has(projected.vid)) gap('tags_vn', row, 'Tag associations exceed the bounded import cap');
+      truncatedWorks.add(projected.vid);
+      continue;
+    }
+    seen.add(key);
     plan.admitted.push(admitted);
   }
+  plan.incompleteTagWorks = [...truncatedWorks];
 
   const vids = new Set(plan.admitted.map((row) => row.vid));
   for (const gapRow of plan.gaps) {
@@ -442,10 +447,13 @@ export async function importVndbPublicTags(input: {
   ratings?: ReadonlyMap<string, VndbTagRatingSnapshot>;
   admitted?: readonly AdmittedPublicTag[];
   tagRefreshWithheld?: readonly string[];
+  tagWeightRefreshWithheld?: readonly string[];
   destination?: { origin: string };
 }): Promise<VndbPublicTagsResult> {
   const plan = await planVndbPublicTags(input.tables);
-  const tagRefreshWithheld = input.tagRefreshWithheld ?? vndbTagWorksOverCapacity(plan.admitted);
+  const tagRefreshWithheld = input.tagRefreshWithheld ?? [
+    ...new Set([...plan.incompleteTagWorks, ...vndbTagWorksOverCapacity(plan.admitted)]),
+  ];
   const held = new Set(tagRefreshWithheld);
   const admitted = (input.admitted ?? plan.admitted).filter(({ vid }) => !held.has(vid));
   for (const id of held)
@@ -458,6 +466,7 @@ export async function importVndbPublicTags(input: {
   const result = await input.seed(plan, input.path, input.port, input.destination, {
     vocabularyAdmission: vndbPublicTagVocabularyAdmission(input.bindings, admitted, input.ratings),
     tagRefreshWithheld,
+    ...(input.tagWeightRefreshWithheld ? { tagWeightRefreshWithheld: input.tagWeightRefreshWithheld } : {}),
     providers: ['vndb'],
   });
   return { ...result, converterRevision: entityRevision, admitted };

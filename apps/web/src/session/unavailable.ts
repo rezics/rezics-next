@@ -5,7 +5,7 @@ export const DEPENDENCY_UNAVAILABLE_CODE = 'dependency_unavailable';
 export const LOGIN_RETURN_COOKIE = 'rezics_login_return';
 export const LOGIN_RETURN_LIMIT = 1024;
 
-/** A bounded navigation hint retained only for recovering a consumed login callback. */
+/** Select a bounded local pathname for sign-in recovery. */
 export function safeRecoveryReturn(value: string | null | undefined, origin: string): string | undefined {
   if (
     !value ||

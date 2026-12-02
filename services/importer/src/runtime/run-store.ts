@@ -54,6 +54,7 @@ import {
   type StagingQuarantine,
 } from './conversion-diagnostics.ts';
 import { SOURCE_DESTINATION_DDL } from './source-destination.ts';
+import { SOURCE_RECORD_COMMAND_LIMIT } from './record-limits.ts';
 
 export type Run = { source: string; id: string; lease: string };
 export type AcquisitionMode = 'complete' | 'selected';
@@ -143,7 +144,7 @@ type Command = {
   done: number;
 };
 
-// The callers admit at most 300 keys. Bucket the bind count to keep the
+// Bucket the bounded command keys to keep the
 // statement cache bounded across arbitrary command and result sizes.
 function commandKeyParams(keys: string[]): { placeholders: string; parameters: (string | null)[] } {
   const width = 2 ** Math.ceil(Math.log2(keys.length));
@@ -1985,7 +1986,8 @@ export class RunStore<Projection = BatchStatement[]> {
     keyId(key);
     exact(input, ['commands'], ['omissions', 'deferredCover', 'sourceVocabulary']);
     if (input.deferredCover !== undefined && typeof input.deferredCover !== 'boolean') fail();
-    if (!Array.isArray(input.commands) || input.commands.length > (multi ? 300 : 100)) fail();
+    if (!Array.isArray(input.commands) || input.commands.length > (multi ? SOURCE_RECORD_COMMAND_LIMIT : BATCH_LIMIT))
+      fail();
     const request: ImportBatchRequest = { commands: input.commands };
     const bodies: string[] = [];
     const bytes = boundedJson(request, multi ? 2 * 1024 * 1024 : 65536, bodies);
@@ -2306,14 +2308,15 @@ export class RunStore<Projection = BatchStatement[]> {
         exact(cursor, ['source', 'run', 'record', 'envelope']);
         if (cursor.source !== run.source || cursor.run !== run.id) fail();
         keyId(cursor.record);
-        if (!Number.isInteger(cursor.envelope) || cursor.envelope < 0 || cursor.envelope >= 300) fail();
+        if (!Number.isInteger(cursor.envelope) || cursor.envelope < 0 || cursor.envelope >= SOURCE_RECORD_COMMAND_LIMIT)
+          fail();
         recordKey = cursor.record;
         envelopeIndex = cursor.envelope;
       } else {
         keyId(page.after);
         recordKey = page.after;
         // Legacy single-envelope cursors continue after the whole record key.
-        envelopeIndex = 300;
+        envelopeIndex = SOURCE_RECORD_COMMAND_LIMIT;
       }
     }
     const g = this.generation(run, true);
@@ -2347,10 +2350,11 @@ export class RunStore<Projection = BatchStatement[]> {
     return this.all<Envelope>(
       `SELECT record_key,envelope_index,multi,bytes,keys_json FROM run_envelopes
       WHERE source=? AND run_id=? AND record_key=? AND pending=1
-      ORDER BY envelope_index LIMIT 300`,
+      ORDER BY envelope_index LIMIT ?`,
       run.source,
       run.id,
       key,
+      SOURCE_RECORD_COMMAND_LIMIT,
     ).map((envelope) => ({
       after: envelope.multi
         ? '!' +

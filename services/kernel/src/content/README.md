@@ -2606,9 +2606,21 @@ revision. Optional `board` continues to select creation
 advice for this Subject/place. Listing membership follows the Subject/place index.
 
 Matching uses the existing four-times-limit raw scan bound, so an empty window can have `next`. A returned window
-proves its displayed count only. Exact cross-page ranks or totals require a complete, stable population observed
-against current placement and audience authority. The live projection and activity cursor do not provide that
-observation. The body matcher reads the already-disclosed opening and does not enlarge the raw scan window.
+proves its displayed count. The body matcher reads the already-disclosed opening and does not enlarge the raw scan
+window.
+
+An initial `kind=review` request can opt into `reviewTotal=1`. Configured literary Overview and Reviews pages opt in
+for their initial review regions. The result carries `reviewTotal` as an exact admitted count or an incomplete observation. It uses the
+same Subject, Global/Realm place, viewer and normalized filters as the listing, while Board selection continues to
+affect creation advice. The count checks the candidate prefix and home position against the page, then admits every
+candidate under the ordinary Content disclosure rules at a shared native authorization time in a bounded repeatable-read
+snapshot. Counts describe that admitted snapshot. A changed selected opening, exhausted budget, unavailable authority or truncated range returns
+incomplete without a number. A continued request cannot use the count as a rank or offset.
+
+The additional work is limited to 200 candidates plus one lookahead key and a 600 ms sub-deadline, with at least
+300 ms reserved for the ordinary read to finish. Batches hold at most 16 opening bodies. The count uses the same bound for text and criterion queries. A requested criterion is
+admitted before enumeration and revalidated during the ordinary page finalizer. The ordinary cursor, ordering and
+window remain unchanged, and requests that omit the operand perform no count work.
 
 The response retains `threads` and `next` and adds required `context: {subject, place, kind}`. Subject identity
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure
@@ -4459,14 +4471,15 @@ Subjects. Replies, prose mentions, other Subject types, redirected references an
 supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
 The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
 Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
-The response may include a count for a fully examined tag group. Selection uses the exact tag and Realm, including
-when the tag is outside the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
+Each directory tag reports a lower bound from currently disclosed discussion openings. The count carries no
+information about candidate exhaustion. Selection uses the exact tag and Realm, including when the tag is outside
+the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
 
 ### Cost for Realm discussion tags
 
 - Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
   exact Board and opening metadata, and current Realm and platform authority.
-- Bound: eight directory keys including lookahead, six count witnesses plus one lookahead per key, and twelve selected
+- Bound: eight directory keys including lookahead, seven count witnesses per key, and twelve selected
   discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
   disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
   never read.

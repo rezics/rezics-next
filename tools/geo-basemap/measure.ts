@@ -5,6 +5,7 @@ const pmtilesPackage = 'pmtiles@4.5.0';
 const maxLatitude = 85.05112878;
 const tilePixels = 512;
 const headerBytes = 127;
+const archiveDigestTimeoutMs = 120_000;
 const glyphTemplate = '../fonts/{fontstack}/{range}.pbf';
 const sampleGlyphRanges = ['0-255', '19968-20223'];
 
@@ -100,8 +101,8 @@ function strongEtag(response: Response): string {
   return etag;
 }
 
-async function request(url: URL, expected: number, init: RequestInit = {}): Promise<Response> {
-  const timeout = AbortSignal.timeout(15_000);
+async function request(url: URL, expected: number, init: RequestInit = {}, timeoutMs = 15_000): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs);
   const response = await fetch(url, {
     ...init,
     redirect: 'error',
@@ -333,6 +334,55 @@ async function verifyArchive(url: URL, size: number, full = true): Promise<strin
   return etag;
 }
 
+async function verifyArchiveDigests(
+  baseUrl: URL,
+  manifest: Awaited<ReturnType<typeof readManifest>>,
+  archives: Iterable<{ region: Region; etag: string }>,
+) {
+  const results = [];
+  for (const { region, etag } of archives) {
+    const { id, path } = region;
+    const expected = manifest.assets.get(path);
+    check(
+      expected?.bytes === region.bytes && expected.sha256 === region.sha256,
+      `Archive disagrees with the release asset list at ${path}`,
+    );
+    const url = new URL(path, baseUrl);
+    const response = await request(
+      url,
+      200,
+      { headers: { 'Accept-Encoding': 'identity', 'If-Match': etag } },
+      archiveDigestTimeoutMs,
+    );
+    try {
+      const cache = cacheControl(response, true);
+      const encoding = response.headers.get('content-encoding');
+      const length = response.headers.get('content-length');
+      check(strongEtag(response) === etag, `Archive ETag changed during digest verification at ${url}`);
+      check(!response.headers.has('content-range'), `Expected a complete archive at ${url}`);
+      check(!encoding || encoding.toLowerCase() === 'identity', `Unexpected archive encoding at ${url}`);
+      check(!length || length === String(region.bytes), `Archive Content-Length disagrees with manifest at ${url}`);
+      const body = response.body;
+      check(body, `Missing archive body at ${url}`);
+      const digest = createHash('sha256');
+      let bytes = 0;
+      for await (const chunk of body) {
+        bytes += chunk.byteLength;
+        check(bytes <= region.bytes, `Archive body exceeds the manifest length at ${url}`);
+        digest.update(chunk);
+      }
+      check(bytes === region.bytes, `Archive body length disagrees with manifest at ${url}`);
+      const sha256 = digest.digest('hex');
+      check(sha256 === region.sha256, `Archive SHA-256 disagrees with manifest at ${url}`);
+      results.push({ id, path, bytes, sha256, etag, cacheControl: cache });
+    } catch (error) {
+      if (!response.bodyUsed) await response.body?.cancel();
+      throw error;
+    }
+  }
+  return results;
+}
+
 function viewportTiles(viewport: Viewport, width: number, height: number) {
   const tileCount = 2 ** viewport.zoom;
   const latitude = (viewport.latitude * Math.PI) / 180;
@@ -461,6 +511,7 @@ interface Options {
   viewports: Viewport[];
   width: number;
   height: number;
+  verifyArchiveDigests: boolean;
 }
 
 async function run(options: Options) {
@@ -520,8 +571,14 @@ async function run(options: Options) {
     for (const viewport of options.viewports.length ? options.viewports : defaultViewports(region)) {
       viewports.push(await measureViewport(PMTiles, archiveUrl, region, etag, viewport, options.width, options.height));
     }
-    reports.push({ id: region.id, path: region.path, bytes: region.bytes, etag, viewports });
+    reports.push({ region, etag, viewports });
   }
+  const archiveDigests = options.verifyArchiveDigests
+    ? {
+        active: await verifyArchiveDigests(options.url, active, reports),
+        previous: previous ? await verifyArchiveDigests(options.url, previous, priorArchives.values()) : [],
+      }
+    : undefined;
   await verifyNotModified(activeUrl, active.etag, false);
 
   return {
@@ -531,7 +588,8 @@ async function run(options: Options) {
     styleAssets,
     previousStyleAssets,
     priorArchives: [...priorArchives.values()].map(({ region, etag }) => ({ id: region.id, path: region.path, etag })),
-    regions: reports,
+    regions: reports.map(({ region: { id, path, bytes }, etag, viewports }) => ({ id, path, bytes, etag, viewports })),
+    ...(archiveDigests === undefined ? {} : { archiveDigests }),
   };
 }
 
@@ -560,6 +618,7 @@ const help = `Usage: bun -i tools/geo-basemap/measure.ts --url BASE_URL [options
   --region ID                 Measure only this region. Repeat to select more.
   --expected-version VERSION  Require the active manifest to name this version.
   --previous-version VERSION  Verify the prior immutable manifest, archives, styles and glyphs after a switch.
+  --verify-archive-digests     Stream the selected active and all prior archives to verify their SHA-256.
   --viewport LABEL,LON,LAT,Z  Measure a custom center and integer zoom. Requires one region.
   --width PIXELS              Viewport width (default 1024).
   --height PIXELS             Viewport height (default 768).
@@ -573,6 +632,7 @@ async function main() {
       region: { type: 'string', multiple: true },
       'expected-version': { type: 'string' },
       'previous-version': { type: 'string' },
+      'verify-archive-digests': { type: 'boolean' },
       viewport: { type: 'string', multiple: true },
       width: { type: 'string', default: '1024' },
       height: { type: 'string', default: '768' },
@@ -604,6 +664,7 @@ async function main() {
     viewports: (values.viewport ?? []).map(readViewport),
     width: dimension(values.width),
     height: dimension(values.height),
+    verifyArchiveDigests: values['verify-archive-digests'] ?? false,
   });
   console.log(JSON.stringify(report, null, 2));
 }

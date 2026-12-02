@@ -1,5 +1,6 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { candidateContext, candidateHasPayload, type CandidateSlot } from '../../subject/candidates';
+import { relationHasTargetSlot } from '../../subject/relation-candidates';
 import { originalLanguage } from '../../subject/language';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
@@ -96,11 +97,7 @@ function selectedStatement(subject: SubjectRead['subject'], address: ValueAddres
   return selected && bestRank(statements).includes(selected) ? selected : undefined;
 }
 
-function publicFactHref(
-  subject: SubjectRead['subject'],
-  selected: Statement,
-  input: ValueRequest,
-): string | undefined {
+function publicFactHref(subject: SubjectRead['subject'], selected: Statement, input: ValueRequest): string | undefined {
   if (subject.id !== input.id || subject.context !== candidateContext) return;
   const statement = selectedStatement(subject, input);
   if (
@@ -148,7 +145,7 @@ function selectedSlot(statement: Statement, definitions: GuideRelease): Candidat
   const property = definitions.properties[statement.property.id];
   if (!property) return;
   const relation = property.relation;
-  if (!relation || relation.group === 'classification') return {};
+  if (!relation || !relationHasTargetSlot(statement.property.id, relation)) return {};
   if (statement.value.type === 'somevalue') {
     const sameAs = statement.qualifiers.find((part) => part.property.id === 'schema:sameAs');
     return sameAs?.value.type === 'value' && typeof sameAs.value.content === 'string'

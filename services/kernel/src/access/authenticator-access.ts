@@ -8,7 +8,7 @@ import {
   type SessionProof,
 } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, releaseOperationalTime, runCommand } from '../command/command.ts';
+import { authoritativeTimeValue, releaseOperationalTime, runCommand, type CommandAttempt } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { Access, AccessContext, AccountActor, ActionCatalogue } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
@@ -37,7 +37,7 @@ export function createAuthenticatorAccess(config: {
     accountEvidence: (_actor, context) => context.account,
     clock,
   });
-  async function managementCheck(proof: SessionProof, context: AccessContext) {
+  async function managementCheck(proof: SessionProof, context: AccessContext, attempt?: CommandAttempt) {
     const route = routeOf(proof.account_id);
     if (route === null || !proof.scope.includes(action) || !isInteractiveAuthenticationMethods(proof.amr)) return null;
     const account = await withBoundedReadConnection(pool, context.deadline, (connection) =>
@@ -59,7 +59,13 @@ export function createAuthenticatorAccess(config: {
       authnEpoch: proof.authn_epoch,
     });
     const preparation = { ...context, account };
-    return accessCheck(management, actor, action, { route, id: proof.account_id }, preparation);
+    return accessCheck(
+      management,
+      actor,
+      action,
+      { route, id: proof.account_id },
+      attempt ? commandAccessContext(preparation, attempt) : preparation,
+    );
   }
   return {
     async admit(accountId, epoch, deadline) {
@@ -114,16 +120,17 @@ export function createAuthenticatorAccess(config: {
           partition: partitionOf(route),
           clock,
           deadline,
+          basis: { actorAccountId: accountId, clientId: proof.client_id, requestedBy: null },
           authorization: {
             action: 'authenticator-floor',
             resource: { route, id: accountId },
             denied,
             async prepare(attempt) {
               if (!(await config.verify(input))) return null;
-              return managementCheck(proof, commandAccessContext({ pool, deadline }, attempt));
+              return managementCheck(proof, { pool, deadline }, attempt);
             },
             async authorize(tx, attempt, check) {
-              if (typeof check !== 'function' || !(await check(tx, attempt.time))) return false;
+              if (typeof check !== 'function' || !(await check(tx, attempt.time))) throw denied();
               const at = authoritativeTimeValue(attempt.time);
               await requireExposurePartition(tx, partitionOf(GLOBAL_CONTEXT.route));
               const grant = await tx.query(
@@ -132,7 +139,8 @@ export function createAuthenticatorAccess(config: {
                  AND action=$3 AND valid @> $4::timestamptz FOR SHARE`,
                 [GLOBAL_CONTEXT.id, accountId, `gate:${ACCOUNT_AUTHENTICATOR_GATE}`, at],
               );
-              return grant.rowCount === 1;
+              if (grant.rowCount !== 1) throw denied();
+              return 'execute';
             },
           },
           receipt: {

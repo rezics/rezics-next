@@ -12,6 +12,8 @@ import {
 } from '@rezics/conversion/cross-media-entities';
 import { mapBangumiVocabulary } from '@rezics/conversion/bangumi-vocabulary';
 import { mapVndbVocabulary } from '@rezics/conversion/vndb-vocabulary';
+import { sourceVocabularyLimits } from '@rezics/conversion/source-vocabulary';
+import { vndbPublicTagLimits } from './vndb/vndb-tables.ts';
 import type {
   ConversionDiagnostic,
   ConversionContext,
@@ -209,7 +211,35 @@ function sourceVocabularyResult(
     rows,
     commandLimit: Math.max(0, BATCH_LIMIT - result.proposals.length),
   };
-  return sourceKind === 'bangumi' ? mapBangumiVocabulary(input) : mapVndbVocabulary(input);
+  if (sourceKind === 'bangumi') return mapBangumiVocabulary(input);
+
+  // Map independently cited VNDB memberships and weights in native batch-sized
+  // slices. The Work retains its ordinary fact budget.
+  const tags = rows.filter((row) => row.kind === 'tag' || row.kind === 'tag-weight');
+  if (!tags.length) return mapVndbVocabulary(input);
+  if (tags.length > 2 * vndbPublicTagLimits.perWork) throw new RangeError('VNDB Work tag vocabulary exceeds its bound');
+  const ordinary = mapVndbVocabulary({
+    ...input,
+    rows: rows.filter((row) => row.kind !== 'tag' && row.kind !== 'tag-weight'),
+  });
+  const tagProposals = [];
+  const tagRows = [];
+  const gaps = [...ordinary.gaps];
+  for (let offset = 0; offset < tags.length; offset += BATCH_LIMIT) {
+    const page = mapVndbVocabulary({
+      ...input,
+      rows: tags.slice(offset, offset + BATCH_LIMIT),
+      commandLimit: BATCH_LIMIT,
+    });
+    tagProposals.push(...page.proposals);
+    tagRows.push(...page.request.rows);
+    gaps.push(...page.gaps.slice(0, Math.max(0, sourceVocabularyLimits.gaps - gaps.length)));
+  }
+  return {
+    proposals: [...ordinary.proposals, ...tagProposals],
+    gaps,
+    request: { bindings: ordinary.request.bindings, rows: [...ordinary.request.rows, ...tagRows] },
+  };
 }
 
 export type SourceRegistrationOptions = {

@@ -131,8 +131,8 @@ export async function openReviewedTagRuntime() {
       return jsonResponse(await dispatch(path, body, account.bearer));
     }
 
-    async function acceptAndAdopt(subjectId: string, property: string): Promise<void> {
-      await reviewReviewedTagProperty(reviewTransport, journal!, subjectId, property);
+    async function acceptAndAdopt(subjectId: string, property: string, target?: string): Promise<void> {
+      await reviewReviewedTagProperty(reviewTransport, journal!, subjectId, property, target ? { target } : {});
     }
 
     return {

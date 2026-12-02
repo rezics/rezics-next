@@ -230,16 +230,16 @@ test('reader sees selected VN source tag identity and spoiler; retracted or wron
       propose.results.every((result) => result.status === 201),
       JSON.stringify(propose.results),
     ).toBe(true);
-    async function candidates(subjectId: string, property: string) {
+    async function candidates(subjectId: string, property: string, target?: string) {
       const page = await editor.http(
-        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100' })}`,
+        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100', ...(target ? { target } : {}) })}`,
       );
       expect(page.status).toBe(200);
       return page.body as { candidates: Candidate[]; adoption: { head: number } | null };
     }
-    async function acceptAdopt(subjectId: string, property: string) {
-      await runtime.acceptAndAdopt(subjectId, property);
-      return candidates(subjectId, property);
+    async function acceptAdopt(subjectId: string, property: string, target?: string) {
+      await runtime.acceptAndAdopt(subjectId, property, target);
+      return candidates(subjectId, property, target);
     }
     for (const [id, property] of [
       [contScheme, 'schema:url'],
@@ -278,7 +278,7 @@ test('reader sees selected VN source tag identity and spoiler; retracted or wron
     expect(work).toBeTruthy();
     const workId = (work!.subject as { subject?: { id: string } }).subject?.id ?? (work!.subject as { id?: string }).id;
     expect(workId).toBeTruthy();
-    await acceptAdopt(workId!, 'schema:genre');
+    for (const target of [contId, eroId]) await acceptAdopt(workId!, 'schema:genre', target);
     const read = await editor.http(`/v1/subjects/${workId}?context=${globalContext}`);
     expect(read.status).toBe(200);
     const current = read.body as {
@@ -301,7 +301,7 @@ test('reader sees selected VN source tag identity and spoiler; retracted or wron
     expect(spoilerOf(contId)).toEqual({ amount: '+0', unit: '1' });
     expect(spoilerOf(eroId)).toEqual({ amount: '+2', unit: '1' });
     expect(JSON.stringify(current.subject.statements)).not.toContain('u9001');
-    const original = await candidates(workId!, 'schema:genre');
+    const original = await candidates(workId!, 'schema:genre', contId);
     const changed = [...baseAssociations];
     changed[0] = '2026-10-24\tg311\tv410\tu9001\t3\t1\tf\tf\tprivate note';
     const refreshed = await importShowcaseTags({
@@ -316,8 +316,8 @@ test('reader sees selected VN source tag identity and spoiler; retracted or wron
       (refreshed.readings[0]?.subject as { subject?: { id: string } }).subject?.id ??
       (refreshed.readings[0]?.subject as { id?: string }).id;
     expect(refreshedWork).toBe(workId);
-    await acceptAdopt(workId!, 'schema:genre');
-    const afterChange = await candidates(workId!, 'schema:genre');
+    for (const target of [contId, eroId]) await acceptAdopt(workId!, 'schema:genre', target);
+    const afterChange = await candidates(workId!, 'schema:genre', contId);
     expect(afterChange.candidates.map((item) => item.id).sort()).not.toEqual(
       original.candidates.map((item) => item.id).sort(),
     );
@@ -345,7 +345,7 @@ test('reader sees selected VN source tag identity and spoiler; retracted or wron
       destination: { origin: 'https://kernel.import.test' },
     });
     expect(wrong.bindings.concepts).toEqual([]);
-    const restored = await candidates(workId!, 'schema:genre');
+    const restored = await candidates(workId!, 'schema:genre', wrongId);
     expect(restored.candidates.filter((item) => !item.retracted && item.statement.value.content === wrongId)).toEqual(
       [],
     );
@@ -408,11 +408,12 @@ function guessedTagCreate(input: {
 }
 
 async function acceptAdopted(
-  runtime: { acceptAndAdopt(subjectId: string, property: string): Promise<void> },
+  runtime: { acceptAndAdopt(subjectId: string, property: string, target?: string): Promise<void> },
   subjectId: string,
   property: string,
+  target?: string,
 ) {
-  await runtime.acceptAndAdopt(subjectId, property);
+  await runtime.acceptAndAdopt(subjectId, property, target);
 }
 
 test('default selected VN tag publication keeps language-less names as und through native create, review and public read', async () => {
@@ -494,7 +495,7 @@ test('default selected VN tag publication keeps language-less names as und throu
       (imported.readings[0]?.subject as { subject?: { id: string } }).subject?.id ??
       (imported.readings[0]?.subject as { id?: string }).id;
     expect(workId).toBeTruthy();
-    await acceptAdopted(runtime, workId!, 'schema:genre');
+    for (const target of [hanId, latinId]) await acceptAdopted(runtime, workId!, 'schema:genre', target);
     expect(await labelsOf(hanId)).toEqual({ und: '学園' });
     expect(await labelsOf(kanaId)).toEqual({ und: '親タグ' });
     expect(await labelsOf(latinId)).toEqual({ und: 'Authored erotic tag' });
@@ -644,7 +645,7 @@ test('reopening a pre-repair journal recovers sealed tag creates and original Co
       (imported.readings[0]?.subject as { subject?: { id: string } }).subject?.id ??
       (imported.readings[0]?.subject as { id?: string }).id;
     expect(workId).toBeTruthy();
-    await acceptAdopted(runtime, workId!, 'schema:genre');
+    for (const target of [hanId, latinId]) await acceptAdopted(runtime, workId!, 'schema:genre', target);
     const read = await editor.http(`/v1/subjects/${workId}?context=${globalContext}`);
     expect(read.status).toBe(200);
     const genres = (

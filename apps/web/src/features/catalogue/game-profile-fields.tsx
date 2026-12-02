@@ -7,6 +7,8 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { Button } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
+import type { CandidateSlot } from '../../subject/candidates';
+import { classificationCandidateSlot } from './character-classification-review';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
 import { controlId, type StatementFeedback } from './statement-validation-presentation';
 import { gameFields, gameGroups, gameTarget, type GameRead } from './game-profile';
@@ -763,7 +765,7 @@ function GameClassificationsLive({
     const controls = [...(section?.querySelectorAll<HTMLButtonElement>('button[data-classification-source]') ?? [])];
     (controls.find((button) => button.dataset.classificationSource === (row.source ?? '')) ?? controls[0])?.focus();
   }, [drafts, lifetime]);
-  const [address, setAddress] = useState<{ property: string; candidate: string; session?: string | undefined }>();
+  const [address, setAddress] = useState<{ property: string; candidate: string; slot?: CandidateSlot | undefined }>();
   const [comparison, setComparison] = useState<CandidateTransport>();
   const o = { locale: locale as never };
   const withdrawnDrafts = drafts.filter((row) => !fields.includes(row.property));
@@ -1057,7 +1059,7 @@ function GameClassificationsLive({
                               setAddress({
                                 property,
                                 candidate: draft.result.candidate,
-                                session: draft.result.session,
+                                slot: classificationCandidateSlot(draft.statement, read.release),
                               });
                               setComparison(boundReview(property, draft.result.session));
                             }
@@ -1155,6 +1157,7 @@ function GameClassificationsLive({
             locale={locale}
             initialProperty={address.property}
             exactCandidate={address.candidate}
+            slot={address.slot}
             transport={comparison}
           />
         )}

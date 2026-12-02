@@ -1,10 +1,10 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { createContext, useContext, type ComponentProps, type Ref } from 'react';
+import { createContext, useCallback, useContext, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
 import { CoverList } from './cover-list';
-import { OverviewContext, type Item } from './overview';
+import { OverviewContext, type Item, type OverviewValue } from './overview';
 import { pageText } from './shared';
 import { typeListHref, type TypeListTarget } from './type-list-model';
 import { PageReadState } from './page-read-state';
@@ -14,6 +14,9 @@ import { subjectHref } from '../../subject/subject-href';
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
 import { PublicResultWindow } from '../../search/public-result-window';
+import { TypeListMap, type TypeListMapRow } from '../geography/type-list-map';
+import { useGeoAdmission, type GeoAdmission } from '../geography/admission';
+import { relationTargetHref } from './edition-work';
 
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
@@ -109,6 +112,9 @@ export function TypeList({
           label={title.text}
           preview={!isFull}
           nextHref={next}
+          mapSourceKey={
+            props.geo === undefined ? undefined : JSON.stringify([id, target, cursor, section?.ok && section.read])
+          }
           {...(memberHref || value.memberHref
             ? {
                 itemVisit: (item) => ({
@@ -225,20 +231,95 @@ export function ZoneTypeList(props: Record<string, unknown>) {
           )}
         </p>
       ) : (
-        <TypeListWindow page={page} items={items} value={value} label={title.text} preview={!full} nextHref={next} />
+        <TypeListWindow
+          page={page}
+          items={items}
+          value={value}
+          label={title.text}
+          preview={!full}
+          nextHref={next}
+          mapSourceKey={
+            props.geo === undefined ? undefined : JSON.stringify([id, destinations, section?.ok && section.read])
+          }
+        />
       )}
     </section>
   );
 }
 
-function TypeListWindow({
-  page,
-  nextHref,
-  ...presentation
-}: Pick<ComponentProps<typeof CoverList>, 'items' | 'value' | 'label' | 'preview' | 'itemVisit'> & {
+type TypeListResultProps = Pick<ComponentProps<typeof CoverList>, 'items' | 'label' | 'preview' | 'itemVisit'> & {
+  value: OverviewValue;
   page: NativeTypeListPage;
   nextHref: string | undefined;
-}) {
+};
+
+type GeographicReader = Extract<GeoAdmission, { state: 'ready' }>;
+
+function TypeListWindow({ mapSourceKey, ...props }: TypeListResultProps & { mapSourceKey: string | undefined }) {
+  return mapSourceKey === undefined ? (
+    <TypeListResults {...props} />
+  ) : (
+    <GeographicTypeListWindow {...props} mapSourceKey={mapSourceKey} />
+  );
+}
+
+function GeographicTypeListWindow({ mapSourceKey, ...props }: TypeListResultProps & { mapSourceKey: string }) {
+  const { value } = props;
+  const reader = useGeoAdmission();
+  const options = { locale: value.locale as never };
+  if (reader.state !== 'ready' || !reader.isCurrent() || (value.cacheReader && value.cacheReader !== reader.subject)) {
+    const message =
+      reader.state === 'unknown'
+        ? m.access_loading({}, options)
+        : reader.state === 'unavailable'
+          ? m.geography_access_unavailable({}, options)
+          : m.geography_access_denied({}, options);
+    return <p role="status">{message}</p>;
+  }
+  return (
+    <CurrentGeographicTypeList
+      key={JSON.stringify([reader.subject, reader.revision, mapSourceKey, value.releaseDigest, value.currentHref])}
+      {...props}
+      reader={reader}
+    />
+  );
+}
+
+function CurrentGeographicTypeList({ reader, ...props }: TypeListResultProps & { reader: GeographicReader }) {
+  const { page, value } = props;
+  const [denied, setDenied] = useState(false);
+  const onDenied = useCallback(() => setDenied(true), []);
+  if (denied || !reader.isCurrent())
+    return <p role="status">{m.geography_access_denied({}, { locale: value.locale as never })}</p>;
+
+  const rows: TypeListMapRow[] = page.subjects.flatMap(({ id, type, geo }, index) => {
+    const item = props.items[index];
+    if (!geo || !item || item.id !== id) return [];
+    const label = item.label.text || value.unlabelled;
+    const href =
+      props.itemVisit?.(item)?.href ?? item.href ?? relationTargetHref({ id, label }, value.locale, value.context);
+    return [{ subjectId: id, versionId: geo.versionId, type, label, href }];
+  });
+  return (
+    <TypeListResults
+      {...props}
+      map={
+        rows.length > 0 &&
+        rows.length === page.subjects.length && (
+          <TypeListMap
+            key={JSON.stringify(rows)}
+            locale={value.locale}
+            rows={rows}
+            reader={reader}
+            onDenied={onDenied}
+          />
+        )
+      }
+    />
+  );
+}
+
+function TypeListResults({ page, nextHref, map, ...presentation }: TypeListResultProps & { map?: ReactNode }) {
   const options = { locale: presentation.value.locale as never };
   return (
     <PublicResultWindow
@@ -249,10 +330,13 @@ function TypeListWindow({
           ? {
               kind: 'results',
               rows: (
-                <CoverList
-                  {...presentation}
-                  memberCatalogue={Object.fromEntries(page.subjects.map((hit) => [hit.id, hit.catalogue]))}
-                />
+                <>
+                  {map}
+                  <CoverList
+                    {...presentation}
+                    memberCatalogue={Object.fromEntries(page.subjects.map((hit) => [hit.id, hit.catalogue]))}
+                  />
+                </>
               ),
             }
           : { kind: nextHref ? 'sparse' : 'empty' }
