@@ -114,6 +114,7 @@ export function SecurityAuthenticatorView({
 }) {
   const { accountId, sessionId } = target;
   const [status, setStatus] = useState<AuthenticatorStatus | null>(null);
+  const managed = status?.kind === 'managed' ? status : null;
   const [epoch, setEpoch] = useState(0);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [code, setCode] = useState('');
@@ -140,12 +141,12 @@ export function SecurityAuthenticatorView({
   }, [message]);
 
   function open(operation: AuthenticatorOperation, origin: HTMLElement) {
-    if (disabled || !status || status.stepUpRequired || lease.current) return;
+    if (disabled || !managed || managed.stepUpRequired || lease.current) return;
     const held = begin(target);
     if (!held) return;
     lease.current = held;
     action.current = origin;
-    setScreen({ kind: 'review', operation, factorId: status.factorId });
+    setScreen({ kind: 'review', operation, factorId: managed.factorId });
     setMessage('');
   }
 
@@ -261,19 +262,19 @@ export function SecurityAuthenticatorView({
       <h2 id="security-authenticator-heading" tabIndex={-1}>
         {m.auth_factor_heading()}
       </h2>
-      <p>{status?.factorId ? m.auth_factor_enabled() : m.auth_factor_disabled()}</p>
+      {managed ? <p>{managed.factorId ? m.auth_factor_enabled() : m.auth_factor_disabled()}</p> : null}
       <AuthActions>
-        {status?.stepUpRequired ? (
+        {status?.kind === 'step-up' || managed?.stepUpRequired ? (
           <Button type="button" variant="outline" disabled={disabled} onClick={stepUp}>
             {m.auth_step_up_heading()}
           </Button>
-        ) : status?.factorId ? (
+        ) : managed?.factorId ? (
           <>
             {control('replace')}
             {control('rotate')}
             {control('disable')}
           </>
-        ) : status ? (
+        ) : managed ? (
           control('enable')
         ) : null}
       </AuthActions>

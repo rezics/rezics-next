@@ -1640,11 +1640,14 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if (headers.has('authorization')) throw new Denied(403);
     fields(body, [...authenticatorSettings[path]]);
     const initial = await sessionProof(headers);
-    if (!interactiveSecuritySession(initial)) throw new Denied(403);
+    const hasSecurityScope = interactiveSecuritySession(initial);
+    if (!isInteractiveAuthenticationMethods(initial.amr) || (!hasSecurityScope && path !== '/authenticator/status'))
+      throw new Denied(403);
     const accountId = initial.account_id;
     const sessionId = proofSources.get(initial)!.id;
     const epoch = initial.authn_epoch;
     await requireAuthenticatorGrant(accountId, epoch, deadline);
+    if (!hasSecurityScope) return json({ account_id: accountId, session_id: sessionId, step_up_required: true });
     if (!(await trustedAccess.authenticator?.manage(initial, deadline))) throw new Denied(403);
     if (path === '/authenticator/status') {
       const factor = await authenticator.status(database, accountId);

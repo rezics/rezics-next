@@ -298,7 +298,7 @@ export const OtherSessionsReview = {
 };
 
 const authenticatorSetup: AuthenticatorTransport = {
-  read: async () => ({ factorId: null, stepUpRequired: false }),
+  read: async () => ({ kind: 'managed', factorId: null, stepUpRequired: false }),
   send: async (_target, _factorId, command) => {
     const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
     if (command.path === 'setup')
@@ -327,7 +327,7 @@ function AuthenticatorStory({ mode }: { mode: 'setup' | 'enabled' | 'step-up' })
       ? authenticatorSetup
       : {
           ...authenticatorSetup,
-          read: async () => ({ factorId: 'story-factor', stepUpRequired: mode === 'step-up' }),
+          read: async () => ({ kind: 'managed', factorId: 'story-factor', stepUpRequired: mode === 'step-up' }),
         };
   return (
     <AuthStory>

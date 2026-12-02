@@ -307,9 +307,11 @@ user presence and verification for `rp.id = rezics.com`. [Passkeys and credentia
 
 Auth keeps one verified authenticator and at most one pending setup per account. The service requires an exact direct
 `gate:account_authenticator` Global grant for setup, management and interactive factor verification. The account must
-also hold its ordinary `account:manage` authority through a consented client to manage the factor. Security shows the
-controls only for the currently signed-in and admitted owner. The Auth API accepts the interactive session of either
-actor kind. Operator openings and account-owned signing keys retain their independent credential paths.
+also hold its ordinary `account:manage` authority through a consented client to manage the factor. An admitted
+ordinary sign-in shows the Security step-up action without exposing factor status. Security shows the management
+controls to the signed-in owner once the security profile and native management permission are current. The Auth API
+accepts the interactive session of either actor kind. Operator openings and account-owned signing keys retain their
+independent credential paths.
 
 Setup shows a QR code and a manual key for a phone authenticator. The new six-digit code confirms the exact staged key
 for the reviewed account, session and factor generation. Replacement requires a code from the current authenticator

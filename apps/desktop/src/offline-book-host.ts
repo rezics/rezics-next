@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { ipcMain, WebContentsView } from 'electron';
+import { ipcMain, powerMonitor, WebContentsView } from 'electron';
 import { OfflineBookAuthority, type ResolvedOfflineBookAuthority } from './offline-book-authority';
 import {
   offlineBookDownloadChannel,
@@ -47,6 +47,7 @@ type Caller = {
 const sessionCookieName = '__Host-rezics_session';
 const maximumOfferBytes = 3 * 1024 * 1024;
 const offerReadTimeout = 15_000;
+const maximumExpirationCheckInterval = 60_000;
 
 export function createOfflineBookHost({ webOrigin, webSession, offlineSession, appRoot, userData }: Options) {
   const websiteOnly = { webOrigin, authOrigin: webOrigin };
@@ -67,8 +68,10 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
   let attached: Attachment | undefined;
   let local: LocalReader | undefined;
   let intent = 0;
+  let expiresAt: number | null = null;
+  let expirationTimer: ReturnType<typeof setTimeout> | undefined;
 
-  async function readCookie(): Promise<string | null | undefined> {
+  async function readCookie() {
     const cookies = await webSession.cookies.get({
       url: webOrigin + '/_desktop/book-download-viewer',
       name: sessionCookieName,
@@ -83,20 +86,47 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       cookie.hostOnly === true &&
       cookie.httpOnly === true &&
       cookie.secure === true &&
-      (cookie.expirationDate === undefined || cookie.expirationDate > Date.now() / 1_000)
+      cookie.expirationDate !== undefined
     )
-      return cookie.value;
+      return { value: cookie.value, expiresAt: cookie.expirationDate * 1_000 };
   }
 
   function cookieChanged(_event: Electron.Event, cookie: Electron.Cookie) {
     if (cookie.name !== sessionCookieName || !cookie.domain) return;
     const domain = cookie.domain.replace(/^\./u, '');
     if (domain !== website.hostname && !website.hostname.endsWith(`.${domain}`)) return;
+    scopeChanged();
+  }
+
+  function scopeChanged() {
+    expiresAt = null;
+    clearTimeout(expirationTimer);
+    expirationTimer = undefined;
     authority.invalidate();
     const parent = attached;
     retire();
     if (parent && usable(parent) && isTrustedNavigation(parent.hosted.getURL(), websiteOnly))
       parent.hosted.send(offlineBookScopeChannel);
+  }
+
+  function checkExpiration(): void {
+    clearTimeout(expirationTimer);
+    expirationTimer = undefined;
+    if (expiresAt === null) return;
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) {
+      scopeChanged();
+      return;
+    }
+    // The Website cookie can last longer than a single timer and the wall clock can move.
+    expirationTimer = setTimeout(checkExpiration, Math.min(remaining, maximumExpirationCheckInterval));
+    expirationTimer.unref();
+  }
+
+  function watchExpiration(scope: ResolvedOfflineBookAuthority): void {
+    if (expiresAt === scope.expiresAt) return;
+    expiresAt = scope.expiresAt;
+    checkExpiration();
   }
 
   function usable(parent: Attachment): boolean {
@@ -165,7 +195,11 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
   ): Promise<void> {
     const current = await authority.stillCurrent(scope);
     sameCaller(event, caller);
-    if (current) return;
+    if (current) {
+      watchExpiration(scope);
+      if (scope.expiresAt === null || scope.expiresAt > Date.now()) return;
+      checkExpiration();
+    }
     if (caller.reader && local === caller.reader) retire();
     throw new Error('The offline library account has changed.');
   }
@@ -178,7 +212,8 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       (retained &&
         (retained.owner.origin !== scope.owner.origin ||
           retained.owner.account !== scope.owner.account ||
-          retained.fingerprint !== scope.fingerprint))
+          retained.fingerprint !== scope.fingerprint ||
+          retained.expiresAt !== scope.expiresAt))
     ) {
       if (caller.reader && local === caller.reader) retire();
       throw new Error('The offline library account is unavailable.');
@@ -189,6 +224,7 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
 
   if (available) {
     webSession.cookies.on('changed', cookieChanged);
+    powerMonitor.on('resume', checkExpiration);
     ipcMain.handle(offlineBookReadChannel, async (event, ...args: unknown[]) => {
       const href = chapterArgument(args);
       const caller = callerFor(event);
@@ -269,6 +305,8 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       if (!current() || scope.state === 'unavailable' || (offlineOnly && scope.state !== 'offline')) return false;
       if (offlineOnly && path === '/' && (await store.list(scope.owner)).chapters.length === 0) return false;
       if (!(await authority.stillCurrent(scope)) || !current()) return false;
+      watchExpiration(scope);
+      if (!current()) return false;
 
       close();
       if (!usable(parent)) return false;
@@ -319,6 +357,7 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
     detach,
     close,
     open,
+    checkExpiration,
   };
 }
 
