@@ -62,15 +62,14 @@ async function isCurrentSource(
   }
 }
 
-export function createNativePlaceReadEvidence(
-  {
-    pool,
-    routeKey,
-    deadline,
-    prepareSubjectRead,
-  }: Pick<NativePlaceEvidence, 'pool' | 'routeKey' | 'deadline' | 'prepareSubjectRead'>,
-  findNearby: PlaceReadEvidence['findNearby'],
-): PlaceReadEvidence {
+type NativePlacePinInputs = Pick<NativePlaceEvidence, 'pool' | 'routeKey' | 'deadline' | 'prepareSubjectRead'>;
+
+export function createNativePlacePinEvidence({
+  pool,
+  routeKey,
+  deadline,
+  prepareSubjectRead,
+}: NativePlacePinInputs): Pick<PlaceReadEvidence, 'canReadSubject' | 'isSourceCurrent'> {
   return {
     async canReadSubject(subjectId) {
       const route = routeOf(subjectId);
@@ -88,8 +87,14 @@ export function createNativePlaceReadEvidence(
     },
     isSourceCurrent: (source) =>
       withReadTransaction(pool, (client) => isCurrentSource(client, routeKey, source), deadline),
-    findNearby,
   };
+}
+
+export function createNativePlaceReadEvidence(
+  config: NativePlacePinInputs,
+  findNearby: PlaceReadEvidence['findNearby'],
+): PlaceReadEvidence {
+  return { ...createNativePlacePinEvidence(config), findNearby };
 }
 
 export function createNativePlaceWriteEvidence({
