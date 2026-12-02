@@ -31,9 +31,15 @@ export type ErasureInitiator = Readonly<{
 }>;
 type Point = Readonly<{
     action: 'moderation:takedown';
-    kind: 'board' | 'thread' | 'post';
+    kind: 'board';
     id: string;
     reason: string;
+}> | Readonly<{
+    action: 'moderation:takedown';
+    kind: 'thread' | 'post';
+    id: string;
+    reason: string;
+    expectedRevisionId?: string;
 }> | Readonly<{
     action: 'moderation:takedown';
     kind: 'post';

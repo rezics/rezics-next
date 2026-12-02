@@ -22,6 +22,7 @@ export type TakedownTarget = Readonly<{
 export type TakedownInput = Readonly<{
     target: TakedownTarget;
     reason: string;
+    expectedRevisionId?: string;
 }>;
 export type EraseStandaloneMediaInput = Readonly<{
     mediaId: MediaId;

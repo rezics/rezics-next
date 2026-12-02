@@ -31,5 +31,8 @@ export declare const WORK_QUEUES: Readonly<{
     maintenance: Readonly<{
         workerConcurrency: 2;
     }>;
+    'moderation-assessment': Readonly<{
+        workerConcurrency: 1;
+    }>;
 }>;
 export declare function isWorkQueueName(value: string): value is WorkQueueName;

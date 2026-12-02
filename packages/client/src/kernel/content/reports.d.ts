@@ -117,8 +117,8 @@ export declare function readReportTargetInspection(dependencies: ReportDependenc
     current: ReportTargetInspection;
     reportedRevision: ReportTargetInspection;
 }>>;
-/** Advice is a current read only; dismiss and takedown writers reauthorize the
- * original report and target when their existing command is submitted. */
+/** Dismissal can settle an independently readable report after its target is
+ * concealed. Both commands still authorize their own writes. */
 export declare function readReportActionAdvice(dependencies: ReportDependencies, report: ReportView, current: ReportTargetInspection, context: ReadContext): Promise<Readonly<{
     dismiss: boolean;
     takeDown: boolean;

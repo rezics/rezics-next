@@ -3,7 +3,7 @@ export declare const WORK_APPLICATION = "rezics-kernel";
 export declare const DBOS_SCHEMA = "dbos";
 export declare const LOCATOR_EFFECTS_QUEUE = "locator-effects";
 export declare const MEDIA_QUEUE = "media";
-export declare const WORK_QUEUE_NAMES: readonly ['governance', 'effects', 'locator-effects', "media", 'workflows', 'delivery', 'import', 'maintenance'];
+export declare const WORK_QUEUE_NAMES: readonly ['governance', 'effects', 'locator-effects', "media", 'workflows', 'delivery', 'import', 'maintenance', 'moderation-assessment'];
 export type WorkQueueName = (typeof WORK_QUEUE_NAMES)[number];
 export type WorkQueueOptions = Readonly<{
     workerConcurrency?: number;
