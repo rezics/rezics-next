@@ -27,8 +27,11 @@ type ExactChapter = {
 type NativeOfflineBookBridge = {
   readExactChapter(input: { href: string }): Promise<unknown>;
   listExactChapters?(): Promise<unknown>;
+  downloadExactChapter?(input: { href: string }): Promise<void>;
   storeExactChapter?(input: { href: string; manifest: unknown }): Promise<void>;
   removeExactChapter?(input: { href: string }): Promise<void>;
+  onScopeChanged?(listener: () => void): () => void;
+  retryOnline?(): Promise<void>;
   readExactPosition?(input: { href: string; viewer: string }): Promise<unknown>;
   removeExactPosition?(input: { href: string; viewer: string; revision: string }): Promise<unknown>;
   storeExactPosition?(input: {
@@ -39,6 +42,7 @@ type NativeOfflineBookBridge = {
 };
 
 type NativeBookWindow = Window & {
+  RezicsDesktopOfflineBook?: NativeOfflineBookBridge;
   Capacitor?: {
     isNativePlatform?: () => boolean;
     Plugins?: { RezicsOfflineBook?: NativeOfflineBookBridge };
@@ -127,7 +131,10 @@ export function readDownloadedChapters(value: unknown): DownloadedChapter[] | un
 
 export function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
   if (typeof window === 'undefined') return;
-  const capacitor = (window as NativeBookWindow).Capacitor;
+  const host = window as NativeBookWindow;
+  const desktop = host.RezicsDesktopOfflineBook;
+  if (typeof desktop?.readExactChapter === 'function') return desktop;
+  const capacitor = host.Capacitor;
   if (capacitor?.isNativePlatform?.() !== true) return;
   const bridge = capacitor.Plugins?.RezicsOfflineBook;
   return typeof bridge?.readExactChapter === 'function' ? bridge : undefined;
@@ -220,13 +227,21 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
   const [status, setStatus] = useState<'saving' | 'error'>();
   const [saved, setSaved] = useState<boolean>();
   const [offered, setOffered] = useState(false);
+  const [scope, setScope] = useState(0);
   const lifetime = useRef<AbortSignal | null>(null);
   const offer = '/api/book-offline-offer?' + new URLSearchParams({ href });
   useEffect(() => {
     const bridge = bridgeForNativeHost();
-    if (typeof bridge?.storeExactChapter !== 'function') return;
+    if (!bridge?.downloadExactChapter && !bridge?.storeExactChapter) return;
     const controller = new AbortController();
     lifetime.current = controller.signal;
+    const stopScope = bridge.onScopeChanged?.(() => {
+      controller.abort();
+      setSaved(undefined);
+      setStatus(undefined);
+      setOffered(false);
+      setScope((current) => current + 1);
+    });
     const stop = subscribeOfflineBookChanges((change) => {
       if (change.href === href) setSaved(change.kind === 'saved');
     });
@@ -250,27 +265,33 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
     return () => {
       controller.abort();
       stop();
+      stopScope?.();
     };
-  }, [href, offer]);
+  }, [href, offer, scope]);
   if (!saved && (!offered || saved === undefined)) return null;
 
   async function download() {
     const bridge = bridgeForNativeHost();
     const current = lifetime.current;
-    if (!bridge?.storeExactChapter || !current || current.aborted || status === 'saving' || saved || !offered) return;
+    if (!bridge || !current || current.aborted || status === 'saving' || saved || !offered) return;
     setStatus('saving');
     const signal = AbortSignal.any([current, AbortSignal.timeout(15_000)]);
     try {
-      const response = await fetch(offer, { credentials: 'omit', redirect: 'error', signal });
-      if (!response.ok) throw new Error('Offline chapter is unavailable');
-      const manifest: unknown = await response.json();
-      const book = await createOfflineHostedBookSource(manifest);
-      if (!book) throw new Error('Offline chapter is invalid');
-      const exact = offlineBookHref(book.address, book.locale) === href;
-      book.retire();
-      signal.throwIfAborted();
-      if (!exact) throw new Error('Offline chapter does not match the active reading');
-      await bridge.storeExactChapter({ href, manifest });
+      if (bridge.downloadExactChapter) {
+        await bridge.downloadExactChapter({ href });
+        if (current.aborted) return;
+      } else if (bridge.storeExactChapter) {
+        const response = await fetch(offer, { credentials: 'omit', redirect: 'error', signal });
+        if (!response.ok) throw new Error('Offline chapter is unavailable');
+        const manifest: unknown = await response.json();
+        const book = await createOfflineHostedBookSource(manifest);
+        if (!book) throw new Error('Offline chapter is invalid');
+        const exact = offlineBookHref(book.address, book.locale) === href;
+        book.retire();
+        signal.throwIfAborted();
+        if (!exact) throw new Error('Offline chapter does not match the active reading');
+        await bridge.storeExactChapter({ href, manifest });
+      } else throw new Error('Offline chapter download is unavailable');
       notifyOfflineBookChange({ kind: 'saved', href });
       if (!current.aborted) setStatus(undefined);
     } catch {
