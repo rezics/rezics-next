@@ -9,6 +9,7 @@ These tracked definitions follow [public scope](../scope.md), which controls whi
 - [Semantic catalogue and Zones](semantic.md)
 - [Search and composition](search.md)
 - [Content and communities](content.md)
+- [Site Messaging](messaging.md)
 - [Subject-connected knowledge workspaces](knowledge-workspaces.md) — Content owns the coordinating contract
 - [Commerce](commerce.md) — closed; inactive by default
 - [Economy](economy.md) — later private capability
