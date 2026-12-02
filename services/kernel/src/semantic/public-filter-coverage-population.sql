@@ -14,9 +14,8 @@ binding AS MATERIALIZED (
     b.snapshot_kind,b.coverage_generation AS covered_generation,coalesce(attached.coverage_root,b.coverage_root) AS coverage_root,
     coalesce(attached.bootstrap,b.bootstrap) AS coverage_bootstrap,
     coalesce(attached.registration,o.registration) AS coverage_registration,
-    d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])
-      || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)
-         THEN i.catalogue_text_keys ELSE '{}'::text[] END AS pending_keys,
+    pending_scope.keys AS pending_keys,
+    false AS withdrawal_verified,false AS pending_verified,
     s.source_id,s.configuration,s.owner_epoch,s.route_digest,
     d.release_digest,d.capture,d.dependency_keys,d.coverage_keys,
     e.execution,e.consumer_window,st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
@@ -66,6 +65,11 @@ binding AS MATERIALIZED (
     ) proof WHERE b.coverage_publication IS NOT NULL AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
     /* semantic.end-attached-coverage */
   ) attached ON true
+  CROSS JOIN LATERAL (
+    SELECT d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])
+      || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)
+         THEN i.catalogue_text_keys ELSE '{}'::text[] END AS keys
+  ) pending_scope
   JOIN LATERAL (
     SELECT * FROM search.public_filter_coverage_preparation c
     WHERE (c.partition_no,c.registration,c.bootstrap)=
@@ -141,7 +145,7 @@ binding AS MATERIALIZED (
   -- Compare the controls resolved from every immutable child. In particular, a
   -- newer covered cut or a different withdrawal proof cannot stand in for an older one.
   SELECT DISTINCT partition_no,coverage_registration,coverage_bootstrap,coverage_root,coverage_generation,owner_epoch,
-    covered_generation,start_generation,book_withdrawals,pending_keys,
+    covered_generation,start_generation,book_withdrawals,pending_keys,withdrawal_verified,pending_verified,
     least(covered_generation,coalesce(start_generation,covered_generation)) AS since
   FROM binding
 ), population AS MATERIALIZED (
@@ -152,7 +156,7 @@ binding AS MATERIALIZED (
     -- A withdrawn ID can be completely absent from the PIT. Its original home
     -- still participates in the independent start and final owner checks.
     /* semantic.book-withdrawals */
-    AND NOT EXISTS (
+    AND CASE WHEN scope.withdrawal_verified THEN true ELSE NOT EXISTS (
       SELECT 1 FROM jsonb_to_recordset(scope.book_withdrawals) w(home integer,epoch integer,route integer,id uuid,visibility text,revision text)
       LEFT JOIN core.partition owner ON owner.partition_no=w.home
       LEFT JOIN semantic.public_filter_privacy_head n ON n.partition_no=w.home
@@ -160,18 +164,22 @@ binding AS MATERIALIZED (
       WHERE owner.write_state IS DISTINCT FROM 'active' OR owner.epoch IS DISTINCT FROM w.epoch
         OR n.owner_epoch IS DISTINCT FROM w.epoch OR n.population_fenced IS DISTINCT FROM false
         OR s.visibility IS DISTINCT FROM w.visibility OR s.security_revision::text IS DISTINCT FROM w.revision
-    )
+    ) END
     /* semantic.end-book-withdrawals */
 ), pending AS MATERIALIZED (
   -- The exact complete compiler closure is persisted by the original definition
   -- writer. LIMIT precedes every receiver-summary or own-row lookup.
-  SELECT partition_no FROM semantic.public_filter_privacy_pending
-  WHERE live AND input_key=ANY((SELECT pending_keys FROM population)::text[]) LIMIT 1
+  SELECT 1 FROM population scope
+  WHERE CASE WHEN scope.pending_verified THEN false ELSE EXISTS (
+    SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(scope.pending_keys)
+  ) END
 ), fenced AS MATERIALIZED (
-  SELECT partition_no FROM semantic.public_filter_privacy_head
-  WHERE population_fenced AND NOT EXISTS(SELECT 1 FROM pending) LIMIT 1
+  SELECT 1 WHERE CASE
+    WHEN EXISTS(SELECT 1 FROM pending) OR EXISTS(SELECT 1 FROM population WHERE withdrawal_verified) THEN false
+    ELSE EXISTS(SELECT 1 FROM semantic.public_filter_privacy_head WHERE population_fenced)
+  END
 ), behind AS MATERIALIZED (
-  SELECT h.source_home,h.source_epoch FROM population b
+  SELECT h.source_home,h.source_epoch FROM (SELECT * FROM population WHERE NOT withdrawal_verified) b
   CROSS JOIN LATERAL (
     SELECT source_home,source_epoch FROM semantic.public_filter_effective_homes(
       b.coverage_registration,b.coverage_bootstrap,NULL,CASE WHEN b.book_withdrawals IS NULL THEN 1 ELSE 9 END) h
@@ -249,7 +257,9 @@ binding AS MATERIALIZED (
         AND (SELECT count(*) FROM decoded)=coalesce(page_rounds,1)
         AND NOT EXISTS (SELECT 1 FROM decoded WHERE page_id IS NOT NULL AND page_status IS DISTINCT FROM 'complete')
         AND NOT EXISTS (SELECT 1 FROM own_keys WHERE source_home IS NULL)
-        AND 64+4*coalesce(jsonb_array_length(book_withdrawals),0)+cardinality(coverage_keys)
+        AND 64 /* semantic.discovery-withdrawal-cost */
+          +CASE WHEN withdrawal_verified THEN 0 ELSE 4*coalesce(jsonb_array_length(book_withdrawals),0) END
+          +CASE WHEN pending_verified THEN 0 ELSE cardinality(coverage_keys) END
           +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'
             THEN 3+2*count(*) ELSE 12+3*count(*) END FROM home_keys)
           +(CASE WHEN book_withdrawals IS NULL THEN 2 ELSE 6 END)*(SELECT count(*) FROM own_keys WHERE NOT account)<=1000

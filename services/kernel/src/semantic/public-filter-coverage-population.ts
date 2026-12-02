@@ -34,6 +34,7 @@ const statement = readFileSync(new URL('./public-filter-coverage-population.sql'
 // The native registration must match the bound physical target. Plan only its
 // proof family, while keeping the family predicate inside each native statement.
 const attachedCoverage = /\/\* semantic\.attached-coverage \*\/[\s\S]*?\/\* semantic\.end-attached-coverage \*\//;
+const verifiedWithdrawal = '(b.book_withdrawals IS NOT NULL AND attached.job=b.coverage_publication) IS TRUE';
 const discoveryStatement = statement
   .replace(
     attachedCoverage,
@@ -55,10 +56,16 @@ const discoveryStatement = statement
       )}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
         AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
   )
+  // The withdrawal branch alone proves the original home, pending parent keys
+  // and global fence. Extra compiler scope still needs its own pending check.
   .replace(
-    '64+4*coalesce(jsonb_array_length(book_withdrawals),0)',
-    `64+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS} END
-       +4*coalesce(jsonb_array_length(book_withdrawals),0)`,
+    'false AS withdrawal_verified,false AS pending_verified,',
+    `${verifiedWithdrawal} AS withdrawal_verified,
+      (${verifiedWithdrawal} AND attached.coverage_keys @> pending_scope.keys) IS TRUE AS pending_verified,`,
+  )
+  .replace(
+    '/* semantic.discovery-withdrawal-cost */',
+    `+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS} END`,
   );
 // A START has no execution or retained children. Its current population checks and
 // original durable enrollment still run together in the same statement.
@@ -192,6 +199,8 @@ type Row = PopulationBinding & {
   start_deadline: string | null;
   pending: boolean;
   fenced: boolean;
+  withdrawal_verified: boolean;
+  pending_verified: boolean;
   admitted: boolean;
   inserted_start: string | null;
   started_page: string | null;
@@ -417,18 +426,18 @@ function populationResult(
   search: PublicFilterSearchBindingPort,
   publication?: PublicationPopulation,
 ): PrivacyReductionObservation {
-  // The single population CTE checks the common withdrawals and reads the head
-  // once. Births, keyed home controls and own Subjects are per retained window.
+  // The independent native observation still pays for current withdrawal authority.
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
   if (withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget))
     chargeDiscoveryBookWithdrawalRead(cost);
+  const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
   const headsRead = row.slot === 0 ? row.heads.length : 0;
-  cost.inputKeys += 4 * withdrawals + 4 * row.own_births;
-  cost.dependencyPoints += 3 * withdrawals + 2 * row.own_births;
-  cost.rows += 3 * withdrawals + 2 * row.own_births;
+  cost.inputKeys += 4 * genericWithdrawals + 4 * row.own_births;
+  cost.dependencyPoints += 3 * genericWithdrawals + 2 * row.own_births;
+  cost.rows += 3 * genericWithdrawals + 2 * row.own_births;
   const receiverHomes = row.own_homes > 0 && !/discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget);
   const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + 2 * row.own_homes : 0;
-  cost.inputKeys += row.coverage_keys.length + homeKeys + 2 * row.own_subjects;
+  cost.inputKeys += (row.pending_verified ? 0 : row.coverage_keys.length) + homeKeys + 2 * row.own_subjects;
   const homePoints = (receiverHomes ? 6 : 0) + 2 * row.own_homes;
   cost.dependencyPoints += 2 * headsRead + homePoints + row.own_subjects;
   cost.rows += 2 * headsRead + homePoints + row.own_subjects;
@@ -617,7 +626,7 @@ async function readPopulations(
           ? 'semantic_privacy_publication_final_v3'
           : 'semantic_privacy_published_page_final_v2'
         : discovery
-          ? `semantic_privacy_discovery_${role}_v7`
+          ? `semantic_privacy_discovery_${role}_v8`
           : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,

@@ -293,12 +293,18 @@ PIT renewal or cleanup. With 64 version-8 identities, the same ledger is still a
 [Erasure overlay](../../../services/kernel/db/semantic/migrations/20261121110600_search_erased_account_agent.sql) ·
 [Placement and erasure controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
-The next comparison should reuse the exact current withdrawal observation inside START and
-FINAL. It already proves the original home, owner epoch, visibility revision, copy settlement
-and sole dirty home in the same snapshot. Keep each role independent and retain the prefix
-change, raw window and candidate controls. Omit any repeated pending-key probe only when the
-same snapshot's parent proof covers the whole child scope, including any expanded text keys.
-Measure the saved work on the all-version-8 control and leave room for subsequent page work.
+START and FINAL now reuse the exact current withdrawal observation within each role. That proof
+covers the original owner, visibility revision, copy, sole dirty home and global fence.
+The generic pending query is omitted only when the attached scope contains all per-request
+keys, including expanded catalogue-text keys. Each role still runs at its own current snapshot.
+The first change since the retained cut, raw window and current candidate controls still run.
+In the disposable PostgreSQL comparison, a twelve-key child scope saved 16 keys per role.
+A page with 64 version-8 tags and 50 Books in 50 homes passed the staged START and FINAL
+operations. A relevant redirect, a changed ranked prefix, and either parent or extra child
+pending work all prevented completion. The whole-route source ledger for that shape now starts
+at 1,027 through FINAL. The remaining work includes the initial clean-attachment miss and
+room for refill, PIT renewal and cleanup. [Population checks](../../../services/kernel/src/semantic/public-filter-coverage-population.sql) ·
+[All-version-8 staged comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-population-shared-pg19/stages.log)
 
 #### Route measurement
 
