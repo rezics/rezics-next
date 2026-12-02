@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { act } from 'react';
+import { m } from '../src/paraglide/messages.js';
 import { prepareWriting } from '../src/threads/local-writing-draft';
 import { admittedOwnDraftAction, type OwnDraftReader, type OwnDraftWriteInput } from '../src/threads/own-drafts/model';
 import type { RevisedPost } from '../src/threads/actions';
@@ -285,7 +286,7 @@ test('a changed native credential epoch retires private command readback', async
 
     authnEpoch = 3;
     await fixture.click('Retry this page');
-    expect(fixture.host.textContent).toContain('This private inventory is unavailable for the current account.');
+    expect(fixture.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_denied({}, { locale: 'en' }));
     expect(fixture.host.textContent).not.toContain('Private readback from the old credential');
   } finally {
     await fixture.close();
