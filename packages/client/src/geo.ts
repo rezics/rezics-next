@@ -146,11 +146,13 @@ export function geoPlaceProposeBoundary(
   return geoReads(client).places.$proposeBoundary.post(body, readOptions(options));
 }
 
-type SubjectSearchBody = Parameters<KernelClient['subjects']['$search']['post']>[0];
-export type GeoScopedSearchBody = Pick<SubjectSearchBody, 'filter' | 'text' | 'languages' | 'spoilerThreshold'> & {
+type SubjectSearchBody = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>;
+export type GeoScopedSearchBody = Pick<
+  SubjectSearchBody,
+  'filter' | 'text' | 'languages' | 'spoilerThreshold' | 'sort'
+> & {
   geo: GeoSearchCriteria;
   geoClusters: GeoScopedClusterRequest;
-  sort?: SubjectSearchBody['sort'] | 'distance';
 };
 
 export type GeoScopedZoneBody = Pick<ZoneReadPageBody, 'languages'> & {

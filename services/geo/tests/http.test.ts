@@ -126,6 +126,33 @@ test('preserves domain error classes and conceals failure details on the wire', 
   expect(await response.json()).toEqual({ error: 'projection_changed' });
 });
 
+test('rejects a response received after the request deadline', async () => {
+  const client = createHttpGeoPort({
+    baseUrl: origin,
+    token,
+    timeoutMs: 30,
+    fetch: async (request) => {
+      await new Promise<void>((resolve) => request.signal.addEventListener('abort', () => resolve(), { once: true }));
+      return Response.json(page);
+    },
+  });
+
+  await expect(client.query(viewport, { subjectIds: [] })).rejects.toThrow('Geo service request failed');
+});
+
+test('cancels a stalled response body at the request deadline', async () => {
+  const cancel = mock(() => {});
+  const client = createHttpGeoPort({
+    baseUrl: origin,
+    token,
+    timeoutMs: 30,
+    fetch: () => new Response(new ReadableStream({ cancel })),
+  });
+
+  await expect(client.query(viewport, { subjectIds: [] })).rejects.toThrow('Geo service request failed');
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
+
 test.skipIf(!databaseUrl)('writes, reads and invalidates PostGIS geometry through the private transport', async () => {
   const db = new SQL({ url: databaseUrl!, max: 2 });
   try {

@@ -15,7 +15,7 @@ Apply [db/schema.sql](db/schema.sql) with a provisioning role before starting th
 existing Geo database to install the validity indexes. The running role needs read and write access to the
 `geo` projection and access to the PostGIS functions. Use a separate database and connection pool from Kernel. Kernel can inject a local `createPostgresGeoPort(db)` or an HTTP
 `createHttpGeoPort({ baseUrl, token, timeoutMs })` through the same typed `GeoPort`.
-The HTTP timeout defaults to 12 seconds.
+The HTTP client uses one deadline for the request and response body. It defaults to 12 seconds.
 
 Run `bun run services/geo/src/server.ts` with `GEO_DATABASE_URL` and `GEO_SERVICE_TOKEN` supplied through the
 deployment environment. It listens at `127.0.0.1:3838` by default. Set `GEO_HOST` and `GEO_PORT` for a different

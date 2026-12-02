@@ -27,8 +27,9 @@ sorted head lock serializes positions through commit across conversations. Repla
 read marker that stays at the same position leave the feed unchanged. A history locator records its membership
 ID. The read checks that ID against the current active membership and advances its scanned cursor past hidden
 entries. A departing member receives only an inbox refresh. An open connection has no queued message bodies.
-Erasure deletes the recipient's head, preference and bounded change rows after removing the recipient's
-memberships.
+Each Account erasure page publishes one conversation refresh per affected remaining member or cancelled invitee
+in the same transaction as redaction or membership cleanup. The terminal account receives no new refresh.
+After removing the terminal account's memberships, erasure deletes its head, preference and bounded change rows.
 
 Optional browser alerts start disabled. `PUT /v1/messaging/notificationPreference` updates the viewer's
 `enabled` setting. A message locator advises a generic alert only for an opted-in recipient while an incoming

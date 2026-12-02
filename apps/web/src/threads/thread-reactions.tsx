@@ -349,20 +349,17 @@ function ReactionCaller({
         throw new Error(m.reaction_unavailable());
       }
       unresolved.current = null;
-      epoch.current++;
       flushSync(() => {
         setRecovery(null);
         setFailed(null);
-        setRecovering(true);
         setResolved({ snapshot, sourceCounts: controlled.current.counts, sourceValue: controlled.current.value });
       });
-      if (!current()) return;
       try {
-        await onMutation?.(snapshot.value);
-      } finally {
-        if (current()) setRecovering(false);
+        if (current()) await onMutation?.(snapshot.value);
+      } catch {
+        // The point read has already settled the vote.
       }
-      return;
+      return 'reconciled' as const;
     }
     try {
       await onMutation?.(intent.kind);
@@ -409,7 +406,7 @@ function ReactionCaller({
           ? Promise.resolve({ ok: true })
           : intent.send({ data: intent.data, headers: intent.headers }),
     });
-    await submit(intent, false);
+    return submit(intent, false);
   }
 
   async function retry(intent: Intent) {

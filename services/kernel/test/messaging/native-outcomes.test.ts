@@ -244,6 +244,8 @@ test('the Account terminal point redacts history before bounded native cleanup',
       attempt(invite.membershipId, 'My text'),
     );
 
+    const changesPath = '/v1/messaging/changes';
+    const { cursor } = await request<{ cursor: string }>(bea, changesPath);
     await deletePersona({ pool, auth: runtime.auth }, departing);
     const blocked = await handle(departing, `${path}/messages`, 'GET');
     expect(blocked.status).toBeGreaterThanOrEqual(400);
@@ -277,6 +279,12 @@ test('the Account terminal point redacts history before bounded native cleanup',
     );
     expect(retained.rows).toEqual([{ sender_account_id: null, body: null, client_message_id: null }]);
     expect(await request(bea, path)).toMatchObject({ state: 'closed', peerAccountId: null });
+    const changes = await request(bea, `${changesPath}?after=${encodeURIComponent(cursor)}`);
+    expect(changes).toMatchObject({
+      changes: [{ kind: 'conversations' }, { kind: 'conversations' }],
+      hasMore: false,
+      reset: false,
+    });
     expect(await request<History>(bea, `${path}/messages?after=${started.initialMessageId}`)).toEqual({
       items: [survivor],
       nextCursor: null,

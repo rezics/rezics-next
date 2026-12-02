@@ -88,6 +88,7 @@ export function ContributionReaction({
           returnTo={returnTo}
           locale={locale}
           optimistic={false}
+          queueChanges={false}
           settleWithRead
           reactionOrigin={{
             key: JSON.stringify([input.accountId, input.view, input.cursor, input.proof, reference]),

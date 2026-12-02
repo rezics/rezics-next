@@ -1,21 +1,9 @@
 import type { PoolClient } from 'pg';
-import type { MessagingSignal } from './contract.ts';
-import { appendMessagingDelivery, eraseMessagingDelivery } from './delivery-store.ts';
+import { MESSAGING_RETENTION_PAGE } from './contract.ts';
+import { emitMessagingChange, eraseMessagingDelivery } from './delivery-store.ts';
 import { settleMessagingOwner, type PreferMessagingOwner } from './store.ts';
 
 type Connection = Pick<PoolClient, 'query'>;
-const pageLimit = 64;
-
-export const messagingChannel = 'rezics_messaging_change';
-
-async function notifyMessagingChange(client: Connection, conversationId: string, messageId: string | null) {
-  await client.query('SELECT pg_notify($1, $2)', [messagingChannel, JSON.stringify({ conversationId, messageId })]);
-}
-
-export async function emitMessagingChange(client: Connection, change: MessagingSignal) {
-  await appendMessagingDelivery(client, change);
-  await notifyMessagingChange(client, change.conversationId, change.messageId);
-}
 
 /** Requires the native terminal Account obligation and the caller's writable transaction. */
 export async function purgeMessagingAccountPage(
@@ -31,21 +19,29 @@ export async function purgeMessagingAccountPage(
   );
   if (terminal.rows.length !== 1) throw new Error('Messaging erasure requires a committed Account tombstone');
 
-  const { rows: messages } = await client.query<{ conversation_id: string }>(
-    `WITH page AS (
+  // Use the same room lock as membership writes before choosing the refresh audience.
+  const { rows: redactedRooms } = await client.query<{ conversation_id: string }>(
+    `WITH page AS MATERIALIZED (
        SELECT conversation_id, position FROM messaging.message
        WHERE sender_account_id = $1 ORDER BY conversation_id, position LIMIT $2
+     ), rooms AS MATERIALIZED (
+       SELECT id FROM messaging.conversation WHERE id IN (SELECT conversation_id FROM page)
+       ORDER BY id FOR UPDATE
+     ), redacted AS (
+       UPDATE messaging.message m SET
+         sender_account_id = NULL, sender_index = NULL, client_message_id = NULL, body = NULL, created_at = NULL
+       FROM page JOIN rooms ON rooms.id = page.conversation_id
+       WHERE (m.conversation_id, m.position) = (page.conversation_id, page.position)
      )
-     UPDATE messaging.message m SET
-       sender_account_id = NULL, sender_index = NULL, client_message_id = NULL, body = NULL, created_at = NULL
-     FROM page WHERE (m.conversation_id, m.position) = (page.conversation_id, page.position)
-     RETURNING m.conversation_id`,
-    [accountId, pageLimit],
+     SELECT id AS conversation_id FROM rooms`,
+    [accountId, MESSAGING_RETENTION_PAGE],
   );
-  if (messages.length) {
-    for (const conversationId of new Set(messages.map(({ conversation_id }) => conversation_id))) {
-      await notifyMessagingChange(client, conversationId, null);
-    }
+  if (redactedRooms.length) {
+    await emitMessagingChange(client, {
+      kind: 'conversations',
+      conversationIds: redactedRooms.map(({ conversation_id }) => conversation_id),
+      excludedAccountId: accountId,
+    });
     return false;
   }
 
@@ -65,15 +61,20 @@ export async function purgeMessagingAccountPage(
      SELECT c.id, c.kind, c.owner_account_id, c.title_author_id FROM messaging.conversation c
      JOIN (SELECT id FROM candidates ORDER BY id LIMIT $2) page USING (id)
      ORDER BY c.id FOR UPDATE OF c`,
-    [accountId, pageLimit],
+    [accountId, MESSAGING_RETENTION_PAGE],
   );
+  const departed = new Set<string>();
   for (const row of conversations) {
     await client.query('DELETE FROM messaging.member WHERE conversation_id = $1 AND account_id = $2', [
       row.id,
       accountId,
     ]);
     if (row.kind === 'direct') {
-      await client.query(`DELETE FROM messaging.member WHERE conversation_id = $1 AND state = 'invited'`, [row.id]);
+      const { rows: invitations } = await client.query<{ account_id: string }>(
+        "DELETE FROM messaging.member WHERE conversation_id = $1 AND state = 'invited' RETURNING account_id",
+        [row.id],
+      );
+      for (const invitation of invitations) departed.add(invitation.account_id);
       await client.query(
         `UPDATE messaging.conversation c SET direct_first = NULL, direct_second = NULL, direct_state = 'closed',
            retired_at = CASE WHEN NOT EXISTS (SELECT 1 FROM messaging.member WHERE conversation_id = c.id)
@@ -82,7 +83,9 @@ export async function purgeMessagingAccountPage(
         [row.id],
       );
     } else {
-      if (row.owner_account_id === accountId) await settleMessagingOwner(client, row.id, preferOwner);
+      if (row.owner_account_id === accountId) {
+        for (const invitee of await settleMessagingOwner(client, row.id, preferOwner)) departed.add(invitee);
+      }
       if (row.title_author_id === accountId) {
         await client.query(
           `UPDATE messaging.conversation SET title = 'Group conversation', title_author_id = NULL, group_create_key = NULL
@@ -91,9 +94,16 @@ export async function purgeMessagingAccountPage(
         );
       }
     }
-    await notifyMessagingChange(client, row.id, null);
   }
-  if (conversations.length > 0) return false;
+  if (conversations.length > 0) {
+    await emitMessagingChange(client, {
+      kind: 'conversations',
+      conversationIds: conversations.map(({ id }) => id),
+      departedAccountIds: [...departed],
+      excludedAccountId: accountId,
+    });
+    return false;
+  }
   await eraseMessagingDelivery(client, accountId);
   return true;
 }
@@ -112,7 +122,7 @@ export async function purgeRetiredConversationPage(client: Connection) {
        SELECT position FROM messaging.message WHERE conversation_id = $1 ORDER BY position LIMIT $2
      )
      DELETE FROM messaging.message m USING page WHERE m.conversation_id = $1 AND m.position = page.position`,
-    [retired.id, pageLimit],
+    [retired.id, MESSAGING_RETENTION_PAGE],
   );
   if (rowCount === 0) {
     await client.query('DELETE FROM messaging.conversation WHERE id = $1 AND direct_first IS NULL', [retired.id]);

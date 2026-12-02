@@ -100,7 +100,8 @@ not-applicable, unavailable, failed and retired remain distinct. Reaction counts
 a missing own slot is not null and missing counts are not zero. Both exact set and clear operations are required.
 
 - Watch uses `ThreadWatch`; a Post watches its containing thread and opening revision.
-- Reactions use `ThreadReactions` and its native one-slot queue, freshness and receipt recovery.
+- Reactions use `ThreadReactions` for freshness and receipt recovery. One vote stays pending through readback and
+  advice refresh. Current advice admits the next vote after that refresh.
 - Report uses `PostActions` with the exact selected resource/revision and current page verification. Its native owner
   retains private text, body, sender, credential and key across uncertainty.
 - Reply uses `PostComposer` and `ReplyIntent`, targeting the selected Post as immediate parent or the original opening

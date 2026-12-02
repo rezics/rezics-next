@@ -114,15 +114,15 @@ export function MinecraftUpgradePanel({
   const inventory = useMinecraftWorlds(api, changed && copyWorlds === 'selected' ? instance.id : undefined);
   const targetVersion = changed && !running && !active ? selection.version : undefined;
   const checkInPlace = useCallback(
-    async () =>
+    () =>
       targetVersion === undefined
-        ? undefined
-        : { version: targetVersion, blocker: await api.readMinecraftInPlaceUpgradeBlocker(instance.id, targetVersion) },
+        ? Promise.resolve(undefined)
+        : api.readMinecraftInPlaceUpgradeBlocker(instance.id, targetVersion),
     [api, instance.id, targetVersion],
   );
   const inPlace = useRemote(checkInPlace);
-  const checked = inPlace.data?.version === targetVersion ? inPlace.data : undefined;
-  const applyDisabled = disabled || !checked || checked.blocker !== null || inPlace.pending || !!inPlace.error;
+  const blocker = inPlace.data;
+  const applyDisabled = disabled || blocker !== null || inPlace.pending || !!inPlace.error;
   const copyDisabled = disabled || !changed || (copyWorlds === 'selected' && selectedWorlds.length === 0);
   const copyLabel = downgrade ? 'Prepare downgraded copy' : 'Prepare upgraded copy';
   const downgradeResult = upgrade?.selection && isEarlierMinecraftRelease(upgrade.selection.version, current.version);
@@ -244,10 +244,10 @@ export function MinecraftUpgradePanel({
         <>
           <Failure error={inPlace.error} retry={inPlace.reload} />
           {inPlace.pending && <Pending>Checking whether this instance can change versions…</Pending>}
-          {!inPlace.pending && !inPlace.error && checked?.blocker && (
+          {!inPlace.pending && !inPlace.error && blocker && (
             <div className="grid gap-2">
               <p className="text-sm text-muted-foreground" role="status">
-                {minecraftInPlaceUpgradeMessages[checked.blocker]}
+                {minecraftInPlaceUpgradeMessages[blocker]}
               </p>
               <Button className="justify-self-start" size="sm" variant="outline" onClick={inPlace.reload}>
                 Check again
