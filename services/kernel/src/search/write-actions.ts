@@ -183,14 +183,14 @@ export async function writeDiscoveryActions(
   registry: DiscoveryRegistry,
   index: string,
   actions: readonly AnyDiscoveryIndexAction[],
-): Promise<void> {
+): Promise<{ bulk: unknown; recoveryRefresh?: RefreshResponse } | undefined> {
   if (actions.length === 0) return;
   if (!search.bulkRaw) throw new TypeError('Discovery requires the native exact-version transport');
   const response = await search.bulkRaw<unknown>(
     discoveryBulkBody(registry, index, actions, { writeAlias: `${index}-write`, replayDeletes: true }),
     { query: { refresh: 'wait_for', require_alias: true, wait_for_active_shards: 'all' } },
   );
-  if (!validateBulkResponse(response, index, actions, true)) return;
+  if (!validateBulkResponse(response, index, actions, true)) return { bulk: response };
   const refreshed = await search.request<RefreshResponse>('POST', `/${index}/_refresh`);
   validateRefreshResponse(refreshed.status, refreshed.body);
   if (!isRecord(response) || !Array.isArray(response.items)) return writeError([response]);
@@ -229,6 +229,7 @@ export async function writeDiscoveryActions(
     )
       return writeError([winner]);
   }
+  return { bulk: response, recoveryRefresh: refreshed.body };
 }
 
 export function validateRefreshResponse(status: number, response: unknown): void {

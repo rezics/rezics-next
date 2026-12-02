@@ -404,6 +404,28 @@ retaining session invalidation and cursor recovery. Review the serving path afte
 another round of local reductions. Keep the browser p95 and the useful mixed rates as distinct outcome
 measures. Use this evidence to qualify the complete path for release.
 
+The ordinary publication control reached the new active generation and completed ranked QUERY on all
+three fresh searches after a normal Book creation. The first two requests returned 409 with
+`subject_home_position_changed` during current card assembly. The third finished FINAL and included
+the new Book 1,507.64 ms after HTTP 201. The receipt locates the rejection but does not identify the
+mutation that moved the home. The same check currently compares a partition-wide position before it
+considers the individual returned Subject anchors.
+[Create and fresh Search receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-reconcile-current-7bb57451beb3.log#L131) ·
+[Current card assembly](../../../services/kernel/src/search/discovery-current.ts)
+
+Use the whole-query proof to decide whether published membership or ordering changed. Use a bounded
+owner observation to compose and revalidate the returned cards, including their visible Subject
+version, authorization and only the sources disclosure actually consumed. The current Subject
+summary reader already has an exact version-and-dependency witness to examine for this boundary.
+Admit a same-home advance only when the card observations are compatible and the whole predicate is
+still exact at FINAL. Keep the existing refusal for unresolved dependencies, changed authority, and
+invalid continuations. Verify against a fresh exact page with a same-home Book write disjoint from
+the predicate and card dependencies. Pair it with a returned-title or disclosure change, a newly
+higher-ranked Book, and a withdrawal between QUERY and FINAL. An unconditional HTTP retry would
+repeat the expensive path and cannot distinguish these cases.
+[Exact summary observation](../../../services/kernel/src/semantic/subject-reading-application.ts) ·
+[Exact disclosure tests](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts)
+
 The Book publisher now stores the original epoch and privacy position for each home with the exact
 published view. FINAL can reuse that baseline after binding its root and continuity clock. It still
 reads current privacy heads, original and terminal privacy points and the whole-query change witness.

@@ -739,24 +739,13 @@ export function createDiscoveryProjection(options: {
         }
         throw new SearchUnavailableError('Discovery copy intent was not retained');
       }
-      let bulk: unknown;
-      const writer: OpenSearch = captureKey
-        ? {
-            ...transport,
-            async bulkRaw<T>(body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
-              if (!transport.bulkRaw) throw new TypeError('Discovery requires the native exact-version transport');
-              const response = await transport.bulkRaw<T>(body, options);
-              bulk = response;
-              return response;
-            },
-          }
-        : transport;
       live();
       // Intent is durable before dispatch; an ambiguous or expired response never enters settlement below.
-      await writeDiscoveryActions(writer, registry, index, pending);
+      const receipt = await writeDiscoveryActions(transport, registry, index, pending);
       if (withdrawals.size > 0 && !(await discoveryPhysicalTargetMatches(transport, target)))
         throw new DiscoveryPhysicalTargetChangedError();
       if (captureKey && pending.length > 0) {
+        const bulk = receipt?.bulk;
         if (!record(bulk) || !Array.isArray(bulk.items) || bulk.items.length !== pending.length)
           throw new Error('Discovery repair has no exact native response');
         for (const [offset, action] of pending.entries()) {
@@ -764,11 +753,9 @@ export function createDiscoveryProjection(options: {
           const result = record(item) ? item[action.op] : undefined;
           let evidence: DiscoveryRepairEffect['evidence'];
           if (record(result) && result.status === 409 && action.op === 'index') {
-            // The original mixed writer verified the identical winner. Retain fresh visibility
-            // and recheck the whole keyed body; the conflict itself never certifies settlement.
-            const refresh = await transport.request('POST', `/${index}/_refresh`);
-            validateRefreshResponse(refresh.status, refresh.body);
-            evidence = { kind: 'recovered', refresh: refresh.body };
+            // The batch already refreshed and verified the exact conflict winners under this custody.
+            if (!receipt?.recoveryRefresh) throw new Error('Discovery repair has no recovery refresh receipt');
+            evidence = { kind: 'recovered', refresh: receipt.recoveryRefresh };
           } else {
             const response = { errors: false, items: [item] };
             validateDiscoveryWriteReceipt(response, index, [action]);
