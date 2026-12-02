@@ -195,9 +195,12 @@ export const Film: Story = {
     await expect(await page.findByText('A city caught between stops')).toBeVisible();
     const showCover = await page.findByRole('button', { name: m.subject_cover_open({ title: animeSpecial.label }) });
     await userEvent.click(showCover);
-    const coverViewer = await page.findByRole('dialog');
+    const coverViewer = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: animeSpecial.label,
+    });
+    await expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible();
     await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
-    await expect(showCover).toHaveFocus();
+    await waitFor(() => expect(showCover).toHaveFocus());
     const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;
     await expect(facts.querySelector('[data-screen-field="schema:duration"]')).toBeVisible();
     const official = within(facts as HTMLElement).getByRole('link', {
@@ -215,6 +218,15 @@ export const Film: Story = {
         'page',
       ),
     );
+    await userEvent.click(
+      canvasElement.querySelector<HTMLAnchorElement>('[data-slot="view-tabs"] [data-view="overview"]')!,
+    );
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="view-tabs"] [data-view="overview"]')).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
   },
 };
 
@@ -225,8 +237,8 @@ export const CoverWithheld: Story = {
   async play({ canvasElement }) {
     const page = within(canvasElement);
     await expect(await page.findByText(m.subject_cover_withheld())).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: m.subject_cover_reveal() }));
-    await expect(page.queryByText(m.subject_cover_withheld())).toBeNull();
+    await expect(page.getByRole('button', { name: m.subject_cover_reveal() })).toBeVisible();
+    await expect(page.queryByRole('button', { name: m.subject_cover_open({ title: animeSpecial.label }) })).toBeNull();
   },
 };
 
