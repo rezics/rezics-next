@@ -32,6 +32,29 @@ export function nativeAttemptRequest(request: Request, issuer: string, path: str
   });
 }
 
+/** Expensive anonymous protocol starts share a global ceiling and a verified-peer
+ * bucket. Public headers cannot create a new peer or bypass the global bound. */
+export async function chargeTransportAttempt(
+  database: Pool,
+  secret: string,
+  issuer: string,
+  purpose: string,
+  window: number,
+  peerLimit: number,
+  totalLimit: number,
+) {
+  const peer = transport.getStore() ?? 'unknown';
+  const charge = async (bucket: string, limit: number) => {
+    const key = createHmac('sha256', secret)
+      .update(JSON.stringify([issuer, purpose, bucket]))
+      .digest('hex');
+    const result = await database.query<{ allowed: boolean }>(attemptStatement, [key, window, limit]);
+    if (!result.rows[0]) throw new Error('Auth attempt counter unavailable');
+    return result.rows[0].allowed;
+  };
+  return (await charge(peer, peerLimit)) && charge('all', totalLimit);
+}
+
 /** Better Auth owns enablement (production), path resolution, policy selection
  * and admission. Its locked 1.7.12 API calls consume once before plugin hooks.
  * Keep native rolling-window semantics; do not use get/set or a request sweep.

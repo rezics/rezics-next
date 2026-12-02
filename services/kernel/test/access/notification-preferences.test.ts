@@ -236,8 +236,9 @@ test("notificationAllowed follows the recipient's setting for an optional kind",
   await call(person, { expectedVersion: 0, notifications: { reply: false } });
   expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'reply' })).toBe(false);
   expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'mention' })).toBe(true);
-  await call(person, { expectedVersion: 1, notifications: { reply: null } });
+  await call(person, { expectedVersion: 1, notifications: { reply: null, geo_subscription: false } });
   expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'reply' })).toBe(true);
+  expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'geo_subscription' })).toBe(false);
 });
 
 test('notificationAllowed is true for a mandatory kind even when the recipient turned everything off or is suspended', async () => {

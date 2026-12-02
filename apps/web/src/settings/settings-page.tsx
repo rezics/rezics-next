@@ -49,6 +49,7 @@ import { usePreferenceRetry } from './preferences';
 import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
+import { PaymentMethodsLink } from '../checkout/payment-methods/settings-link';
 import { ContributionProgressSettings } from '../features/engagement/progression-settings';
 import { ProposalRecoverySettings } from '../features/catalogue/proposal-recovery-view';
 import { ManagedAccountsSection } from './managed-accounts';
@@ -560,6 +561,7 @@ function SettingsSections({
             />
             {selected === 'account' && (
               <>
+                <PaymentMethodsLink />
                 <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
                 <ProposalRecoverySettings accountId={page.accountId} csrfToken={csrfToken} locale={getLocale()} />
               </>
