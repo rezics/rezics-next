@@ -884,24 +884,29 @@ async function assertActivationRefusal(page: Page, message: string) {
   expect(await activation.getByRole('button', { name: 'Activate this exact release', exact: true }).count()).toBe(0);
 }
 
-async function activatePreparedBook(page: Page) {
+async function checkPreparedBook(page: Page) {
   const activation = preparedActivation(page);
   await activation.getByRole('button', { name: 'Check this sealed candidate', exact: true }).click();
   const confirm = activation.getByRole('button', { name: 'Activate this exact release', exact: true });
   const next = activation.getByRole('button', { name: 'Check next targets', exact: true });
   const restart = activation.getByRole('button', { name: 'Restart authority checks', exact: true });
-  const receipt = activation.getByText('Activation acknowledged for this exact release.', { exact: true }).first();
   for (let step = 0; step < 4; step++) {
-    await confirm.or(next).or(restart).or(receipt).first().waitFor({ state: 'visible' });
-    if (await receipt.isVisible()) break;
+    await confirm.or(next).or(restart).first().waitFor({ state: 'visible' });
+    if (await confirm.isVisible()) return confirm;
     if (await restart.isVisible()) await restart.click();
-    else if (await confirm.isVisible()) {
-      await confirm.click();
-      await receipt.or(restart).first().waitFor({ state: 'visible' });
-    } else await next.click();
-    await activation.locator('[aria-busy="false"]').waitFor({ state: 'visible' });
+    else await next.click();
+    await activation.locator(':scope > div[aria-busy="false"]').waitFor({ state: 'visible' });
   }
-  await receipt.waitFor({ state: 'visible' });
+  await confirm.waitFor({ state: 'visible' });
+  return confirm;
+}
+
+async function verifyActivatedBook(page: Page) {
+  const activation = preparedActivation(page);
+  await activation
+    .getByText('Activation acknowledged for this exact release.', { exact: true })
+    .first()
+    .waitFor({ state: 'visible' });
   await activation.getByRole('button', { name: 'Read current publication and verify reader', exact: true }).click();
   await activation
     .getByText('The current publication and anonymous exact reader are verified.', { exact: true })
@@ -1014,6 +1019,71 @@ async function readOwnedBook(client: KernelClient, accountId: string, catalogueI
   if (owner.viewer.accountId !== accountId || owner.item.catalogueId !== catalogueId)
     throw new Error('Generated exact Book owner read changed its account or catalogue identity');
   return owner;
+}
+
+async function startSelectedBookPreparation(page: Page, owner: Awaited<ReturnType<typeof readOwnedBook>>) {
+  const preparation = page.getByRole('region', { name: 'Prepare and publish', exact: true });
+  await preparation.getByRole('button', { name: 'Prepare and publish', exact: true }).click();
+  await preparation.getByRole('link', { name: 'Prepare the whole Book', exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.get('prepare') === '1');
+  const route = new URL(page.url());
+  expect(route.searchParams.get('catalogueId')).toBe(owner.item.catalogueId);
+  expect(route.searchParams.get('ownerAccount')).toBe(owner.viewer.accountId);
+  expect(route.searchParams.get('ownerEpoch')).toBe(String(owner.viewer.authnEpoch));
+  expect(route.searchParams.has('stageId')).toBe(false);
+  await page.getByRole('heading', { name: 'Prepare a private Book release', exact: true }).waitFor({
+    state: 'visible',
+  });
+  await page.getByText(owner.item.headRevisionId, { exact: true }).waitFor({ state: 'visible' });
+  await page.getByText(owner.item.publicationId ?? 'No current release', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Use these exact versions', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose chapters across draft pages', exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.has('stageId'));
+  const stageId = new URL(page.url()).searchParams.get('stageId');
+  if (!stageId) throw new Error('Selected preparation did not retain its stage locator in the URL');
+  return stageId;
+}
+
+function selectedPlacements(page: Page) {
+  return page.getByRole('region', { name: 'Selected draft placements', exact: true });
+}
+
+function acknowledgedSelectionInputs(selection: Locator, count: 0 | 1) {
+  return selection
+    .locator('dt')
+    .filter({ hasText: /^Acknowledged inputs$/u })
+    .locator('xpath=following-sibling::dd[1]')
+    .filter({ hasText: new RegExp(`^${count}$`, 'u') });
+}
+
+async function acknowledgeSelectedChapter(
+  selection: Locator,
+  chapter: { title: string; occurrenceId: string; revisionId: string },
+) {
+  await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible', timeout: 90_000 });
+  const row = selection.getByRole('listitem').filter({ hasText: chapter.occurrenceId });
+  await row.getByText(chapter.title, { exact: true }).waitFor({ state: 'visible' });
+  await row
+    .getByText(m.studio_book_pinned_version({ revision: chapter.revisionId }, { locale: 'en' }), { exact: true })
+    .waitFor({ state: 'visible' });
+  const checkbox = row.getByRole('checkbox');
+  expect(await selection.getByRole('checkbox', { checked: true }).count()).toBe(0);
+  await checkbox.click();
+  expect(await checkbox.isChecked()).toBe(true);
+  expect(await selection.getByRole('checkbox', { checked: true }).count()).toBe(1);
+  await selection.getByRole('button', { name: 'Add checked placements from this page', exact: true }).click();
+  await acknowledgedSelectionInputs(selection, 1).waitFor({ state: 'visible' });
+}
+
+async function sealSelectedBookPreparation(page: Page) {
+  await selectedPlacements(page).getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume preparation', exact: true }).click({ timeout: 90_000 });
+  await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click({ timeout: 120_000 });
+  const activation = preparedActivation(page);
+  await activation
+    .getByRole('button', { name: 'Check this sealed candidate', exact: true })
+    .waitFor({ state: 'visible', timeout: 90_000 });
+  expect(await activation.innerText()).toMatch(/Candidate chapters\s+1/u);
 }
 
 async function assertPublishedBody(
@@ -1702,61 +1772,19 @@ nativeTest(
               revisionId: chapterOne!.revisionId,
               sha256: chapterOne!.sha256,
             });
-            const preparation = page.getByRole('region', { name: 'Prepare and publish', exact: true });
-            await preparation.getByRole('button', { name: 'Prepare and publish', exact: true }).click();
-            const prepareLink = preparation.getByRole('link', { name: 'Prepare the whole Book', exact: true });
-            const prepareHref = await prepareLink.getAttribute('href');
-            if (!prepareHref) throw new Error('Book Studio did not expose the mounted preparation route');
-            await prepareLink.click();
-            await page.waitForURL((url) => url.searchParams.get('prepare') === '1');
-            const route = new URL(page.url());
-            const routeOwner = route.searchParams.get('ownerAccount');
-            const routeEpoch = route.searchParams.get('ownerEpoch');
-            expect(routeOwner).toBe(owner.viewer.accountId);
-            expect(routeEpoch).toBe(String(owner.viewer.authnEpoch));
-            await page.getByRole('heading', { name: 'Prepare a private Book release', exact: true }).waitFor({
-              state: 'visible',
+            stageId = await startSelectedBookPreparation(page, owner);
+            const selection = selectedPlacements(page);
+            await acknowledgeSelectedChapter(selection, {
+              title: chapterOneTitle!,
+              occurrenceId: chapterOneOccurrence!,
+              revisionId: chapterOne!.revisionId,
             });
-            const reviewed = await page.locator('main').innerText();
-            expect(reviewed).toContain(owner.item.headRevisionId);
-            expect(reviewed).toContain('No current release');
-            await page.getByRole('button', { name: 'Use these exact versions', exact: true }).click();
-            await page.getByRole('button', { name: 'Choose chapters across draft pages', exact: true }).click();
-            await page.waitForFunction(() => new URL(location.href).searchParams.has('stageId'));
-            stageId = new URL(page.url()).searchParams.get('stageId') ?? undefined;
-            if (!stageId) throw new Error('Selected preparation did not retain its stage locator in the URL');
-            const selection = page.getByRole('region', { name: 'Selected draft placements', exact: true });
-            await selection.waitFor({ state: 'visible', timeout: 90_000 });
-            const selected = selection.getByRole('checkbox', { name: new RegExp(chapterOneTitle!) });
-            const excluded = selection.getByRole('checkbox', { name: new RegExp(chapterTwoTitle ?? 'The Ferry Map') });
-            const excludedPart = selection.getByRole('checkbox', {
-              name: new RegExp(partTitle ?? 'Under the Lanterns'),
-            });
-            await selected.click();
-            expect(await selected.isChecked()).toBe(true);
-            if (await excluded.count()) expect(await excluded.isChecked()).toBe(false);
-            if (await excludedPart.count()) expect(await excludedPart.isChecked()).toBe(false);
-            await selection.getByRole('button', { name: 'Add checked placements from this page', exact: true }).click();
-            const acknowledged = selection
-              .locator('dt')
-              .filter({ hasText: /^Acknowledged inputs$/u })
-              .locator('xpath=following-sibling::dd[1]')
-              .filter({ hasText: /^1$/u });
-            await acknowledged.waitFor({ state: 'visible' });
             await page.reload({ waitUntil: 'domcontentloaded' });
             await hydrate(page);
-            await acknowledged.waitFor({ state: 'visible', timeout: 90_000 });
+            await acknowledgedSelectionInputs(selection, 1).waitFor({ state: 'visible', timeout: 90_000 });
             expect(new URL(page.url()).searchParams.get('stageId')).toBe(stageId);
-            await selection.getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
-            await page.getByRole('button', { name: 'Resume preparation', exact: true }).waitFor({
-              state: 'visible',
-              timeout: 90_000,
-            });
-            await page.getByRole('button', { name: 'Resume preparation', exact: true }).click();
-            await page.getByRole('button', { name: 'Seal private candidate', exact: true }).waitFor({
-              state: 'visible',
-              timeout: 120_000,
-            });
+            expect(await preparedActivation(page).count()).toBe(0);
+            expect((await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get()).status).toBe(404);
             const sourceHead = owner.item.headRevisionId;
             activationOperands = {
               catalogueId: catalogueId!,
@@ -1785,11 +1813,7 @@ nativeTest(
               ` targetSha256=${activationOperands.target.sha256}` +
               ` unselectedOccurrence=${chapterTwoOccurrence ?? 'unavailable'}` +
               ` unselectedRevision=${chapterTwo?.revisionId ?? 'unavailable'}`;
-            await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click();
-            const activation = preparedActivation(page);
-            await activation
-              .getByRole('button', { name: 'Check this sealed candidate', exact: true })
-              .waitFor({ state: 'visible', timeout: 90_000 });
+            await sealSelectedBookPreparation(page);
             const sealed = await seed!.author
               .hostedCatalogues({ id: catalogueId! })
               .publicationPreparations({ stageId })
@@ -1807,14 +1831,12 @@ nativeTest(
             expect(afterSeal.item.publicationId).toBeNull();
             const omittedDraft = await seed!.member.posts({ id: chapterTwo!.id }).get();
             expect(omittedDraft.status).toBe(404);
-            const view = await activation.innerText();
-            expect(view).toMatch(/Candidate chapters\s+1/u);
             candidateSealed = true;
             return {
               value: stageId,
               observation:
                 preparationOperands +
-                ' resumedAcknowledgedInputs=1 inputVersion=1 candidateReady=true candidateChapters=1 currentPublication=null memberUnselectedPost=' +
+                ' resumedAcknowledgedInputs=1 inputVersion=1 unsealedAnonymous=404 candidateReady=true candidateChapters=1 currentPublication=null memberUnselectedPost=' +
                 omittedDraft.status,
             };
           },
@@ -1918,29 +1940,129 @@ nativeTest(
           () => pageObservation(page),
           openingPublished ? undefined : 'The exact catalogue opening did not publish',
         );
-        authorRelease = await journal.run(
-          'activate the selected private candidate through mounted checks and explicit publication',
+        const currentOwner = await journal.run(
+          'refuse explicit activation when another authorized Studio visit advances the draft',
           async () => {
             await reopenAuthorPage();
             await page.goto(preparationUrl, { waitUntil: 'domcontentloaded' });
             await hydrate(page);
-            await activatePreparedBook(page);
-            const owner = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
-            const release = owner.item.publicationId;
-            if (!release) throw new Error('Mounted activation did not produce a current release');
-            expect(owner.item.headRevisionId).toBe(activationOperands!.expectedDraftHeadRevisionId);
-            const published = await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get({
-              query: { kind: 'publication', revisionId: release, includeTitle: '1' },
+            const stale = activationOperands!;
+            const secondVisit = await hostedSignIn('alice');
+            let current: Awaited<ReturnType<typeof readOwnedBook>>;
+            try {
+              const secondPage = pageFrom(secondVisit);
+              await secondPage.setViewportSize(ownerViewport);
+              await openBookStudio(secondPage, catalogueId!);
+              const confirm = await checkPreparedBook(page);
+              expect(await confirm.isEnabled()).toBe(true);
+              const newPartTitle = 'Notes for a later release';
+              await addPartInStudio(secondPage, newPartTitle);
+              const outline = await readStructure(seed!.author, catalogueId!);
+              expect(outline.items.find((item) => item.title === newPartTitle)).toMatchObject({
+                kind: 'part',
+                parentId: null,
+              });
+              expect(outline.items.find((item) => item.occurrenceId === stale.selectedOccurrenceId)).toMatchObject({
+                kind: 'chapter',
+                parentId: null,
+                target: stale.target,
+              });
+              current = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
+              expect(current.item.headRevisionId).toBe(outline.head.revisionId);
+              expect(current.item.headRevisionId).not.toBe(stale.expectedDraftHeadRevisionId);
+              expect(current.item.publicationId).toBeNull();
+
+              await confirm.click();
+              const activation = preparedActivation(page);
+              await activation
+                .getByRole('alert')
+                .filter({
+                  hasText:
+                    'This command was not accepted. Reopen the Book and review its native preparation before continuing.',
+                })
+                .waitFor({ state: 'visible' });
+              expect(await confirm.count()).toBe(0);
+              expect(await activation.getByText('Acknowledged release', { exact: true }).count()).toBe(0);
+            } finally {
+              await secondVisit.context.close();
+            }
+            const stalePath = `/v1/hostedCatalogues/${catalogueId}/publicationPreparations/${stale.stageId}:activate`;
+            const statuses = (await stack.sampleKernelRequests())
+              .filter(
+                ({ url, method, fixtureRequest }) =>
+                  !fixtureRequest && method === 'POST' && new URL(url, stack.kernelOrigin).pathname === stalePath,
+              )
+              .map(({ responseStatus }) => responseStatus);
+            expect(statuses).toEqual([412]);
+            expect((await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!)).item).toMatchObject({
+              headRevisionId: current.item.headRevisionId,
+              publicationId: null,
             });
-            expect(published.status).toBe(200);
-            expect(published.data).toMatchObject({ title: seed!.opening.title, revisionId: release });
+            expect((await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get()).status).toBe(404);
             return {
-              value: release,
-              observation: `activatedRelease=${release} sourceHead=${owner.item.headRevisionId} selected=${chapterOneOccurrence} languages=en,fr`,
+              value: current,
+              observation: `staleStage=${stale.stageId} reviewedHead=${stale.expectedDraftHeadRevisionId} currentHead=${current.item.headRevisionId} nativeActivation=412 currentRelease=null anonymous=404`,
             };
           },
           () => pageObservation(page),
           frenchPermitted ? undefined : 'The exact French source permission was not acknowledged',
+        );
+
+        authorRelease = await journal.run(
+          'reopen the Book, explicitly select exact versions again, and activate the new candidate',
+          async () => {
+            await page.getByRole('link', { name: 'Return to your Books', exact: true }).click();
+            const books = page.getByRole('region', { name: 'Your hosted books', exact: true });
+            await books.getByRole('link', { name: seed!.opening.title, exact: true }).click();
+            await page.waitForURL((url) => url.searchParams.get('catalogueId') === catalogueId);
+            await hydrate(page);
+            const newStageId = await startSelectedBookPreparation(page, currentOwner!);
+            expect(newStageId).not.toBe(activationOperands!.stageId);
+            await acknowledgeSelectedChapter(selectedPlacements(page), {
+              title: chapterOneTitle!,
+              occurrenceId: chapterOneOccurrence!,
+              revisionId: chapterOne!.revisionId,
+            });
+            await sealSelectedBookPreparation(page);
+            const activation = preparedActivation(page);
+            await activation.getByText(newStageId, { exact: true }).waitFor({ state: 'visible' });
+            await activation
+              .getByText(currentOwner!.item.headRevisionId, { exact: true })
+              .waitFor({ state: 'visible' });
+            const confirm = await checkPreparedBook(page);
+            expect((await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!)).item).toMatchObject({
+              headRevisionId: currentOwner!.item.headRevisionId,
+              publicationId: null,
+            });
+            expect((await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get()).status).toBe(404);
+            await confirm.click();
+            await verifyActivatedBook(page);
+            const activatedOwner = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
+            const release = activatedOwner.item.publicationId;
+            if (!release) throw new Error('Mounted activation did not produce a current release');
+            expect(activatedOwner.item.headRevisionId).toBe(currentOwner!.item.headRevisionId);
+            const published = await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get({
+              query: { kind: 'publication', revisionId: release, includeTitle: '1' },
+            });
+            expect(published.status).toBe(200);
+            expect(published.data).toMatchObject({
+              title: seed!.opening.title,
+              revisionId: release,
+              sourceRevisionId: currentOwner!.item.headRevisionId,
+            });
+            const frozenContents = await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).children.get({
+              query: { kind: 'publication', revisionId: release, limit: '20' },
+            });
+            expect(frozenContents.status).toBe(200);
+            expect(frozenContents.data?.items.map(({ occurrenceId }) => occurrenceId)).toEqual([chapterOneOccurrence]);
+            expect(frozenContents.data?.nextCursor).toBeNull();
+            return {
+              value: release,
+              observation: `replacementStage=${newStageId} initialInputs=0 confirmedBeforeActivation=private activatedRelease=${release} sourceHead=${activatedOwner.item.headRevisionId} selected=${chapterOneOccurrence} languages=en,fr`,
+            };
+          },
+          () => pageObservation(page),
+          currentOwner ? undefined : 'The original activation did not confirm a stale draft refusal',
         );
 
         const laterText = 'Mara revised the chart after sunrise, adding the ferry’s quiet western landing in blue ink.';
@@ -1982,7 +2104,7 @@ nativeTest(
                 sha256: chapterOne!.sha256,
               });
               expect(currentPost.revisionId).toBe(changed.revisionId);
-              expect(owner.item.headRevisionId).not.toBe(activationOperands!.expectedDraftHeadRevisionId);
+              expect(owner.item.headRevisionId).not.toBe(currentOwner!.item.headRevisionId);
               expect(owner.item.publicationId).toBe(authorRelease ?? null);
               return {
                 value: moved,
@@ -2071,20 +2193,37 @@ nativeTest(
 
           await page.close();
           await journal.run(
-            'anonymous reader chooses a published French body, Automatic and exact browser history without changing interface locale',
+            'anonymous reader opens the frozen contents, then chooses French and Automatic with exact browser history',
             async () => {
               const context = await auth.newContext('anonymous');
               try {
                 const reader = await context.newPage();
                 reader.setDefaultTimeout(60_000);
-                await reader.goto(
-                  `${stack.web}/en/books/${catalogueId}/read?release=${authorRelease}&occurrence=${chapterOneOccurrence}&subject=${seed!.subjectId}&language=en&preferred=en`,
-                  { waitUntil: 'domcontentloaded' },
-                );
+                const contents = hostedBookHref(catalogueId!, 'en', {
+                  view: 'contents',
+                  release: authorRelease!,
+                  subject: seed!.subjectId,
+                  language: 'en',
+                  preferred: 'en',
+                });
+                await reader.goto(stack.web + contents, { waitUntil: 'domcontentloaded' });
                 await hydrate(reader);
+                const chapterLink = reader
+                  .locator(`[data-occurrence="${chapterOneOccurrence}"]`)
+                  .getByRole('link', { name: `Read chapter · ${chapterOneTitle}`, exact: true });
+                await chapterLink.click();
+                await reader.waitForURL((url) => url.searchParams.get('bodyRevision') === chapterOne!.revisionId);
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
                   .waitFor({ state: 'visible' });
+                const english = new URL(reader.url()).searchParams;
+                expect(english.get('release')).toBe(authorRelease);
+                expect(english.get('occurrence')).toBe(chapterOneOccurrence);
+                expect(english.get('bodyPost')).toBe(chapterOne!.id);
+                expect(english.get('bodySha256')).toBe(chapterOne!.sha256);
+                await reader.locator('article.book-reading-display').getByText(oneText, { exact: true }).waitFor({
+                  state: 'visible',
+                });
                 await selectReaderLanguage(reader, frenchTitle, 'fr');
                 await reader
                   .locator('article.book-reading-display')
@@ -2124,7 +2263,7 @@ nativeTest(
                 expect(await reader.locator('article.book-reading-display').innerText()).toContain(frenchText);
                 return {
                   value: frenchExactHref,
-                  observation: `exactFrench=${frenchExactHref} automatic=en UI=en backward/forward=true privateLaterBodies=absent`,
+                  observation: `frozenContents=${authorRelease} exactEnglish=${chapterOne!.revisionId} exactFrench=${frenchExactHref} automatic=en UI=en backward/forward=true privateLaterBodies=absent`,
                 };
               } finally {
                 await context.close();
@@ -2289,9 +2428,10 @@ nativeTest(
         'publish the catalogue opening explicitly and keep the same sealed candidate',
         'permit the already bound French version after the sealed check refuses it',
         'later private edit and move isolation',
-        'activate the selected private candidate through mounted checks and explicit publication',
+        'refuse explicit activation when another authorized Studio visit advances the draft',
+        'reopen the Book, explicitly select exact versions again, and activate the new candidate',
         'later private French edits do not change either frozen published language',
-        'anonymous reader chooses a published French body, Automatic and exact browser history without changing interface locale',
+        'anonymous reader opens the frozen contents, then chooses French and Automatic with exact browser history',
         'member saves the published Book to Library and resumes its exact French chapter through Library Continue',
       ])
         journal.unreached(label, 'Generated private fixture setup did not complete');
