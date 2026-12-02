@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { hostedBookHref } from './address';
@@ -32,6 +32,7 @@ type Outcome = {
   state: 'sending' | 'saved' | 'cleared' | 'uncertain' | 'conflict' | 'changed';
 };
 type Reading = {
+  visit: object;
   owner: CheckpointLifetime;
   observation: CheckpointObservation | null;
   outcome: Outcome | null;
@@ -77,10 +78,13 @@ export function HostedBookCheckpoint({
   const controls = useRef<HTMLElement>(null);
   const active = useRef<CheckpointLifetime | null>(null);
   const visit = useMemo(() => ({}), [subjectId, viewer, locale, page, isCurrent, position, transport]);
-  const renderedVisit = useRef(visit);
-  renderedVisit.current = visit;
-  const controlVisit = useRef({ visit, key: 0 });
-  if (controlVisit.current.visit !== visit) controlVisit.current = { visit, key: controlVisit.current.key + 1 };
+  const committedVisit = useRef<object | null>(null);
+  const [controlVisit, setControlVisit] = useState({ visit, key: 0 });
+  if (controlVisit.visit !== visit) setControlVisit({ visit, key: controlVisit.key + 1 });
+  useLayoutEffect(() => {
+    // A suspended replacement cannot retire the controls the reader still sees.
+    committedVisit.current = visit;
+  }, [visit]);
   const options = { locale };
   const deviceHref =
     page.kind === 'chapter' && page.address.publication.releaseRevisionId
@@ -120,13 +124,13 @@ export function HostedBookCheckpoint({
     const owner: CheckpointLifetime = {
       controller: new AbortController(),
       current: () =>
-        active.current === owner && renderedVisit.current === visit && !owner.controller.signal.aborted && isCurrent(),
+        active.current === owner && committedVisit.current === visit && !owner.controller.signal.aborted && isCurrent(),
       read: null,
       write: null,
       intent: null,
     };
     active.current = owner;
-    setReading({ owner, observation: null, outcome: null, device: null, choice: null });
+    setReading({ visit, owner, observation: null, outcome: null, device: null, choice: null });
     void read(owner, true);
     const unsubscribe = deviceHref
       ? subscribeOfflineBookChanges((change) => {
@@ -151,14 +155,14 @@ export function HostedBookCheckpoint({
     };
   }, [visit]);
 
-  const current = () => reading?.owner.current() === true;
+  const current = () => reading?.visit === visit && reading.owner.current();
   // A replacement gets a fresh control instance, discarding old focus intentions. Within one visit,
   // the loading and ready section stay mounted so the existing restore frame keeps its live inset.
   if (!reading || !current()) {
     if (!isCurrent()) return null;
     return (
       <HostedBookCheckpointControls
-        key={controlVisit.current.key}
+        key={controlVisit.key}
         controlsRef={controls}
         locale={locale}
         chapter={page.kind === 'chapter'}
@@ -417,7 +421,7 @@ export function HostedBookCheckpoint({
 
   return (
     <HostedBookCheckpointControls
-      key={controlVisit.current.key}
+      key={controlVisit.key}
       controlsRef={controls}
       locale={locale}
       chapter={page.kind === 'chapter'}

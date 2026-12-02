@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { act, StrictMode } from 'react';
+import { act, startTransition, StrictMode, Suspense } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import * as start from '../.storybook/react-start';
@@ -147,6 +147,54 @@ async function clearCheckpoint() {
   disclosure.open = true;
   await click(button(m.book_reader_checkpoint_clear()));
 }
+
+test('a suspended chapter replacement leaves Save available on the committed chapter', async () => {
+  const recovered: CheckpointView = {
+    ...saved,
+    revision: '8',
+    address: { ...saved.address, documentPosition: { blockId: 'visible', offset: 0 } },
+  };
+  const read = mock(async () => observation(write.mock.calls.length ? recovered : saved));
+  const write = mock(async (request: CheckpointDispatch) => acknowledgement(request));
+  await mount({ read, write });
+
+  const replacement: BookChapterPage = {
+    ...page,
+    title: 'Pending chapter',
+    address: { ...page.address, selection: { ...page.address.selection, occurrenceId: id(41) } },
+  };
+  const pending = deferred<void>();
+  const attempted = mock(() => {});
+  function WaitForChapter() {
+    attempted();
+    throw pending.promise;
+  }
+  function tree(chapter: BookChapterPage, waiting = false) {
+    return (
+      <Suspense fallback={<p>Opening another chapter</p>}>
+        <HostedBookCheckpoint {...props} page={chapter} />
+        {waiting && <WaitForChapter />}
+      </Suspense>
+    );
+  }
+  await act(async () => root!.render(tree(page)));
+  const save = button(m.book_reader_checkpoint_save());
+  await act(async () => {
+    startTransition(() => root!.render(tree(replacement, true)));
+  });
+  expect(attempted).toHaveBeenCalled();
+  expect(host.textContent).not.toContain('Opening another chapter');
+
+  await click(save);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0]?.[0].data.command).toMatchObject({
+    kind: 'save',
+    address: { occurrenceId: page.address.selection.occurrenceId },
+  });
+  await act(async () => root!.render(tree(page)));
+  expect(host.textContent).toContain(m.book_reader_checkpoint_saved());
+});
+
 afterEach(async () => {
   if (root) await act(async () => root?.unmount());
   root = undefined;

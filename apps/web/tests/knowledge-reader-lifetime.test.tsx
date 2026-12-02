@@ -30,6 +30,7 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 const { readerSessionSource } = await import('../src/reader/lifetime');
 const { sessionQuery } = await import('../src/session/query');
 const sessionState = await import('../src/session/state');
+const transferServer = await import('../src/knowledge/transfer-server');
 
 afterAll(async () => {
   notifyManager.setScheduler((callback) => setTimeout(callback, 0));
@@ -48,15 +49,19 @@ async function mount(
     loading = false,
     seedSession = true,
     returnTo = null,
+    publicExport = false,
   }: {
     loading?: boolean;
     seedSession?: boolean;
     returnTo?: string | null;
+    publicExport?: boolean;
   } = {},
 ) {
   setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (seedSession) client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+  if (publicExport)
+    client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: ['knowledge_document.public_export'] });
   notifyManager.setScheduler((callback) => callback());
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   await router.load();
@@ -199,6 +204,36 @@ test('an abandoned navigation leaves the committed public document and its exact
     expect(mounted.host.textContent).toContain(knowledgePublicationText);
     expect(signInHref()).toBe(originalHref);
   } finally {
+    await mounted.dispose();
+  }
+});
+
+test('a suspended publication replacement leaves the visible exact export available', async () => {
+  const send = spyOn(transferServer, 'exportKnowledgePublicTransferRequest').mockResolvedValue({
+    state: 'unavailable',
+  });
+  const first = visitOf(knowledgeLiveRequest, knowledgeReady);
+  const next = visitOf(knowledgeLiveRequest, {
+    state: 'ready',
+    document: { ...knowledgeReadyDocument, publicationId: knowledgeOtherRevisionId },
+  });
+  const mounted = await mount(first, knowledgeLiveRequest, { publicExport: true });
+  try {
+    await mounted.suspendNavigation(next, knowledgeLiveRequest);
+    await mounted.click(m.knowledge_transfer_export());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0]).toEqual({
+      data: {
+        representation: 'public',
+        documentId: knowledgeReadyDocument.documentId,
+        revisionId: knowledgeReadyDocument.revisionId,
+      },
+    });
+    await mounted.show(first, knowledgeLiveRequest);
+    expect(mounted.host.textContent).toContain(m.knowledge_transfer_export());
+    expect(mounted.host.textContent).toContain(knowledgePublicationText);
+  } finally {
+    send.mockRestore();
     await mounted.dispose();
   }
 });
