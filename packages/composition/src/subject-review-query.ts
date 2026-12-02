@@ -2,7 +2,7 @@
 export type SubjectReviewQuery = Readonly<{ q?: string; ratingQuestionId?: string }>;
 
 export const SUBJECT_REVIEW_TITLE_LIMIT = 128;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const CONTENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\s\S])/u;
 
 export function normalizeReviewTitle(title: string): string {
   return title.normalize('NFC').toLowerCase().normalize('NFC');
@@ -24,7 +24,7 @@ export function parseSubjectReviewQuery(input: unknown): SubjectReviewQuery | un
     title = normalizeReviewTitle(q.trim());
     if (!title.length || title.length > SUBJECT_REVIEW_TITLE_LIMIT) throw new TypeError('Invalid review title search');
   }
-  if (ratingQuestionId !== undefined && (typeof ratingQuestionId !== 'string' || !UUID.test(ratingQuestionId)))
+  if (ratingQuestionId !== undefined && (typeof ratingQuestionId !== 'string' || !CONTENT_ID.test(ratingQuestionId)))
     throw new TypeError('Invalid review rating question');
   if (title === undefined && ratingQuestionId === undefined) return undefined;
   return {

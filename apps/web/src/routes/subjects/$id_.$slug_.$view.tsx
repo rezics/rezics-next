@@ -196,13 +196,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     if (!isView(params.view) || params.view === 'overview') throw notFound();
     const view = params.view as View;
     const cursor = validateViewCursor(deps.cursor);
-    const rawSearch = new URL(location.publicHref, 'https://rezics.invalid').searchParams;
-    if (rawSearch.getAll('q').length > 1 || rawSearch.getAll('ratingQuestionId').length > 1) throw notFound();
-    const q = deps.q === undefined || typeof deps.q === 'string' ? deps.q : rawSearch.get('q'); // The router JSON-decodes literals such as a numeric title.
     const reviewQuery = validateSubjectReviewQuery(
-      q === undefined && deps.ratingQuestionId === undefined
+      deps.q === undefined && deps.ratingQuestionId === undefined
         ? undefined
-        : { q, ratingQuestionId: deps.ratingQuestionId },
+        : { q: deps.q, ratingQuestionId: deps.ratingQuestionId },
       view,
     );
     let canonical = await awaitSubjectRoute(signal, () =>
