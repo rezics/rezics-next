@@ -109,8 +109,8 @@ the request and the reader has not focused or pointed elsewhere. Retirement clea
 
 Decision: current-entry rows lead with the supplied identity, description and independently admitted Open/Manage
 choices. Optional media states remain visible as secondary information; a missing image never changes action advice.
-Leave is a separate row action that selects one review immediately after that exact row, within the same list item
-in normal flow, following the shared [local-detail pattern](../../../../packages/ui/src/components/list-presentation.mdx#member-reading).
+Leave is a separate row action that places one review immediately after its control in the same row footer,
+following the shared [local-detail pattern](../../../../packages/ui/src/components/list-presentation.mdx#member-reading).
 Opening preserves trigger focus and viewport; Tab reaches the local review actions. Only explicit Cancel or Discard
 returns focus to the captured live opener with `preventScroll`. Escape retains the review, including an uncertain
 intent's explicit command-discard action. Selection, page or admission retirement clears obsolete opener effects

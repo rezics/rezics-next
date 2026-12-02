@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import example from '../src/kernel/recorded/my-realms.json';
+import { interfaceCursors, interfaceInventory, interfaceRealmId } from '../src/kernel/fake/realm-home-interface';
 import { formatMyRealmsCurrent } from '../src/community/my-realms-native';
 import { MyRealmsPageView } from '../src/community/my-realms-page';
 import { m } from '../src/paraglide/messages.js';
@@ -80,6 +81,18 @@ test('installed My Realms projection keeps one bounded ordered native page with 
   const { data } = await oversized.me.realms.get();
   if (!data) throw new Error('Expected the concrete oversized fixture.');
   expect(() => formatMyRealmsCurrent(data)).toThrow('My Realms page exceeded its installed page bound');
+});
+
+test('routed My Realms fixtures carry native management advice and keep withheld actions prohibited', () => {
+  const member = formatMyRealmsCurrent(interfaceInventory(interfaceCursors.member)!).realms[0]!;
+  expect(member.realmId).toBe(interfaceRealmId);
+  expect(member.current.actions.manage).toMatchObject({
+    state: 'available',
+    path: `/v1/realms/${interfaceRealmId}/settings`,
+  });
+  const withheld = formatMyRealmsCurrent(interfaceInventory(interfaceCursors.withheld)!).realms[0]!;
+  expect(withheld.current.actions.enter.state).toBe('prohibited');
+  expect(withheld.current.actions.manage.state).toBe('prohibited');
 });
 
 test('selected leave admission freezes the Account episode, advice, key and credential through uncertainty', () => {
@@ -202,8 +215,7 @@ test('rendered current rows expose only admitted destinations and retain supplie
   }
 });
 
-// Authored for the dev verifier; the source window does not execute acceptance.
-test('one leave review follows the exact later row while independent current action advice stays on each row', async () => {
+test('one leave review follows the selected row’s Leave control and independent advice stays on each row', async () => {
   const admitted = itemAt(0);
   const source = itemAt(1);
   const withheld: MyRealmsNativeItem = {
@@ -229,8 +241,10 @@ test('one leave review follows the exact later row while independent current act
   expect(rows).toHaveLength(2);
   expect(markup.match(/data-slot="my-realms-leave-review"/gu)).toHaveLength(1);
   expect(rows[0]).not.toContain('my-realms-leave-review');
-  expect(rows[1]).toContain('my-realms-leave-review');
-  expect(rows[1]!.indexOf('data-slot="my-realms-leave-review"')).toBeGreaterThan(rows[1]!.indexOf('</article>'));
+  const footer = rows[1]!.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/u)?.[1];
+  expect(footer).toMatch(
+    /aria-expanded="true"[^>]*>[\s\S]*?<\/button><section\b[^>]*data-slot="my-realms-leave-review"/u,
+  );
   const review = markup.split('data-slot="my-realms-leave-review"')[1]!.split('</section>')[0]!;
   expect(review).toContain(`<h3`);
   expect(review).toContain(selected.name);

@@ -1,8 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
-import { PageStory, PatternStory, pageReady } from './page';
-import { interfaceCursors, interfaceRealmTitle } from '../kernel/fake/realm-home-interface';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { PageStory, PatternStory, pageReady, type PageStoryContext } from './page';
+import {
+  interfaceCursors,
+  interfaceRealmId,
+  interfaceRealmTitle,
+  interfaceSpaceAddress,
+  interfaceSpaceTitle,
+} from '../kernel/fake/realm-home-interface';
 import { MyRealmsPageView } from '../community/my-realms-page';
 import type {
   MyRealmsCurrentController,
@@ -12,6 +18,7 @@ import type {
 import { formatMyRealmsCurrent } from '../community/my-realms-native';
 import recording from '../kernel/recorded/my-realms.json';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 
 // The entry state uses the recorder's actual response. Leave operation states exercise only the selected review UI.
 const recorded = formatMyRealmsCurrent(recording as unknown as MyRealmsNativePage);
@@ -211,18 +218,44 @@ export const UncertainExactRetry: Story = {
   },
 };
 
+const routedMemberPath = `/realms?cursor=${interfaceCursors.member}`;
+let routedMemberContext: PageStoryContext | undefined;
+
+function captureRoutedMember(context: PageStoryContext) {
+  routedMemberContext = context;
+  return () => {
+    if (routedMemberContext === context) routedMemberContext = undefined;
+  };
+}
+
 export const RoutedMemberEntry: Story = {
   name: 'Actual route · member entry',
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path={`/realms?cursor=${interfaceCursors.member}`} />
+    <PageStory visitor="Signed In" credentialMode="session" path={routedMemberPath} onReady={captureRoutedMember} />
   ),
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
-    const view = within(within(canvasElement).getByRole('main'));
-    await expect(await view.findByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.my_realms_open() })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.my_realms_manage() })).toBeVisible();
+    const canvas = within(canvasElement);
+    const view = within(canvas.getByRole('main'));
+    const row = within(await view.findByRole('article', { name: interfaceRealmTitle }));
+    const open = row.getByRole('link', { name: m.my_realms_open() });
+    const href = `/${getLocale()}/realms/${interfaceRealmId}`;
+    await expect(open).toHaveAttribute('href', href);
+    await expect(row.getByRole('link', { name: m.my_realms_manage() })).toHaveAttribute('href', `${href}/members`);
     await expect(view.queryByRole('region', { name: m.my_realms_leave_review() })).toBeNull();
+
+    if (!routedMemberContext) throw new Error('The routed member story did not mount.');
+    const { router } = routedMemberContext;
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: interfaceSpaceTitle })).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/spaces/${interfaceSpaceAddress}`);
+
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(`/${getLocale()}${routedMemberPath}`));
+    const restored = within(await canvas.findByRole('article', { name: interfaceRealmTitle }));
+    await expect(restored.getByRole('link', { name: m.my_realms_open() })).toHaveAttribute('href', href);
   },
 };
 
@@ -243,9 +276,7 @@ export const RoutedWithheldDestination: Story = {
 
 export const RoutedDeliberateLeave: Story = {
   name: 'Actual route · deliberate leave review and cancel',
-  render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path={`/realms?cursor=${interfaceCursors.member}`} />
-  ),
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={routedMemberPath} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
@@ -260,9 +291,9 @@ export const RoutedDeliberateLeave: Story = {
     const review = await view.findByRole('region', { name: m.my_realms_leave_review() });
     await expect(leave).toHaveFocus();
     await expect(leave.getBoundingClientRect().top).toBe(top);
-    await expect(review.closest('[data-slot="my-realms-item"]')).toBeNull();
-    await expect(review.parentElement?.tagName).toBe('LI');
-    await expect(review.previousElementSibling).toContainElement(leave);
+    await expect(review.closest('[data-slot="my-realms-item"]')).toBe(leave.closest('[data-slot="my-realms-item"]'));
+    await expect(review.parentElement?.tagName).toBe('FOOTER');
+    await expect(review.previousElementSibling).toBe(leave);
     await expect(leave).toHaveAttribute('aria-controls', review.id);
     await expect(view.getByRole('link', { name: m.my_realms_open() })).toBeVisible();
     await expect(within(review).getByText(m.my_realms_leave_confirm({ realm: interfaceRealmTitle }))).toBeVisible();
