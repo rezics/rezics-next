@@ -840,14 +840,29 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await click(m.home_question_refresh());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
     expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
-    await click(m.home_question_clear());
+    const beforeQuestionSwitch = calls.length;
+    await chooseQuestion(secondQuestion.id);
+    expect(calls.slice(beforeQuestionSwitch).map((call) => [call.method, new URL(call.url).pathname])).toEqual([
+      ['GET', `/v1/rating-questions/${secondQuestion.id}`],
+      ['GET', '/v1/feedItems'],
+    ]);
+    expect(query().get('ratingQuestionId')).toBe(secondQuestion.id);
+    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('kind')).toBe(nativeKind);
+    expect(query().has('cursor')).toBe(false);
+    expect(selectValue(questionControl())).toBe(secondQuestion.id);
+    expect(await questionOptions()).toEqual([m.home_question_all(), secondQuestion.label]);
+
+    const beforeAllQuestions = calls.length;
+    await fixture.choose(m.home_question_label(), m.home_question_all());
+    expect(calls.slice(beforeAllQuestions).map((call) => [call.method, new URL(call.url).pathname])).toEqual([
+      ['GET', '/v1/feedItems'],
+    ]);
+    expect(selectValue(questionControl())).toBe('');
     expect(query().has('ratingQuestionId')).toBe(false);
     expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
-    await chooseQuestion(secondQuestion.id);
-    expect(query().get('ratingQuestionId')).toBe(secondQuestion.id);
-    await click(m.home_question_clear());
 
     // A late selected feed cannot replace a newer cleared public selection, even if abort is ignored.
     let releaseQuestionFeed!: () => void;
