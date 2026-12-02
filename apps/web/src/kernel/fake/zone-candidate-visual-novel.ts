@@ -4,12 +4,16 @@ import { visualNovelPageResponse, visualNovelReadCases } from '../../zones/candi
 
 type RouteRequest = { target?: { route?: unknown } };
 
-function recording(status: number, body: unknown, headers: Record<string, string> = {}): KernelRecording {
+function recording(
+  status: number,
+  body: Record<string, unknown>,
+  headers: Record<string, string> = {},
+): KernelRecording {
   return {
     status,
     headers: { 'content-type': 'application/json', ...headers },
-    body,
-  } as unknown as KernelRecording;
+    ...body,
+  };
 }
 
 function routeName(body: unknown): string | undefined {
@@ -42,7 +46,7 @@ async function answer(zoneId: string, request: Request): Promise<KernelRecording
 /** Exact candidate IDs precede the broad Zone fake and leave every other Zone to its owner. */
 export const routes: FakeRoute[] = Object.keys(visualNovelReadCases).map((zoneId) => ({
   method: 'POST',
-  path: `/api/zones/${zoneId}:readPage`,
+  path: `/v1/zones/${zoneId}:readPage`,
   story: ({ request }) => answer(zoneId, request),
   fixture: ({ request }) => answer(zoneId, request),
 }));

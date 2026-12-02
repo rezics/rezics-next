@@ -252,22 +252,24 @@ function BookHomeLink({ visit, path, children }: { visit: SampleVisit; path: str
   );
 }
 
-function BookHomeSections({ visit }: { visit: SampleVisit }) {
-  const collection = lists.get(collectionPath)!;
-  const chapters = lists.get(chapterPath)!;
-  const guide = lists.get(guidePath)!;
+function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZone }) {
+  const collection = zone.pages.get(collectionPath)!.list!;
+  const chapters = zone.pages.get(chapterPath)!.list!;
+  const guide = zone.pages.get(guidePath)!.list!;
   return (
     <>
       <nav aria-labelledby="book-home-topics" className="books-home-topics">
         <h2 id="book-home-topics">Browse by topic</h2>
         <ul role="list" className="flex min-w-0 flex-wrap gap-2">
-          {topicOptions.map(({ id, label }) => (
-            <li key={id}>
-              <BookHomeLink visit={visit} path={`works/${id}`}>
-                {label}
-              </BookHomeLink>
-            </li>
-          ))}
+          {zone.home.categories
+            .filter(({ destination }) => topicOptions.some(({ id }) => destination.path === `works/${id}`))
+            .map(({ destination: { path, label } }) => (
+              <li key={path}>
+                <BookHomeLink visit={visit} path={path}>
+                  {label}
+                </BookHomeLink>
+              </li>
+            ))}
         </ul>
       </nav>
 
@@ -333,7 +335,7 @@ function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit })
 
 type RenderBookOverview = (work: SampleBookWork) => ReactNode;
 
-function bookReturn(visit: SampleVisit, work: SampleWork) {
+function bookReturn(visit: SampleVisit, work: SampleWork, zone: SampleZone) {
   const query = new URLSearchParams(visit.query);
   const from = query.get('from');
   query.delete('from');
@@ -341,7 +343,7 @@ function bookReturn(visit: SampleVisit, work: SampleWork) {
   if (homeSection && homePaths.has(homeSection)) {
     return { label: 'Back to Books home', href: visit.href('', query, sampleSectionAnchor(homeSection)) };
   }
-  const list = from ? lists.get(from) : undefined;
+  const list = from ? zone.pages.get(from)?.list : undefined;
   if (from && list) return { label: `Back to ${list.title}`, href: visit.href(from, query, sampleWorkAnchor(work.id)) };
   return { label: 'Back to Books catalogue', href: visit.href(catalogue.path, query, sampleWorkAnchor(work.id)) };
 }
@@ -350,12 +352,14 @@ function BookDetail({
   work,
   visit,
   renderOverview,
+  zone,
 }: {
   work: SampleBookWork;
   visit: SampleVisit;
   renderOverview?: RenderBookOverview | undefined;
+  zone: SampleZone;
 }) {
-  const back = bookReturn(visit, work);
+  const back = bookReturn(visit, work, zone);
   return (
     <div className="zone-sample-reading">
       <Button nativeButton={false} render={<a href={back.href} role="link" />} variant="link">
@@ -383,9 +387,9 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
       '',
       {
         title: home.title,
-        render: (visit) => (
+        render: (visit, zone) => (
           <DiscoveryHome
-            data={home}
+            data={zone.home}
             visit={visit}
             renderTabWorks={(works, label, hrefFor) => (
               <CoverRow
@@ -400,7 +404,7 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
               </CoverRow>
             )}
           >
-            <BookHomeSections visit={visit} />
+            <BookHomeSections visit={visit} zone={zone} />
           </DiscoveryHome>
         ),
       },
@@ -423,15 +427,20 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
   for (const work of works) {
     pages.set(bookDetailPath(work), {
       title: work.title,
-      render: (visit) => <BookDetail work={work} visit={visit} renderOverview={renderOverview} />,
+      render: (visit, zone) => <BookDetail work={work} visit={visit} renderOverview={renderOverview} zone={zone} />,
     });
   }
   for (const [path, list] of lists) {
-    pages.set(path, { title: list.title, render: (visit) => <BookListPage list={list} visit={visit} /> });
+    pages.set(path, {
+      title: list.title,
+      list,
+      render: (visit, zone) => <BookListPage list={zone.pages.get(path)?.list ?? list} visit={visit} />,
+    });
   }
   return {
     name: 'Books',
     slug: 'books',
+    home,
     pages,
     menu: [
       { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },

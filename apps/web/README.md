@@ -1633,7 +1633,19 @@ language through the client's `accept-language`.
 - **Growth check:** `tests/realm-pages-cost.test.ts`: `the Realm page reads its fixed set once, however many boards, publications and memberships there are` at 1, 10 and 100
 
 Decision: when the Realm is unavailable, the page shows its own unavailable state and never substitutes Global boards or publications.
-Decision: `RealmCommunityBoards` is the one community shelf and shows native recent discussion prefixes when home or board-shelf admits them; membership completion restores the header control rather than a shelf heading.
+Decision: the addressed Realm and its canonical carried Space share the Home, Categories, Tags, Catalogue, Publications,
+About and permission-gated Settings views. Home merges only the admitted recent board prefixes by creation time, with
+bounded opening-post excerpts and the supplied public reply count. The Home board return opens Home. Categories uses
+admitted board rows and its ordinary cursor and focus return. Publications keeps its own page and focus. Bare links
+open Home. Existing shelf nodes and catalogue/schedule fragments select their matching views.
+The carried Space title stays visible as route context. About and the Home sidebar display the same Realm description,
+public count and rules. Settings reuses the admitted appearance, rules, schedule, members, questions, moderation,
+access and lifecycle controls. A public or ordinary member visit does not expose those tools.
+A Realm tag directory requires a scoped Content tag observation. The installed Kernel Home and board shelf do not
+return this observation, so the live view reports unavailable. The populated Storybook view supplies its own scoped
+directory and thread links. The layout and view changes add no Kernel requests to the existing Home admission.
+
+Decision: `RealmCommunityBoards` renders the Categories shelf and shows native recent discussion prefixes when home or board-shelf admits them; membership completion restores the header control rather than a shelf heading.
 Decision: the VN Realm catalogue-to-community walk uses actual seeded work identities. `seed:dev` still publishes a Global Board, so the walk creates one public visual-novel Realm through the documented Space, Realm, Board, thread and publication commands, then discovers or opens that Realm. It never substitutes Global.
 
 ### Realm claim review
