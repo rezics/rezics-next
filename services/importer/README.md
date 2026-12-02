@@ -453,3 +453,28 @@ Acquisition and staging are linear in supplied bytes; per-record conversion/publ
 | Coordinator                   | Acquire/convert/stage once to EOF before effects, seal with prefix pages of 100, then keyset reconcile: O(input bytes+S log R).                          | `tests/importer-reconciliation-growth.test.ts`, `tests/importer-growth.test.ts`                                             |
 | Session ownership             | Exact source lease; acquire ≤2 point statements, busy ≤1 plus transaction controls.                                                                      | `tests/importer-reconciliation-growth.test.ts`, `tests/import-session.test.ts`                                              |
 | Kernel writes/fences          | Per record q≤300; envelopes ≤100 commands/65,536 bytes; planning/dispatch bounded by q and exact tuple fences.                                           | `tests/import-fetch-growth.test.ts`, `tests/importer-growth.test.ts`                                                        |
+
+### Geographic place proposals
+
+Use the ordinary on-demand tool with one explicit Subject and one Wikidata item.
+
+```sh
+bun services/importer/src/on-demand/cli.ts place-acquire --item Q733748 --languages en,ja > .temp/tokyo-dome.json
+bun services/importer/src/on-demand/cli.ts place-submit --api https://api.rezics.example \
+  --subject <place-subject-uuid> --snapshot .temp/tokyo-dome.json --key <stable-request-key>
+```
+
+The authenticated submit command requires `geo:import`. A receipt supplies the exact candidate
+ID for an independently authorized `geo:manage` reviewer. A candidate is eligible for selection
+only on the explicitly corresponding Subject. Retry the same retained snapshot and key against the
+same API origin when delivery is uncertain. Retain the same language profile across refreshes.
+
+The input is [CC0 structured data](https://www.wikidata.org/wiki/Wikidata:Licensing) from
+[Special:EntityData](https://www.wikidata.org/wiki/Wikidata:Data_access/en). Each snapshot retains
+the exact item, revision, SHA-256 of its input bytes and pinned citation. The converter keeps source
+language for labels, aliases and street addresses, separates country claims from immediate
+administrative parent claims, and preserves Earth point claim identifiers for the reviewer. Omitted
+qualified, historical or conflicting source claims in the review gaps do not change the adopted
+version. A postal code is indexed only when explicitly asserted. The fixed review input is
+[`wikidata-gazetteer.jsonl`](tests/fixtures/wikidata-gazetteer.jsonl). Its lines are field excerpts
+from the cited revisions for controlled verification.

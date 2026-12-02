@@ -117,7 +117,7 @@ async function header(client: Client, route: number, collectionId: string, owner
         `SELECT revision, source_generation::text AS "sourceGeneration", visibility, created_at::text AS "createdAt"
      FROM library.collection
      WHERE route=$1 AND collection_id=$2 AND curator_account_id=$3 AND state='active'
-       AND membership_kind='dynamic' AND builtin_kind IS NULL AND rule_filter IS NOT NULL
+       AND membership_kind='dynamic' AND builtin_kind IS NULL AND (rule_filter IS NOT NULL OR rule_geo IS NOT NULL)
        AND rule_sort IS NOT NULL AND rule_release_digest IS NOT NULL${lock ? ' FOR UPDATE' : ''}`,
         [route, collectionId, owner],
       )
@@ -195,6 +195,7 @@ async function prepareSelection(
     const rule = await readSavedCollectionRule(client, route, collectionId);
     if (!rule || rule.collectionRevision !== current.revision || rule.sourceGeneration !== current.sourceGeneration)
       throw unavailable();
+    if (rule.geo) throw new ProblemError('unsupported_query');
     return { header: current, rule };
   });
   // Core retries acquire fresh authority, but a changed definition must still refuse this selection.

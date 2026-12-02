@@ -1,4 +1,4 @@
-import type { PageRead } from '@rezics/composition';
+import { typeListGeoMatch, type PageRead, type TypeListGeoMatch } from '@rezics/composition';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,6 +89,7 @@ export type ObservedSearchPage = {
     type: string;
     labels: Record<string, string>;
     summary: unknown;
+    geo?: TypeListGeoMatch;
   }[];
   next: string | null;
 };
@@ -128,10 +129,12 @@ export function admitObservedSearchPage(read: PageRead, body: unknown): Observed
       Object.keys(row).some((key) => key === 'ownerId' || key === 'mounts' || key === 'sources')
     )
       return;
+    const geo = read.body.geo === undefined ? undefined : typeListGeoMatch(row.geo);
+    if (read.body.geo !== undefined && !geo) return;
     const identity = row.id.toLowerCase();
     if (seen.has(identity)) continue;
     seen.add(identity);
-    subjects.push({ id: row.id, type: row.type, labels: row.labels, summary: row.summary });
+    subjects.push({ id: row.id, type: row.type, labels: row.labels, summary: row.summary, ...(geo ? { geo } : {}) });
   }
   return { subjects, next: body.next };
 }
