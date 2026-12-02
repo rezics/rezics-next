@@ -5,9 +5,9 @@ type Notebook = Routes['accounts'][':accountId']['knowledge']['notebooks'][':not
 type Document = Notebook['documents'][':documentId'];
 type Revise = Routes['knowledge']['documents'][':id']['revisions']['$revise']['post'];
 type Page = NonNullable<Notebook['outline']['get']['query']>;
-type NotebookParams = { notebookId: string };
+type NotebookParams = { id: string };
 type DocumentParams = NotebookParams & { documentId: string };
-type OwnerParams = NotebookParams & { accountId: string };
+type OwnerParams = { notebookId: string; accountId: string };
 type MemberParams = OwnerParams & { collaboratorId: string };
 type RealmParams = OwnerParams & { realmId: string };
 type Role = 'reader' | 'editor';
@@ -69,10 +69,10 @@ type NotebookCollaborators = {
 
 /** Derive the additional paths from existing Knowledge wire methods until ordinary Kernel emission publishes them. */
 export type KnowledgeCollaborationRoutes = Routes['knowledge'] extends {
-  notebooks: { ':notebookId': { collaboration: unknown } };
+  notebooks: { ':id': { collaboration: unknown } };
 }
   ? Routes['knowledge']
-  : Routes['knowledge'] & { notebooks: { ':notebookId': { collaboration: NotebookCollaboration } } };
+  : Routes['knowledge'] & { notebooks: { ':id': { collaboration: NotebookCollaboration } } };
 
 export type KnowledgeCollaboratorRoutes = Notebook extends { collaborators: unknown }
   ? Routes['accounts']

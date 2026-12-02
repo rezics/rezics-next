@@ -1172,7 +1172,7 @@ export const readKnowledgeCollaborationVisit = createServerFn({ method: 'POST' }
     if ('state' in identity) return { state: identity.state };
     try {
       const result = await kernelClient()
-        .knowledge.notebooks({ notebookId: data.notebookId })
+        .knowledge.notebooks({ id: data.notebookId })
         .collaboration.get({ headers: { authorization: identity.authorization }, fetch: notebookFetch });
       return result.status === 200 && !result.error
         ? admitKnowledgeCollaboration(result.data, data.notebookId)
@@ -1306,7 +1306,7 @@ export const readKnowledgeCollaborativeOutline = createServerFn({ method: 'POST'
     if ('state' in identity) return identity;
     try {
       const result = await kernelClient()
-        .knowledge.notebooks({ notebookId: data.notebookId })
+        .knowledge.notebooks({ id: data.notebookId })
         .collaboration.outline.get({
           query: {
             limit: KNOWLEDGE_NAVIGATION_PAGE_LIMIT,
@@ -1335,7 +1335,7 @@ export const readKnowledgeCollaborativeHead = createServerFn({ method: 'POST' })
     }
     try {
       const result = await kernelClient()
-        .knowledge.notebooks({ notebookId: data.address.notebookId })
+        .knowledge.notebooks({ id: data.address.notebookId })
         .collaboration.documents({ documentId: data.address.documentId })
         .get({ headers: { authorization: identity.authorization }, fetch: notebookFetch });
       const head = await admitKnowledgePrivateHead(result.status, result.error ? null : result.data, {
@@ -1365,7 +1365,7 @@ export const reviseKnowledgeCollaborativeHead = createServerFn({ method: 'POST' 
     if ('state' in identity) return identity;
     try {
       const result = await kernelClient()
-        .knowledge.notebooks({ notebookId: data.notebookId })
+        .knowledge.notebooks({ id: data.notebookId })
         .collaboration.documents({ documentId: data.documentId })
         .patch(knowledgeRevisionBody(data), {
           headers: { authorization: identity.authorization, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
@@ -1392,7 +1392,7 @@ export const readKnowledgeCollaborativeComparison = createServerFn({ method: 'PO
     if ('state' in identity) return identity;
     try {
       const result = await kernelClient()
-        .knowledge.notebooks({ notebookId: data.address.notebookId })
+        .knowledge.notebooks({ id: data.address.notebookId })
         .collaboration.documents({ documentId: data.address.documentId })
         .compare.get({ query: data.pair, headers: { authorization: identity.authorization }, fetch: notebookFetch });
       return await admitKnowledgeHistoryComparison(result.status, result.error ? null : result.data, {
