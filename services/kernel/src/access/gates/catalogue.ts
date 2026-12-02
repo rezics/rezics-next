@@ -35,6 +35,7 @@ export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const KNOWLEDGE_COLLABORATION_GATE = 'knowledge_collaboration';
 export const KNOWLEDGE_PORTABILITY_GATE = 'knowledge_portability';
 export const PAYMENT_METHODS_GATE = 'payment_methods';
 export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
@@ -67,7 +68,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === 'profile_search' ||
     group === DEVICE_AUTHORIZATION_GATE ||
     group === 'content_favorites' ||
-    group === 'knowledge_collaboration' ||
+    group === KNOWLEDGE_COLLABORATION_GATE ||
     group === 'community_poll_directory' ||
     group === 'realm_thread_tags' ||
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
