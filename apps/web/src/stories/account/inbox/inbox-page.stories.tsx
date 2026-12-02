@@ -43,11 +43,16 @@ async function rowsReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await inboxNoticeList(canvasElement);
 }
 
-const recordedPostHref = '/threads/01a17a3b-0884-721b-91ef-d7ffd7bb58f1#post-01a17a3b-0884-721b-91ef-d7ffd7bb58f2';
+const recordedThreadId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f1';
+const recordedPostId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f2';
+
+function recordedPostHref() {
+  return `/${getLocale()}/threads/${recordedThreadId}/current-discussion?post=${recordedPostId}#post-${recordedPostId}`;
+}
 
 async function readablePostAnchor({ canvasElement }: { canvasElement: HTMLElement }) {
   const list = within(await within(canvasElement).findByRole('list', { name: m.inbox_heading() }));
-  await expect(list.getAllByRole('link')[0]).toHaveAttribute('href', recordedPostHref);
+  await expect(list.getByRole('link', { name: 'A useful update summary' })).toHaveAttribute('href', recordedPostHref());
 }
 
 async function emptyReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -216,13 +221,13 @@ export const RowOverlay: Story = {
   play: readablePostAnchor,
 };
 
-const reportHref = '/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3';
+const reportHref = () => `/${getLocale()}/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3`;
 
 export const ReporterAvailable: Story = {
   render: () => <InboxStory fixture="report-available" />,
   play: async ({ canvasElement }) => {
     const list = within(await inboxNoticeList(canvasElement));
-    await expect(list.getByRole('link', { name: m.moderation_actioned() })).toHaveAttribute('href', reportHref);
+    await expect(list.getByRole('link', { name: m.moderation_actioned() })).toHaveAttribute('href', reportHref());
   },
 };
 
@@ -230,7 +235,7 @@ export const ReporterUnavailable: Story = {
   render: () => <InboxStory fixture="report-unavailable" />,
   play: async ({ canvasElement }) => {
     const list = within(await inboxNoticeList(canvasElement));
-    await expect(list.getByRole('link', { name: m.moderation_dismissed() })).toHaveAttribute('href', reportHref);
+    await expect(list.getByRole('link', { name: m.moderation_dismissed() })).toHaveAttribute('href', reportHref());
     await expect(list.queryByText(m.inbox_unavailable_item())).toBeNull();
   },
 };
@@ -549,7 +554,10 @@ export const SeenDeniedAccessRecovery: Story = {
     await within(status).findByText(m.inbox_seen_readable());
     await expect(main.queryByText(m.inbox_empty())).toBeNull();
     const rows = await main.findByRole('list', { name: m.inbox_heading() });
-    await expect(within(rows).getAllByRole('link')[0]).toHaveAttribute('href', recordedPostHref);
+    await expect(within(rows).getByRole('link', { name: 'A useful update summary' })).toHaveAttribute(
+      'href',
+      recordedPostHref(),
+    );
     await expect(rows.querySelector('[data-unread="true"]')).not.toBeNull();
     await expect(inboxSeenRecoveryStory.commands).toHaveLength(1);
     const original = inboxSeenRecoveryStory.commands[0]!;
