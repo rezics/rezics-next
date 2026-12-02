@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { BookAudienceProvider, BookFriendsFollowing, BookReadingStatus } from '../../../features/pages/book-audience';
 import { book, bookSparse } from '../../../kernel/fixtures/book-showcase';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { bookAudienceFixture } from '../../support/book-audience-fixture';
 
@@ -44,8 +45,9 @@ type Story = StoryObj<typeof meta>;
 export const ReadersAndEmptyFriends: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const status = canvas.getByRole('list', { name: 'Reading status' });
-    await expect(within(status).getByText('1,438 people are currently reading')).toBeVisible();
-    await expect(within(status).getByText('4,094 people want to read')).toBeVisible();
+    const numbers = new Intl.NumberFormat(getLocale());
+    await expect(within(status).getByText(numbers.format(1438) + ' people are currently reading')).toBeVisible();
+    await expect(within(status).getByText(numbers.format(4094) + ' people want to read')).toBeVisible();
     const groups = status.querySelectorAll('[data-slot="avatar-group"]');
     await expect(groups).toHaveLength(2);
     for (const group of groups) await expect(group.querySelectorAll('[data-slot="avatar"]')).toHaveLength(3);
@@ -54,8 +56,8 @@ export const ReadersAndEmptyFriends: Story = {
     await expect(within(friends).getByText('No one you know has read this book.')).toBeVisible();
     const recommend = within(friends).getByRole('button', { name: 'Recommend it to a friend' });
     await userEvent.click(recommend);
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Share book' });
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Copy link' })).toBeVisible());
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.book_share_title() });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: m.book_share_copy() })).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(recommend).toHaveFocus());
   },
