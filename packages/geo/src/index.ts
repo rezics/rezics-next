@@ -49,6 +49,7 @@ export const GEO_RADIUS_LIMIT_METERS = 100_000;
 export const GEO_INTERSECTION_VERTEX_LIMIT = 4096;
 export const GEO_MAX_ZOOM = 22;
 
+export type * from './place.ts';
 export {
   GEO_SEARCH_CRITERIA_MAX_BYTES,
   GeoSearchCriteriaError,
