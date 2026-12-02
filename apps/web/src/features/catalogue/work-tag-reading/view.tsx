@@ -69,33 +69,31 @@ function TagDetails({
   }
 
   return (
-    <div className="grid min-w-0 gap-2 border-t border-border/70 pt-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
         <a
           data-tag-action="browse"
           href={queryHref(concept.href, conceptQuery)}
           lang={label.lang ?? undefined}
           dir="auto"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), compactWrap, 'min-h-11 min-w-11')}
+          className="inline-block min-h-7 max-w-full rounded-sm py-1 font-medium wrap-anywhere text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {label.text}
         </a>
-        <a
-          data-tag-action="evidence"
-          href={queryHref(concept.href, evidenceQuery)}
-          className={cn(buttonVariants({ variant: 'link', size: 'sm' }), compactWrap, 'underline')}
-        >
-          {m.subject_work_tag_why({}, o)}
-        </a>
-      </div>
-      {row.hasSpoilerQualifier ? (
-        <p className="text-xs text-muted-foreground">
-          {m.subject_work_tag_spoiler_level({ level: row.spoilerLevel }, o)}
-        </p>
-      ) : null}
-      <div className="min-w-0 [overflow-wrap:anywhere]">
         <SourceTagWeight statement={row.statement} locale={locale} showAbsent />
+        {row.hasSpoilerQualifier && (
+          <span className="text-xs text-muted-foreground">
+            {m.subject_work_tag_spoiler_level({ level: row.spoilerLevel }, o)}
+          </span>
+        )}
       </div>
+      <a
+        data-tag-action="evidence"
+        href={queryHref(concept.href, evidenceQuery)}
+        className={cn(buttonVariants({ variant: 'link', size: 'sm' }), compactWrap, 'min-h-7 px-1 underline')}
+      >
+        {m.subject_work_tag_why({}, o)}
+      </a>
     </div>
   );
 }
@@ -199,15 +197,12 @@ export function WorkTagReadingView({
       ) : null}
       <dl className="grid min-w-0 gap-4">
         {[...facets.entries()].map(([property, facet]) => (
-          <div
-            key={property}
-            className="grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] sm:items-start"
-          >
-            <dt lang={facet.label.lang ?? undefined} dir="auto" className="min-w-0 text-sm text-muted-foreground">
+          <div key={property} className="grid min-w-0 gap-1">
+            <dt lang={facet.label.lang ?? undefined} dir="auto" className="min-w-0 text-sm font-semibold">
               {facet.label.text}
             </dt>
             <dd>
-              <ul aria-label={facet.label.text} className="grid min-w-0 gap-2">
+              <ul aria-label={facet.label.text} className="min-w-0 divide-y divide-border/60 text-sm">
                 {facet.rows.map((row) => (
                   <li key={row.key} data-tag-index={model.rows.indexOf(row)} className="min-w-0">
                     <TagDetails
