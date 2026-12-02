@@ -28,6 +28,15 @@ export type RequirementSubject = Pick<SubjectRead, 'subject' | 'related'>;
 export type Platform = { id: string; label: string; language: string | null };
 type RequirementTier = (typeof tierProperties)[number];
 
+function requirementsEdition(definitions: RequirementDefinitions, type: string): boolean {
+  const properties = definitions.types[type]?.properties;
+  return (
+    !!properties?.includes(editionProperty) &&
+    tierProperties.some((property) => properties.includes(property)) &&
+    isA(definitions, type, releaseType)
+  );
+}
+
 export function gameRequirementsScope(definitions: RequirementDefinitions, type: string): 'release' | 'work' | null {
   const descriptor = definitions.types[type];
   if (!descriptor) return null;
@@ -46,10 +55,8 @@ export function gameRequirementsScope(definitions: RequirementDefinitions, type:
     !workLink.targets?.some((target) => isA(definitions, type, target))
   )
     return null;
-  return gameRequirementsScope(definitions, releaseType) === 'release' &&
-    definitions.types[releaseType]?.properties.includes(editionProperty)
-    ? 'work'
-    : null;
+  // The work descriptor includes inverse-link holder types. Their property definitions stay on those holders' pages.
+  return requirementsEdition(definitions, releaseType) ? 'work' : null;
 }
 
 function isUnspoiled(statement: GameStatement): boolean {
@@ -155,9 +162,7 @@ export function readGameRequirementsWindow(input: {
       groups: [],
       unsupported: [],
       editions: [],
-      editionTypes: Object.keys(definitions.types).filter(
-        (type) => gameRequirementsScope(definitions, type) === 'release',
-      ),
+      editionTypes: Object.keys(definitions.types).filter((type) => requirementsEdition(definitions, type)),
       editionsAdmitted: true,
       next: null,
       caughtUp: true,
