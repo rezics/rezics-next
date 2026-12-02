@@ -12,6 +12,7 @@ import {
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
 import { fromPlainText } from '@rezics/document';
+import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import type { SubjectPageData } from '../../features/pages/subject';
 import {
   book,
@@ -242,6 +243,7 @@ export function bookShowcasePage(
   const plan = planReads(platformRegistry, resolved.document, {
     subject: id,
     context,
+    ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
     ...(options.continuation ? { continuation: options.continuation } : {}),
   });
   const selected = options.continuation ? plan.nodes[options.continuation.node] : undefined;

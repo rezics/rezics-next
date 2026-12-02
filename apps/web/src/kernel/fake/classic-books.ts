@@ -12,6 +12,7 @@ import {
 import profileJson from '@rezics/composition/profiles/platform.json';
 import type { KernelClient } from '@rezics/client';
 import { fromPlainText, serializeDocument } from '@rezics/document';
+import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
@@ -249,7 +250,8 @@ export async function classicBookPage({ target, languages, continuation }: PageI
   const read = await pageSubjectRead(id, locale, target.realm);
   const type = read.subject.type;
   const template = { type, bases: release.types[type]!.bases };
-  const resolved = resolveView(profile, template, target.view ?? 'overview');
+  const view = target.view ?? 'overview';
+  const resolved = resolveView(profile, template, view);
   if (!resolved) return;
   const context: NonNullable<SubjectPageData['context']> = target.realm
     ? { id: target.realm, population: { kind: 'realm', id: target.realm, title: 'World Literature' } }
@@ -257,6 +259,7 @@ export async function classicBookPage({ target, languages, continuation }: PageI
   const plan = planReads(platformRegistry, resolved.document, {
     subject: id,
     context,
+    ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
     ...(continuation ? { continuation } : {}),
   });
   const selected = continuation ? plan.nodes[continuation.node] : undefined;
