@@ -142,7 +142,10 @@ export function GameReleaseRequirements({
                           {title.text}
                         </h4>
                         {statements.map((statement) => (
-                          <div key={statement.id} className="min-w-0 space-y-3 rounded-md border border-border p-3">
+                          <div
+                            key={statement.id}
+                            className="min-w-0 space-y-3 border-t border-border pt-3 first-of-type:border-t-0 first-of-type:pt-0"
+                          >
                             <dl className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 text-sm">
                               {statement.qualifiers.map((part, index) => {
                                 const field = label(part.property.id);
