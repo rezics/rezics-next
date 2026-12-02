@@ -1,5 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
-import { createServerFn, requestForStory, setStoryRequestContext } from '../.storybook/react-start';
+import {
+  createServerFn,
+  getRequest,
+  prepareStoryServerRequests,
+  requestForStory,
+  setStoryRequestContext,
+  storySessionCsrfToken,
+} from '../.storybook/react-start';
 import { env } from '../.storybook/cloudflare-workers';
 import { prepareSession, sessionSubject, viewerCredential } from '../src/session/request';
 
@@ -77,4 +84,33 @@ test('story session normalization preserves the unsupported configured Library v
 
   setStoryRequestContext({ visitor: 'Signed Out', url: '/en/subjects/fieldnotes/details' });
   expect(await readSession()).toMatchObject({ state: 'signed-out', csrfToken: null });
+});
+
+test('an opted-in story server call preserves the submitted CSRF and requires the synthetic session token', async () => {
+  setStoryRequestContext({ visitor: 'Signed In', url: '/en/check-in' });
+  const release = prepareStoryServerRequests();
+  const write = createServerFn({ method: 'POST' }).handler(async (_input: { headers?: HeadersInit }) => {
+    const request = getRequest();
+    await prepareSession(request, env);
+    return {
+      method: request.method,
+      token: request.headers.get('X-CSRF-Token'),
+      subject: sessionSubject(request),
+    };
+  });
+
+  try {
+    const token = storySessionCsrfToken();
+    await expect(write({ headers: { 'X-CSRF-Token': token } })).resolves.toEqual({
+      method: 'POST',
+      token,
+      subject: 'story-viewer',
+    });
+    await expect(write({ headers: { 'X-CSRF-Token': 'wrong' } })).rejects.toMatchObject({
+      problem: { status: 403, code: 'forbidden' },
+    });
+    expect(getRequest().headers.get('X-CSRF-Token')).toBeNull();
+  } finally {
+    release();
+  }
 });

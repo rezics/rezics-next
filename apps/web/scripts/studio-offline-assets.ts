@@ -66,28 +66,30 @@ export function studioOfflineAssets(appRoot: string): Plugin {
         name: 'studio-draft-offline',
       });
     },
-    generateBundle(_options, bundle) {
-      const main = this.getFileName(entry);
-      const files = new Set<string>();
-      const styles = new Set<string>();
-      function collect(name: string) {
-        if (files.has(name)) return;
-        const unit = bundle[name];
-        if (!unit || !/^assets\/[a-zA-Z0-9._/-]+$/.test(name)) throw new Error('Invalid Studio offline output path');
-        files.add(name);
-        if (unit.type !== 'chunk') return;
-        for (const css of unit.viteMetadata?.importedCss ?? []) {
-          collect(css);
-          styles.add(css);
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const main = this.getFileName(entry);
+        const files = new Set<string>();
+        const styles = new Set<string>();
+        function collect(name: string) {
+          if (files.has(name)) return;
+          const unit = bundle[name];
+          if (!unit || !/^assets\/[a-zA-Z0-9._/-]+$/.test(name)) throw new Error('Invalid Studio offline output path');
+          files.add(name);
+          if (unit.type !== 'chunk') return;
+          for (const css of unit.viteMetadata?.importedCss ?? []) {
+            collect(css);
+            styles.add(css);
+          }
+          for (const asset of unit.viteMetadata?.importedAssets ?? []) collect(asset);
+          for (const dependency of [...unit.imports, ...unit.dynamicImports]) collect(dependency);
         }
-        for (const asset of unit.viteMetadata?.importedAssets ?? []) collect(asset);
-        for (const dependency of [...unit.imports, ...unit.dynamicImports]) collect(dependency);
-      }
-      collect(main);
-      this.emitFile({
-        type: 'asset',
-        fileName: shell.slice(1) + 'index.html',
-        source: `<!doctype html>
+        collect(main);
+        this.emitFile({
+          type: 'asset',
+          fileName: shell.slice(1) + 'index.html',
+          source: `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -104,12 +106,13 @@ export function studioOfflineAssets(appRoot: string): Plugin {
 </body>
 </html>
 `,
-      });
-      this.emitFile({
-        type: 'asset',
-        fileName: shell.slice(1) + 'worker.js',
-        source: offlineWorker('rezics-studio-offline-' + main, [shell, ...[...files].map((file) => '/' + file)]),
-      });
+        });
+        this.emitFile({
+          type: 'asset',
+          fileName: shell.slice(1) + 'worker.js',
+          source: offlineWorker('rezics-studio-offline-' + main, [shell, ...[...files].map((file) => '/' + file)]),
+        });
+      },
     },
   };
 }

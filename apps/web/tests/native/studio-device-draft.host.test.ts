@@ -209,8 +209,8 @@ nativeTest(
 
       await context.setOffline(true);
       const revoked = await openOffline(context, offlineHref);
-      await unlockOffline(revoked, passphrase);
-      await expectPage(revoked.getByRole('status')).toHaveText('The recovery passphrase did not unlock this draft.');
+      await expectPage(revoked.getByText('This offline draft address is unavailable.', { exact: true })).toBeVisible();
+      await expectPage(revoked.getByLabel('Recovery passphrase', { exact: true })).toHaveCount(0);
       await expectPage(revoked.getByLabel('Draft title', { exact: true })).toHaveCount(0);
       await revoked.close();
 
