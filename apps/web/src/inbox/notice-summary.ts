@@ -5,6 +5,11 @@ import type { InboxNotice } from './inbox-decode';
 export function inboxNoticeSummary({ kind, summary }: Pick<InboxNotice, 'kind' | 'summary'>): string | undefined {
   if (kind === 'reply' && summary === 'replied in a discussion') return m.inbox_notice_reply_summary();
   if (kind === 'mention' && summary === 'mentioned you') return m.inbox_notice_mention_summary();
+  if (kind === 'geo_subscription') {
+    if (summary === 'a place entered a subscribed area') return m.inbox_geo_place_entered();
+    if (summary === 'a place left a subscribed area') return m.inbox_geo_place_left();
+    if (summary === 'new public activity in a subscribed area') return m.inbox_geo_activity_published();
+  }
   if (kind !== 'moderation_decision') return summary;
 
   switch (summary) {
