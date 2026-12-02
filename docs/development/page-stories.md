@@ -82,9 +82,8 @@ Browser acceptance is pending.
 | Web `/knowledge/new`, Subject chooser and signed-out return with the exact Subject | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#ChooseSubject, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedOutHandoff | `pages-knowledge-create-entry--choose-subject`, `pages-knowledge-create-entry--signed-out-handoff` |
 | Web `/search/characters`, default platform closure | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed | `pages-discover-character-search--closed` |
 
-Shelf writes and signed-in Knowledge creation remain open in routed coverage. The closed Character Search story
-covers the current refusal. Admitted Character and Release Search coverage depends on current-reader binding in
-their installed Web producers. The published catalogue at `13e4810fb3d8` indexed these entries.
+The closed Character Search story covers the current refusal. Admitted Character and Release Search coverage
+depends on current-reader binding in their installed Web producers. The published catalogue at `13e4810fb3d8` indexed these entries.
 Browser acceptance is pending.
 
 ## Installed organization, operator, board and watch management
@@ -96,7 +95,18 @@ Browser acceptance is pending.
 | Shared `/settings#watches`, switch subscription kind and recover a removal | apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#Inventory, apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#RetryRemoval | `pages-account-settings-watch-management--inventory`, `pages-account-settings-watch-management--retry-removal` |
 | Web `/boards`, public directory and exact next-page retry | apps/web/src/stories/community/boards/board-directory-route.stories.tsx#FirstPage, apps/web/src/stories/community/boards/board-directory-route.stories.tsx#ContinueAndRetry | `pages-community-board-directory-route--first-page`, `pages-community-board-directory-route--continue-and-retry` |
 
-Build and browser acceptance for these entries are pending.
+The published catalogue at `97a23d0e409` indexed all eleven entries. Browser acceptance is pending.
+
+## Saved Shelf, private Knowledge, Reading Insights and device authorization
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Shared `/settings#display`, recover a Shelf layout save and read the stored version | apps/web/src/stories/account/preferences/settings-shelf-defaults.stories.tsx#SaveLayoutReadback | `pages-account-settings-shelf-defaults--save-layout-readback` |
+| Web `/knowledge/new`, privately create a notebook and document and read its exact head, or withhold commands without the grants | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedInCreate, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#CreateNotGranted | `pages-knowledge-create-entry--signed-in-create`, `pages-knowledge-create-entry--create-not-granted` |
+| Web `/library/insights`, open a genuine empty year, retry the private overview and withhold it after refusal | apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#OpenEmptyYear, apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#RetryRead, apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#DeniedReader | `pages-library-reading-insights-route--open-empty-year`, `pages-library-reading-insights-route--retry-read`, `pages-library-reading-insights-route--denied-reader` |
+| Auth `/device`, signed-out return, explicit approval, missing platform grant and recovery from a stale review | apps/auth/src/stories/account/security/device-authorization.stories.tsx#SignedOut, apps/auth/src/stories/account/security/device-authorization.stories.tsx#GrantedApproval, apps/auth/src/stories/account/security/device-authorization.stories.tsx#MissingGrant, apps/auth/src/stories/account/security/device-authorization.stories.tsx#StaleReviewRecovery | `pages-account-device-authorization--signed-out`, `pages-account-device-authorization--granted-approval`, `pages-account-device-authorization--missing-grant`, `pages-account-device-authorization--stale-review-recovery` |
+
+These stories use synthetic account responses. Build and browser acceptance are pending.
 
 ## Subject Sources visit
 
