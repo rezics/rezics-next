@@ -1633,7 +1633,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ),
           ...failures(),
         },
-        detail: detail('collection_member.shared_get', 'collection:read', true),
+        detail: { ...detail('collection_member.shared_get', 'collection:read', true), 'x-private-response': true },
       },
       async ({ params, admission, job, request, set }) => {
         set.headers['cache-control'] = 'private, no-store';
