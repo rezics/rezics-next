@@ -67,6 +67,20 @@ The opportunity is to remove or overlap substantial other repeated work and sepa
 merely change refresh settings. An inspected working candidate set-batches intent/settlement SQL but retains
 the external wait boundary; it is not a dev result.
 
+The current writer combines the copy high-water lookup and durable intent in one PostgreSQL statement.
+It retains eligible writes and returns the existing row for refused positions, account revisions, deletions
+and settled replays. Settlement and the original engine proof remain separate. The native copy test checks exact
+large external versions and confirms that refused intents leave the repair authority revision unchanged.
+[Native intent test](../../../services/kernel/test/search/discovery-copy-intent.test.ts)
+
+An isolated PostgreSQL and OpenSearch control received an exact bulk acknowledgment while refresh was disabled.
+The generation lock was available before the document became searchable. Settlement succeeded after an exact
+visible winner appeared. A competing newer version, erasure and physical recreation each refused the old
+settlement. This establishes a candidate handoff after a verified mutation acknowledgment. Shipping it requires
+a bounded visibility barrier for all serving copies and evidence that the added proof and reacquisition cost
+leave room for effective publication. Coalesce ready waits by physical allocation and test lost acknowledgment,
+erasure and Book-view rotation with the original writer still active. [Native handoff control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/discovery-ack-visibility-native.log)
+
 A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for
 lower durable input rate and worse per-route service.

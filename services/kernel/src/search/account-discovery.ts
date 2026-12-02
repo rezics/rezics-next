@@ -1,4 +1,5 @@
 import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
+import { retainDiscoveryCopyIntent } from './discovery-copy-intent.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
@@ -675,8 +676,7 @@ export function createDiscoveryProjection(options: {
       const pending: Action[] = [];
       for (const action of actions) {
         live();
-        const key = parseDiscoveryDocumentKey(registry, action.id),
-          values = [key.route, key.id, target.prefix, target.generation, key.kind];
+        const key = parseDiscoveryDocumentKey(registry, action.id);
         // Erasure can commit after source/locator reads; session custody excludes its physical purge.
         if (key.owner === 'accounts' && (await readErasureStatus(client, key.id)))
           throw new Error('Account erasure requires physical cleanup');
@@ -693,37 +693,37 @@ export function createDiscoveryProjection(options: {
           );
           if (pendingRepair.rowCount) throw new SearchUnavailableError('Discovery Account repair is pending');
         }
-        const {
-          rows: [old],
-        } = await client.query<{ position: string; revision: string; settled: boolean; deleted: boolean }>(
-          'SELECT position::text,revision::text,settled,deleted FROM search.discovery_copy WHERE route=$1 AND source_id=$2 AND prefix=$3 AND generation=$4 AND kind=$5',
-          values,
-        );
         const revision =
           action.op === 'index' && action.document.owner === 'accounts' ? BigInt(action.document.revision) : 0n;
-        if (old && revision > 0n && BigInt(old.revision) > revision)
-          throw new Error('Account native revision rewound; new incarnation required');
-        if (old?.deleted && BigInt(old.position) === action.version && action.op === 'index')
-          throw new Error('Discovery native position cannot resurrect its keyed deletion');
-        if (old && BigInt(old.position) === action.version && old.settled && !repair) {
-          // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
-          await readDiscoveryRepairWinner(transport, index, action);
+        live();
+        const copy = await retainDiscoveryCopyIntent(client, key, target, {
+          position: action.version,
+          revision,
+          deleted: action.op === 'delete',
+          repair,
+        });
+        if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
+        if (copy.retained) {
+          pending.push(action);
           continue;
         }
-        if (
-          old &&
-          (BigInt(old.position) > action.version || (BigInt(old.position) === action.version && old.settled && !repair))
-        )
+        if (revision > 0n && BigInt(copy.revision) > revision)
+          throw new Error('Account native revision rewound; new incarnation required');
+        const position = BigInt(copy.position);
+        if (position > action.version) {
           if (captureKey || held) throw new Error('Discovery source version is behind its permanent copy high water');
-          else continue;
-        live();
-        await client.query(
-          `INSERT INTO search.discovery_copy(route,source_id,prefix,generation,kind,position,revision,deleted,settled)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false) ON CONFLICT(route,source_id,prefix,generation,kind)
-          DO UPDATE SET position=EXCLUDED.position,revision=GREATEST(search.discovery_copy.revision,EXCLUDED.revision),deleted=EXCLUDED.deleted,settled=false`,
-          [...values, action.version.toString(), revision.toString(), action.op === 'delete'],
-        );
-        pending.push(action);
+          continue;
+        }
+        if (position === action.version) {
+          if (copy.deleted && action.op === 'index')
+            throw new Error('Discovery native position cannot resurrect its keyed deletion');
+          if (copy.settled && !repair) {
+            // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
+            await readDiscoveryRepairWinner(transport, index, action);
+            continue;
+          }
+        }
+        throw new SearchUnavailableError('Discovery copy intent was not retained');
       }
       let bulk: unknown;
       const writer: OpenSearch = captureKey
