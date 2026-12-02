@@ -1,3 +1,4 @@
+import type { ViewerExposure, ViewerObservation } from '../kernel/viewer-exposure';
 import type { KnowledgeNavigationFrontier } from './navigation-model';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import type { KnowledgeNavigationFocusReturn, KnowledgeNavigationFocus } from './navigation-focus';
@@ -89,6 +90,32 @@ export class KnowledgeNavigationReturn {
     this.pending = undefined;
     this.intent = undefined;
   }
+}
+
+/** Bind the owner outline and editor to their Knowledge permissions across cache refreshes. */
+export function knowledgeOwnerExposureRevision(
+  observation: ViewerObservation,
+  query: { status: 'pending' | 'success' | 'error'; data: ViewerExposure | undefined } | undefined,
+) {
+  const proof = query?.data;
+  const state =
+    query?.status === 'error'
+      ? 'unavailable'
+      : proof?.subject === observation.subject
+        ? (proof.state ?? 'ready')
+        : 'unknown';
+  const admitted =
+    state === 'ready' && proof
+      ? proof.admitted
+          .filter(
+            (entry) =>
+              entry === 'knowledge_portability' ||
+              ((entry.startsWith('knowledge_notebook.') || entry.startsWith('knowledge_document.')) &&
+                !/^knowledge_(notebook|document)\.collaboration(?:_|$)/.test(entry)),
+          )
+          .sort()
+      : [];
+  return JSON.stringify([observation.id, state, admitted]);
 }
 
 export function knowledgeNavigationBinding(

@@ -91,7 +91,12 @@ export function admittedGroupsRoutes(
           (scopedKnowledgeOperation ||
             scopedLibraryLabelOperations.has(operationId) ||
             operationId.startsWith('payment_method.'));
-        if (standaloneOperations.has(operationId) || scopedAccountOperation) admitted.add(operationId);
+        if (
+          standaloneOperations.has(operationId) ||
+          scopedAccountOperation ||
+          exposure === 'gate:knowledge_collaboration'
+        )
+          admitted.add(operationId);
       }
       return { admitted: [...admitted].sort() };
     },

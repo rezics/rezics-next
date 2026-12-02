@@ -1,7 +1,10 @@
+import { QueryClientContext } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { useContext } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { currentPollDirectoryViewer } from './polls-admission';
 import { realmViewHref, realmViews, type RealmView } from './views';
 
 const viewLabels = {
@@ -29,13 +32,15 @@ export function RealmViewNavigation({
   current: () => boolean;
 }) {
   const navigate = useNavigate();
+  const client = useContext(QueryClientContext);
+  const pollViewer = polls ? currentPollDirectoryViewer(client) : undefined;
   return (
     <nav
       aria-label={m.realm_view_navigation()}
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-border pb-2 sm:gap-x-2"
     >
       {realmViews
-        .filter((item) => (item !== 'settings' || settings) && (item !== 'polls' || polls))
+        .filter((item) => (item !== 'settings' || settings) && (item !== 'polls' || !!pollViewer))
         .map((item) => {
           const href = realmViewHref(path, item);
           return (
@@ -48,7 +53,10 @@ export function RealmViewNavigation({
               href={href}
               aria-current={view === item ? 'page' : undefined}
               onClick={(event) => {
-                if (!current()) {
+                if (
+                  !current() ||
+                  (item === 'polls' && (!pollViewer || !currentPollDirectoryViewer(client, pollViewer)))
+                ) {
                   event.preventDefault();
                   return;
                 }
