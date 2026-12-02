@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
+import { websiteSignInHref } from '../session/return-target';
 import type { RealmHome } from './space';
 import { RealmParticipationView, type MembershipProblem, type MembershipRefreshState } from './realm-participation';
 import { changeRealmMembership } from './space-actions';
@@ -104,7 +105,7 @@ export function RealmMembership({
         data-member-state="none"
       >
         <div className="flex flex-wrap items-center gap-3">
-          <Button nativeButton={false} render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`} />}>
+          <Button nativeButton={false} render={<a href={websiteSignInHref(returnTo)} />}>
             {m.realm_join()}
           </Button>
         </div>
@@ -442,7 +443,7 @@ function NativeMembership({
           <Button
             nativeButton={false}
             className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-            render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`} />}
+            render={<a href={websiteSignInHref(returnTo)} />}
           >
             {m.realm_sign_in_to_join()}
           </Button>
