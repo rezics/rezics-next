@@ -14,11 +14,10 @@ export function gameOverviewMedia({ href, ...props }: Media) {
   if (!admitted.length) return null;
   const messages = galleryCopy(props.locale);
   const images = admitted.filter((entry) => entry.kind === 'image');
-  const trailers = admitted.filter((entry) => entry.kind === 'video' && entry.source.provider === 'youtube');
-  const subject =
-    trailers.length || admitted.some((entry) => entry.kind === 'video')
-      ? { ...props.subject, statements: { ...props.subject.statements, 'rezics:galleryVideo': [] } }
-      : props.subject;
+  const videos = admitted.filter((entry) => entry.kind === 'video');
+  const subject = videos.length
+    ? { ...props.subject, statements: { ...props.subject.statements, 'rezics:galleryVideo': [] } }
+    : props.subject;
   return (
     <div className={`min-w-0 space-y-2 ${style.stage}`} data-slot="game-gallery-stage">
       {images.length ? (
@@ -26,8 +25,8 @@ export function gameOverviewMedia({ href, ...props }: Media) {
           <SubjectGallery {...props} subject={subject} messages={messages} />
         </div>
       ) : null}
-      {trailers.map((entry) =>
-        entry.source.provider === 'youtube' ? (
+      {videos.map((entry) =>
+        entry.kind === 'video' && entry.source.provider === 'youtube' ? (
           <GameDestination
             key={entry.id}
             href={`https://www.youtube.com/watch?v=${entry.source.id}`}
