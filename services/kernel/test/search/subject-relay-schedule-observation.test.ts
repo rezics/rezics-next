@@ -14,6 +14,71 @@ async function until(observed: () => boolean, detail: string) {
   }
 }
 
+async function reofferNewerHead(caughtUp: boolean) {
+  const consumer = 'search_test_subjects_g1';
+  const partition = 11;
+  const first = { partition_no: partition, position: '9007199254740993' };
+  const newer = { ...first, position: '9007199254740994' };
+  const finishFirst = Promise.withResolvers<void>();
+  const finishDiscovery = Promise.withResolvers<void>();
+  let scans = 0;
+  mock.module('../../src/events/relay-discovery.ts', () => ({
+    createRelayDiscovery: () => async () => {
+      const scan = ++scans;
+      if (scan >= 3) await finishDiscovery.promise;
+      return new Map([[consumer, scan === 1 ? [first] : scan === 2 ? [newer] : []]]);
+    },
+  }));
+  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
+    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
+  }));
+  const { startRelays } = await import('../../src/events/relays.ts');
+  const events: RelayScheduleObservation[] = [];
+  let runs = 0;
+  const scheduler = startRelays(
+    { options: { max: 2 } } as Pool,
+    [
+      {
+        consumer,
+        async run(home) {
+          expect(home).toBe(partition);
+          const run = ++runs;
+          if (run === 1) await finishFirst.promise;
+          return {
+            status: 'read',
+            envelopes: 1,
+            position: BigInt(run > 1 || caughtUp ? newer.position : first.position),
+          };
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 2, observeSchedule: (event) => events.push(event) },
+  );
+  try {
+    await until(
+      () => events.filter(({ kind }) => kind === 'scan').length === 2,
+      'The active owner never saw the newer head',
+    );
+    expect(runs).toBe(1);
+    finishFirst.resolve();
+    if (caughtUp) {
+      await until(() => scans === 3 && events.some(({ kind }) => kind === 'release'), 'The first turn did not finish');
+      expect(runs).toBe(1);
+    } else {
+      await until(() => runs === 2, 'The known newer Book work waited for the next native scan');
+      expect(events.filter(({ kind }) => kind === 'claim')).toMatchObject([
+        { partition, through: first.position },
+        { partition, through: newer.position },
+      ]);
+    }
+  } finally {
+    const done = scheduler.stop();
+    finishFirst.resolve();
+    finishDiscovery.resolve();
+    await done;
+  }
+}
+
 async function observeSchedule() {
   const faulted = 11;
   const independent = 22;
@@ -424,6 +489,12 @@ function isolatedScheduleTest(name: string, exercise: () => Promise<void>) {
 isolatedScheduleTest(
   'ordinary Subject schedule observations preserve independent progress and a two-slot bound',
   observeSchedule,
+);
+isolatedScheduleTest('ordinary Subject reoffers a newer observed head after the active grant', () =>
+  reofferNewerHead(false),
+);
+isolatedScheduleTest('ordinary Subject does not reoffer a newer head already covered by the grant', () =>
+  reofferNewerHead(true),
 );
 for (const control of ['pause', 'stop'] as const) {
   isolatedScheduleTest(`ordinary Subject parked transport returns its grant and drains on ${control}`, () =>

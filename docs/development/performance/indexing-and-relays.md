@@ -236,6 +236,15 @@ Extending the same representation to 32 counters also preserves four logical val
 
 ### Ordinary Book publication and the cost of delayed enrollment
 
+The ordinary scheduler retains one newer observed head per active consumer and home. A successful
+turn that stops before the newer head releases its grant, then offers that work at the tail for
+another ordinary grant. The next turn reads the committed checkpoint. Work already covered by
+the first turn needs no extra grant. The local control held the next discovery scan closed and
+still saw the newer work start without overlapping the original grant. This measures a same-home
+publication wait. The historical 166-birth run used 163 homes, and the saved poll interval in this
+control has no measured end-to-end contribution to that run.
+[Scheduler control](../../../services/kernel/test/search/subject-relay-schedule-observation.test.ts)
+
 Ordinary Discovery now overlaps the independent collection-count read and physical name
 normalization after validating its Subject snapshot. Both reads finish before writer custody,
 intent or bulk dispatch. A gated local check allows analysis to begin while listing is held,
