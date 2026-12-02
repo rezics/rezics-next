@@ -206,6 +206,7 @@ function OfflineDraftEditor({ entry, vault }: Opened) {
         renderMedia={() => <span>Media unavailable offline</span>}
         onSnapshotPending={() => {
           pendingSnapshot.current = true;
+          setStatus('saving');
         }}
         onSnapshotError={() => {
           setStatus('unavailable');
