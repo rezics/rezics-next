@@ -1,5 +1,5 @@
 import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
-import { retainDiscoveryCopyIntent } from './discovery-copy-intent.ts';
+import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from './discovery-copy-intent.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
@@ -683,6 +683,7 @@ export function createDiscoveryProjection(options: {
     const effects: DiscoveryWriteEffect<Action, Key>[] = [];
     const apply = async (client: PoolClient, index: string) => {
       const pending: Action[] = [];
+      const withdrawals = new Map<Action, DiscoveryDocumentKey>();
       for (const action of actions) {
         live();
         const key = parseDiscoveryDocumentKey(registry, action.id);
@@ -714,6 +715,8 @@ export function createDiscoveryProjection(options: {
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
         if (copy.retained) {
           pending.push(action);
+          if (ordinaryHome !== undefined && key.kind === 'schema:Book' && action.op === 'delete')
+            withdrawals.set(action, key);
           continue;
         }
         if (revision > 0n && BigInt(copy.revision) > revision)
@@ -749,6 +752,8 @@ export function createDiscoveryProjection(options: {
       live();
       // Intent is durable before dispatch; an ambiguous or expired response never enters settlement below.
       await writeDiscoveryActions(writer, registry, index, pending);
+      if (withdrawals.size > 0 && !(await discoveryPhysicalTargetMatches(transport, target)))
+        throw new DiscoveryPhysicalTargetChangedError();
       if (captureKey && pending.length > 0) {
         if (!record(bulk) || !Array.isArray(bulk.items) || bulk.items.length !== pending.length)
           throw new Error('Discovery repair has no exact native response');
@@ -785,12 +790,15 @@ export function createDiscoveryProjection(options: {
       try {
         for (const action of pending) {
           live();
+          if (withdrawals.has(action)) continue;
           const key = parseDiscoveryDocumentKey(registry, action.id);
           await client.query(
             `UPDATE search.discovery_copy SET settled=true WHERE route=$1 AND source_id=$2 AND prefix=$3 AND generation=$4 AND kind=$5 AND position=$6`,
             [key.route, key.id, target.prefix, target.generation, key.kind, action.version.toString()],
           );
         }
+        for (const [action, key] of withdrawals)
+          await settleDiscoveryBookWithdrawal(client, key, target, action.version);
         if (held) {
           live();
           await held.acknowledge();

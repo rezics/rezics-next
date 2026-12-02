@@ -474,7 +474,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         rows: [evidence],
       } = await fixture.inspect<{
         status: 'unclassified' | 'awaiting' | 'settled';
-        withdrawals: { home: number; position: string; command: string }[];
+        withdrawals: { id: string; home: number; position: string; command: string }[];
       }>(readWithdrawalEvidence, [prefix, selected.generation, parentBeforeWithdrawal!.bootstrap]);
       return evidence!;
     };
@@ -513,7 +513,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     try {
       await afterPublication('Normal publication never restored the complete current page', survivors);
       expect(await readSelectedParent()).toEqual(parentBeforeWithdrawal);
+      const evidence = await withdrawalEvidence();
+      expect(evidence.status).toBe('settled');
+      expect(evidence.withdrawals.map(({ id }) => id)).toEqual([edge.id]);
       exactHits(page(await send(10, undefined, 'editor'), selected.generation).hits, survivors);
+      let next: string | null | undefined;
+      for (const id of survivors) {
+        const current = page(await send(1, next ?? undefined), selected.generation);
+        exactHits(current.hits, [id]);
+        next = current.next;
+        if (id !== survivors.at(-1)) expect(next).toEqual(expect.any(String));
+      }
+      expect(next).toBeNull();
       const stale = await send(1, beforeWithdrawal.next!);
       expect([
         [409, 'search_restart_required'],

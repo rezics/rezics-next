@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
-import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
+import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
 import { lockDiscoveryReplacement, reserveDiscoveryReplacement } from '../../src/search/discovery-replacement.ts';
 
 test('retains the native Discovery intent and returns the original high water on refusal', async () => {
@@ -76,6 +76,109 @@ test('reserves a physically settled Discovery replacement without named coverage
     const attempt = await reserveDiscoveryReplacement(client, target, previous, true, undefined);
     expect(attempt).toEqual({ pending: false, token: expect.any(String), hasCoverage: false });
     expect(await reserveDiscoveryReplacement(client, target, previous, true, undefined)).toEqual(attempt);
+  } finally {
+    await client.query('ROLLBACK');
+    await client.end();
+  }
+});
+
+test('settles the exact Book withdrawal on its copy and clears it on the next intent', async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+  const client = new pg.Client({ connectionString: url });
+  const target = {
+    prefix: `copy-withdrawal-${crypto.randomUUID()}-`,
+    generation: 1,
+    uuid: 'book-index',
+    incarnation: crypto.randomUUID(),
+  };
+  const route = 0x5560;
+  const home = route >> 4;
+  const id = newId(route);
+  const key = { route, id, kind: 'schema:Book' };
+  const transaction = crypto.randomUUID();
+  const commandPosition = 9007199254740993n;
+  const privacyPosition = 9007199254740001n;
+  const affected = JSON.stringify([{ kind: 'subject', route, subject: id }]);
+  const intent = (position: bigint, deleted: boolean) =>
+    retainDiscoveryCopyIntent(client, key, target, { position, revision: 0n, deleted, repair: false });
+  const copy = async () =>
+    (
+      await client.query(
+        `SELECT settled,deleted,book_withdrawal_epoch AS epoch,book_withdrawal_position::text AS position,
+         book_withdrawal_revision::text AS revision,book_withdrawal_command::text AS command
+       FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,'schema:Book')`,
+        [route, id, target.prefix, target.generation],
+      )
+    ).rows[0];
+  const emptyReceipt = { epoch: null, position: null, revision: null, command: null };
+
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    const {
+      rows: [owner],
+    } = await client.query<{ epoch: number }>(
+      "SELECT epoch FROM core.partition WHERE partition_no=$1 AND write_state='active'",
+      [home],
+    );
+    const epoch = owner!.epoch;
+    await client.query(
+      `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,kinds,state)
+       VALUES ($1,$2,$3,$4,ARRAY['schema:Book'],'active')`,
+      [target.prefix, target.generation, target.uuid, target.incarnation],
+    );
+    await client.query(
+      `INSERT INTO editorial.write_basis(partition_no,transaction_id,epoch,position,principal_id,principal_kind)
+       VALUES ($1,$2,$3,$4,'00000000-0000-0000-0000-000000000000','anonymous')`,
+      [home, transaction, epoch, commandPosition.toString()],
+    );
+    await client.query(
+      `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
+       VALUES ($1,$2,'schema:Book',$3,'hidden',9)`,
+      [route, id, transaction],
+    );
+    await client.query(
+      `INSERT INTO semantic.public_filter_privacy_log(partition_no,owner_epoch,position,transaction_id,cause,affected,impacts,recorded_at)
+       VALUES ($1,$2,$3,$4,'subject',$5,$5,now())`,
+      [home, epoch, privacyPosition.toString(), transaction, affected],
+    );
+    await client.query(
+      `INSERT INTO semantic.public_filter_privacy_subject(partition_no,route,subject_id,owner_epoch,position)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [home, route, id, epoch, privacyPosition.toString()],
+    );
+    await client.query(
+      `INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,subject,data)
+       VALUES ($1,$2,0,1,$3,$4,'com.rezics.subject.visibility_changed.v1',$5,$6)`,
+      [
+        home,
+        commandPosition.toString(),
+        epoch,
+        crypto.randomUUID(),
+        id,
+        JSON.stringify({ id, visibility: 'hidden', security_revision: 9 }),
+      ],
+    );
+
+    expect(await intent(commandPosition - 1n, true)).toMatchObject({ retained: true });
+    await settleDiscoveryBookWithdrawal(client, key, target, commandPosition - 1n);
+    expect(await copy()).toEqual({ settled: true, deleted: true, ...emptyReceipt });
+    expect(await intent(commandPosition, true)).toMatchObject({ retained: true });
+    await settleDiscoveryBookWithdrawal(client, key, { ...target, incarnation: crypto.randomUUID() }, commandPosition);
+    expect(await copy()).toEqual({ settled: false, deleted: true, ...emptyReceipt });
+    await settleDiscoveryBookWithdrawal(client, key, target, commandPosition);
+    expect(await copy()).toEqual({
+      settled: true,
+      deleted: true,
+      epoch,
+      position: String(privacyPosition),
+      revision: '9',
+      command: String(commandPosition),
+    });
+    expect(await intent(commandPosition, true)).toMatchObject({ retained: false, settled: true });
+    expect(await intent(commandPosition + 1n, false)).toMatchObject({ retained: true });
+    expect(await copy()).toEqual({ settled: false, deleted: false, ...emptyReceipt });
   } finally {
     await client.query('ROLLBACK');
     await client.end();

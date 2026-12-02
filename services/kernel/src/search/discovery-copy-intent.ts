@@ -1,4 +1,21 @@
+import { readFileSync } from 'node:fs';
 import type { PoolClient } from 'pg';
+
+const settleBookWithdrawal = readFileSync(new URL('./discovery-settle-book-withdrawal.sql', import.meta.url), 'utf8');
+
+/** Called under physical writer custody after the Book delete is search-visible. */
+export async function settleDiscoveryBookWithdrawal(
+  client: Pick<PoolClient, 'query'>,
+  { route, id }: { route: number; id: string },
+  { prefix, generation, uuid, incarnation }: { prefix: string; generation: number; uuid: string; incarnation: string },
+  position: bigint,
+): Promise<void> {
+  await client.query({
+    name: 'search_settle_discovery_book_withdrawal_v1',
+    text: settleBookWithdrawal,
+    values: [route, id, prefix, generation, String(position), uuid, incarnation],
+  });
+}
 
 type DiscoveryCopy = {
   retained: boolean;
@@ -23,7 +40,8 @@ export async function retainDiscoveryCopyIntent(
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false)
        ON CONFLICT(route,source_id,prefix,generation,kind) DO UPDATE
        SET position=EXCLUDED.position,revision=GREATEST(copy.revision,EXCLUDED.revision),
-           deleted=EXCLUDED.deleted,settled=false
+           deleted=EXCLUDED.deleted,settled=false,book_withdrawal_epoch=NULL,book_withdrawal_position=NULL,
+           book_withdrawal_revision=NULL,book_withdrawal_command=NULL
        WHERE copy.position<=EXCLUDED.position
          AND (EXCLUDED.revision=0 OR copy.revision<=EXCLUDED.revision)
          AND (copy.position<>EXCLUDED.position OR NOT copy.deleted OR EXCLUDED.deleted)

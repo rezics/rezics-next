@@ -1,5 +1,5 @@
--- Observe the local withdrawal and its settled Discovery copy together. This
--- read leaves the covered population, native ACK and serving PIT untouched.
+-- The ordinary physical writer classified the local withdrawal and settled the
+-- copy. Recheck its covered positions and current identity against the named cut.
 WITH named AS MATERIALIZED (
   SELECT v.prefix,v.generation,v.registration,v.bootstrap,d.coverage_keys
   FROM search.discovery_book_view v
@@ -46,42 +46,32 @@ WITH named AS MATERIALIZED (
   SELECT sum(relevant_position-source_position) AS steps FROM homes
   HAVING count(*)=(SELECT count(*) FROM dirty)
     AND sum(relevant_position-source_position) BETWEEN 1 AND 8
-), reductions AS MATERIALIZED (
-  SELECT h.source_home,h.source_epoch,log.position,s.route,s.subject_id,s.visibility,s.security_revision,
-    basis.position AS command_position
-  FROM budget CROSS JOIN homes h
+), settled AS MATERIALIZED (
+  SELECT h.source_home,h.source_epoch,expected.position,s.route,s.subject_id,s.visibility,s.security_revision,
+    copy.book_withdrawal_command AS command_position
+  FROM budget CROSS JOIN homes h CROSS JOIN named n
   CROSS JOIN LATERAL generate_series(
     h.source_position+1,least(h.relevant_position,h.source_position+8)
   ) expected(position)
-  JOIN semantic.public_filter_privacy_log log
-    ON (log.partition_no,log.owner_epoch,log.position)=(h.source_home,h.source_epoch,expected.position)
-  JOIN editorial.write_basis basis
-    ON (basis.partition_no,basis.transaction_id,basis.epoch)=(log.partition_no,log.transaction_id,log.owner_epoch)
-  JOIN core.outbox event
-    ON (event.partition_no,event.epoch,event.position,event.event_seq)=(basis.partition_no,basis.epoch,basis.position,0)
-    AND event.type='com.rezics.subject.visibility_changed.v1' AND event.data->>'id'=event.subject
-  JOIN semantic.subject s ON s.route/16=h.source_home AND s.subject_id::text=event.subject
-    AND (s.route,s.subject_id)=((log.affected->0->>'route')::integer,(log.affected->0->>'subject')::uuid)
+  JOIN LATERAL (
+    SELECT copy.route,copy.source_id,copy.book_withdrawal_revision,copy.book_withdrawal_command
+    FROM search.discovery_copy copy
+    WHERE (copy.prefix,copy.generation,copy.route/16,copy.book_withdrawal_epoch,copy.book_withdrawal_position)=
+          (n.prefix,n.generation,h.source_home,h.source_epoch,expected.position)
+      AND copy.book_withdrawal_position IS NOT NULL AND copy.kind='schema:Book' AND copy.deleted AND copy.settled
+    OFFSET 0
+  ) copy ON true
+  JOIN semantic.subject s ON (s.route,s.subject_id)=(copy.route,copy.source_id)
     AND s.type='schema:Book' AND s.visibility IN ('hidden','taken_down')
-    AND s.visibility=event.data->>'visibility' AND s.security_revision::text=event.data->>'security_revision'
-  WHERE log.cause='subject' AND log.impacts=log.affected
-    AND log.affected=jsonb_build_array(jsonb_build_object('kind','subject','route',s.route,'subject',s.subject_id))
-), settled AS MATERIALIZED (
-  SELECT r.*
-  FROM reductions r CROSS JOIN named n
-  JOIN search.discovery_copy copy ON (copy.route,copy.source_id,copy.prefix,copy.generation,copy.kind)=
-    (r.route,r.subject_id,n.prefix,n.generation,'schema:Book')
-  -- Ordinary Discovery marks this exact version settled after its validated
-  -- refresh-visible delete under the physical generation writer's custody.
-  WHERE copy.deleted AND copy.settled AND copy.position>=r.command_position
+    AND s.security_revision=copy.book_withdrawal_revision
 ), decision AS (
   SELECT CASE
-    WHEN (SELECT steps FROM budget) IS DISTINCT FROM (SELECT count(*) FROM reductions) THEN 'unclassified'
-    WHEN (SELECT steps FROM budget) IS DISTINCT FROM (SELECT count(*) FROM settled)
-      OR EXISTS (
+    WHEN (SELECT steps FROM budget) IS NULL THEN 'unclassified'
+    WHEN EXISTS (
         SELECT FROM named n JOIN semantic.public_filter_privacy_pending p ON p.live AND p.input_key=ANY(n.coverage_keys)
       )
       OR semantic.public_filter_population_is_fenced() THEN 'awaiting'
+    WHEN (SELECT steps FROM budget) IS DISTINCT FROM (SELECT count(*) FROM settled) THEN 'unclassified'
     ELSE 'settled'
   END AS status
 )

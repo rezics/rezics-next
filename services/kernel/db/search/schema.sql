@@ -2692,6 +2692,11 @@ CREATE TABLE search.discovery_copy (
     revision bigint DEFAULT 0 NOT NULL,
     deleted boolean DEFAULT false NOT NULL,
     settled boolean DEFAULT false NOT NULL,
+    book_withdrawal_epoch integer,
+    book_withdrawal_position bigint,
+    book_withdrawal_revision bigint,
+    book_withdrawal_command bigint,
+    CONSTRAINT discovery_copy_book_withdrawal_check CHECK (((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 0) OR ((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 4) AND (kind = 'schema:Book'::text) AND deleted AND settled AND (book_withdrawal_epoch > 0) AND (book_withdrawal_position > 0) AND (book_withdrawal_revision > 0) AND (book_withdrawal_command > 0) AND (book_withdrawal_command <= "position")))),
     CONSTRAINT discovery_copy_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT discovery_copy_position_check CHECK (("position" >= 0)),
     CONSTRAINT discovery_copy_revision_check CHECK ((revision >= 0)),
@@ -5207,6 +5212,13 @@ ALTER TABLE ONLY search.type_collection_rank_publication
 
 ALTER TABLE ONLY search.type_collection_rank_settlement
     ADD CONSTRAINT type_collection_rank_settlement_pkey PRIMARY KEY (partition_no, physical_target, incarnation, subject);
+
+
+--
+-- Name: discovery_copy_book_withdrawal; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX discovery_copy_book_withdrawal ON search.discovery_copy USING btree (prefix, generation, ((route / 16)), book_withdrawal_epoch, book_withdrawal_position) WHERE (book_withdrawal_position IS NOT NULL);
 
 
 --
