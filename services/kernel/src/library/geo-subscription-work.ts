@@ -11,11 +11,7 @@ import type { WorkIntent } from '../work/client.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { workStepDeadline } from './collection-command-work.ts';
-import {
-  GEO_SUBSCRIPTION_CHANGED,
-  GEO_SUBSCRIPTION_EVENTS,
-  GEO_SUBSCRIPTION_SOURCE_CHANGED,
-} from './geo-subscription-events.ts';
+import { GEO_SUBSCRIPTION_EVENTS, GEO_SUBSCRIPTION_SOURCE_CHANGED } from './geo-subscription-events.ts';
 
 const WORKFLOW = 'library.geoSubscriptionReconcile';
 const QUEUE = 'delivery';
@@ -40,7 +36,6 @@ type SourceChange = Readonly<{ kind: 'place' | 'activity'; targetId: string }> &
         readonly afterVersionId?: never;
       }
   );
-type Enrollment = Readonly<{ subscriptionId: string; revision: number }>;
 type Source = SourceChange & {
   readonly source: GeoSubscriptionSourcePosition;
   readonly realmId?: string;
@@ -51,22 +46,17 @@ type PageBounds = Readonly<{ limit: number; deadline: number }>;
 export type GeoSubscriptionWorkPorts = Readonly<{
   /** Resolve current membership and target disclosure for one bounded candidate page. */
   sourcePage(input: Source & PageCursor, bounds: PageBounds): Promise<string | null>;
-  /** Establish the current active revision's silent baseline. */
-  enrollmentPage(input: Enrollment & PageCursor, bounds: PageBounds): Promise<string | null>;
 }>;
 
-type WorkItem = ({ scope: 'source'; source: Source } | { scope: 'enrollment'; enrollment: Enrollment }) & PageCursor;
+type WorkItem = Source & PageCursor;
 
 function workflowIntent(item: WorkItem): WorkIntent {
-  const key =
-    item.scope === 'source'
-      ? `source:${item.source.source.partition}.${item.source.source.epoch}.${item.source.source.position}.${item.source.source.eventIndex}`
-      : `enrollment:${item.enrollment.subscriptionId}:${item.enrollment.revision}`;
+  const { partition, epoch, position, eventIndex } = item.source;
   const page = item.after === null ? 'start' : createHash('sha256').update(item.after).digest('hex');
   return {
     queue: QUEUE,
     workflowName: WORKFLOW,
-    workflowId: `geo-subscription:${key}:${page}`,
+    workflowId: `geo-subscription:source:${partition}.${epoch}.${position}.${eventIndex}:${page}`,
     input: { accounts: [] },
     arguments: [item],
   };
@@ -79,10 +69,7 @@ export async function runGeoSubscriptionWorkPage(
   deadline: number,
 ): Promise<WorkItem | null> {
   const bounds = { limit: GEO_SUBSCRIPTION_WORK_PAGE_SIZE, deadline };
-  const after =
-    item.scope === 'source'
-      ? await ports.sourcePage({ ...item.source, after: item.after }, bounds)
-      : await ports.enrollmentPage({ ...item.enrollment, after: item.after }, bounds);
+  const after = await ports.sourcePage(item, bounds);
   if (after === null) return null;
   if (typeof after !== 'string' || !after || after === item.after || Buffer.byteLength(after) > MAX_CURSOR_BYTES)
     throw new TypeError('Geo subscription work returned an invalid continuation');
@@ -176,29 +163,7 @@ export function createGeoSubscriptionWorkEffects(
         if (Object.hasOwn(change, 'beforeVersionId') !== Object.hasOwn(change, 'afterVersionId'))
           throw new TypeError('Geo subscription source version pair is incomplete');
         const source = await readSource(tx, event, change.targetId);
-        if (source) await enqueue(tx, workflowIntent({ scope: 'source', source: { ...change, source }, after: null }));
-      },
-    },
-    {
-      name: 'library_geo_subscription_enrollment',
-      types: [GEO_SUBSCRIPTION_CHANGED],
-      delivery: 'native',
-      async admit(tx, event) {
-        if (event.type !== GEO_SUBSCRIPTION_CHANGED || !Value.Check(GEO_SUBSCRIPTION_EVENTS[event.type], event.data))
-          throw new TypeError('Invalid Geo subscription enrollment event');
-        const { subscriptionId, revision, state } = event.data as Enrollment & {
-          state: 'active' | 'paused' | 'deleted';
-        };
-        const accountRoute = event.subject ? routeOf(event.subject) : null;
-        if (!event.subject || accountRoute === null || routeOf(subscriptionId) !== accountRoute)
-          throw new TypeError('Geo subscription enrollment identity mismatch');
-        if (state !== 'active' || !(await readSource(tx, event, event.subject))) return;
-        // Resolve the account from the current native subscription row. The event subject
-        // and the stored query stay outside the SDK payload.
-        await enqueue(
-          tx,
-          workflowIntent({ scope: 'enrollment', enrollment: { subscriptionId, revision }, after: null }),
-        );
+        if (source) await enqueue(tx, workflowIntent({ ...change, source, after: null }));
       },
     },
     {
@@ -225,15 +190,12 @@ export function createGeoSubscriptionWorkEffects(
         await enqueue(
           tx,
           workflowIntent({
-            scope: 'source',
-            source: {
-              kind: 'activity',
-              targetId: subjectId,
-              realmId,
-              beforeVersionId: null,
-              afterVersionId: publicationId,
-              source,
-            },
+            kind: 'activity',
+            targetId: subjectId,
+            realmId,
+            beforeVersionId: null,
+            afterVersionId: publicationId,
+            source,
             after: null,
           }),
         );

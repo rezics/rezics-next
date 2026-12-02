@@ -1,10 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import type { CloudEvent } from '../../src/events/log.ts';
-import {
-  GEO_SUBSCRIPTION_CHANGED,
-  GEO_SUBSCRIPTION_SOURCE_CHANGED,
-} from '../../src/library/geo-subscription-events.ts';
+import { GEO_SUBSCRIPTION_SOURCE_CHANGED } from '../../src/library/geo-subscription-events.ts';
 import {
   createGeoSubscriptionWorkEffects,
   GEO_SUBSCRIPTION_WORK_PAGE_SIZE,
@@ -14,7 +11,6 @@ import type { WorkIntent } from '../../src/work/client.ts';
 
 const target = '99999999-1111-7222-8333-0023456789ab';
 const account = 'aaaaaaaa-1111-7222-8333-0023456789ab';
-const subscription = 'bbbbbbbb-1111-7222-8333-0023456789ab';
 const eventId = 'cccccccc-1111-7222-8333-1100456789ab';
 const time = '2026-12-02T05:00:00.000231Z';
 
@@ -65,15 +61,12 @@ test('native source admission repeats one workflow after a lost acknowledgement 
   expect(queries[0]).toEqual([2, 4, '7', eventId, event.type, target, event.data, time]);
   expect(attempts[0]?.arguments).toEqual([
     {
-      scope: 'source',
       after: null,
-      source: {
-        kind: 'place',
-        targetId: target,
-        beforeVersionId: null,
-        afterVersionId: target,
-        source: { partition: 2, epoch: 4, position: '7', eventIndex: 2, eventId, recordedAt: time },
-      },
+      kind: 'place',
+      targetId: target,
+      beforeVersionId: null,
+      afterVersionId: target,
+      source: { partition: 2, epoch: 4, position: '7', eventIndex: 2, eventId, recordedAt: time },
     },
   ]);
 });
@@ -95,51 +88,21 @@ test('source admission requires the exact original and stops when History minimi
   expect(admitted).toBe(0);
 });
 
-test('only an active enrollment starts a new revision and its SDK input excludes the owner', async () => {
-  const { tx, queries } = nativeOutbox(present);
-  const intents: WorkIntent[] = [];
-  const [, enroll] = createGeoSubscriptionWorkEffects(async (_tx, intent) => {
-    intents.push(intent);
-  });
-  for (const [revision, state] of ['paused', 'deleted', 'active', 'active'].entries()) {
-    await enroll!.admit(
-      tx,
-      sourceEvent({
-        type: GEO_SUBSCRIPTION_CHANGED,
-        subject: account,
-        data: { subscriptionId: subscription, revision: revision + 1, state },
-      }),
-    );
-  }
-  expect(queries).toHaveLength(2);
-  expect(intents.map((intent) => intent.workflowId)).toEqual([
-    `geo-subscription:enrollment:${subscription}:3:start`,
-    `geo-subscription:enrollment:${subscription}:4:start`,
-  ]);
-  expect(intents[0]?.arguments).toEqual([
-    { scope: 'enrollment', enrollment: { subscriptionId: subscription, revision: 3 }, after: null },
-  ]);
-  expect(JSON.stringify(intents)).not.toContain(account);
-});
-
-test('enrollment work checks one bounded page at a time and rejects a stalled continuation', async () => {
+test('source Work checks one bounded page at a time and rejects a stalled continuation', async () => {
   const deadline = 1750000000000;
   const start = {
-    scope: 'enrollment',
+    kind: 'place',
+    targetId: target,
+    source: { partition: 2, epoch: 4, position: '7', eventIndex: 2, eventId, recordedAt: time },
     after: null,
-    enrollment: { subscriptionId: subscription, revision: 8 },
   } as const;
   const seen: (string | null)[] = [];
   const ports = {
-    async enrollmentPage(input: { subscriptionId: string; revision: number; after: string | null }, bounds: unknown) {
-      expect(input.subscriptionId).toBe(subscription);
-      expect(input.revision).toBe(8);
+    async sourcePage(input: { targetId: string; after: string | null }, bounds: unknown) {
+      expect(input.targetId).toBe(target);
       expect(bounds).toEqual({ limit: GEO_SUBSCRIPTION_WORK_PAGE_SIZE, deadline });
       seen.push(input.after);
       return input.after === null ? 'page-2' : null;
-    },
-    async sourcePage(): Promise<null> {
-      throw new Error('Unexpected source page');
     },
   };
   const next = await runGeoSubscriptionWorkPage(ports, start, deadline);
@@ -147,9 +110,9 @@ test('enrollment work checks one bounded page at a time and rejects a stalled co
   expect(seen).toEqual([null]);
   expect(await runGeoSubscriptionWorkPage(ports, next!, deadline)).toBeNull();
   expect(seen).toEqual([null, 'page-2']);
-  await expect(
-    runGeoSubscriptionWorkPage({ ...ports, enrollmentPage: async () => 'page-2' }, next!, deadline),
-  ).rejects.toThrow('invalid continuation');
+  await expect(runGeoSubscriptionWorkPage({ sourcePage: async () => 'page-2' }, next!, deadline)).rejects.toThrow(
+    'invalid continuation',
+  );
 });
 
 test('Work publication proves the Realm adoption and schedules the Work Subject with its exact publication ID', async () => {
@@ -172,7 +135,7 @@ test('Work publication proves the Realm adoption and schedules the Work Subject 
   const { tx, queries } = nativeOutbox(present, true);
   const missing = nativeOutbox(present);
   const intents: WorkIntent[] = [];
-  const [, , publication] = createGeoSubscriptionWorkEffects(async (connection, intent) => {
+  const [, publication] = createGeoSubscriptionWorkEffects(async (connection, intent) => {
     expect(connection).toBe(tx);
     intents.push(intent);
   });
@@ -184,16 +147,13 @@ test('Work publication proves the Realm adoption and schedules the Work Subject 
   expect(intents[0]?.workflowId).toBe('geo-subscription:source:2.4.7.2:start');
   expect(intents[0]?.arguments).toEqual([
     {
-      scope: 'source',
       after: null,
-      source: {
-        kind: 'activity',
-        targetId: subjectId,
-        realmId,
-        beforeVersionId: null,
-        afterVersionId: publicationId,
-        source: { partition: 2, epoch: 4, position: '7', eventIndex: 2, eventId, recordedAt: time },
-      },
+      kind: 'activity',
+      targetId: subjectId,
+      realmId,
+      beforeVersionId: null,
+      afterVersionId: publicationId,
+      source: { partition: 2, epoch: 4, position: '7', eventIndex: 2, eventId, recordedAt: time },
     },
   ]);
 });
