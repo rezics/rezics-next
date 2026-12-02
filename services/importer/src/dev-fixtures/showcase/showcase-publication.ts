@@ -535,7 +535,13 @@ function tagAssociationPath(
       if (part.property.id !== 'schema:url' || part.value.type !== 'value' || typeof part.value.content !== 'string')
         continue;
       const citation = part.value.content;
-      if (!sourceCitationMatchesRecord(record, statement.property.id, citation)) continue;
+      // Prior reviewed candidates cite their own exact Work revision, including
+      // when the latest complete source snapshot omits that target.
+      const sourceUri =
+        /^v[1-9][0-9]*$/u.test(record.sourceKey) && /^[1-9][0-9]*$/u.test(source.record_revision)
+          ? `https://vndb.org/${record.sourceKey}.${source.record_revision}`
+          : record.sourceUri;
+      if (!sourceCitationMatchesRecord({ ...record, sourceUri }, statement.property.id, citation)) continue;
       const match = /^#\/tags_vn\/(v[1-9][0-9]*)\/(g[1-9][0-9]{0,9})\/tag$/u.exec(new URL(citation).hash);
       if (!match || match[1] !== record.sourceKey) continue;
       return { sourceKey: `/tags_vn/${match[1]}/${match[2]}/tag`, tagId: match[2]! };
