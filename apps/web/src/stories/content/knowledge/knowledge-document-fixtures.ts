@@ -15,6 +15,7 @@ export const knowledgePublicationText = 'The selected publication keeps these ex
 export const knowledgeLicence = 'CC-BY-SA-4.0';
 export const knowledgePublishedAt = '2026-10-30T12:00:00.000Z';
 export const knowledgeSha256 = 'a'.repeat(64);
+export const knowledgeSourceSha256 = 'b'.repeat(64);
 
 export const knowledgeLiveRequest: KnowledgeReadRequest = {
   documentId: knowledgeDocumentId,
@@ -32,7 +33,8 @@ export function knowledgeBody(text = knowledgePublicationText) {
 }
 
 export function knowledgeCanonicalBytes(text = knowledgePublicationText) {
-  return Buffer.from(serializeDocument(knowledgeBody(text)), 'utf8').toString('base64');
+  const bytes = new TextEncoder().encode(serializeDocument(knowledgeBody(text)));
+  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
 }
 
 export function knowledgePublicDto(overrides: Record<string, unknown> = {}): { document: Record<string, unknown> } {
@@ -44,7 +46,7 @@ export function knowledgePublicDto(overrides: Record<string, unknown> = {}): { d
       language: 'en',
       canonicalBytes: knowledgeCanonicalBytes(),
       sha256: knowledgeSha256,
-      sourceSha256: 'b'.repeat(64),
+      sourceSha256: knowledgeSourceSha256,
       licence: knowledgeLicence,
       subjectIds: [knowledgeSubjectId],
       publicationId: knowledgePublicationId,
@@ -68,7 +70,7 @@ export function knowledgeAdmitted(overrides: Partial<KnowledgePublicDocument> = 
     publishedAt: knowledgePublishedAt,
     body: knowledgeBody(),
     sha256: knowledgeSha256,
-    sourceSha256: 'b'.repeat(64),
+    sourceSha256: knowledgeSourceSha256,
     ...overrides,
   };
 }

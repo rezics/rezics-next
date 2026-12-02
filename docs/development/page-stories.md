@@ -40,6 +40,12 @@ Browser acceptance is pending.
 - `/editions`, `/editions/new` and `/editions/$id` have the routed examples `apps/web/src/stories/content/editions/creator-editions.stories.tsx#Editions`, `apps/web/src/stories/content/editions/edition-publication.stories.tsx#Selection` and `apps/web/src/stories/content/editions/content-edition.stories.tsx#Published`.
 - The notebook and document routes are connected in `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#Writing` and `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#PublicReading`.
 - The private editor history shows exact saved-revision backlinks in `apps/web/src/stories/content/knowledge/knowledge-history.stories.tsx#ExactBacklinks`.
+- The installed public `/knowledge/documents/$id` route opens a synthetic live publication in
+  `apps/web/src/stories/content/knowledge/knowledge-public-document-route.stories.tsx#SignInToExactPublication`
+  (`pages-knowledge-public-document-route--sign-in-to-exact-publication`). The click observes the Website sign-in
+  address with the exact revision, source digest and publication ID. `#WithdrawnPublication`
+  (`pages-knowledge-public-document-route--withdrawn-publication`) reads the withdrawn exact publication with
+  synthetic copy grants and checks that the source and its copy controls are withheld.
 
 ## Private fixed-price seller
 

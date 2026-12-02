@@ -1,0 +1,90 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { knowledgePublicDocumentFixture } from '../../../kernel/fake/knowledge-public-document';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PageStory } from '../../page';
+import {
+  knowledgeDocumentId,
+  knowledgePublicationId,
+  knowledgePublicationText,
+  knowledgeRevisionId,
+  knowledgeSourceSha256,
+  knowledgeTitle,
+} from './knowledge-document-fixtures';
+
+const meta = {
+  title: 'Content/Knowledge/Installed Public Document',
+  id: 'pages-knowledge-public-document-route',
+  tags: ['interaction'],
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const livePath = `/knowledge/documents/${knowledgeDocumentId}`;
+const exactSearch = new URLSearchParams({
+  revisionId: knowledgeRevisionId,
+  sha256: knowledgeSourceSha256,
+  publicationId: knowledgePublicationId,
+});
+const exactPath = `${livePath}?${exactSearch}`;
+const live = knowledgePublicDocumentFixture();
+const withdrawn = knowledgePublicDocumentFixture(true);
+
+export const SignInToExactPublication: Story = {
+  render: () => <PageStory visitor="Signed Out" path={livePath} prepareFixture={live.prepare} />,
+  play: async ({ canvas, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    await expect(await main.findByRole('heading', { level: 1, name: knowledgeTitle })).toBeVisible();
+    await expect(main.getByText(m.knowledge_live_kind())).toBeVisible();
+    await expect(main.getByText(knowledgePublicationText)).toBeVisible();
+    const reuse = within(await main.findByRole('region', { name: m.knowledge_transfer_heading() }));
+    const signIn = await reuse.findByRole<HTMLAnchorElement>('link', { name: m.knowledge_private_sign_in() });
+
+    // Observe the real link activation at the Website boundary inside the Storybook iframe.
+    const attempts: string[] = [];
+    const capture = (event: MouseEvent) => {
+      event.preventDefault();
+      attempts.push(signIn.href);
+    };
+    signIn.addEventListener('click', capture);
+    try {
+      await userEvent.click(signIn);
+    } finally {
+      signIn.removeEventListener('click', capture);
+    }
+    await expect(attempts).toHaveLength(1);
+    const target = new URL(attempts[0]!);
+    await expect(target.origin).toBe(window.location.origin);
+    await expect(target.pathname).toBe('/auth/sign-in');
+    await expect(target.searchParams.getAll('return_to')).toEqual([`/${getLocale()}${exactPath}`]);
+    await expect(live.reads).toContainEqual({ revisionId: null, authorized: false, status: 200 });
+  },
+};
+
+export const WithdrawnPublication: Story = {
+  parameters: {
+    admitted: [
+      'knowledge_document.copy',
+      'knowledge_document.private_read',
+      'knowledge_notebook.outline',
+      'knowledge_notebook.owned_list',
+    ],
+  },
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={exactPath} prepareFixture={withdrawn.prepare} />
+  ),
+  play: async ({ canvas }) => {
+    const main = within(await canvas.findByRole('main'));
+    await expect(await main.findByText(m.knowledge_not_found())).toBeVisible();
+    await expect(main.getByText(m.knowledge_exact_kind())).toBeVisible();
+    await expect(main.queryByText(knowledgePublicationText)).toBeNull();
+    await expect(main.queryByRole('link', { name: m.knowledge_current_open() })).toBeNull();
+    await expect(main.queryByRole('link', { name: m.knowledge_private_sign_in() })).toBeNull();
+    await expect(main.queryByRole('region', { name: m.knowledge_transfer_heading() })).toBeNull();
+    await expect(main.queryByRole('button', { name: m.knowledge_transfer_copy() })).toBeNull();
+    await expect(main.queryByRole('button', { name: m.knowledge_citation_copy() })).toBeNull();
+    await expect(withdrawn.reads).toContainEqual({ revisionId: knowledgeRevisionId, authorized: false, status: 404 });
+  },
+};
