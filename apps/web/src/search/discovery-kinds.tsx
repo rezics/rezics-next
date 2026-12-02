@@ -79,11 +79,11 @@ export function RetainedKindSelections({
   return (
     <section aria-label={copy.retainedKinds} className="min-w-0 space-y-2">
       <p className="text-sm font-medium">{copy.retainedKinds}</p>
-      <ul className="space-y-2">
+      <ul role="list" className="divide-y divide-border">
         {retained.map((id) => {
           const label = localizedLabel(labels.get(id) ?? {}, locale);
           return (
-            <li key={id} className="min-w-0 rounded-lg border border-border/60 p-3">
+            <li key={id} className="min-w-0 py-2">
               <input type="hidden" name="kinds" value={id} />
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <span lang={label.lang} className="min-w-0 text-sm wrap-anywhere">

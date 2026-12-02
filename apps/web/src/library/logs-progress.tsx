@@ -133,7 +133,7 @@ function PublishLog({
   }
 
   return (
-    <details className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+    <details className="min-w-0 space-y-3 border-t border-border pt-3">
       <LibraryDisclosureSummary className="rounded-md">
         <h2 id="publish-log-heading" className="inline text-lg font-semibold">
           {m.library_logs_publish_heading()}

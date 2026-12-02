@@ -1299,7 +1299,7 @@ function ProgressIndexPageContent({
       sessionContent={
         <>
           {viewerState === 'unavailable' ? (
-            <div className="space-y-3 rounded-xl border border-border p-4">
+            <div className="space-y-3">
               <p role="status">{m.library_progress_unavailable()}</p>
               {retry ? (
                 <Button variant="outline" disabled={loading} onClick={retry}>

@@ -77,7 +77,7 @@ export function QueryTextRecovery({
   const issue = failure?.query === draft ? failure.diagnostic : undefined;
   return (
     <section
-      className={compact ? 'w-full space-y-2' : 'space-y-4 rounded-xl border p-4'}
+      className={compact ? 'w-full space-y-2' : 'space-y-4'}
       aria-labelledby={`${id}-title`}
       data-query-text-recovery
     >

@@ -39,7 +39,7 @@ export function ReceivedAssignmentReader({
       id={id}
       aria-labelledby={titleId}
       aria-describedby={`${countId} ${membershipId}`}
-      className="min-w-0 space-y-4 rounded-xl border bg-muted/20 p-3 sm:p-5"
+      className="min-w-0 space-y-4"
       data-received-assignment-reader=""
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || !isCurrent()) return;
@@ -81,7 +81,7 @@ export function ReceivedAssignmentReader({
         {comparison ? m.library_received_reading_comparison_meaning() : m.library_received_reading_choose_second()}
       </p>
       {reading.replacement ? (
-        <div role="status" className="min-w-0 space-y-3 rounded-lg border bg-background p-3">
+        <div role="status" className="min-w-0 space-y-3">
           <p className="h-auto break-words">
             {m.library_received_reading_replacing({ position: reading.replacement.position })}
           </p>

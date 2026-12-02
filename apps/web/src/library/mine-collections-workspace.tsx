@@ -104,7 +104,7 @@ function MineCollectionsPinManagement({
         </h2>
       ) : null}
       {visible ? (
-        <details className="rounded-xl border border-border/60 bg-muted/20 p-3">
+        <details className="border-t border-border pt-3">
           <LibraryDisclosureSummary ref={openerRef} className="text-sm focus-visible:outline">
             {m.library_pin_pinned_section()}
           </LibraryDisclosureSummary>

@@ -55,7 +55,7 @@ export function RecoveryPresentationSummary({
 
 export function RecoverySealedPresentation({ choice }: { choice: RecoveryPresentationChoice }) {
   return (
-    <section className="grid min-w-0 gap-3 rounded-lg border p-4" data-recovery-presentation="sealed">
+    <section className="grid min-w-0 gap-3" data-recovery-presentation="sealed">
       <h4 className="font-semibold">{m.library_archive_recovery_presentation_sealed()}</h4>
       <RecoveryPresentationSummary choice={choice} />
       <p className="text-sm text-muted-foreground">{m.library_archive_recovery_presentation_sealed_help()}</p>
@@ -112,7 +112,7 @@ export function RecoveryPresentationChoices({
   }, [readTypes, attempt]);
 
   return (
-    <section className="grid min-w-0 gap-4 rounded-xl border p-4" aria-labelledby="recovery-presentation-title">
+    <section className="grid min-w-0 gap-4" aria-labelledby="recovery-presentation-title">
       <h3 id="recovery-presentation-title" className="font-semibold">
         {m.library_archive_recovery_presentation_title()}
       </h3>
@@ -169,7 +169,7 @@ function outcomeText(state: RecoveryStatus['presentation']['state']): string {
 export function RecoveryPresentationOutcome({ presentation }: { presentation: RecoveryStatus['presentation'] }) {
   return (
     <section
-      className="grid min-w-0 gap-3 rounded-xl border p-4"
+      className="grid min-w-0 gap-3"
       aria-labelledby="recovery-presentation-result-title"
       data-recovery-presentation={presentation.state}
     >

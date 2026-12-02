@@ -291,7 +291,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
   return (
     <details
       id="collection-metadata-history"
-      className="rounded-2xl border border-border bg-card p-4 sm:p-6"
+      className="border-t border-border pt-4"
       onToggle={(event) => {
         if (event.currentTarget.open && isCurrent()) setHasOpened(true);
       }}
@@ -330,11 +330,11 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
             {page.value.items.length === 0 ? (
               <p className="text-sm text-muted-foreground">{m.library_collection_metadata_history_empty()}</p>
             ) : (
-              <ul className="space-y-2" aria-label={m.library_collection_metadata_history()}>
+              <ul className="divide-y divide-border" aria-label={m.library_collection_metadata_history()}>
                 {page.value.items.map((item) => {
                   const checked = selected.includes(item.revision);
                   return (
-                    <li key={item.revision} className="rounded-xl border border-border p-3">
+                    <li key={item.revision} className="py-3">
                       <label className="flex items-start gap-3">
                         <input
                           type="checkbox"
@@ -434,9 +434,9 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
             ) : null}
             {selectedDetails.length === 2 ? (
               <>
-                <div className="space-y-3 lg:hidden">
+                <div className="divide-y divide-border lg:hidden">
                   {fields.map((field) => (
-                    <article key={field} className="rounded-xl border border-border p-3">
+                    <article key={field} className="py-4">
                       <h3 className="mb-3 font-semibold">{fieldLabel(field)}</h3>
                       <div className="space-y-3">
                         {selectedDetails.map((change) => (

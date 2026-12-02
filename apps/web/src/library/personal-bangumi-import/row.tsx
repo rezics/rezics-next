@@ -94,7 +94,7 @@ export function BangumiRowReview({
   }
   return (
     <article
-      className="space-y-4 rounded-lg border p-4"
+      className="min-w-0 space-y-4 border-t border-border pt-4"
       data-bangumi-row={row.ordinal}
       data-bangumi-medium={row.evidence.medium}
       data-bangumi-match={match ?? 'pending'}

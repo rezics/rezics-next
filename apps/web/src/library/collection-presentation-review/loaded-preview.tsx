@@ -79,7 +79,7 @@ export function LoadedOccurrencePreview({
                 return (
                   <li
                     key={member.id}
-                    className="min-w-0 space-y-2 rounded-lg border border-dashed border-border p-4"
+                    className="min-w-0 space-y-2"
                     data-preview-occurrence={member.id}
                     data-preview-availability="unavailable"
                   >
@@ -125,9 +125,7 @@ export function LoadedOccurrencePreview({
           </ol>
         </ReadingDisclosureScope>
       ) : (
-        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-          {m.collection_choice_no_loaded_members()}
-        </p>
+        <p className="text-sm text-muted-foreground">{m.collection_choice_no_loaded_members()}</p>
       )}
     </section>
   );

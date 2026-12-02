@@ -336,7 +336,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           ref={outcomeRegion}
           tabIndex={-1}
           role="status"
-          className="min-w-0 space-y-3 rounded-xl border border-border p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
+          className="min-w-0 space-y-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <p>{savedInTrash ? m.zones_owner_trashed({}, options) : m.zones_owner_restored({}, options)}</p>
           <p className="min-w-0 [overflow-wrap:anywhere]">
@@ -359,7 +359,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
         <section
           ref={outcomeRegion}
           tabIndex={-1}
-          className="min-w-0 space-y-3 rounded-xl border border-border p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
+          className="min-w-0 space-y-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {attempted ? (
             <p className="min-w-0 [overflow-wrap:anywhere]">

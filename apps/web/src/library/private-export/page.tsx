@@ -200,7 +200,7 @@ export function ExportVisitView({
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement(snap)}
       </p>
-      <section aria-labelledby={headingId} className="space-y-5 rounded-xl border bg-card p-4 sm:p-6">
+      <section aria-labelledby={headingId} className="space-y-5">
         <h2
           ref={headingRef}
           id={headingId}

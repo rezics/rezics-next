@@ -157,7 +157,7 @@ export function AniListConfirmPage({
       </ImportBatchList>
       <p className="text-sm text-muted-foreground">{m.library_anilist_not_vote()}</p>
       <p className="text-sm text-muted-foreground">{m.library_import_review_help()}</p>
-      <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5" data-anilist-confirm-source>
+      <section className="min-w-0 space-y-3 border-t border-border pt-4" data-anilist-confirm-source>
         <ImportSourceChecks
           prefix="anilist"
           privacy={confirmPrivacy}

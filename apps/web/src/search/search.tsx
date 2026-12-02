@@ -964,7 +964,7 @@ export function SearchPage({
     navigate(anchor.getAttribute('href')!);
   };
   const filterEntrance = (
-    <div className="min-w-0 space-y-4 rounded-xl border border-border/60 p-4" onClick={follow}>
+    <div className="min-w-0 space-y-4" onClick={follow}>
       {!overlay && (
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
@@ -1169,7 +1169,7 @@ export function SearchPage({
         )}
       </div>
       {constraints.length > 0 && (
-        <details className="min-w-0 rounded-lg border border-border/60 p-3 lg:hidden">
+        <details className="min-w-0 border-t border-border pt-3 lg:hidden">
           <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {filterCopy.current} ({number.format(activeFilterCount)})
           </NativeDisclosureSummary>
@@ -1532,7 +1532,7 @@ export function SearchPage({
           role="region"
           aria-label={m.search_filters({}, options)}
           tabIndex={-1}
-          className="min-w-0 rounded-xl border border-border/60 p-4"
+          className="min-w-0 border-t border-border pt-4"
           onKeyDown={(event) => {
             if (event.defaultPrevented || composition.isComposing(event)) return;
             if (event.key === 'Escape') {

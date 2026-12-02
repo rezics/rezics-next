@@ -56,7 +56,7 @@ export function SearchWindowControls({
         limit: m.search_window_limit({}, options),
         repeated: m.search_window_repeated({}, options),
       }}
-      className="rounded-xl border border-border/60 p-4"
+      className="border-t border-border pt-4"
       data-search-windows
     />
   );

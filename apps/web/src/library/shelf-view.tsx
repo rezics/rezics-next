@@ -427,7 +427,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
   return (
     <section
       aria-label={m.library_bulk_status_journey()}
-      className="space-y-2 rounded-lg border p-3 text-sm"
+      className="space-y-2 text-sm"
       data-bulk-status-phase={review.phase}
     >
       {review.operationId ? <p>{m.library_bulk_status_operation_id({ id: review.operationId })}</p> : null}

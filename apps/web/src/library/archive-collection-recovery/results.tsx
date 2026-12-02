@@ -185,7 +185,7 @@ function presentationOutcomeText(presentation: RecoveryStatus['presentation']): 
 function PresentationOutcome({ presentation }: { presentation: RecoveryStatus['presentation'] }) {
   return (
     <section
-      className="grid min-w-0 gap-3 rounded-xl border p-4"
+      className="grid min-w-0 gap-3"
       aria-labelledby="recovery-presentation-result-title"
       data-recovery-presentation={presentation.state}
     >
@@ -251,7 +251,7 @@ export function ArchiveRecoveryResults({
             : m.library_archive_recovery_result_title();
   return (
     <section className="grid gap-4" data-recovery-state={state} aria-labelledby="recovery-results-title">
-      <div className="grid gap-3 rounded-xl border p-4 sm:p-6">
+      <div className="grid gap-3">
         <h2 id="recovery-results-title" tabIndex={-1} className="text-lg font-semibold">
           {heading}
         </h2>
@@ -286,10 +286,7 @@ export function ArchiveRecoveryResults({
         )}
       </div>
       {state === 'applying' ? <p role="status">{m.library_archive_recovery_continue_apply_help()}</p> : null}
-      <section
-        className="grid gap-4 rounded-xl border p-4 sm:p-6"
-        aria-label={m.library_archive_recovery_evidence_independence()}
-      >
+      <section className="grid gap-4" aria-label={m.library_archive_recovery_evidence_independence()}>
         <div className="flex flex-wrap gap-2">
           {showReadAction ? (
             <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onRead}>
@@ -331,7 +328,7 @@ export function ArchiveRecoveryResults({
             ))}
           </ImportBatchList>
         ) : page ? (
-          <p role="status" className="rounded-lg border p-4">
+          <p role="status" className="text-muted-foreground">
             {m.library_archive_recovery_no_outcomes()}
           </p>
         ) : null}

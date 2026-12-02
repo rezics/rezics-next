@@ -137,7 +137,7 @@ export function SampleCataloguePage({
         }}
         fields={fields}
         submitLabel="Apply filters"
-        className="rounded-xl border border-border bg-background p-3"
+        className="min-w-0"
       />
       <div className="zone-sample-result-count">
         <p role={result.total ? 'status' : undefined}>

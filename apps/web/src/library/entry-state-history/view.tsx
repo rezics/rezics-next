@@ -217,7 +217,7 @@ export function EntryStateHistory({
   return (
     <section
       aria-label={m.library_entry_history_title()}
-      className="h-auto basis-full min-w-0 space-y-3 rounded-md border p-3 [overflow-wrap:anywhere]"
+      className="h-auto basis-full min-w-0 space-y-3 border-t border-border pt-3 [overflow-wrap:anywhere]"
     >
       <h3 className="font-semibold">{m.library_entry_history_title()}</h3>
       <p className="text-sm text-muted-foreground">{m.library_entry_history_intro()}</p>
@@ -457,7 +457,7 @@ function HistoryPage({
           <p className="text-sm text-muted-foreground">{m.library_entry_history_profile_note()}</p>
           <ol className="space-y-3">
             {page.changes.map((change) => (
-              <li key={change.revision} className="space-y-2 rounded-md border p-3">
+              <li key={change.revision} className="space-y-2 border-t border-border pt-3">
                 <p className="font-medium">{m.library_entry_history_change_revision({ revision: change.revision })}</p>
                 <ChangeEvidence change={change} options={stateOptions} />
                 {canReview ? (
@@ -497,7 +497,7 @@ function HistoryPage({
       ) : null}
       {busy === 'review' ? <p role="status">{m.library_entry_history_review_loading()}</p> : null}
       {review ? (
-        <article className="space-y-3 rounded-md border p-3">
+        <article className="space-y-3 border-t border-border pt-3">
           <h4 className="font-semibold">{m.library_entry_history_review_title()}</h4>
           <p>{m.library_entry_history_reviewed_revision({ revision: review.value.change.revision })}</p>
           <div>
@@ -567,7 +567,7 @@ function ProfilePinEvidence({
     </div>
   );
   return (
-    <div className="min-w-0 rounded-md border p-2">
+    <div className="min-w-0">
       <p className="font-medium">{m.library_entry_history_pin_recorded()}</p>
       <dl className="min-w-0 space-y-1">
         {field(m.library_entry_history_pin_provenance(), pin.provenance)}

@@ -314,14 +314,14 @@ export function CollectionBrowseList({
 }) {
   if (layout === 'previews')
     return (
-      <ul className="min-w-0 space-y-3" data-collection-browse="previews">
+      <ul className="min-w-0 divide-y divide-border" data-collection-browse="previews">
         {collections.map((collection) => (
           <CollectionPreview key={collection.id} collection={collection} menu={menuFor?.(collection)} />
         ))}
       </ul>
     );
   return (
-    <ul className="min-w-0 space-y-3" data-collection-browse="rows">
+    <ul className="min-w-0 divide-y divide-border" data-collection-browse="rows">
       {collections.map((collection) => (
         <CollectionBrowseRow
           key={collection.id}

@@ -264,7 +264,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
         </p>
       </header>
       {result?.kind === 'saved' ? (
-        <section role="status" className="min-w-0 space-y-3 rounded-xl border border-border p-3 sm:p-4">
+        <section role="status" className="min-w-0 space-y-3">
           <p>{m.zones_create_saved({}, options)}</p>
           <p className="min-w-0 [overflow-wrap:anywhere]">
             <strong lang={createdName?.lang ?? undefined}>

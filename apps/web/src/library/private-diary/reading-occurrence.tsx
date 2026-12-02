@@ -129,7 +129,7 @@ export function ReadingOccurrence({
       title={title.text}
       {...(title.lang ? { titleLang: title.lang } : {})}
       headingLevel={3}
-      className="h-auto min-w-0 rounded-xl border bg-card px-4 sm:px-5 [&_h3]:text-lg [&_h3]:[overflow-wrap:anywhere]"
+      className="h-auto min-w-0 [&_h3]:text-lg [&_h3]:[overflow-wrap:anywhere]"
       state={
         <span className="h-auto max-w-full rounded-full bg-muted px-2.5 py-1 text-start text-xs font-medium [overflow-wrap:anywhere]">
           {m.library_diary_state({ state: stateLabel(occurrence.state) })}

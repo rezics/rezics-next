@@ -123,7 +123,7 @@ export function CollectionPublicationWorkspace({
             <aside
               id="publication-review-panel"
               aria-labelledby="publication-review-heading"
-              className={`min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 lg:sticky lg:top-4 sm:p-5 ${mobileReview ? 'block' : 'hidden lg:block'}`}
+              className={`min-w-0 space-y-4 lg:sticky lg:top-4 lg:border-s lg:border-border lg:ps-5 ${mobileReview ? 'block' : 'hidden lg:block'}`}
               data-publication-confirmation
             >
               <h2 id="publication-review-heading" ref={reviewHeading} tabIndex={-1} className="text-lg font-semibold">
@@ -146,7 +146,7 @@ export function CollectionPublicationWorkspace({
 
       {result ? (
         <section
-          className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
+          className="min-w-0 space-y-4 border-t border-border pt-4"
           aria-label={m.library_publication_output()}
           data-publication-result
         >

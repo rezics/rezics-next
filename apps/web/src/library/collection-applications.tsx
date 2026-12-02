@@ -93,7 +93,7 @@ export function SubjectApplicationsEditor({
   }
 
   return (
-    <section className="grid w-full min-w-0 gap-3 rounded-md border p-3" aria-label={m.collection_applications()}>
+    <section className="grid w-full min-w-0 gap-3" aria-label={m.collection_applications()}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{m.collection_applications()}</h3>
         <Button type="button" variant="ghost" disabled={busy || attempt !== null} onClick={onClose}>
@@ -170,7 +170,7 @@ export function CollectionApplicationFilter({
   const [value, setValue] = useState<EntityPickerSubject[]>([]);
   const selected = value[0];
   return (
-    <details className="grid min-w-0 space-y-3 rounded-md border p-3">
+    <details className="grid min-w-0 space-y-3 border-t border-border pt-3">
       <LibraryDisclosureSummary>{m.collection_application_filter()}</LibraryDisclosureSummary>
       <EntityPicker
         label={m.library_collection_find_subject()}

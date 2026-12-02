@@ -62,14 +62,14 @@ export function VndbRemoved({ outcomes, effects }: { outcomes: VndbOutcome[]; ef
       <p role="status">{m.library_bangumi_removed()}</p>
       {outcomes.length ? <p>{m.library_vndb_receipts_kept({ count: outcomes.length })}</p> : null}
       {outcomes.length ? (
-        <ul className="space-y-2">
+        <ul role="list" className="divide-y divide-border">
           {outcomes.map((outcome) => {
             const score = typeof outcome.scoreReviewId === 'string';
             const id = score ? outcome.scoreReviewId! : outcome.reviewId!;
             const kind = score ? 'score' : 'entry-state';
             const effect = references.get(`${outcome.ordinal}:${kind}:${id}`);
             return (
-              <li key={`${outcome.ordinal}:${kind}:${id}`} className="break-words rounded-md border p-3 text-sm">
+              <li key={`${outcome.ordinal}:${kind}:${id}`} className="py-2 text-sm wrap-anywhere">
                 <p>{m.library_vndb_effect_review_id({ id })}</p>
                 <p>{outcomeLabel(outcome.status, kind)}</p>
                 {effect?.targetId ? (

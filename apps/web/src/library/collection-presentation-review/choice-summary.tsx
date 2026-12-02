@@ -71,8 +71,8 @@ export function PresentationChangeSummary({
 }) {
   const typeChanged = draftType.state !== 'retained';
   return (
-    <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2" data-presentation-change-summary>
-      <div className="min-w-0 space-y-1 rounded-lg border border-border p-3 [overflow-wrap:anywhere]">
+    <dl className="grid min-w-0 gap-5 text-sm sm:grid-cols-2" data-presentation-change-summary>
+      <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
         <dt className="font-medium">{m.library_collection_kind()}</dt>
         <dd data-presentation-type-changed={typeChanged}>
           {typeChanged ? m.collection_choice_type_changed() : m.collection_choice_type_unchanged()}
@@ -82,7 +82,7 @@ export function PresentationChangeSummary({
         </dd>
         {typeChanged ? <dd>{m.collection_choice_draft_value({ value: typeChoiceLabel(draftType) })}</dd> : null}
       </div>
-      <div className="min-w-0 space-y-1 rounded-lg border border-border p-3 [overflow-wrap:anywhere]">
+      <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
         <dt className="font-medium">{m.subject_cover()}</dt>
         <dd data-presentation-cover-changed={coverChanged}>
           {coverChanged ? m.collection_choice_cover_changed() : m.collection_choice_cover_unchanged()}

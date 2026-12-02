@@ -47,7 +47,7 @@ export function ReleasedTypeChoices({
         </span>
       </label>
       {kind && !types?.some((type) => type.id === kind) ? (
-        <p className="rounded-lg border border-dashed border-border p-3 text-sm" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           {m.collection_choice_retained_type_help()}
         </p>
       ) : null}

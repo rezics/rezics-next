@@ -452,7 +452,7 @@ export function ZoneConfigurationEditor({
             <section
               tabIndex={-1}
               data-correction-section=""
-              className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6 xl:col-start-1 xl:row-start-2"
+              className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-2"
               aria-labelledby="zone-pages-heading"
               aria-describedby={descriptions['zone-pages-heading']}
             >
@@ -557,12 +557,7 @@ export function ZoneConfigurationEditor({
                 </SharedSelect.Select>
               </Field>
               {page ? (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  className="min-w-0 rounded-lg border border-border p-4"
-                >
+                <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
                   <p className="text-sm text-muted-foreground">{m.zone_editor_page()}</p>
                   <p className="break-all text-lg font-semibold">{route || m.zone_home()}</p>
                 </div>
@@ -671,7 +666,7 @@ export function ZoneConfigurationEditor({
             <section
               tabIndex={-1}
               data-correction-section=""
-              className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6 xl:col-start-2 xl:row-span-2 xl:row-start-1"
+              className="min-w-0 space-y-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:border-s xl:border-border xl:ps-5"
               aria-labelledby="zone-sources-heading"
               aria-describedby={
                 [descriptions['zone-scopes'], descriptions['zone-mounts']].filter(Boolean).join(' ') || undefined
@@ -780,10 +775,7 @@ export function ZoneConfigurationEditor({
               </Button>
             </section>
           </div>
-          <section
-            className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
-            aria-labelledby="zone-head-actions-heading"
-          >
+          <section className="space-y-5 border-t border-border pt-5" aria-labelledby="zone-head-actions-heading">
             <div className="space-y-4">
               <h2 id="zone-head-actions-heading" className="text-xl font-semibold">
                 {m.zone_editor_saved_head({ revision: saved.zone.revision })}
@@ -830,11 +822,7 @@ export function ZoneConfigurationEditor({
                 </section>
               ) : null}
               <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-                <div
-                  role="group"
-                  aria-label={m.zone_editor_save()}
-                  className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-4"
-                >
+                <div role="group" aria-label={m.zone_editor_save()} className="flex min-w-0 flex-col items-start gap-3">
                   <Button
                     className={actionButtonClass}
                     disabled={editDisabled || !writeEnabled || !dirty || uploads.size > 0}
@@ -851,7 +839,7 @@ export function ZoneConfigurationEditor({
                 <div
                   role="group"
                   aria-label={m.zone_editor_visibility()}
-                  className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-4"
+                  className="flex min-w-0 flex-col items-start gap-3"
                 >
                   <Field
                     className="w-full min-w-0 sm:w-auto"
@@ -918,10 +906,7 @@ export function ZoneConfigurationEditor({
               </div>
             </div>
           </section>
-          <section
-            className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
-            aria-labelledby="zone-preview-heading"
-          >
+          <section className="space-y-4 border-t border-border pt-5" aria-labelledby="zone-preview-heading">
             <h2 id="zone-preview-heading" className="text-xl font-semibold">
               {m.zone_editor_preview()}
             </h2>
@@ -987,7 +972,7 @@ export function ZoneConfigurationEditor({
             ) : null}
             {state.preview?.kind === 'ready' ? (
               <Suspense fallback={<EditorLoading />}>
-                <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background">
+                <div className="min-w-0 overflow-hidden rounded-lg bg-muted/40">
                   <SavedPreview page={state.preview.value} route={route} locale={locale} />
                 </div>
               </Suspense>

@@ -24,7 +24,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 
 function Coverage({ page }: { page: RecoveryCollectionsPage }) {
   return (
-    <section className="grid gap-3 rounded-xl border p-4" aria-labelledby="recovery-coverage-title">
+    <section className="grid gap-3" aria-labelledby="recovery-coverage-title">
       <h2 id="recovery-coverage-title" className="text-lg font-semibold">
         {m.library_archive_recovery_coverage_title()}
       </h2>
@@ -62,7 +62,7 @@ function CollectionOption({
   onChoose: (collection: RecoveryCollection) => void;
 }) {
   return (
-    <li className="grid min-w-0 gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid min-w-0 gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="grid min-w-0 gap-2">
         <h3 className="h-auto break-words font-semibold">
           {collection.title || m.library_archive_recovery_untitled()}
@@ -146,13 +146,13 @@ export function ArchiveCollectionChooser({
           </div>
         </div>
         {page.collections.length ? (
-          <ul className="grid gap-3">
+          <ul role="list" className="divide-y divide-border">
             {page.collections.map((collection) => (
               <CollectionOption key={collection.id} collection={collection} disabled={busy} onChoose={onChoose} />
             ))}
           </ul>
         ) : (
-          <p role="status" className="rounded-lg border p-4">
+          <p role="status" className="text-muted-foreground">
             {page.sourceRecordCount === 0
               ? m.library_archive_recovery_no_collections()
               : m.library_archive_recovery_no_collection_window()}
@@ -188,7 +188,7 @@ function OccurrenceRow({
 }) {
   const unavailable = !canSelectOccurrence(row);
   return (
-    <li className="grid min-w-0 gap-3 rounded-lg border p-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+    <li className="grid min-w-0 gap-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)]">
       <label className="flex items-center gap-3 sm:items-start sm:pt-1">
         <NativeCheckbox
           className="shrink-0"
@@ -306,7 +306,7 @@ export function ArchiveOccurrenceChooser({
         ) : null}
       </div>
       {rows.length ? (
-        <ol className="grid gap-3" aria-label={m.library_archive_recovery_occurrences_title()}>
+        <ol role="list" className="divide-y divide-border" aria-label={m.library_archive_recovery_occurrences_title()}>
           {rows.map((row, index) => (
             <OccurrenceRow
               key={row.sourceOccurrenceId}
@@ -320,7 +320,7 @@ export function ArchiveOccurrenceChooser({
           ))}
         </ol>
       ) : (
-        <p role="status" className="rounded-lg border p-4">
+        <p role="status" className="text-muted-foreground">
           {m.library_archive_recovery_empty_occurrences()}
         </p>
       )}
@@ -353,7 +353,7 @@ function presentationSourceText(source: RecoveryPresentationChoice['source']): s
 
 function SealedPresentationChoice({ choice }: { choice: RecoveryPresentationChoice }) {
   return (
-    <section className="grid min-w-0 gap-3 rounded-lg border p-4" data-recovery-presentation="sealed">
+    <section className="grid min-w-0 gap-3" data-recovery-presentation="sealed">
       <h4 className="font-semibold">{m.library_archive_recovery_presentation_sealed()}</h4>
       <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
         <div className="grid min-w-0 gap-1">
@@ -401,7 +401,7 @@ export function ArchiveRecoveryReview({
   useEffect(() => setConfirmed(false), [review?.review?.reviewId]);
   return (
     <section className="grid gap-6" aria-labelledby="recovery-review-title">
-      <div className="grid gap-3 rounded-xl border p-4 sm:p-6">
+      <div className="grid gap-3">
         <h2 id="recovery-review-title" className="text-lg font-semibold">
           {m.library_archive_recovery_review_title()}
         </h2>
@@ -446,14 +446,14 @@ export function ArchiveRecoveryReview({
         />
       ) : null}
 
-      <section className="grid gap-3 rounded-xl border p-4 sm:p-5" aria-labelledby="recovery-mappings-title">
+      <section className="grid gap-3 border-t border-border pt-4" aria-labelledby="recovery-mappings-title">
         <h3 id="recovery-mappings-title" className="font-semibold">
           {m.library_archive_recovery_mappings_title()}
         </h3>
         <p className="text-sm text-muted-foreground">{m.library_archive_recovery_mappings_help()}</p>
         {sources.length ? (
           sources.map((sourceSubjectId, index) => (
-            <div key={sourceSubjectId} className="grid min-w-0 gap-2 rounded-lg border p-4">
+            <div key={sourceSubjectId} className="grid min-w-0 gap-2">
               <p className="font-medium">{m.library_archive_present_item({ number: index + 1 })}</p>
               <EvidenceDetails value={{ sourceSubjectId }} />
               <CopyEditionPicker
@@ -468,10 +468,7 @@ export function ArchiveRecoveryReview({
         )}
       </section>
 
-      <section
-        className="grid gap-3 rounded-xl border p-4 sm:p-5"
-        aria-labelledby="recovery-selected-occurrences-title"
-      >
+      <section className="grid gap-3 border-t border-border pt-4" aria-labelledby="recovery-selected-occurrences-title">
         <h3 id="recovery-selected-occurrences-title" className="font-semibold">
           {m.library_archive_recovery_notes_title()}
         </h3>

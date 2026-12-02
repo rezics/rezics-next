@@ -231,7 +231,7 @@ export function ArchiveChoiceSummary({ choice, row }: { choice: ArchiveReviewIte
           ) : null}
           <dl className="grid gap-2 sm:grid-cols-2">
             {Object.entries(choice.fields).map(([field, operation]) => (
-              <div key={field} className="rounded-md border p-3">
+              <div key={field} className="min-w-0 border-t border-border pt-3">
                 <dt className="font-medium">{fieldLabel(field)}</dt>
                 <dd>{fieldOperation(operation ?? 'preserve')}</dd>
                 {operation === 'clear' ? (
@@ -251,7 +251,7 @@ export function ArchiveNativeReviewSummary({ row }: { row: ArchiveRow }) {
   if (!review) return null;
   const current = review.current as Record<string, unknown> | null | undefined;
   return (
-    <section className="space-y-3 rounded-md border p-3" aria-label={m.library_archive_entry_review()}>
+    <section className="space-y-3" aria-label={m.library_archive_entry_review()}>
       <p className="font-medium">{statusLabel(row.status)}</p>
       {typeof review.name === 'string' ? <p>{review.name}</p> : null}
       {row.status === 'current_conflict' ? <p>{m.library_archive_recovery_conflict_help()}</p> : null}

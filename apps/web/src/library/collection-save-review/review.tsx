@@ -376,7 +376,7 @@ function OutcomeGroups({
         return (
           <section key={status} aria-label={outcomeHeading(status)} data-outcome-group={status} className="space-y-2">
             <h4 className="text-sm font-semibold">{outcomeHeading(status)}</h4>
-            <ol className="space-y-2">
+            <ol className="divide-y divide-border">
               {rows.map((outcome) => {
                 const step = steps.get(outcome.stepId);
                 if (!step) return null;
@@ -385,7 +385,7 @@ function OutcomeGroups({
                     key={outcome.stepId}
                     data-save-outcome={outcome.status}
                     data-save-step={outcome.stepId}
-                    className="min-w-0 space-y-2 rounded-lg border border-border p-3"
+                    className="min-w-0 space-y-2 py-3"
                     role={status === 'unknown' || status === 'conflict' || status === 'refused' ? 'alert' : undefined}
                   >
                     <OutcomeText step={step} initial={initial} desired={desired} types={types} />
@@ -475,7 +475,7 @@ function BasisMembers({
 }) {
   const coverMember = page.members.find((member) => member.subject?.cover?.media === page.coverMediaId);
   return (
-    <section className="min-w-0 space-y-3 rounded-lg border border-border p-3" data-collection-basis={page.revision}>
+    <section className="min-w-0 space-y-3" data-collection-basis={page.revision}>
       <h4 className="font-semibold">{heading}</h4>
       <div className="space-y-1 text-sm">
         <p className="font-medium whitespace-pre-wrap [overflow-wrap:anywhere]">{page.title}</p>
@@ -546,7 +546,7 @@ function CurrentBasis({
       <h3 className="font-semibold">{m.collection_save_current_basis()}</h3>
       <p>{m.collection_save_draft_preserved()}</p>
       <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3">
-        <section className="min-w-0 space-y-2 rounded-lg border border-border p-3" data-remaining-draft>
+        <section className="min-w-0 space-y-2 py-3" data-remaining-draft>
           <h4 className="font-semibold">{m.collection_save_remaining_draft()}</h4>
           {metadataChanges.length ? (
             <MetadataChanges changes={metadataChanges} types={types} members={[...initial, ...desired]} />
@@ -562,7 +562,7 @@ function CurrentBasis({
         {basisState === 'ready' && currentBasis ? (
           <BasisMembers heading={m.collection_save_current_basis()} page={currentBasis} />
         ) : (
-          <section className="space-y-2 rounded-lg border border-border p-3" aria-live="polite">
+          <section className="space-y-2" aria-live="polite">
             <h4 className="font-semibold">{m.collection_save_current_basis()}</h4>
             <p>
               {basisState === 'reading' ? m.collection_save_basis_reading() : m.collection_save_basis_unavailable()}
@@ -665,7 +665,7 @@ export function CollectionSaveReview({
   const actionLabel = unknown ? m.collection_save_retry_original() : m.collection_save_outcomes_heading();
   return (
     <section
-      className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 [overflow-wrap:anywhere] sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
       data-collection-edit-review
       data-plan-collection={plan.collectionId}
     >

@@ -65,7 +65,10 @@ export function GoodreadsReviewRow({
     incomplete: m.library_goodreads_incomplete(),
   }[row.match];
   return (
-    <li className="min-w-0 space-y-3 rounded-lg border p-4 [overflow-wrap:anywhere]" aria-labelledby={`${id}-title`}>
+    <li
+      className="min-w-0 space-y-3 border-t border-border py-3 [overflow-wrap:anywhere]"
+      aria-labelledby={`${id}-title`}
+    >
       <div>
         <h3 id={`${id}-title`} className="font-semibold">
           {row.title || m.library_goodreads_untitled()}

@@ -24,7 +24,7 @@ export function LibraryPageStatus({
         </a>
       ) : null}
       <PageHeading>{title}</PageHeading>
-      <div className="space-y-3 rounded-lg border bg-muted/30 p-4 text-sm leading-relaxed">{children}</div>
+      <div className="space-y-3 text-sm leading-relaxed">{children}</div>
     </section>
   );
 }

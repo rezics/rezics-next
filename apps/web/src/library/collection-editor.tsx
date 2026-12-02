@@ -68,12 +68,7 @@ export function CollectionMetadataEditor({
     previousDetailsOpen.current = detailsOpen;
   }, [detailsOpen]);
   return (
-    <form
-      noValidate
-      id="collection-edit-form"
-      className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
-      onSubmit={onSubmit}
-    >
+    <form noValidate id="collection-edit-form" className="min-w-0" onSubmit={onSubmit}>
       <details
         ref={detailsRef}
         data-collection-details
@@ -152,7 +147,7 @@ export function CollectionSubjectList({
   onCopy?: (subject: LibrarySubject) => void | Promise<void>;
 }) {
   return (
-    <ul className="min-w-0 space-y-3" data-collection-members>
+    <ul className="min-w-0 divide-y divide-border" data-collection-members>
       {subjects.map((subject, index) => {
         const localizedTitle = subject ? pageText(libraryTitleValue(subject.label), getLocale()) : null;
         const title = localizedTitle?.text ?? m.library_subject_unavailable();
@@ -258,7 +253,7 @@ export function CollectionMemberList({
   children?: ReactNode;
 }) {
   return (
-    <ul className="min-w-0 space-y-3" data-collection-members aria-busy={busy}>
+    <ul className="min-w-0 divide-y divide-border" data-collection-members aria-busy={busy}>
       {members.map((member, index) => {
         const localizedTitle = member.subject ? pageText(libraryTitleValue(member.subject.label), getLocale()) : null;
         const title = localizedTitle?.text ?? m.library_subject_unavailable();
@@ -284,7 +279,7 @@ export function CollectionMemberList({
         return (
           <ListRow
             key={member.id}
-            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'rounded-xl border border-border px-3 py-3 transition-colors' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'border-primary/50 bg-primary/5' : ''}`}
+            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'px-3 py-3 transition-colors' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
             data-member={member.id}
             data-member-selected={editing && selectedIds.has(member.id) ? '' : undefined}
             onDragOver={editing && !busy ? (event) => event.preventDefault() : undefined}

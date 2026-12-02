@@ -225,7 +225,11 @@ export function MalRowReview({
       ]
     : [];
   return (
-    <article className="space-y-4 rounded-lg border p-4" data-mal-row={row.index} data-mal-kind={row.kind}>
+    <article
+      className="min-w-0 space-y-4 border-t border-border pt-4"
+      data-mal-row={row.index}
+      data-mal-kind={row.kind}
+    >
       <header className="space-y-1">
         <h3 className="h-auto text-lg font-medium [overflow-wrap:anywhere]">{row.title}</h3>
         <p className="text-sm text-muted-foreground">

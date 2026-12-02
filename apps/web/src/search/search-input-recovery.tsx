@@ -170,7 +170,7 @@ export function SearchInputRecovery(
                 return (
                   <article
                     key={id}
-                    className="space-y-3 rounded-lg border p-4"
+                    className="space-y-3 border-t border-border pt-4"
                     data-search-input-key={issue.key}
                     data-search-input-occurrence={issue.occurrence}
                     {...first}

@@ -123,7 +123,7 @@ export function AniListRowReview({
   }
   return (
     <article
-      className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4"
       data-anilist-row={row.ordinal}
       data-anilist-match={match ?? 'pending'}
       data-anilist-started={started ? 'true' : 'false'}

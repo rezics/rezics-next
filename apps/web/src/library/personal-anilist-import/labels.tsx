@@ -122,7 +122,7 @@ export function AniListLabelAdoption({
   return (
     <section
       aria-labelledby={headingId}
-      className="h-auto min-w-0 space-y-4 rounded-xl border bg-muted/20 p-4 [overflow-wrap:anywhere] sm:p-5"
+      className="h-auto min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
       data-anilist-label-row={row.ordinal}
     >
       <header className="space-y-1">
@@ -235,7 +235,7 @@ export function AniListLabelAdoption({
               return (
                 <li
                   key={value.key}
-                  className="min-w-0 space-y-2 rounded-lg border bg-card p-3"
+                  className="min-w-0 space-y-2 border-t border-border pt-3"
                   data-anilist-label-key={value.key}
                 >
                   <p>{value.value}</p>
@@ -312,7 +312,7 @@ export function AniListLabelAdoption({
         {m.library_anilist_labels_review()}
       </ImportAction>
       {reviewed ? (
-        <section className="min-w-0 space-y-3 rounded-lg border bg-card p-4" data-anilist-label-review={reviewed.id}>
+        <section className="min-w-0 space-y-3" data-anilist-label-review={reviewed.id}>
           <h4 className="font-medium">{m.library_anilist_labels_reviewed()}</h4>
           <p>
             {reviewed.subjectId} · {reviewed.id}

@@ -102,7 +102,7 @@ export function ReleaseSearchPage({
             }
             data-search-recovery={state.status}
             aria-busy={state.status === 'loading'}
-            className="grid justify-items-start gap-3 rounded-lg border p-4"
+            className="grid justify-items-start gap-3"
           >
             <p>{discoveryMessage(state.status, locale)}</p>
             {state.status !== 'loading' && state.status !== 'unavailable' && (

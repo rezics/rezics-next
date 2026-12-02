@@ -161,7 +161,7 @@ export function ReleaseChildWindow({
   };
 
   return (
-    <li data-release-work={group.id} className="ml-6 list-none rounded-md border px-3 py-2">
+    <li data-release-work={group.id} className="ms-4 min-w-0 list-none pb-2 sm:ms-6">
       <details
         ref={region}
         tabIndex={-1}

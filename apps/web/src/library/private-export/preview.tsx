@@ -39,7 +39,7 @@ export function ExportRecordPreview({
   const selectableNote = noteSelection && readOwnedPersonalNote(record, noteSelection.owner);
 
   return (
-    <details className="rounded-lg border" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="border-t border-border pt-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
         {m.library_export_preview_rows()}
       </LibraryDisclosureSummary>

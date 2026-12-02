@@ -57,7 +57,7 @@ export function ExportReady({
         <p>{m.library_export_manifest_rows({ rows: manifest.rows })}</p>
         <p>{m.library_export_manifest_bytes({ bytes: manifest.recordBytes })}</p>
       </div>
-      <div className="space-y-3 rounded-lg border p-4">
+      <div className="space-y-3">
         <div id={warningId} className="space-y-2">
           {bytesLost ? (
             <p>{m.library_export_bytes_lost()}</p>
@@ -89,7 +89,7 @@ export function ExportReady({
         </h3>
         <p>{m.library_export_full_false()}</p>
         <p className="text-sm">{m.library_export_no_reimport()}</p>
-        <dl className="space-y-3 rounded-lg border p-4 text-sm">
+        <dl className="space-y-3 text-sm">
           {Object.entries(manifest.omissions).map(([key, value]) => (
             <div key={key} className="h-auto space-y-1 [overflow-wrap:anywhere]">
               <dt className="font-medium">{omissionLabel(key as ExportOmissionKey)}</dt>
@@ -98,7 +98,7 @@ export function ExportReady({
           ))}
         </dl>
       </section>
-      <details className="rounded-lg border">
+      <details className="border-t border-border pt-3">
         <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
           {m.library_export_inspect_manifest()}
         </LibraryDisclosureSummary>

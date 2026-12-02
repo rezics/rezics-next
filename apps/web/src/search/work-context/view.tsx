@@ -196,7 +196,7 @@ export function WorkContextView({
       <div
         data-slot="discovery-work-context"
         data-state="unavailable"
-        className="ml-6 rounded-md border px-3 py-2 text-sm"
+        className="ms-4 min-w-0 text-sm wrap-anywhere sm:ms-6"
       >
         {m.discovery_work_context_unavailable({}, messageOptions(locale))}
       </div>
@@ -214,7 +214,7 @@ export function WorkContextView({
       data-slot="discovery-work-context"
       data-state="current"
       data-kind={context.kind}
-      className="ml-6 rounded-md border px-3 py-2 text-sm"
+      className="ms-4 min-w-0 text-sm wrap-anywhere sm:ms-6"
     >
       <p className="mb-2 font-medium">
         {m.discovery_work_context_heading({}, options)} · {kind}

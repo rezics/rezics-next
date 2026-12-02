@@ -42,7 +42,7 @@ export function CollectionPublicationReview({ review }: { review: PublicationRev
   const locale = getLocale();
   return (
     <div
-      className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/20 p-3 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 [overflow-wrap:anywhere]"
       data-publication-review
       data-source-revision={review.revision}
     >

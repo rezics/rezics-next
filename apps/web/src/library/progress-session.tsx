@@ -1497,7 +1497,7 @@ function SessionEditor({
         session.mode !== 'completed_units' &&
         !sessionHasIndependentMeasures(session) ? (
           <form
-            className="space-y-4 rounded-xl border border-border p-4"
+            className="space-y-4 border-t border-border pt-4"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();

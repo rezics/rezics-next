@@ -161,7 +161,7 @@ export function QueryPublicationView({
     { value: 'public', label: m.library_visibility_public() },
   ];
   return (
-    <section className="space-y-4 rounded-xl border border-border p-5" aria-labelledby="query-publication-heading">
+    <section className="min-w-0 space-y-4" aria-labelledby="query-publication-heading">
       <h1 id="query-publication-heading" className="text-xl font-semibold">
         {m.library_query_publication_heading()}
       </h1>

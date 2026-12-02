@@ -150,7 +150,7 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
           role="region"
           aria-label={m.search_share_action({}, options)}
           tabIndex={-1}
-          className="max-h-[80dvh] min-w-0 space-y-3 overflow-auto rounded-xl border p-4"
+          className="max-h-[80dvh] min-w-0 space-y-3 overflow-auto rounded-xl bg-muted/40 p-4"
           aria-busy={pending || copy === 'pending'}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {

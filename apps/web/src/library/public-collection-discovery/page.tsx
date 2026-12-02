@@ -127,7 +127,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
           </Select>
         </Field>
       </div>
-      <details data-slot="public-collection-discovery-identity-filters" className="min-w-0 rounded-lg border p-3">
+      <details data-slot="public-collection-discovery-identity-filters" className="min-w-0 border-t border-border pt-3">
         <LibraryDisclosureSummary className="h-auto rounded-md py-2">
           <span className="min-w-0">
             <span className="block font-medium">
@@ -184,10 +184,10 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
                   <ul
                     role="list"
                     data-slot="public-collection-discovery-results"
-                    className="grid min-w-0 items-start gap-4 xl:grid-cols-2"
+                    className="min-w-0 divide-y divide-border"
                   >
                     {state.collections.map((collection) => (
-                      <li key={collection.id} className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6">
+                      <li key={collection.id} className="min-w-0 py-4 first:pt-0 sm:py-5">
                         {renderCollection(collection, locale)}
                       </li>
                     ))}
@@ -216,7 +216,6 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
     ) : (
       <div data-state={state.status}>
         <EmptyState
-          className="border"
           density="compact"
           role={state.status === 'denied' ? 'alert' : 'status'}
           busy={retrying || state.status === 'loading'}

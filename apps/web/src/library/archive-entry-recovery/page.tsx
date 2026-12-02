@@ -225,7 +225,7 @@ export function ArchiveEntryRecoveryView({
   };
 
   const operation = (
-    <section aria-label={m.library_archive_entry_cancel()} className="space-y-3 rounded-lg border p-4">
+    <section aria-label={m.library_archive_entry_cancel()} className="space-y-3 border-t border-border pt-4">
       {locked ? (
         <>
           <p>{statusLabel(phase)}</p>
@@ -376,7 +376,7 @@ export function ArchiveEntryRecoveryView({
     </details>
   );
   const scopePanel = (
-    <details className="space-y-3 rounded-lg border p-4">
+    <details className="space-y-3 border-t border-border pt-4">
       <LibraryDisclosureSummary id="archive-scope" className={control + ' cursor-pointer font-semibold'}>
         {m.library_archive_scope_title()}
       </LibraryDisclosureSummary>
@@ -395,14 +395,14 @@ export function ArchiveEntryRecoveryView({
         })}
       </p>
       <p>{m.library_archive_entry_expiry({ date: state!.upload!.metadata.expiresAt })}</p>
-      <details className="rounded-lg border p-3">
+      <details className="border-t border-border pt-3">
         <LibraryDisclosureSummary id="archive-inventory" className={control + ' cursor-pointer font-semibold'}>
           {m.library_archive_entry_inventory()}
         </LibraryDisclosureSummary>
         <p>{m.library_archive_entry_count_help()}</p>
         <dl className="grid gap-2 sm:grid-cols-2">
           {state!.upload!.metadata.coverage.map((item) => (
-            <div key={item.section} className="rounded border p-3">
+            <div key={item.section} className="min-w-0">
               <dt className="font-semibold">{sectionLabel(item.section)}</dt>
               <dd>
                 {item.capture === 'empty'
@@ -877,7 +877,7 @@ export function ArchiveEntryRecoveryView({
       status={statusContent}
       upload={uploadPanel}
       scope={scopePanel}
-      inventory={inventory ? <div className="space-y-3 rounded-lg border p-4">{inventory}</div> : null}
+      inventory={inventory ? <div className="space-y-3 border-t border-border pt-4">{inventory}</div> : null}
       beforeBodyActions={!terminal && locked ? operation : null}
       windowNavigation={windowNavigation}
       windowNavigationLabel={area === 'results' ? m.library_archive_results_step() : m.library_archive_entry_records()}
