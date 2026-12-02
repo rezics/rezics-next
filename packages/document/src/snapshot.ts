@@ -287,7 +287,8 @@ export function fromPlainText(text: string, profile: DocumentProfile = 'text'): 
 }
 
 /** Base text excludes ruby annotations; hard breaks and opaque fallbacks remain visible. */
-function inlineText(node: DocumentNode, mentionText?: (accountId: string) => string): string {
+function inlineText(node: DocumentNode, mentionText?: (accountId: string) => string, revealSpoilers = true): string {
+  if (!revealSpoilers && node.marks?.some((mark) => mark.type === 'spoiler')) return ' ';
   if (node.type === 'text') return node.text ?? '';
   if (node.type === 'hardBreak') return '\n';
   if (node.type === 'mention') {
@@ -299,24 +300,30 @@ function inlineText(node: DocumentNode, mentionText?: (accountId: string) => str
   if (node.type === 'extensionInline' || node.type === 'extensionBlock') return String(node.attrs?.fallback ?? '');
   if (node.type === 'image') return String(node.attrs?.alt ?? '');
   if (node.type === 'media') return String(node.attrs?.caption ?? '');
-  return (node.content ?? []).map((child) => inlineText(child, mentionText)).join('');
+  return (node.content ?? []).map((child) => inlineText(child, mentionText, revealSpoilers)).join('');
 }
 
 const blockParagraphs = new WeakMap<object, readonly DocumentParagraph[]>();
 
-function paragraphsOf(block: DocumentNode, mentionText?: (accountId: string) => string): readonly DocumentParagraph[] {
-  const cached = mentionText ? undefined : blockParagraphs.get(block);
+function paragraphsOf(
+  block: DocumentNode,
+  mentionText?: (accountId: string) => string,
+  revealSpoilers = true,
+): readonly DocumentParagraph[] {
+  const cacheable = revealSpoilers && !mentionText;
+  const cached = cacheable ? blockParagraphs.get(block) : undefined;
   if (cached) return cached;
   const units: DocumentParagraph[] = [];
   const visit = (node: DocumentNode): void => {
+    if (!revealSpoilers && node.marks?.some((mark) => mark.type === 'spoiler')) return;
     if (['paragraph', 'heading', 'codeBlock', 'image', 'media', 'extensionBlock'].includes(node.type)) {
-      units.push({ id: String(node.attrs?.id), text: inlineText(node, mentionText) });
+      units.push({ id: String(node.attrs?.id), text: inlineText(node, mentionText, revealSpoilers) });
       return;
     }
     for (const child of node.content ?? []) visit(child);
   };
   visit(block);
-  if (Object.isFrozen(block) && !mentionText) blockParagraphs.set(block, units);
+  if (Object.isFrozen(block) && cacheable) blockParagraphs.set(block, units);
   return units;
 }
 
@@ -332,6 +339,14 @@ export function documentParagraphs(
 export function documentText(snapshot: DocumentSnapshot, mentionText?: (accountId: string) => string): string {
   return documentParagraphs(snapshot, mentionText)
     .map((unit) => unit.text)
+    .join('\n');
+}
+
+/** Text for discovery that excludes spoiler-marked content and keeps adjacent visible words separate. */
+export function documentTextWithoutSpoilers(snapshot: DocumentSnapshot): string {
+  parseDocument(snapshot);
+  return (snapshot.doc.content ?? [])
+    .flatMap((block) => paragraphsOf(block, undefined, false).map(({ text }) => text))
     .join('\n');
 }
 

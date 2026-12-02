@@ -60,6 +60,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
+    group === 'profile_search' ||
     group === DEVICE_AUTHORIZATION_GATE ||
     group === 'content_favorites' ||
     group === 'knowledge_collaboration' ||
