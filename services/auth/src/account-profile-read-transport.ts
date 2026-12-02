@@ -1,4 +1,8 @@
-import { managementOperationProfile, type SessionProof } from '@rezics/auth-contract';
+import {
+  managementOperationProfile,
+  isInteractiveAuthenticationMethods,
+  type SessionProof,
+} from '@rezics/auth-contract';
 import type { AuthService } from './index.ts';
 import { readJsonObject, TransportDenied } from './account-operations-transport.ts';
 
@@ -21,8 +25,7 @@ export function isExactRenameProfile(human: SessionProof, accountId: string): bo
     human.account_id === accountId &&
     human.client_id === profile.client_id &&
     JSON.stringify(human.scope) === JSON.stringify(profile.scope) &&
-    human.amr.length === 1 &&
-    (human.amr[0] === 'pwd' || human.amr[0] === 'pop')
+    isInteractiveAuthenticationMethods(human.amr)
   );
 }
 

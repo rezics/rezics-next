@@ -27,8 +27,13 @@ function viewer(signedIn: boolean, href = '/device') {
 
 function serve({
   signedIn = true,
+  inspection,
   decision,
-}: { signedIn?: boolean; decision?: () => Response | Promise<Response> } = {}) {
+}: {
+  signedIn?: boolean;
+  inspection?: () => Response;
+  decision?: () => Response | Promise<Response>;
+} = {}) {
   const calls: { path: string; body: unknown }[] = [];
   globalThis.fetch = (async (path, options) => {
     const pathname = String(path);
@@ -39,7 +44,7 @@ function serve({
       case paths.viewer:
         return Response.json(viewer(signedIn));
       case paths.inspect:
-        return Response.json(review);
+        return inspection?.() ?? Response.json(review);
       case paths.decide:
         return (await decision?.()) ?? Response.json({ status: 'approved' });
       default:
@@ -67,6 +72,21 @@ test('sign-in pause uses the fixed issuer return and never puts a code in the UR
   expect(signInTarget(new URL(deviceSwitchAccountHref, origin).search, origin)).toBe(`${origin}/device`);
   expect(signInTarget('?return_to=%2Fdevice%3Fuser_code%3Dprivate', origin)).toBe(`${origin}/security`);
   expect(parseSignInPage(viewer(true), origin)?.continuation.href).toBe('/device');
+});
+
+test('a signed-in person can switch accounts before entry and when device access is refused', async () => {
+  const calls = serve({ inspection: () => Response.json({ error: 'access_denied' }, { status: 403 }) });
+  const { host } = await mountPage(<DeviceVerificationPage />);
+  const switchAccount = () => host.querySelector<HTMLAnchorElement>(`a[href="${deviceSwitchAccountHref}"]`);
+  expect(switchAccount()?.textContent).toBe(m.auth_login_switch_account());
+
+  const input = await inspect(host);
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.auth_device_forbidden());
+  expect(switchAccount()?.textContent).toBe(m.auth_login_switch_account());
+  expect(switchAccount()?.href).not.toContain(userCode);
+  expect(input.value).toBe('');
+  expect(host.querySelector('input')).toBeNull();
+  expect(calls.map(({ path }) => path)).toEqual([paths.viewer, paths.inspect]);
 });
 
 test('approval sends only the issuer review after the person sees the account, application and scope', async () => {

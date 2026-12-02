@@ -3,6 +3,7 @@ import {
   AUTH_MANAGEMENT_SCOPES,
   isManagementOperation,
   managementOperationProfile,
+  isInteractiveAuthenticationMethods,
   type SessionProof,
 } from '@rezics/auth-contract';
 
@@ -22,7 +23,6 @@ export function managementCallerMatches(proof: SessionProof, accountId: unknown,
     proof.client_id === profile.client_id &&
     proof.scope.length === profile.scope.length &&
     proof.scope.every((scope, index) => scope === profile.scope[index]) &&
-    proof.amr.length === 1 &&
-    (proof.amr[0] === 'pwd' || proof.amr[0] === 'pop')
+    isInteractiveAuthenticationMethods(proof.amr)
   );
 }

@@ -1,6 +1,8 @@
 types:
   wd:Q95074: 'character'
 properties:
+  rezics:characterAge: 'stated age'
+  rezics:characterBirthday: 'birthday'
   schema:gender: gender
   schema:height: height
   schema:weight: weight
