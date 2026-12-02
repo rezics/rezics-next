@@ -17,8 +17,8 @@ session opening, actor-owned password and public-key credentials, human recovery
 and Access-first consent reduction. The explicit account workflow host adds DBOS
 registration, organization and membership coordination, operator creation and transfer,
 deletion, fencing fanout, authorized rename and Access-first authority reductions.
-OIDC authorization, token exchange, CIBA and device authorization remain outside
-this service. Token issuance accepts `requested_by` only after current Access
+Auth hosts the Website OIDC client and Launcher device authorization. CIBA and token exchange remain
+outside this service. Token issuance accepts `requested_by` only after current Access
 proof of a principal-created assignment for the authenticated actor. Unverified
 `requested_by` and all caller-supplied `act` values are rejected.
 
@@ -936,18 +936,48 @@ failure recovery. Deployment approval resolution, recovery fence clearing and
 the complete lifecycle/permission outcome drivers remain application integration
 work. Multi-account revocation runs as bounded DBOS steps.
 
+## Device authorization
+
+| Endpoint                                                    | Contract                                                                                                                                                                                                                                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /device_authorization`                                | Form with the registered `client_id=rezics-launcher`, exact API `resource`, and optional exact Launcher scopes. Returns separate `device_code` and `user_code`, the issuer's `verification_uri`, `expires_in=600`, and `interval=5`.                          |
+| `GET /device`                                               | Auth pages render the signed-in review flow. The user types the code from their Launcher.                                                                                                                                                                     |
+| `POST /device/verify/inspect`, `POST /device/verify/decide` | Same-origin issuer JSON, the installed human browser cookie and the direct Global platform grant. Inspection returns the registered label, own account label, fixed scopes and a sealed review. Decision accepts the review and explicit `approve` or `deny`. |
+| `POST /token`                                               | Form with the same client and resource, the RFC 8628 `grant_type`, and the private `device_code`. Returns one bounded API access token or the device protocol error.                                                                                          |
+| `POST /revoke`                                              | Form with the same client and resource, the signed Launcher access `token` and optional `token_type_hint`. A valid Launcher token advances the Access floor. Unknown or expired tokens return an idempotent acknowledgement.                                  |
+
+The device form requests carry no cookie or browser Origin. The two discovery documents advertise the device grant
+and public client authentication when the Launcher client is ready and Access is composed. The reserved Launcher
+client can establish a session only through device redemption.
+
+Auth stores keyed digests of the codes, keeps eight simultaneous approved attempts per browser session, and
+clears the session binding on successful redemption. Removing an approving browser session removes its unredeemed
+approvals. Unlogged attempt state expires after ten minutes and is reclaimed by indexed, bounded protocol
+maintenance. Poll pacing and the device-code transition coordinate through an exact row. The consumed mark and
+native Launcher session commit together, and the issuer returns the signed bearer after commit. The native
+session is subject to the existing owner capacity and erasure machinery. The API bearer can live up to five
+minutes and never comes with a refresh token. An uncertain exchange can be started again with a new code.
+
+Explicit revocation of the selected Launcher session through Security and OAuth advances the signed account
+epoch through native Access before removing that session. It also retires other credentials from the same account
+at that epoch. The ordinary browser action to sign out all other sessions removes native rows and preserves the
+current browser epoch. Any already-issued Launcher bearer then expires within its original five-minute lifetime.
+Dropping the platform gate prevents further device approvals and redemptions. Issued API bearers follow the
+standard access-token lifetime and explicit revocation policy.
+
 ## Public HTTP contract
 
 Expose only `service.handler`. Do not mount a raw Better Auth instance. The
 wrapper does not forward arbitrary paths. Better Auth email signup is also
 disabled, and its session creation hook requires a private per-request context
 that the wrapper installs only after password proof, key proof or a consumed
-Access authorization. The private Better Auth plugin endpoint uses
+Access authorization. Approved Launcher redemption installs the same kind of private context with the
+verified human session's authentication evidence. The private Better Auth plugin endpoint uses
 `internalAdapter.createSession` and `setSessionCookie`; mounting it directly still
 cannot establish a session without this private context.
 
-All POST requests require JSON, the configured issuer `Origin`, and a body of
-at most 16 KiB. Unknown fields and query parameters are rejected. Better Auth's
+Browser JSON POST requests require the configured issuer `Origin` and a body of at most 16 KiB.
+The OAuth endpoints accept bounded form requests. Unknown fields and query parameters are rejected. Better Auth's
 secure, HttpOnly, SameSite cookies remain on the issuer origin. The reverse proxy
 must preserve that origin and sanitize forwarded client-IP headers used by
 Better Auth. Host consent UI must show the selected client and scopes explicitly.

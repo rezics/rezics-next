@@ -47,8 +47,8 @@ const buyerReadLifetime = {
 };
 
 /** Run the existing native owner formula and active-home/session fences around a bounded read. */
-async function buyerSnapshot<T>(
-  input: BuyerReadContext,
+export async function buyerSnapshot<T>(
+  input: Pick<BuyerReadContext, 'pool' | 'actor' | 'check' | 'deadline' | 'seen'>,
   denied: 'forbidden' | 'not_found',
   cursorEpoch: number | undefined,
   read: (client: AccessClient) => Promise<T>,

@@ -343,17 +343,26 @@ export async function reviseKnowledgePrivateDocument(
     authorization: input.authorization,
     'idempotency-key': JSON.stringify(input.idempotencyKey),
   };
-  const result = await client.knowledge.documents({ id: input.documentId }).revisions.$revise.post(
-    {
-      title: input.title,
-      language: input.language,
-      body: input.body,
-      references: [...(input.references ?? [])],
-      licence: input.licence,
-      subjectIds: [...input.subjectIds],
-      expectedHeadRevisionId: input.expectedHeadRevisionId,
-    },
-    { headers },
-  );
+  const result = await client.knowledge
+    .documents({ id: input.documentId })
+    .revisions.$revise.post(knowledgeRevisionBody(input), { headers });
+  return admitKnowledgeRevisionResult(result);
+}
+
+export function knowledgeRevisionBody(input: Omit<KnowledgeRevisionCommand, 'authorization'>) {
+  return {
+    title: input.title,
+    language: input.language,
+    body: input.body,
+    references: [...(input.references ?? [])],
+    licence: input.licence,
+    subjectIds: [...input.subjectIds],
+    expectedHeadRevisionId: input.expectedHeadRevisionId,
+  };
+}
+
+export function admitKnowledgeRevisionResult(
+  result: Parameters<typeof commandResult>[0],
+): KnowledgeCommand<KnowledgeRevisionReceipt> {
   return commandResult(result, [200], ['documentId', 'revisionId']);
 }

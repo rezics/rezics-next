@@ -257,6 +257,39 @@ test('the injected production composition preserves file order, progress and wid
   expect(events.artifactReleases).toBe(1);
 });
 
+test('a live capture with no matching story returns an explicit receipt without building or opening a browser', async () => {
+  const { runtime, events } = setup();
+  const origin = 'http://127.0.0.1:16736';
+  const seen: string[] = [];
+  const receipts: unknown[] = [];
+  runtime.readLiveStories = async (source) => {
+    seen.push(source);
+    return ['components-example--a'];
+  };
+  runtime.launch = async () => {
+    throw new Error('An unmatched selector must not launch the browser.');
+  };
+  runtime.writeReceipt = async (_, body) => receipts.push(JSON.parse(body));
+
+  const code = await runCaptureLifecycle(options(['--origin', origin, '--story', 'missing', '--receipt']), runtime);
+
+  expect(code).toBe(1);
+  expect(seen).toEqual([origin]);
+  expect(events.buildCalls).toBe(0);
+  expect(events.artifactReleases).toBe(0);
+  expect(events.output).toContain('No stories matched');
+  expect(receipts).toEqual([
+    {
+      kind: 'storybook-screenshot',
+      accessibility: 'manual',
+      source: { origin },
+      unmatchedSelectors: ['missing'],
+      captures: [],
+      failures: [],
+    },
+  ]);
+});
+
 test('a failed browser releases only its lease and the next capture reuses the completed artifact', async () => {
   let launches = 0;
   const { runtime, events } = setup({
@@ -275,8 +308,9 @@ test('a failed browser releases only its lease and the next capture reuses the c
 
   await runCaptureLifecycle(options(['--story', 'components-example--a']), runtime);
   expect(events.buildCalls).toBe(1);
-  expect(events.progress.filter((line) => line.includes('Storybook artifact'))).toHaveLength(2);
-  expect(events.progress.at(-1)).toContain('reused (42 bytes; nested work 0 build, 1 reuse)');
+  const artifactProgress = events.progress.filter((line) => line.includes('Storybook artifact'));
+  expect(artifactProgress).toHaveLength(2);
+  expect(artifactProgress.at(-1)).toContain('reused (42 bytes; nested work 0 build, 1 reuse)');
   expect(events.browserClosed).toBe(1);
   expect(events.artifactReleases).toBe(2);
 });
@@ -329,7 +363,13 @@ test('the injected production composition retains matched work and reports unmat
 test('a build parent that never exits is killed, bounded, and keeps its build directory occupied', async () => {
   const kills: (number | undefined)[] = [];
   const { runtime, events } = setup({
-    child: () => child({ stdout: stream('', true), stderr: stream('', true), kill: (signal) => kills.push(signal) }),
+    child: () =>
+      child({
+        exit: deferred<number>().promise,
+        stdout: stream('', true),
+        stderr: stream('', true),
+        kill: (signal) => kills.push(signal),
+      }),
     cleanupTimeoutMs: 8,
     buildTimeoutMs: 5,
   });

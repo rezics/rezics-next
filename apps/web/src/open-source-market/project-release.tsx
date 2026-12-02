@@ -4,6 +4,7 @@ import { Exposure } from '../kernel/exposure';
 import { useSession } from '../session/query';
 import { useFeatureSlots } from '../shell/feature-slots';
 import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
+import { LauncherHandoffButton } from './launcher-handoff-button';
 import type { ProjectReleaseData } from './project-release-data';
 
 function downloadHref(value: string) {
@@ -33,10 +34,12 @@ function ProjectDownloads({
   data,
   alternatives,
   locale,
+  subjectId,
 }: {
   data: ProjectReleaseData | undefined;
   alternatives: readonly { href: string; version: string }[];
   locale: string;
+  subjectId: string;
 }) {
   const heading = useId();
   const explanation = useId();
@@ -93,6 +96,13 @@ function ProjectDownloads({
           )}
         </p>
       </div>
+      <LauncherHandoffButton
+        subjectId={subjectId}
+        packageId={release.packageId}
+        releaseId={release.id}
+        version={release.version}
+        locale={locale}
+      />
       <ul className="divide-y" aria-describedby={explanation}>
         {release.artifacts.map((artifact) => {
           const href = downloadHref(artifact.url);
@@ -133,7 +143,7 @@ export function ProjectRelease({
 }) {
   return (
     <>
-      <ProjectDownloads data={data} alternatives={alternatives} locale={context.locale} />
+      <ProjectDownloads data={data} alternatives={alternatives} locale={context.locale} subjectId={context.subjectId} />
       <OptionalOffers context={context} />
     </>
   );

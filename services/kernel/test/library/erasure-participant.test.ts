@@ -4,6 +4,9 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { GrantDeniedError } from '../../src/access/contract/errors.ts';
 import { createEntryCommands } from '../../src/library/entries.ts';
+import { GEO_SUBSCRIPTION_CHANGED } from '../../src/library/geo-subscription-events.ts';
+import { createGeoSubscriptionCommands, type GeoSubscriptionCondition } from '../../src/library/geo-subscriptions.ts';
+import { ProblemError } from '../../src/http/problem-error.ts';
 import { libraryErasureWorkflowId } from '../../src/library/erasure-participant.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -30,6 +33,19 @@ let oldActor: Awaited<ReturnType<TestKernel['testAccess']['authenticate']>>;
 let entries: ReturnType<typeof createEntryCommands>;
 let correctionReviewId: string;
 const key = () => crypto.randomUUID();
+const radius = { kind: 'radius', center: [120.915, 30.187], radiusMeters: 2400 } as const;
+
+function geoSettings(access = () => true) {
+  async function assertGrant() {
+    if (!access()) throw new ProblemError('not_found');
+  }
+  return createGeoSubscriptionCommands({
+    pool: db.pool,
+    access: kernel.testAccess,
+    grant: { action: 'account:update', read: assertGrant, authorize: assertGrant },
+    normalizeCondition: (condition) => condition as GeoSubscriptionCondition,
+  });
+}
 
 async function request(as: Persona | null, method: string, path: string, body?: unknown) {
   return kernel.handle(
@@ -134,6 +150,7 @@ beforeAll(async () => {
     )
   ).progressSession.id;
   oldActor = await kernel.testAccess.authenticate(people.bob.bearer, { pool: db.pool, deadline: Date.now() + 5000 });
+  await geoSettings().create(oldActor, { condition: radius }, key());
   entries = createEntryCommands({ pool: db.pool, access: kernel.testAccess, tokens: testTokens() });
   const ownedEntry = await entries.readEntry(oldActor, subjectId);
   if (!ownedEntry.incarnationId) throw new Error('Expected an incarnated entry for correction erasure coverage');
@@ -206,7 +223,7 @@ test('fresh Auth deletion of an unused actor reaches the registered default part
   expect(deleted.accountId).toBe(people.alice.accountId);
   const observed = await result(people.alice);
   expect(observed.state).toBe('pending');
-  expect(observed.facts).toEqual({ pages: 3, examined: 0, removed: 0 });
+  expect(observed.facts).toEqual({ pages: 4, examined: 0, removed: 0 });
   expect(observed.remainingStores).toEqual([]);
   expect(observed.blockers).toContain(
     'shared receipt/outbox/write_basis/work payloads: no exact Library producer custody/minimizer handoff',
@@ -259,12 +276,16 @@ test('complete local native cleanup stays pending for shared custody and T immed
     expect((await request(null, 'GET', path)).status).toBe(404);
   const observed = await result(people.bob);
   expect(observed.state).toBe('pending');
-  expect(observed.facts.pages).toBe(4);
+  expect(observed.facts.pages).toBe(5);
   expect(observed.facts.examined).toBeGreaterThanOrEqual(102);
   expect(observed.facts.removed).toBe(observed.facts.examined);
   expect(observed.remainingStores).toEqual([]);
   await pending(people.bob);
   const owner = [routeOf(people.bob.accountId), people.bob.accountId];
+  expect(
+    (await db.admin.query('SELECT condition FROM library.geo_subscription WHERE route=$1 AND account_id=$2', owner))
+      .rows,
+  ).toEqual([]);
   expect(
     (
       await db.admin.query(
@@ -368,3 +389,62 @@ test('native same-ID resume after committed partial purge preserves pending evid
   expect(await duplicate.getResult()).toEqual(before);
   await pending(people.bob);
 }, 90000);
+
+test('private Geo settings compare revisions, fence replay and remove saved coordinates', async () => {
+  const authContext = { pool: db.pool, deadline: Date.now() + 30_000 };
+  const owner = await kernel.testAccess.authenticate(people.staff.bearer, authContext);
+  const other = await kernel.testAccess.authenticate(people.orgOwner.bearer, authContext);
+  let granted = true;
+  const settings = geoSettings(() => granted);
+  const createKey = key();
+  const active = await settings.create(owner, { condition: radius }, createKey);
+  expect(active.value).toEqual({ id: expect.any(String), revision: 1, state: 'active' });
+  expect(routeOf(active.value.id)).toBe(routeOf(people.staff.accountId));
+  const id = active.value.id;
+  const initial = await settings.read(owner, id);
+  expect(initial).toMatchObject({ condition: radius, state: 'active', revision: 1, enrolledAt: initial?.updatedAt });
+  expect(initial?.enrolledAt).toEqual(expect.any(String));
+  expect(await settings.read(other, id)).toBeNull();
+
+  const pauseKey = key();
+  const paused = await settings.update(owner, { id, expectedRevision: 1, state: 'paused' }, pauseKey);
+  expect(paused.value).toEqual({ id, revision: 2, state: 'paused' });
+  expect(await settings.read(owner, id)).toMatchObject({ condition: radius, enrolledAt: null });
+  await expect(settings.update(owner, { id, expectedRevision: 1, state: 'active' }, key())).rejects.toMatchObject({
+    code: 'conflict',
+  });
+
+  granted = false;
+  await expect(settings.update(owner, { id, expectedRevision: 1, state: 'paused' }, pauseKey)).rejects.toMatchObject({
+    code: 'not_found',
+  });
+  await expect(settings.list(owner)).rejects.toMatchObject({ code: 'not_found' });
+  granted = true;
+  const replay = await settings.update(owner, { id, expectedRevision: 1, state: 'paused' }, pauseKey);
+  expect(replay.replayed).toBe(true);
+  expect(replay.value).toEqual(paused.value);
+  const area = { kind: 'area', areaSubjectId: subjectId } as const;
+  const resumed = await settings.update(owner, { id, expectedRevision: 2, state: 'active', condition: area }, key());
+  expect(resumed.value).toEqual({ id, revision: 3, state: 'active' });
+  expect(await settings.list(owner)).toMatchObject([{ id, condition: area, enrolledAt: expect.any(String) }]);
+  const same = await settings.update(owner, { id, expectedRevision: 3, condition: area }, key());
+  expect(same.value).toEqual(resumed.value);
+  const removed = await settings.remove(owner, { id, expectedRevision: 3 }, key());
+  expect(removed.value).toEqual({ id, revision: 4, state: 'deleted' });
+  expect(await settings.read(owner, id)).toBeNull();
+  expect((await settings.create(owner, { condition: radius }, createKey)).value).toEqual(active.value);
+  expect(await settings.list(owner)).toEqual([]);
+  expect(
+    (
+      await db.admin.query('SELECT data FROM core.outbox WHERE subject=$1 AND type=$2 ORDER BY position,event_seq', [
+        people.staff.accountId,
+        GEO_SUBSCRIPTION_CHANGED,
+      ])
+    ).rows.map(({ data }) => data),
+  ).toEqual([
+    { subscriptionId: id, revision: 1, state: 'active' },
+    { subscriptionId: id, revision: 2, state: 'paused' },
+    { subscriptionId: id, revision: 3, state: 'active' },
+    { subscriptionId: id, revision: 4, state: 'deleted' },
+  ]);
+});

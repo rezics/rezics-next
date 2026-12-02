@@ -1,4 +1,5 @@
 import { QuestionCandidates } from '../../community/realm-latest/question-candidates';
+import { realmReadingReturn } from '../../community/realm-reading-return';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
@@ -10,7 +11,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { startThread } from '../../threads/actions';
 import { threadLocation } from '../../threads/thread-href';
-import { boardRequestHref } from '../../threads/board-navigation';
+import { boardPreparedSearch, boardRequestHref, boardReturnMatches } from '../../threads/board-navigation';
 import { draftFetch, PostComposer } from '../../threads/composer';
 import { ReviewFields } from '../../threads/review-fields';
 import type { VoteCitation } from '../../threads/post-writes';
@@ -77,13 +78,14 @@ export async function loadAdmittedNewThreadPage(
 
 function NewThreadPage() {
   const { board, idempotencyKey, readerAdmission } = Route.useLoaderData();
-  const { subject: presetSubject, subjectTitle: presetSubjectTitle, returnTo } = Route.useSearch();
+  const { subject: presetSubject, subjectTitle: presetSubjectTitle, returnTo, boardReturn } = Route.useSearch();
   return (
     <NewThreadComposition
       board={board}
       idempotencyKey={idempotencyKey}
       readerAdmission={readerAdmission}
       {...(returnTo ? { returnTo } : {})}
+      {...(boardReturn ? { boardReturn } : {})}
       {...(presetSubject ? { presetSubject } : {})}
       {...(presetSubjectTitle ? { presetSubjectTitle } : {})}
     />
@@ -95,6 +97,7 @@ type NewThreadCompositionProps = {
   idempotencyKey: string;
   readerAdmission: ThreadCreationReaderAdmission;
   returnTo?: string;
+  boardReturn?: string;
   presetSubject?: string;
   presetSubjectTitle?: string;
 };
@@ -115,19 +118,31 @@ function NewThreadEditor({
   idempotencyKey,
   readerAdmission,
   returnTo,
+  boardReturn,
   presetSubject,
   presetSubjectTitle,
 }: NewThreadCompositionProps) {
   // Loader refreshes and display-hint changes keep the original draft and immutable command key.
-  const [origin] = useState(() => ({
-    board: { id: board.id, title: board.title, purpose: board.purpose },
-    boardId: board.id,
-    purpose: board.purpose,
-    idempotencyKey,
-    presetSubject: presetSubject ?? null,
-    presetSubjectTitle: presetSubjectTitle ?? null,
-    returnTo: returnTo ?? null,
-  }));
+  const [origin] = useState(() => {
+    const locale = getLocale();
+    const exactBoardReturn = boardReturn && boardReturnMatches(boardReturn, board.id, locale) ? boardReturn : undefined;
+    const boardSearch = exactBoardReturn
+      ? boardPreparedSearch({ href: exactBoardReturn }, locale)
+      : returnTo
+        ? { returnTo }
+        : {};
+    return {
+      board: { id: board.id, title: board.title, purpose: board.purpose },
+      boardId: board.id,
+      purpose: board.purpose,
+      idempotencyKey,
+      presetSubject: presetSubject ?? null,
+      presetSubjectTitle: presetSubjectTitle ?? null,
+      returnTo: boardSearch.returnTo,
+      boardSearch,
+      boardReturn: exactBoardReturn ?? (returnTo ? boardRequestHref(locale, board.id, boardSearch) : undefined),
+    };
+  });
   const visit = useThreadCreationLifetime(
     {
       boardId: board.id,
@@ -261,7 +276,7 @@ function NewThreadEditor({
                 className="text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 href={origin.returnTo}
               >
-                {m.library_subject_return_reader()}
+                {realmReadingReturn(origin.returnTo) ? m.realm_reading_return() : m.library_subject_return_reader()}
               </a>
             ) : null}
             {bound ? (
@@ -381,11 +396,9 @@ function NewThreadEditor({
                 }}
                 onSuccess={(thread) => {
                   if (!lifetime.isCurrent(ticket)) return;
-                  const locale = getLocale();
-                  const boardReturn = origin.returnTo
-                    ? boardRequestHref(locale, origin.boardId, { returnTo: origin.returnTo })
-                    : undefined;
-                  window.location.assign(threadLocation(locale, thread, undefined, undefined, undefined, boardReturn));
+                  window.location.assign(
+                    threadLocation(getLocale(), thread, undefined, undefined, undefined, origin.boardReturn),
+                  );
                 }}
               />
             </div>
@@ -394,7 +407,7 @@ function NewThreadEditor({
             <Link
               to="/boards/$id"
               params={{ id: origin.boardId }}
-              search={origin.returnTo ? { returnTo: origin.returnTo } : {}}
+              search={origin.boardSearch}
               className={buttonVariants({ variant: 'outline' })}
             >
               {m.board_threads_heading()}
