@@ -457,6 +457,11 @@ It advances past the last examined ID, including a candidate that no longer qual
 unchanged data are stable. Continuations read current authority, so a withdrawal applies immediately
 and a newly discoverable ID behind the cursor appears on a new walk. Malformed or rebound tokens
 return `400 invalid_cursor`; incompatible ordering versions return `409 stale_cursor`.
+
+Opening a Zone from a directory card records the exact browser history entry and the Zone identity for focus
+return. Back re-reads that directory window before restoring focus to its current Open Zone link. If the row
+is absent, focus goes to the directory heading when the directory remains available. Focus movement during
+the read takes precedence. This applies to the direct and configured Zone directories.
 Directory reads are read-only and non-cacheable. The seek is logarithmic in indexed Zones, with
 bounded current head, owner Access and home-plan work per candidate. The directory never executes
 the planned reads or grants access to a Zone or its sources.

@@ -4,7 +4,7 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { ContinueSection, useContinueRefresh } from './continue';
-import { LibraryNavigation } from './library-nav';
+import { CurrentLibraryNavigation } from './library-nav';
 import type { LibraryNavigationRead } from './pins-read';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { readContinueEntries, type ContinueEntry, type ContinueView } from './continue-read';
@@ -220,7 +220,7 @@ export function PersonalLibraryPage({
             {m.library_browse()}
           </a>
         </div>
-        <LibraryNavigation
+        <CurrentLibraryNavigation
           current="tracked"
           locale={locale}
           pins={currentNavigation?.pins ?? { state: navigation.isError ? 'unavailable' : 'preparing' }}

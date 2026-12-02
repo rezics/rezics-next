@@ -7221,8 +7221,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
             readonly components: import("../../tokens/session.ts").SessionComponent[];
             record(component: import("../../tokens/session.ts").SessionComponent): void;
         };
-        readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-        readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+        readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+        readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
     };
     schema: {};
     schemas: {};
@@ -7437,8 +7437,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
                 readonly components: import("../../tokens/session.ts").SessionComponent[];
                 record(component: import("../../tokens/session.ts").SessionComponent): void;
             };
-            readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-            readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+            readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+            readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
         };
     }>>) => import("elysia/types").MaybePromise<void>;
     readonly path: string;
@@ -7463,8 +7463,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
         readonly components: import("../../tokens/session.ts").SessionComponent[];
         record(component: import("../../tokens/session.ts").SessionComponent): void;
     };
-    readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-    readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+    readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+    readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
 }) => Promise<Response>, {
     response: {
         200: import("typebox").TObject<{
@@ -14926,8 +14926,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
             readonly components: import("../../tokens/session.ts").SessionComponent[];
             record(component: import("../../tokens/session.ts").SessionComponent): void;
         };
-        readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-        readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+        readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+        readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
     };
     schema: {};
     schemas: {};
@@ -15448,8 +15448,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
                 readonly components: import("../../tokens/session.ts").SessionComponent[];
                 record(component: import("../../tokens/session.ts").SessionComponent): void;
             };
-            readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-            readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+            readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+            readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
         };
     }>>) => import("elysia/types").MaybePromise<void>;
     readonly path: string;
@@ -15478,8 +15478,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
         readonly components: import("../../tokens/session.ts").SessionComponent[];
         record(component: import("../../tokens/session.ts").SessionComponent): void;
     };
-    readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-    readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+    readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+    readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
 }) => Promise<{
     exposure: import("./catalogue.ts").ExposureValue;
 }>, {
@@ -22866,8 +22866,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
             readonly components: import("../../tokens/session.ts").SessionComponent[];
             record(component: import("../../tokens/session.ts").SessionComponent): void;
         };
-        readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-        readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+        readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+        readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
     };
     schema: {};
     schemas: {};
@@ -22917,7 +22917,7 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
             bearerAuth?: never;
         })[];
     };
-}, {}, "/v1/platform/exposure">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ actor, job, set }: {
+}, {}, "/v1/platform/exposure">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ actor, job, request, set }: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -23038,8 +23038,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
                 readonly components: import("../../tokens/session.ts").SessionComponent[];
                 record(component: import("../../tokens/session.ts").SessionComponent): void;
             };
-            readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-            readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+            readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+            readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
         };
     }>>) => import("elysia/types").MaybePromise<void>;
     readonly path: string;
@@ -23064,8 +23064,8 @@ export declare function exposureRoutes(app: ReturnType<typeof definitionRoutes>,
         readonly components: import("../../tokens/session.ts").SessionComponent[];
         record(component: import("../../tokens/session.ts").SessionComponent): void;
     };
-    readonly authorize: (resource: import("../index.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../index.ts").AccessCheck>;
-    readonly authorizeCommand: (resource: import("../index.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
+    readonly authorize: (resource: import("../check.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../check.ts").AccessCheck>;
+    readonly authorizeCommand: (resource: import("../check.ts").Resource, denied: () => Error) => Promise<import("../check.ts").AccessCommandAuthorization>;
 }) => Promise<{
     admitted: string[];
 }>, {

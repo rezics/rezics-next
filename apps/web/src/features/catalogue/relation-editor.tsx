@@ -1543,7 +1543,7 @@ function RelationEditorLive({
                         }}
                       >
                         <SelectTrigger ref={openingControl} id={`${formId}-property`}>
-                          <SelectValue />
+                          <SelectValue>{field?.label ?? m.candidate_choose_field({}, options)}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
@@ -1792,7 +1792,7 @@ function RelationEditorLive({
                             </FieldLabel>
                             <Select
                               disabled={!field.qualifiers.some(qualifierAvailable)}
-                              value={(qualifierDefinition?.id ?? '') === '' ? null : (qualifierDefinition?.id ?? '')}
+                              value={qualifierDefinition?.id ?? null}
                               onValueChange={(nextSelectValue) => {
                                 if (qualifierAdmission.current !== admission || !visible || !editable()) return;
                                 const definition = field.qualifiers.find(
@@ -1802,7 +1802,9 @@ function RelationEditorLive({
                               }}
                             >
                               <SelectTrigger id={`${formId}-add-qualifier`}>
-                                <SelectValue />
+                                <SelectValue>
+                                  {qualifierDefinition?.label ?? m.relation_add_qualifier({}, options)}
+                                </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectGroup>
@@ -2096,12 +2098,16 @@ function RelationEditorLive({
                                   <Select
                                     value={rank}
                                     disabled={frozen}
-                                    onValueChange={(nextSelectValue) =>
-                                      editable() && setRank((nextSelectValue ?? '') as 'normal' | 'preferred')
-                                    }
+                                    onValueChange={(next) => {
+                                      if (editable() && (next === 'normal' || next === 'preferred')) setRank(next);
+                                    }}
                                   >
                                     <SelectTrigger id={`${formId}-rank`}>
-                                      <SelectValue />
+                                      <SelectValue>
+                                        {rank === 'preferred'
+                                          ? m.relation_preferred({}, options)
+                                          : m.relation_normal({}, options)}
+                                      </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent>
                                       <SelectGroup>

@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { facetProperties } from '@rezics/filter';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
-import { bookCatalogueSearchRequest, discoveryRequest, realmSearchRequest } from './search-request';
+import { bookCatalogueSearchRequest, realmSearchRequest } from './search-request';
 import { applicableRefinementProperties, refinementProperties, type RefinementApplicability } from './refinement/model';
 import { readFacetPage, facetProblem, refinementKey, type FacetState } from './refinement/request';
 import { scopedRefinementRequests } from './refinement/scoped-refinement';
@@ -153,16 +153,29 @@ async function readSearch(
   if (requiresCurrentReader && (!reader || data.reader !== reader.owner))
     return { ...searchUnavailablePage(queryState), recovery: { status: 'session' } };
 
-  let release: Release | undefined;
-  try {
-    release = await adapters.readRelease();
-  } catch {
-    release = undefined;
-  }
-
   const type = data.type;
-  const knownType = release && allowedType(release, type) ? type : undefined;
   const languages = data.languages ?? adapters.requestLanguages(data.locale);
+  const bookRequest = bookCatalogueSearchRequest(queryState, languages);
+  const hasSearch =
+    hasResultSearchIntent(queryState) ||
+    queryState.resourceScope !== undefined ||
+    (queryState.sort === 'rating' && queryState.ratingPopulation !== undefined);
+  let client: KernelClient | undefined;
+  const kernel = () => (client ??= adapters.createClient(data.locale));
+  const sendSearch = async (request: Parameters<ReturnType<typeof kernel>['subjects']['$search']['post']>[0]) =>
+    kernel().subjects.$search.post(request, {
+      ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
+      fetch: { signal, cache: 'no-store' },
+    });
+
+  // The ordinary catalogue request has no display-definition operands.
+  const [release, bookOutcome] = await Promise.all([
+    Promise.resolve()
+      .then(() => adapters.readRelease())
+      .catch(() => undefined),
+    bookRequest && hasSearch ? readSearchOutcome(bookRequest, sendSearch, signal, 'subjects') : undefined,
+  ]);
+  const knownType = release && allowedType(release, type) ? type : undefined;
   const selectedSemanticKinds =
     release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
   const years = release
@@ -184,7 +197,6 @@ async function readSearch(
     : [];
   const refinementTypes = knownType ?? (data.facetValues.type?.length ? data.facetValues.type : selectedSemanticKinds);
   const roster = release && !data.geo ? refinementProperties(release, refinementTypes) : [];
-  const bookRequest = bookCatalogueSearchRequest(queryState, languages);
   let refinementRequests: ReturnType<typeof scopedRefinementRequests> | undefined;
   if (bookRequest === null) {
     try {
@@ -194,25 +206,16 @@ async function readSearch(
     }
   }
   const body = refinementRequests?.search;
-  const hasSearch =
-    hasResultSearchIntent(queryState) ||
-    queryState.resourceScope !== undefined ||
-    (queryState.sort === 'rating' && queryState.ratingPopulation !== undefined);
-  let client: KernelClient | undefined;
-  const kernel = () => (client ??= adapters.createClient(data.locale));
-  const sendSearch = async (request: Parameters<ReturnType<typeof kernel>['subjects']['$search']['post']>[0]) =>
-    kernel().subjects.$search.post(request, {
-      ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
-      fetch: { signal, cache: 'no-store' },
-    });
-
   const realmRatingUnavailable = data.sort === 'rating' && data.ratingPopulation !== undefined;
   const runSearch = hasSearch || body !== undefined;
   const searchPromise = runSearch
     ? (async () => {
         // No installed Content complete-order adapter exists yet. Never ask Global Search and relabel it.
         if (realmRatingUnavailable) return { recovery: { status: 'unavailable' } as SearchRecoveryState };
-        if (bookRequest) return readSearchOutcome(bookRequest, sendSearch, signal, 'subjects');
+        if (bookOutcome) {
+          signal.throwIfAborted();
+          return bookOutcome;
+        }
         if (!body) return { recovery: { status: 'invalid' } as SearchRecoveryState };
         if (realmCatalogue || data.geo) {
           const request = {

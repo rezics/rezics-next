@@ -7,6 +7,11 @@ Decision: Owner-wide progress discovery follows `(started_at DESC, session_id AS
 
 Decision: Inclusive request pricing counts every statement, plan row/block, and wire byte on the authenticated Kernel pool; fixture seeding and suite shutdown are accounted separately.
 
+The Library destination selector opens the account's Reading progress index at the localized
+`/library/progress` address for signed-in readers admitted to `progress_session.list`. On phones the selector
+shares the existing row with pinned Collections. An exact record returns to its index selection. The account
+index links back to Library when the reader can list entries and to Home otherwise.
+
 ## Native read
 
 `GET /v1/progressSessionDiscovery` accepts optional `subjectId`, `state`, `mode`, `profileId`, `limit`, and `cursor`
@@ -90,17 +95,15 @@ and query identity include the full predicate, cursor, viewer, locale, and origi
 a new predicate. Controls are labeled, wrap long names, announce loading, preserve keyboard focus, and retain the
 existing minimum phone target size in all locales.
 
-The Kernel route is mounted, but the installed `@rezics/client` does not yet expose its generated
-`progressSessionDiscovery` method. Content owns that publication. Until it lands, Web keeps the established
-subject-only reader and returns an explicit unavailable state for owner-wide or typed-filter reads; it does not make a
-raw HTTP request or invent a client declaration. The continuation brief tracks that integration.
+Web derives the query and successful response from the published `KernelClient['progressSessionDiscovery']['get']`.
+Owner-wide and typed-filter reads use its 20-session page. An exact Subject with no progress filter continues through
+`progressSessions.get`. Both paths use the current request's credential and UI language. A failed discovery dependency
+shows retry, a refused list shows the denial, and a rejected credential shows sign-in. These responses carry no rows.
 
-Publication must include the mounted route in `packages/client/src/kernel/library/progress-routes.d.ts` and the
-`ClientKernel` route graph exported through the package root. The runtime Eden proxy alone is not a published typed
-contract. Once published, Web derives its query and successful response types from
-`KernelClient['progressSessionDiscovery']['get']`, using that method for owner-wide and typed-filter reads while
-retaining `progressSessions.get` for exact Subject-only reads. A missing publication remains dependency unavailable,
-including on continuation; it cannot become an empty owner or filtered result.
+A stale continuation retries once at the first page with exactly the same predicate and announces the restart.
+A cursor the native route rejects as invalid remains an address correction. Applying or removing any filter starts
+from the first page. An explicitly selected Subject whose display summary is withheld remains bound until the reader
+clears or replaces it. The page does not reveal its unavailable title or link.
 
 The page renders the API's retained session meaning, quantities, state, and action availability. It links each row to
 its exact native editor route and uses existing creation admission for new sessions. It does not group repeats, fetch
@@ -110,11 +113,9 @@ details in a per-row loop, or duplicate editor and recovery logic.
 
 The native HTTP route and growth bounds are covered in `services/kernel/test/library/progress-http.test.ts`. Web
 address and stale-response behavior is covered in `apps/web/tests/progress-address.test.tsx` and
-`apps/web/tests/progress-index-current-origin.test.tsx`; recorded page states live in
-`apps/web/src/stories/library-progress-discovery.stories.tsx`. Owner-wide Web reads depend on the Content-owned
-generated client publication and must use the installed method before rendered acceptance is recorded.
+`apps/web/tests/progress-index-current-origin.test.tsx`. The owner discovery journey uses the ordinary route in
+`apps/web/src/stories/library-progress.stories.tsx#OwnerDiscoveryPhone`. It applies a state filter, continues by
+keyboard, verifies focus on the Sessions heading, and opens the exact session and Journal.
 
-Native source, emitted route declaration, public root/callable typing, and native/rendered acceptance are separate
-verification boundaries. Focused address and current-origin tests preserve the unavailable publication seam and
-existing page behavior; they do not establish a successful owner-wide native journey. Native histories at 64, 512,
+The typed-client regressions use the installed Eden client and bounded HTTP fixtures. Native histories at 64, 512,
 and 4096 sessions and complete caller costs remain controller acceptance, with seeded rendered review owned by Web.

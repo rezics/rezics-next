@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { Bell, LogIn, Plus } from 'lucide-react';
+import { Bell, LogIn, MessageCircle, Plus } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { cn } from '@rezics/ui/utils';
@@ -9,10 +9,12 @@ import { m } from '../paraglide/messages.js';
 import { UnreadBadge, UnreadBadgeView, type UnreadCount } from '../inbox';
 import { LanguageControl, ThemeControl } from './appearance-controls';
 import { ShellCreationMenu, ShellInboxLink, shellSignInHref, useShellCreationActions } from './phone-navigation';
-import type { NavigationSession } from './navigation';
+import { navigationPathMatches, type NavigationSession } from './navigation';
+import { ShellPathLink } from './path-link';
 import { ShellSearch } from '../search/header-search/shell-search';
 import { searchOverlayAt } from '../search/search-overlay-address';
 import { useShellZoneHeader, ZoneHeaderArtwork, ZoneHeaderTitle } from './zone-header';
+import { useMessagingAdmission } from '../messaging/admission';
 
 /** The full platform bar gives way to a compact Zone toolbar after its masthead passes. */
 export function TopBar({
@@ -101,6 +103,25 @@ export function NotificationsLink({ pathname, badge }: { pathname: string; badge
   );
 }
 
+function MessagesLink({ pathname }: { pathname: string }) {
+  const admission = useMessagingAdmission();
+  if (admission !== 'available') return null;
+  const locale = getLocale();
+  const label = m.nav_messages();
+  return (
+    <ShellPathLink
+      path="/messages"
+      href={`/${locale}/messages`}
+      aria-current={navigationPathMatches({ locale, pathname }, '/messages', 'prefix') ? 'page' : undefined}
+      aria-label={label}
+      title={label}
+      className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+    >
+      <MessageCircle aria-hidden="true" />
+    </ShellPathLink>
+  );
+}
+
 /** A failed session stays visible at every width, alongside its real recovery anchor. */
 export function UnavailableAccountAction({ signIn }: { signIn: string }) {
   return (
@@ -155,6 +176,7 @@ export function ShellTopActions({
       />
       {session === 'signed-in' ? (
         <>
+          <MessagesLink pathname={pathname} />
           {notifications ?? (
             <NotificationsLink
               pathname={pathname}

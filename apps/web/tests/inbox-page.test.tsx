@@ -419,6 +419,7 @@ test('bulk acknowledgement uses the owner-supplied through and retries that orig
     await tick();
     expect(seenCommands).toHaveLength(1);
     expect(seenCommands[0]?.through).toBe('displayed');
+    expect(view.host.textContent).toContain(m.inbox_seen_unknown());
     const original = seenCommands[0]!;
     await view.click(m.inbox_retry());
     await tick();
@@ -482,6 +483,25 @@ test('individual Retry-After survives a shorter page wait and one deliberate ret
     expect(attempts).toHaveLength(2);
     expect(attempts[1]).toEqual(attempts[0]);
     expect(view.host.textContent).toContain(m.inbox_notice_marked_seen());
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('losing the session observation retires the private list while the viewer is unknown', async () => {
+  const loadPage = mock(async () => readyInboxPage([notice('private-notice')], null, 'alice'));
+  const view = await mount(loadPage);
+  try {
+    const row = getByRole(getByRole(view.host, 'list', { name: m.inbox_heading() }), 'listitem');
+    expect(row.dataset.noticeId).toBe('private-notice');
+    const viewer = currentInboxViewer(view.client)!;
+    await act(async () => view.client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true }));
+    await tick();
+    expect(viewer.isCurrent()).toBe(false);
+    expect(getByText(view.host, m.inbox_loading()).getAttribute('aria-busy')).toBe('true');
+    expect(row.isConnected).toBe(false);
+    expect(queryByRole(view.host, 'list', { name: m.inbox_heading() })).toBeNull();
+    expect(loadPage).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
   }
@@ -902,6 +922,8 @@ for (const outcome of [
       await act(async () => (outcome === 'pointer' ? user.click(origin) : user.keyboard('{Enter}')));
       if (outcome === 'row retry') {
         await view.settle(() => origin.textContent === m.inbox_notice_seen_retry());
+        const row = origin.closest<HTMLElement>('[data-notice-id]')!;
+        expect(getByRole(row, 'status').textContent).toBe(m.inbox_notice_seen_unknown());
         expect(document.activeElement).toBe(origin);
         expect(queries).toEqual([{ selection: 'unread' }]);
         await act(async () => user.keyboard('{Enter}'));

@@ -75,5 +75,13 @@ export declare function readContributionAttributions(client: Queryable, accountI
  * This does not compose avatar, biography, graph labels or account-page disclosure.
  */
 export declare function agentContributionAttribution(client: Queryable, subjectId: string): Promise<ContributionAttribution>;
+/**
+ * Observe the current handle and public contributions preference from one exact
+ * Account row, without resolving a display name, former-handle forward or biography.
+ */
+export declare function readPublicAccountActivity(client: Queryable, route: number, accountId: string): Promise<{
+    handle: string;
+    posts: boolean;
+} | null>;
 /** Public allowlist; pending rows are hidden and deleted rows disclose only an identity tombstone. */
 export declare function readPublicAccount(client: Queryable, route: number, accountId: string): Promise<PublicAccount | null>;

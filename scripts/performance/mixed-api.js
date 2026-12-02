@@ -109,12 +109,16 @@ const profiles = {
     'subject inbox subject search create inbox subject search subject inbox subject search replay subject inbox create search subject inbox subject',
   capacity:
     'subject subject subject search subject subject create subject subject search subject subject subject subject search subject create subject subject subject',
+  'search-only': Array(20).fill('search').join(' '),
 };
 const profile = __ENV.MIXED_PROFILE ?? 'extended';
 if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
+const searchOnly = profile === 'search-only';
 if (profile === 'capacity' && !rawCorpus) throw new Error('Capacity acceptance requires MIXED_PUBLIC_READ_FIXTURE');
 if (profile === 'capacity' && target && (!rankFixture || !detailFixture))
   throw new Error('Scored capacity acceptance requires frozen Search orders and full public Detail digests');
+if (searchOnly && (!rawCorpus || rankBoundary !== 'exhausted'))
+  throw new Error('Search-only measurement requires the public catalogue and an independently exhausted rank fixture');
 const deterministicRunId = __ENV.MIXED_RUN_ID;
 if (deterministicRunId !== undefined && !/^[0-9a-f]{16}$/.test(deterministicRunId))
   throw new Error('MIXED_RUN_ID must be exactly 16 lowercase hexadecimal characters');
@@ -159,7 +163,7 @@ const probeOutcomes = Object.fromEntries(
     new Counter(`index_probe_search_${name}`),
   ]),
 );
-const visibilityFamilies = profile === 'capacity' ? ['subject', 'discovery'] : ['subject'];
+const visibilityFamilies = searchOnly ? [] : profile === 'capacity' ? ['subject', 'discovery'] : ['subject'];
 const familyMetrics = Object.fromEntries(
   visibilityFamilies.map((family) => [
     family,
@@ -195,13 +199,15 @@ export const options = {
       gracefulStop: `${timeout + 1000}ms`,
       exec: 'mixed',
     },
-    index_visibility: {
-      executor: 'constant-vus',
-      vus: 1,
-      duration: `${seconds}s`,
-      gracefulStop: `${probeLimit + timeout + 7000}ms`,
-      exec: 'indexVisibility',
-    },
+    ...(!searchOnly && {
+      index_visibility: {
+        executor: 'constant-vus',
+        vus: 1,
+        duration: `${seconds}s`,
+        gracefulStop: `${probeLimit + timeout + 7000}ms`,
+        exec: 'indexVisibility',
+      },
+    }),
   },
   setupTimeout: `${setupLimit + (1 + Math.ceil(accounts.length / seedBatchSize)) * timeout + 15000}ms`,
   summaryTrendStats: ['med', 'p(95)', 'p(99)', 'max'],
@@ -209,11 +215,13 @@ export const options = {
   thresholds: {
     mixed_valid: ['rate==1'],
     ...Object.fromEntries(Object.keys(operations).map((name) => [`mixed_${name}_valid`, ['rate==1']])),
-    mixed_setup_visible: ['rate==1'],
-    index_probe_visible: ['rate==1'],
     dropped_iterations: ['count==0'],
     mixed_settled: [`count>=${rate * seconds}`],
-    index_visible_samples: ['count>0'],
+    ...(!searchOnly && {
+      mixed_setup_visible: ['rate==1'],
+      index_probe_visible: ['rate==1'],
+      index_visible_samples: ['count>0'],
+    }),
     ...(target ? { mixed_success_in_window: [`count>=${target * seconds}`] } : {}),
     ...(target && profile === 'capacity'
       ? Object.fromEntries(
@@ -427,6 +435,7 @@ async function observeIndex(account, book, ack, measured, limit = probeLimit) {
 export async function setup() {
   const receipts = mixCounts.replay ? prepareReplayReceipts() : [];
   const run = deterministicRunId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  if (searchOnly) return { run, seed: null, receipts };
   const key = `q${run}seed`;
   const { id, response, acknowledgedAt } = create(accounts[0], key);
   if (!id)

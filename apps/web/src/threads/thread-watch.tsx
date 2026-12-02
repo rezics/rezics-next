@@ -118,7 +118,7 @@ export function ThreadWatch(props: ThreadWatchProps) {
               type="button"
               variant="outline"
               size="sm"
-              className={actionClass}
+              className={`${actionClass} transition-colors`}
               disabled={busy}
               onClick={() => void visit.read()}
             >

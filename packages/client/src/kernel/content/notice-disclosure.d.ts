@@ -2,9 +2,11 @@ import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type NoticePostReference } from './reads.ts';
+import type { NoticeKind } from './notices.ts';
+import { type GeoNoticeContext } from './geo-notice-contract.ts';
 export type NoticeCandidate = Readonly<{
     notice_id: string;
-    kind: 'reply' | 'mention' | 'thread_watch' | 'board_activity' | 'moderation_decision';
+    kind: NoticeKind;
     created_at: Date | string;
     created_at_key: string;
     source_id: string | null;
@@ -13,6 +15,7 @@ export type NoticeCandidate = Readonly<{
     post_id: string | null;
     decision_id: string | null;
     report_id: string | null;
+    geo_context?: unknown;
     unread: boolean;
 }>;
 import { type NoticeActor } from './notice-actor-context.ts';
@@ -24,6 +27,7 @@ export type NoticeTarget = Readonly<{
     boardId: string | null;
     threadTitle: string | null;
     boardTitle: string | null;
+    subjectId?: string;
 }>;
 export type NoticeOpenAction = Readonly<{
     kind: 'board';
@@ -31,6 +35,9 @@ export type NoticeOpenAction = Readonly<{
 }> | Readonly<{
     kind: 'thread';
     threadId: string;
+}> | Readonly<{
+    kind: 'subject';
+    subjectId: string;
 }> | Readonly<{
     kind: 'thread_post';
     threadId: string;
@@ -52,6 +59,13 @@ export type NoticeProjection = Readonly<{
     decisionId: string | null;
     reportId: string | null;
 }>;
+export type GeoNoticeDisclosure = (actor: Actor, sourceId: string, deadline: number, context: GeoNoticeContext) => Promise<Readonly<{
+    transition: 'entered' | 'left' | 'published';
+    target: Readonly<{
+        kind: 'subject' | 'thread';
+        id: string;
+    }>;
+}> | null>;
 export type NoticeDisclosureDependencies = Readonly<{
     pool: Pool;
     access: Access;
@@ -60,6 +74,7 @@ export type NoticeDisclosureDependencies = Readonly<{
     clock: () => Date;
     actor: Actor;
     deadline: number;
+    geoNoticeDisclosure?: GeoNoticeDisclosure;
 }>;
 /** Applies the closed, current per-kind disclosure table to one bounded candidate range. */
 export declare function discloseNoticeCandidates(dependencies: NoticeDisclosureDependencies, accountId: string, candidates: readonly NoticeCandidate[], options?: Readonly<{

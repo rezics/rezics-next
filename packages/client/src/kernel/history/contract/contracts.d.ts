@@ -96,6 +96,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.board.watch.changed.v1': EventClassification;
     'com.rezics.content.watch.removed.v1': EventClassification;
     'com.rezics.content.thread.reading-position.changed.v1': EventClassification;
+    'com.rezics.content.favorite.changed.v1': EventClassification;
     'com.rezics.access.account-display-name-changed.v1': EventClassification;
     'com.rezics.access.account-handle-published.v1': EventClassification;
     'com.rezics.access.account-tombstoned.v1': EventClassification;
@@ -122,7 +123,9 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.access.authentication-established.v1': EventClassification;
     'com.rezics.access.authentication-fenced.v1': EventClassification;
     'com.rezics.access.authentication-floor-advanced.v1': EventClassification;
+    'com.rezics.access.authenticator-floor-advanced.v1': EventClassification;
     'com.rezics.access.website-session-floor-advanced.v1': EventClassification;
+    'com.rezics.access.device-session-floor-advanced.v1': EventClassification;
     'com.rezics.access.cleanup-continuation.recorded.v1': EventClassification;
     'com.rezics.access.cleanup-continuation.renewed.v1': EventClassification;
     'com.rezics.access.coordination-reserved.v1': EventClassification;
@@ -295,6 +298,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.edition.creator-indexed.v1': EventClassification;
     'com.rezics.content.knowledge.notebook.created.v1': EventClassification;
     'com.rezics.content.knowledge.notebook.renamed.v1': EventClassification;
+    'com.rezics.content.knowledge.collaborator.changed.v1': EventClassification;
     'com.rezics.content.knowledge.document.created.v1': EventClassification;
     'com.rezics.content.knowledge.document.revised.v1': EventClassification;
     'com.rezics.content.knowledge.publication.changed.v1': EventClassification;
@@ -377,6 +381,11 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.library.entry.source-observation.admitted.v1': EventClassification;
     'com.rezics.library.entry.source-observation.corrected.v1': EventClassification;
     'com.rezics.library.follow.updated.v1': EventClassification;
+    'com.rezics.library.geo-subscription.changed.v1': EventClassification;
+    'com.rezics.geo.subscription.source.changed.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.library.label.changed.v1': EventClassification;
     'com.rezics.library.label.consolidation.changed.v1': EventClassification;
     'com.rezics.library.label.retention-purged.v1': EventClassification;

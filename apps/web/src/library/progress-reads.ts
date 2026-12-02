@@ -1,5 +1,10 @@
 import { progressDecimalPattern as decimal } from './progress-decimal-input';
-import { progressAddressIssue, ProgressAddressError, type ProgressAddressField } from './progress-address';
+import {
+  progressAddressIssue,
+  ProgressAddressError,
+  type ProgressAddressField,
+  type ProgressIndexAddress,
+} from './progress-address';
 import type { ProgressChoices, ProgressInputRules as ProfileProgressInputRules } from './progress-profile';
 import type { ProgressLabelInput } from './progress-label';
 import type { KernelClient } from '@rezics/client';
@@ -47,6 +52,9 @@ type ProgressInputRules = ProfileProgressInputRules | NativeProgressInputRules;
 type NativeDetailOptions = NonNullable<Parameters<ReturnType<KernelClient['progressSessions']>['get']>[0]>;
 type NativeDetailQuery = NonNullable<NativeDetailOptions['query']>;
 type NativePresentationQuery = NonNullable<NativeDetailQuery['presentation']>;
+type NativeDiscoveryGet = KernelClient['progressSessionDiscovery']['get'];
+type NativeDiscoveryQuery = NonNullable<NonNullable<Parameters<NativeDiscoveryGet>[0]>['query']>;
+type NativeDiscoveryPage = NonNullable<Awaited<ReturnType<NativeDiscoveryGet>>['data']>;
 /** Opt in on the existing owner point read, independently of current subject summaries. */
 export function nativeProgressPresentationQuery(): { presentation: NativePresentationQuery } {
   return { presentation: 'FULL' };
@@ -120,7 +128,9 @@ function isPresentation(value: unknown): value is NativeProgressPresentation {
 }
 
 /** Decode only the closed native DTO; neither an accepting pin nor an undeclared extension is presentation. */
-export function nativeProgressPresentation(session: NativeProgressSession): NativeProgressPresentation | undefined {
+export function nativeProgressPresentation(
+  session: Pick<NativeProgressSession, 'presentation'>,
+): NativeProgressPresentation | undefined {
   const presentation: unknown = session.presentation;
   return isPresentation(presentation) ? presentation : undefined;
 }
@@ -517,7 +527,14 @@ async function bearer(request: Request, env: Partial<SessionEnv>): Promise<strin
   return viewerCredential(request);
 }
 
-async function readList(client: KernelClient, subjectId: string, authorization: string, cursor?: string) {
+type ProgressIndexPage = { sessions: ProgressSessionCore[]; next: string | null; signedOut?: true };
+
+async function readList(
+  client: KernelClient,
+  subjectId: string,
+  authorization: string,
+  cursor?: string,
+): Promise<ProgressIndexPage> {
   const result = await client.progressSessions.get({
     query: { ...libraryListQuery(cursor), subjectId },
     headers: { authorization },
@@ -526,13 +543,56 @@ async function readList(client: KernelClient, subjectId: string, authorization: 
   const page = readAddressData<{ progressSessions: RawSession[]; next: string | null }>(result, 'cursor');
   if (page.next !== null && progressAddressIssue({ cursor: page.next }))
     throw new Error('Native progress index returned an invalid cursor');
-  return page;
+  return { sessions: page.progressSessions.map((session) => presentSession(session)), next: page.next };
 }
 
-async function readIndexList(client: KernelClient, subjectId: string, authorization: string, cursor?: string) {
+async function readDiscovery(
+  client: KernelClient,
+  filter: Omit<ProgressIndexAddress, 'cursor'>,
+  authorization: string,
+  cursor?: string,
+): Promise<ProgressIndexPage> {
+  const { subjectId, state, mode, profileId } = filter;
+  if (state !== undefined && state !== 'active' && state !== 'completed' && state !== 'abandoned')
+    throw new ProgressAddressError('state');
+  if (mode !== undefined && !isMode(mode)) throw new ProgressAddressError('mode');
+  const query: NativeDiscoveryQuery = {
+    limit: 20,
+    ...(subjectId === undefined ? {} : { subjectId }),
+    ...(state === undefined ? {} : { state }),
+    ...(mode === undefined ? {} : { mode }),
+    ...(profileId === undefined ? {} : { profileId }),
+    ...(cursor === undefined ? {} : { cursor }),
+  };
+  const result = await client.progressSessionDiscovery.get({
+    query,
+    headers: { authorization },
+    fetch: { cache: 'no-store', redirect: 'manual' },
+  });
+  // Authentication no longer admits the prepared credential, regardless of why it became invalid.
+  if (callStatus(result) === 401) return { sessions: [], next: null, signedOut: true };
+  const page = readAddressData<NativeDiscoveryPage>(result, 'cursor');
+  if (
+    page.viewerState !== 'signed_in' ||
+    !Array.isArray(page.progressSessions) ||
+    (page.next !== null && (typeof page.next !== 'string' || progressAddressIssue({ cursor: page.next })))
+  )
+    throw new Error('Native progress discovery returned an invalid page');
+  return {
+    sessions: page.progressSessions
+      .filter((session) => session.state !== 'retired')
+      .map((session) => ({
+        ...presentSession(session, nativeProgressPresentation(session) ?? unavailablePresentation),
+        allowedActions: session.allowedActions,
+      })),
+    next: page.next,
+  };
+}
+
+async function readIndexList(read: (cursor?: string) => Promise<ProgressIndexPage>, cursor?: string) {
   try {
     return {
-      page: await readList(client, subjectId, authorization, cursor),
+      page: await read(cursor),
       admittedCursor: cursor ?? null,
       restarted: false,
     };
@@ -540,7 +600,7 @@ async function readIndexList(client: KernelClient, subjectId: string, authorizat
     if (!(error instanceof StaleCursorError) || !cursor) throw error;
   }
   return {
-    page: await readList(client, subjectId, authorization),
+    page: await read(),
     admittedCursor: null,
     restarted: true,
   };
@@ -604,85 +664,76 @@ async function readUnits(client: KernelClient, sessionId: string, authorization:
   return readAddressData<{ completedUnits: string[]; next: string | null }>(result, 'units');
 }
 
-/** Subject-only readers retain their installed route; owner discovery awaits Content's generated client publication. */
+/** Read one native page for the exact predicate, restarting only a stale continuation. */
 export async function loadProgressIndex(
   client: KernelClient,
   request: Request,
   env: Partial<SessionEnv>,
-  input: { subjectId?: string; state?: string; mode?: string; profileId?: string; cursor?: string },
+  input: ProgressIndexAddress,
 ): Promise<ProgressIndex> {
   const authorization = await bearer(request, env);
   const idempotencyKey = crypto.randomUUID();
-  const subjectId = input.subjectId ?? '';
+  const { cursor, ...filter } = input;
+  const subjectId = filter.subjectId ?? '';
+  const empty = {
+    ...filter,
+    subjectId,
+    selectedSubject: null,
+    sessions: [],
+    next: null,
+    idempotencyKey,
+  };
   const addressIssue = progressAddressIssue(input);
   if (!authorization || addressIssue) {
     return {
+      ...empty,
       signedIn: authorization !== null,
       viewerState: authorization ? 'signed_in' : 'signed_out',
-      ...(addressIssue ? { addressIssue } : {}),
-      subjectId,
-      ...(input.state === undefined ? {} : { state: input.state }),
-      ...(input.mode === undefined ? {} : { mode: input.mode }),
-      ...(input.profileId === undefined ? {} : { profileId: input.profileId }),
-      selectedSubject: null,
-      sessions: [],
-      next: null,
-      ...(addressIssue ? { emptyKind: 'filtered-empty' as const } : {}),
-      idempotencyKey,
+      ...(addressIssue ? { addressIssue, emptyKind: 'filtered-empty' } : {}),
     };
   }
-  const typedFilter = input.state !== undefined || input.mode !== undefined || input.profileId !== undefined;
-  if (!subjectId || typedFilter) {
-    return {
-      signedIn: true,
-      viewerState: 'unavailable',
-      subjectId,
-      ...(input.state === undefined ? {} : { state: input.state }),
-      ...(input.mode === undefined ? {} : { mode: input.mode }),
-      ...(input.profileId === undefined ? {} : { profileId: input.profileId }),
-      selectedSubject: null,
-      sessions: [],
-      next: null,
-      idempotencyKey,
-    };
-  }
+  const typedFilter = filter.state !== undefined || filter.mode !== undefined || filter.profileId !== undefined;
+  const discovery = !subjectId || typedFilter;
+  const read = discovery
+    ? (position?: string) => readDiscovery(client, filter, authorization, position)
+    : (position?: string) => readList(client, subjectId, authorization, position);
   let index: Awaited<ReturnType<typeof readIndexList>>;
   try {
-    index = await readIndexList(client, subjectId, authorization, input.cursor);
+    index = await readIndexList(read, cursor);
   } catch (error) {
-    if (error instanceof LibraryReadForbiddenError)
+    if (error instanceof LibraryReadForbiddenError) return { ...empty, signedIn: true, viewerState: 'forbidden' };
+    if (error instanceof ProgressAddressError || (!discovery && isNotFound(error)))
       return {
+        ...empty,
         signedIn: true,
-        viewerState: 'forbidden',
-        subjectId,
-        selectedSubject: null,
-        sessions: [],
-        next: null,
-        idempotencyKey,
-      };
-    if (error instanceof ProgressAddressError || isNotFound(error))
-      return {
-        signedIn: true,
-        subjectId,
         addressIssue: error instanceof ProgressAddressError ? error.field : 'subjectId',
-        selectedSubject: null,
-        sessions: [],
-        next: null,
-        idempotencyKey,
       };
+    if (discovery && error instanceof StaleCursorError) return { ...empty, signedIn: true, staleContinuation: true };
+    if (discovery && !isPlatformClosedError(error)) return { ...empty, signedIn: true, viewerState: 'unavailable' };
     throw error;
   }
-  const { page } = index;
-  const sessions = page.progressSessions.map((session) => presentSession(session));
-  const selectedSubject =
-    sessions.find((session) => session.subjectId === subjectId)?.subject ??
-    (subjectId ? await readSelectedSubject(client, subjectId, authorization) : null);
+  const { sessions, next, signedOut } = index.page;
+  if (signedOut) return { ...empty, signedIn: true, viewerState: 'signed_out' };
+  let selectedSubject = sessions.find((session) => session.subjectId === subjectId)?.subject ?? null;
+  if (subjectId && !selectedSubject) {
+    if (!discovery) selectedSubject = await readSelectedSubject(client, subjectId, authorization);
+    else if (sessions.length === 0)
+      selectedSubject = await readSelectedSubject(client, subjectId, authorization).catch((error: unknown) => {
+        if (isPlatformClosedError(error)) throw error;
+        return null;
+      });
+  }
   return {
+    ...filter,
     signedIn: true,
     subjectId,
+    ...(discovery ? { viewerState: 'signed_in' } : {}),
+    ...(discovery && sessions.length === 0
+      ? { emptyKind: subjectId || typedFilter ? 'filtered-empty' : 'owner-empty' }
+      : {}),
     selectedSubject,
     sessions,
-    next: page.next,
+    next,
     admittedCursor: index.admittedCursor,
     cursorRestarted: index.restarted,
     idempotencyKey,

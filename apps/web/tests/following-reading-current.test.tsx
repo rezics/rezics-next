@@ -97,12 +97,12 @@ test('a mixed twenty-row page opens its supplied subject, collection, and space 
   try {
     const rendered = [...h.host.querySelectorAll<HTMLElement>('li[data-slot="list-row"]')];
     expect(rendered).toHaveLength(20);
-    expect(rendered.slice(0, 3).map((row) => row.querySelector('h3')?.textContent)).toEqual([
+    expect(rendered.slice(0, 3).map((row) => row.querySelector('h2')?.textContent)).toEqual([
       'subject title',
       'collection title',
       'space title',
     ]);
-    const rowFor = (title: string) => rendered.find((row) => row.querySelector('h3')?.textContent === title)!;
+    const rowFor = (title: string) => rendered.find((row) => row.querySelector('h2')?.textContent === title)!;
     const subjectHref = rowFor('subject title').querySelector<HTMLAnchorElement>('a')?.getAttribute('href');
     const collectionHref = rowFor('collection title').querySelector<HTMLAnchorElement>('a')?.getAttribute('href');
     const spaceHref = rowFor('space title').querySelector<HTMLAnchorElement>('a')?.getAttribute('href');

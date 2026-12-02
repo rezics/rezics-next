@@ -61,15 +61,22 @@ type Position = Readonly<{
   restricted: string;
   revision: string;
 }>;
-type WalletStatementRow = Omit<WalletEntry, 'recordedAt' | 'relatedOperationId'> & {
+type WalletStatementRow = Omit<WalletEntry, 'recordedAt' | 'relatedOperationId' | 'transactionId'> & {
   recordedAt: Date;
   relatedOperationId: string | null;
+  transactionId: string | null;
 };
 
-function walletStatementEntry({ recordedAt, relatedOperationId, ...row }: WalletStatementRow): WalletEntry {
+function walletStatementEntry({
+  recordedAt,
+  relatedOperationId,
+  transactionId,
+  ...row
+}: WalletStatementRow): WalletEntry {
   return {
     ...row,
     recordedAt: recordedAt.toISOString(),
+    ...(transactionId === null ? {} : { transactionId }),
     ...(relatedOperationId === null ? {} : { relatedOperationId }),
   };
 }
@@ -80,6 +87,7 @@ const walletStatementOwner = `EXISTS (SELECT 1 FROM economy.position AS wallet
 const walletStatementProjection = `SELECT e.position::text,
          CASE WHEN j.namespace = 'wallet' AND j.origin_id = e.account_id THEN j.operation_id
               ELSE j.transaction_id::text END AS "operationId",
+         CASE WHEN j.kind = 'transfer' THEN j.transaction_id::text END AS "transactionId",
          CASE j.kind WHEN 'capture_allocation' THEN 'capture'
                      WHEN 'release_allocation' THEN 'release'
                      WHEN 'release_amount' THEN 'release' ELSE j.kind END AS kind,
@@ -1570,11 +1578,32 @@ export function createEconomyLedger(
       if (amount === null) return Promise.resolve(failure('invalid_amount'));
       if (recipient === null || recipient === walletAccount(input.accountId))
         return Promise.resolve(failure('invalid_operation'));
-      return command(input, 'transfer', null, [recipient, input.amount], async (context) => {
-        if (!context.asset.transferable) return failure('asset_not_transferable');
-        const [sender, receiver] = await positions(context, recipient);
-        if (available(sender) < amount) return failure('insufficient_funds');
-        return { at: await getTime(context.client), deltas: [delta(sender, -amount), delta(receiver, amount)] };
+      return database.transaction(async (client) => {
+        const result = await command(
+          input,
+          'transfer',
+          null,
+          [recipient, input.amount],
+          async (context) => {
+            if (!context.asset.transferable) return failure('asset_not_transferable');
+            const [sender, receiver] = await positions(context, recipient);
+            if (available(sender) < amount) return failure('insufficient_funds');
+            return { at: await getTime(context.client), deltas: [delta(sender, -amount), delta(receiver, amount)] };
+          },
+          client,
+        );
+        if (result.kind !== 'ok') return result;
+        const { operationId } = result.value;
+        const {
+          rows: [journal],
+        } = await client.query<{ transactionId: string }>(
+          `SELECT transaction_id AS "transactionId" FROM economy.journal
+           WHERE book_id = $1 AND origin_id = $2 AND namespace = 'wallet' AND operation_id = $3
+             AND asset_id = $4 AND kind = 'transfer'`,
+          [bookId, input.accountId, operationId, input.assetId],
+        );
+        if (!journal) throw new Error('Committed wallet transfer has no journal transaction');
+        return success({ operationId, transactionId: journal.transactionId });
       });
     },
 

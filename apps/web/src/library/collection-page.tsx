@@ -80,7 +80,7 @@ import {
 import { collectionRequestVariant, type CollectionPageResult, type EditableCollectionPage } from './collection-load';
 import { admitsCollectionOperation, type CollectionMemberUndo } from './collection-records';
 import type { CollectionMember, CollectionVisibility } from './reads';
-import { LibraryNavigationNotice, libraryNavigationMenuEntries } from './library-nav';
+import { LibraryNavigationNotice, libraryNavigationMenuEntries, useLibraryProgressNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { PinControlNotice, usePinControlActions } from './pin-control';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
@@ -270,6 +270,7 @@ function CollectionPageLifetime({
   const router = useRouter();
   const queryClient = useQueryClient();
   const session = useSession();
+  const progressAvailable = useLibraryProgressNavigation();
   const mounted = useRef(false);
   const currentHref = useLocation({ select: (location) => location.publicHref });
   const viewerId = session.state === 'signed-in' ? (session.subject ?? null) : null;
@@ -1611,7 +1612,13 @@ function CollectionPageLifetime({
                   {
                     type: 'submenu',
                     label: m.library_nav_selector(),
-                    entries: libraryNavigationMenuEntries({ collectionId: page.id }, pins, navigationCollections),
+                    entries: libraryNavigationMenuEntries(
+                      { collectionId: page.id },
+                      pins,
+                      navigationCollections,
+                      getLocale(),
+                      progressAvailable,
+                    ),
                   },
                   ...(deleteAdmitted
                     ? [

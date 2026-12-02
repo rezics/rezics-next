@@ -281,27 +281,32 @@ function ActionVisit({
     safeReplyCount === undefined
       ? undefined
       : `${new Intl.NumberFormat(locale, { notation: 'compact' }).format(safeReplyCount)}${replyCountIsLowerBound ? '+' : ''}`;
+  const visibleReplyLabel =
+    publicReply && compactReplyCount !== undefined
+      ? m.board_thread_replies({ count: compactReplyCount }, options)
+      : replyLabel;
+  const visibleReplyName =
+    compactReplyCount === undefined || publicReply ? visibleReplyLabel : `${visibleReplyLabel} ${compactReplyCount}`;
+  const exactReplyDetail =
+    publicReply && replyCountIsLowerBound && exactReplyCount !== undefined
+      ? m.board_thread_replies_lower_bound({ count: exactReplyCount.slice(0, -1) }, options)
+      : compactReplyCount === exactReplyCount
+        ? undefined
+        : exactReplyCount;
   const replyName =
     (reply && 'onReply' in reply ? reply.label : undefined) ??
-    (publicReply && exactReplyCount !== undefined
-      ? replyCountIsLowerBound
-        ? m.board_thread_replies_lower_bound({ count: exactReplyCount.slice(0, -1) }, options)
-        : m.board_thread_replies({ count: exactReplyCount }, options)
-      : exactReplyCount === undefined
-        ? replyLabel
-        : `${replyLabel} ${exactReplyCount}`);
+    (exactReplyDetail === undefined ? visibleReplyName : `${visibleReplyName} (${exactReplyDetail})`);
   const replyContent = (
     <>
       {publicReply ? <MessageCircleIcon aria-hidden /> : <ReplyIcon aria-hidden />}
-      <span>
-        {publicReply && compactReplyCount !== undefined
-          ? m.board_thread_replies({ count: compactReplyCount }, options)
-          : replyLabel}
-      </span>
+      <span>{visibleReplyLabel}</span>
       {compactReplyCount === undefined || publicReply ? null : (
-        <span aria-hidden className="tabular-nums">
-          {compactReplyCount}
-        </span>
+        <>
+          {' '}
+          <span aria-hidden className="tabular-nums">
+            {compactReplyCount}
+          </span>
+        </>
       )}
     </>
   );

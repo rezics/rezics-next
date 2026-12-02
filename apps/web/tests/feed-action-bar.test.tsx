@@ -191,8 +191,8 @@ test('lower-bound reply counts retain the plus sign, exact operand, and reply de
   const action = host.querySelector<HTMLAnchorElement>('[data-slot="feed-reply-action"]');
   const exact = new Intl.NumberFormat('en').format(value);
   const compact = new Intl.NumberFormat('en', { notation: 'compact' }).format(value);
-  expect(action?.getAttribute('aria-label')).toBe(`${m.feed_action_reply()} ${exact}+`);
-  expect(action?.textContent).toContain(`${compact}+`);
+  expect(action?.getAttribute('aria-label')).toBe(`${m.feed_action_reply()} ${compact}+ (${exact}+)`);
+  expect(action?.textContent).toBe(`${m.feed_action_reply()} ${compact}+`);
   expect(action?.getAttribute('href')).toBe(replyHref);
 
   const invalidCounts = [
@@ -214,16 +214,16 @@ test('reply counts distinguish zero from unavailable and retain the exact reply 
   await paint(<FeedActionBar {...props()} replyCount={0} />);
   let action = host.querySelector<HTMLAnchorElement>('[data-slot="feed-reply-action"]');
   expect(action?.getAttribute('aria-label')).toBe(`${m.feed_action_reply()} 0`);
-  expect(action?.textContent).toContain('0');
+  expect(action?.textContent).toBe(`${m.feed_action_reply()} 0`);
   expect(action?.getAttribute('href')).toBe('/en/threads/thread/reading#reply');
 
   await paint(<FeedActionBar {...props()} replyCount={987654321012} />);
   action = host.querySelector<HTMLAnchorElement>('[data-slot="feed-reply-action"]');
-  expect(action?.getAttribute('aria-label')).toBe(
-    `${m.feed_action_reply()} ${new Intl.NumberFormat('en').format(987654321012)}`,
-  );
+  const exact = new Intl.NumberFormat('en').format(987654321012);
+  const compact = new Intl.NumberFormat('en', { notation: 'compact' }).format(987654321012);
+  expect(action?.getAttribute('aria-label')).toBe(`${m.feed_action_reply()} ${compact} (${exact})`);
   expect(action?.getAttribute('href')).toBe('/en/threads/thread/reading#reply');
-  expect(action?.textContent).toContain(new Intl.NumberFormat('en', { notation: 'compact' }).format(987654321012));
+  expect(action?.textContent).toBe(`${m.feed_action_reply()} ${compact}`);
 
   await paint(<FeedActionBar {...props()} />);
   action = host.querySelector<HTMLAnchorElement>('[data-slot="feed-reply-action"]');

@@ -58,6 +58,7 @@ type SubjectFence = SubjectReadingFenceTuple & {
     field_group: ContentImportedFieldGroup;
 } & SubjectReadingFence;
 export type SubjectReadOptions = {
+    anonymousDetail?: boolean;
     reviewIdentity?: ReviewedPersonSource;
     selectedSynopsis?: {
         input: SelectedSynopsisInput;

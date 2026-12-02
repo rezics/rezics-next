@@ -1,4 +1,5 @@
 import type { SubjectRead } from '@rezics/client';
+import type { ContentItemHeadingLevel } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CoverRow } from '@rezics/ui/cover-card';
 import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
@@ -176,11 +177,13 @@ function SampleBookCard({
   work,
   href,
   layout,
+  headingLevel,
   note,
 }: {
   work: SampleWork;
   href?: string | undefined;
   layout?: 'cover' | 'compact' | undefined;
+  headingLevel?: ContentItemHeadingLevel | undefined;
   note?: string | undefined;
 }) {
   const book = byId.get(work.id);
@@ -189,6 +192,7 @@ function SampleBookCard({
       book={{ id: book?.subjectId ?? work.id, title: work.title, author: work.creator, cover: book?.cover ?? null }}
       href={href}
       layout={layout}
+      headingLevel={headingLevel}
       note={note}
     />
   );
@@ -208,7 +212,7 @@ function BookCatalogueResults({ entries }: { entries: readonly SampleEntry[] }) 
           tabIndex={-1}
           className="min-w-0 focus:outline-2 focus:outline-ring"
         >
-          <SampleBookCard work={work} href={href} />
+          <SampleBookCard work={work} href={href} headingLevel={2} />
         </li>
       ))}
     </ul>
@@ -221,7 +225,17 @@ function scopedBookHref(visit: SampleVisit, work: SampleWork, section = visit.pa
   return visit.href(bookDetailPath(work), query);
 }
 
-function BookReadingEntries({ list, visit, path }: { list: SampleList; visit: SampleVisit; path: string }) {
+function BookReadingEntries({
+  list,
+  visit,
+  path,
+  headingLevel,
+}: {
+  list: SampleList;
+  visit: SampleVisit;
+  path: string;
+  headingLevel: ContentItemHeadingLevel;
+}) {
   const List = list.ordered ? 'ol' : 'ul';
   return (
     <List role="list" className="divide-y divide-border border-y border-border">
@@ -231,7 +245,13 @@ function BookReadingEntries({ list, visit, path }: { list: SampleList; visit: Sa
           id={visit.path ? sampleWorkAnchor(work.id) : undefined}
           tabIndex={visit.path ? -1 : undefined}
         >
-          <SampleBookCard work={work} href={scopedBookHref(visit, work, path)} layout="compact" note={note} />
+          <SampleBookCard
+            work={work}
+            href={scopedBookHref(visit, work, path)}
+            layout="compact"
+            headingLevel={headingLevel}
+            note={note}
+          />
         </li>
       ))}
     </List>
@@ -298,7 +318,7 @@ function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZon
               {chapters.title}
             </BookHomeLink>
           </h2>
-          <BookReadingEntries list={chapters} visit={visit} path={chapterPath} />
+          <BookReadingEntries list={chapters} visit={visit} path={chapterPath} headingLevel={3} />
         </section>
         <section aria-labelledby="book-home-guide" className="books-home-guide">
           <h2 id="book-home-guide">
@@ -325,7 +345,7 @@ function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit })
         {...(back ? { back } : {})}
       />
       {list.entries.some((entry) => entry.note) ? (
-        <BookReadingEntries list={list} visit={visit} path={visit.path} />
+        <BookReadingEntries list={list} visit={visit} path={visit.path} headingLevel={2} />
       ) : (
         <BookCatalogueResults entries={list.entries.map(({ work }) => ({ work, href: scopedBookHref(visit, work) }))} />
       )}

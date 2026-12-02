@@ -3,7 +3,10 @@ import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
+import userEvent from '@testing-library/user-event';
 import * as start from '../.storybook/react-start';
+import type { ReadBookIsbn } from '../src/books/catalogue/isbn-intake';
+import { bookEditions } from '../src/kernel/fixtures/book-showcase';
 import type { PersonalLibraryEntry, LibraryMutationResult } from '../src/library/entries-read';
 import type { PersonalLibraryCurrentRead } from '../src/library/personal-library-server';
 import type { SearchPageData } from '../src/search/search';
@@ -20,6 +23,7 @@ const globals: Record<string, unknown> = {
   window,
   document: window.document,
   getComputedStyle: window.getComputedStyle.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -45,14 +49,22 @@ const actualServer = await import('@tanstack/react-start/server');
 mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
 mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }));
 const { createRoot } = await import('react-dom/client');
-const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
-  await import('@tanstack/react-router');
+const {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterContextProvider,
+  RouterProvider,
+} = await import('@tanstack/react-router');
 const { BookCataloguePage } = await import('../src/books/catalogue/page');
 const { bookCatalogueTypes, bookDiscoveryHref, readBookCatalogue } = await import('../src/books/catalogue/model');
 const { bookCatalogueNavigation } = await import('../src/books/catalogue/navigation');
 const { resolveNavigation } = await import('../src/shell/navigation');
-const { locales, setLocale } = await import('../src/paraglide/runtime.js');
+const { deLocalizeUrl, getLocale, locales, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
+const { bindPreviewNavigation } = await import('../src/stories/preview-navigation');
 const { discoverySearchHref, searchLoaderDeps } = await import('../src/search/search-params');
 const { discoveryRequest } = await import('../src/search/search-request');
 const { readSearchOutcome, searchUnavailablePage } = await import('../src/search/search-recovery');
@@ -174,6 +186,140 @@ test('entry resolves exactly three released Types, preserves partial metadata an
   expect(host.querySelector('form')).toBeNull();
   expect(host.querySelector('a[href="/ja/library/continue"]')).not.toBeNull();
   expect(host.querySelector('[data-slot="book-catalogue-personal"] a[href*="type="]')).toBeNull();
+});
+
+test('Books Back rechecks the ISBN and focuses the exact Edition or the withdrawal status', async () => {
+  const [first, second] = bookEditions;
+  const chosen = { id: first!.id, label: first!.labels.en! };
+  const other = { id: second!.id, label: second!.labels.en! };
+  const normalized = '9780804429573';
+  const reads: { isbn: string; locale: string; reply: (editions: (typeof chosen)[]) => void }[] = [];
+  const readIsbn: ReadBookIsbn = (isbn, locale) => {
+    const response = deferred<Awaited<ReturnType<ReadBookIsbn>>>();
+    reads.push({ isbn, locale, reply: (editions) => response.resolve({ state: 'ready', complete: true, editions }) });
+    return response.promise;
+  };
+  const original = { ...(await import('../src/books/catalogue/route')) };
+  const previousLocale = getLocale();
+  setLocale('en', { reload: false });
+  mock.module('../src/books/catalogue/route', () => ({
+    ...original,
+    loadBookCatalogue: async () => ({ locale: 'en', choices: readyChoices }),
+    readBookIsbn: readIsbn,
+  }));
+  const { Route } = await import('../src/routes/books');
+  const parent = createRootRoute({
+    component: () => (
+      <LibraryApplicationBoundary>
+        <PageVisitBinding>
+          <Outlet />
+        </PageVisitBinding>
+      </LibraryApplicationBoundary>
+    ),
+  });
+  const books = Route.update({ id: '/books', path: '/books', getParentRoute: () => parent } as never);
+  // These destinations witness the anchors' exact handoff. The fixture owns no private copy draft.
+  const edition = createRoute({
+    getParentRoute: () => parent,
+    path: '/subjects/$id/$slug',
+    component: () => <h1>{edition.useParams().id}</h1>,
+  });
+  const copies = createRoute({
+    getParentRoute: () => parent,
+    path: '/library/copies',
+    component: () => <h1>Copy handoff</h1>,
+  });
+  const visit = createRouter({
+    routeTree: parent.addChildren([books, edition, copies]),
+    history: createMemoryHistory({ initialEntries: ['/en/books'] }),
+    defaultPendingMs: 0,
+    defaultPendingMinMs: 0,
+    rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
+  });
+  const unbind = bindPreviewNavigation({
+    router: visit,
+    document,
+    deLocalizeUrl,
+    onLocation: () => {},
+    onLimitation: () => {},
+  });
+  const user = userEvent.setup({ document });
+  const intake = () => host.querySelector('[data-slot="book-isbn-intake"]');
+  const input = () => intake()!.querySelector<HTMLInputElement>('input')!;
+  const row = (editionId: string) => intake()?.querySelector(`[data-isbn-edition="${editionId}"]`);
+  const observeReads = (count: number) =>
+    expect(reads.map(({ isbn, locale }) => [isbn, locale])).toEqual(
+      Array.from({ length: count }, () => [normalized, 'en']),
+    );
+  const reply = async (editions: (typeof chosen)[]) => act(async () => reads.at(-1)!.reply(editions));
+  const back = async () => {
+    await act(async () => {
+      window.history.back();
+      await tick();
+    });
+    expect(visit.state.location.publicHref).toBe('/en/books');
+    expect(input().value).toBe(normalized);
+    expect(intake()?.querySelector('[data-isbn-edition]')).toBeNull();
+    expect(intake()?.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
+  };
+
+  try {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <RouterProvider router={visit} />
+        </QueryClientProvider>,
+      );
+      await visit.load();
+    });
+    const initialInput = input();
+    await act(async () => {
+      await user.type(initialInput, '0-8044-2957-X');
+      await user.keyboard('{Enter}');
+    });
+    observeReads(1);
+    await reply([chosen, other]);
+    expect(intake()?.querySelectorAll('[data-isbn-edition]')).toHaveLength(2);
+
+    const opened = row(chosen.id)!.querySelector('a')!;
+    await act(async () => user.click(opened));
+    expect(visit.state.location.publicHref).toBe(opened.getAttribute('href')!);
+    expect(host.querySelector('h1')?.textContent).toBe(chosen.id);
+    expect(intake()).toBeNull();
+
+    await back();
+    expect(input()).not.toBe(initialInput);
+    expect(Reflect.get(window.history.state!, 'bookIsbnReturn')).toEqual({ isbn: normalized, editionId: chosen.id });
+    observeReads(2);
+    const current = { ...chosen, label: `${chosen.label} (current)` };
+    await reply([other, current]);
+    expect(intake()?.querySelectorAll('[data-isbn-edition]')).toHaveLength(2);
+    const restored = row(chosen.id)!.querySelector('a')!;
+    expect(restored.textContent).toBe(current.label);
+    expect(document.activeElement).toBe(restored);
+
+    const addCopy = row(chosen.id)!.querySelector('a[href*="/library/copies?"]')!;
+    await act(async () => user.click(addCopy));
+    expect(visit.state.location.publicHref).toBe(`/en/library/copies?subjectId=${chosen.id}`);
+    expect(host.querySelector('h1')?.textContent).toBe('Copy handoff');
+    expect(intake()).toBeNull();
+
+    await back();
+    observeReads(3);
+    await reply([other]);
+    expect(visit.state.location.publicHref).toBe('/en/books');
+    expect(intake()?.querySelectorAll('[data-isbn-edition]')).toHaveLength(1);
+    expect(row(other.id)?.querySelector('a')?.textContent).toBe(other.label);
+    expect(row(chosen.id)).toBeNull();
+    expect(intake()?.querySelector(`a[href*="${chosen.id}"]`)).toBeNull();
+    expect(document.activeElement).toBe(intake()?.querySelector('[role="status"]'));
+  } finally {
+    await act(async () => root.render(null));
+    unbind();
+    visit.history.destroy();
+    mock.module('../src/books/catalogue/route', () => original);
+    setLocale(previousLocale, { reload: false });
+  }
 });
 
 test('search precedes the type list, rows keep one browse action, and personal destinations follow', async () => {

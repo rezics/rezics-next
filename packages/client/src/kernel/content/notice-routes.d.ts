@@ -1,12 +1,14 @@
 import type { Access, AccountActor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { GeoNoticeDisclosure } from './notice-disclosure.ts';
 export type Dependencies = {
     pool: import('pg').Pool;
     access: Access;
     tokens: KeyRing;
     routeKey: Uint8Array;
     clock: () => Date;
+    geoNoticeDisclosure?: GeoNoticeDisclosure;
 };
 /** Mounts the account-private notification API on the content kernel. */
 export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
@@ -7649,7 +7651,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                             200: {
                                 items: {
                                     id: string;
-                                    kind: "board_activity" | "mention" | "moderation_decision" | "reply" | "thread_watch";
+                                    kind: "board_activity" | "geo_subscription" | "mention" | "moderation_decision" | "reply" | "thread_watch";
                                     createdAt: string;
                                     actorId: string | null;
                                     threadId: string | null;
@@ -7689,7 +7691,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         avatarUrl: null;
                                     } | {
                                         state: "system";
-                                        displayName: "Moderation team";
+                                        displayName: "Geographic subscriptions" | "Moderation team";
                                         handle: null;
                                         avatar: null;
                                         avatarUrl: null;
@@ -7701,6 +7703,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         boardId: string | null;
                                         threadTitle: string | null;
                                         boardTitle: string | null;
+                                        subjectId?: string;
                                     };
                                     summary: string;
                                     actions: {
@@ -7710,6 +7713,9 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         } | {
                                             kind: "thread";
                                             threadId: string;
+                                        } | {
+                                            kind: "subject";
+                                            subjectId: string;
                                         } | {
                                             kind: "thread_post";
                                             threadId: string;
@@ -7840,7 +7846,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     };
                                     notice: {
                                         id: string;
-                                        kind: "board_activity" | "mention" | "moderation_decision" | "reply" | "thread_watch";
+                                        kind: "board_activity" | "geo_subscription" | "mention" | "moderation_decision" | "reply" | "thread_watch";
                                         createdAt: string;
                                         actorId: string | null;
                                         threadId: string | null;
@@ -7880,7 +7886,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                             avatarUrl: null;
                                         } | {
                                             state: "system";
-                                            displayName: "Moderation team";
+                                            displayName: "Geographic subscriptions" | "Moderation team";
                                             handle: null;
                                             avatar: null;
                                             avatarUrl: null;
@@ -7892,6 +7898,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                             boardId: string | null;
                                             threadTitle: string | null;
                                             boardTitle: string | null;
+                                            subjectId?: string;
                                         };
                                         summary: string;
                                         actions: {
@@ -7901,6 +7908,9 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                             } | {
                                                 kind: "thread";
                                                 threadId: string;
+                                            } | {
+                                                kind: "subject";
+                                                subjectId: string;
                                             } | {
                                                 kind: "thread_post";
                                                 threadId: string;

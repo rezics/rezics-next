@@ -9,6 +9,7 @@ import subject from '../../../kernel/recorded/subject.json';
 import historyThread from '../../../kernel/recorded/thread-history-thread.json';
 import historyRealm from '../../../kernel/recorded/thread-history-realm.json';
 import historyAccounts from '../../../kernel/recorded/thread-history-accounts.json';
+import { mountedReplyEditor } from './reply-editor-interaction';
 
 const meta = {
   title: 'Community/Threads/Thread Reading Region Archive',
@@ -27,17 +28,6 @@ const meta = {
 } satisfies Meta<typeof ThreadReadingPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-async function mountedReplyEditor(canvas: ReturnType<typeof within>) {
-  // The accessible fallback is replaced when Tiptap mounts. Requery instead of retaining that detached node.
-  return waitFor(async () => {
-    const editor = canvas.getByRole('textbox', { name: m.thread_reply_label() });
-    await expect(editor).toHaveClass('ProseMirror');
-    await expect(editor).toHaveAttribute('contenteditable', 'true');
-    await expect(editor).toBeVisible();
-    return editor;
-  });
-}
 
 async function populatedReading({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);

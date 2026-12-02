@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useContext, useId } from 'react';
+import { useContext, useDeferredValue, useId, useMemo } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../../paraglide/messages.js';
@@ -27,7 +27,21 @@ export function HomeFeedQuestionControl({
   const options = { locale: locale as Locale };
   const values = snapshot.page?.ratingQuestions ?? [];
   const selected = snapshot.selected;
-  const retained = selected && !values.some((question) => question.id === selected.id) ? [selected] : [];
+  const unavailableLabel = m.home_filter_metadata_unavailable({}, options);
+  const selection = useMemo(() => {
+    if (selected) return { id: selected.id, label: selected.label, question: selected };
+    if (selectedId) return { id: selectedId, label: unavailableLabel, question: undefined };
+  }, [selected, selectedId, unavailableLabel]);
+  // Let Select receive the new value before removing a retained option from its registry.
+  const deferredSelection = useDeferredValue(selection);
+  const retained = [selection, deferredSelection].find(
+    (choice) => choice && !values.some((question) => question.id === choice.id),
+  );
+  const visibleQuestions = [
+    ...(retained ? [retained] : []),
+    ...values.map((question) => ({ id: question.id, label: question.label, question })),
+  ];
+  const showAll = snapshot.status !== 'idle' || !!selection;
   const messages = {
     loading: m.home_questions_loading,
     unavailable: m.home_questions_unavailable,
@@ -57,23 +71,18 @@ export function HomeFeedQuestionControl({
       <div className="flex flex-wrap items-center gap-3">
         <Label htmlFor={id}>{m.home_question_label({}, options)}</Label>
         <SharedSelect.Select
-          value={selected?.id ?? (selectedId || null)}
-          disabled={!snapshot.page && !selected && !selectedId}
+          value={selection?.id ?? null}
+          disabled={!snapshot.page && !selection}
           items={[
-            ...(snapshot.status !== 'idle' || selected || selectedId
-              ? [{ value: null, label: m.home_question_all({}, options) }]
-              : []),
-            ...(selectedId && !selected && !values.some((question) => question.id === selectedId)
-              ? [{ value: selectedId, label: m.home_filter_metadata_unavailable({}, options) }]
-              : []),
-            ...[...retained, ...values].map((question) => ({ value: question.id, label: question.label })),
+            ...(showAll ? [{ value: null, label: m.home_question_all({}, options) }] : []),
+            ...visibleQuestions.map((choice) => ({ value: choice.id, label: choice.label })),
           ]}
           onValueChange={(value) => {
             if (value === null) {
               void choices.select(undefined);
               return;
             }
-            const question = [...retained, ...values].find((question) => question.id === value);
+            const question = visibleQuestions.find((choice) => choice.id === value)?.question;
             if (question) void choices.select(question);
           }}
         >
@@ -82,17 +91,12 @@ export function HomeFeedQuestionControl({
           </SharedSelect.SelectTrigger>
           <SharedSelect.SelectContent portalContainer={dialog}>
             <SharedSelect.SelectGroup>
-              {snapshot.status !== 'idle' || selected || selectedId ? (
+              {showAll ? (
                 <SharedSelect.SelectItem value={null}>{m.home_question_all({}, options)}</SharedSelect.SelectItem>
               ) : null}
-              {selectedId && !selected && !values.some((question) => question.id === selectedId) ? (
-                <SharedSelect.SelectItem value={selectedId}>
-                  {m.home_filter_metadata_unavailable({}, options)}
-                </SharedSelect.SelectItem>
-              ) : null}
-              {[...retained, ...values].map((question) => (
-                <SharedSelect.SelectItem key={question.id} value={question.id}>
-                  {question.label}
+              {visibleQuestions.map((choice) => (
+                <SharedSelect.SelectItem key={choice.id} value={choice.id}>
+                  {choice.label}
                 </SharedSelect.SelectItem>
               ))}
             </SharedSelect.SelectGroup>

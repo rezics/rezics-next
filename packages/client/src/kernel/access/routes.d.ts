@@ -8549,7 +8549,7 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 tableColumns?: ("added" | "cover" | "creator" | "finished" | "last_activity" | "progress" | "rating" | "started" | "status" | "title" | "type")[] | null;
                             } | null;
                             editor?: EditorPreferences | EditorPreferencePatch | null;
-                            notifications?: Partial<Record<"board_activity" | "mention" | "reply" | "thread_watch", boolean | null>> | null;
+                            notifications?: Partial<Record<"board_activity" | "geo_subscription" | "mention" | "reply" | "thread_watch", boolean | null>> | null;
                         };
                         params: {
                             accountId: string;
@@ -10690,8 +10690,8 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
             readonly components: import("../tokens/session.ts").SessionComponent[];
             record(component: import("../tokens/session.ts").SessionComponent): void;
         };
-        readonly authorize: (resource: import("./index.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("./index.ts").AccessCheck>;
-        readonly authorizeCommand: (resource: import("./index.ts").Resource, denied: () => Error) => Promise<import("./check.ts").AccessCommandAuthorization>;
+        readonly authorize: (resource: import("./check.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("./check.ts").AccessCheck>;
+        readonly authorizeCommand: (resource: import("./check.ts").Resource, denied: () => Error) => Promise<import("./check.ts").AccessCommandAuthorization>;
     };
     schema: {};
     schemas: {};
@@ -11340,8 +11340,8 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                 readonly components: import("../tokens/session.ts").SessionComponent[];
                 record(component: import("../tokens/session.ts").SessionComponent): void;
             };
-            readonly authorize: (resource: import("./index.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("./index.ts").AccessCheck>;
-            readonly authorizeCommand: (resource: import("./index.ts").Resource, denied: () => Error) => Promise<import("./check.ts").AccessCommandAuthorization>;
+            readonly authorize: (resource: import("./check.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("./check.ts").AccessCheck>;
+            readonly authorizeCommand: (resource: import("./check.ts").Resource, denied: () => Error) => Promise<import("./check.ts").AccessCommandAuthorization>;
         };
     }>>) => import("elysia/types").MaybePromise<void>;
     readonly path: string;
@@ -11385,8 +11385,8 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
         readonly components: import("../tokens/session.ts").SessionComponent[];
         record(component: import("../tokens/session.ts").SessionComponent): void;
     };
-    readonly authorize: (resource: import("./index.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("./index.ts").AccessCheck>;
-    readonly authorizeCommand: (resource: import("./index.ts").Resource, denied: () => Error) => Promise<import("./check.ts").AccessCommandAuthorization>;
+    readonly authorize: (resource: import("./check.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("./check.ts").AccessCheck>;
+    readonly authorizeCommand: (resource: import("./check.ts").Resource, denied: () => Error) => Promise<import("./check.ts").AccessCommandAuthorization>;
 }) => Promise<{
     grant: {
         resource: {

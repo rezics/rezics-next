@@ -1,4 +1,4 @@
-import { fromMarkdown, serializeDocument } from '@rezics/document';
+import { fromMarkdown, serializeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { HostedCatalogueApi, HostedOccurrence, HostedResolution, HostedRevision } from './native-api';
 import { HOSTED_BOOK_PAGE_LIMIT, readHostedBook } from './native-mapper';
 import type {
@@ -110,9 +110,15 @@ const nightReview = [
   'She put the note between the two notebooks. In the morning, she would decide where it belonged. For now she turned the lamp low, sat beside the open window, and watched the place where the sea met the sky.',
 ];
 
-async function illustrativeBody(markdown: readonly string[], postId: string, revisionId: string) {
-  const document = fromMarkdown(markdown.join('\n\n'), 'blocks');
-  const bytes = new TextEncoder().encode(serializeDocument(document));
+export async function createIllustrativeBookBody(document: DocumentSnapshot, postId: string, revisionId: string) {
+  let block = 0;
+  // A fixture revision represents published bytes, including its paragraph identities.
+  const identify = (node: DocumentNode): DocumentNode => ({
+    ...node,
+    ...(typeof node.attrs?.id === 'string' ? { attrs: { ...node.attrs, id: `${revisionId}-${++block}` } } : {}),
+    ...(node.content ? { content: node.content.map(identify) } : {}),
+  });
+  const bytes = new TextEncoder().encode(serializeDocument({ ...document, doc: identify(document.doc) }));
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   const sha256 = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
   const exactDocument: NonNullable<HostedResolution['document']> = {
@@ -123,6 +129,10 @@ async function illustrativeBody(markdown: readonly string[], postId: string, rev
     licence: 'CC-BY-4.0',
   };
   return { exact: { postId, revisionId, sha256 }, exactDocument };
+}
+
+function illustrativeBody(markdown: readonly string[], postId: string, revisionId: string) {
+  return createIllustrativeBookBody(fromMarkdown(markdown.join('\n\n'), 'blocks'), postId, revisionId);
 }
 
 /** Review content is opt-in so existing regression operands and small fixtures stay unchanged. */

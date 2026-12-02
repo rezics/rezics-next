@@ -136,11 +136,11 @@ function accessRefused(failure: NativeInboxFailure | undefined) {
   );
 }
 
-function acknowledgementFailureMessage(failure: NativeInboxFailure) {
-  if (failure.code === 'platform_closed') return m.inbox_seen_closed();
+function acknowledgementFailureMessage(failure: NativeInboxFailure | undefined, scope: 'notice' | 'range') {
+  if (failure?.code === 'platform_closed') return m.inbox_seen_closed();
   if (accessRefused(failure)) return m.inbox_seen_denied();
-  if (failure.status === 429) return m.inbox_seen_rate_limited();
-  return m.inbox_seen_unknown();
+  if (failure?.status === 429) return m.inbox_seen_rate_limited();
+  return scope === 'notice' ? m.inbox_notice_seen_unknown() : m.inbox_seen_unknown();
 }
 
 export function InboxRows({
@@ -250,13 +250,7 @@ export function InboxRows({
             onMarkSeen && (item.unread || retryNotice) ? (
               <NoticeAcknowledgement
                 state={noticePending ? 'pending' : retryNotice ? 'retry' : 'ready'}
-                message={
-                  retryNotice
-                    ? noticeFailure
-                      ? acknowledgementFailureMessage(noticeFailure)
-                      : m.inbox_notice_seen_unknown()
-                    : undefined
-                }
+                message={retryNotice ? acknowledgementFailureMessage(noticeFailure, 'notice') : undefined}
                 waiting={retryNotice && noticeWaiting}
                 disabled={
                   loading ||
@@ -1381,7 +1375,7 @@ export function ViewerInboxPage({
         >
           <p>
             {noticeFailure
-              ? acknowledgementFailureMessage(noticeFailure)
+              ? acknowledgementFailureMessage(noticeFailure, 'notice')
               : noticePendingId === noticeAttemptView.noticeId
                 ? m.inbox_notice_marking_seen()
                 : m.inbox_notice_seen_unknown()}
@@ -1438,7 +1432,7 @@ export function ViewerInboxPage({
           className="mt-4 space-y-2"
         >
           <p>{m.inbox_seen_unavailable()}</p>
-          <p>{acknowledgementFailureMessage(seenFailure)}</p>
+          <p>{acknowledgementFailureMessage(seenFailure, 'range')}</p>
           <p>{m.inbox_seen_readable()}</p>
           {seenWaiting ? <p>{m.settings_retry_wait()}</p> : null}
           <div className="flex flex-wrap items-start gap-3">

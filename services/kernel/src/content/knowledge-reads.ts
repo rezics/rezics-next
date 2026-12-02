@@ -454,7 +454,7 @@ export async function readKnowledgeOutline(
   const appliedSubjectId = query.appliedSubjectId;
   const binding = knowledgeCursorBinding(
     notebookRead
-      ? 'GET /v1/knowledge/notebooks/:notebookId/collaboration/outline'
+      ? 'GET /v1/knowledge/notebooks/:id/collaboration/outline'
       : 'GET /v1/accounts/:accountId/knowledge/notebooks/:notebookId/outline',
     readContext.actor.accountId,
     { limit, notebookId, parentPlacementId: parentId, ...(appliedSubjectId ? { appliedSubjectId } : {}) },

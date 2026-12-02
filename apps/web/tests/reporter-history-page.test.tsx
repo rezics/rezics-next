@@ -227,6 +227,7 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     const statusLink = container.querySelector<HTMLAnchorElement>('a[href*="historyReportId"]');
     if (!statusLink) throw new Error('Selecting a report should reopen its existing status journey');
     expect(container.querySelectorAll('a[data-reporter-status]')).toHaveLength(1);
+    expect(statusLink.getAttribute('role')).toBeNull();
     const statusUrl = new URL(statusLink.href);
     expect(statusUrl.pathname).toBe(`/en/moderation/reports/${secondReportId}`);
     expect(statusUrl.searchParams.get('historyCursor')).toBeNull();
@@ -283,7 +284,7 @@ test('localized page states distinguish preparation, completion, denial, continu
     expect(render({ state: 'unavailable' }, { cursor: 'same-frontier' })).toContain('next page could not be loaded');
     expect(
       render({ state: 'loaded', nativeSourceFingerprint: 'source', page: page([], undefined) }, { reportId }),
-    ).toContain('selected report is unavailable');
+    ).toContain(m.reporter_history_selected_unavailable());
     expect(render({ state: 'expired' }, { cursor: 'expired-frontier', reportId })).toContain('Start over');
 
     const cursor = 'opaque/+%2F cursor';
@@ -300,8 +301,8 @@ test('localized page states distinguish preparation, completion, denial, continu
         nativeSourceFingerprint: 'source',
         page: page([], undefined, null, 'next'),
       });
-      expect(sparse).toContain('continue to the next page');
-      expect(sparse).not.toContain('You have not submitted any reports');
+      expect(sparse).toContain(m.reporter_history_sparse());
+      expect(sparse).not.toContain(m.reporter_history_empty());
       expect(render({ state: 'denied' })).toContain(m.reporter_history_denied());
       const withheldTarget = '55555555-5555-8555-8555-456755555555';
       const withheldReport = entry('66666666-6666-8666-8666-567866666666', 'Never disclose this label');

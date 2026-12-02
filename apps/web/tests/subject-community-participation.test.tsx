@@ -613,6 +613,80 @@ test('community body survives initial session preparation while private advice w
   expect(host.querySelector('[data-slot="community-actions"]')).toBeNull();
 });
 
+test('the public Atlas Reviews window and continuation survive a signed-in exposure refetch', async () => {
+  const { createKernelClient } = await import('@rezics/client');
+  const { book } = await import('../src/kernel/fixtures/book-showcase');
+  const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
+  const { loadViewPages } = await import('../src/features/pages/subject-frame-model');
+  const { withComposedCommunity } = await import('../src/features/pages/subject-community');
+  const { subjectViewPagesQuery } = await import('../src/features/pages/subject-queries');
+  const { SubjectCommunityContext, SubjectCommunityRegion } =
+    await import('../src/features/pages/subject-community-view');
+  const { browserObservation } = await import('../src/session');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const kernel = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
+  const loaded = await loadViewPages(kernel, book.id, 'reviews');
+  if (loaded.kind !== 'page') throw new Error('Expected the public Reviews page');
+  const page = await withComposedCommunity(kernel, { kind: 'page', page: loaded.page });
+  const community = page.kind === 'page' ? page.page.community : undefined;
+  const region = community?.nodes?.reviews;
+  if (!community || region?.state !== 'ready' || !region.next) throw new Error('Expected a continued Reviews window');
+  const { queryKey } = subjectViewPagesQuery(book.id, 'en', 'reviews');
+  client.setQueryData(queryKey, page);
+  const stop = browserObservation(client).subscribe(() => {});
+  try {
+    const session = browserObservation(client).getSnapshot();
+    if (session.state !== 'signed-in') throw new Error('Expected a signed-in browser');
+    const exposureKey = viewerExposureQuery(session.observation).queryKey;
+    const exposure = { subject: session.observation.subject, admitted: [] };
+    client.setQueryData(exposureKey, exposure);
+    const href = `/en/subjects/${book.id}/the-atlas-of-borrowed-days/reviews`;
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <SubjectCommunityContext.Provider value={{ ...community, queryKey }}>
+            <SubjectCommunityRegion
+              id="reviews"
+              node="reviews"
+              kind="review"
+              region={region}
+              authors={community.authors}
+              now={community.now}
+              subject={book}
+              locale="en"
+              href={href}
+              paged
+            />
+          </SubjectCommunityContext.Provider>
+        </QueryClientProvider>,
+      ),
+    );
+    const next = () => host.querySelector('[data-slot="community-next"]')?.getAttribute('href');
+    const continuation = next();
+    expect(continuation).toContain(`cursor=${region.next}`);
+    const pending = deferred<typeof exposure>();
+    await act(async () => {
+      void client.fetchQuery({ queryKey: exposureKey, queryFn: () => pending.promise });
+    });
+    const whileFetching = next();
+    await act(async () => {
+      pending.resolve(exposure);
+      await pending.promise;
+    });
+    expect(whileFetching).toBe(continuation);
+    expect(next()).toBe(continuation);
+    expect(host.querySelector('section')?.dataset.state).toBe('populated');
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey, exact: true });
+    });
+    expect(next()).toBeUndefined();
+    expect(host.querySelector('section')?.dataset.state).toBe('unavailable');
+  } finally {
+    stop();
+  }
+});
+
 test('a failed or sparse region preserves its original frontier and expiry offers only deliberate restart', async () => {
   const { composedCommunityRegion } = await import('../src/features/pages/subject-community');
   const { communityRegionLinks } = await import('../src/features/pages/subject-community-navigation');

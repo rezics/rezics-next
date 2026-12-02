@@ -50,6 +50,7 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
 import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shared';
 import { SubjectPage } from './subject';
+import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { ViewTabs, type ViewTabLabels } from './view-tabs';
 import type { ViewTab } from './views';
@@ -424,7 +425,14 @@ export function SubjectViewPage({
     page.view === 'contents' &&
     type !== undefined &&
     (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
-  const ownHeading = visibleStreams.length === 1 && !bookContents && !catalogueDetail;
+  const catalogue = page.page.catalogue;
+  const literaryEditions =
+    page.view === 'editions' &&
+    type !== undefined &&
+    (literaryReaderType(type, page.detailIdentity?.summary?.types) ||
+      (catalogue?.state === 'released' && catalogue.type === type && literaryGrain(type, catalogue.definitions)));
+  // The literary reader replaces the configured Editions stream and keeps a section focus target.
+  const ownHeading = visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
     <div className="flex w-full min-w-0 flex-col gap-8">

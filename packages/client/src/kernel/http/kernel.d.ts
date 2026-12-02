@@ -12,9 +12,18 @@ import { accessRoutes } from '../access/routes.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
 import { achievementRoutes } from '../achievement/routes.ts';
+import { messagingRoutes } from './messaging.ts';
+import { messagingDeliveryRoutes } from './messaging-delivery.ts';
 import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
+import { buyerPaymentMethodRoutes, type BuyerPaymentMethodsRail } from '../commerce/buyer-payment-method-routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
+import { geoRoutes } from '../geo/routes.ts';
+import { type KernelGeoDependencies } from '../composition/geo.ts';
+import { placeRoutes } from '../geo/gazetteer/http.ts';
+import type { GeoSpatialProjection } from '../geo/reader.ts';
+import { spatialAnnotationRoutes } from '../geo/spatial-routes.ts';
+import { geoSubscriptionRoutes } from '../library/geo-subscription-routes.ts';
 import { economySpotRoutes, type SpotAccessPort } from '../economy/spot-routes.ts';
 import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auction-routes.ts';
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
@@ -57,6 +66,7 @@ import type { Access, AccessConfig, AccessFactory, AccessRealmRoleReader } from 
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Pool } from 'pg';
 import { type WorkClient } from '../work/client.ts';
+import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
 import { searchRoutes } from '../search/http/routes.ts';
 import type { SearchService as SearchRuntime } from '../search/service-scope.ts';
@@ -94,8 +104,11 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
     /** Real wall time for request deadlines; defaults to the system clock at composition. */
     deadlineNow?: () => number;
     commerce?: CommerceDependencies;
+    buyerPaymentMethods?: BuyerPaymentMethodsRail;
     achievementNode?: string;
     economy?: EconomyWalletPort;
+    geo?: KernelGeoDependencies;
+    geoSpatial?: GeoSpatialProjection;
     economySpot?: SpotAccessPort;
     economyMarket?: EconomyMarketPort;
     economyAuction?: EconomyAuctionPort;
@@ -173,7 +186,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
         v1: Pick<ReturnType<typeof zoneRoutes>['~Routes']['v1'], 'zones' | 'platform'>;
     };
 };
-type KernelComposition = ZoneComposition & ReturnType<typeof launcherDistributionRoutes> & ReturnType<typeof footprintRoutes> & ReturnType<typeof recentSearchRoutes> & ReturnType<typeof viewerActionsRoutes> & RatingHttpApp & ReturnType<typeof collectionRoutes> & ReturnType<typeof continueRoutes> & ReturnType<typeof feedRoutes> & ReturnType<typeof pinRoutes> & ReturnType<typeof personalLabelRoutes> & ReturnType<typeof personalLibraryRoutes> & ReturnType<typeof bangumiImportRoutes> & ReturnType<typeof malImportRoutes> & ReturnType<typeof aniListImportRoutes> & ReturnType<typeof vndbImportRoutes> & ReturnType<typeof goodreadsImportRoutes> & ReturnType<typeof libraryExportRoutes> & ReturnType<typeof libraryArchiveMergeRoutes> & ReturnType<typeof passageNotebookRoutes> & ReturnType<typeof copyArchiveRoutes> & ReturnType<typeof libraryArchiveCollectionRecoveryRoutes> & ReturnType<CommunityHttpDeclaration['routes']> & ReturnType<typeof exposureRoutes> & ReturnType<typeof subjectPageRoutes> & ReturnType<typeof bulkRoutes> & ReturnType<typeof sourceRecordRoutes> & ReturnType<typeof profileRoutes> & ReturnType<typeof accessRoutes> & ReturnType<typeof erasureStatusRoutes> & ContentHttpRoutes & ReturnType<typeof searchRoutes> & ReturnType<typeof payoutRoutes> & ReturnType<typeof commerceRoutes> & ReturnType<typeof economyRoutes> & ReturnType<typeof economySpotRoutes> & ReturnType<typeof economyMarketRoutes> & ReturnType<typeof economyAuctionRoutes> & ReturnType<typeof economyMarketRepairRoutes> & ReturnType<typeof economyTestFundingRoutes> & ReturnType<typeof achievementRoutes> & ReturnType<typeof contributionProgressRoutes> & ReturnType<typeof checkInRoutes> & ReturnType<typeof economyPredictionRoutes> & ReturnType<typeof progressRoutes> & ReturnType<typeof readingInsightsRoutes> & ReturnType<typeof yearlyCompletionGoalRoutes> & ReturnType<typeof hostedReadingRoutes> & ReturnType<typeof diaryRoutes> & ReturnType<typeof contextRoutes> & ReturnType<typeof providerReviewQueueRoutes> & ReturnType<typeof withdrawnProposalRoutes>;
+type KernelComposition = ZoneComposition & ReturnType<typeof launcherDistributionRoutes> & ReturnType<typeof footprintRoutes> & ReturnType<typeof profileContributionSearchRoutes> & ReturnType<typeof recentSearchRoutes> & ReturnType<typeof viewerActionsRoutes> & RatingHttpApp & ReturnType<typeof collectionRoutes> & ReturnType<typeof continueRoutes> & ReturnType<typeof feedRoutes> & ReturnType<typeof pinRoutes> & ReturnType<typeof personalLabelRoutes> & ReturnType<typeof personalLibraryRoutes> & ReturnType<typeof bangumiImportRoutes> & ReturnType<typeof malImportRoutes> & ReturnType<typeof aniListImportRoutes> & ReturnType<typeof vndbImportRoutes> & ReturnType<typeof goodreadsImportRoutes> & ReturnType<typeof libraryExportRoutes> & ReturnType<typeof libraryArchiveMergeRoutes> & ReturnType<typeof passageNotebookRoutes> & ReturnType<typeof copyArchiveRoutes> & ReturnType<typeof libraryArchiveCollectionRecoveryRoutes> & ReturnType<CommunityHttpDeclaration['routes']> & ReturnType<typeof exposureRoutes> & ReturnType<typeof subjectPageRoutes> & ReturnType<typeof bulkRoutes> & ReturnType<typeof sourceRecordRoutes> & ReturnType<typeof profileRoutes> & ReturnType<typeof accessRoutes> & ReturnType<typeof erasureStatusRoutes> & ContentHttpRoutes & ReturnType<typeof searchRoutes> & ReturnType<typeof payoutRoutes> & ReturnType<typeof commerceRoutes> & ReturnType<typeof buyerPaymentMethodRoutes> & ReturnType<typeof economyRoutes> & ReturnType<typeof geoRoutes> & ReturnType<typeof placeRoutes> & ReturnType<typeof geoSubscriptionRoutes> & ReturnType<typeof spatialAnnotationRoutes> & ReturnType<typeof economySpotRoutes> & ReturnType<typeof economyMarketRoutes> & ReturnType<typeof economyAuctionRoutes> & ReturnType<typeof economyMarketRepairRoutes> & ReturnType<typeof economyTestFundingRoutes> & ReturnType<typeof achievementRoutes> & ReturnType<typeof messagingRoutes> & ReturnType<typeof messagingDeliveryRoutes> & ReturnType<typeof contributionProgressRoutes> & ReturnType<typeof checkInRoutes> & ReturnType<typeof economyPredictionRoutes> & ReturnType<typeof progressRoutes> & ReturnType<typeof readingInsightsRoutes> & ReturnType<typeof yearlyCompletionGoalRoutes> & ReturnType<typeof hostedReadingRoutes> & ReturnType<typeof diaryRoutes> & ReturnType<typeof contextRoutes> & ReturnType<typeof providerReviewQueueRoutes> & ReturnType<typeof withdrawnProposalRoutes>;
 export type Kernel = KernelComposition;
 type ClientRoutes<Routes, Base> = {
     [Key in keyof Routes]: Key extends keyof Base ? Base[Key] extends {

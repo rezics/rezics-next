@@ -18,7 +18,7 @@ export type NoticeActor = Readonly<{
     avatarUrl: null;
 }> | Readonly<{
     state: 'system';
-    displayName: 'Moderation team';
+    displayName: 'Moderation team' | 'Geographic subscriptions';
     handle: null;
     avatar: null;
     avatarUrl: null;

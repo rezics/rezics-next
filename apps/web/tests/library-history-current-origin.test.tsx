@@ -8,8 +8,7 @@ import type { MyLogsViewerHistory } from '../src/library/logs-server';
 import type { CurrentFollowState, FollowWriteInput, FollowWriteResult } from '../src/library/follow-records';
 import { PrivateDiaryWindowNavigation } from '../src/library/private-diary/window-navigation';
 
-// UNRUN: bounded composed regressions for integration. Controlled transport completion is not
-// native authorization, browser, cost or whole-Goal proof. Existing server/provenance tests remain intact.
+// Mounted reader regressions with controlled transport completion.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -49,8 +48,8 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-const follows: (ReturnType<typeof deferred<MineFollowingRead>> & { cursor: string | null })[] = [];
-const logs: (ReturnType<typeof deferred<MyLogsViewerHistory>> & { cursor: string | null })[] = [];
+const follows: (ReturnType<typeof deferred<MineFollowingRead>> & { cursor: string | null; locale: string })[] = [];
+const logs: (ReturnType<typeof deferred<MyLogsViewerHistory>> & { cursor: string | null; locale: string })[] = [];
 const edges: (ReturnType<typeof deferred<CurrentFollowState>> & { targetId: string })[] = [];
 const writes: (ReturnType<typeof deferred<FollowWriteResult>> & { input: FollowWriteInput; csrf: string })[] = [];
 mock.module('@tanstack/react-start', () => start);
@@ -58,14 +57,14 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/library/mine-following-actions', () => ({
   readMineFollowingForViewer: ({ data }: { data: { cursor?: string } }) => {
-    const call = { ...deferred<MineFollowingRead>(), cursor: data.cursor ?? null };
+    const call = { ...deferred<MineFollowingRead>(), cursor: data.cursor ?? null, locale: getLocale() };
     follows.push(call);
     return call.promise;
   },
 }));
 mock.module('../src/library/logs-server', () => ({
   readMyPublishedLogHistoryForViewer: ({ data }: { data: { cursor?: string } }) => {
-    const call = { ...deferred<MyLogsViewerHistory>(), cursor: data.cursor ?? null };
+    const call = { ...deferred<MyLogsViewerHistory>(), cursor: data.cursor ?? null, locale: getLocale() };
     logs.push(call);
     return call.promise;
   },
@@ -86,11 +85,15 @@ mock.module('../src/library/follow-actions', () => ({
   },
 }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+  await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
 const { CurrentViewerMineFollowingPage } = await import('../src/library/mine-following-page');
 const { MyLogsCurrentViewer } = await import('../src/library/my-logs-page');
 const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
-const { sessionQuery, exposureQuery } = await import('../src/session/query');
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
+const { sessionQuery } = await import('../src/session/query');
+const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');
 const { m } = await import('../src/paraglide/messages.js');
@@ -158,9 +161,41 @@ function history(subject: string, cursor: string | null = null, empty = false): 
 }
 const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
+const admissionGroups = ['personal_library', 'reading_progress', 'collections'];
 let client: InstanceType<typeof QueryClient>;
+let router: ReturnType<typeof createRouter>;
+let releaseObservation: () => void;
 let root: ReturnType<typeof createRoot>;
-const tree = (node: ReactNode) => <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+const tree = (node: ReactNode) => (
+  <QueryClientProvider client={client}>
+    <LibraryApplicationBoundary>
+      <RouterContextProvider router={router}>{node}</RouterContextProvider>
+    </LibraryApplicationBoundary>
+  </QueryClientProvider>
+);
+function setAdmission(admitted = admissionGroups) {
+  const reader = viewerExposureLifetime(client).getSnapshot();
+  if (reader.state !== 'signed-in') throw new Error('The fixture reader was not enrolled');
+  client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
+    subject: reader.observation.subject,
+    admitted,
+  });
+}
+function setViewer(subject: string, token?: string) {
+  client.setQueryData(sessionQuery.queryKey, viewer(subject, token));
+  setAdmission();
+}
+function observeCursor(cursor?: string) {
+  const current = router.state.location;
+  router.emit({
+    type: 'onBeforeNavigate',
+    fromLocation: current,
+    toLocation: { ...current, search: cursor === undefined ? {} : { cursor } },
+    pathChanged: false,
+    hrefChanged: true,
+    hashChanged: false,
+  });
+}
 const paint = (node: ReactNode) =>
   act(async () => {
     root.render(tree(node));
@@ -171,6 +206,12 @@ const settle = <T,>(call: ReturnType<typeof deferred<T>>, value: T) =>
     call.resolve(value);
     await tick();
   });
+const historyKey = (kind: 'following' | 'logs') => (kind === 'following' ? 'mine-following' : 'my-logs-current-viewer');
+const refreshHistory = (kind: 'following' | 'logs') =>
+  act(async () => {
+    void client.refetchQueries({ queryKey: [historyKey(kind)], type: 'active' });
+    await tick();
+  });
 const button = (label: string) => {
   const node = [...host.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent === label);
   expect(node).toBeDefined();
@@ -179,12 +220,17 @@ const button = (label: string) => {
 // Retain the installed button's actual caller, rather than replacing its presenter or transport guard.
 function retainedClick(node: HTMLButtonElement) {
   const propsKey = Object.keys(node).find((name) => name.startsWith('__reactProps'))!;
-  const props = (node as unknown as Record<string, { onClick: () => void }>)[propsKey]!;
-  return props.onClick;
+  const props = (
+    node as unknown as Record<string, { onClick: (event: InstanceType<typeof window.MouseEvent>) => void }>
+  )[propsKey]!;
+  return () => props.onClick(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 const never = new Promise<never>(() => {});
-function Pause({ active }: { active: boolean }) {
-  if (active) throw never;
+function Pause({ active, onSuspend }: { active: boolean; onSuspend?: () => void }) {
+  if (active) {
+    onSuspend?.();
+    throw never;
+  }
   return null;
 }
 
@@ -192,13 +238,18 @@ beforeEach(() => {
   follows.length = logs.length = edges.length = writes.length = 0;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, viewer('A'));
-  client.setQueryData(exposureQuery.queryKey, ['personal_library', 'reading_progress', 'collections']);
-  client.setQueryData(['exposure', 'anonymous'], ['reading_progress']);
+  releaseObservation = viewerExposureLifetime(client).subscribe(() => {});
+  setAdmission();
+  router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/library/logs'] }),
+  });
   setLocale('en', { reload: false });
   root = createRoot(host);
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  releaseObservation();
   client.clear();
 });
 afterAll(async () => {
@@ -224,6 +275,7 @@ for (const kind of ['following', 'logs'] as const) {
       );
     await paint(page());
     expect(host.textContent).toContain('A history');
+    await refreshHistory(kind);
     const firstA = kind === 'following' ? follows.at(-1)! : logs.at(-1)!;
     if (kind === 'following') {
       const user = userEvent.setup({ document: window.document });
@@ -241,7 +293,7 @@ for (const kind of ['following', 'logs'] as const) {
       expect(edges).toHaveLength(0); // The supplied row is the actual own edge; no second native read.
     }
     await act(async () => {
-      client.setQueryData(sessionQuery.queryKey, viewer('B'));
+      setViewer('B');
       await tick();
     });
     const b = kind === 'following' ? follows.at(-1)! : logs.at(-1)!;
@@ -262,11 +314,7 @@ for (const kind of ['following', 'logs'] as const) {
       await settle(firstA as (typeof logs)[number], history('A', null, true));
     }
     expect(host.textContent).toContain('B history');
-    const prefix = kind === 'following' ? ['mine-following'] : ['my-logs-current-viewer'];
-    await act(async () => {
-      void client.refetchQueries({ queryKey: prefix, type: 'active' });
-      await tick();
-    });
+    await refreshHistory(kind);
     await act(async () => {
       (kind === 'following' ? follows.at(-1)! : logs.at(-1)!).reject(new Error('Explicit retry required'));
       await tick();
@@ -275,8 +323,8 @@ for (const kind of ['following', 'logs'] as const) {
     const count = follows.length + logs.length;
     // The UI is still B here. Cache notifications observe both the denial and readmission synchronously.
     await act(async () => {
-      client.setQueryData(exposureQuery.queryKey, []);
-      client.setQueryData(exposureQuery.queryKey, ['personal_library', 'reading_progress', 'collections']);
+      setAdmission([]);
+      setAdmission();
       retry();
       expect(follows.length + logs.length).toBe(count);
       await tick();
@@ -302,10 +350,7 @@ for (const kind of ['following', 'logs'] as const) {
     if (kind === 'following') await settle(follows.at(-1)!, following('B', null, true));
     else await settle(logs.at(-1)!, history('B', null, true));
     expect(host.textContent).toContain(kind === 'following' ? m.library_following_empty() : m.library_logs_empty());
-    await act(async () => {
-      void client.refetchQueries({ queryKey: prefix, type: 'active' });
-      await tick();
-    });
+    await refreshHistory(kind);
     await act(async () => {
       (kind === 'following' ? follows.at(-1)! : logs.at(-1)!).reject(new Error('Retain viewer retry'));
       await tick();
@@ -313,8 +358,8 @@ for (const kind of ['following', 'logs'] as const) {
     const viewerRetry = retainedClick(button(m.library_follow_retry()));
     const beforeViewerABA = follows.length + logs.length;
     await act(async () => {
-      client.setQueryData(sessionQuery.queryKey, viewer('A'));
-      client.setQueryData(sessionQuery.queryKey, viewer('B'));
+      setViewer('A');
+      setViewer('B');
       viewerRetry();
       expect(follows.length + logs.length).toBe(beforeViewerABA);
       await tick();
@@ -332,7 +377,7 @@ for (const kind of ['following', 'logs'] as const) {
           .getQueryCache()
           .find({ queryKey: sessionQuery.queryKey })!
           .setState({ status: 'error', error: new Error('Session failed') });
-        client.setQueryData(sessionQuery.queryKey, viewer('B'));
+        setViewer('B');
         await tick();
       });
       await settle(refresh, history('B'));
@@ -353,17 +398,18 @@ test('observed suspended address/target ABA cannot revive retained callers or po
         ? settle(call as (typeof follows)[number], following('A'))
         : settle(call as (typeof logs)[number], history('A'));
     const emptyLabel = kind === 'following' ? m.library_following_empty() : m.library_logs_empty();
-    const page = (cursor: string | undefined, paused = false) => (
+    const page = (cursor: string | undefined, paused = false, onSuspend?: () => void) => (
       <Suspense fallback={<p>Pending navigation</p>}>
         {kind === 'following' ? (
           <CurrentViewerMineFollowingPage initial={initialFollowing} cursor={cursor} />
         ) : (
           <MyLogsCurrentViewer initial={initialLogs} cursor={cursor} />
         )}
-        <Pause active={paused} />
+        <Pause active={paused} {...(onSuspend ? { onSuspend } : {})} />
       </Suspense>
     );
     await paint(page(undefined));
+    await refreshHistory(kind);
     await act(async () => {
       calls.at(-1)!.reject(new Error('Retry'));
       await tick();
@@ -377,30 +423,53 @@ test('observed suspended address/target ABA cannot revive retained callers or po
     const count = calls.length;
     await act(async () => {
       startTransition(() => root.render(tree(page('next+/address=', true))));
-      await tick();
-    });
-    await act(async () => {
+      observeCursor('next+/address=');
       retry();
       expect(calls).toHaveLength(count);
+      await tick();
     });
-    await paint(page(undefined));
-    expect(calls).toHaveLength(count + 1);
+    const afterNavigation = calls.length;
+    expect(calls.slice(count).map(({ cursor }) => cursor)).toEqual(['next+/address=']);
+    await act(async () => {
+      retry();
+      expect(calls).toHaveLength(afterNavigation);
+    });
+    await act(async () => {
+      observeCursor();
+      root.render(tree(page(undefined)));
+      await tick();
+    });
+    expect(calls).toHaveLength(afterNavigation + 1);
     expect(host.textContent).not.toContain(emptyLabel); // Retained empty loader cannot seed the ABA return.
     await complete(old);
     expect(host.textContent).not.toContain('A history');
     await complete(calls.at(-1)!);
     expect(host.textContent).toContain('A history');
     const beforeLocale = calls.length;
+    let observedJapanese = false;
     await act(async () => {
-      setLocale('ja', { reload: false });
-      startTransition(() => root.render(tree(page(undefined, true))));
+      window.history.replaceState(null, '', '/ja/library/following');
+      expect(getLocale()).toBe('ja');
+      startTransition(() =>
+        root.render(tree(page(undefined, true, () => (observedJapanese ||= getLocale() === 'ja')))),
+      );
       await tick();
     });
-    setLocale('en', { reload: false });
+    expect(observedJapanese).toBe(true);
+    window.history.replaceState(null, '', '/en/library/following');
     await paint(page(undefined));
-    expect(calls).toHaveLength(beforeLocale + 1);
+    const localeCalls = calls.slice(beforeLocale);
+    expect(localeCalls.filter(({ locale }) => locale === 'en')).toHaveLength(1);
+    const returned = localeCalls.at(-1)!;
+    expect(returned.locale).toBe('en');
     expect(host.textContent).not.toContain('A history');
-    await complete(calls.at(-1)!);
+    for (const abandoned of localeCalls.slice(0, -1)) {
+      expect(abandoned.locale).toBe('ja');
+      await complete(abandoned);
+      expect(host.textContent).not.toContain('A history');
+    }
+    await complete(returned);
+    expect(host.textContent).toContain('A history');
   }
 
   const target = (id: string, paused = false) => (
@@ -453,7 +522,7 @@ test('private diary predecessor state is bounded and retires on equal admission 
   expect(navigation.previousAddress()).toBeNull();
 });
 
-test('directional deletion survives denied reads and create loss, while cache ABA retires removal and healthy rotation preserves exact uncertain intent', async () => {
+test('deletion survives a denied edge read, while cache ABA retires removal and healthy rotation preserves exact uncertain intent', async () => {
   let removedA = 0;
   let removedB = 0;
   await paint(<FollowTargetControl targetId={targetId} idempotencyKey={key} />);
@@ -464,24 +533,18 @@ test('directional deletion survives denied reads and create loss, while cache AB
   });
   const a = writes.at(-1)!;
   expect(a.input).toEqual({ targetId, following: false, idempotencyKey: key });
-  await act(async () => {
-    // Exact operation admission is supplied by the shared exposure primitive. GET/PUT
-    // retirement must not cancel this independently admitted DELETE or its completion.
-    client.setQueryData(exposureQuery.queryKey, ['follow.delete']);
-    await tick();
-  });
   expect(host.querySelector('[data-slot="follow-control"]')?.getAttribute('aria-busy')).toBe('true');
   await settle(a, { ok: false, reason: 'unavailable' });
   // A permitted supplied removal uses no read/create; the callbacks belong to their original rows.
   await paint(<FollowTargetControl targetId={targetId} following onRemoved={() => removedA++} idempotencyKey={key} />);
+  const retained = retainedClick(button(m.library_follow_unfollow()));
   await act(async () => {
     button(m.library_follow_unfollow()).click();
     await tick();
   });
   const suppliedA = writes.at(-1)!;
-  const retained = retainedClick(button(m.library_follow_unfollow()));
   await act(async () => {
-    client.setQueryData(sessionQuery.queryKey, viewer('B'));
+    setViewer('B');
     retained();
     expect(writes).toHaveLength(2);
     await tick();
@@ -506,13 +569,20 @@ test('directional deletion survives denied reads and create loss, while cache AB
     />,
   );
   const retry = retainedClick(button(m.library_follow_unfollow()));
+  const beforeRotation = writes.length;
   await act(async () => {
-    client.setQueryData(sessionQuery.queryKey, viewer('B', 'rotated-current-token'));
-    retry(); // Invoke before a React commit: the credential must come from the actual cache.
+    setViewer('B', 'rotated-current-token');
+    retry();
+    expect(writes).toHaveLength(beforeRotation);
     await tick();
   });
+  await act(async () => {
+    button(m.library_follow_unfollow()).click();
+    await tick();
+  });
+  expect(writes).toHaveLength(beforeRotation + 1);
   expect(writes.at(-1)!.input).toEqual(b.input);
-  expect(writes.at(-1)!.csrf).toBe('rotated-current-token');
+  expect(writes.at(-1)!.csrf).toBe(b.csrf); // The retry retains the first sender and credential.
   await settle(writes.at(-1)!, { ok: true, following: false });
   expect(removedB).toBe(1);
   expect(removedA).toBe(0);
@@ -521,7 +591,7 @@ test('directional deletion survives denied reads and create loss, while cache AB
   const count = writes.length;
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
-    client.setQueryData(sessionQuery.queryKey, viewer('B'));
+    setViewer('B');
     beforeABA();
     expect(writes).toHaveLength(count);
     await tick();
@@ -531,6 +601,7 @@ test('directional deletion survives denied reads and create loss, while cache AB
     await tick();
   });
   expect(writes).toHaveLength(count + 1);
+  expect(writes.at(-1)!.csrf).toBe('B-csrf');
   await settle(writes.at(-1)!, { ok: false, reason: 'conflict' });
   expect(button(m.library_follow_unfollow()).disabled).toBe(true);
   expect(host.textContent).toContain(m.library_follow_conflict());

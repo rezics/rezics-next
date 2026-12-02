@@ -3,16 +3,17 @@ import type { Pool, PoolClient } from 'pg';
 import type { AuthoritativeTime, CommandAttempt, CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, AccessCheck, AccountActor } from '../request/access.ts';
+import { type GeoSearchCriteria } from '@rezics/geo-contract';
 import type { CollectionDraft } from './collection-model.ts';
-import type { PreparationDefinition } from './members-preparation.ts';
 /** Source selection is stored beside the shared predicate, never inside its grammar. */
 export type CollectionRuleSource = Readonly<{
     kind: 'owner' | 'catalogue';
 }>;
 /** Uses the actual common preparation order declaration; no caller-local sort language. */
 export type CollectionRule = Readonly<{
-    filter: FilterDocument;
-    sort: Extract<PreparationDefinition['sort'], 'id'>;
+    filter?: FilterDocument;
+    geo?: GeoSearchCriteria;
+    sort: 'id' | 'distance';
     source: CollectionRuleSource;
 }>;
 export type AdmittedCollectionRule = CollectionRule & Readonly<{
@@ -27,7 +28,7 @@ type Client = Pick<PoolClient, 'query'>;
 /** Shared parser owns every predicate node, including nested and saved-filter operands. */
 export declare function parseCollectionRule(input: unknown): CollectionRule;
 /** All expanded leaves count, including negative and nonmatching branches. No fact IO or grant inference. */
-export declare function collectionRuleActions(filter: FilterDocument): readonly string[];
+export declare function collectionRuleActions(filter: FilterDocument | undefined): readonly string[];
 /** Meaning admission is independent of native execution admission and never certifies completeness. */
 export declare function admitCollectionRule(pool: Pool, rule: CollectionRule): Promise<AdmittedCollectionRule>;
 export type PreparedCollectionRuleWrite = Readonly<{
@@ -44,10 +45,10 @@ export declare function prepareCollectionRuleWrite(config: {
 export declare function prepareCollectionRuleAuthority(config: {
     pool: Pool;
     access: Access;
-}, actor: AccountActor, filter: FilterDocument, attempt: CommandAttempt | {
+}, actor: AccountActor, filter: FilterDocument | undefined, attempt: CommandAttempt | {
     time: AuthoritativeTime;
     read: true;
-}, deadline: number): Promise<readonly AccessCheck[]>;
+}, deadline: number, geo?: GeoSearchCriteria): Promise<readonly AccessCheck[]>;
 /** Reevaluate at native current T BEFORE the executor may disclose an old receipt. */
 export declare function authorizeCollectionRule(tx: CommandTransaction, attempt: Pick<CommandAttempt, 'time'>, checks: readonly AccessCheck[]): Promise<void>;
 /**

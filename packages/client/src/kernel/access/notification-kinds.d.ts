@@ -16,6 +16,10 @@ export declare const NOTIFICATION_KINDS: readonly [Readonly<{
     readonly optional: true;
     readonly default: true;
 }>, Readonly<{
+    readonly kind: 'geo_subscription';
+    readonly optional: true;
+    readonly default: true;
+}>, Readonly<{
     readonly kind: 'moderation_decision';
     readonly optional: false;
     readonly default: true;

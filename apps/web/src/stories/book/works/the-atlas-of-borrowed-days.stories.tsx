@@ -17,6 +17,7 @@ import { bookDiscussionTitles, bookReviewTitles } from '../../../kernel/fake/boo
 import { standardRatingQuestion } from '../../../kernel/fake/ratings';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { BookStory, atView, bookReady, tabs } from '../../support/book-showcase-story';
@@ -408,30 +409,54 @@ export const NestedContentsReturnInteraction: Story = {
     },
   },
   play: async (context) => {
-    const rootContents = window.location.href;
     await atView(context, 'contents');
     const canvas = within(context.canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: bookParts[0]!.labels.en! }));
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookParts[0]!.labels.en! })).toBeVisible();
+    const part = bookParts[0]!;
+    const partLabel = part.labels.en!;
+    const interludeLabel = bookContents[0]!.labels.en!;
+    await userEvent.click(await canvas.findByRole('link', { name: partLabel, exact: true }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: partLabel })).toBeVisible();
     await visit(context, 'contents');
-    const partContents = window.location.href;
-    const item = await canvas.findByRole('link', { name: bookContents[0]!.labels.en! });
-    await expect(item.closest('li')!).toHaveTextContent(bookStoryLabels.bookType!);
-    const itemReturn = new URL(
-      new URL(item.getAttribute('href')!, window.location.origin).searchParams.get('via')!,
-      window.location.origin,
-    );
-    await expect(itemReturn.pathname).toContain(`/subjects/${bookParts[0]!.id}/contents`);
+
+    const item = await canvas.findByRole('link', { name: interludeLabel, exact: true });
+    const statement = bookContents[0]!.statements['wdt:P361']![0]!;
+    const row = item.closest('li')!;
+    const itemHref = item.getAttribute('href')!;
+    const returnHref = new URL(itemHref, window.location.origin).searchParams.get('via')!;
+    const itemReturn = new URL(returnHref, window.location.origin);
+    await expect(row).toHaveTextContent(bookStoryLabels.bookType!);
+    await expect(row).toHaveAttribute('data-statement-id', statement.id);
+    await expect(itemReturn.pathname).toBe(subjectViewHref({ id: part.id, label: partLabel }, getLocale(), 'contents'));
+    await expect(itemReturn.searchParams.get('node')).toBe('parts');
     await expect(itemReturn.searchParams.get('streamProperty')).toBe('wdt:P361');
     await expect(itemReturn.searchParams.get('streamDirection')).toBe('inverse');
+    await expect(itemReturn.searchParams.get('focus')).toBe(`parts:${statement.id}`);
     await expect(itemReturn.hash).toBe('#literary-reader');
+
     await userEvent.click(item);
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookContents[0]!.labels.en! })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: interludeLabel })).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.recording_reader_return() });
+    await expect(back).toHaveAttribute('href', returnHref);
+    await userEvent.click(back);
+    await atView(context, 'contents');
+    await expect(canvas.getByRole('heading', { level: 1, name: m.subject_contents(), exact: true })).toBeVisible();
+    const frame = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-frame"]')!;
+    await expect(within(frame).getByRole('link', { name: partLabel, exact: true })).toBeVisible();
+    const restored = await canvas.findByRole('link', { name: interludeLabel, exact: true });
+    await expect(restored).toHaveAttribute('href', itemHref);
+    await expect(restored.closest('li')!).toHaveAttribute('data-statement-id', statement.id);
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(
+      context.canvasElement.querySelectorAll('[data-slot="literary-window"][data-node="parts"] li[data-statement-id]'),
+    ).toHaveLength(5);
+
+    await historyTo(context, 'back', 'overview');
+    await expect(await canvas.findByRole('heading', { level: 1, name: interludeLabel })).toBeVisible();
     await historyTo(context, 'back', 'contents');
-    await expect(window.location.href).toBe(partContents);
+    await expect(await canvas.findByRole('link', { name: interludeLabel, exact: true })).toBeVisible();
     await historyTo(context, 'back', 'overview');
     await historyTo(context, 'back', 'contents');
-    await expect(window.location.href).toBe(rootContents);
+    await expect(await canvas.findByRole('link', { name: partLabel, exact: true })).toBeVisible();
   },
 };
 export const ReviewReturnInteraction: Story = {
@@ -458,11 +483,12 @@ export const EditionReturnInteraction: Story = {
     const frameUrl = window.location.href;
     await pageReady(context);
     const canvas = within(context.canvasElement);
+    const workTitle = bookSummary(book.id, getLocale()).label.value;
+    const editionTitle = bookSummary(bookEditions[2]!.id, getLocale()).label.value;
+    await expect(await canvas.findByRole('heading', { level: 1, name: editionTitle })).toBeVisible();
     await expect(await canvas.findByText(new RegExp(`^${bookStoryLabels.translator!}$`, 'i'))).toBeVisible();
     await expect(await canvas.findByText(new RegExp(`^${bookStoryLabels.publisher!}$`, 'i'))).toBeVisible();
-    const returnLink = (
-      await canvas.findAllByRole('link', { name: bookSummary(book.id, getLocale()).label.value })
-    )[0]!;
+    const returnLink = await canvas.findByRole('link', { name: workTitle, exact: true });
     await expect(returnLink).toHaveAttribute('href', expect.stringContaining(book.id));
     await expect(new URL(returnLink.getAttribute('href')!, window.location.origin).searchParams.get('realm')).toBe(
       bookRealm,
@@ -470,18 +496,28 @@ export const EditionReturnInteraction: Story = {
     await userEvent.click(returnLink);
     await bookReady(context);
     await visit(context, 'editions');
-    const edition = await canvas.findByRole('link', { name: bookEditions[2]!.labels.en! });
-    await expect(new URL(edition.getAttribute('href')!, window.location.origin).searchParams.get('realm')).toBe(
-      bookRealm,
-    );
+    const edition = await canvas.findByRole('link', { name: editionTitle });
+    const editionHref = edition.getAttribute('href')!;
+    const destination = new URL(editionHref, window.location.origin);
+    await expect(destination.searchParams.get('realm')).toBe(bookRealm);
     await userEvent.click(edition);
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookEditions[2]!.labels.en! })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: editionTitle })).toBeVisible();
     await historyTo(context, 'back', 'editions');
+    const view = within(await canvas.findByRole('main'));
+    await expect(await view.findByRole('heading', { level: 1, name: m.subject_editions() })).toBeVisible();
+    await expect(view.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     await expect(
-      await canvas.findByRole('heading', { level: 1, name: bookSummary(book.id, getLocale()).label.value }),
+      within(context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-header"]')!).getByRole('link', {
+        name: workTitle,
+      }),
     ).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: editionTitle })).toHaveAttribute('href', editionHref);
     window.history.forward();
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookEditions[2]!.labels.en! })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: editionTitle })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: m.recording_reader_return() })).toHaveAttribute(
+      'href',
+      destination.searchParams.get('via')!,
+    );
     await expect(window.location.href).toBe(frameUrl);
   },
 };

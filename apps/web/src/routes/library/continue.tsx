@@ -22,7 +22,7 @@ import {
   stageContinueWindow,
   type ContinueWindowVisit,
 } from '../../library/continue-window-navigation';
-import { LibraryNavigation } from '../../library/library-nav';
+import { CurrentLibraryNavigation } from '../../library/library-nav';
 import { useCurrentLibraryNavigation } from '../../library/pins-current';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
@@ -309,7 +309,7 @@ function ContinuePage() {
       >
         {m.library_continue()}
       </PageHeading>
-      <LibraryNavigation
+      <CurrentLibraryNavigation
         current="continue"
         locale={locale}
         pins={navigation.data?.pins ?? { state: 'closed' }}

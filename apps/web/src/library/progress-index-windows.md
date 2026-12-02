@@ -1,8 +1,9 @@
 # Progress index windows
 
-Decision: Progress window history retains only native opaque cursor coordinates for the current eligible subject-only address; owner-wide and typed filters keep their existing raw address and unavailable recovery.
-
-The installed native index remains subject-only. The page keeps editable state, mode and profile filters as raw address values and shows the existing unavailable or recovery state when the native reader cannot execute them. It does not simulate those filters, scan sessions or add another native method.
+Progress window history retains native opaque cursor coordinates for the current viewer, locale, and exact predicate.
+This covers the owner-wide list, an exact Subject, and one typed state, mode, or profile filter. Filter changes start
+at the first page. The address validation and cursor semantics are defined in
+[Owner-wide progress discovery](../../../../docs/library-progress-discovery.md).
 
 An admitted visit retains at most eight predecessor coordinates, its current coordinate and one staged target in the existing QueryClient. A coordinate is either the first page (`null`) or one opaque cursor no longer than the existing 4096-character address boundary. Only a successful exact current native read commits a staged move. More stages only the returned native `next`; Previous rereads the exact retained predecessor; First reads without a cursor and clears the path after admission. A failed target remains staged for deliberate Retry. A direct later-cursor entry has no inferred predecessor. An admitted empty page replaces the current page, terminal empty pages keep backward movement, and empty pages with `next` remain traversable.
 
@@ -11,14 +12,18 @@ The stored window state contains coordinates and movement identity only. It cont
 Decision: window history identity is the installed router history key (`state.key` or `__TSR_key`) with href fallback.
 Absent optional window fields are omitted rather than assigned `undefined`.
 
-Each current window costs one existing prepared native list read capped at 100 rows and the existing batched type/profile presentation for that page. If the selected Subject summary is absent from the page, the existing single Subject point read supplies it. A stale non-first cursor adds one cursorless native page read; the admitted coordinate is then the first page and the path restarts without a synthetic predecessor. A session return costs one fresh native list read at the saved coordinate, plus the same bounded presentation and conditional Subject point read. No page-chain replay, row hydration, refill, count read, prefetch or per-session read is added.
+Each current window costs one native list read and the existing bounded presentation. The discovery page asks for 20
+rows. The Subject-only read retains its existing FULL request. An empty filtered page with an exact selected Subject
+may use one Subject point read. A stale non-first cursor adds one cursorless native page read with the same filter and
+restarts the path at its first coordinate. A session return costs one fresh list read at the saved coordinate, plus
+the same bounded presentation and conditional Subject point read. No per-session list hydration is needed.
 
 ## List and selected-session presentation
 
-Decision: supplied work/version identity and start time lead each session. Discovery keeps the work picker and
-Apply action together; additional raw-address filters and starting another session are deliberate disclosures.
-Signed-in list recovery keeps discovery usable, including retained unsupported filters; an unavailable result never
-becomes an empty list. Discovery follows read authority independently of permission to create a session. Only the
+Supplied work/version identity and start time lead each session. Discovery keeps the work picker and Apply action
+together. The typed filter controls and the new session form are disclosures. Signed-in list recovery keeps the
+selected filters and distinguishes unavailable from empty. Discovery follows read authority independently of
+permission to create a session. Only the
 admitted page supplies rows. Recording choices use the shared labelled select, and native details remain
 inspectable without placing mode IDs or permission diagnostics in the normal reading path.
 

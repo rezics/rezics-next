@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { type NoticeActor, type NoticeCandidate, type NoticeOpenAction, type NoticeTarget } from './notice-disclosure.ts';
+import { type GeoNoticeDisclosure, type NoticeActor, type NoticeCandidate, type NoticeOpenAction, type NoticeTarget } from './notice-disclosure.ts';
 export type InboxDependencies = Readonly<{
     pool: Pool;
     tokens: KeyRing;
@@ -10,6 +10,7 @@ export type InboxDependencies = Readonly<{
     routeKey: Uint8Array;
     deadline?: number;
     now: () => Date;
+    geoNoticeDisclosure?: GeoNoticeDisclosure;
 }>;
 export declare const INBOX_SELECTIONS: readonly ['all', 'unread'];
 export type InboxSelection = (typeof INBOX_SELECTIONS)[number];

@@ -21,6 +21,7 @@ import { subjectHref } from '../../subject/load-subject';
 import { accountHref } from '../../subject/subject-href';
 import { AccountFollow } from '../../accounts/public-profile/follow';
 import { privateFollowCountsHref } from '../../library/private-follow-counts-link';
+import { ProfileMessagingActions } from '../../messaging/entry';
 /** Private controls start after hydration and disappear throughout every refresh. */
 function AccountManagementLinks({ id, value }: { id: string; value: OverviewValue }) {
   const session = useSession();
@@ -202,6 +203,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
                 returnTo={accountHref(value.locale, profile.handle)}
               />
             ) : null}
+            {profile.kind === 'actor' && profile.handle && <ProfileMessagingActions accountId={profile.id} />}
             <AccountManagementLinks key={profile.id} id={profile.id} value={value} />
           </div>
           {hasSecondaryDetails && (

@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { afterAll, expect, expectTypeOf, mock, test } from 'bun:test';
 import type { FeedItem as InstalledFeedItem, FeedPage as InstalledFeedPage } from '@rezics/client';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
@@ -25,7 +26,9 @@ import {
 } from '../src/kernel/fake/home-feed-stories';
 import { setLocale } from '../src/paraglide/runtime.js';
 import homePageRecording from '../src/kernel/recorded/home-page.json';
+import type { BrowserSession } from '../src/reader/lifetime/contract';
 import { installPostReadingDom } from './post-reading-dom';
+import { selectTrigger, selectValue } from './support/select';
 
 type InstalledCollectionCard = Extract<
   InstalledFeedItem,
@@ -122,6 +125,115 @@ afterAll(() => {
   globalThis.fetch = liveFetch;
   mock.restore();
 });
+
+async function mountHomeFixture() {
+  const { Window } = await import(
+    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+  );
+  const browser = new Window({ url: 'https://rezics.example/en' });
+  browser.HTMLElement.prototype.scrollIntoView = function () {};
+  const globals = {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    HTMLElement: browser.HTMLElement,
+    HTMLInputElement: browser.HTMLInputElement,
+    HTMLButtonElement: browser.HTMLButtonElement,
+    Element: browser.Element,
+    Node: browser.Node,
+    Document: browser.Document,
+    ShadowRoot: browser.ShadowRoot,
+    DocumentFragment: browser.DocumentFragment,
+    MutationObserver: browser.MutationObserver,
+    ResizeObserver: browser.ResizeObserver,
+    Event: browser.Event,
+    NodeFilter: browser.NodeFilter,
+    KeyboardEvent: browser.KeyboardEvent,
+    FocusEvent: browser.FocusEvent,
+    MouseEvent: browser.MouseEvent,
+    PointerEvent: browser.PointerEvent,
+    CSS: browser.CSS,
+    getComputedStyle: browser.getComputedStyle.bind(browser),
+    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const require = createRequire(import.meta.url);
+  const storybook = createRequire(require.resolve('storybook/test'));
+  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const user = userEvent.setup({ document: browser.document });
+  const { createRoot } = await import('react-dom/client');
+  const host = browser.document.createElement('div') as unknown as HTMLDivElement;
+  browser.document.body.append(host);
+  const root = createRoot(host);
+  const button = (label: string) => {
+    const target = [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === label);
+    if (!target) throw new Error(`Missing Home control: ${label}`);
+    return target;
+  };
+  const openFilters = async () => {
+    const panel = host.querySelector<HTMLElement>('[data-home-filter-surface]');
+    if (!panel?.hidden) return;
+    const opener = host.querySelector<HTMLButtonElement>(`button[aria-controls="${panel.id}"]`);
+    if (!opener) throw new Error('Missing Home filter opener');
+    await act(async () => opener.click());
+  };
+  const click = async (label: string) => {
+    if (button(label).closest('[role="dialog"][hidden]')) await openFilters();
+    await act(async () => button(label).click());
+  };
+  function trigger(label: string) {
+    const section = [...host.querySelectorAll('section[aria-label]')].find(
+      (node) => node.getAttribute('aria-label') === label,
+    );
+    if (!section) throw new Error(`Missing Home selection: ${label}`);
+    return selectTrigger(section);
+  }
+  const openOptions = async (label: string) => {
+    await openFilters();
+    const control = trigger(label);
+    await act(async () => {
+      control.focus();
+      await user.keyboard('{ArrowDown}');
+    });
+    const list = host.ownerDocument.getElementById(control.getAttribute('aria-controls')!);
+    if (!list) throw new Error(`Missing options for ${label}`);
+    return [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+  };
+  return {
+    browser,
+    host,
+    root,
+    user,
+    button,
+    click,
+    trigger,
+    async choose(label: string, name: string) {
+      const option = (await openOptions(label)).find((item) => item.textContent === name);
+      if (!option) throw new Error(`Missing option ${name} for ${label}`);
+      await act(async () => {
+        option.focus();
+        await user.keyboard('{Enter}');
+      });
+    },
+    async options(label: string): Promise<string[]> {
+      const names = (await openOptions(label)).map((item) => item.textContent ?? '');
+      await act(async () => user.keyboard('{Escape}'));
+      return names;
+    },
+    async close() {
+      await act(async () => root.unmount());
+      await browser.happyDOM.close();
+      for (const [key, descriptor] of previous) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    },
+  };
+}
 
 test('Home kind choices send directory-only pages and refuse result and count fields', async () => {
   const sent: unknown[] = [];
@@ -343,9 +455,33 @@ test('The default home route renders a bounded mixed discovery Following and Con
   expect(publicHtml).toContain('The Little Prince');
   expect(publicHtml).not.toContain('Letters from B-612');
   expect(publicHtml).not.toContain('data-feed-source="continue"');
+  expect(publicHtml).not.toContain('id="home-catalogue"');
   expect(sessionReads).toBe(0);
-  expect(calls.map((call) => new URL(call.url).pathname).sort()).toEqual(['/v1/feedItems', '/v1/pages:read']);
+  expect(calls.map((call) => [call.method, new URL(call.url).pathname])).toEqual([['GET', '/v1/feedItems']]);
   expect(calls.every((call) => !call.headers.has('authorization'))).toBe(true);
+
+  const fallbackClient = new QueryClient();
+  const beforeFallback = calls.length;
+  selected = 'unavailable';
+  try {
+    await fallbackClient.fetchQuery(homePageQuery('en'));
+    const fallback = renderToStaticMarkup(
+      <QueryClientProvider client={fallbackClient}>
+        <Home />
+      </QueryClientProvider>,
+    );
+    expect(fallback).toContain('id="home-catalogue"');
+    expect(fallback).not.toContain('data-feed-source="continue"');
+    expect(calls.slice(beforeFallback).map((call) => [call.method, new URL(call.url).pathname])).toEqual([
+      ['GET', '/v1/feedItems'],
+      ['POST', '/v1/pages:read'],
+    ]);
+    expect(calls.slice(beforeFallback).every((call) => !call.headers.has('authorization'))).toBe(true);
+    expect(sessionReads).toBe(0);
+  } finally {
+    selected = 'mixed';
+    fallbackClient.clear();
+  }
 
   request = new Request('https://rezics.example/en', {
     headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
@@ -431,37 +567,14 @@ test('The default home route renders a bounded mixed discovery Following and Con
   // The only hydrated/cache result is still the original public page, never the private continuation.
   expect(client.getQueryData(homePageQuery('en').queryKey)).toEqual(loaded);
   expect(client.getQueryCache().getAll()).toHaveLength(1);
-  // Continue the same default-route regression through the real labelled control and production callbacks.
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const browser = new Window({ url: 'https://rezics.example/en' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    HTMLInputElement: browser.HTMLInputElement,
-    HTMLSelectElement: browser.HTMLSelectElement,
-    HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
-    ShadowRoot: browser.ShadowRoot,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { createRoot } = await import('react-dom/client');
+  // Continue the default-route regression through the installed labelled selectors.
+  const fixture = await mountHomeFixture();
+  const { browser, host, root, click, button } = fixture;
   const { sessionQuery } = await import('../src/session/query');
-  const host = browser.document.createElement('div') as unknown as HTMLDivElement;
-  browser.document.body.append(host);
-  const root = createRoot(host);
+  const setSession = (session: BrowserSession) =>
+    act(async () => {
+      client.setQueryData(sessionQuery.queryKey, session);
+    });
   const render = () =>
     act(async () => {
       root.render(
@@ -474,29 +587,28 @@ test('The default home route renders a bounded mixed discovery Following and Con
     act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-  const button = (text: string) =>
-    [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === text)!;
-  const click = (text: string) =>
-    act(async () => {
-      button(text).click();
-    });
+  const firstKind = homeKindStoryPage().values[0]!;
+  const accountKind = homeKindStoryPage('illustrative-kind-frontier').values[0]!;
+  const nativeKind = firstKind.id;
+  const kind = () => fixture.trigger(m.home_kind_label());
   const choose = (value: string) =>
-    act(async () => {
-      const control = host.querySelector('select')!;
-      control.value = value;
-      control.dispatchEvent(new browser.Event('change', { bubbles: true }) as unknown as Event);
-    });
+    fixture.choose(
+      m.home_kind_label(),
+      value === '' ? m.home_kind_all() : value === nativeKind ? firstKind.labels.en! : accountKind.labels.en!,
+    );
+  const questionControl = () => fixture.trigger(m.home_question_label());
+  const chooseQuestion = (id: string) =>
+    fixture.choose(m.home_question_label(), (id === firstQuestion.id ? firstQuestion : secondQuestion).label);
+  const questionOptions = () => fixture.options(m.home_question_label());
   const lastFeed = () => [...calls].reverse().find((call) => new URL(call.url).pathname === '/v1/feedItems')!;
   const query = () => new URL(lastFeed().url).searchParams;
   try {
-    client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null, subject: null });
+    await setSession({ state: 'signed-out', csrfToken: null, subject: null });
     await render();
     const beforeChoices = calls.length;
     await click(m.home_kinds_load());
     expect(calls.length).toBe(beforeChoices + 1);
-    expect(host.querySelector('label')?.htmlFor).toBe(host.querySelector('select')?.id);
-    const nativeKind = host.querySelector<HTMLOptionElement>('option:not([value=""])')!.value;
-    expect(nativeKind).toBe(homeKindStoryPage().values[0]!.id);
+    expect(host.querySelector(`label[for="${kind().id}"]`)?.textContent).toBe(m.home_kind_label());
     await choose(nativeKind);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
@@ -520,14 +632,18 @@ test('The default home route renders a bounded mixed discovery Following and Con
 
     // One metadata page replaces another; the selected identity/label survives missing options.
     await click(m.home_kinds_next());
-    expect(host.querySelectorAll('option')).toHaveLength(3); // All, retained Book, current Account.
-    expect(host.querySelector('select')!.value).toBe(nativeKind);
+    expect(await fixture.options(m.home_kind_label())).toEqual([
+      m.home_kind_all(),
+      firstKind.labels.en,
+      accountKind.labels.en,
+    ]);
+    expect(selectValue(kind())).toBe(nativeKind);
     expect(calls.filter((call) => new URL(call.url).pathname === '/v1/subjects:search')).toHaveLength(2);
     await choose('');
     request = new Request('https://rezics.example/en', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
-    client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: 'csrf-a', subject: 'viewer-a' });
+    await setSession({ state: 'signed-in', csrfToken: 'csrf-a', subject: 'viewer-a' });
     await render();
     await settle();
     await click(m.home_kinds_load());
@@ -551,18 +667,27 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     await click(m.home_kinds_next());
+    expect(selectValue(kind())).toBe(nativeKind);
     feedStatus = 422;
+    const beforeAccount = calls.length;
     await choose('account');
     expect(host.textContent).toContain(m.home_feed_request());
-    expect(query().get('kind')).toBe('account');
+    expect(calls).toHaveLength(beforeAccount + 1);
+    expect(query().toString()).toBe('stream=following&kind=account&limit=20');
+    expect(selectValue(kind())).toBe('account');
+    expect(await fixture.options(m.home_kind_label())).toEqual([m.home_kind_all(), accountKind.labels.en]);
     feedStatus = 200;
     await click(m.library_follow_retry());
     expect(query().get('kind')).toBe('account');
-    await click(m.nav_home());
+    const beforeAllTypes = calls.length;
     await choose('');
+    expect(calls).toHaveLength(beforeAllTypes + 1);
+    expect(query().toString()).toBe('stream=following&limit=20');
+    expect(selectValue(kind())).toBe('');
+    await click(m.nav_home());
     choicesUnavailable = true;
     // Remount on rotation keeps old private rows out and starts a fresh choices window.
-    client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: 'rotated', subject: 'viewer-a' });
+    await setSession({ state: 'signed-in', csrfToken: 'rotated', subject: 'viewer-a' });
     await render();
     await settle();
     await click(m.home_kinds_load());
@@ -581,8 +706,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
       releaseChoice();
     });
     choicePause = undefined;
-    expect(host.querySelector('option[value="account"]')).toBeNull();
-    expect(host.querySelector('select')!.value).toBe('');
+    expect(await fixture.options(m.home_kind_label())).not.toContain(accountKind.labels.en);
+    expect(selectValue(kind())).toBe('');
 
     // Delayed old selection cannot restore its rows, even when the transport ignores abort.
     let releaseFeed!: () => void;
@@ -604,7 +729,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     await choose(nativeKind);
     request = new Request('https://rezics.example/en');
-    client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null, subject: null });
+    await setSession({ state: 'signed-out', csrfToken: null, subject: null });
     await render();
     await settle();
     await act(async () => {
@@ -621,7 +746,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
         .filter((entry) => entry.queryKey[0] === 'home-page'),
     ).toHaveLength(1);
     // Public selectors belong to this history entry; the new reader fetches its own rows.
-    expect(host.querySelector('select')!.value).toBe(nativeKind);
+    expect(selectValue(kind())).toBe(nativeKind);
 
     // Default Home selects a real bounded-directory rating question and carries its exact identity
     // through public and private mixed-feed requests while retiring stale choices rows and cursors.
@@ -639,12 +764,6 @@ test('The default home route renders a bounded mixed discovery Following and Con
       await click(m.home_space_lookup());
       await click(m.home_space_select());
     };
-    const questionControl = () => host.querySelectorAll<HTMLSelectElement>('select')[1]!;
-    const chooseQuestion = (id: string) =>
-      act(async () => {
-        questionControl().value = id;
-        questionControl().dispatchEvent(new browser.Event('change', { bubbles: true }) as unknown as Event);
-      });
     const questionCalls = () => calls.filter((call) => new URL(call.url).pathname === '/v1/rating-questions');
     const pointCalls = () => calls.filter((call) => new URL(call.url).pathname.startsWith('/v1/rating-questions/'));
     const feedCalls = () => calls.filter((call) => new URL(call.url).pathname === '/v1/feedItems');
@@ -665,7 +784,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(calls).toHaveLength(count + 1);
     expect(questionCalls()).toHaveLength(1);
     expect(pointCalls()).toHaveLength(0); // No per-option point reads.
-    expect(questionControl().options).toHaveLength(2);
+    expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label]);
     expect(host.querySelector(`label[for="${questionControl().id}"]`)?.textContent).toBe(m.home_question_label());
     count = feedCalls().length;
     const publicSessionReads = sessionReads;
@@ -686,8 +805,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(sessionReads).toBe(beforeAnonymousMetadata);
     expect(questionCalls()).toHaveLength(2);
     expect(new URL(questionCalls()[1]!.url).searchParams.get('cursor')).toBe('illustrative-question-frontier');
-    expect(questionControl().options).toHaveLength(3); // All + one page + retained selected metadata.
-    expect(questionControl().value).toBe(firstQuestion.id); // Absence from another page is not lost identity.
+    expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label, secondQuestion.label]);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id); // Absence from another page is not lost identity.
     expect(pointCalls()).toHaveLength(1);
     expect(button(m.home_questions_next()).disabled).toBe(true); // Actual next=null.
     await click(m.library_next_page());
@@ -710,7 +829,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     count = feedCalls().length;
     await click(m.home_question_refresh());
     expect(host.textContent).toContain(m.home_questions_lost());
-    expect(questionControl().value).toBe(firstQuestion.id);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
     expect(feedCalls()).toHaveLength(count);
     pointStatus = 403;
@@ -721,14 +840,29 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await click(m.home_question_refresh());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
     expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
-    await click(m.home_question_clear());
+    const beforeQuestionSwitch = calls.length;
+    await chooseQuestion(secondQuestion.id);
+    expect(calls.slice(beforeQuestionSwitch).map((call) => [call.method, new URL(call.url).pathname])).toEqual([
+      ['GET', `/v1/rating-questions/${secondQuestion.id}`],
+      ['GET', '/v1/feedItems'],
+    ]);
+    expect(query().get('ratingQuestionId')).toBe(secondQuestion.id);
+    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('kind')).toBe(nativeKind);
+    expect(query().has('cursor')).toBe(false);
+    expect(selectValue(questionControl())).toBe(secondQuestion.id);
+    expect(await questionOptions()).toEqual([m.home_question_all(), secondQuestion.label]);
+
+    const beforeAllQuestions = calls.length;
+    await fixture.choose(m.home_question_label(), m.home_question_all());
+    expect(calls.slice(beforeAllQuestions).map((call) => [call.method, new URL(call.url).pathname])).toEqual([
+      ['GET', '/v1/feedItems'],
+    ]);
+    expect(selectValue(questionControl())).toBe('');
     expect(query().has('ratingQuestionId')).toBe(false);
     expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
-    await chooseQuestion(secondQuestion.id);
-    expect(query().get('ratingQuestionId')).toBe(secondQuestion.id);
-    await click(m.home_question_clear());
 
     // A late selected feed cannot replace a newer cleared public selection, even if abort is ignored.
     let releaseQuestionFeed!: () => void;
@@ -749,14 +883,14 @@ test('The default home route renders a bounded mixed discovery Following and Con
       releaseQuestionFeed();
     });
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(1);
-    expect(questionControl().value).toBe('');
+    expect(selectValue(questionControl())).toBe('');
 
     // A real metadata read observes changed revision and resets a selected feed frontier.
     // Start a fresh mounted directory because terminal pages do not invent more pages.
-    client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: 'question-view', subject: 'viewer-a' });
     request = new Request('https://rezics.example/en', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
+    await setSession({ state: 'signed-in', csrfToken: 'question-view', subject: 'viewer-a' });
     await render();
     await settle();
     await click(m.home_kinds_load());
@@ -816,7 +950,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     emptyQuestionPage = true;
     await click(m.home_questions_next());
     expect(host.textContent).toContain(m.home_questions_empty());
-    expect(questionControl().value).toBe(firstQuestion.id);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id);
     emptyQuestionPage = false;
 
     // A kind change fences a pending exact refresh without silently clearing its selected question or Space.
@@ -832,7 +966,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     pointPause = undefined;
     expect(feedCalls()).toHaveLength(count);
-    expect(questionControl().value).toBe(firstQuestion.id);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
     expect(host.textContent).toContain(m.home_questions_unavailable());
     await click(m.home_question_refresh());
@@ -853,12 +987,12 @@ test('The default home route renders a bounded mixed discovery Following and Con
       releasePoint();
     });
     pointPause = undefined;
-    expect(questionControl().value).toBe('');
+    expect(selectValue(questionControl())).toBe('');
     expect(query().has('ratingQuestionId')).toBe(false);
     expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
 
     // A pending directory page is retired by selection; stale options cannot replace current metadata.
-    client.setQueryData(sessionQuery.queryKey, {
+    await setSession({
       state: 'signed-in',
       csrfToken: 'question-view-2',
       subject: 'viewer-a',
@@ -876,8 +1010,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
       releaseDirectory();
     });
     directoryPause = undefined;
-    expect(questionControl().querySelector(`option[value="${secondQuestion.id}"]`)).toBeNull();
-    expect(questionControl().value).toBe(firstQuestion.id);
+    expect(await questionOptions()).not.toContain(secondQuestion.label);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id);
 
     let releaseSelectedFeed!: () => void;
     pause = new Promise<void>((resolve) => {
@@ -891,7 +1025,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
       releaseSelectedFeed();
     });
     pause = undefined;
-    expect(questionControl().value).toBe('');
+    expect(selectValue(questionControl())).toBe('');
     expect(query().has('ratingQuestionId')).toBe(false);
 
     // A delayed question-selected private feed cannot enter a different viewer's mounted window.
@@ -900,19 +1034,19 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     await chooseQuestion(firstQuestion.id);
     request = new Request('https://rezics.example/en');
-    client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: 'viewer-b-csrf', subject: 'viewer-b' });
+    await setSession({ state: 'signed-in', csrfToken: 'viewer-b-csrf', subject: 'viewer-b' });
     await render();
     await settle();
     await act(async () => {
       releaseSelectedFeed();
     });
     pause = undefined;
-    expect(questionControl().value).toBe(firstQuestion.id);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id);
     expect(host.querySelector('[data-feed-source="continue"]')).toBeNull();
     request = new Request('https://rezics.example/en', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
-    client.setQueryData(sessionQuery.queryKey, {
+    await setSession({
       state: 'signed-in',
       csrfToken: 'question-view-3',
       subject: 'viewer-a',
@@ -924,7 +1058,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
       releaseDirectory = resolve;
     });
     await click(m.home_questions_next());
-    client.setQueryData(sessionQuery.queryKey, {
+    await setSession({
       state: 'signed-in',
       csrfToken: 'question-view-4',
       subject: 'viewer-a',
@@ -936,9 +1070,9 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     directoryPause = undefined;
     // Rotation drops the old directory and revalidates only the selected public identity.
-    expect(questionControl().options).toHaveLength(2);
-    expect(questionControl().value).toBe(firstQuestion.id);
-    expect(questionControl().querySelector(`option[value="${secondQuestion.id}"]`)).toBeNull();
+    expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label]);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id);
+    expect(await questionOptions()).not.toContain(secondQuestion.label);
     await click(m.home_questions_load());
 
     // Late private directory/point/feed results cannot reach another viewer or a public window.
@@ -947,14 +1081,14 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     await chooseQuestion(firstQuestion.id);
     request = new Request('https://rezics.example/en');
-    client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null, subject: null });
+    await setSession({ state: 'signed-out', csrfToken: null, subject: null });
     await render();
     await settle();
     await act(async () => {
       releasePoint();
     });
     pointPause = undefined;
-    expect(questionControl().value).toBe(firstQuestion.id);
+    expect(selectValue(questionControl())).toBe(firstQuestion.id);
     expect(host.querySelector('[data-feed-source="continue"]')).toBeNull();
     expect(client.getQueryData(homePageQuery('en').queryKey)).toEqual(loaded);
     expect(
@@ -977,24 +1111,25 @@ test('The default home route renders a bounded mixed discovery Following and Con
     oversizedQuestions = true;
     await click(m.home_questions_retry());
     expect(host.textContent).toContain(m.home_questions_unavailable());
-    expect(questionControl().options).toHaveLength(1); // Oversized wire pages are refused, never truncated.
+    expect(questionControl().disabled).toBe(true); // Oversized wire pages are refused, never truncated.
     oversizedQuestions = false;
     await click(m.home_questions_retry());
-    expect(questionControl().options).toHaveLength(2);
+    expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label]);
     questionStatus = 400;
     await click(m.home_questions_next());
     expect(host.textContent).toContain(m.home_questions_invalid());
     questionStatus = 200;
     await click(m.home_questions_restart_action());
     expect(new URL(questionCalls().at(-1)!.url).searchParams.has('cursor')).toBe(false);
-    expect(questionControl().options).toHaveLength(2);
+    expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label]);
     repeatedQuestionCursor = true;
     await click(m.home_questions_next());
     expect(host.textContent).toContain(m.home_questions_unavailable());
-    expect(questionControl().options).toHaveLength(1);
+    expect(questionControl().disabled).toBe(true);
     repeatedQuestionCursor = false;
     await click(m.home_questions_retry());
-    expect(questionControl().options).toHaveLength(2);
+    expect(new URL(questionCalls().at(-1)!.url).searchParams.get('cursor')).toBe('illustrative-question-frontier');
+    expect(await questionOptions()).toEqual([m.home_question_all(), secondQuestion.label]);
     expect(button(m.home_questions_next()).disabled).toBe(true);
     const beforeMismatchMetadata = calls.length;
     expect(await readHomeQuestions({ data: { locale: 'en', viewer: 'viewer-b' } })).toEqual({
@@ -1003,13 +1138,10 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     expect(calls).toHaveLength(beforeMismatchMetadata);
   } finally {
-    await act(async () => root.unmount());
+    await fixture.close();
     client.clear();
-    await browser.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    request = new Request('https://rezics.example/en');
+    globalThis.fetch = liveFetch;
   }
 }, 15_000);
 
@@ -1088,48 +1220,8 @@ test('Home hides the previous Continue page until the original session is read a
 
 test('Default Home keeps question details optional and recovers partial, refused and expired selections in place', async () => {
   setLocale('en', { reload: false });
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const browser = new Window({ url: 'https://rezics.example/en' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    HTMLInputElement: browser.HTMLInputElement,
-    HTMLSelectElement: browser.HTMLSelectElement,
-    HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
-    ShadowRoot: browser.ShadowRoot,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
-    Event: browser.Event,
-    NodeFilter: browser.NodeFilter,
-    KeyboardEvent: browser.KeyboardEvent,
-    FocusEvent: browser.FocusEvent,
-    MouseEvent: browser.MouseEvent,
-    PointerEvent: browser.PointerEvent,
-    CSS: browser.CSS,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: browser.document });
-  const { createRoot } = await import('react-dom/client');
-  const host = browser.document.createElement('div');
-  browser.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
+  const fixture = await mountHomeFixture();
+  const { host, root, click, user } = fixture;
   const initial: HomeFeedResult = {
     state: 'ready',
     page: { ...homeFeedStoryPage('en', true, 'partial'), next: 'illustrative-partial-frontier' },
@@ -1141,16 +1233,6 @@ test('Default Home keeps question details optional and recovers partial, refused
     feedInputs.push({ ...input });
     return input.cursor ? { state: 'cursor', code: 'invalid_cursor' } : initial;
   };
-  const click = (label: string) =>
-    act(async () => {
-      const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === label);
-      if (!button) throw new Error(`Missing Home control: ${label}`);
-      await user.click(button);
-    });
-  const select = (element: HTMLSelectElement, value: string) =>
-    act(async () => {
-      await user.selectOptions(element, value);
-    });
   const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
   try {
@@ -1172,16 +1254,14 @@ test('Default Home keeps question details optional and recovers partial, refused
     await settle();
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(2);
     expect(host.querySelector('[data-feed-result-state] > [role="status"]')?.textContent).toBe(
-      m.home_presentation_partial(),
+      m.home_feed_source_unavailable({ source: m.home_feed_following() }),
     );
 
     await click(m.search_filters());
     await click(m.home_kinds_load());
-    const kindSelect = host.querySelector<HTMLSelectElement>('select')!;
-    await select(kindSelect, 'schema:Book');
+    await fixture.choose(m.home_kind_label(), homeKindStoryPage().values[0]!.labels.en!);
     await click(m.home_questions_load());
-    const questionSelect = host.querySelectorAll<HTMLSelectElement>('select')[1]!;
-    await select(questionSelect, question.id);
+    await fixture.choose(m.home_question_label(), question.label);
     await settle();
 
     const selected = [...host.querySelectorAll<HTMLUListElement>('ul')].find(
@@ -1209,7 +1289,7 @@ test('Default Home keeps question details optional and recovers partial, refused
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(2);
     expect(host.querySelectorAll('[data-feed-result-state] > [role="status"]')).toHaveLength(1);
     expect(host.querySelector('[data-feed-result-state] > [role="status"]')?.textContent).toBe(
-      m.home_presentation_partial(),
+      m.home_feed_source_unavailable({ source: m.home_feed_following() }),
     );
 
     questionPoint = { status: 'lost', code: 'not_found' };
@@ -1221,7 +1301,7 @@ test('Default Home keeps question details optional and recovers partial, refused
     expect(selected.textContent).toContain(question.label);
     await click(m.home_question_clear());
     await settle();
-    expect(questionSelect.value).toBe('');
+    expect(selectValue(fixture.trigger(m.home_question_label()))).toBe('');
 
     await click(m.library_next_page());
     expect(host.textContent).toContain(m.home_feed_cursor());
@@ -1233,12 +1313,7 @@ test('Default Home keeps question details optional and recovers partial, refused
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(2);
     expect(selected.textContent).toContain('Book');
   } finally {
-    await act(async () => root.unmount());
-    await browser.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await fixture.close();
   }
 });
 

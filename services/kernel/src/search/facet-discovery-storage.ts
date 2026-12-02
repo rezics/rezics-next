@@ -332,14 +332,24 @@ export function createFacetDiscoveryStorage(
     if (!joined || queried.snapshot.kind !== 'prepared') return false;
     const key = coordinates(plan, queried, joined.definition.source.partition);
     const now = clock().getTime();
-    await sql(
-      context,
-      pool,
-      meter,
-      `UPDATE search.facet_generation SET state='retired'
-      WHERE partition_no=$1 AND definition=$2 AND state='building' AND expires_at<=$3`,
-      [key[0], key[1], now],
-    );
+    const { ready, retired } = (
+      await sql<{ ready: boolean; retired: number }>(
+        context,
+        pool,
+        meter,
+        `WITH expired_building AS (
+          UPDATE search.facet_generation SET state='retired'
+          WHERE partition_no=$1 AND definition=$2 AND state='building' AND expires_at<=$3 RETURNING 1
+        ) SELECT EXISTS (
+          SELECT 1 FROM search.facet_generation
+          WHERE partition_no=$1 AND definition=$2 AND generation=$4 AND state='ready' AND expires_at>$3
+        ) AS ready, (SELECT count(*)::integer FROM expired_building) AS retired`,
+        [key[0], key[1], now, key[2]],
+      )
+    )[0]!;
+    meter.resultWrites += retired;
+    // The unique ready head rules out a second, expired ready generation at this observation.
+    if (ready) return true;
     await sql(
       context,
       pool,

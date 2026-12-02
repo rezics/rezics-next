@@ -1,3 +1,4 @@
+import type { ProgressSessionJournal } from '@rezics/progress';
 import type { NativeProgressPresentation, NativeProgressSession } from '../../library/progress-reads';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
@@ -150,6 +151,23 @@ export const routes: FakeRoute[] = [
         };
       }
       return savedResponse(state.session);
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/progressSessions\/([^/]+)\/journal$/,
+    story: ({ match }) => {
+      const sessionId = match?.[1];
+      if (!state || (sessionId !== progressInterfaceSessionId && sessionId !== earlierSessionId)) return;
+      const journal: ProgressSessionJournal = {
+        sessionId,
+        revision: 0,
+        startDate: null,
+        finishDate: null,
+        reflection: null,
+        assessment: { meaningRevision: 1, units: null },
+      };
+      return { status: 200, journal };
     },
   },
   {

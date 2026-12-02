@@ -23,12 +23,12 @@ export declare function usesPermissionFormulaBatch(values: readonly unknown[]): 
 /** These compiled Subject checks cannot visit grants or assignments without a
  * subject key or delegation. All other argument shapes keep their general quote. */
 export declare function anonymousSubjectFormulaBound(values: readonly unknown[]): {
-    bytes: number;
     keys: number;
     points: number;
     witnesses: number;
     rows: number;
     emptySeeks: number;
+    bytes: number;
 } | null;
 /** Kernel-owned request evidence, populated by the one authoritative actor point read.
  * Identity and this record must come from verified Auth/Access, never request JSON.

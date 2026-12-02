@@ -199,6 +199,7 @@ export declare function contentDeclaredEvents(): Readonly<{
         watchId: Type.TString;
     }>;
     'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
+    'com.rezics.content.favorite.changed.v1': Type.TObject<{}>;
     'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
     'com.rezics.content.board.slow-mode.changed.v1': Type.TObject<{
@@ -246,6 +247,9 @@ export declare function contentDeclaredEvents(): Readonly<{
     'com.rezics.content.knowledge.notebook.renamed.v1': Type.TObject<{
         notebookId: Type.TString;
         metadataRevisionId: Type.TString;
+    }>;
+    'com.rezics.content.knowledge.collaborator.changed.v1': Type.TObject<{
+        notebookId: Type.TString;
     }>;
     'com.rezics.content.knowledge.document.created.v1': Type.TObject<{
         notebookId: Type.TString;

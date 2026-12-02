@@ -47,15 +47,15 @@ import { knowledgeNotebookOwner } from './knowledge-store.ts';
 
 const exposure = 'gate:knowledge_collaboration';
 const resourceTypes = ['content.knowledge_notebook'];
-const base = '/v1/knowledge/notebooks/:notebookId/collaboration';
-const documentPath = '/v1/knowledge/notebooks/:notebookId/collaboration/documents/:documentId';
+const base = '/v1/knowledge/notebooks/:id/collaboration';
+const documentPath = '/v1/knowledge/notebooks/:id/collaboration/documents/:documentId';
 const management = '/v1/accounts/:accountId/knowledge/notebooks/:notebookId/collaborators';
 
 function collaborationSchemas() {
   return memoizedValue(collaborationSchemas, () => {
     const role = t.Union([t.Literal('reader'), t.Literal('editor')]);
-    const notebook = { notebookId: KnowledgeIdSchema };
-    const managementParams = { accountId: KnowledgeIdSchema, ...notebook };
+    const notebook = { id: KnowledgeIdSchema };
+    const managementParams = { accountId: KnowledgeIdSchema, notebookId: KnowledgeIdSchema };
     const collaborator = t.Object({ accountId: KnowledgeIdSchema, role });
     const realm = t.Object({ realmId: KnowledgeIdSchema, role });
     return {
@@ -149,7 +149,7 @@ export function knowledgeCollaborationRoutes(app: ReturnType<typeof knowledgeRou
         response: { 200: withHeaders(strictContentSchema(schema.metadata), responseHeaders), ...failures() },
         detail: readDetail('knowledge_notebook.collaboration'),
       },
-      async ({ params: { notebookId }, actor, admission, job, session }) => {
+      async ({ params: { id: notebookId }, actor, admission, job, session }) => {
         const context = { actor: requireAccount(actor), deadline: job.deadline };
         const result = await operation(() =>
           admission.run('normal', job, async () => {
@@ -192,7 +192,7 @@ export function knowledgeCollaborationRoutes(app: ReturnType<typeof knowledgeRou
         response: { 200: withHeaders(strictContentSchema(KnowledgeOutlineSchema), responseHeaders), ...failures() },
         detail: readDetail('knowledge_notebook.collaboration_outline'),
       },
-      async ({ params: { notebookId }, query, actor, admission, job, session }) => {
+      async ({ params: { id: notebookId }, query, actor, admission, job, session }) => {
         const context = { actor: requireAccount(actor), deadline: job.deadline };
         const result = await operation(() =>
           admission.run('normal', job, async () => {
@@ -224,7 +224,7 @@ export function knowledgeCollaborationRoutes(app: ReturnType<typeof knowledgeRou
         },
         detail: readDetail('knowledge_document.collaboration_read'),
       },
-      async ({ params: { notebookId, documentId }, actor, admission, job, session }) => {
+      async ({ params: { id: notebookId, documentId }, actor, admission, job, session }) => {
         const context = { actor: requireAccount(actor), deadline: job.deadline };
         const result = await operation(() =>
           admission.run('normal', job, async () => {
@@ -247,7 +247,7 @@ export function knowledgeCollaborationRoutes(app: ReturnType<typeof knowledgeRou
         },
         detail: readDetail('knowledge_document.collaboration_compare', 'knowledge_notebook:revise'),
       },
-      async ({ params: { notebookId, documentId }, query, actor, admission, job, session }) => {
+      async ({ params: { id: notebookId, documentId }, query, actor, admission, job, session }) => {
         const context = { actor: requireAccount(actor), deadline: job.deadline };
         const result = await operation(() =>
           admission.run('normal', job, async () => {
@@ -282,7 +282,7 @@ export function knowledgeCollaborationRoutes(app: ReturnType<typeof knowledgeRou
           'x-rate-limit': writeRate(),
         },
       },
-      async ({ params: { notebookId, documentId }, body, request, actor, admission, job, session }) => {
+      async ({ params: { id: notebookId, documentId }, body, request, actor, admission, job, session }) => {
         const viewer = requireAccount(actor);
         const context = commandContext(request, job.deadline);
         const result = await operation(() =>

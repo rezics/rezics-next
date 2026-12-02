@@ -75,7 +75,10 @@ async function race<T>(
 test('a direct grant revision that wins its row lock fences even an exact wallet replay', async () => {
   const { bookId, assetId, accountId, recipientId, raw, wallet } = await fixture();
   const input = { accountId, assetId, recipientId, operationId: 'transfer', amount: '30' };
-  expect(await wallet.transfer(input)).toEqual({ kind: 'ok', value: { operationId: 'transfer' } });
+  expect(await wallet.transfer(input)).toEqual({
+    kind: 'ok',
+    value: { operationId: 'transfer', transactionId: expect.any(String) },
+  });
   const where = "route=0 AND resource_id=$1 AND subject_id=$2 AND action='gate:economy'";
   const key = [GLOBAL_CONTEXT.id, accountId];
   const replay = await race(

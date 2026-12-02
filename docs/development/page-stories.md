@@ -69,6 +69,15 @@ See [Storybook for web and UI](storybook.md) for review catalogue rules and the 
 and receipt recovery after an interrupted response. The [Economy capability evidence](../goals/economy.capabilities.md)
 links the native settlement, mounted permissions and installed-client checks.
 
+## Private wallet actions
+
+At `/economy/wallet`, `apps/web/src/stories/commerce/economy/wallet-transfer.stories.tsx#SendAndRecoverReceipt`
+reviews a transfer, recovers a lost response and opens the debit receipt. `#ReadIncomingReceipt` opens the
+recipient's credit receipt with the wallet read scope. The Wallet funding section is illustrated by
+`apps/web/src/stories/commerce/economy/wallet-funding.stories.tsx#DepositReviewAndRetry`, `#ReviewWithdrawal`
+and `#ReopenWithdrawalReceipt`. The [Economy capability evidence](../goals/economy.capabilities.md) links the
+mounted API and scheduled worker scenarios.
+
 ## Installed Account, Search and Settings journeys
 
 The following entries exercise the installed page components with synthetic sessions and responses. The same
@@ -376,6 +385,19 @@ Decision: Library states with an existing API but no exact story export are `mis
 `apps/web/src/stories/account/inbox/notice-details.stories.tsx#Reply` opens the exact notice read using the reply from
 the mixed Inbox fixture. `#ReportOutcome` shows a reporter receipt with unavailable target context and the captured
 Unread return address. Both stories mount the signed-in Inbox Detail route with illustrative native responses.
+
+## apps/web/src/routes/messages.tsx
+
+`apps/web/src/stories/account/messaging/messaging.stories.tsx#Inbox` and `#InboxPhone` render a granted account's
+conversation list with incoming and outgoing requests on desktop and phone. `#Empty`, `#RecoverInbox` and `#Closed`
+show an empty inbox, recovery after a failed read and denial on a deep link. `#AcceptRequest` opens a request and
+switches to the active conversation after acceptance. `#ExistingDirectFromProfile` opens an existing request from
+the public profile's message address.
+
+`#GroupConversation` and `#GroupConversationPhone` show group history and management at both widths.
+`#RetrySend` checks replay of a failed send through the same command ID. `#LeaveGroup` withdraws an invitation
+and checks that departure removes the conversation and its history from view. The stories mount the routed workspace
+with illustrative Messaging port responses. Native SDK verification runs separately.
 
 ## apps/web/src/routes/library/collections.tsx
 

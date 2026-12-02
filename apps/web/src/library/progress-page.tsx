@@ -3,8 +3,10 @@ import { ResultEmptyState } from '../search/result-empty-state';
 import { progressDecimalIssue } from './progress-decimal-input';
 import { ProgressDecimalInput } from './progress-decimal-input-field';
 import { progressAddressIssue, progressIndexAddress } from './progress-address';
+import { LibraryReturnLink } from './library-return-link';
 import { ProgressAddressCorrection } from './progress-address-correction';
 import { Exposure, useOperation } from '../kernel/exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Field, FieldLabel, FieldLegend } from '@rezics/ui/shadcn/field';
@@ -212,18 +214,29 @@ const progressOperations = [
   'progress_session.abandon',
 ] as const;
 
-/** Mounted by the real route: loader provenance is authority only for SSR/initial hydration. */
-export function CurrentViewerProgressIndexPage({
-  loader,
-  requested,
-  returnSelection,
-  sourceReturnTo,
-}: {
+type CurrentViewerProgressIndexProps = {
   loader: CurrentViewerProgressIndex;
   requested: { subjectId?: string; state?: string; mode?: string; profileId?: string; cursor?: string };
   returnSelection?: ProgressIndexReturnSelection | undefined;
   sourceReturnTo?: string | undefined;
-}) {
+};
+
+export function CurrentViewerProgressIndexPage(props: CurrentViewerProgressIndexProps) {
+  return (
+    <>
+      {!props.requested.subjectId && <LibraryReturnLink />}
+      <CurrentViewerProgressIndexContent {...props} />
+    </>
+  );
+}
+
+/** Mounted by the real route: loader provenance is authority only for SSR/initial hydration. */
+function CurrentViewerProgressIndexContent({
+  loader,
+  requested,
+  returnSelection,
+  sourceReturnTo,
+}: CurrentViewerProgressIndexProps) {
   const renderedSession = useSession();
   const client = useQueryClient();
   const router = useRouter();
@@ -246,14 +259,32 @@ export function CurrentViewerProgressIndexPage({
   const viewer = hydrated ? scoped.subject : loader.viewer;
   const allowed = hydrated ? progressIndexAdmission(client, 'progress_session.list', admitted) : loader.page.signedIn;
   const address = useHistoryAddress('/library/progress', requested.cursor, locale);
-  const scope = JSON.stringify([viewer, scoped.viewer, subjectId, state, mode, profileId, cursor, locale, address.key]);
+  const listEpisode = store.version('progress_session.list');
+  const scope = JSON.stringify([
+    viewer,
+    scoped.viewer,
+    listEpisode,
+    subjectId,
+    state,
+    mode,
+    profileId,
+    cursor,
+    locale,
+    address.key,
+  ]);
   const origin = useProgressEpisode(
     scope,
     () => {
       if (getLocale() !== locale || !address.isCurrent()) return false;
       if (!hydrated) return !!viewer && allowed;
       const now = progressIndexSession(client, renderedSession);
-      return !!viewer && store.read().viewer === scoped.viewer && now.state === 'signed-in' && now.subject === viewer;
+      return (
+        !!viewer &&
+        store.read().viewer === scoped.viewer &&
+        store.version('progress_session.list') === listEpisode &&
+        now.state === 'signed-in' &&
+        now.subject === viewer
+      );
     },
     () => store.read().subject !== viewer,
     () => !hydrated || progressIndexAdmission(client, 'progress_session.list', admitted),
@@ -295,24 +326,27 @@ export function CurrentViewerProgressIndexPage({
   const query = useQuery({
     ...personalRead,
     queryKey,
-    queryFn: async () => {
-      const currentRead = () => origin.isCurrent() && store.dispatchVersion('progress_session.list') === listVersion;
-      if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
-      try {
-        const readCursor = readCursorOverride.current === undefined ? cursor : readCursorOverride.current;
-        readCursorOverride.current = undefined;
-        const readAddress = { ...requested };
-        if (readCursor === null) delete readAddress.cursor;
-        else readAddress.cursor = readCursor;
-        const result = await readCurrentViewerProgressIndex({
-          data: readAddress,
-        });
-        if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
-        return readCursor === cursor ? result : { ...result, requested: { ...result.requested, cursor } };
-      } catch (error) {
-        if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
+    queryFn: async ({ signal }) => {
+      // The Query observer may start the read before the new controls' layout effects mount.
+      const currentRead = () =>
+        !signal.aborted &&
+        !origin.retired &&
+        origin.validate() &&
+        origin.available() &&
+        store.dispatchVersion('progress_session.list') === listVersion;
+      if (!currentRead()) throw new CancelledError();
+      const readCursor = readCursorOverride.current === undefined ? cursor : readCursorOverride.current;
+      readCursorOverride.current = undefined;
+      const readAddress = { ...requested };
+      if (readCursor === null) delete readAddress.cursor;
+      else readAddress.cursor = readCursor;
+      const result = await readCurrentViewerProgressIndex({ data: readAddress, signal }).catch((error: unknown) => {
+        if (!currentRead()) throw new CancelledError();
         throw error;
-      }
+      });
+      if (!currentRead()) throw new CancelledError();
+      if (result.requested.cursor !== readCursor) throw new Error('Progress response cursor mismatch');
+      return readCursor === cursor ? result : { ...result, requested: { ...result.requested, cursor } };
     },
     enabled: personalRead.enabled && hydrated && !!viewer && allowed && !addressIssue,
     // Do not duplicate the bounded loader read on hydration. Invalidations still refetch.
@@ -458,6 +492,7 @@ export function CurrentViewerProgressIndexPage({
     return unsubscribe;
   }, [client, instance, router, visit.visit, windowIdentity, windowKey]);
   const admittedCursor = result?.page.admittedCursor === undefined ? cursor : result.page.admittedCursor;
+  // Render from the response provenance. Committing or moving a window still requires mounted controls.
   const pageCanAdmitWindow =
     hydrated &&
     allowed &&
@@ -466,12 +501,14 @@ export function CurrentViewerProgressIndexPage({
     (result?.page.viewerState === undefined || result.page.viewerState === 'signed_in') &&
     !result?.page.addressIssue &&
     !addressIssue &&
-    origin.isCurrent() &&
-    source.isCurrent() &&
+    !origin.retired &&
+    origin.validate() &&
+    !source.retired &&
+    source.validate() &&
     store.dispatchVersion('progress_session.list') === listVersion &&
     progressIndexAdmission(client, 'progress_session.list', admitted);
   useLayoutEffect(() => {
-    if (!pageCanAdmitWindow || admittedCursor === undefined) return;
+    if (!pageCanAdmitWindow || admittedCursor === undefined || !origin.isCurrent() || !source.isCurrent()) return;
     const existing = client.getQueryData<ProgressIndexWindowState>(windowKey);
     let next: ProgressIndexWindowState;
     if (existing?.identity !== windowIdentity) {
@@ -541,7 +578,7 @@ export function CurrentViewerProgressIndexPage({
     progressIndexAdmission(client, 'progress_session.list', admitted);
   const exactWindow = windows?.identity === windowIdentity && windows.current === admittedCursor ? windows : undefined;
   const moveWindow = (kind: ProgressIndexWindowMove, target: ProgressIndexCoordinate, keyboard: boolean) => {
-    if (!pageCanAdmitWindow || admittedCursor === undefined || !currentReadAllowed()) return;
+    if (!pageCanAdmitWindow || admittedCursor === undefined || !currentReadAllowed() || !source.isCurrent()) return;
     const base = exactWindow ?? startProgressIndexWindows(windowIdentity, admittedCursor);
     if (base.current === undefined) return;
     const move = crypto.randomUUID();
@@ -645,13 +682,28 @@ export function CurrentViewerProgressIndexPage({
   };
   if (addressIssue || (matches(result) && result?.page.addressIssue))
     return <ProgressAddressCorrection address={requested} issue={addressIssue ?? result?.page.addressIssue} />;
-  if (!viewer && result?.page.viewerState === 'signed_out')
+  if (!viewer && (hydrated ? renderedSession.state === 'signed-out' : loader.page.viewerState === 'signed_out'))
     return (
       <article className="max-w-4xl space-y-6">
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="status">{m.library_progress_discovery_signed_out()}</p>
       </article>
     );
+  if (hydrated && !allowed && viewer && scoped.observation) {
+    const exposure = client.getQueryState(viewerExposureQuery(scoped.observation).queryKey);
+    const decision = exposure?.data;
+    if (exposure?.status === 'error' || decision?.state === 'unavailable' || decision?.subject === viewer)
+      return (
+        <article className="max-w-4xl space-y-6">
+          <PageHeading>{m.library_progress_heading()}</PageHeading>
+          <p role="status">
+            {exposure?.status === 'error' || decision?.state === 'unavailable'
+              ? m.library_progress_unavailable()
+              : m.library_progress_discovery_forbidden()}
+          </p>
+        </article>
+      );
+  }
   if (origin.retired || source.retired || query.isError || !matches(result))
     return (
       <article className="max-w-4xl space-y-6">
@@ -669,9 +721,14 @@ export function CurrentViewerProgressIndexPage({
             current={authority?.isCurrent}
           />
         ) : null}
+        {!viewer && renderedSession.state === 'unavailable' ? (
+          <p role="status">{m.library_progress_unavailable()}</p>
+        ) : null}
         {viewer && allowed ? (
           <>
-            <p role="status">{m.library_progress_unavailable()}</p>
+            <p role="status">
+              {query.isFetching ? m.library_progress_discovery_loading() : m.library_progress_unavailable()}
+            </p>
             <ProgressAddressCorrection address={requested} pending={query.isFetching} />
             <Button
               variant="outline"
@@ -715,6 +772,8 @@ export function CurrentViewerProgressIndexPage({
           if (admittedCursor === null) delete readAddress.cursor;
           else if (admittedCursor !== undefined) readAddress.cursor = admittedCursor;
           const response = await readCurrentViewerProgressIndex({ data: readAddress });
+          if (response.requested.cursor !== (readAddress.cursor ?? null))
+            throw new Error('Progress review cursor mismatch');
           const fresh = { ...response, requested: { ...response.requested, cursor } };
           if (!matches(fresh)) throw new Error('Progress review origin mismatch');
           return fresh.page.sessions.find((row) => row.id === id) ?? null;
@@ -791,10 +850,9 @@ function ProgressIndexPageContent({
     const subject = page.selectedSubject;
     return subject ? [pickerSubject(subject)] : [];
   });
-  const [filterSubject, setFilterSubject] = useState<ProgressPickerSubject[]>(() => {
-    const subject = page.selectedSubject;
-    return subject ? [pickerSubject(subject)] : [];
-  });
+  const [filterSubjectSelection, setFilterSubject] = useState<ProgressPickerSubject[]>();
+  const filterSubject = filterSubjectSelection ?? (page.selectedSubject ? [pickerSubject(page.selectedSubject)] : []);
+  const filterSubjectId = filterSubjectSelection === undefined ? page.subjectId : filterSubjectSelection[0]?.id;
   const [filterKind, setFilterKind] = useState<'none' | 'state' | 'mode' | 'profile'>(() =>
     page.state ? 'state' : page.mode ? 'mode' : page.profileId ? 'profile' : 'none',
   );
@@ -821,7 +879,7 @@ function ProgressIndexPageContent({
   const [pending, setPending] = useState(false);
 
   const discoveryAddress = {
-    ...(filterSubject[0] ? { subjectId: filterSubject[0].id } : {}),
+    ...(filterSubjectId ? { subjectId: filterSubjectId } : {}),
     ...(filterKind === 'state' && filterValue ? { state: filterValue } : {}),
     ...(filterKind === 'mode' && filterValue ? { mode: filterValue } : {}),
     ...(filterKind === 'profile' && filterValue.trim() ? { profileId: filterValue.trim() } : {}),
@@ -896,7 +954,7 @@ function ProgressIndexPageContent({
       setPending(false);
       const next = page.selectedSubject;
       setChosen(next ? [pickerSubject(next)] : []);
-      setFilterSubject(next ? [pickerSubject(next)] : []);
+      setFilterSubject(undefined);
       setFilterKind(page.state ? 'state' : page.mode ? 'mode' : page.profileId ? 'profile' : 'none');
       setFilterValue(page.state ?? page.mode ?? page.profileId ?? '');
     }
@@ -1205,9 +1263,9 @@ function ProgressIndexPageContent({
         ) : null
       }
       loadingStatus={
-        loading ? (
+        loading || page.cursorRestarted ? (
           <p role="status" aria-live="polite">
-            {m.library_progress_discovery_loading()}
+            {loading ? m.library_progress_discovery_loading() : m.library_progress_history_restarted()}
           </p>
         ) : null
       }
@@ -1235,13 +1293,16 @@ function ProgressIndexPageContent({
               <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
                 {m.library_progress_address_apply()}
               </Link>
-              {filterSubject.length ? (
+              {filterSubjectId ? (
                 <Button type="button" variant="ghost" onClick={() => setFilterSubject([])}>
                   {m.library_progress_address_clear()}
                 </Button>
               ) : null}
             </div>
           </div>
+          {filterSubjectId && !filterSubject.length ? (
+            <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>
+          ) : null}
           <details open={filterKind !== 'none' || undefined} className="group border-t border-border pt-3">
             <LibraryDisclosureSummary className="text-sm">
               {m.library_progress_discovery_filter_by()}

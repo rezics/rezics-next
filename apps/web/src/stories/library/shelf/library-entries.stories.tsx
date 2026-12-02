@@ -6,6 +6,8 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { displayLibraryTitle } from '../../../library/title';
 import { PageStory, exposureStory, libraryEntriesReady, libraryHeadingReady, pageReady, pagePaths } from '../../page';
 import entries from '../../../kernel/recorded/library-entries.json';
+import progress from '../../../kernel/recorded/library-progress-session.json';
+import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
 import {
   setLibraryEntriesStoryMode,
   setLibraryTypesStoryState,
@@ -306,6 +308,100 @@ function memberShelf(state: Parameters<typeof setLibraryMemberStoryState>[0]) {
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
 }
+
+function prepareProgressShelf() {
+  memberShelf('populated');
+  setLibraryProgressStoryMode('owner-discovery');
+  return () => {
+    setLibraryEntriesStoryMode('recorded');
+    setContinueStorySize(6);
+    setLibraryNavigationStoryState({});
+    setLibraryProgressStoryMode('recorded');
+  };
+}
+
+async function enterLinkOrButton(control: HTMLElement) {
+  control.focus();
+  await expect(control).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+}
+
+async function openLibraryDestinations(canvasElement: HTMLElement) {
+  const main = within(await within(canvasElement).findByRole('main'));
+  const trigger = await main.findByRole('button', {
+    name: `${m.library_nav_tracked_entries()} ${m.library_nav_selector()}`,
+  });
+  await enterLinkOrButton(trigger);
+  return within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.library_nav_selector() }),
+  );
+}
+
+export const OwnerProgressRoundTrip: Story = {
+  name: 'Open a reading record from Library and return',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareProgressShelf} />
+  ),
+  play: async (context) => {
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const libraryHref = `/${getLocale()}/library`;
+    const indexHref = `${libraryHref}/progress`;
+    const session = progress.progressSession;
+    await libraryEntriesReady(context);
+    const destinations = await openLibraryDestinations(canvasElement);
+    const progressLink = await destinations.findByRole('link', { name: m.library_progress_heading() });
+    await expect(progressLink).toHaveAttribute('href', indexHref);
+    const links = destinations.getAllByRole('link');
+    links[0]!.focus();
+    for (const link of links) {
+      if (link === progressLink) break;
+      await userEvent.tab();
+    }
+    await expect(progressLink).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+
+    await canvas.findByRole('heading', { level: 1, name: m.library_progress_heading() });
+    const record = await canvas.findByRole('link', { name: session.subject.label, exact: true });
+    await expect(record).toHaveAttribute('href', `${indexHref}/${session.id}`);
+    await enterLinkOrButton(record);
+    const changes = await canvas.findByRole('region', { name: m.library_progress_changes() });
+    await expect(within(changes).getByText(session.locator)).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.library_progress_return_to_progress() });
+    await expect(back).toHaveAttribute('href', indexHref);
+    await enterLinkOrButton(back);
+
+    const restored = await canvas.findByRole('link', { name: session.subject.label, exact: true });
+    await expect(restored).toHaveAttribute('href', `${indexHref}/${session.id}`);
+    await waitFor(() => expect(restored.closest('[data-progress-session-id]')).toHaveFocus());
+    const library = await canvas.findByRole('link', { name: m.library_export_return_library() });
+    await expect(library).toHaveAttribute('href', libraryHref);
+    await enterLinkOrButton(library);
+    await libraryEntriesReady(context);
+  },
+};
+
+export const OwnerProgressWithheld: Story = {
+  name: 'Library destinations with reading progress withheld',
+  parameters: { admitted: ['personal_library', 'collections'] },
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareProgressShelf} />
+  ),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const destinations = await openLibraryDestinations(context.canvasElement);
+    await expect(await destinations.findByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(destinations.queryByRole('link', { name: m.library_progress_heading() })).toBeNull();
+    await expect(
+      context.canvasElement.ownerDocument.querySelector(`a[href="/${getLocale()}/library/progress"]`),
+    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
+  },
+};
 
 function mountedShelfRows(canvasElement: HTMLElement) {
   return canvasElement.querySelectorAll('[data-personal-library-shelf-focus] :is(tbody > tr, [data-slot="list-row"])');

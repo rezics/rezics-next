@@ -50,14 +50,17 @@ export const HomeReadingDiscovery: Story = {
     const topicLinks = within(await canvas.findByRole('navigation', { name: 'Browse by topic' }));
     const reading = canvas.getByRole('region', { name: 'A chapter at a time' });
     expect(reading.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
+    expect(within(reading).getByRole('heading', { name: 'Ulysses', level: 3 })).toBeVisible();
     const selection = canvas.getByRole('region', { name: 'Families and their cities' });
     expect(selection.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
+    expect(within(selection).getByRole('heading', { name: 'Dream of the Red Chamber', level: 3 })).toBeVisible();
     expect(canvas.queryByRole('heading', { name: 'REZICS Desktop' })).not.toBeInTheDocument();
 
     await userEvent.click(topicLinks.getByRole('link', { name: 'City life' }));
     await canvas.findByRole('heading', { name: 'City life', level: 1 });
     const results = within(canvas.getByRole('list', { name: 'Book results' }));
     expect(results.getAllByRole('listitem')).toHaveLength(2);
+    expect(results.getByRole('heading', { name: 'Les Misérables', level: 2 })).toBeVisible();
     await userEvent.click(results.getByRole('link', { name: 'Les Misérables' }));
     await canvas.findByRole('heading', { name: 'Les Misérables', level: 1 });
     await userEvent.click(canvas.getByRole('link', { name: 'Back to City life' }));
@@ -72,6 +75,7 @@ export const HomeReadingDiscovery: Story = {
     const guide = await canvas.findByRole('region', { name: 'Explore the classics' });
     await userEvent.click(within(guide).getByRole('link', { name: 'Explore the classics' }));
     await canvas.findByRole('heading', { name: 'Explore the classics', level: 1 });
+    expect(canvas.getByRole('heading', { name: 'Dream of the Red Chamber', level: 2 })).toBeVisible();
     expect(canvas.getByText('Follow the Rostovs and Bolkonskys through the Napoleonic wars.')).toBeVisible();
   },
 };
@@ -148,6 +152,7 @@ export const HomeTabCarousel: Story = {
     await userEvent.click(contents.getByRole('link', { name: title }));
     const results = within(await canvas.findByRole('list', { name: 'Book results' }));
     expect(results.getAllByRole('listitem')).toHaveLength(1);
+    expect(results.getByRole('heading', { name: title, level: 2 })).toBeVisible();
     expect(results.getByRole('link', { name: title })).toBeVisible();
   },
 };

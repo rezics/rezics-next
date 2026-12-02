@@ -77,7 +77,7 @@ export function MyLogsCurrentViewer({
   const locale = getLocale();
   const address = useHistoryAddress('/library/logs', myLogsSearch({ cursor }).cursor, locale);
   const origin = useHistoryCurrentOrigin(
-    JSON.stringify(['/library/logs', locale]),
+    address.key,
     logOperations,
     initial.page.state === 'loaded' ? initial.sessionSubject : null,
   );

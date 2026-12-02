@@ -131,6 +131,8 @@ test('a local worker recovers legacy intake and a lost claim while live and obso
   );
   for (const id of [target.assetId, 'different-asset'])
     success(await ledger.provisionAsset({ id, scale: 0, transferable: true }));
+  const wallet = { accountId, assetId: target.assetId };
+  success(await ledger.issue({ ...wallet, amount: '40', operationId: 'withdrawal-opening' }));
 
   const migration = await Bun.file(
     new URL('../../db/economy/migrations/20261121080500_economy_test_funding_lane.sql', import.meta.url),
@@ -219,18 +221,29 @@ test('a local worker recovers legacy intake and a lost claim while live and obso
      WHERE book_id = $1 AND intent_id = $2`,
     [target.bookId, intentId],
   );
+  const withdrawal = await native.port.begin({ ...deposit('withdrawal', '30'), direction: 'withdrawal' });
+  expect(success(await ledger.readBalance(wallet))).toMatchObject({
+    posted: '40',
+    held: '30',
+    available: '10',
+  });
   const client = await createWorkClient(db.url);
   try {
     expect(await runWorker('development', target)).toMatchObject({
       installed: { schedule: '*/10 * * * * *', queueName: 'maintenance', context: target },
       stale: { kind: 'disabled' },
-      advanced: { kind: 'advanced', attempted: 2, acknowledged: 2 },
+      advanced: { kind: 'advanced', attempted: 3, acknowledged: 3 },
     });
     expect(success(await store.read(intentId))).toMatchObject({
       phase: 'confirmed',
       confirmedMovementId: evidence.observation.movementId,
     });
     expect(success(await store.read(legacyIntentId))).toMatchObject({ phase: 'confirmed' });
+    expect(success(await store.read(withdrawal.intentId))).toMatchObject({ phase: 'confirmed' });
+    const { entries } = success(await ledger.readStatement({ ...wallet, limit: 10 }));
+    expect(entries.filter((entry) => entry.kind === 'withdrawal')).toMatchObject([
+      { postedDelta: '-30', heldDelta: '-30' },
+    ]);
     const claimRows = await pool.query(
       `SELECT action, acknowledgment IS NOT NULL AS acknowledged FROM economy.funding_dispatch_claim
        WHERE book_id = $1 AND intent_id = $2 ORDER BY action DESC`,
@@ -246,7 +259,7 @@ test('a local worker recovers legacy intake and a lost claim while live and obso
       [target.bookId, unrelated],
     );
     expect(untouched.rows).toEqual([{ count: unrelated.length }]);
-    expect(success(await ledger.readBalance({ accountId, assetId: target.assetId })).posted).toBe('507');
+    expect(success(await ledger.readBalance(wallet))).toMatchObject({ posted: '517', held: '0', available: '517' });
 
     const pending = await native.port.begin(deposit('production-disabled', '25'));
     expect(await runWorker('production', target)).toEqual({
@@ -255,7 +268,7 @@ test('a local worker recovers legacy intake and a lost claim while live and obso
       advanced: null,
     });
     expect(success(await store.read(pending.intentId))).toMatchObject({ phase: 'submitted' });
-    expect(success(await ledger.readBalance({ accountId, assetId: target.assetId })).posted).toBe('507');
+    expect(success(await ledger.readBalance(wallet)).posted).toBe('517');
   } finally {
     await client.deleteSchedule(ECONOMY_TEST_FUNDING_WORK.scheduleName);
     await client.close();

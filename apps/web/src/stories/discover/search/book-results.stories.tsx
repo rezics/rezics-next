@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useRef } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -86,14 +86,18 @@ function BookOverlayReturn() {
   );
 }
 
-async function tabTo(element: HTMLElement) {
-  for (let step = 0; step < 160 && element.ownerDocument.activeElement !== element; step++) await userEvent.tab();
-  await expect(element).toHaveFocus();
+async function tabTo(target: () => HTMLElement | null, tab: () => Promise<void>) {
+  for (let step = 0; step < 80; step++) {
+    const element = target();
+    if (element && element.ownerDocument.activeElement === element) return element;
+    await tab();
+  }
+  throw new Error('Tab did not reach the current Search control.');
 }
 
 const bookOverlayReturn: Story = {
   render: () => <BookOverlayReturn />,
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
     await pageReady({ canvasElement });
     const visit = await waitFor(() => {
       const host = canvasElement.querySelector<HTMLDivElement>('[data-book-overlay-return-story]');
@@ -106,35 +110,52 @@ const bookOverlayReturn: Story = {
     const resultName = { name: m.search_results() };
     const subjectId = '0193c000-0000-7000-8000-000000001150';
     const resultLink = `a[data-slot="list-row-link"][href*="/subjects/${subjectId}/"]`;
-    const first = await canvas.findByRole('region', resultName);
+    const dialogName = { name: m.search_label() };
+    const dialog = within(await canvas.findByRole('dialog', dialogName));
+    const first = await dialog.findByRole('region', resultName);
     await expect(first.querySelector(resultLink)).toBeNull();
-    const more = await canvas.findByRole('link', { name: m.search_more() });
+    const moreName = { name: m.search_more() };
+    await dialog.findByRole('link', moreName);
+    // Storybook's Tab simulation can stall on a nested summary inside the closed coverage disclosure.
+    const refreshName = { name: m.search_context_refresh() };
+    const refresh = dialog.queryByRole('button', refreshName) ?? dialog.getByRole('link', refreshName);
+    refresh.focus();
+    const tab = () => userEvent.tab();
+    const more = await tabTo(() => dialog.queryByRole('link', moreName), tab);
     const cursor = new URLSearchParams(searchOverlayAt(more.getAttribute('href')!)?.search).get('cursor');
     await expect(cursor).toBeTruthy();
-    await tabTo(more);
     await userEvent.keyboard('{Enter}');
 
-    const findBook = () => waitFor(() => {
-      const link = canvas.getByRole('region', resultName).querySelector<HTMLAnchorElement>(resultLink);
-      if (!link) throw new Error('The exact page-two Book has not rendered');
-      return link;
-    });
-    const original = await findBook();
+    const bookLink = () =>
+      canvas.queryByRole('region', resultName)?.querySelector<HTMLAnchorElement>(resultLink) ?? null;
+    await waitFor(() => expect(bookLink()).toBeVisible());
+    const original = await tabTo(bookLink, tab);
+    const title = original.textContent!.trim();
+    const detail = original.getAttribute('href');
     const origin = router.state.location.publicHref;
     await expect(new URLSearchParams(searchOverlayAt(origin)?.search).get('cursor')).toBe(cursor);
-    await tabTo(original);
+    const detailReady = () =>
+      waitFor(() => {
+        expect(router.state.location.publicHref).toBe(detail);
+        expect(canvas.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+      });
     await userEvent.keyboard('{Enter}');
-    await canvas.findByRole('heading', { name: original.textContent!.trim(), level: 1 });
+    await detailReady();
 
     router.history.back();
-    const restored = await findBook();
-    await expect(router.state.location.publicHref).toBe(origin);
-    await expect(restored).toHaveFocus();
+    await waitFor(() => {
+      expect(router.state.location.publicHref).toBe(origin);
+      expect(bookLink()).toHaveFocus();
+    });
 
     router.history.forward();
-    await canvas.findByRole('heading', { name: original.textContent!.trim(), level: 1 });
+    await detailReady();
     router.history.back();
-    await expect(await findBook()).not.toHaveFocus();
+    await waitFor(() => {
+      expect(router.state.location.publicHref).toBe(origin);
+      expect(bookLink()).toBeVisible();
+      expect(within(canvas.getByRole('dialog', dialogName)).getByRole('combobox', dialogName)).toHaveFocus();
+    });
   },
 };
 

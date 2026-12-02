@@ -4,6 +4,14 @@ import { type Validator } from 'typebox/compile';
 export declare function initializeEventTypes(): void;
 /** Schema view retained for consumers that inspect event contracts. */
 export declare function EVENT_TYPES(): Readonly<{
+    readonly "com.rezics.geo.place.import-proposed.v1": Type.TObject<{
+        subjectId: Type.TString;
+        candidateId: Type.TString;
+    }>;
+    readonly "com.rezics.geo.place.boundary-proposed.v1": Type.TObject<{
+        subjectId: Type.TString;
+        boundaryCandidateId: Type.TString;
+    }>;
     readonly 'com.rezics.search.recent-changed.v1': Type.TObject<{
         accountId: Type.TString;
     }>;
@@ -382,6 +390,12 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.access.website-session-floor-advanced.v1': Type.TObject<{
         accountId: Type.TString;
     }>;
+    readonly 'com.rezics.access.authenticator-floor-advanced.v1': Type.TObject<{
+        accountId: Type.TString;
+    }>;
+    readonly 'com.rezics.access.device-session-floor-advanced.v1': Type.TObject<{
+        accountId: Type.TString;
+    }>;
     readonly 'com.rezics.access.authentication-fenced.v1': Type.TObject<{
         receiptId: Type.TString;
         accountId: Type.TString;
@@ -633,6 +647,7 @@ export declare function EVENT_TYPES(): Readonly<{
         revision: Type.TString;
         source: Type.TUnion<[Type.TLiteral<"account">, Type.TLiteral<"claim">]>;
     }>;
+    readonly 'com.rezics.commerce.payment_profile.updated.v1': Type.TObject<{}>;
     readonly 'com.rezics.commerce.payout_statement.updated.v1': Type.TObject<{
         statementId: Type.TString;
     }>;
@@ -1168,6 +1183,7 @@ export declare function EVENT_TYPES(): Readonly<{
         watchId: Type.TString;
     }>;
     readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
+    readonly 'com.rezics.content.favorite.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.board.slow-mode.changed.v1': Type.TObject<{
@@ -1215,6 +1231,9 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.content.knowledge.notebook.renamed.v1': Type.TObject<{
         notebookId: Type.TString;
         metadataRevisionId: Type.TString;
+    }>;
+    readonly 'com.rezics.content.knowledge.collaborator.changed.v1': Type.TObject<{
+        notebookId: Type.TString;
     }>;
     readonly 'com.rezics.content.knowledge.document.created.v1': Type.TObject<{
         notebookId: Type.TString;
@@ -1422,7 +1441,7 @@ export declare function EVENT_TYPES(): Readonly<{
     }>;
     readonly 'com.rezics.library.account-facts.purged.v1': Type.TObject<{
         accountId: Type.TString;
-        kind: Type.TUnion<[Type.TLiteral<"entry">, Type.TLiteral<"copy">, Type.TLiteral<"follow">, Type.TLiteral<"published_log">]>;
+        kind: Type.TUnion<[Type.TLiteral<"entry">, Type.TLiteral<"copy">, Type.TLiteral<"follow">, Type.TLiteral<"geo_subscription">, Type.TLiteral<"published_log">]>;
         examined: Type.TInteger;
         removed: Type.TInteger;
     }>;
@@ -1509,6 +1528,20 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.library.collection.listing.changed.v1': Type.TObject<{
         collectionId: Type.TString;
     }>;
+    readonly "com.rezics.library.geo-subscription.changed.v1": Type.TObject<{
+        subscriptionId: Type.TString;
+        revision: Type.TInteger;
+        state: Type.TUnion<[Type.TLiteral<"active">, Type.TLiteral<"paused">, Type.TLiteral<"deleted">]>;
+    }>;
+    readonly "com.rezics.geo.subscription.source.changed.v1": Type.TUnion<[Type.TObject<{
+        kind: Type.TUnion<[Type.TLiteral<"place">, Type.TLiteral<"activity">]>;
+        targetId: Type.TString;
+    }>, Type.TObject<{
+        kind: Type.TUnion<[Type.TLiteral<"place">, Type.TLiteral<"activity">]>;
+        targetId: Type.TString;
+        beforeVersionId: Type.TUnion<[Type.TString, Type.TNull]>;
+        afterVersionId: Type.TUnion<[Type.TString, Type.TNull]>;
+    }>]>;
     readonly 'com.rezics.launcher.release.published.v1': Type.TObject<{
         packageId: Type.TString;
         releaseId: Type.TString;

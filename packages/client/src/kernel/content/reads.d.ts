@@ -124,6 +124,15 @@ export type NativePostMetadata = Readonly<{
     title: string | null;
     subjectIds: readonly string[];
 }>;
+export type NativeThreadSearchMetadata = Readonly<{
+    title: string | null;
+    kind: ThreadView['kind'];
+    authorId: string;
+    boardId: string;
+    openingId: string;
+    openingAuthorId: string;
+    openingRevisionId: string | null;
+}>;
 export type { Actor };
 type Kind = 'board' | 'thread' | 'post' | 'revision';
 type Row = {
@@ -178,7 +187,7 @@ type BoardDisclosureHint = Readonly<{
     onFinal?: (final: BoardDisclosureFinal) => void;
 }>;
 export declare function withBoardDisclosure<T>(boardId: BoardId, board: BoardView, work: () => Promise<T>, decisions?: ReadDecisions, options?: Pick<BoardDisclosureHint, 'query' | 'expectedRevisions' | 'onFinal'>): Promise<T>;
-export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext, includeReportInspection?: boolean): Promise<ReadDecisions>;
+export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext, includeReportInspection?: boolean, time?: AuthoritativeTime): Promise<ReadDecisions>;
 type ProtectedWorkOpening = Readonly<{
     kind: 'protected-work';
     actor: Extract<Actor, {
@@ -190,7 +199,7 @@ type ScopedOpening = RevisionDisclosureReaderGate | ProtectedWorkOpening;
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
 export declare function readResource(row: Row, evidence: object, tombstone?: boolean, placeholder?: boolean, withheldReference?: boolean, opening?: ScopedOpening, revisionPubliclyWithheld?: boolean, postBenefit?: ContentPostBenefit): Resource;
 export declare function readBoard(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext): Promise<Anchored<import('./model.ts').BoardView | null>>;
-export declare function readBoardPageCandidateSnapshot<T>(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext, decisions: ReadDecisions, candidatePage: (client: AccessClient, partition: Partition) => Promise<T>): Promise<Readonly<{
+export declare function readBoardPageCandidateSnapshot<T>(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext, decisions: ReadDecisions, candidatePage: (client: AccessClient, partition: Partition) => Promise<T>, snapshotClient?: AccessClient): Promise<Readonly<{
     board: BoardView;
     anchor: Anchored<BoardView>;
     candidate: T;
@@ -204,7 +213,7 @@ export declare function selectBoardThreadCandidates(dependencies: ContentReadDep
 export declare function discloseBoardPageThreads(dependencies: ContentReadDependencies, boardId: BoardId, inputBaseline: BoardView, inputThreadIds: readonly string[], inputExpectedRevisions: ReadonlyMap<string, string>, inputContext: ReadContext, decisions: ReadDecisions, query?: string, inputSubjectScope?: {
     subjectId: string;
     placeId: string;
-}): Promise<Readonly<{
+}, snapshotClient?: AccessClient): Promise<Readonly<{
     items: readonly Anchored<ThreadView | null>[];
     boardAnchor: AnchoredPosition;
     parentAllowed: boolean;
@@ -289,14 +298,24 @@ export declare function readSubjectReactionCounts(dependencies: Pick<ContentRead
 export declare function readThread(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext & {
     authorRealmId?: string;
 }, retain?: RetainContentRead<ThreadView>): Promise<Anchored<ThreadView | null>>;
+/** Retain the same Thread, Board and opening disclosure for Search without projecting document bytes. */
+export declare function readThreadSearchMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext & {
+    authorRealmId?: string;
+}, retain?: RetainContentRead<NativeThreadSearchMetadata>): Promise<Anchored<NativeThreadSearchMetadata | null>>;
 /** Apply the exact Thread and opening checks without reading the document or resolving citations. */
-export declare function readThreadOpeningMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext): Promise<NativePostMetadata | null>;
+export declare function readThreadOpeningMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext, retain?: RetainContentRead<NativePostMetadata>): Promise<NativePostMetadata | null>;
+/** Retain the current published opening under ordinary viewer disclosure and its exact Realm. */
+export declare function readPublishedThreadOpeningMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext & {
+    authorRealmId: string;
+}, retain: RetainContentRead<NativePostMetadata>): Promise<Anchored<NativePostMetadata | null>>;
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
 export declare function readSubjectThread(dependencies: ContentReadDependencies, threadId: ThreadId, subjectId: string, placeId: string, context: ReadContext): Promise<Anchored<ThreadView | null>>;
 /** The same current Subject/place constraints as a point read, with native Board,
  * opening-post and Access evaluation batched across the selected thread keys. */
 export declare function readSubjectThreads(dependencies: ContentReadDependencies, threadIds: readonly ThreadId[], subjectId: string, placeId: string, context: ReadContext): Promise<readonly Anchored<ThreadView | null>[]>;
+/** For a bounded total, read the candidate range and ordinary Content disclosure from a single physical cut. */
+export declare function withSubjectThreadPopulation<T>(dependencies: ContentReadDependencies, context: ReadContext, subjectId: string, placeId: string, read: (client: AccessClient, disclose: (ids: readonly ThreadId[]) => Promise<readonly Anchored<ThreadView | null>[]>, time: AuthoritativeTime) => Promise<T>): Promise<T>;
 /** Internal exact-opening evidence. This shares the ordinary native resources,
  * board observation, ancestry, account fences and Access evaluator. It loads no
  * document bytes and cannot enumerate candidates or establish census coverage.

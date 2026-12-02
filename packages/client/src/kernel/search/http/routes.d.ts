@@ -180,11 +180,42 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             value: string;
                         }[];
                         filter?: any;
+                        geo?: {
+                            window: {
+                                kind: "viewport";
+                                bbox: [number, number, number, number];
+                            } | {
+                                kind: "radius";
+                                center: [number, number];
+                                radiusMeters: number;
+                            } | {
+                                kind: "contains";
+                                point: [number, number];
+                            } | {
+                                kind: "intersects";
+                                geometry: {
+                                    type: "Polygon";
+                                    coordinates: [number, number][][];
+                                } | {
+                                    type: "MultiPolygon";
+                                    coordinates: [number, number][][][];
+                                };
+                            } | {
+                                kind: "administrativeArea";
+                                subjectId: string;
+                            };
+                        };
+                        geoClusters?: {
+                            viewport: [number, number, number, number];
+                            zoom: number;
+                            limit?: number;
+                            cursor?: string;
+                        };
                         population?: {
                             realm: string;
                         };
                         spoilerThreshold?: number;
-                        sort?: "collections" | "id" | "name" | "rating" | "relevance";
+                        sort?: "collections" | "distance" | "id" | "name" | "rating" | "relevance";
                         limit?: number;
                         cursor?: string;
                         work?: string;
@@ -1254,6 +1285,14 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             };
                             as_of: string;
                         } | {
+                            items: {
+                                kind: "cluster";
+                                cellId: string;
+                                center: [number, number];
+                                count: number;
+                            }[];
+                            next: string | null;
+                        } | {
                             subjects: {
                                 id: string;
                                 type: string;
@@ -1366,6 +1405,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                             end: number;
                                         }[];
                                     }[];
+                                };
+                                geo?: {
+                                    versionId: string;
+                                    distanceMeters?: number;
                                 };
                                 descriptions?: Record<string, string>;
                                 facts?: Record<string, ({
@@ -1536,6 +1579,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                             };
                                         } | null;
                                     } | null;
+                                    geo?: {
+                                        versionId: string;
+                                        distanceMeters?: number;
+                                    };
                                     descriptions?: Record<string, string>;
                                     facts?: Record<string, ({
                                         kind: "item";
@@ -1681,6 +1728,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                             };
                                         } | null;
                                     } | null;
+                                    geo?: {
+                                        versionId: string;
+                                        distanceMeters?: number;
+                                    };
                                     descriptions?: Record<string, string>;
                                     facts?: Record<string, ({
                                         kind: "item";
@@ -1830,6 +1881,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                             };
                                         } | null;
                                     } | null;
+                                    geo?: {
+                                        versionId: string;
+                                        distanceMeters?: number;
+                                    };
                                     descriptions?: Record<string, string>;
                                     facts?: Record<string, ({
                                         kind: "item";
@@ -1981,6 +2036,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         };
                                     } | null;
                                 } | null;
+                                geo?: {
+                                    versionId: string;
+                                    distanceMeters?: number;
+                                };
                                 descriptions?: Record<string, string>;
                                 facts?: Record<string, ({
                                     kind: "item";
@@ -2094,6 +2153,17 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             detail: unknown;
                             errors: unknown;
                         };
+                        404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
                         409: Response | {
                             type: unknown;
                             title: unknown;
@@ -2106,6 +2176,16 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             errors: unknown;
                         };
                         422: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        } | {
                             type: unknown;
                             title: unknown;
                             status: number;

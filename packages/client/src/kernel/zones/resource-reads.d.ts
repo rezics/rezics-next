@@ -159,7 +159,7 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
         }[];
         next: string | null;
     }>;
-    page: (actor: ZoneActor, id: string, route: string | null, deadline: number) => Promise<{
+    page: (actor: ZoneActor, id: string, route: string | null, deadline: number, expectedRevision?: string) => Promise<{
         zone: {
             id: string;
             revision: string;

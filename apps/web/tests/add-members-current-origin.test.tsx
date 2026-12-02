@@ -6,7 +6,6 @@ import * as start from '../.storybook/react-start';
 import members from '../src/kernel/recorded/library-collection-members.json';
 import type { CollectionWriteResult } from '../src/library/collection-edit';
 
-// UNRUN: deferred component regressions for integration. Reuse installed DOM and recorded subjects.
 // The picker fixture and controlled BFF results do not prove native authorization or browser behavior.
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -68,9 +67,6 @@ function callbacks() {
   };
 }
 
-function reactProps<T>(element: Element): T {
-  return Object.entries(element).find(([key]) => key.startsWith('__reactProps$'))![1] as T;
-}
 const suspended = new Promise<never>(() => {});
 function CommitGate({ suspend }: { suspend: boolean }) {
   if (suspend) throw suspended;
@@ -104,20 +100,44 @@ async function mountForm() {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { sessionQuery } = await import('../src/session/query');
   const edits = await import('../src/library/collection-edit');
-  const buttons = await import('@rezics/ui/shadcn/button');
-  const RealButton = buttons.Button;
-  let cancel = () => {};
-  const buttonObserver = spyOn(buttons, 'Button').mockImplementation((props) => {
-    if (props.type === 'button') cancel = () => props.onClick?.({} as never);
-    return <RealButton {...props} />;
-  });
   const { CollectionAddMembers } = await import('../src/library/collection-add-members');
   const { m } = await import('../src/paraglide/messages.js');
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const lifetime = viewerExposureLifetime(client);
+  const stopViewer = lifetime.subscribeCache(() => {});
+  const setSession = (session: Viewer) => {
+    const current = client.getQueryData<Viewer>(sessionQuery.queryKey);
+    // An admission-only change must not create a new viewer observation.
+    if (
+      current?.state === session.state &&
+      current.subject === session.subject &&
+      current.csrfToken === session.csrfToken
+    )
+      return;
+    client.setQueryData(sessionQuery.queryKey, session);
+  };
+  const exposure = () => {
+    const snapshot = lifetime.getSnapshot();
+    return snapshot.state === 'signed-in' ? snapshot.observation : undefined;
+  };
+  const admit = (allowed: boolean) => {
+    const observation = exposure();
+    if (observation)
+      client.setQueryData(viewerExposureQuery(observation).queryKey, {
+        subject: observation.subject,
+        admitted: allowed ? ['collections'] : [],
+      });
+  };
+  setSession(viewer());
+  admit(true);
+  // Public admission must never authorize a signed-out add.
+  client.setQueryData(['exposure', 'anonymous'], ['collections']);
   const calls: {
     data: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string };
     csrf: string | null;
@@ -131,8 +151,8 @@ async function mountForm() {
   const events = callbacks();
   const render = async ({
     collectionId = collection,
-    session = viewer(),
-    admitted = true,
+    session,
+    admitted,
     handlers = events,
     visible = true,
     suspend = false,
@@ -145,10 +165,8 @@ async function mountForm() {
     suspend?: boolean;
   } = {}) => {
     await act(async () => {
-      client.setQueryData(['session'], session);
-      client.setQueryData(['exposure', 'viewer'], admitted ? ['collections'] : []);
-      // Public admission must never authorize a signed-out add.
-      client.setQueryData(['exposure', 'anonymous'], ['collections']);
+      if (session !== undefined) setSession(session);
+      if (session !== undefined || admitted !== undefined) admit(admitted ?? true);
       const tree = (
         <StrictMode>
           <QueryClientProvider client={client}>
@@ -200,19 +218,25 @@ async function mountForm() {
   };
   return {
     host,
-    session: (value: Viewer) => client.setQueryData(['session'], value),
-    admission: (value: boolean) => client.setQueryData(['exposure', 'viewer'], value ? ['collections'] : []),
-    removeSession: () => client.removeQueries({ queryKey: ['session'], exact: true }),
-    removeAdmission: () => client.removeQueries({ queryKey: ['exposure', 'viewer'], exact: true }),
+    session: setSession,
+    admission: admit,
+    removeSession: () => client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true }),
+    removeAdmission: () => client.removeQueries({ queryKey: viewerExposureQuery(exposure()).queryKey, exact: true }),
     retained() {
-      const submit = reactProps<{ onSubmit: (event: { preventDefault(): void }) => void }>(form()).onSubmit;
-      const select = reactProps<{ onChange: (event: { target: { value: string } }) => void }>(picker()).onChange;
-      const edit = reactProps<{ onChange: (event: { target: { value: string } }) => void }>(note()).onChange;
+      // Happy DOM enumerates form controls instead of the form's own properties.
+      const key = Object.getOwnPropertyNames(action()).find((name) => name.startsWith('__reactProps$'));
+      if (!key) throw new Error('Expected committed React handlers');
+      const props = <T,>(element: Element): T => Reflect.get(element, key) as T;
+      type Edit = { onChange: (event: { target: { value: string } }) => void };
+      const { onSubmit } = props<{ onSubmit: (event: { preventDefault(): void }) => void }>(form());
+      const select = props<Edit>(picker()).onChange;
+      const edit = props<Edit>(note()).onChange;
+      const { onClick } = props<{ onClick: () => void }>(host.querySelector('button[type="button"]')!);
       return {
-        submit: () => submit({ preventDefault() {} }),
+        submit: () => onSubmit({ preventDefault() {} }),
         select: (index = 1) => select({ target: { value: subjects[index]!.id } }),
         note: (value = 'Retired edit') => edit({ target: { value } }),
-        cancel,
+        cancel: onClick,
       };
     },
     m,
@@ -230,9 +254,9 @@ async function mountForm() {
     reload,
     async dispose() {
       await act(async () => root.unmount());
+      stopViewer();
       client.clear();
       transport.mockRestore();
-      buttonObserver.mockRestore();
       host.remove();
       await window.happyDOM.close();
       for (const [key, descriptor] of previous) {
@@ -251,20 +275,20 @@ async function withForm(run: (page: Awaited<ReturnType<typeof mountForm>>) => Pr
   }
 }
 
-test('Complete Collection Add Members dispatch retry accepted reload and cancellation remain in the actual originating viewer admission and collection lifetime with exact uncertain input and key', async () => {
-  const losses = [
-    (page: Page) => page.session(viewer('viewer-two', 'replacement-token')),
-    (page: Page) => page.session({ ...viewer(), state: 'unknown' }),
-    (page: Page) => page.session({ ...viewer(), state: 'signed-out' }),
-    (page: Page) => page.session({ ...viewer(), subject: null }),
-    (page: Page) => page.session(viewer('')),
-    (page: Page) => page.session({ ...viewer(), csrfToken: null }),
-    (page: Page) => page.session(viewer('viewer-one', '')),
-    (page: Page) => page.admission(false),
-    (page: Page) => page.removeSession(),
-    (page: Page) => page.removeAdmission(),
+test('Collection Add Members retires stale callbacks and keeps drafts only for the same owner', async () => {
+  const losses: { lose: (page: Page) => void; retireOwner?: boolean }[] = [
+    { lose: (page) => page.session(viewer('viewer-two', 'replacement-token')), retireOwner: true },
+    { lose: (page) => page.session({ ...viewer(), state: 'signed-out' }), retireOwner: true },
+    { lose: (page) => page.session({ ...viewer(), state: 'unknown' }) },
+    { lose: (page) => page.session({ ...viewer(), subject: null }) },
+    { lose: (page) => page.session(viewer('')) },
+    { lose: (page) => page.session({ ...viewer(), csrfToken: null }) },
+    { lose: (page) => page.session(viewer('viewer-one', '')) },
+    { lose: (page) => page.admission(false) },
+    { lose: (page) => page.removeSession() },
+    { lose: (page) => page.removeAdmission() },
   ];
-  for (const lose of losses)
+  for (const { lose, retireOwner } of losses)
     await withForm(async (page) => {
       await page.render();
       await page.choose();
@@ -283,17 +307,18 @@ test('Complete Collection Add Members dispatch retry accepted reload and cancell
         old.select();
         old.note();
         old.submit();
-        old.cancel(); // Observed ABA cannot revive even a never-dispatched draft.
+        old.cancel(); // Observed ABA cannot revive the old callbacks.
         expect(page.calls).toHaveLength(0);
         expect(page.events.closes).toBe(0);
       });
       await page.render();
-      expect(page.picker().value).toBe('');
+      expect(page.picker().value).toBe(retireOwner ? '' : subjects[0]!.id);
+      if (!retireOwner) expect(page.note().value).toBe('Original draft');
       await page.choose(1);
       await page.submit(true);
       expect(page.calls).toHaveLength(1);
       expect(page.calls[0]!.data.subjectId).toBe(subjects[1]!.id);
-      expect(page.calls[0]!.data.note).toBeNull();
+      expect(page.calls[0]!.data.note).toBe(retireOwner ? null : 'Original draft');
       await page.settle(0, success);
       await page.reload();
       expect(page.events.closes).toBe(1);
@@ -388,10 +413,13 @@ test('Unavailable and thrown adds freeze exact occurrence input and key through 
     await withForm(async (page) => {
       await page.render();
       await page.choose();
-      await page.changeNote('  Exact original note\n');
+      const originalNote = '  Exact original note\n';
+      await page.changeNote(originalNote);
       const old = page.retained();
       await page.submit(true);
       const captured = page.calls[0]!.data;
+      expect(captured).toMatchObject({ collectionId: collection, subjectId: subjects[0]!.id, note: originalNote });
+      expect(page.calls[0]!.csrf).toBe('csrf-one');
       await act(async () => old.cancel());
       expect(page.events.closes).toBe(0);
       await page.settle(0, outcome);
@@ -401,22 +429,30 @@ test('Unavailable and thrown adds freeze exact occurrence input and key through 
         old.select();
         old.note('A different command');
         page.session(viewer('viewer-one', 'rotated-before-commit'));
+        page.admission(true);
         old.submit();
         old.submit();
+        old.cancel();
       });
+      expect(page.calls).toHaveLength(1);
+      expect(page.events.closes).toBe(0);
+      await page.submit(true);
       expect(page.calls).toHaveLength(2);
       expect(page.calls[1]!.data).toEqual(captured);
-      expect(page.calls[1]!.csrf).toBe('rotated-before-commit');
+      expect(page.calls[1]!.csrf).toBe(page.calls[0]!.csrf);
       expect(page.note().value).toBe(captured.note);
       await page.settle(1, { ok: false, reason: 'unavailable' });
       expect(page.calls).toHaveLength(2); // Recovery is explicit, never automatic.
-      await act(async () => old.cancel());
+      const current = page.retained();
+      await act(async () => current.cancel());
       expect(page.events.closes).toBe(1); // Cancel retires UI, without claiming to undo native effects.
       await act(async () => {
         old.select();
         old.note();
         old.submit();
         old.cancel();
+        current.submit();
+        current.cancel();
       });
       expect(page.calls).toHaveLength(2);
       expect(page.events.closes).toBe(1);
@@ -438,9 +474,12 @@ test('Accepted recovery reloads only; a healthy repeated subject and deliberate 
       accepted.select();
       accepted.note();
       page.session(viewer('viewer-one', 'rotated-token'));
+      page.admission(true);
       accepted.submit();
       accepted.submit();
     });
+    expect(page.events.reloads).toHaveLength(1);
+    await page.submit(true);
     expect(page.calls).toHaveLength(1);
     expect(page.events.reloads).toHaveLength(2);
     await page.reload(page.events, undefined, 1);

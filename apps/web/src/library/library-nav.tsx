@@ -3,7 +3,9 @@ import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useOperation } from '../kernel/exposure';
+import { useSession } from '../session';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { builtinCollectionDestinations, type BuiltinCollectionRecord } from './builtin-collections';
@@ -15,6 +17,7 @@ export type LibraryDestination =
   | 'continue'
   | 'collections'
   | 'follow-counts'
+  | 'progress'
   | 'logs'
   | 'goals'
   | 'insights'
@@ -188,8 +191,21 @@ function DestinationList({ entries }: { entries: readonly LibraryNavigationEntry
   );
 }
 
-function managementDestinations(current: LibraryDestination, locale: string): LibraryNavigationEntry[] {
-  return [
+function managementDestinations(
+  current: LibraryDestination,
+  locale: string,
+  progressAvailable: boolean,
+): LibraryNavigationEntry[] {
+  const destinations: LibraryNavigationEntry[] = [];
+  if (progressAvailable) {
+    destinations.push({
+      id: 'progress',
+      label: m.library_progress_heading(),
+      href: `/${locale}/library/progress`,
+      current: current === 'progress',
+    });
+  }
+  destinations.push(
     {
       id: 'logs',
       label: m.library_my_logs_heading(),
@@ -202,7 +218,8 @@ function managementDestinations(current: LibraryDestination, locale: string): Li
       href: `/${locale}/library/follow-counts`,
       current: current === 'follow-counts',
     },
-  ];
+  );
+  return destinations;
 }
 
 /** The same destinations for a page's overflow menu, without a second selected-title trigger. */
@@ -211,9 +228,10 @@ export function libraryNavigationMenuEntries(
   pins: LibraryPinsRead,
   collections: readonly BuiltinCollectionRecord[],
   locale = getLocale(),
+  progressAvailable = false,
 ): MenuEntry[] {
   const { tabs, overflow } = libraryNavigationEntries(current, pins, collections, locale);
-  return destinationMenuEntries([...tabs, ...managementDestinations(current, locale), ...overflow]);
+  return destinationMenuEntries([...tabs, ...managementDestinations(current, locale, progressAvailable), ...overflow]);
 }
 
 function DestinationMenu({
@@ -266,7 +284,9 @@ export function LibraryNavigation({
   locale = getLocale(),
   collectionsState = 'loaded',
   showCollectionsNotice = true,
+  progressAvailable = false,
 }: {
+  progressAvailable?: boolean;
   current: LibraryDestination;
   pins: LibraryPinsRead;
   collections: readonly BuiltinCollectionRecord[];
@@ -278,7 +298,10 @@ export function LibraryNavigation({
   const destinations = libraryNavigationEntries(current, pins, collections, locale);
   const overflow = destinations.overflow;
   // Management destinations are additive to the existing Collection and pin model.
-  const tabs: LibraryNavigationEntry[] = [...destinations.tabs, ...managementDestinations(current, locale)];
+  const tabs: LibraryNavigationEntry[] = [
+    ...destinations.tabs,
+    ...managementDestinations(current, locale, progressAvailable),
+  ];
   const all = [...tabs, ...overflow];
   const phonePins = tabs.filter((entry) => entry.pin).slice(0, 3);
   const notice = (
@@ -312,6 +335,16 @@ export function LibraryNavigation({
       {notice}
     </div>
   );
+}
+
+export function useLibraryProgressNavigation() {
+  const session = useSession();
+  const listable = useOperation('progress_session.list');
+  return session.state === 'signed-in' && !!session.subject && listable;
+}
+
+export function CurrentLibraryNavigation(props: Omit<ComponentProps<typeof LibraryNavigation>, 'progressAvailable'>) {
+  return <LibraryNavigation {...props} progressAvailable={useLibraryProgressNavigation()} />;
 }
 
 export function LibraryNavigationNotice({

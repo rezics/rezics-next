@@ -1,10 +1,11 @@
-import type { PageRead } from '@rezics/composition';
+import { type PageRead, type TypeListGeoMatch } from '@rezics/composition';
 export type ObservedSearchPage = {
     subjects: {
         id: string;
         type: string;
         labels: Record<string, string>;
         summary: unknown;
+        geo?: TypeListGeoMatch;
     }[];
     next: string | null;
 };

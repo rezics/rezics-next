@@ -1,3 +1,4 @@
+import type { ProgressSessionJournal } from '@rezics/progress';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
@@ -9,6 +10,9 @@ import { profileSession, profileSessionId } from './progress-profiles';
 
 export type LibraryProgressStoryMode =
   | 'recorded'
+  | 'owner-index'
+  | 'owner-discovery'
+  | 'owner-discovery-refused'
   | 'none'
   | 'long'
   | 'constructed-unknown-identity'
@@ -85,6 +89,7 @@ const originalCursorChanges = [
 
 export const libraryProgressStoryRequestCursor = 'earlier/opaque+==';
 export const libraryProgressStoryNextCursor = 'next/opaque+==';
+export const libraryProgressDiscoveryCursor = 'active/next+?= &==';
 
 export const libraryProgressStoryLongSubjectLabel = (() => {
   const subject = sessionsRecording.progressSessions[0]?.subject;
@@ -119,7 +124,19 @@ function constructedUnknownIdentityList(): KernelRecording {
   return { status: 200, progressSessions, next: libraryProgressStoryNextCursor };
 }
 
-function list(): KernelRecording | undefined {
+function list(request: Request): KernelRecording | undefined {
+  if (mode === 'owner-index') {
+    const search = new URL(request.url).searchParams;
+    const subjectId = search.get('subjectId');
+    if (!subjectId || search.get('view') !== 'FULL') return;
+    if (subjectId !== sessionRecording.progressSession.subjectId) return failed('unavailable');
+    if (search.has('cursor')) return staleCursor();
+    return {
+      status: 200,
+      progressSessions: sessionsRecording.progressSessions.filter((session) => session.id === originalHistorySessionId),
+      next: null,
+    };
+  }
   if (mode === 'unavailable') return failed('unavailable');
   if (mode === 'error') return failed('internal_error');
   if (mode === 'none') return { status: 200, progressSessions: [], next: null };
@@ -140,11 +157,50 @@ function list(): KernelRecording | undefined {
   return { status: 200, progressSessions, next: null };
 }
 
+const discoveryActions = {
+  open: { allowed: true, reason: null },
+  edit: { allowed: true, reason: null },
+  complete: { allowed: true, reason: null },
+  abandon: { allowed: true, reason: null },
+};
+
+function ownerDiscovery(request: Request): KernelRecording | undefined {
+  if (mode === 'owner-discovery-refused') return { status: 403, code: 'forbidden' };
+  if (mode !== 'owner-discovery') return;
+
+  const search = new URL(request.url).searchParams;
+  const state = search.get('state');
+  const cursor = search.get('cursor');
+  const subjectId = search.get('subjectId');
+  const [kokoro, genji] = sessionsRecording.progressSessions;
+  const supported = ['subjectId', 'state', 'limit', 'cursor'];
+  if ([...search.keys()].some((key) => !supported.includes(key) || search.getAll(key).length > 1))
+    return { status: 400, code: 'invalid_request' };
+
+  const cannotContinue = state !== 'active' || subjectId !== null;
+  if (cursor !== null && (cannotContinue || cursor !== libraryProgressDiscoveryCursor)) return staleCursor();
+  const rows = state === null || state === 'active' ? [genji!, kokoro!] : [];
+  const filtered = subjectId === null ? rows : rows.filter((row) => row.subjectId === subjectId);
+  const activeWindow = state === 'active' && subjectId === null;
+  const page = activeWindow ? (cursor === null ? filtered.slice(0, 1) : filtered.slice(1)) : filtered;
+  return {
+    status: 200,
+    viewerState: 'signed_in',
+    progressSessions: page.map((session) => ({ ...session, allowedActions: discoveryActions })),
+    next: activeWindow && cursor === null ? libraryProgressDiscoveryCursor : null,
+  };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/progressSessionDiscovery',
+    story: ({ request }) => ownerDiscovery(request),
+  },
+  {
+    method: 'GET',
     path: '/v1/progressSessions',
-    story: () => list(),
+    story: ({ request }) => list(request),
   },
   {
     method: 'GET',
@@ -169,6 +225,21 @@ export const routes: FakeRoute[] = [
       if (mode === 'detail-original' && match?.[1] === profileSessionId)
         return { status: 200, progressSession: originalCursorSession };
       return undefined;
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/progressSessions/${originalHistorySessionId}/journal`,
+    story: () => {
+      const journal: ProgressSessionJournal = {
+        sessionId: originalHistorySessionId,
+        revision: 0,
+        startDate: null,
+        finishDate: null,
+        reflection: null,
+        assessment: { meaningRevision: 1, units: null },
+      };
+      return { status: 200, journal };
     },
   },
   {

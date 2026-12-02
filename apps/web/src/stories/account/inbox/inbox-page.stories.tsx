@@ -43,11 +43,20 @@ async function rowsReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await inboxNoticeList(canvasElement);
 }
 
-const recordedPostHref = '/threads/01a17a3b-0884-721b-91ef-d7ffd7bb58f1#post-01a17a3b-0884-721b-91ef-d7ffd7bb58f2';
+const recordedThreadId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f1';
+const recordedPostId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f2';
+
+function recordedPostHref() {
+  return `/${getLocale()}/threads/${recordedThreadId}/current-discussion?post=${recordedPostId}#post-${recordedPostId}`;
+}
+
+function noticeLink(list: HTMLElement, label: string) {
+  return within(list).getByRole('link', { name: (name) => name === label || name.startsWith(`${label}. `) });
+}
 
 async function readablePostAnchor({ canvasElement }: { canvasElement: HTMLElement }) {
-  const list = within(await within(canvasElement).findByRole('list', { name: m.inbox_heading() }));
-  await expect(list.getAllByRole('link')[0]).toHaveAttribute('href', recordedPostHref);
+  const list = await inboxNoticeList(canvasElement);
+  await expect(noticeLink(list, 'A useful update summary')).toHaveAttribute('href', recordedPostHref());
 }
 
 async function emptyReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -216,35 +225,38 @@ export const RowOverlay: Story = {
   play: readablePostAnchor,
 };
 
-const reportHref = '/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3';
+async function reportNoticeDestination(list: HTMLElement) {
+  const row = within(list).getByRole('listitem');
+  const heading = within(row).getByRole('heading', { level: 2 });
+  await expect(within(heading).getByRole('link')).toHaveAttribute(
+    'href',
+    `/${getLocale()}/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3`,
+  );
+}
 
 export const ReporterAvailable: Story = {
   render: () => <InboxStory fixture="report-available" />,
   play: async ({ canvasElement }) => {
-    const list = within(await inboxNoticeList(canvasElement));
-    await expect(list.getByRole('link', { name: m.moderation_actioned() })).toHaveAttribute('href', reportHref);
+    const list = await inboxNoticeList(canvasElement);
+    await reportNoticeDestination(list);
   },
 };
 
 export const ReporterUnavailable: Story = {
   render: () => <InboxStory fixture="report-unavailable" />,
   play: async ({ canvasElement }) => {
-    const list = within(await inboxNoticeList(canvasElement));
-    await expect(list.getByRole('link', { name: m.moderation_dismissed() })).toHaveAttribute('href', reportHref);
-    await expect(list.queryByText(m.inbox_unavailable_item())).toBeNull();
+    const list = await inboxNoticeList(canvasElement);
+    await reportNoticeDestination(list);
+    await expect(within(list).queryByText(m.inbox_unavailable_item())).toBeNull();
   },
 };
 
 function SessionTransitionPage() {
   const client = useQueryClient();
-  const sessionKey: readonly unknown[] = sessionQuery.queryKey;
   return (
     <>
       <div className="p-2 text-sm">
-        <button
-          type="button"
-          onClick={() => client.setQueryData(sessionKey, { state: 'unknown', subject: null, csrfToken: null })}
-        >
+        <button type="button" onClick={() => client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true })}>
           Session becomes unknown
         </button>
       </div>
@@ -268,8 +280,10 @@ export const ViewerBecomesUnknown: Story = {
     const main = within(mainElement);
     const rows = await main.findByRole('list', { name: m.inbox_heading() });
     const ids = [...rows.querySelectorAll('[data-notice-id]')].map((row) => row.getAttribute('data-notice-id'));
+    await expect(ids.length).toBeGreaterThan(0);
     await userEvent.click(view.getByRole('button', { name: 'Session becomes unknown' }));
-    await main.findByText(m.inbox_loading());
+    const loading = await main.findByText(m.inbox_loading());
+    await expect(loading).toHaveAttribute('aria-busy', 'true');
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
     for (const id of ids) await expect(mainElement.querySelector(`[data-notice-id="${id}"]`)).toBeNull();
     await expect(main.queryByText(m.inbox_seen_unavailable())).toBeNull();
@@ -549,7 +563,7 @@ export const SeenDeniedAccessRecovery: Story = {
     await within(status).findByText(m.inbox_seen_readable());
     await expect(main.queryByText(m.inbox_empty())).toBeNull();
     const rows = await main.findByRole('list', { name: m.inbox_heading() });
-    await expect(within(rows).getAllByRole('link')[0]).toHaveAttribute('href', recordedPostHref);
+    await expect(noticeLink(rows, 'A useful update summary')).toHaveAttribute('href', recordedPostHref());
     await expect(rows.querySelector('[data-unread="true"]')).not.toBeNull();
     await expect(inboxSeenRecoveryStory.commands).toHaveLength(1);
     const original = inboxSeenRecoveryStory.commands[0]!;
