@@ -1,6 +1,7 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../access/bootstrap-governance.ts';
+import { LAUNCHER_RELEASE_HANDOFF_GATE } from '../access/gates/catalogue.ts';
 import type { createApp } from '../http/app.ts';
 import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
@@ -13,12 +14,17 @@ import {
   cataloguePackage,
   cataloguePage,
   catalogueRelease,
+  handoffCreateInput,
+  handoffResolveInput,
+  handoffSelection,
+  handoffTicket,
   packageId,
   packageQuery,
   publishedRelease,
   releaseQuery,
   releaseReference,
 } from './contract.ts';
+import { createLauncherHandoff, resolveLauncherHandoff } from './handoff.ts';
 
 const packages = '/v1/launcher/packages';
 const packagePath = `${packages}/:packageId`;
@@ -51,6 +57,15 @@ export function launcherDistributionRoutes(
     401: problemSchema('invalid_credentials'),
     404: problemSchema('not_found'),
     503: problemSchema('overloaded', 'deadline_exceeded', 'partition_unavailable', 'transaction_retry_exhausted'),
+  };
+  const failedHandoff = {
+    ...failedRead,
+    400: problemSchema('invalid_request'),
+    413: problemSchema('content_too_large'),
+  };
+  const handoffDetail = {
+    'x-action': 'launcher:read',
+    'x-private-response': true,
   };
   const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
   const failedWrite = {
@@ -118,6 +133,49 @@ export function launcherDistributionRoutes(
         return admission.run('normal', job, () =>
           getLauncherRelease(config, params.packageId, params.releaseId, job.deadline),
         );
+      },
+    )
+    .post(
+      `${release}/handoff`,
+      {
+        params: releaseReference,
+        body: handoffCreateInput,
+        response: {
+          200: handoffTicket,
+          ...failedHandoff,
+          401: problemSchema('authentication_required', 'invalid_credentials'),
+          403: problemSchema('platform_closed'),
+        },
+        detail: {
+          ...handoffDetail,
+          operationId: 'launcher.create_handoff',
+          'x-exposure': `gate:${LAUNCHER_RELEASE_HANDOFF_GATE}`,
+          'x-body-limit': 1024,
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ actor, params, body, job, admission, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () => createLauncherHandoff(config, { ...params, ...body }, job.deadline));
+      },
+    )
+    .post(
+      '/v1/launcher/handoff/resolve',
+      {
+        body: handoffResolveInput,
+        response: { 200: handoffSelection, ...failedHandoff },
+        detail: {
+          ...handoffDetail,
+          operationId: 'launcher.resolve_handoff',
+          'x-exposure': 'public',
+          'x-body-limit': 8192,
+          security: [{}],
+        },
+      },
+      ({ body, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return resolveLauncherHandoff(config, body);
       },
     )
     .post(

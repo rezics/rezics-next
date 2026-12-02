@@ -23,12 +23,14 @@ export function InstalledReleaseCatalogue({
   api,
   instance,
   back,
+  backLabel = 'Back to game',
   onInstall,
 }: {
   api: InstalledReleaseApi;
   instance: Instance;
   back: () => void;
-  onInstall: (instance: Instance) => void;
+  backLabel?: string;
+  onInstall?: (instance: Instance) => void;
 }) {
   const paging = usePaging();
   const { cursor } = paging;
@@ -40,7 +42,7 @@ export function InstalledReleaseCatalogue({
   const loading = read.pending || (!read.error && read.data?.cursor !== cursor);
   const result = loading || read.error ? undefined : read.data?.result;
   const installed = read.data?.result.installed;
-  const replacements = result?.status === 'unavailable' ? result.replacements : undefined;
+  const replacements = onInstall && result?.status === 'unavailable' ? result.replacements : undefined;
   const nextCursor = replacements?.nextCursor;
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
@@ -55,7 +57,7 @@ export function InstalledReleaseCatalogue({
       <div className="section-heading">
         <h3 className="wrap-anywhere">{instance.name} installed release</h3>
         <Button variant="outline" onClick={back}>
-          Back to game
+          {backLabel}
         </Button>
       </div>
       {installed && (
@@ -86,7 +88,7 @@ export function InstalledReleaseCatalogue({
         )
       )}
       {replacements === null && <Failure error="Could not check compatible replacements." retry={read.reload} />}
-      {replacements && installed && (
+      {replacements && installed && onInstall && (
         <section className="stack" aria-labelledby="compatible-replacements">
           <h4 id="compatible-replacements">Compatible replacements</h4>
           {replacements.items.length === 0 && (

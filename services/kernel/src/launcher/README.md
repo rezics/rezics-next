@@ -39,6 +39,21 @@ withdrawal state retains the identity, so another publish cannot assign new byte
 where to download an artifact of up to 2 GiB, with a 16 KiB limit for an Overlay panel. The external host serves
 the bytes directly.
 
+## Web release handoff
+
+`POST /v1/launcher/packages/{packageId}/releases/{releaseId}/handoff` accepts `{ subjectId, version }` from an
+account with the `launcher:read` credential scope and a direct `gate:launcher_release_handoff` grant on the Global
+Context. The group always requires its own account grant. Minting requires the currently visible Subject linked
+to the package and the exact published native-game release and display version.
+
+The response is `{ ticket }`. The ticket authenticates only the Subject, package, release, version and each
+build's platform, architecture, size and SHA-256 for five minutes. The installed Launcher sends
+`{ subjectId, packageId, releaseId, ticket }` to the anonymous
+`POST /v1/launcher/handoff/resolve` endpoint and receives the verified `{ version, artifacts }`. Both responses
+are private and uncached. An invalid, expired or mismatched proof resolves as unavailable. The Launcher uses
+these identities to match a local receipt or to re-read a still-published release before installing. A ticket
+issued before withdrawal can still identify the local receipt during its lifetime.
+
 ## Native bounds
 
 The catalogue lives on the Global partition. A package is visible while its active release count is positive.
@@ -51,3 +66,7 @@ list uses a partial index keyed by package, publish time and ID. A page seeks on
 and probes at most 25 unique Subject keys through Semantic. Exact release lookup uses the composite primary
 key. Work depends on index depth, page size and required releases. Withdrawn releases and unrelated packages
 add no page work beyond index depth.
+
+Handoff minting checks the package, exact release and one public Subject after the shared direct-grant
+admission. Resolution validates one proof of at most 4,096 characters and up to four build identities in
+memory.

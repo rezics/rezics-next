@@ -13,6 +13,7 @@ import {
 import { getLocale } from '../paraglide/runtime.js';
 import { sessionQueryKey } from '../reader/lifetime/index';
 import { subjectVisitReturn } from '../features/pages/subject-visit-navigation';
+import { admittedBoardReturn } from './board-navigation';
 import type { AuthoringLocation } from './authoring-departure';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -21,7 +22,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export function threadCreationPreset(
   search: Record<string, unknown>,
   locale: string = getLocale(),
-): { subject?: string; subjectTitle?: string; returnTo?: string } {
+): { subject?: string; subjectTitle?: string; returnTo?: string; boardReturn?: string } {
   const subject = typeof search.subject === 'string' && uuid.test(search.subject) ? search.subject : undefined;
   const subjectTitle =
     subject && typeof search.subjectTitle === 'string' && search.subjectTitle.length <= 512
@@ -31,10 +32,12 @@ export function threadCreationPreset(
     typeof search.returnTo === 'string' && subjectVisitReturn(search.returnTo, locale) !== undefined
       ? search.returnTo
       : undefined;
+  const boardReturn = admittedBoardReturn(search.boardReturn)?.split('#', 1)[0];
   return {
     ...(subject ? { subject } : {}),
     ...(subjectTitle ? { subjectTitle } : {}),
     ...(returnTo ? { returnTo } : {}),
+    ...(boardReturn ? { boardReturn } : {}),
   };
 }
 

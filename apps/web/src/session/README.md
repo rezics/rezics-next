@@ -143,6 +143,11 @@ A native host keeps one current local attempt and its independent 32-byte verifi
 `native_attempt`, and the verifier's S256 `native_challenge`. The existing Website OAuth client still owns its
 own state, nonce, PKCE and callback. The ordinary browser callback still logs the browser into Website.
 
+The deployment can set `NATIVE_SHARED_LINKS_ENABLED=true` to admit localized Subject and Collection detail returns.
+Shared Subject targets carry an exact ID, an optional display slug, and an optional exact Realm selector. Collection
+targets carry an exact ID and may include the supported layout hint. The BFF rechecks the deployment opt-in before
+issuing and redeeming a shared-link grant. The destination route still decides disclosure for the current viewer.
+
 On native completion, the callback retains the server-side credentials for at most one minute and redirects to
 the exact origin's `/auth/mobile/return` App Link with only the attempt and a random grant. The native app checks
 the link and its current attempt, then submits a top-level form to `/auth/mobile/complete` from a trusted
@@ -150,6 +155,10 @@ same-origin document in its WebView. The form contains `attempt`, `grant` and `v
 the exact Website Origin header and verifies the independent proof even when the WebView already has a session.
 The grant store consumes matching proofs
 atomically. Incorrect proofs leave the original short-lived grant available.
+
+A protected shared target can be concealed or canonicalized before sign-in. Shared-link redemption uses the
+exact-origin `GET /auth/mobile/prepare` document with a fixed path, a same-origin form policy and no script or
+credential content. Its same-origin referrer policy preserves the form's Website Origin header. [Fetch Standard](https://fetch.spec.whatwg.org/#append-a-request-origin-header)
 
 The BFF repeats the confidential Auth refresh and current admission checks before minting an ordinary, independently
 random Website session for the app's cookie jar. It returns a 303 to the stored exact address. The reader still

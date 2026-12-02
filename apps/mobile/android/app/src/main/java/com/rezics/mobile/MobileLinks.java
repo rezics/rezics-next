@@ -12,11 +12,23 @@ final class MobileLinks {
     private static final Pattern READER_PATH = Pattern.compile(
         "/[A-Za-z]{2,3}(?:-[A-Za-z]{2,8})?/books/" + UUID_PATTERN + "/read"
     );
+    private static final String SUBJECT_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    private static final String LOCALE = "/(?:en|de|es|fr|ja|ko|zh-Hans|zh-Hant)";
+    private static final Pattern SUBJECT_PATH = Pattern.compile(LOCALE + "/subjects/" + SUBJECT_ID + "(?:/([^/]+))?");
+    private static final Pattern COLLECTION_PATH = Pattern.compile(LOCALE + "/collections/" + UUID_PATTERN);
+    private static final Pattern SUBJECT_REALM = Pattern.compile("realm=" + SUBJECT_ID);
+    private static final Pattern SUBJECT_SLUG = Pattern.compile("[\\p{L}\\p{M}\\p{N}]+(?:-[\\p{L}\\p{M}\\p{N}]+)*");
 
     private final String webOrigin;
+    private final boolean sharedLinksEnabled;
 
     MobileLinks(String webOrigin) {
+        this(webOrigin, false);
+    }
+
+    MobileLinks(String webOrigin, boolean sharedLinksEnabled) {
         this.webOrigin = webOrigin;
+        this.sharedLinksEnabled = sharedLinksEnabled;
     }
 
     String readerPath(String incoming) {
@@ -36,6 +48,39 @@ final class MobileLinks {
         if (uri.getRawFragment() != null || release == null || !EDITION_ID.matcher(release).matches()
             || "catalogues".equals(query.get("view"))) return null;
         return path;
+    }
+
+    String hostedPath(String incoming) {
+        String reader = readerPath(incoming);
+        return reader == null ? sharedPath(incoming) : reader;
+    }
+
+    String sharedPath(String incoming) {
+        if (!sharedLinksEnabled) return null;
+        URI uri = parse(incoming);
+        if (uri == null || !allowedOrigin(origin(uri)) || uri.getRawFragment() != null) return null;
+        String path = uri.getRawPath();
+        String query = uri.getRawQuery();
+        var subject = SUBJECT_PATH.matcher(path);
+        if (subject.matches()) {
+            if (query != null && !SUBJECT_REALM.matcher(query).matches()) return null;
+            if (subject.group(1) != null) {
+                String slug = uri.getPath().substring(subject.start(1));
+                if (slug.codePointCount(0, slug.length()) > 60 || !SUBJECT_SLUG.matcher(slug).matches()) return null;
+            }
+        } else if (!COLLECTION_PATH.matcher(path).matches()
+            || (query != null && !"layout=grid".equals(query) && !"layout=list".equals(query))) {
+            return null;
+        }
+        return URI.create(path + (query == null ? "" : "?" + query)).toASCIIString();
+    }
+
+    boolean isSharedReturnPath(String path) {
+        return path != null && path.startsWith("/") && path.equals(sharedPath(webOrigin + path));
+    }
+
+    String nativeReturnPath(String path) {
+        return isSharedReturnPath(path) ? path : frozenReaderPath(path);
     }
 
     boolean isCallbackOrigin(String href) {

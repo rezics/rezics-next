@@ -27,14 +27,21 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
     : `style-src 'self' 'nonce-${nonce}'`;
   // Gallery tabs are document links. The player is mounted only after the reader chooses to load it.
   const gallery = /^\/(?:[^/]+\/)?subjects\/[^/]+\/[^/]+\/gallery\/?$/u.test(url.pathname);
-  const frameSource = `frame-src https://challenges.cloudflare.com${gallery ? ' https://www.youtube-nocookie.com' : ''}`;
+  const paymentMethods = /^\/(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?settings\/payment-methods\/?$/u.test(
+    url.pathname,
+  );
+  const stripeScripts = paymentMethods ? ' https://js.stripe.com https://*.js.stripe.com' : '';
+  const stripeFrames = paymentMethods ? `${stripeScripts} https://hooks.stripe.com` : '';
+  const stripeConnect = paymentMethods ? ' https://api.stripe.com' : '';
+  const frameSource = `frame-src https://challenges.cloudflare.com${gallery ? ' https://www.youtube-nocookie.com' : ''}${stripeFrames}`;
   const policy = [
     "default-src 'self'",
-    `script-src 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com`,
+    `script-src 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com${stripeScripts}`,
     styleSource,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data:",
-    `connect-src 'self'${development ? ` ${websocket.origin}` : ''}`,
+    "worker-src 'self'",
+    `connect-src 'self'${development ? ` ${websocket.origin}` : ''}${stripeConnect}`,
     frameSource,
     `form-action 'self'${authOrigin}`,
     "base-uri 'none'",
@@ -46,7 +53,8 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
     'content-security-policy': policy,
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
-    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    // Client-side geography navigation retains the current document policy. Location is requested from its explicit control.
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
     'cross-origin-opener-policy': 'same-origin',
   });
   if (url.protocol === 'https:') headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');

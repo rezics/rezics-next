@@ -68,7 +68,8 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
 const { InboxNoticeDetailView } = await import('../src/inbox/inbox-notice-detail');
-const { decodeInboxNotice, inboxPageSearch, nativeInboxEnvelope } = await import('../src/inbox/inbox-decode');
+const { decodeInboxNotice, inboxOpenHref, inboxPageSearch, nativeInboxEnvelope } =
+  await import('../src/inbox/inbox-decode');
 const { MAX_INBOX_CURSOR_LENGTH } = await import('../src/inbox/inbox-work');
 const { Route: inboxRoute } = await import('../src/routes/inbox');
 const { Route: detailRoute } = await import('../src/routes/inbox_.notice');
@@ -319,6 +320,42 @@ test('the exact decoder rejects another owner, notice or viewer envelope', () =>
   expect(() => decodeInboxNotice(envelope, 'alice', 'notice-2')).toThrow();
   expect(() =>
     decodeInboxNotice({ ...envelope, viewer: { state: 'current', accountId: 'bob' } }, 'alice', 'notice-1'),
+  ).toThrow();
+});
+
+test('geographic notices open only the admitted Subject and do not accept private context', () => {
+  const item = notice({
+    kind: 'geo_subscription',
+    actorId: null,
+    actor: {
+      state: 'system',
+      displayName: 'Geographic subscriptions',
+      handle: null,
+      avatar: null,
+      avatarUrl: null,
+    },
+    threadId: null,
+    postId: null,
+    target: {
+      state: 'available',
+      subjectId: 'subject-1',
+      threadId: null,
+      postId: null,
+      boardId: null,
+      threadTitle: null,
+      boardTitle: null,
+    },
+    summary: 'a place entered a subscribed area',
+    actions: {
+      open: { kind: 'subject', subjectId: 'subject-1' },
+      markSeen: { method: 'POST', path: '/v1/accounts/alice/notifications/notice-1:markSeen' },
+    },
+  });
+  const decode = (notice: unknown) => decodeInboxNotice({ viewer: { state: 'current' }, notice }, 'alice', item.id);
+  expect(inboxOpenHref(decode(item), inboxContent.threadHref)).toStartWith('/en/subjects/subject-1/');
+  expect(() => decode({ ...item, geo_context: { subscriptionId: 'private' } })).toThrow();
+  expect(() =>
+    decode({ ...item, actions: { ...item.actions, open: { kind: 'subject', subjectId: 'wrong-subject' } } }),
   ).toThrow();
 });
 

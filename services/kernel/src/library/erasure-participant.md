@@ -17,6 +17,10 @@ against terminal deletion; the appended `diary_navigation` graph phase deletes t
 reports their actual presence. Expiry retires authority immediately and slot reuse bounds residual metadata.
 This adds no claim about the independent shared custody gaps below.
 
+The appended `geo_subscription` fact phase removes saved areas and radius centers by the owner key. The terminal
+Access fence prevents new native subscription commands after account deletion. The phase receipt and outbox event
+record only the counts and last opaque subscription ID used as a cursor.
+
 ## Current outcome
 
 The worker now performs bounded local cleanup of entry episodes, copies, follows, progress sessions and history,
