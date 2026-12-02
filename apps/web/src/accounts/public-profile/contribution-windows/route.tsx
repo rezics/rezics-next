@@ -7,6 +7,7 @@ export type ContributionWindowRoute = {
   search: string;
   hash: string;
   retry: () => void;
+  activitySearch?: boolean;
 };
 
 const ContributionWindowRouteContext = createContext<ContributionWindowRoute | null>(null);
