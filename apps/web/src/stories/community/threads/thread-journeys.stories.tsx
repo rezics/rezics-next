@@ -34,11 +34,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function typeReply(view: ReturnType<typeof within>, response: string) {
+async function enterReply(
+  view: ReturnType<typeof within>,
+  response: string,
+  insert: (text: string) => Promise<void> = (text) => userEvent.keyboard(text),
+) {
   const editor = await mountedReplyEditor(view);
   await userEvent.click(editor);
   await expect(editor).toHaveFocus();
-  await userEvent.keyboard(response);
+  await insert(response);
   // Leave the editor so the native snapshot can settle before any command is attempted.
   await userEvent.tab();
   const send = view.getByRole('button', { name: m.thread_write_send() });
@@ -76,7 +80,7 @@ export const BoardBranchReplyReturn: Story = {
     await userEvent.click(within(post).getByRole('button', { name: m.thread_reply_to_post() }));
 
     const response = 'The pause makes room for another reader. I noticed it in our translation too.';
-    const { send } = await typeReply(view, response);
+    const { send } = await enterReply(view, response);
     await userEvent.click(send);
     await view.findByText(response, { exact: true });
     const back = view.getByRole('link', { name: m.board_reading_return() });
@@ -101,7 +105,7 @@ export const LongDraftStaysLocal: Story = {
       return key;
     });
     const response = 'A translation can preserve an event and still change the time we spend with it. '.repeat(12);
-    await typeReply(view, response);
+    await enterReply(view, response.trim(), (text) => userEvent.paste(text));
     const opening = canvasElement.querySelector<HTMLElement>('[data-conversation-row="0"]')!;
     await userEvent.click(within(opening).getByRole('button', { name: m.thread_branch_collapse({ count: 3 }) }));
     await expect(await mountedReplyEditor(view)).toHaveTextContent(response.trim());
@@ -121,7 +125,7 @@ export const ReplyFailureThenExactRetry: Story = {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: conversationFailure.title! });
     const response = 'The illustration can wait; the supplied text is enough for my response.';
-    const { editor, send } = await typeReply(view, response);
+    const { editor, send } = await enterReply(view, response);
     const key = canvasElement.querySelector<HTMLInputElement>('input[name="idempotency_key"]')!;
     const sentKey = key.value;
     await userEvent.click(send);
