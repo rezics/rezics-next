@@ -253,14 +253,10 @@ export const ReporterUnavailable: Story = {
 
 function SessionTransitionPage() {
   const client = useQueryClient();
-  const sessionKey: readonly unknown[] = sessionQuery.queryKey;
   return (
     <>
       <div className="p-2 text-sm">
-        <button
-          type="button"
-          onClick={() => client.setQueryData(sessionKey, { state: 'unknown', subject: null, csrfToken: null })}
-        >
+        <button type="button" onClick={() => client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true })}>
           Session becomes unknown
         </button>
       </div>
@@ -284,8 +280,10 @@ export const ViewerBecomesUnknown: Story = {
     const main = within(mainElement);
     const rows = await main.findByRole('list', { name: m.inbox_heading() });
     const ids = [...rows.querySelectorAll('[data-notice-id]')].map((row) => row.getAttribute('data-notice-id'));
+    await expect(ids.length).toBeGreaterThan(0);
     await userEvent.click(view.getByRole('button', { name: 'Session becomes unknown' }));
-    await main.findByText(m.inbox_loading());
+    const loading = await main.findByText(m.inbox_loading());
+    await expect(loading).toHaveAttribute('aria-busy', 'true');
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
     for (const id of ids) await expect(mainElement.querySelector(`[data-notice-id="${id}"]`)).toBeNull();
     await expect(main.queryByText(m.inbox_seen_unavailable())).toBeNull();

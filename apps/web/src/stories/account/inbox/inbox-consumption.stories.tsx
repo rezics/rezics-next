@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { InboxPageView } from '../../../inbox/inbox-page';
 import { inboxContent } from '../../../inbox/adapters/presentation';
 import {
@@ -16,6 +16,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
 import { inboxTriageStory, resetInboxTriageStory } from '../../../kernel/fake/notifications';
+import { storyAccountId } from '../../../kernel/fake/identities';
 import recordedWatch from '../../../kernel/recorded/notifications-inbox-thread-watch.json';
 import recordedThread from '../../../kernel/recorded/thread.json';
 
@@ -151,7 +152,7 @@ function nativeNotice(id: string, kind: InboxNotice['kind'], unread = true): Inb
       open: moderation
         ? { kind: 'moderation_decision', decisionId: '01a17a3b-0884-721b-91ef-d7ffd7bb58f4' }
         : { kind: 'thread_post', threadId: threadId!, postId: postId! },
-      markSeen: { method: 'POST', path: `/v1/accounts/alice/notifications/${id}:markSeen` },
+      markSeen: { method: 'POST', path: `/v1/accounts/${storyAccountId()}/notifications/${id}:markSeen` },
     },
   };
 }
@@ -189,27 +190,28 @@ export const KeyboardReturn: Story = {
   },
 };
 
+const recoveryCommand = fn<(attempt: InboxNoticeSeenAttempt) => Promise<void>>();
+
 function RecoveryPreview() {
-  const attempts: InboxNoticeSeenAttempt[] = [];
   const loadPage = useMemo(
     () =>
       async (query: InboxPageQuery): Promise<InboxPage> => {
         const resolved = await resolveInboxItems(
-          nativeInboxEnvelope([nativeNotice('watch-origin', 'thread_watch')], null, 'alice', query.selection),
+          nativeInboxEnvelope([nativeNotice('watch-origin', 'thread_watch')], null, storyAccountId(), query.selection),
           inboxContent.threadHref,
         );
         return { signedIn: true, state: 'ready', ...resolved };
       },
     [],
   );
-  const acknowledgeNotice = async (attempt: InboxNoticeSeenAttempt) => {
-    attempts.push(attempt);
-    if (attempts.length === 1) throw new Error('Response lost');
-  };
   return (
     <PatternStory visitor="Signed In" path="/inbox">
       <AppShell>
-        <InboxPageView loadPage={loadPage} acknowledgeNotice={acknowledgeNotice} content={inboxContent} />
+        <InboxPageView
+          loadPage={loadPage}
+          acknowledgeNotice={(attempt) => recoveryCommand(attempt)}
+          content={inboxContent}
+        />
       </AppShell>
     </PatternStory>
   );
@@ -217,14 +219,29 @@ function RecoveryPreview() {
 
 export const UnknownCommandRecovery: Story = {
   name: 'Unknown command then exact original recovery',
+  beforeEach: () => {
+    recoveryCommand.mockReset().mockRejectedValueOnce(new Error('Response lost')).mockResolvedValue(undefined);
+  },
   render: () => <RecoveryPreview />,
   play: async ({ canvasElement }) => {
     const list = within(await within(canvasElement).findByRole('list', { name: m.inbox_heading() }));
-    const row = (await list.findAllByRole('listitem'))[0]!;
+    const row = await list.findByRole('listitem');
+    await expect(row).toHaveAttribute('data-notice-id', 'watch-origin');
     await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_mark_seen() }));
     await within(row).findByText(m.inbox_notice_seen_unknown());
+    await expect(row).toHaveAttribute('data-unread', 'true');
+    await expect(recoveryCommand).toHaveBeenCalledTimes(1);
+    const original = recoveryCommand.mock.calls[0]![0];
+    await expect(original).toEqual({
+      accountId: storyAccountId(),
+      noticeId: 'watch-origin',
+      idempotencyKey: expect.stringMatching(/\S/),
+    });
     await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_seen_retry() }));
     await within(row).findByText(m.inbox_notice_marked_seen());
+    await expect(row).toHaveAttribute('data-unread', 'false');
+    await expect(recoveryCommand).toHaveBeenCalledTimes(2);
+    await expect(recoveryCommand.mock.calls[1]![0]).toEqual(original);
   },
 };
 
