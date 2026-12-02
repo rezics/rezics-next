@@ -478,3 +478,17 @@ qualified, historical or conflicting source claims in the review gaps do not cha
 version. A postal code is indexed only when explicitly asserted. The fixed review input is
 [`wikidata-gazetteer.jsonl`](tests/fixtures/wikidata-gazetteer.jsonl). Its lines are field excerpts
 from the cited revisions for controlled verification.
+
+A licensed MLIT N03 municipal boundary travels separately from the Wikidata name and address snapshot.
+Use [the MLIT boundary extractor and fixed captures](src/dev-fixtures/geo/fixtures/README.md), then submit
+one retained boundary to the exact REZICS Subject.
+
+```sh
+bun services/importer/src/on-demand/cli.ts place-boundary-submit --api https://api.rezics.example \
+  --subject <administrative-subject-uuid> --snapshot .temp/boundary.json --key <stable-request-key>
+```
+
+The importer receives a boundary candidate ID. A manager verifies the exact municipality correspondence
+and adopts it with `geometry: {boundaryCandidateId}`. Adopted MLIT polygons have a separate source fence
+and identify the archive, reference date, municipal record, and SHA-256. Attribution and coordinate
+processing are recorded with the fixed capture.

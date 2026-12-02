@@ -16,7 +16,7 @@ export type WikidataPlaceKind = 'country' | 'administrativeArea' | 'city' | 'ven
 export type WikidataPlaceAcquisitionOptions = AcquisitionOptions & { languages?: readonly string[] };
 type WikidataPlaceClaim = Readonly<{ externalId: string; claimId: string }>;
 type LocalizedText = Readonly<{ language: string; value: string }>;
-type Property = 'P31' | 'P131' | 'P17' | 'P6375' | 'P281' | 'P625';
+type Property = 'P31' | 'P131' | 'P17' | 'P6375' | 'P281' | 'P625' | 'P429';
 type Gap = Readonly<{
   property: Property;
   claimId: string;
@@ -37,6 +37,7 @@ export type WikidataPlaceRecord = Readonly<{
   names: readonly (LocalizedText & { kind: 'primary' | 'alias' })[];
   parents: readonly WikidataPlaceClaim[];
   countries: readonly WikidataPlaceClaim[];
+  japanMunicipalityCodes?: readonly { code: string; claimId: string }[];
   address?: { lines: readonly LocalizedText[]; postalCode?: string };
   points: readonly { coordinates: [number, number]; accuracyMeters: number | null; claimId: string }[];
   gaps: readonly Gap[];
@@ -293,11 +294,15 @@ export function readWikidataPlace(input: {
     return parent?.externalId === externalId ? null : parent;
   });
   const countries = values(currentClaims(entity, 'P17', gaps), 'P17', gaps, referenceOf);
+  const japanMunicipalityCodes = values(currentClaims(entity, 'P429', gaps), 'P429', gaps, ({ id, value }) =>
+    typeof value === 'string' && /^[0-9]{6}$/u.test(value) ? { code: value, claimId: id } : null,
+  );
   const address = addressOf(entity, gaps);
   const points = values(currentClaims(entity, 'P625', gaps), 'P625', gaps, pointOf);
   if (
     parents.length > 12 ||
     countries.length > 12 ||
+    japanMunicipalityCodes.length > 12 ||
     points.length > 12 ||
     (address?.lines.length ?? 0) > 16 ||
     gaps.length > 64
@@ -317,6 +322,7 @@ export function readWikidataPlace(input: {
     names: namesOf(entity, input.languages),
     parents,
     countries,
+    ...(japanMunicipalityCodes.length ? { japanMunicipalityCodes } : {}),
     ...(address ? { address } : {}),
     points,
     gaps,
