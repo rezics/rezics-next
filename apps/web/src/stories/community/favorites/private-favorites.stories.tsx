@@ -1,0 +1,117 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { useState } from 'react';
+import type { FavoriteEntry, FavoriteSort } from '@rezics/client';
+import { FavoritesList } from '../../../favorites/list';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+
+const entries: FavoriteEntry[] = [
+  {
+    id: 'favorite-discussion',
+    note: null,
+    createdAt: '2026-11-17T01:00:00.000Z',
+    updatedAt: '2026-11-17T01:00:00.000Z',
+    target: { threadId: 'discussion-1', postId: null, title: 'Reading Field Notes' },
+  },
+  {
+    id: 'favorite-post',
+    note: 'Return to the translation discussion.',
+    createdAt: '2026-11-18T01:00:00.000Z',
+    updatedAt: '2026-11-18T01:00:00.000Z',
+    target: { threadId: 'discussion-1', postId: 'post-2', title: 'Reading Field Notes' },
+  },
+  {
+    id: 'favorite-hidden',
+    note: 'Review my notes next week.',
+    createdAt: '2026-11-16T01:00:00.000Z',
+    updatedAt: '2026-11-16T01:00:00.000Z',
+    target: null,
+  },
+];
+
+function PrivateFavoritesFixture({ empty = false }: { empty?: boolean }) {
+  const [saved, setSaved] = useState(empty ? [] : entries);
+  const [sort, setSort] = useState<FavoriteSort>('manual');
+  const visible =
+    sort === 'manual'
+      ? saved
+      : [...saved].sort((left, right) =>
+          sort === 'oldest'
+            ? left.createdAt.localeCompare(right.createdAt)
+            : right.createdAt.localeCompare(left.createdAt),
+        );
+  return (
+    <FavoritesList
+      entries={visible}
+      sort={sort}
+      loading={false}
+      updating={false}
+      failed={false}
+      hasPrevious={false}
+      hasNext={false}
+      canUpdate
+      canRemove
+      onSort={setSort}
+      onPrevious={() => {}}
+      onNext={() => {}}
+      onCommand={(command, onSuccess) => {
+        setSaved((current) => {
+          if (command.kind === 'remove') return current.filter((entry) => entry.id !== command.id);
+          if (command.kind === 'move') {
+            const moving = current.find((entry) => entry.id === command.id);
+            return moving ? [moving, ...current.filter((entry) => entry !== moving)] : current;
+          }
+          if (command.kind === 'annotate')
+            return current.map((entry) => (entry.id === command.id ? { ...entry, note: command.note } : entry));
+          return current;
+        });
+        onSuccess?.();
+      }}
+    />
+  );
+}
+
+const meta = {
+  id: 'interfaces-community-favorites',
+  title: 'Community/Favorites',
+  component: PrivateFavoritesFixture,
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof PrivateFavoritesFixture>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const PrivateList: Story = {
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const discussion = canvas.getByRole('link', { name: 'Reading Field Notes' });
+    const post = canvas.getByRole('link', { name: m.favorites_post_in({ title: 'Reading Field Notes' }) });
+    await expect(discussion).toHaveAttribute('href', `/${getLocale()}/threads/discussion-1/reading-field-notes`);
+    await expect(post).toHaveAttribute(
+      'href',
+      `/${getLocale()}/threads/discussion-1/reading-field-notes?post=post-2#post-post-2`,
+    );
+    const rows = canvas.getAllByRole('listitem');
+    const unavailable = rows[2]!;
+    const ownEntry = within(unavailable);
+    await expect(ownEntry.getByText(m.favorites_content_unavailable())).toBeVisible();
+    await expect(ownEntry.queryByRole('link')).toBeNull();
+    await expect(ownEntry.getByText('Review my notes next week.')).toBeVisible();
+
+    await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_edit_note() }));
+    const note = ownEntry.getByRole('textbox', { name: m.favorites_private_note() });
+    await userEvent.clear(note);
+    await userEvent.type(note, 'Keep for my next visit.');
+    await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_save_note() }));
+    await expect(ownEntry.getByText('Keep for my next visit.')).toBeVisible();
+
+    await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_move_first() }));
+    await expect(canvas.getAllByRole('listitem')[0]).toBe(unavailable);
+    await userEvent.selectOptions(canvas.getByLabelText(m.favorites_sort()), 'newest');
+    await expect(canvas.getAllByRole('listitem')[0]).toContainElement(post);
+    await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_remove() }));
+    await expect(canvas.queryByText('Keep for my next visit.')).toBeNull();
+  },
+};
+
+export const Empty: Story = { args: { empty: true } };

@@ -14,6 +14,10 @@ boards, threads, posts, media, Spaces and Realms.
   [document package](../../packages/document/README.md). Persistent board pins never grant visibility; active, hot
   and newest continuations skip pinned threads without losing sparse-page progress under current container-chain
   disclosure.
+- People with an explicit platform grant save a discussion or post from its ordinary page, edit a private note,
+  change its order, remove it, and open the current source from another signed-in device. Source revocation keeps
+  the owner's record and withholds source metadata. [Private Content favorites](../../services/kernel/src/content/private-favorites.md)
+  owns the rollout, disclosure and account-erasure contract.
 - Discussion authors publish polls with text or catalogue Subject choices. Eligible readers cast, change,
   and withdraw a ballot while the poll is open. Closing, privacy, and both author and voter erasure follow
   the [community poll contract](../../services/kernel/src/content/README.md#community-polls).

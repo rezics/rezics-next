@@ -714,7 +714,11 @@ export const LongNotesSparseContinuation: Story = {
       await expect(openers[index]).toHaveFocus();
     }
     await view.findByRole('link', { name: m.library_collection_more() });
-    await expect(view.getByText(m.library_subject_unavailable())).toBeVisible();
+    const withheld = context.canvasElement.querySelector<HTMLElement>(
+      `[data-collection-member-id="${collectionLongNotesSparse.withheldOccurrenceId}"][data-collection-occurrence-availability="unavailable"]`,
+    );
+    await expect(withheld).toBeVisible();
+    await expect(within(withheld!).getByRole('heading', { name: m.library_subject_unavailable() })).toBeVisible();
     await expect(view.queryByRole('link', { name: (accessibleName) => accessibleName === 'Snow Country' })).toBeNull();
   },
 };

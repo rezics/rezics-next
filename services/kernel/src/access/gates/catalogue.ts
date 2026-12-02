@@ -34,6 +34,7 @@ export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const LAUNCHER_RELEASE_HANDOFF_GATE = 'launcher_release_handoff';
 export const GEO_READ_GATE = 'geo_read';
 export const GEO_IMPORT_GATE = 'geo_import';
 export const GEO_MANAGE_GATE = 'geo_manage';
@@ -48,6 +49,8 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
+    group === 'content_favorites' ||
+    group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_SPACE_XP_GATE ||
     isGeoExposureGroup(group)
