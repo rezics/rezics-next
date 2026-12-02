@@ -16,9 +16,11 @@ test('the queue catalogue reserves governance and media capacity and partitions 
     'delivery',
     'import',
     'maintenance',
+    'moderation-assessment',
   ]);
   expect(WORK_QUEUES.governance.workerConcurrency).toBeGreaterThan(0);
   expect(WORK_QUEUES.media).toEqual({ workerConcurrency: 2, partitionConcurrency: 1 });
+  expect(WORK_QUEUES['moderation-assessment'].workerConcurrency).toBe(1);
   expect(WORK_QUEUES.import.partitionConcurrency).toBeGreaterThan(0);
 });
 

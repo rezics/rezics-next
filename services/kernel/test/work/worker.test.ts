@@ -41,6 +41,7 @@ test('worker configuration names invalid variables without revealing values', ()
     'delivery',
     'import',
     'maintenance',
+    'moderation-assessment',
   ]);
   expect(readWorkerConfig({ ...workerEnvironment, DATABASE_URL: databaseUrl })).toMatchObject({
     databaseUrl,

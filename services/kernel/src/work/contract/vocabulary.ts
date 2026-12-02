@@ -14,6 +14,7 @@ export const WORK_QUEUE_NAMES = [
   'delivery',
   'import',
   'maintenance',
+  'moderation-assessment',
 ] as const;
 
 export type WorkQueueName = (typeof WORK_QUEUE_NAMES)[number];

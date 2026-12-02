@@ -15,6 +15,7 @@ export const WORK_QUEUES = Object.freeze({
   delivery: Object.freeze({ workerConcurrency: 4 }),
   import: Object.freeze({ workerConcurrency: 2, partitionConcurrency: 1 }),
   maintenance: Object.freeze({ workerConcurrency: 2 }),
+  'moderation-assessment': Object.freeze({ workerConcurrency: 1 }),
 } satisfies Record<WorkQueueName, Readonly<WorkQueueOptions>>);
 
 export function isWorkQueueName(value: string): value is WorkQueueName {

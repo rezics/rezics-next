@@ -18,7 +18,7 @@ afterAll(async () => {
   await fixture?.close();
 });
 
-test('createCommerceWork returns the commerce module and keeps exactly the ADR-0033 queue set', () => {
+test('createCommerceWork returns the commerce module without altering the queue catalogue', () => {
   const module = createCommerceWork({
     stripe: fixture.stripe,
     checkout: {
@@ -37,6 +37,7 @@ test('createCommerceWork returns the commerce module and keeps exactly the ADR-0
     'delivery',
     'import',
     'maintenance',
+    'moderation-assessment',
   ]);
 });
 
