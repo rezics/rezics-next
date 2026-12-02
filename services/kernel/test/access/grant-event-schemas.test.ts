@@ -118,6 +118,7 @@ test('all eight concrete helper events have registered schemas for every return 
       'com.rezics.access.workflow-approvals-swept.v1',
       'com.rezics.access.credential-floor-advanced.v1',
       'com.rezics.access.website-session-floor-advanced.v1',
+      'com.rezics.access.device-session-floor-advanced.v1',
       'com.rezics.access.standing-parent.installed.v1',
     ].sort(),
   );
@@ -141,13 +142,16 @@ test('Realm claim approval registers the exact native outcome with claimant asso
   expect(classifyEvent(type)).toEqual({ kind: 'account-bearing', roles: ['subject'] });
 });
 
-test('Website floor advances classify the account and exclude the native session', () => {
-  const type = 'com.rezics.access.website-session-floor-advanced.v1';
-  const definition = schema(type);
-  expect(Value.Check(definition, { accountId: account })).toBe(true);
-  expect(Value.Check(definition, { accountId: account, sessionId: request })).toBe(false);
-  expect(classifyEvent(type)).toEqual(classifyEvent('com.rezics.access.authentication-floor-advanced.v1'));
-});
+test.each(['website', 'device'])(
+  '%s floor advances classify the account and exclude the native session',
+  (protocol) => {
+    const type = `com.rezics.access.${protocol}-session-floor-advanced.v1`;
+    const definition = schema(type);
+    expect(Value.Check(definition, { accountId: account })).toBe(true);
+    expect(Value.Check(definition, { accountId: account, sessionId: request })).toBe(false);
+    expect(classifyEvent(type)).toEqual(classifyEvent('com.rezics.access.authentication-floor-advanced.v1'));
+  },
+);
 
 test('payloads are exact, exclude command and private data, and reject wrong event families', () => {
   for (const { type, values } of cases) {
