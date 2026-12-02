@@ -76,6 +76,10 @@ export const ShareFromCollection: Story = {
     />
   ),
   play: async ({ canvasElement, userEvent }) => {
+    // The initial session observation replaces the public reading owner and its open inspection.
+    await waitFor(() =>
+      expect(canvasElement.querySelector('#phone-account-state')).toHaveTextContent(m.account_sign_in()),
+    );
     const region = await waitFor(() => {
       const reading = canvasElement.querySelector<HTMLElement>('[data-slot="collection-reading-region"]');
       expect(reading).toBeVisible();
