@@ -208,3 +208,52 @@ test('denial, expiry and grant loss never create a device session', async () => 
     (await database.query('SELECT id FROM session WHERE "userId"=$1 AND "clientId"=$2', [actor.id, client])).rowCount,
   ).toBe(0);
 }, 30000);
+
+test('signing out the approving browser cancels its unredeemed device approval', async () => {
+  const actor = await person();
+  gate.add(actor.id);
+  const offer = await begin();
+  const { review } = await (await inspect(offer.user_code, actor.cookie)).json();
+  expect((await decide(review, 'approve', actor.cookie)).status).toBe(200);
+  expect((await json('/signout', {}, actor.cookie)).status).toBe(200);
+  await expectError(await poll(offer.device_code), 400, 'expired_token');
+  const sessions = await database.query('SELECT 1 FROM session WHERE "userId"=$1 AND "clientId"=$2', [
+    actor.id,
+    client,
+  ]);
+  expect(sessions.rowCount).toBe(0);
+  expect(actors.get(actor.id)?.authnEpoch).toBe(1);
+}, 30000);
+
+test('Security lets only the owning browser revoke a Launcher session', async () => {
+  const owner = await person();
+  const other = await person();
+  gate.add(owner.id);
+  const offer = await begin();
+  const { review } = await (await inspect(offer.user_code, owner.cookie)).json();
+  expect((await decide(review, 'approve', owner.cookie)).status).toBe(200);
+  await due();
+  expect((await poll(offer.device_code)).status).toBe(200);
+
+  const listSessions = (cookie: string) => service.handler(new Request(`${issuer}/sessions`, { headers: { cookie } }));
+  const response = await listSessions(owner.cookie);
+  expect(response.status).toBe(200);
+  const { sessions } = (await response.json()) as {
+    sessions: { id: string; client_id: string; current: boolean }[];
+  };
+  const launcher = sessions.find((session) => session.client_id === client);
+  expect(launcher?.current).toBe(false);
+  if (!launcher) throw new Error('Security did not list the Launcher session');
+
+  await expectError(
+    await json('/sessions/revoke', { session_id: launcher.id }, other.cookie),
+    404,
+    'authentication_denied',
+  );
+  expect(actors.get(owner.id)?.authnEpoch).toBe(1);
+  expect((await json('/sessions/revoke', { session_id: launcher.id }, owner.cookie)).status).toBe(200);
+  expect(actors.get(owner.id)?.authnEpoch).toBe(2);
+  expect((await listSessions(owner.cookie)).status).toBe(401);
+  expect((await listSessions(other.cookie)).status).toBe(200);
+  expect((await database.query('SELECT 1 FROM session WHERE id=$1', [launcher.id])).rowCount).toBe(0);
+}, 30000);
