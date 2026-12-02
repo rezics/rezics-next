@@ -1,0 +1,47 @@
+import { ArgTypes, Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './report-dialog.stories';
+
+<Meta of={Stories} />
+
+# Report Dialog
+
+A report starts from a content overflow action. The actionable form belongs to the dialog, while the host provides
+verification, a submission function and a place to return focus. These component examples use story-local submissions.
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Scenario</th>
+      <th scope="col">What to try</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Reasons</th>
+      <td>Read the reason descriptions and select a reason. Other and Illegal activity require additional details.</td>
+    </tr>
+    <tr>
+      <th scope="row">Verification</th>
+      <td>Select Spam, then complete the fixture challenge to enable submission.</td>
+    </tr>
+    <tr>
+      <th scope="row">Retry</th>
+      <td>Submit a report. The first fixture request fails. Submit again with the preserved reason and details.</td>
+    </tr>
+  </tbody>
+</table>
+
+<Canvas of={Stories.ReportReasons} />
+
+Open <a href="./?path=/story/overlays-report-dialog--verification-slot" target="_parent">Verification slot</a> and
+
+<a href="./?path=/story/overlays-report-dialog--submit-states" target="_parent">
+  Submit states
+</a>
+to try the host boundaries. For a report that already has a known reason, set the fixed reason control and check the
+additional details requirement.
+
+<ArgTypes
+  of={Stories.ReportReasons}
+  include={['open', 'verified', 'maxDetails', 'fixedReason', 'onSubmit', 'onOpenChange']}
+/>
