@@ -421,18 +421,19 @@ The saved Continue example opens its exact saved occurrence. The checkpoint-unav
 unsaved progress edit under Review reading progress; Retry does not reset that edit. Checkpoint controls are the
 same presentation used by the native owner, with explicitly local illustrative state. Main review stories remain
 manual and stable; set the Storybook `readerJourney` parameter to `true` to run the retained interaction assertions.
+
 ### Storybook section coverage
 
 The [Hosted Book Reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) use the original
 observatory and harbor fiction in [illustrative-source.ts](illustrative-source.ts) and the synthetic exact
 translation in [hosted-book-reader-fixtures.ts](../../stories/book/reader/hosted-book-reader-fixtures.ts).
 
-| Section or state | Mounted example |
-| --- | --- |
-| Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ChapterReadingTools` shows the long chapter and its host controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation. |
-| Document headings, concealed text, links, wide content and original-language text | The first chapter supplies the outline, spoiler and link examples. The harbor and night chapters supply the table, long prose and code examples in the same renderer. `IndependentToolRecovery` starts with the short first chapter and switches to a separately hashed short French body. |
-| Reading language, account and device passage bookmarks, saved position, discussion action and progress review | `ChapterReadingTools` mounts the installed Reader controls and keeps drafts through close and reopen. `SavedContinue` opens and closes the saved-position panel while retaining its exact link. `IndependentToolRecovery` shows a retained, withheld checkpoint and recovers a failed language list without disturbing the chapter. |
-| Device download inventory | `DownloadedChapterRecovery` mounts the ordinary inventory against the installed host bridge interface with an original exact chapter. An unavailable list recovers on reopen. The ordinary browser Reader omits the inventory when `bridgeForNativeHost()` returns no bridge. |
+| Section or state                                                                                                                                     | Mounted example                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ChapterReadingTools` shows the long chapter and its host controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation.                      |
+| Document headings, concealed text, links, wide content and original-language text                                                                    | The first chapter supplies the outline, spoiler and link examples. The harbor and night chapters supply the table, long prose and code examples in the same renderer. `IndependentToolRecovery` starts with the short first chapter and switches to a separately hashed short French body.                                          |
+| Reading language, account and device passage bookmarks, saved position, discussion action and progress review                                        | `ChapterReadingTools` mounts the installed Reader controls and keeps drafts through close and reopen. `SavedContinue` opens and closes the saved-position panel while retaining its exact link. `IndependentToolRecovery` shows a retained, withheld checkpoint and recovers a failed language list without disturbing the chapter. |
+| Device download inventory                                                                                                                            | `DownloadedChapterRecovery` mounts the ordinary inventory against the installed host bridge interface with an original exact chapter. An unavailable list recovers on reopen. The ordinary browser Reader omits the inventory when `bridgeForNativeHost()` returns no bridge.                                                       |
 
 The Reader's title and context contract is `BookChapterPage` in [source.ts](../../../../../packages/reader/src/source.ts).
 That page carries the exact body, language, publication title and ancestors. It has no contributor, role, contributor URL,
@@ -498,7 +499,7 @@ byte/digest validation. Mounted native, browser, Storybook and broad checks run 
 
 ## One exact chapter on a native host
 
-The existing `/${locale}/books/${id}/read` route accepts a local chapter only on the native Capacitor host
+The existing `/${locale}/books/${id}/read` route accepts a local chapter only through the installed native bridge
 and only with complete release, occurrence, post, revision and digest coordinates. An optional body language
 is part of the same selection. The bridge reads `RezicsOfflineBook.readExactChapter({ href })` using the
 canonical localized chapter address. It returns `{ state: 'online' }` for the normal Web path, or
@@ -528,3 +529,10 @@ The mounted acceptance publishes one original, explicitly permitted fixture thro
 downloads it from the reader, then reopens that exact chapter in the already mounted Web app after disconnect.
 This contract covers a warm app instance. A packaged cold launch also requires locally available Web bootstrap
 and matching assets, which the native bundle owns.
+
+Electron uses the same packaged bootstrap and inventory in a dedicated offline renderer. Hosted chapter
+navigation retains the TanStack route and current Website authority. Desktop binds the library to the
+serving origin and the account confirmed by its own persistent Website session. The native download
+operation obtains the existing exact offer directly. The offline view serves the retained exact chapter
+after checking the same session binding and file integrity. Its library omits damaged records. A confirmed
+signed-out session has its own library. Origin and account changes retire access to the previous scope.
