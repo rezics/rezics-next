@@ -28,6 +28,7 @@ import {
   readKnowledgeNotebookMetadata,
   readKnowledgeOutline,
   readKnowledgePrivateDocument,
+  type KnowledgeNotebookReadCheck,
 } from './knowledge-reads.ts';
 import { reviseKnowledgeDocument } from './knowledge-commands.ts';
 import { snapshot } from './reads.ts';
@@ -105,17 +106,17 @@ async function collaborationRead(
   deps: KnowledgeDependencies,
   context: { actor: AccountActor; deadline: number },
   notebookId: string,
-  action: 'knowledge_notebook:read' | 'knowledge_notebook:revise' = 'knowledge_notebook:read',
-) {
+  requireEditor = false,
+): Promise<{ accountId: string; check?: KnowledgeNotebookReadCheck }> {
   const address = await knowledgeNotebookOwner(deps.pool, notebookId, context.deadline);
   if (!address) throw new KnowledgeNotFoundError();
-  return {
-    accountId: address.owner_account_id,
-    check:
-      address.owner_account_id === context.actor.accountId
-        ? undefined
-        : await knowledgeCollaborationCheck(deps, context.actor, notebookId, action, context.deadline),
-  };
+  const accountId = address.owner_account_id;
+  if (accountId === context.actor.accountId) return { accountId };
+  const { actor, deadline } = context;
+  const read = await knowledgeCollaborationCheck(deps, actor, notebookId, 'knowledge_notebook:read', deadline);
+  if (!requireEditor) return { accountId, check: read };
+  const revise = await knowledgeCollaborationCheck(deps, actor, notebookId, 'knowledge_notebook:revise', deadline);
+  return { accountId, check: async (client) => (await read(client)) && revise(client) };
 }
 
 function readDetail(operationId: string, action = 'knowledge_notebook:read') {
@@ -250,12 +251,7 @@ export function knowledgeCollaborationRoutes(app: ReturnType<typeof knowledgeRou
         const context = { actor: requireAccount(actor), deadline: job.deadline };
         const result = await operation(() =>
           admission.run('normal', job, async () => {
-            const { accountId, check } = await collaborationRead(
-              deps,
-              context,
-              notebookId,
-              'knowledge_notebook:revise',
-            );
+            const { accountId, check } = await collaborationRead(deps, context, notebookId, true);
             return readKnowledgeDocumentCompare(
               deps,
               accountId,
