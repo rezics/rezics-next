@@ -63,8 +63,13 @@ export function MessagingWorkspace({
       await cache.invalidateQueries(
         {
           queryKey: scope,
-          predicate: ({ queryKey }) =>
-            queryKey[2] !== 'history' || needsCurrentMembership || messageConversations.has(String(queryKey[3])),
+          predicate: ({ queryKey: [, , resource, conversation] }) => {
+            if (resource === 'list' || resource === 'conversation') return true;
+            return (
+              resource === 'history' &&
+              (needsCurrentMembership || (typeof conversation === 'string' && messageConversations.has(conversation)))
+            );
+          },
         },
         { cancelRefetch: false, throwOnError: true },
       );
