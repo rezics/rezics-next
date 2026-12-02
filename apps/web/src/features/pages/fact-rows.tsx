@@ -11,6 +11,7 @@ export function FactRow({
   label,
   labelLang,
   href,
+  linkLabel,
   className,
   children,
   ...props
@@ -18,6 +19,7 @@ export function FactRow({
   label: string;
   labelLang?: string | undefined;
   href?: string | null | undefined;
+  linkLabel?: string | undefined;
 }) {
   return (
     <div
@@ -34,6 +36,7 @@ export function FactRow({
         {href ? (
           <a
             href={href}
+            aria-label={linkLabel}
             data-slot="fact-row-link"
             className='underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none after:absolute after:inset-0 after:rounded-sm after:content-[""] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring'
           >

@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { timePresentation } from '../../subject/reader';
+import { FactRow, FactRows, FactValue } from '../pages/fact-rows';
 import { bestRank, fieldLabel, spoilerLevel, type PageLink, type Stmt } from '../pages/shared';
 import type { ProfileField } from './music-reader';
 
@@ -44,22 +45,18 @@ export function ScreenDetailDestination({
   label,
   locale,
   link: Link,
-  iconOnly,
 }: {
   href: string;
   label: string;
   locale: string;
   link: PageLink;
-  iconOnly?: boolean;
 }) {
   return (
     <Link
       href={href}
       className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-sm px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <span className={iconOnly ? 'sr-only' : undefined}>
-        {m.subject_view_all({ label }, { locale: locale as never })}
-      </span>
+      <span>{m.subject_view_all({ label }, { locale: locale as never })}</span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
     </Link>
   );
@@ -68,39 +65,30 @@ export function ScreenDetailDestination({
 export function ScreenFactRows({
   fields,
   locale,
-  link,
   slot,
 }: {
   fields: Array<{ field: ProfileField; value: ReactNode; href?: string | undefined }>;
   locale: string;
-  link: PageLink;
   slot: string;
 }) {
   if (!fields.length) return null;
   return (
-    <dl data-slot={slot} className="min-w-0 divide-y divide-border rounded-lg border border-border">
+    <FactRows data-slot={slot} className="rounded-lg border border-border px-3 sm:px-4">
       {fields.map(({ field, value, href }) => {
         const label = fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale);
         return (
-          <div
+          <FactRow
             key={field.property}
             data-screen-field={field.property}
-            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)_auto] sm:gap-x-5"
+            label={label.text}
+            labelLang={label.lang}
+            href={href}
+            linkLabel={href ? m.subject_view_all({ label: label.text }, { locale: locale as never }) : undefined}
           >
-            <dt lang={label.lang} className="col-start-1 min-w-0 text-sm font-semibold wrap-anywhere">
-              {label.text}
-            </dt>
-            <dd className="col-start-1 row-start-2 min-w-0 text-sm wrap-anywhere sm:col-start-2 sm:row-start-1">
-              {value}
-            </dd>
-            {href ? (
-              <div className="col-start-2 row-span-2 row-start-1 self-center sm:col-start-3 sm:row-span-1">
-                <ScreenDetailDestination href={href} label={label.text} locale={locale} link={link} iconOnly />
-              </div>
-            ) : null}
-          </div>
+            <FactValue>{value}</FactValue>
+          </FactRow>
         );
       })}
-    </dl>
+    </FactRows>
   );
 }

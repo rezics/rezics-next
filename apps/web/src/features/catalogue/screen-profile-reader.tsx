@@ -369,7 +369,7 @@ function ScreenCreditHighlights({
       },
     ];
   });
-  return <ScreenFactRows fields={fields} slot="screen-credit-highlights" locale={locale} link={link} />;
+  return <ScreenFactRows fields={fields} slot="screen-credit-highlights" locale={locale} />;
 }
 
 export function ScreenProfileReader({
@@ -606,12 +606,7 @@ export function ScreenProfileReader({
                       ) : null
                     }
                   >
-                    <ScreenFactRows
-                      fields={factRows(fields, true)}
-                      locale={locale}
-                      link={link}
-                      slot={`screen-${id}-facts`}
-                    />
+                    <ScreenFactRows fields={factRows(fields, true)} locale={locale} slot={`screen-${id}-facts`} />
                   </OverviewSection>
                 ) : null,
               )}
@@ -668,7 +663,7 @@ export function ScreenProfileReader({
             ) : null
           }
         >
-          <ScreenFactRows fields={factRows(metadata)} locale={locale} link={link} slot="screen-metadata-facts" />
+          <ScreenFactRows fields={factRows(metadata)} locale={locale} slot="screen-metadata-facts" />
         </OverviewSection>
       ) : null}
       {compact

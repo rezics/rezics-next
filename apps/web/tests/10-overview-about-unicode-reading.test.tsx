@@ -199,7 +199,7 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
     await act(async () => user.keyboard('{Enter}'));
     expect(gate.getAttribute('aria-expanded')).toBe('true');
     expect(gate.textContent).toContain(m.subject_spoiler_hide({}, { locale: 'en' }));
-    expect(excerpt()).not.toContain('secret ending');
+    expect(excerpt()?.textContent).not.toContain('secret ending');
     expect(host.querySelector('summary a')).toBeNull();
     expect(documentBody().querySelector('a')?.getAttribute('href')).toBe('https://example.test/notes');
     const inline = documentBody().querySelector('button')!;

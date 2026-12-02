@@ -16,6 +16,7 @@ import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/load-subject';
 import { contextHref } from '../../pages/context-navigation';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
+import { FactRows } from '../../pages/fact-rows';
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerGate } from '../../pages/values';
 import { profileSourceRecords } from '../music-reader';
@@ -326,6 +327,7 @@ function GameWindow({
         property={field.property}
         label={field.label.text || m.subject_value_unlabelled({}, o)}
         labelLang={field.label.lang ?? undefined}
+        href={compact ? destinations?.details : undefined}
       >
         {!field.statements.length ? <p>{m.release_fidelity_date_absent({}, o)}</p> : null}
         {field.statements.map((statement) => (
@@ -516,16 +518,20 @@ function GameWindow({
     <div className="min-w-0 space-y-6" aria-busy={busy}>
       {lead ? (
         <GameLeadContext
-          value={page?.admitted ? <GameLeadFactRows page={page} locale={locale} spoiler={spoiler} link={Link} /> : null}
+          value={
+            page?.admitted ? (
+              <GameLeadFactRows page={page} locale={locale} spoiler={spoiler} link={Link} destinations={destinations} />
+            ) : null
+          }
         >
           {lead}
         </GameLeadContext>
       ) : null}
       {editionSection}
       {expansion ? (
-        <dl className={gameFactListClass} data-slot="game-expansions">
+        <FactRows className={gameFactListClass} data-slot="game-expansions">
           {renderField(expansion)}
-        </dl>
+        </FactRows>
       ) : null}
       {about}
       {readerHeading}
@@ -585,7 +591,7 @@ function GameWindow({
                       {(group.id === 'facts' && about) || group.id === 'credits' || group.id === 'relations' ? null : (
                         <h3 className="text-base font-semibold">{groups[group.id]}</h3>
                       )}
-                      <dl className={gameFactListClass}>{fields.map(renderField)}</dl>
+                      <FactRows className={gameFactListClass}>{fields.map(renderField)}</FactRows>
                     </section>
                   );
                   if (group.id !== 'credits' && group.id !== 'relations') return content;

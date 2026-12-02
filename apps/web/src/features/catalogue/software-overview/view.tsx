@@ -5,6 +5,7 @@ import { useId, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { defaultReader, type Reader } from '../../../subject/reader';
 import { OverviewSection } from '../../pages/overview-section';
+import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { CandidateValue } from '../../pages/scalar-value';
 import { spoilerLevel, type Related } from '../../pages/shared';
 import { SubjectArtwork, SubjectArtworkDisclosure } from '../subject-artwork/view';
@@ -42,12 +43,14 @@ export function SoftwareOverview({
   locale,
   related,
   reader = defaultReader,
+  detailsHref,
   children,
 }: {
   reading: SoftwareOverviewReading;
   locale: string;
   related: Related;
   reader?: Reader | undefined;
+  detailsHref?: string | undefined;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -86,26 +89,25 @@ export function SoftwareOverview({
       {children}
       {links.length > 0 && (
         <OverviewSection headingId={`${id}-links`} title={m.agent_links({}, options)} data-slot="software-fact-group">
-          <dl className="divide-y divide-border rounded-lg border border-border">
+          <FactRows className="rounded-lg border border-border px-3 sm:px-4">
             {links.map((field) => (
-              <div
+              <FactRow
                 key={field.property}
                 data-property={field.property}
-                className="grid min-w-0 gap-x-5 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                label={field.label.text || m.correction_url({}, options)}
+                labelLang={field.label.lang}
+                href={detailsHref}
               >
-                <dt lang={field.label.lang} className="text-sm font-medium wrap-anywhere text-muted-foreground">
-                  {field.label.text || m.correction_url({}, options)}
-                </dt>
-                <dd className="min-w-0 space-y-2 wrap-anywhere [&_a]:underline [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring">
+                <FactValue className="space-y-2 [&_a]:underline">
                   {field.statements.map((statement) => (
                     <div key={statement.id}>
                       <CandidateValue snak={statement} subject={subject} related={related} locale={locale} />
                     </div>
                   ))}
-                </dd>
-              </div>
+                </FactValue>
+              </FactRow>
             ))}
-          </dl>
+          </FactRows>
         </OverviewSection>
       )}
     </div>

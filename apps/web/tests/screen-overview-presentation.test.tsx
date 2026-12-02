@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 import { ScreenFactRows, screenPublicationYear } from '../src/features/catalogue/screen-overview-presentation';
-import { PlainLink } from '../src/features/pages/shared';
 import {
   anime,
   animeRelease,
@@ -56,7 +55,6 @@ test('Screen fact rows preserve separate value links and use a chevron only for 
         { field, value: 'Japanese' },
       ]}
       locale="en"
-      link={PlainLink}
       slot="facts"
     />,
   );

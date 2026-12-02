@@ -2,6 +2,7 @@ import { createContext, useContext, type ComponentProps, type ReactNode } from '
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
+import { FactRow, FactRows, FactValue } from '../../../pages/fact-rows';
 import type { WorkReadingLink } from '../../work-reading-port';
 import { spoilerLevel } from '../../../pages/shared';
 import type { GameReaderReady } from '../model';
@@ -11,6 +12,7 @@ export type GameDestinations = {
   editions?: string | undefined;
   credits?: string | undefined;
   relations?: string | undefined;
+  details?: string | undefined;
 };
 
 export const GameLeadContext = createContext<ReactNode>(null);
@@ -27,11 +29,13 @@ export function GameLeadFactRows({
   locale,
   spoiler,
   link,
+  destinations,
 }: {
   page: GameReaderReady;
   locale: string;
   spoiler: number;
   link: WorkReadingLink;
+  destinations?: GameDestinations | undefined;
 }) {
   const fields = new Map(page.groups.flatMap(({ fields }) => fields.map((field) => [field.property, field])));
   const preview = leadProperties.flatMap((property) => {
@@ -42,11 +46,16 @@ export function GameLeadFactRows({
   });
   if (!preview.length) return null;
   return (
-    <dl className={gameFactListClass} data-slot="game-lead-facts">
+    <FactRows className={gameFactListClass} data-slot="game-lead-facts">
       {preview.map((field) => (
         <GameFactRow
           key={field.property}
           property={field.property}
+          href={
+            field.property === 'wdt:P178' || field.property === 'schema:publisher'
+              ? destinations?.credits
+              : destinations?.details
+          }
           label={field.label.text || m.subject_value_unlabelled({}, { locale: locale as never })}
           labelLang={field.label.lang ?? undefined}
         >
@@ -66,33 +75,29 @@ export function GameLeadFactRows({
           </ul>
         </GameFactRow>
       ))}
-    </dl>
+    </FactRows>
   );
 }
 
-export const gameFactListClass = 'min-w-0 divide-y divide-border rounded-lg border border-border';
+export const gameFactListClass = 'rounded-lg border border-border px-3 sm:px-4';
 
 export function GameFactRow({
   label,
   labelLang,
   property,
+  href,
   children,
 }: {
   label: string;
   labelLang?: string | undefined;
   property?: string;
+  href?: string | undefined;
   children: ReactNode;
 }) {
   return (
-    <div
-      data-property={property}
-      className="grid min-w-0 gap-1 px-3 py-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-x-4 sm:px-4"
-    >
-      <dt className="text-sm font-medium text-muted-foreground" lang={labelLang}>
-        {label}
-      </dt>
-      <dd className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">{children}</dd>
-    </div>
+    <FactRow data-property={property} label={label} labelLang={labelLang} href={href}>
+      <FactValue className="space-y-3">{children}</FactValue>
+    </FactRow>
   );
 }
 
