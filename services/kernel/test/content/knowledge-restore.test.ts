@@ -8,7 +8,10 @@ import {
   KNOWLEDGE_REFERENCE_DEFINITION,
   makeKnowledgeExport,
 } from '../../src/content/knowledge-portable.ts';
-import { parseKnowledgeNotebookBackup } from '../../src/content/knowledge-restore-portable.ts';
+import {
+  makeKnowledgeNotebookBackup,
+  parseKnowledgeNotebookBackup,
+} from '../../src/content/knowledge-restore-portable.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 
 setDefaultTimeout(180_000);
@@ -77,7 +80,14 @@ function body(text: string, referenceIds: readonly string[] = []) {
 test('portable review and exact retry restore fresh private identities with native reference admission', async () => {
   const owner = fixture.author.actor.accountId;
   const newcomer = fixture.system.actors.other.actor.accountId;
+  const collaborator = fixture.system.actors.moderator;
   const other = { other: true };
+  const readCollaboratorNotebook = (notebookId: string) =>
+    fixture.system.kernel.handle(
+      new Request(`https://content.test/v1/knowledge/notebooks/${notebookId}/collaboration`, {
+        headers: { authorization: `Bearer ${collaborator.bearer}` },
+      }),
+    );
   const { subject } = await fixture.command('/v1/subjects', {
     type: 'skos:Concept',
     labels: { en: 'Portability subject' },
@@ -139,6 +149,14 @@ test('portable review and exact retry restore fresh private identities with nati
   await gate(owner, 'gate:any');
   expect((await expectHttp('GET', backupPath, 403)).code).toBe('platform_closed');
   await gate(owner, 'gate:knowledge_portability');
+  await gate(owner, 'gate:knowledge_collaboration');
+  await gate(collaborator.actor.accountId, 'gate:knowledge_collaboration');
+  expect(
+    await expectHttp('PUT', `${src}/collaborators/${collaborator.actor.accountId}`, 200, { role: 'reader' }),
+  ).toEqual({ accountId: collaborator.actor.accountId, role: 'reader' });
+  const sourceAccess = await readCollaboratorNotebook(original.notebookId);
+  expect(sourceAccess.status).toBe(200);
+  expect(await sourceAccess.json()).toMatchObject({ role: 'reader' });
   const raw = await fixture.system.kernel.handle(
     new Request('https://content.test' + backupPath, { headers: { authorization: 'Bearer ' + fixture.author.bearer } }),
   );
@@ -217,10 +235,29 @@ test('portable review and exact retry restore fresh private identities with nati
   const receipt = await expectHttp('POST', restoreBackup, 201, backupInput, backupKey);
   expect(receipt).toMatchObject({ documentCount: 2 });
   expect(receipt.notebookId).not.toBe(original.notebookId);
+  const replacement = makeKnowledgeNotebookBackup({
+    title: 'A different valid backup',
+    subjectId: backup.subjectId,
+    documents: backup.documents,
+  });
+  const replacementReview = await expectHttp('POST', previewBackup, 200, { backup: replacement }, other);
+  expect(replacementReview.sha256).not.toBe(review.sha256);
+  expect(
+    await expectHttp('POST', restoreBackup, 422, { backup: replacement, sha256: replacementReview.sha256 }, backupKey),
+  ).toMatchObject({ code: 'idempotency_conflict' });
   expect(await expectHttp('POST', restoreBackup, 201, backupInput, backupKey)).toEqual(receipt);
   expect((await expectHttp('GET', directory, 200, undefined, other)).notebooks).toHaveLength(1);
 
   const dest = ownNotebook(newcomer, receipt.notebookId);
+  await gate(newcomer, 'gate:knowledge_collaboration');
+  expect(await expectHttp('GET', dest + '/collaborators', 200, undefined, other)).toEqual({
+    collaborators: [],
+    realms: [],
+    next: null,
+  });
+  const restoredAccess = await readCollaboratorNotebook(receipt.notebookId);
+  expect(restoredAccess.status).toBe(404);
+  expect(await restoredAccess.json()).toMatchObject({ code: 'not_found' });
   const restoredBackup = await expectHttp('GET', dest + '/backup', 200, undefined, other);
   const [newRoot, newChild] = parseKnowledgeNotebookBackup(restoredBackup).documents;
   expect(newRoot!.placementId).not.toBe(root.placementId);
@@ -243,9 +280,17 @@ test('portable review and exact retry restore fresh private identities with nati
     blockId: rootBlock,
   });
   expect(childDocument.references[1]!.target).toEqual({ kind: 'document', documentId: external.documentId });
+  const exactPath = `${dest}/documents/${rootDocument.selection.documentId}?revisionId=${rootDocument.selection.revisionId}`;
+  expect((await expectHttp('GET', exactPath, 200, undefined, other)).document).toMatchObject({
+    sha256: rootDocument.selection.sha256,
+    publicationId: null,
+  });
+  const externalTarget = `${ownNotebook(owner, externalNotebook.notebookId)}/documents/${external.documentId}`;
+  expect((await expectHttp('GET', externalTarget, 200)).document).toMatchObject({ documentId: external.documentId });
+  await expectHttp('GET', externalTarget, 404, undefined, other);
   await expectHttp(
     'GET',
-    ownNotebook(owner, externalNotebook.notebookId) + '/documents/' + external.documentId,
+    `${ownNotebook(newcomer, externalNotebook.notebookId)}/documents/${external.documentId}`,
     404,
     undefined,
     other,
