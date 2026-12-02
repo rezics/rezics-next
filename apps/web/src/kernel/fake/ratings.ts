@@ -71,10 +71,10 @@ const globalScore = {
 } satisfies AggregateResponse['figures'][number];
 
 const bookScoreHistogram = histogram([
-  [4, 42_673],
-  [8, 67_619],
-  [12, 167_377],
-  [16, 312_625],
+  [3, 42_673],
+  [7, 67_619],
+  [11, 167_377],
+  [15, 312_625],
   [20, 575_452],
 ]);
 const bookScoreCount = bookScoreHistogram.reduce((sum, count) => sum + count, 0);

@@ -1,6 +1,9 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { SUBJECT_REVIEW_TITLE_LIMIT } from '@rezics/composition';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -124,6 +127,64 @@ function CommunityEntryPanel({
   );
 }
 
+function BookReviewSearch({
+  href,
+  currentHref,
+  request,
+  locale,
+}: {
+  href: string;
+  currentHref: string | undefined;
+  request: CommunityRegion['request'];
+  locale: string;
+}) {
+  const base = new URL(href, 'https://rezics.invalid');
+  const current = new URL(currentHref ?? href, base);
+  const params = new URLSearchParams();
+  const realm = base.searchParams.get('realm');
+  const via = current.searchParams.get('via');
+  if (realm) params.set('realm', realm);
+  if (request?.board) params.set('board', request.board);
+  if (via) params.set('via', via);
+  const active = request?.reviewQuery;
+  if (active?.ratingQuestionId) params.set('ratingQuestionId', active.ratingQuestionId);
+  const clearHref = params.size ? `${base.pathname}?${params}` : base.pathname;
+  const options = { locale: locale as never };
+  const label = m.subject_book_review_search({}, options);
+  return (
+    <form
+      role="search"
+      aria-label={label}
+      method="get"
+      action={base.pathname}
+      className="flex flex-wrap items-center gap-2"
+    >
+      {[...params].map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <Input
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        name="q"
+        required
+        pattern={String.raw`.*\S.*`}
+        maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
+        defaultValue={active?.q ?? ''}
+        className="min-w-0 max-w-sm flex-[1_1_13rem]"
+      />
+      <Button type="submit" variant="outline">
+        {m.search_submit({}, options)}
+      </Button>
+      {active?.q && (
+        <a className={actionClass} href={clearHref}>
+          {m.subject_book_review_search_clear({}, options)}
+        </a>
+      )}
+    </form>
+  );
+}
+
 /** Shared by the real overview, full views and Patterns. Every state keeps a stable heading and region. */
 export function SubjectCommunityRegion({
   id,
@@ -213,15 +274,19 @@ export function SubjectCommunityRegion({
       heading.current?.focus();
   }, [reading.key, reading.available]);
   const review = kind === 'review';
-  const title = bookReviews
-    ? m.subject_book_community_reviews({}, options)
-    : review
-      ? m.subject_reviews({}, options)
-      : m.subject_discussion({}, options);
+  const title =
+    bookReviews && !paged
+      ? m.subject_book_community_reviews({}, options)
+      : review
+        ? m.subject_reviews({}, options)
+        : m.subject_discussion({}, options);
   const threads = region.state === 'ready' ? region.threads : [];
   const empty = region.state === 'ready' && threads.length === 0;
   const next = region.state === 'ready' ? region.next : null;
-  const count = bookReviews && !paged && threads.length > 0 ? communityWindowCount(threads.length, next) : undefined;
+  const count =
+    bookReviews && !region.request?.cursor && threads.length > 0
+      ? communityWindowCount(threads.length, next)
+      : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
@@ -290,6 +355,15 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
+      {bookReviews && region.state === 'ready' && (
+        <BookReviewSearch
+          key={region.request?.reviewQuery?.q ?? ''}
+          href={href}
+          currentHref={currentHref}
+          request={region.request}
+          locale={locale}
+        />
+      )}
       {bookReviews && count && (
         <p data-slot="book-review-window" className="text-sm text-muted-foreground tabular-nums">
           {m.subject_book_review_window(

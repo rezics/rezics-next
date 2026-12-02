@@ -12757,6 +12757,8 @@
   "subject_artwork_withheld": "Wähle „Bild anzeigen“, um dieses Bild zu laden und anzusehen.",
   "subject_book_community_reviews": "Rezensionen der Community",
   "subject_book_more_reviews": "Weitere Rezensionen",
+  "subject_book_review_search": "Rezensionstitel durchsuchen",
+  "subject_book_review_search_clear": "Titelsuche zurücksetzen",
   "subject_book_review_window": "Rezensionen {first}–{last} von {count}",
   "subject_cast": "Besetzung",
   "subject_characters": "Figuren",

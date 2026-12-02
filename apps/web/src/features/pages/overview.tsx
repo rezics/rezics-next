@@ -7,7 +7,12 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import {
+  LITERARY_REVIEW_PREVIEW_LIMIT,
+  literaryReaderType,
+  PAGE_GLOBAL_CONTEXT,
+  type SelectedContext,
+} from '@rezics/composition';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
@@ -1728,6 +1733,18 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
   if (!state || !subject) return null;
   const { value } = state;
   const view = kind === 'review' ? 'reviews' : 'discussion';
+  const paged = props.paged === true;
+  const fullSubject =
+    paged && kind === 'review' && !value.account
+      ? subjectRead(
+          Array.from(value.sections.values()).find(
+            (read) => read.ok && read.read.kind === 'subject' && read.read.id === subject,
+          ),
+        )
+      : undefined;
+  const bookReviews =
+    kind === 'review' &&
+    (literaryOverview || (fullSubject && literaryReaderType(fullSubject.subject.type, fullSubject.summary?.types)));
   const href = viewHref(value, view);
   if (!href) return null;
   // A continued document deliberately leaves unrelated groups unrequested.
@@ -1745,11 +1762,11 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
         locale={value.locale}
         href={href}
         {...(value.currentHref !== undefined ? { currentHref: value.currentHref } : {})}
-        paged={props.paged === true}
+        paged={paged}
         {...(readingOverview && kind === 'review'
           ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
           : {})}
-        bookReviews={literaryOverview && kind === 'review'}
+        bookReviews={!!bookReviews}
       />
     </div>
   );
