@@ -12,10 +12,13 @@ export const bookAuthor = { id: bookId(3), label: 'Nao Mizuno' };
 export const bookCoauthor = { id: bookId(4), label: 'Elian Vale' };
 export const bookIllustrator = { id: bookId(5), label: 'Leila Haddad' };
 export const bookPublisher = { id: bookId(6), label: 'Lantern Quay Press' };
+const illustratorRole = bookId(22);
 export const bookTranslator = { id: bookId(7), label: 'Mara Chen' };
 export const bookRealm = bookId(8);
 export const bookContext = bookId(9);
 export const bookSparse = { id: bookId(10), label: 'A Map Still Unfolding' };
+export const bookShort = { id: bookId(12), label: 'The Night Crossing' };
+export const bookShortSynopsis = 'An off-duty ferryman makes one last crossing to deliver an undeliverable letter.';
 export const bookLong = {
   id: bookId(11),
   label:
@@ -99,7 +102,7 @@ function subject(id: string, type: string, label: string, rows: Statement[] = []
 const primary = subject(book.id, 'schema:Book', book.label, [
   bookStatement('schema:author', bookAuthor.id, position(1)),
   bookStatement('schema:author', bookCoauthor.id, position(2)),
-  bookStatement('schema:illustrator', bookIllustrator.id),
+  bookStatement('schema:contributor', bookIllustrator.id, [snak('wdt:P3831', illustratorRole)]),
   bookStatement('schema:datePublished', date('2014-09-18')),
   bookStatement('schema:inLanguage', 'ja'),
   bookStatement('schema:wordCount', quantity(128400)),
@@ -259,7 +262,11 @@ for (const [index, character] of characters.entries()) {
 }
 for (const [index, person] of people.slice(5).entries()) {
   (primary.statements['schema:contributor'] ??= []).push(
-    bookStatement('schema:contributor', person.id, [...position(index + 1), snak('wdt:P1932', person.labels.en!)]),
+    bookStatement('schema:contributor', person.id, [
+      ...position(index + 1),
+      snak('wdt:P1932', person.labels.en!),
+      ...(person.labels.en === 'Hana Mori' ? [snak('rezics:spoilerLevel', quantity(1))] : []),
+    ]),
   );
 }
 const sideStories = ['The Ferryman Before Dawn', 'An Atlas for Iona', 'Lanterns at the Edge of the Map'].map(
@@ -270,6 +277,8 @@ const sideStories = ['The Ferryman Before Dawn', 'An Atlas for Iona', 'Lanterns 
     ]),
 );
 const sparse = subject(bookSparse.id, 'schema:Book', bookSparse.label);
+const short = subject(bookShort.id, 'schema:Book', bookShort.label, [bookStatement('schema:author', bookAuthor.id)]);
+short.descriptions.en = bookShortSynopsis;
 const long = structuredClone(primary);
 long.id = bookLong.id;
 for (const row of Object.values(long.statements).flat()) row.id = bookId(assertion++);
@@ -309,9 +318,11 @@ export const bookSubjects: Subject[] = [
   ...characters,
   ...sideStories,
   sparse,
+  short,
   long,
   subject(bookId(20), 'skos:Concept', 'Literary fantasy'),
   subject(bookId(21), 'skos:Concept', 'Memory and belonging'),
+  subject(illustratorRole, 'skos:Concept', 'Illustrator'),
   ...catalogueStressSubjects(digest),
 ];
 export const bookSubjectMap = new Map(bookSubjects.map((item) => [item.id, item]));
@@ -356,7 +367,7 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     label: { value: item.labels[language]!, language },
     creativeWork,
     cover:
-      creativeWork && id !== bookSparse.id && !isCatalogueStressSubject(id)
+      creativeWork && id !== bookSparse.id && id !== bookShort.id && !isCatalogueStressSubject(id)
         ? {
             media: bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
             width: 640,
@@ -389,6 +400,7 @@ export function bookSubjectRead(
   const related = Object.fromEntries(
     Object.values(item.statements)
       .flat()
+      .flatMap((row) => [row, ...row.qualifiers])
       .flatMap((row) =>
         row.value.type === 'value' && typeof row.value.content === 'string' && bookSubjectMap.has(row.value.content)
           ? [

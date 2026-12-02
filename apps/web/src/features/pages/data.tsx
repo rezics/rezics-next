@@ -1,4 +1,5 @@
 import { ReadingDomainContext } from './reading-overview';
+import { BookOverviewLead, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
 import { WorkRatingHeadline } from './work-rating-headline';
 import { ReadingDate } from './reading-date';
@@ -20,7 +21,7 @@ import { type CoverRatio } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { TypeList, TypeListContext } from './type-list';
 import type { TypeListTarget } from './type-list-model';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useMemo, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
@@ -54,6 +55,9 @@ import {
   type EditionTranslatorScope,
 } from '../catalogue/credit-inspection/edition-translator';
 import { LiteraryStatus } from '../catalogue/literary-reader/sections';
+import { creditAssertion } from '../catalogue/credit-inspection/model';
+import { editionTranslatorReturn } from '../catalogue/credit-inspection/destinations';
+import { withSubjectVisitReturn } from './subject-visit-navigation';
 import {
   bindDisclosedClassificationAssociation,
   disclosedClassificationAssociations,
@@ -128,6 +132,8 @@ type Options = {
   overview?: boolean;
   naturalDates?: boolean;
   literaryOverview?: boolean;
+  bookLead?: { body: ReactNode; primaryAction: ReactNode; edition: boolean } | undefined;
+  propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
 };
@@ -262,10 +268,17 @@ export function PublicationOverlayView({
   );
 }
 
-type Creator = { id: string; name: string; node: ReactNode };
+type Creator = {
+  id: string;
+  name: string;
+  node: ReactNode;
+  role?: { text: string; lang?: string | undefined };
+};
 
 /** The properties that name a subject's principal creators, in the order the first one present is used. */
 const CREATOR_PROPERTIES = ['schema:author', 'schema:creator', 'schema:director', 'schema:musicBy'];
+const BOOK_FACT_PROPERTIES = ['wdt:P179', 'wdt:P7937', 'schema:keywords', 'schema:wordCount', 'schema:character'];
+const BOOK_EDITION_FACT_PROPERTIES = ['schema:keywords', 'schema:numberOfPages', 'schema:isbn'];
 const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
 const MAX_CREATORS = 4;
 const SOURCE_TAG_WEIGHT_PROPERTIES = new Set(['rezics:sourceTagWeight', 'rezics:sourceTagWeightMetric']);
@@ -273,6 +286,101 @@ const SOURCE_TAG_WEIGHT_PROPERTIES = new Set(['rezics:sourceTagWeight', 'rezics:
 /** A name compared as written: no case, one space for any run of whitespace. */
 function foldName(text: string): string {
   return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function bookCreators(read: SubjectRead, options: Options): Creator[] {
+  const { locale, reader, editionTranslator, propertyLabels } = options;
+  const label = (id: string) =>
+    pageText(Object.hasOwn(read.related, id) ? read.related[id]?.labels : undefined, locale);
+  return bookCreditProperties.flatMap((property) => {
+    const translatorScope = property === editionTranslatorProperty ? editionTranslator : undefined;
+    if (translatorScope && translatorScope.state !== 'admitted') return [];
+    const all = (Object.hasOwn(read.subject.statements, property) ? read.subject.statements[property] : []) as Stmt[];
+    const statements = read.subject.relationCounts ? all : bestRank(all);
+    const propertyLabel = label(property);
+    const releasedLabels =
+      propertyLabels && Object.hasOwn(propertyLabels, property) ? propertyLabels[property]?.labels : undefined;
+    const defaultRole = fieldLabel(propertyLabel.text ? propertyLabel : pageText(releasedLabels, locale), locale);
+    return statements.flatMap((statement) => {
+      if (
+        statement.rank === 'deprecated' ||
+        statement.property.data_type !== 'wikibase-item' ||
+        statement.value.type !== 'value' ||
+        typeof statement.value.content !== 'string' ||
+        spoilerLevel(statement) > reader.spoilerLevel
+      )
+        return [];
+      const target = statement.value.content;
+      const related = Object.hasOwn(read.related, target) ? read.related[target] : undefined;
+      const name = pageText(related?.labels, locale).text;
+      if (!name) return [];
+      const role = statement.qualifiers.find(
+        ({ property }) => property.id === 'wdt:P3831' && property.data_type === 'wikibase-item',
+      )?.value;
+      const selectedRole = role?.type === 'value' && typeof role.content === 'string' ? label(role.content) : undefined;
+      let link = options.link;
+      if (translatorScope) {
+        const { subject } = read;
+        const credit = creditAssertion({
+          subject: subject.id,
+          statement: statement.id,
+          property,
+          assertion: statement,
+        });
+        if (!credit) return [];
+        const visit = editionTranslatorReturn(
+          { id: subject.id, context: subject.context, label: pageText(subject.labels, locale).text },
+          credit,
+          translatorScope.digest,
+          locale,
+          translatorScope.realm,
+          translatorScope.context,
+        );
+        const Link = options.link;
+        link = ({ href, ...props }) => <Link {...props} href={withSubjectVisitReturn(href, visit.address, locale)} />;
+      }
+      return [
+        {
+          id: statement.id,
+          name,
+          node: itemLink(related?.redirect ?? target, related?.labels, { ...options, link }),
+          role: selectedRole?.text ? selectedRole : defaultRole,
+        },
+      ];
+    });
+  });
+}
+
+function BookByline({ creators }: { creators: Creator[] }) {
+  const groups: { role: Creator['role']; members: Creator[] }[] = [];
+  for (const creator of creators) {
+    const current = groups.at(-1);
+    if (current && current.role?.text === creator.role?.text && current.role?.lang === creator.role?.lang)
+      current.members.push(creator);
+    else groups.push({ role: creator.role, members: [creator] });
+  }
+  return (
+    <ul data-slot="subject-creators" className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+      {groups.map(({ role, members }) => (
+        <li key={members[0]!.id} className="min-w-0 wrap-anywhere">
+          {members.map(({ id, node }, index) => (
+            <Fragment key={id}>
+              {index > 0 && ', '}
+              {node}
+            </Fragment>
+          ))}
+          {role?.text && (
+            <>
+              {' '}
+              <span lang={role.lang} className="font-normal text-muted-foreground">
+                ({role.text})
+              </span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, options: Options) {
@@ -320,6 +428,55 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
   const literary = options.literaryOverview && options.subject === subject.id;
+  if (literary && options.bookLead) {
+    return (
+      <BookOverviewLead
+        identity={
+          <>
+            <h1
+              lang={label.lang}
+              className="font-work-title text-4xl leading-[1.05] font-semibold tracking-tight text-balance wrap-anywhere sm:text-5xl lg:text-[3.35rem]"
+            >
+              {title}
+            </h1>
+            {quiet && (
+              <p lang={quiet.lang} className="text-sm wrap-anywhere text-muted-foreground">
+                {quiet.text}
+              </p>
+            )}
+            {creators.length > 0 && <BookByline creators={creators} />}
+            {facts.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                <MetaLine items={facts} />
+              </p>
+            )}
+            <WorkRatingHeadline locale={options.locale} />
+          </>
+        }
+        cover={
+          <>
+            <div className="w-24 sm:w-32 lg:hidden">{cover('sm')}</div>
+            <div className="hidden lg:block">{cover('lg')}</div>
+          </>
+        }
+        actions={
+          <>
+            {options.bookLead.primaryAction}
+            {options.headerActions}
+          </>
+        }
+      >
+        {options.bookLead.body}
+        <SubjectPurchaseSlot
+          context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+          region="public"
+        />
+        <CharacterRelationshipsSlot
+          context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale, label: title }}
+        />
+      </BookOverviewLead>
+    );
+  }
   return (
     <div
       id="subject-identity"
@@ -774,10 +931,10 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ) : null}
     </>
   ) : null;
-  const creators = (named[CREATOR_PROPERTIES.find((property) => named[property]?.length) ?? ''] ?? []).slice(
-    0,
-    MAX_CREATORS,
-  );
+  const creators =
+    options.bookLead && options.subject === read.subject.id
+      ? bookCreators(read, options)
+      : (named[CREATOR_PROPERTIES.find((property) => named[property]?.length) ?? ''] ?? []).slice(0, MAX_CREATORS);
   const date = dates[DATE_PROPERTIES.find((property) => property in dates) ?? ''] ?? null;
   return {
     header: subjectHeader(read, creators, date, options),
@@ -858,6 +1015,7 @@ export function PageData({
   relations = {},
   directions,
   headerActions,
+  bookLead,
   readingView,
   contentLanguage,
   artworkSource,
@@ -905,6 +1063,7 @@ export function PageData({
   directions?: ReleasedRelationDirectionResult[];
   /** Subject-only actions placed alongside the title in its header. */
   headerActions?: ReactNode;
+  bookLead?: Options['bookLead'];
   contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
@@ -923,6 +1082,20 @@ export function PageData({
     ...(continuation ? { continuation } : {}),
   });
   const shown = new Set(shownProperties(composition));
+  const primaryStatements = nodesOfType(composition.content, 'Statements')[0];
+  const templateFacts = primaryStatements?.props.properties;
+  const bookFacts =
+    bookLead && primaryStatements && Array.isArray(templateFacts)
+      ? [
+          ...new Set([
+            ...templateFacts.slice(0, 8),
+            ...(bookLead.edition ? BOOK_EDITION_FACT_PROPERTIES : BOOK_FACT_PROPERTIES).filter(
+              (property) => !shown.has(property),
+            ),
+          ]),
+        ]
+      : undefined;
+  if (bookFacts) for (const property of bookFacts) shown.add(property);
   const resolved = { ...subjectMessages, ...messages };
   const labels: ValueLabels = {
     spoilerShow: resolved.spoilerShow,
@@ -946,6 +1119,8 @@ export function PageData({
     overview: readingView === 'overview',
     naturalDates: readingDomain !== undefined,
     literaryOverview: readingDomain === 'book',
+    bookLead,
+    propertyLabels,
     ...(headerActions ? { headerActions } : {}),
   };
   const prepared = new Map<string, PreparedRead>();
@@ -1019,7 +1194,7 @@ export function PageData({
     planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
   )[0];
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
-  const firstStatements = nodesOfType(composition.content, 'Statements')[0];
+  const firstStatements = primaryStatements;
   const aboutRead = firstStatements ? nodes.get(firstStatements.id) : undefined;
   const about =
     (!readingDomain || readingDomain === 'book') &&
@@ -1029,9 +1204,7 @@ export function PageData({
           statements: firstStatements.id,
           facts: statementList(
             aboutRead,
-            options.overview && Array.isArray(firstStatements.props.properties)
-              ? firstStatements.props.properties.slice(0, 8)
-              : firstStatements.props.properties,
+            bookFacts ?? (options.overview && Array.isArray(templateFacts) ? templateFacts.slice(0, 8) : templateFacts),
             'subject-facts',
           ),
           tags: readingDomain ? null : (aboutRead?.tags ?? null),
