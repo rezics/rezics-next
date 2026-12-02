@@ -208,24 +208,26 @@ export function developmentMediaBindings(
 export async function developmentWebsiteConfiguration(env?: Record<string, string>) {
   const environment = env ?? (await kernelEnvironment());
   return await developmentNativeWebsite(environment, async () => {
-    const [{ createKernelActionCatalogue }, { readConfig }, { accessActionCatalogue }] = await phase(
-      'native-imports',
-      () =>
+    const [{ createKernelActionCatalogue }, { readConfig }, { accessActionCatalogue }, { bindEconomyTestFunding }] =
+      await phase('native-imports', () =>
         Promise.all([
           import('../../kernel/src/http/kernel.ts'),
           import('../../kernel/src/server.ts'),
           import('../../kernel/src/access/index.ts'),
+          import('../../kernel/src/composition/economy-test-funding.ts'),
         ]),
-    );
+      );
     const config = await phase('catalogue-configuration', () => readConfig(environment));
     const pool = new Pool({ connectionString: config.databaseUrl });
     try {
+      const economyTestFunding = bindEconomyTestFunding(pool, config, environment.NODE_ENV);
       // The reusable projection is produced only by this real native mount, without compiling HTTP handlers.
       const catalogue = await phase('catalogue-native-mount', () =>
         createKernelActionCatalogue({
           pool,
           tokens: config.tokens,
           routeKey: config.routeKey,
+          ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
           ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
         }),
       );
@@ -726,6 +728,7 @@ export async function assemble(options?: {
     { createAccess, accessActionCatalogue },
     { createNativeAccountBindings },
     { readConfig },
+    { bindEconomyTestFunding },
   ] = await withDevelopmentDatabase(env, () => {
     // Capture the same prepared SQL view before either SDK creates runtime schema objects.
     // This is ordinary Kernel configuration; Auth credentials never enter the worker channel.
@@ -738,6 +741,7 @@ export async function assemble(options?: {
         import('../../kernel/src/access/index.ts'),
         import('../../kernel/src/access/native-account-bindings.ts'),
         import('../../kernel/src/server.ts'),
+        import('../../kernel/src/composition/economy-test-funding.ts'),
       ]),
     );
   });
@@ -798,10 +802,12 @@ export async function assemble(options?: {
         return service.handler(new Request(jwksUrl, init));
       },
     };
+    const economyTestFunding = bindEconomyTestFunding(kernelPool, config, env.NODE_ENV);
     const kernel = createKernel({
       pool: kernelPool,
       tokens: config.tokens,
       routeKey: config.routeKey,
+      ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
       ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
       access: (mounted) => createAccess({ ...mounted, auth: kernelAuth }),
     });
