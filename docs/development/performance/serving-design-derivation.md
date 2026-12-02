@@ -758,10 +758,17 @@ cannot claim the rank of its visible terminal before the current predicate sees 
 
 The rating card reads the standard question scale and the requested Global figures in one
 statement in each of its two existing snapshots. The second snapshot still refuses a changed
-public figure. The change removes two statement submissions on eligible pages. Component
-observations establish the work change. They leave complete-page latency and capacity open.
+public figure. The standalone reader uses the compiled native statement with a bounded checkout.
+The statement supplies its own consistent snapshot. Empty requests use no checkout. For guests,
+both rating observations now use this reader. A signed initial read that also supplies viewer facts
+keeps both reads on one repeatable-read snapshot. Its independent figure recheck and the public
+figure on Detail also use the standalone reader. The paired PostgreSQL component control produced
+the same decoded views in three commands with transaction control and one with the standalone reader.
+It also observed a later committed figure revision independently. Complete-page latency and capacity
+remain open.
 [Ranked candidate binding](../../../services/kernel/src/search/public-filter-consumer.ts) ·
-[Global figure reads](../../../services/kernel/src/rating/public-figure-views.sql)
+[Global figure reads](../../../services/kernel/src/rating/public-figure-views.sql) ·
+[Figure observation control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-figure-observation/native.log)
 
 Book allocation and consumer open each observe the active release and the exact named allocation
 in one native statement. Each still owns its current observation. Missing or mismatched Book

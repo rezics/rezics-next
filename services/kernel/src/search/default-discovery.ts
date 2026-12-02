@@ -20,7 +20,7 @@ import {
   type ViewerFactsPage,
   type PreparedViewerFacts,
 } from '../library/index.ts';
-import { readPublicFigureViews } from '../rating/public-figure-http.ts';
+import { observePublicFigureViews, readPublicFigureViews } from '../rating/public-figure-http.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { snapshotReadActor, type AccountActor } from '../request/access.ts';
 import { SearchUnavailableError } from './opensearch.ts';
@@ -194,20 +194,23 @@ async function enrichDiscoveryPage(
       viewerActor = undefined;
     }
   }
-  const snapshot = await withBoundedReadOnlyTransaction(
-    config.pool,
-    context.deadline,
-    async (client) => {
-      const viewerFacts = prepared && viewerActor ? await readViewerFacts(client, viewerActor, prepared) : null;
-      const figures = await readPublicFigureViews(client, figureIds);
-      return { viewerFacts, figures };
-    },
-    { deadlineError: () => new SearchUnavailableError('Search discovery read deadline expired') },
-  );
-  if (prepared && viewerActor) viewerFacts = snapshot.viewerFacts;
-  if (snapshot.figures) {
+  const viewer = prepared && viewerActor ? { actor: viewerActor, prepared } : null;
+  const snapshot = viewer
+    ? await withBoundedReadOnlyTransaction(
+        config.pool,
+        context.deadline,
+        async (client) => {
+          const viewerFacts = await readViewerFacts(client, viewer.actor, viewer.prepared);
+          return { viewerFacts, figures: await readPublicFigureViews(client, figureIds) };
+        },
+        { deadlineError: () => new SearchUnavailableError('Search discovery read deadline expired') },
+      )
+    : { viewerFacts: null, figures: await observePublicFigureViews(config.pool, figureIds, context.deadline) };
+  if (viewer) viewerFacts = snapshot.viewerFacts;
+  const { figures } = snapshot;
+  if (figures) {
     for (const id of figureIds)
-      if (!snapshot.figures.has(id)) throw new SearchUnavailableError('Current public figure is incomplete');
+      if (!figures.has(id)) throw new SearchUnavailableError('Current public figure is incomplete');
   }
   const spaces = await observeSearchSpaceEntries({
     page,
@@ -238,7 +241,7 @@ async function enrichDiscoveryPage(
         if (hit.summary.kind !== 'subject') return hit;
         const current = bySubject.get(hit.key.id);
         const workContext = byContext.get(hit.key.id);
-        const figure = snapshot.figures?.get(hit.key.id)?.figure;
+        const figure = figures?.get(hit.key.id)?.figure;
         return {
           ...hit,
           ...(current ? { facts: current.facts } : {}),
@@ -265,15 +268,9 @@ async function enrichDiscoveryPage(
     },
     spaces,
     figureIds,
-    figures: snapshot.figures,
-    viewer: prepared && viewerActor ? { actor: viewerActor, prepared } : null,
+    figures,
+    viewer,
   };
-}
-
-async function readDiscoveryFigures(config: DefaultDiscoverySearchConfig, ids: readonly string[], deadline: number) {
-  return withBoundedReadOnlyTransaction(config.pool, deadline, (client) => readPublicFigureViews(client, ids), {
-    deadlineError: () => new SearchUnavailableError('Search discovery read deadline expired'),
-  });
 }
 
 /** Default public catalogue/Account candidates, also consumed by the home feed with its current Actor.
@@ -669,7 +666,7 @@ export function createDefaultDiscoverySearch(
             descriptions: request.descriptions === true,
           });
           const finalFigures = enriched.figureIds.length
-            ? await readDiscoveryFigures(config, enriched.figureIds, context.deadline)
+            ? await observePublicFigureViews(config.pool, enriched.figureIds, context.deadline)
             : enriched.figures;
           if (!isDeepStrictEqual(enriched.figures, finalFigures)) {
             config.observeServing?.({ generation: null, stage: 'presentation', result: 'public_figures_changed' });

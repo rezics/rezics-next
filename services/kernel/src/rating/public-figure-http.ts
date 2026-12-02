@@ -2,6 +2,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { Static } from 'typebox';
 import { remaining } from '../access/deadline.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { publicFigureState, type Queryable } from './public-figure.ts';
@@ -27,12 +28,13 @@ export const PublicFigureSchema = t.Object(
 );
 
 export type PublicFigureView = Static<typeof PublicFigureSchema>;
+type PublicFigureViews = ReadonlyMap<string, Readonly<{ figure: PublicFigureView; revision: string }>>;
 
 /** Read the standard scale and Global figures in the caller's snapshot. */
 export async function readPublicFigureViews(
   client: Queryable,
   subjectIds: readonly string[],
-): Promise<ReadonlyMap<string, Readonly<{ figure: PublicFigureView; revision: string }>> | null> {
+): Promise<PublicFigureViews | null> {
   if (!Array.isArray(subjectIds) || subjectIds.length > 256)
     throw new TypeError('Public figure reads accept at most 256 subjects');
   const subjects = [...new Set(subjectIds)].map((subject_id) => {
@@ -42,11 +44,13 @@ export async function readPublicFigureViews(
   });
   const result = new Map<string, Readonly<{ figure: PublicFigureView; revision: string }>>();
   if (subjects.length === 0) return result;
-  const rows = await readViews.run(client, {
-    subjects,
-    question_id: STANDARD_QUESTION_ID,
-    population_id: GLOBAL_CONTEXT.id,
-  });
+  const rows = await nativeSourceQuery(
+    client,
+    readViews,
+    { subjects, question_id: STANDARD_QUESTION_ID, population_id: GLOBAL_CONTEXT.id },
+    'compiled',
+    'rating_public_figure_views_v1',
+  );
   const [question] = rows;
   if (!question) return null;
   const bySubject = new Map(rows.map((row) => [row.subjectId, row]));
@@ -76,17 +80,20 @@ export async function readPublicFigureViews(
   return result;
 }
 
+/** Read one independent figure observation. The single native statement owns its snapshot. */
+export async function observePublicFigureViews(
+  pool: Pool,
+  subjectIds: readonly string[],
+  deadline: number,
+): Promise<PublicFigureViews | null> {
+  remaining(deadline);
+  if (Array.isArray(subjectIds) && subjectIds.length === 0) return new Map();
+  return withSourceRatingReadConnection(pool, deadline, (client) => readPublicFigureViews(client, subjectIds));
+}
+
 /** Only published Global data and its pending mark enter the consumer snapshot. */
 export async function readSubjectPublicFigure(pool: Pool, subjectId: string, deadline: number) {
   if (routeOf(subjectId) === null) throw new TypeError('Invalid subject figure address');
-  remaining(deadline);
-  return withSourceRatingReadConnection(
-    pool,
-    deadline,
-    async (client) => {
-      const views = await readPublicFigureViews(client as Queryable, [subjectId]);
-      return views?.get(subjectId) ?? null;
-    },
-    { repeatableRead: true },
-  );
+  const views = await observePublicFigureViews(pool, [subjectId], deadline);
+  return views?.get(subjectId) ?? null;
 }
