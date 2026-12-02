@@ -37,6 +37,22 @@ END $$;
 
 
 --
+-- Name: auth_authenticator_owner_admission(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_authenticator_owner_admission() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_TABLE_NAME='auth_authenticator_challenge' THEN
+    PERFORM auth_erasure_admit_client(NEW.client_id);
+  END IF;
+  PERFORM auth_erasure_admit(NEW.account_id);
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: auth_barrier_proof_immutable(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3638,6 +3654,60 @@ CREATE UNLOGGED TABLE public.auth_attempt_counter (
 
 
 --
+-- Name: auth_authenticator; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_authenticator (
+    account_id text NOT NULL,
+    factor_id uuid NOT NULL,
+    secret_ciphertext bytea NOT NULL,
+    last_counter bigint NOT NULL,
+    backup_hashes bytea[] NOT NULL,
+    CONSTRAINT auth_authenticator_backup_hashes_check CHECK ((cardinality(backup_hashes) <= 10)),
+    CONSTRAINT auth_authenticator_last_counter_check CHECK ((last_counter >= 0)),
+    CONSTRAINT auth_authenticator_secret_ciphertext_check CHECK ((octet_length(secret_ciphertext) = 48))
+);
+
+
+--
+-- Name: auth_authenticator_challenge; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_authenticator_challenge (
+    challenge_hash bytea NOT NULL,
+    account_id text NOT NULL,
+    factor_id uuid NOT NULL,
+    authn_epoch integer NOT NULL,
+    client_id text NOT NULL,
+    scopes text[] NOT NULL,
+    primary_method text NOT NULL,
+    browser_hash bytea NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT auth_authenticator_challenge_authn_epoch_check CHECK ((authn_epoch >= 0)),
+    CONSTRAINT auth_authenticator_challenge_browser_hash_check CHECK ((octet_length(browser_hash) = 32)),
+    CONSTRAINT auth_authenticator_challenge_challenge_hash_check CHECK ((octet_length(challenge_hash) = 32)),
+    CONSTRAINT auth_authenticator_challenge_primary_method_check CHECK ((primary_method = ANY (ARRAY['pwd'::text, 'pop'::text])))
+);
+
+
+--
+-- Name: auth_authenticator_enrollment; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_authenticator_enrollment (
+    account_id text NOT NULL,
+    enrollment_id uuid NOT NULL,
+    session_id text NOT NULL,
+    authn_epoch integer NOT NULL,
+    expected_factor_id uuid,
+    secret_ciphertext bytea NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT auth_authenticator_enrollment_authn_epoch_check CHECK ((authn_epoch >= 0)),
+    CONSTRAINT auth_authenticator_enrollment_secret_ciphertext_check CHECK ((octet_length(secret_ciphertext) = 48))
+);
+
+
+--
 -- Name: auth_barrier_proof; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5182,6 +5252,30 @@ ALTER TABLE ONLY public.auth_attempt_counter
 
 
 --
+-- Name: auth_authenticator_challenge auth_authenticator_challenge_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator_challenge
+    ADD CONSTRAINT auth_authenticator_challenge_pkey PRIMARY KEY (challenge_hash);
+
+
+--
+-- Name: auth_authenticator_enrollment auth_authenticator_enrollment_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator_enrollment
+    ADD CONSTRAINT auth_authenticator_enrollment_pkey PRIMARY KEY (account_id);
+
+
+--
+-- Name: auth_authenticator auth_authenticator_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator
+    ADD CONSTRAINT auth_authenticator_pkey PRIMARY KEY (account_id);
+
+
+--
 -- Name: auth_barrier_proof auth_barrier_proof_account_id_purpose_operation_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5865,6 +5959,41 @@ CREATE INDEX "account_userId_idx" ON public.account USING btree ("userId");
 --
 
 CREATE INDEX auth_attempt_counter_retention ON public.auth_attempt_counter USING btree (last_request, key);
+
+
+--
+-- Name: auth_authenticator_challenge_account; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_authenticator_challenge_account ON public.auth_authenticator_challenge USING btree (account_id);
+
+
+--
+-- Name: auth_authenticator_challenge_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_authenticator_challenge_client ON public.auth_authenticator_challenge USING btree (client_id);
+
+
+--
+-- Name: auth_authenticator_challenge_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_authenticator_challenge_expiry ON public.auth_authenticator_challenge USING btree (expires_at, challenge_hash);
+
+
+--
+-- Name: auth_authenticator_enrollment_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_authenticator_enrollment_expiry ON public.auth_authenticator_enrollment USING btree (expires_at, account_id);
+
+
+--
+-- Name: auth_authenticator_enrollment_session; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_authenticator_enrollment_session ON public.auth_authenticator_enrollment USING btree (session_id);
 
 
 --
@@ -7485,6 +7614,27 @@ CREATE TRIGGER aa_native_terminal_fence BEFORE INSERT OR UPDATE ON public.auth_w
 
 
 --
+-- Name: auth_authenticator_challenge auth_authenticator_challenge_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_authenticator_challenge_admission BEFORE INSERT OR UPDATE ON public.auth_authenticator_challenge FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
+-- Name: auth_authenticator_enrollment auth_authenticator_enrollment_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_authenticator_enrollment_admission BEFORE INSERT OR UPDATE ON public.auth_authenticator_enrollment FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
+-- Name: auth_authenticator auth_authenticator_owner_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_authenticator_owner_admission BEFORE INSERT OR UPDATE ON public.auth_authenticator FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
 -- Name: auth_barrier_proof auth_barrier_proof_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -8372,6 +8522,46 @@ CREATE TRIGGER zzz_request_parties BEFORE INSERT OR UPDATE ON public.auth_workfl
 
 ALTER TABLE ONLY public.account
     ADD CONSTRAINT "account_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_authenticator auth_authenticator_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator
+    ADD CONSTRAINT auth_authenticator_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_authenticator_challenge auth_authenticator_challenge_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator_challenge
+    ADD CONSTRAINT auth_authenticator_challenge_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_authenticator_challenge auth_authenticator_challenge_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator_challenge
+    ADD CONSTRAINT auth_authenticator_challenge_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.auth_client(client_id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_authenticator_enrollment auth_authenticator_enrollment_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator_enrollment
+    ADD CONSTRAINT auth_authenticator_enrollment_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_authenticator_enrollment auth_authenticator_enrollment_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_authenticator_enrollment
+    ADD CONSTRAINT auth_authenticator_enrollment_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.session(id) ON DELETE CASCADE;
 
 
 --

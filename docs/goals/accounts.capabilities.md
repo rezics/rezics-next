@@ -200,6 +200,27 @@ completed on that revision; service typing and focused native tests have no comp
 
 **Lifecycle journey acceptance:** Not accepted. This landing typechecks the written managed-account lifecycle, including OAuth website composition `cdae0566525fbbd87398c5f23dcfc5f2e54bed05` and 433f320a native stack Commerce/Work imports after DATABASE_URL. Decision: `NativePermissionProjection` includes statement-level `live` because policy-core maps `PolicyFacts.deadlineLive` from it; `NATIVE_ERASURE_GROUPS` is invoked as a function. Unchanged assertions stay. Kernel typecheck repairs keep SearchService and PublicSearchPage assertions; duplicate fixture keys and helper stdout encoding are shape updates, not new behaviour tests. Web workers-types typecheck repairs keep those same assertions: duplicate reading/board keys preserve runtime values, ReceivedValue takes the full slot entry, protocol and problem JSON keep response shapes, and no new behaviour tests. Check `fe93067b-b74a-41fb-8f73-88d70dd89801` passed native-ready and developer-token, then organization creation returned HTTP503 `account_operation_denied`/`effect_status:not_applied` at `managed-accounts-seeded-walk.ts:556`. Native lifecycle, focused Auth creation/opening/membership/rename/transfer, and Web management fixtures remain as previously executed. The seeded multi-persona walk uses the stack host persona and public signup, talks to native Auth for HTTP, defers Vite until after native work, serves Kernel HTTP from that host, skips OpenSearch and the Kernel worker, and keeps one Chromium process; it does not run catalogue import or a second persona assemble. Checks 372c5fd6-82e7-4339-b7d8-b86a199f08b1, 9d3d14ee-1fc4-4a6b-b868-b73746a017ec, 40d48ab8-5c90-4290-9925-2e3287750d21 and ec795905-e787-417b-87fe-07d13e8e21b0 exceeded the 6 GiB run memory cap (import, duplicate assemble, Vite plus Chromium beside a second Kernel and OpenSearch).
 
+## Phone authenticator and backup codes
+
+**User job.** An admitted account sets up its phone authenticator, signs in, re-verifies one session while another
+stays stale, rotates its backup codes, replaces its phone and disables the factor when needed.
+
+**Source and acceptance.** Auth owns the factor, HTTP aliases and Web Security lifecycle. Access owns the direct
+Global grant and authentication floor. On an admitted shared check host, run
+`bun run --cwd services/auth check --tests-only test/authenticator.test.ts`. The native suite uses migrated Auth and
+Kernel stores, registered human accounts, the exact platform grant, a synthetic RFC 6238 phone and real Website
+authorization and token issuance. It covers enrollment, two distinct cookies, token revocation, single-use codes,
+TOTP and challenge replay, a shared account attempt budget, factor replacement, backup rotation and platform revocation.
+The Launcher case refuses device approval before factor completion and verifies the completed browser's AMR and
+freshness in the redeemed token through native Access. Native execution is pending for the source batch.
+
+**Web evidence.** The installed sign-in and Security stories are
+[sign-in entry](../../apps/auth/src/stories/account/sign-in/sign-in-entry.stories.tsx) and
+[Account Security](../../apps/auth/src/stories/account/security/account-security.stories.tsx). Sign-in exports
+`AuthenticatorChallenge` and `BackupCodeChallenge`. Security exports `AuthenticatorSetup`,
+`AuthenticatorBackupCodes`, `AuthenticatorEnabled` and `AuthenticatorStepUp`. Review the QR and manual key, one-time
+backup reveal, rotation and the signed return from step-up on desktop and phone.
+
 ## credential-session-consent
 
 **User job:** Replace a password, enroll/name/remove a passkey, review and revoke sessions, and explicitly approve

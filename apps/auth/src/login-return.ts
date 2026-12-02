@@ -1,6 +1,14 @@
 /** Presentation only. Never put credentials, identities, route data or native capabilities here. */
-export type LoginMethod = 'password' | 'passkey' | 'autofill';
-export type LoginPhase = 'options' | 'prompt' | 'dispatched' | 'acknowledged' | 'unknown' | 'refused' | 'cancelled';
+export type LoginMethod = 'password' | 'passkey' | 'autofill' | 'authenticator';
+export type LoginPhase =
+  | 'options'
+  | 'prompt'
+  | 'dispatched'
+  | 'acknowledged'
+  | 'unknown'
+  | 'refused'
+  | 'cancelled'
+  | 'second-factor';
 export type LoginPhaseObserver = (phase: LoginPhase) => void;
 export type LoginReturnRecord = Readonly<{ method: LoginMethod; phase: LoginPhase }>;
 export type LoginReturnHistory = readonly LoginReturnRecord[];
@@ -14,7 +22,9 @@ export function observeLogin(observer: LoginPhaseObserver | undefined, phase: Lo
 }
 
 export function loginResultPhase(result: { ok: boolean; reason?: string }): LoginPhase {
-  return result.ok ? 'acknowledged' : result.reason === 'unavailable' ? 'unknown' : 'refused';
+  if (result.ok) return 'acknowledged';
+  if (result.reason === 'second-factor') return 'second-factor';
+  return result.reason === 'unavailable' ? 'unknown' : 'refused';
 }
 
 export function unconfirmedLogin(record: LoginReturnRecord) {

@@ -132,7 +132,9 @@ if (!runManagementTestsInChild(import.meta.path)) {
         return Response.json(nativeSignInProof(body as { client_id: string; scope: string[] }, 'pwd', human));
       throw new Error('Sign-in must not approve or execute');
     });
-    expect(await reauthenticateAutomated(human, 'human@example.test', 'transient-password')).toBeNull();
+    expect(
+      await reauthenticateAutomated(human, { email: 'human@example.test', password: 'transient-password' }),
+    ).toBeNull();
     expect(reauthCalls.filter((call) => call.path === '/signin')[0]!.body).toEqual({
       email: 'human@example.test',
       password: 'transient-password',
