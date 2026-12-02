@@ -17,13 +17,10 @@ export const readBookOverviewAuthorCounts = createServerFn({ method: 'GET', stri
   .handler(async ({ data }): Promise<AuthorCounts> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const [{ kernelClient }, { readTargetFollowCount }, { prepareSession, sessionSubject, viewerCredential }, { env }] =
-      await Promise.all([
-        import('../../kernel/client'),
-        import('../../library/private-follow-counts'),
-        import('../../session/request'),
-        import('cloudflare:workers'),
-      ]);
+    const { kernelClient } = await import('../../kernel/client');
+    const { readTargetFollowCount } = await import('../../library/private-follow-counts');
+    const { prepareSession, sessionSubject, viewerCredential } = await import('../../session/request');
+    const { env } = await import('cloudflare:workers');
     const client = kernelClient(data.locale);
     const books = client
       .subjects({ id: data.id })
@@ -45,5 +42,6 @@ export const readBookOverviewAuthorCounts = createServerFn({ method: 'GET', stri
       const result = await readTargetFollowCount(client, authorization, { targetType: 'subject', targetId: data.id });
       return result.state === 'ready' ? result.count : undefined;
     };
-    return { books: await books, followers: await followers().catch(() => undefined) };
+    const [bookCount, followerCount] = await Promise.all([books, followers().catch(() => undefined)]);
+    return { books: bookCount, followers: followerCount };
   });
