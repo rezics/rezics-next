@@ -23,7 +23,8 @@ const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanst
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { KnowledgeDocumentCaller, openKnowledgeDocumentVisit } = await import('../src/knowledge/route');
+const { KnowledgeDocumentCaller, knowledgeDocumentRequest, knowledgeDocumentSearch, openKnowledgeDocumentVisit } =
+  await import('../src/knowledge/route');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { readerSessionSource } = await import('../src/reader/lifetime');
@@ -43,7 +44,15 @@ function visitOf(request: KnowledgeReadRequest, page: KnowledgeReadState, sessio
 async function mount(
   visit: KnowledgeDocumentVisit,
   request: KnowledgeReadRequest,
-  { loading = false, seedSession = true } = {},
+  {
+    loading = false,
+    seedSession = true,
+    returnTo = null,
+  }: {
+    loading?: boolean;
+    seedSession?: boolean;
+    returnTo?: string | null;
+  } = {},
 ) {
   setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -63,6 +72,7 @@ async function mount(
             visit={nextVisit}
             request={nextRequest}
             loading={nextLoading}
+            returnTo={returnTo}
             onRetry={() => {
               retries.push({ ...nextRequest });
             }}
@@ -101,6 +111,34 @@ async function mount(
     },
   };
 }
+
+test('sign-in to reuse a public document returns to the exact publication and keeps withdrawal unavailable', async () => {
+  const subjectReturn = `/en/subjects/${knowledgeReadyDocument.subjectId}/selected-public-knowledge`;
+  const mounted = await mount(visitOf(knowledgeLiveRequest, knowledgeReady), knowledgeLiveRequest, {
+    returnTo: subjectReturn,
+  });
+  const signInLink = () => mounted.host.querySelector('a[href^="/auth/sign-in?"]');
+  try {
+    expect(signInLink()?.textContent).toBe(m.knowledge_private_sign_in());
+    const signIn = new URL(signInLink()!.getAttribute('href')!, 'https://site.test');
+    const returned = new URL(signIn.searchParams.get('return_to')!, 'https://site.test');
+    expect(returned.pathname).toBe(`/en/knowledge/documents/${knowledgeReadyDocument.documentId}`);
+    const search = knowledgeDocumentSearch(Object.fromEntries(returned.searchParams));
+    expect(search.returnTo).toBe(subjectReturn);
+    const request = knowledgeDocumentRequest(knowledgeReadyDocument.documentId, search.revisionId, 'en', search);
+    expect(request).toEqual({
+      ...knowledgeExactRequest,
+      citation: { sha256: knowledgeReadyDocument.sourceSha256, publicationId: knowledgeReadyDocument.publicationId },
+    });
+    expect(mounted.host.textContent).not.toContain(m.knowledge_transfer_copy());
+    await mounted.show(visitOf(request!, { state: 'not-found', status: 404 }), request!);
+    expect(mounted.host.textContent).toContain(m.knowledge_not_found());
+    expect(mounted.host.textContent).not.toContain(knowledgePublicationText);
+    expect(signInLink()).toBeNull();
+  } finally {
+    await mounted.dispose();
+  }
+});
 
 test('replacement retires the old public body and ignores a late former result', async () => {
   const first = visitOf(knowledgeLiveRequest, knowledgeReady);

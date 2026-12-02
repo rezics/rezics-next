@@ -397,7 +397,9 @@ unavailable and never falls back to a nearby block.
 Decision: Web transfer pins the admitted public or saved authoring revision. An unsaved editor must save first;
 public actions retain the public representation even for the author. Export captures the native canonical JSON
 response unchanged, keeps bytes and a revocable download URL only in this visit, and distinguishes another local
-save from a fresh admitted export. Private copy reviews one owned notebook and a current root/parent outline;
+save from a fresh admitted export. Signing in from public reuse returns to the displayed revision, source digest
+and publication, with the cited block and Subject return when present. The exact reader rechecks disclosure
+before reuse. Private copy reviews one owned notebook and a current root/parent outline;
 each explicit request replaces at most 20 rows in native order. A structure conflict keeps the choices but needs
 refresh, review and confirmation. An unknown result keeps the exact source, destination, key and prepared
 credential for explicit replay. A separate exact copied-revision readback precedes editor resume. Source loss,

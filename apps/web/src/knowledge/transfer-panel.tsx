@@ -22,6 +22,7 @@ export function KnowledgeTransferEntry({
   binding = null,
   canExport = true,
   canCopy = true,
+  signInHref,
   blocked = false,
   saver,
   onSourceLost,
@@ -34,6 +35,7 @@ export function KnowledgeTransferEntry({
   binding?: KnowledgeTransferBinding | null;
   canExport?: boolean;
   canCopy?: boolean;
+  signInHref?: string | undefined;
   blocked?: boolean;
   saver?: KnowledgeTransferSaver;
   onSourceLost?: () => void;
@@ -110,7 +112,7 @@ export function KnowledgeTransferEntry({
         {m.knowledge_transfer_save_first({}, options)}
       </p>
     );
-  if (snapshot.retired || (!canExport && !canCopy)) return null;
+  if (snapshot.retired || (!canExport && !canCopy && !signInHref)) return null;
   return (
     <section
       aria-labelledby={heading}
@@ -169,6 +171,13 @@ export function KnowledgeTransferEntry({
             {snapshot.exportState === 'unavailable' ? m.knowledge_unavailable({}, options) : null}
           </div>
         </section>
+        {signInHref ? (
+          <div>
+            <a href={signInHref} className={buttonVariants({ variant: 'outline', className: control })}>
+              {m.knowledge_private_sign_in({}, options)}
+            </a>
+          </div>
+        ) : null}
         {canCopy ? (
           <section
             ref={region}
@@ -395,22 +404,9 @@ export function KnowledgeTransferEntry({
                 {snapshot.copyState === 'unavailable' && !snapshot.receipt ? (
                   <p role="status">{m.knowledge_unavailable({}, options)}</p>
                 ) : null}
-                {snapshot.receipt ? (
+                {snapshot.receipt && snapshot.copyState === 'copied' ? (
                   <div className="space-y-3 border-t border-border pt-4">
                     <p role="status">{m.knowledge_transfer_copied({}, options)}</p>
-                    {snapshot.copyState === 'unavailable' ? (
-                      <div className="space-y-3">
-                        <p role="status">{m.knowledge_unavailable({}, options)}</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={control}
-                          onClick={(event) => destinationAction(event, () => void visit.readCopied())}
-                        >
-                          {m.knowledge_private_retry({}, options)}
-                        </Button>
-                      </div>
-                    ) : null}
                     <a
                       href={`/${encodeURIComponent(locale)}/knowledge/notebooks/${snapshot.receipt.notebookId}/documents/${snapshot.receipt.documentId}`}
                       className={buttonVariants({ className: control })}
@@ -423,6 +419,19 @@ export function KnowledgeTransferEntry({
                     >
                       {m.knowledge_transfer_open({}, options)}
                     </a>
+                  </div>
+                ) : null}
+                {snapshot.receipt && snapshot.copyState === 'unavailable' ? (
+                  <div className="space-y-3 border-t border-border pt-4">
+                    <p role="status">{m.knowledge_unavailable({}, options)}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={control}
+                      onClick={(event) => destinationAction(event, () => void visit.readCopied())}
+                    >
+                      {m.knowledge_private_retry({}, options)}
+                    </Button>
                   </div>
                 ) : null}
               </>
