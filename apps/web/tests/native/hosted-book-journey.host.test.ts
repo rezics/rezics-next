@@ -1,9 +1,12 @@
 import { expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page, Response as PlaywrightResponse } from 'playwright';
-import { documentText, serializeDocument } from '@rezics/document';
+import { documentText, fromPlainText, serializeDocument } from '@rezics/document';
+import { createTextEpub } from '@rezics/document/epub-publication';
 import type { KernelClient } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/governance-reach.ts';
 import { partitionOf, routeOf } from '../../../../services/kernel/src/route/route.ts';
+import { hostedBookHref } from '../../src/books/reader/address.ts';
 import { m } from '../../src/paraglide/messages.js';
 import type { Locale } from '../../src/paraglide/runtime.js';
 import { subjectViewHref } from '../../src/subject/subject-href.ts';
@@ -163,7 +166,10 @@ async function hydrate(page: Page) {
   await page.getByRole('main').waitFor({ state: 'attached' });
 }
 
-async function readAnonymousChapter(href: string, { chapter, chapterTitle }: HostedReaderControl): Promise<string> {
+async function readAnonymousChapter(
+  href: string,
+  { chapter, chapterTitle }: Pick<HostedReaderControl, 'chapter' | 'chapterTitle'>,
+): Promise<string> {
   const page = await (await auth.context('anonymous')).newPage();
   let status: number | undefined;
   try {
@@ -1052,6 +1058,201 @@ async function assertPublishedBody(
 function nativeStatus(result: { status: number }) {
   return result.status;
 }
+
+nativeTest(
+  'grant-bound Studio imports ordered chapter drafts and publishes their original exact revisions',
+  300_000,
+  async () => {
+    const seed = await createHostedBookJourneySeed(stack, 'Manuscript import');
+    const catalogueId = seed.opening.postId;
+    const command = () => ({ headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } });
+    const created = await seed.author.hostedCatalogues.post(
+      { postId: catalogueId, threadId: seed.opening.threadId, placements: [] },
+      command(),
+    );
+    expect(created.status).toBe(201);
+    const empty = await readStructure(seed.author, catalogueId);
+    expect(empty.items).toEqual([]);
+    const grant = {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: seed.authorAccountId },
+      actions: ['gate:studio_book_import'],
+      valid: '(,)',
+    };
+    const setGrant = async (allowed: boolean) => {
+      const response = await stack.kernel(
+        allowed ? '/v1/grants' : '/v1/grants:revoke',
+        {
+          method: 'POST',
+          headers: { ...command().headers, 'content-type': 'application/json' },
+          body: JSON.stringify(grant),
+        },
+        'governor',
+      );
+      expect(response.status, await response.text()).toBe(allowed ? 201 : 200);
+    };
+    const readAdmission = async () => {
+      const response = await stack.kernel(
+        '/v1/platform/exposure',
+        { headers: { 'x-rezics-studio-feature': 'studio_book_import' } },
+        'alice',
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as { admitted: string[] };
+    };
+    const url = `${stack.web}/en/studio?catalogueId=${encodeURIComponent(catalogueId)}&import=1`;
+    const page = pageFrom(await hostedSignIn('alice'));
+    const openImport = async () => {
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+    };
+    const importer = page.locator('[data-slot="hosted-book-import"]');
+    let granted = false;
+    try {
+      expect(await readAdmission()).toEqual({ admitted: [] });
+      await openImport();
+      await page.getByText('Chapter import is unavailable.', { exact: true }).waitFor({ state: 'visible' });
+      expect(await importer.count()).toBe(0);
+      await setGrant(true);
+      granted = true;
+      expect(await readAdmission()).toEqual({ admitted: ['studio_book_import'] });
+      await openImport();
+      await importer.waitFor({ state: 'visible' });
+      const files = importer.getByLabel('EPUB or chapter Markdown files', { exact: true });
+      const preview = importer.getByRole('button', { name: 'Preview chapters', exact: true });
+      const submit = importer.getByRole('button', { name: 'Import selected chapters', exact: true });
+      const rows = importer.locator('[data-slot="hosted-import-chapter"]');
+      const epub = createTextEpub({
+        identifier: 'urn:rezics:test:manuscript-import',
+        title: 'Whole-book import preview',
+        language: 'en',
+        rights: 'CC0-1.0',
+        contents: [
+          {
+            kind: 'chapter',
+            title: 'First proposed chapter',
+            language: 'en',
+            document: fromPlainText('The first EPUB chapter.'),
+          },
+          {
+            kind: 'chapter',
+            title: 'Second proposed chapter',
+            language: 'en',
+            document: fromPlainText('The second EPUB chapter.'),
+          },
+        ],
+      });
+      await files.setInputFiles({
+        name: 'manuscript.epub',
+        mimeType: 'application/epub+zip',
+        buffer: Buffer.from(epub),
+      });
+      await preview.click();
+      await rows.nth(1).waitFor({ state: 'visible' });
+      expect(await rows.nth(0).getByLabel('Chapter title', { exact: true }).inputValue()).toBe(
+        'First proposed chapter',
+      );
+      expect(await rows.nth(1).getByLabel('Chapter title', { exact: true }).inputValue()).toBe(
+        'Second proposed chapter',
+      );
+      expect(await readStructure(seed.author, catalogueId)).toEqual(empty);
+
+      const contents = [
+        { title: 'A blue light', text: 'Two blue lights crossed the water.' },
+        { title: 'Beyond the ferry', text: 'The ferry returned before dawn.' },
+      ];
+      await files.setInputFiles(
+        contents.map(({ title, text }, index) => ({
+          name: `${index + 1}-chapter.md`,
+          mimeType: 'text/markdown',
+          buffer: Buffer.from(`---\ntitle: ${title}\nlang: en\n---\n${text}\n`),
+        })),
+      );
+      await preview.click();
+      await importer.getByText('1-chapter.md', { exact: true }).waitFor({ state: 'visible' });
+      await importer.getByText('2-chapter.md', { exact: true }).waitFor({ state: 'visible' });
+      expect(await readStructure(seed.author, catalogueId)).toEqual(empty);
+      await submit.click();
+      await importer
+        .getByRole('status')
+        .filter({ hasText: '2 of 2 chapters added to the private Book.' })
+        .waitFor({ state: 'visible', timeout: 90_000 });
+
+      const imported = await readStructure(seed.author, catalogueId);
+      expect(imported.head.revisionId).not.toBe(empty.head.revisionId);
+      expect(
+        imported.items.map(({ kind, parentId, position, title }) => ({ kind, parentId, position, title })),
+      ).toEqual(contents.map(({ title }, position) => ({ kind: 'chapter', parentId: null, position, title })));
+      const exact = await Promise.all(
+        imported.items.map(async (occurrence) => {
+          const target = occurrence.target;
+          if (occurrence.availability !== 'available' || !target || !occurrence.title)
+            throw new Error('Imported chapter has no exact native target');
+          const saved = await readNativePost(seed.author, target.postId);
+          expect(saved).toMatchObject({ revisionId: target.revisionId, sha256: target.sha256 });
+          expect(documentText(saved.body)).toBe(contents[occurrence.position]!.text);
+          expect((await seed.anonymous.posts({ id: target.postId }).get()).status).toBe(404);
+          return {
+            occurrenceId: occurrence.occurrenceId,
+            chapter: { ...target, title: occurrence.title, body: saved.body },
+          };
+        }),
+      );
+      expect(new Set(exact.map(({ chapter }) => chapter.postId)).size).toBe(2);
+      expect((await readOwnedBook(seed.author, seed.authorAccountId, catalogueId)).item.publicationId).toBeNull();
+
+      await setGrant(false);
+      granted = false;
+      expect(await readAdmission()).toEqual({ admitted: [] });
+      await openImport();
+      await page.getByText('Chapter import is unavailable.', { exact: true }).waitFor({ state: 'visible' });
+      expect(await importer.count()).toBe(0);
+      expect(await readStructure(seed.author, catalogueId)).toEqual(imported);
+
+      await publishCatalogueOpening(page, seed.opening);
+      for (const { chapter } of exact) {
+        const { threadId, postId, revisionId, sha256 } = chapter;
+        const permission = await seed.author
+          .posts({ id: postId })
+          .$issueRevisionDisclosure.post({ catalogueId, target: { threadId, postId, revisionId, sha256 } }, command());
+        expect(permission.status).toBe(200);
+        expect(permission.data).toMatchObject({ catalogueId, state: 'issued' });
+      }
+      const published = await seed.author.hostedCatalogues({ id: catalogueId }).$publish.post(
+        {
+          expectedRevisionId: imported.head.revisionId,
+          expectedPublicationId: null,
+          occurrenceIds: exact.map(({ occurrenceId }) => occurrenceId),
+        },
+        command(),
+      );
+      expect(published.status).toBe(200);
+      const release = published.data?.revisionId;
+      if (!release) throw new Error('Native Book publication returned no release revision');
+      for (const { occurrenceId, chapter } of exact) {
+        await assertPublishedBody(seed.anonymous, catalogueId, release, occurrenceId, chapter);
+        expect((await seed.anonymous.posts({ id: chapter.postId }).get()).status).toBe(404);
+      }
+      const first = exact[0]!;
+      const href = hostedBookHref(catalogueId, 'en', {
+        view: 'chapter',
+        release,
+        occurrence: first.occurrenceId,
+        bodyPost: first.chapter.postId,
+        bodyRevision: first.chapter.revisionId,
+        bodySha256: first.chapter.sha256,
+      });
+      await readAnonymousChapter(new URL(href, stack.web).href, {
+        chapter: first.chapter,
+        chapterTitle: first.chapter.title,
+      });
+    } finally {
+      if (granted) await setGrant(false);
+      await page.close();
+    }
+  },
+  lifecycle,
+);
 
 nativeTest(
   'mounted private Book drafts bind published languages, activate exact nested selection and preserve frozen reader checkpoints',

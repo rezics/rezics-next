@@ -50,6 +50,15 @@ export const sessionQuery = queryOptions({
 
 /** Reconcile the document's installed identity without retiring private work on an unchanged focus read. */
 export function watchDocumentSession(client: QueryClient): () => void {
+  const initial = client.getQueryState(sessionQueryKey);
+  if (initial?.status === 'success' && initial.fetchStatus === 'idle' && !initial.isInvalidated) {
+    const installed = normalizeSessionObservation(initial.data);
+    // The server may have resolved the current document session before hydration. The navigation
+    // start orders that observation behind any fresher session read in another browser tab.
+    if (installed.state === 'signed-in' && installed.subject)
+      observeDeviceDraftSession(installed.subject, performance.timeOrigin);
+    else if (installed.state === 'signed-out') observeDeviceDraftSession(null, performance.timeOrigin);
+  }
   let pending: AbortController | undefined;
   async function check() {
     pending?.abort();
