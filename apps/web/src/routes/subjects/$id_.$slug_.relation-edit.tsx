@@ -31,7 +31,12 @@ function requestedSlot(search: Record<string, unknown>): RelationSlot | undefine
     (key !== undefined && typeof key !== 'string')
   )
     return;
-  const slot = { property: search.property, target, sameAs, key };
+  const slot: RelationSlot = {
+    property: search.property,
+    ...(target === undefined ? {} : { target }),
+    ...(sameAs === undefined ? {} : { sameAs }),
+    ...(key === undefined ? {} : { key }),
+  };
   return validRelationSlot(slot) ? slot : undefined;
 }
 
