@@ -519,18 +519,20 @@ shapes and visibly identify prepared content; they are not native disclosure pro
 
 ### Published post sections
 
-`PostReadingBody` offers an optional Sections launcher after hydration when the exact admitted published snapshot
-has a visible, nonempty heading. It composes the installed shared renderer, preserving its headings, language,
-marks, code and image renderer. Current post and immutable-revision readers each own their mounted namespace;
-no draft inspector, history picker, reply anchor or post permalink is repurposed. A whole-body warning remains
-outside and before this reader; concealed bodies must not be mounted beneath a warning.
+After hydration, `PostReadingBody` offers Sections for visible, nonempty headings in the admitted publication.
+The shared renderer preserves headings, language, marks, code and images. Each current post or immutable revision
+owns its namespace independently of drafts, history, reply anchors and permalinks. A whole-body warning precedes
+the reader and keeps concealed bodies unmounted.
 
-Decision: Sections closes after a choice at both widths; the current visit keeps one Return to previous position
-bookmark captured before the outline opens, including nested scroll containers and the last live reading focus.
-Phone uses the shared scrollable BottomSheet, desktop the shared Dialog. Dismissal restores launcher focus; a choice
-waits for modal dismissal before instant local scroll and heading focus. The existing six-rem shell offset also reserves the measured sticky launcher and a wrapping Return row.
-The compact sticky controls wrap and never narrow the prose column. No state enters browser
-history, addresses or storage. A disappeared target reports unavailability and focuses the live reader.
+Sections uses the shared scrollable BottomSheet on phones and Dialog on desktop. Dismissal refocuses the launcher.
+A choice closes the modal before instantly scrolling to and focusing the heading. Compact sticky
+controls wrap within the prose width. Jumps reserve the six-rem shell offset, measured launcher and a wrapping Return row.
+A missing target reports unavailability and focuses the reader.
+
+Sections and References save window and nested scroll offsets plus the last reading focus on opening. Return
+restores those offsets and focus. If an originally visible element now has no fragment inside the viewport and
+its clipping ancestors, Return scrolls it into view. A partly visible link or one already scrolled past keeps the
+saved offsets. One bookmark lasts one visit. [Reflow study](../../../../docs/research/reader-reflow-return-astra.md)
 
 One iterative O(B+N) projection runs per exact snapshot and live spoiler disclosure identity. Only source text and
 hard breaks contribute plain labels, capped at 120 Unicode codepoints including any ellipsis. Image alt/title,
