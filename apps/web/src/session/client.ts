@@ -6,6 +6,8 @@ export type SessionEnv = {
   SITE_ORIGINS?: string;
   /** This exact HTTPS Website origin is registered as the native app's verified return origin. */
   NATIVE_SIGN_IN_ORIGIN?: string;
+  /** Opts this deployment into native handoff for the two shared detail route profiles. */
+  NATIVE_SHARED_LINKS_ENABLED?: string;
   AUTH_ISSUER: string;
   /** Exact optional Auth management pages explicitly available in this deployment. */
   AUTH_MANAGEMENT_PAGE_ROUTES?: string;
