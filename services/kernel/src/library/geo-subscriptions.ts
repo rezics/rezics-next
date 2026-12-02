@@ -110,10 +110,12 @@ export function createGeoSubscriptionCommands<Evidence>({
 }: Options<Evidence>) {
   const runner = createLibraryCommandRunner({ pool, access, ...(clock ? { clock } : {}) });
   type Owner = ReturnType<typeof ownerOf>;
+  type ConditionSource = () => GeoSubscriptionCondition | undefined | Promise<GeoSubscriptionCondition | undefined>;
+  type ConditionPreparation = Readonly<{ checked: boolean; failure: ProblemError | null }>;
   type Mutation = (
     tx: CommandTransaction,
     at: string,
-    conditionFailure: ProblemError | null,
+    condition: ConditionPreparation,
   ) => Promise<CommandResult<GeoSubscriptionReceipt>>;
 
   function mutate(
@@ -123,7 +125,7 @@ export function createGeoSubscriptionCommands<Evidence>({
     requestKey: string,
     deadline: number,
     body: Mutation,
-    proposedCondition?: GeoSubscriptionCondition,
+    proposedCondition?: ConditionSource,
   ) {
     return runner.ownAccountPrepared(
       owner.actor,
@@ -135,35 +137,49 @@ export function createGeoSubscriptionCommands<Evidence>({
         deadline,
         async prepare(attempt) {
           const evidence = await grant.prepare?.(owner.actor, attempt, deadline);
-          let conditionFailure: ProblemError | null = null;
-          if (proposedCondition && prepareCondition) {
-            try {
-              await prepareCondition(owner.actor, proposedCondition, deadline);
-            } catch (error) {
-              if (
-                !(error instanceof ProblemError) ||
-                (error.code !== 'not_found' && error.code !== 'invalid_request' && error.code !== 'invalid_argument')
-              )
-                throw error;
-              // An expected condition failure applies to a fresh write. A lost receipt keeps its original result.
-              conditionFailure = error;
-            }
+          const unchecked = { evidence, condition: { checked: false, failure: null } };
+          if (!prepareCondition || !proposedCondition) return unchecked;
+          const condition = await proposedCondition();
+          if (!condition) return unchecked;
+          try {
+            await prepareCondition(owner.actor, condition, deadline);
+          } catch (error) {
+            if (
+              !(error instanceof ProblemError) ||
+              (error.code !== 'not_found' && error.code !== 'invalid_request' && error.code !== 'invalid_argument')
+            )
+              throw error;
+            // An expected condition failure applies to a fresh write. A lost receipt keeps its original result.
+            return { evidence, condition: { checked: true, failure: error } };
           }
-          return { evidence, conditionFailure };
+          return { evidence, condition: { checked: true, failure: null } };
         },
       },
-      (tx, command, { conditionFailure }) => body(tx, authoritativeTimeValue(command.time), conditionFailure),
+      (tx, command, { condition }) => body(tx, authoritativeTimeValue(command.time), condition),
       (tx, attempt, { evidence }) => grant.authorize(tx, owner.actor, attempt, evidence, deadline),
     );
   }
 
-  async function selected<T>(owner: Owner, deadline: number, query: (db: CommandTransaction) => Promise<T>) {
-    await grant.read(owner.actor, deadline);
-    const result = await withBoundedReadConnection(pool, deadline, query, {
+  function readBounded<T>(deadline: number, query: (db: CommandTransaction) => Promise<T>) {
+    return withBoundedReadConnection(pool, deadline, query, {
       deadlineError: () => new AccessUnavailableError('deadline'),
     });
+  }
+
+  async function selected<T>(owner: Owner, deadline: number, query: (db: CommandTransaction) => Promise<T>) {
+    await grant.read(owner.actor, deadline);
+    const result = await readBounded(deadline, query);
     await grant.read(owner.actor, deadline);
     return result;
+  }
+
+  async function storedAreaForResume(owner: Owner, { id, expectedRevision }: Versioned, deadline: number) {
+    // Command preparation selects only the actor's exact private row. The write's native gate
+    // and revision comparison still precede using the disclosure result.
+    const current = await readBounded(deadline, (db) => readGeoSubscription(db, owner, id));
+    return current?.revision === expectedRevision && current.state === 'paused' && current.condition.kind === 'area'
+      ? current.condition
+      : undefined;
   }
 
   async function currentFor(tx: CommandTransaction, owner: Owner, { id, expectedRevision }: Versioned) {
@@ -184,13 +200,13 @@ export function createGeoSubscriptionCommands<Evidence>({
         'create',
         requestKey,
         deadline,
-        async (tx, at, conditionFailure) => {
-          if (conditionFailure) throw conditionFailure;
+        async (tx, at, { failure }) => {
+          if (failure) throw failure;
           const record = await insertGeoSubscription(tx, owner, { id: newId(owner.route), condition, state, at });
           if (!record) throw new ProblemError('conflict');
           return change(owner.accountId, record);
         },
-        condition,
+        () => condition,
       );
     },
 
@@ -207,12 +223,15 @@ export function createGeoSubscriptionCommands<Evidence>({
         'update',
         requestKey,
         deadline,
-        async (tx, at, conditionFailure) => {
+        async (tx, at, prepared) => {
           const current = await currentFor(tx, owner, version);
           const nextState = state ?? current.state;
           const nextCondition = condition ?? current.condition;
           const conditionChanged = !isDeepStrictEqual(current.condition, nextCondition);
-          if (conditionChanged && conditionFailure) throw conditionFailure;
+          const resumesArea = current.state === 'paused' && nextState === 'active' && nextCondition.kind === 'area';
+          if ((conditionChanged || resumesArea) && prepared.failure) throw prepared.failure;
+          // The row could have reached this revision after preparation read it.
+          if (resumesArea && prepareCondition && !prepared.checked) throw new ProblemError('conflict');
           if (current.state === nextState && !conditionChanged)
             return noEffect({ id: current.id, state: current.state, revision: current.revision });
           if (current.revision === 2147483647) throw new ProblemError('conflict');
@@ -224,7 +243,7 @@ export function createGeoSubscriptionCommands<Evidence>({
           });
           return change(owner.accountId, record);
         },
-        condition,
+        () => condition ?? (state === 'active' ? storedAreaForResume(owner, version, deadline) : undefined),
       );
     },
 
