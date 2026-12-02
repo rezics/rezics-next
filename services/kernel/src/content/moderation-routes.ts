@@ -11,6 +11,7 @@ import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol'
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { DecisionPageSchema, readDecisionPage } from './decision-page.ts';
+import { RevisionPreconditionError } from './commands.ts';
 import type { ContentReadDependencies } from './reads.ts';
 import {
   listModerationHistory,
@@ -41,6 +42,16 @@ function sessionHeader() {
 }
 function reason() {
   return memoizedValue(reason, () => strictContentSchema(ModerationReasonSchema));
+}
+function reviewedTakedownReason() {
+  return memoizedValue(reviewedTakedownReason, () =>
+    strictContentSchema(
+      t.Object(
+        { ...ModerationReasonSchema.properties, expectedRevisionId: t.Optional(ContentIdSchema) },
+        { additionalProperties: false },
+      ),
+    ),
+  );
 }
 function revisionRestriction() {
   return memoizedValue(revisionRestriction, () =>
@@ -121,6 +132,7 @@ async function command<T>(work: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
     if (error instanceof RangeError) throw new ProblemError('invalid_request');
+    if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');
     throw error;
   }
 }
@@ -182,6 +194,11 @@ export function moderationRoutes(
     response: { 200: withHeaders(response(), sessionHeader()), ...writeFailures() },
   };
   const revisionRestrictionOptions = { ...pointOptions, body: revisionRestriction() };
+  const reviewedTakedownOptions = {
+    ...pointOptions,
+    body: reviewedTakedownReason(),
+    response: { ...pointOptions.response, 412: problemSchema('precondition_failed') },
+  };
   return app
     .get(
       '/v1/moderation-decisions/:id',
@@ -258,7 +275,7 @@ export function moderationRoutes(
     )
     .post(
       customMethod('/v1/threads/:id', 'takeDown'),
-      { ...pointOptions, detail: detail('thread.takedown', 'moderation:takedown', 'thread') },
+      { ...reviewedTakedownOptions, detail: detail('thread.takedown', 'moderation:takedown', 'thread') },
       async ({ params: { id }, actor, body, request, admission, job, session }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         return command(() =>
@@ -266,7 +283,7 @@ export function moderationRoutes(
             const result = await takedown(
               deps,
               actor,
-              { target: { kind: 'thread', id }, reason: body.reason },
+              { target: { kind: 'thread', id }, ...body },
               context(request, job.deadline),
             );
             session.record(result);
@@ -277,7 +294,7 @@ export function moderationRoutes(
     )
     .post(
       customMethod('/v1/posts/:id', 'takeDown'),
-      { ...pointOptions, detail: detail('post.takedown', 'moderation:takedown', 'post') },
+      { ...reviewedTakedownOptions, detail: detail('post.takedown', 'moderation:takedown', 'post') },
       async ({ params: { id }, actor, body, request, admission, job, session }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         return command(() =>
@@ -285,7 +302,7 @@ export function moderationRoutes(
             const result = await takedown(
               deps,
               actor,
-              { target: { kind: 'post', id }, reason: body.reason },
+              { target: { kind: 'post', id }, ...body },
               context(request, job.deadline),
             );
             session.record(result);
