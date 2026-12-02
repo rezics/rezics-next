@@ -1,12 +1,14 @@
 import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
+import { BookAudienceProvider } from '../../features/pages/book-audience';
 import { book, bookEditions, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import { PageStory, pageReady } from '../page';
+import { bookAudienceFixture } from './book-audience-fixture';
 
 type Context = { canvasElement: HTMLElement };
 
@@ -32,16 +34,26 @@ export function BookStory({
         ? bookSeries
         : bookStorySubject(state);
   const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
+  const audience =
+    state === 'rich' && !realm
+      ? bookAudienceFixture({
+          subjectId: identity.id,
+          member,
+          recommendationHref: subjectViewHref(localized, locale, 'overview'),
+        })
+      : undefined;
   return (
-    <PageStory
-      previewNewTabs
-      prepareFixture={prepareFixture}
-      visitor={member ? 'Signed In' : 'Signed Out'}
-      accountId={member ? accounts.accounts[0]!.id : undefined}
-      credentialMode={member ? 'session' : 'anonymous'}
-      path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
-      ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
-    />
+    <BookAudienceProvider value={audience}>
+      <PageStory
+        previewNewTabs
+        prepareFixture={prepareFixture}
+        visitor={member ? 'Signed In' : 'Signed Out'}
+        accountId={member ? accounts.accounts[0]!.id : undefined}
+        credentialMode={member ? 'session' : 'anonymous'}
+        path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
+        ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
+      />
+    </BookAudienceProvider>
   );
 }
 

@@ -71,6 +71,9 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/sha
 import { DefaultReaderProvider } from '../../shell/current-reading';
 import { WorkRatings } from './work-ratings';
 import { WorkRatingSourcesProvider } from './work-rating-sources';
+import { BookFriendsFollowing, BookReadingStatus } from './book-audience';
+import { BookOverviewSimilar } from './book-overview-similar';
+import { BookRatingsAuthoring } from './book-ratings-authoring';
 import {
   createContext,
   useContext,
@@ -1281,15 +1284,29 @@ export function SubjectPage({
     <>
       {read && readingDomain && (
         <WorkRatingSourcesProvider subjectId={read.subject.id} locale={locale} domain={readingDomain} realm={realm}>
-          <WorkRatings
-            key={JSON.stringify([read.subject.id, realm, locale])}
-            subjectId={read.subject.id}
-            domain={readingDomain}
-            locale={locale}
-            reviewsHref={viewHref('reviews')}
-          />
+          {readingDomain === 'book' ? (
+            <BookRatingsAuthoring
+              subjectId={read.subject.id}
+              subjectTitle={subjectPageTitle(page, locale)}
+              locale={locale}
+              returnTo={
+                currentHref ??
+                workAddress?.href ??
+                subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href
+              }
+            />
+          ) : (
+            <WorkRatings
+              key={JSON.stringify([read.subject.id, realm, locale])}
+              subjectId={read.subject.id}
+              domain={readingDomain}
+              locale={locale}
+              reviewsHref={viewHref('reviews')}
+            />
+          )}
         </WorkRatingSourcesProvider>
       )}
+      {readingDomain === 'book' && read && <BookFriendsFollowing subjectId={read.subject.id} locale={locale} />}
       <CompositionRender
         document={readingParts.reviews}
         definitions={pageDefinitions}
@@ -1347,6 +1364,7 @@ export function SubjectPage({
               root={PageRoot}
             />
             {literaryDestinations}
+            {read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />}
           </>
         ),
       }
@@ -1980,12 +1998,7 @@ export function SubjectPage({
                             {bookParts ? (
                               <>
                                 {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
-                                <CompositionRender
-                                  document={bookParts.related}
-                                  definitions={pageDefinitions}
-                                  components={pageComponents(framed)}
-                                  root={PageRoot}
-                                />
+                                <BookOverviewSimilar node={bookParts.similarNode} />
                               </>
                             ) : (
                               !gameOverview && readingLead
@@ -2014,6 +2027,14 @@ export function SubjectPage({
                   )}
                   {readingLayout ? (
                     <ReadingOverviewTools locale={locale}>
+                      {bookParts && (
+                        <CompositionRender
+                          document={bookParts.related}
+                          definitions={pageDefinitions}
+                          components={pageComponents(framed)}
+                          root={PageRoot}
+                        />
+                      )}
                       {bookOverview && citationExport}
                       {bookOverview && read && (
                         <SubjectPurchaseSlot
