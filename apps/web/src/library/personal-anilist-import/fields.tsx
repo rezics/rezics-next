@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { m } from '../../paraglide/messages.js';
 import type { AniListRow, AniListScoreFormat, AniListSourceField } from './contract';
 import {
@@ -137,7 +138,7 @@ export function AniListEvidencePanel({
       </dl>
       {source.group ? (
         <details className="rounded-md border p-3" data-anilist-group>
-          <summary className="cursor-pointer py-2 font-medium">{m.library_anilist_group_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_anilist_group_summary()}</LibraryDisclosureSummary>
           <pre className="h-auto overflow-x-auto whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
             {JSON.stringify(source.group, null, 2)}
           </pre>
@@ -149,7 +150,7 @@ export function AniListEvidencePanel({
       <p>{m.library_anilist_not_public()}</p>
       {note ? (
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer py-2 font-medium">{m.library_anilist_notes_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_anilist_notes_summary()}</LibraryDisclosureSummary>
           <p className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
             {aniListFieldValue(source.evidence, note)}
           </p>
@@ -158,12 +159,12 @@ export function AniListEvidencePanel({
         </details>
       ) : null}
       <details className="rounded-md border p-3">
-        <summary className="cursor-pointer py-2 font-medium">{m.library_anilist_retained_summary()}</summary>
+        <LibraryDisclosureSummary className="py-2">{m.library_anilist_retained_summary()}</LibraryDisclosureSummary>
         <FieldList fields={source.fields} row={row} />
       </details>
       {unknown.length ? (
         <details className="rounded-md border p-3" data-anilist-unknown-fields>
-          <summary className="cursor-pointer py-2 font-medium">{m.library_anilist_unknown_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_anilist_unknown_summary()}</LibraryDisclosureSummary>
           <FieldList fields={unknown} row={row} />
         </details>
       ) : null}

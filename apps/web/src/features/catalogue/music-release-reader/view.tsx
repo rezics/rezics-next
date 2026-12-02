@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ContentItemFrame } from '@rezics/ui/content-item';
@@ -531,7 +532,9 @@ export function MusicReleaseWindow({
                         }}
                         className="min-w-0 rounded-lg border border-border p-3"
                       >
-                        <summary className={`${action} cursor-pointer`}>{m.album_tracks_inspect({}, o)}</summary>
+                        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+                          {m.album_tracks_inspect({}, o)}
+                        </NativeDisclosureSummary>
                         <div className="min-w-0 space-y-3 pt-4">
                           <button
                             type="button"

@@ -1,4 +1,11 @@
-import { planReads, platformRegistry, type CompositionDocument, type PageRead } from '@rezics/composition';
+import {
+  LITERARY_REVIEW_PREVIEW_LIMIT,
+  literaryReaderType,
+  planReads,
+  platformRegistry,
+  type CompositionDocument,
+  type PageRead,
+} from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import {
   attachedDocumentPhotoAlts,
@@ -7,11 +14,13 @@ import {
   hasDocumentContent,
   type DocumentSnapshot,
 } from '@rezics/document';
+import type { Count } from '../count';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import type { ReactionKind } from '../../threads/reaction-request';
 import { GLOBAL } from './subject-ratings';
 import { pageContext, type SubjectPageData } from './page-model';
+import { subjectRead } from './subject-read';
 import type { SubjectPageLoad } from './subject-page-load';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { isRecord } from './shared';
@@ -103,6 +112,12 @@ export const COMMUNITY_PAGE_LIMIT = 20;
 export const COMMUNITY_CURSOR_LIMIT = 4096;
 const validCursor = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= COMMUNITY_CURSOR_LIMIT;
+
+/** A continued native range only establishes a lower bound on the permitted population. */
+export function communityWindowCount(size: number, next: unknown): Count | undefined {
+  if (next === null) return { value: size, relation: 'exact' };
+  if (validCursor(next)) return { value: size, relation: 'lower_bound' };
+}
 
 /** Template placement opens a region; no Semantic Context or publication pointer selects a Content place. */
 export function communityKinds(nodes: readonly unknown[]): CommunityKind[] {
@@ -388,10 +403,15 @@ export async function readSubjectCommunity(
   requestedReader?: string | null,
   requestedPlace = GLOBAL,
   board?: string,
+  literaryReviewPreview = false,
 ): Promise<SubjectCommunity> {
-  const limit = paged ? COMMUNITY_PAGE_LIMIT : COMMUNITY_PREVIEW_LIMIT;
   const entries = await Promise.all(
     [...new Set(kinds)].map(async (kind): Promise<[CommunityKind, CommunityRegion]> => {
+      const limit = paged
+        ? COMMUNITY_PAGE_LIMIT
+        : kind === 'review' && literaryReviewPreview
+          ? LITERARY_REVIEW_PREVIEW_LIMIT
+          : COMMUNITY_PREVIEW_LIMIT;
       const request: CommunityRequest = {
         kind: 'subjectThreads',
         id: subjectId,
@@ -516,6 +536,20 @@ export function composedCommunityRegion(
   return expected ? { ...region, request: { ...expected } } : region;
 }
 
+function literaryCommunityOverview(page: SubjectPageData): boolean {
+  if (page.account || (page.requestedView ?? 'overview') !== 'overview') return false;
+  const reading = subjectRead(page);
+  const type = reading?.subject.type ?? page.catalogue?.type;
+  if (!type) return false;
+  const bases = page.catalogue?.state === 'released' ? page.catalogue.definitions?.types[type]?.bases : undefined;
+  const summary = reading?.body.summary;
+  const ancestors =
+    isRecord(summary) && Array.isArray(summary.types)
+      ? summary.types.filter((value): value is string => typeof value === 'string')
+      : undefined;
+  return literaryReaderType(type, bases ?? ancestors);
+}
+
 /** Use the guarded composition leaves and their exact cursor, with one shared public identity batch. */
 export async function withComposedCommunity(
   client: KernelClient,
@@ -524,7 +558,10 @@ export async function withComposedCommunity(
 ): Promise<SubjectPageLoad> {
   assertSubjectPageReadActive(signal);
   if (loaded.kind !== 'page' || !loaded.page.subject || loaded.page.account) return loaded;
-  const plan = planReads(platformRegistry, loaded.page.document as CompositionDocument, pageContext(loaded.page));
+  const plan = planReads(platformRegistry, loaded.page.document as CompositionDocument, {
+    ...pageContext(loaded.page),
+    literaryReviewPreview: literaryCommunityOverview(loaded.page),
+  });
   const reader = loaded.page.requestedReader ?? null;
   const reads = reader === null ? stripSubjectThreadViewerSlots(loaded.page.reads, plan) : loaded.page.reads;
   const nodes: Record<string, CommunityRegion> = {};
@@ -580,11 +617,12 @@ export async function withSubjectCommunity(
     client,
     loaded.page.subject,
     kinds,
-    view !== undefined,
+    (view ?? loaded.page.requestedView ?? 'overview') !== 'overview',
     cursor,
     loaded.page.requestedReader ?? null,
     GLOBAL,
     loaded.page.board,
+    literaryCommunityOverview(loaded.page),
   );
   community.contextId = loaded.page.context?.id ?? null;
   return { ...loaded, page: { ...loaded.page, community } };

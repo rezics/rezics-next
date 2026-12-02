@@ -500,7 +500,16 @@ test('Book Overview puts the admitted rating and reading action by identity, the
   for (const index of [3, 4]) expect(html).not.toContain(`Admitted review ${index}`);
   expect(html).not.toContain('data-slot="community-next"');
   expect(html).not.toContain('data-slot="work-franchise"');
-  expect(html).not.toContain('A related edition');
+  const lead = html.indexOf('data-book-lead=""');
+  const rail = html.indexOf('data-slot="book-cover-rail"');
+  const edition = html.indexOf('A related edition');
+  const bar = html.indexOf('data-slot="view-tabs"');
+  expect(lead).toBeGreaterThan(-1);
+  expect(rail).toBeGreaterThan(lead);
+  expect(rail).toBeLessThan(html.indexOf('data-slot="reading-action"'));
+  expect(edition).toBeGreaterThan(html.indexOf(synopsis));
+  expect(bar).toBeGreaterThan(edition);
+  expect(bar).toBeLessThan(html.indexOf('Admitted review 0'));
   expect(html).toContain('data-view="relations"');
   expect(html).toContain(`/en/subjects/${subjectId}/${slug('The Little Prince')}/relations`);
   expect(html).toContain('data-slot="see-all"');

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { classicBook } from '../../../kernel/fixtures/classic-books';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
@@ -14,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A complete Book visit with multilingual reading, personal library controls, 120 chapters, sourced characters and an illustrative community review.',
+          'A complete Book visit with multilingual reading, personal library controls, 120 chapters, sourced characters and a paged set of original community reviews.',
       },
     },
   },
@@ -50,15 +51,20 @@ export const Reviews: Story = {
   render: () => <ClassicBookStory view="reviews" />,
   play: async (context) => {
     await atView(context, 'reviews');
-    const title = await within(context.canvasElement).findByRole('link', {
-      name: 'A family seen from inside its household',
-    });
+    const canvas = within(context.canvasElement);
+    const title = await canvas.findByRole('link', { name: 'A family seen from inside its household' });
     const row = title.closest('article')!;
     await expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
     await expect(row.querySelector('[data-slot="review-score"]')).toBeVisible();
     await expect(row.querySelector('[data-slot="community-activity"]')).toBeVisible();
     await expect(within(row).getByText(m.subject_summary_expand())).toBeVisible();
     await expect(row).not.toHaveTextContent('License');
+    const second = canvas.getByRole('link', { name: 'The conversations between the poems' }).closest('article')!;
+    await expect(second).toHaveTextContent('Gwen Field');
+    await expect(canvas.getByRole('link', { name: m.subject_community_more() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('cursor='),
+    );
   },
 };
 
@@ -107,5 +113,12 @@ export const ExpandReview: Story = {
     await expect(
       await canvas.findByRole('heading', { level: 1, name: 'A family seen from inside its household' }),
     ).toBeVisible();
+    window.history.back();
+    await atView(context, 'reviews');
+    const firstPage = context.canvasElement.querySelectorAll('[data-slot="review-list"] article').length;
+    const laterTitle = chamberReviewExamples[firstPage - 1]!.title;
+    await userEvent.click(canvas.getByRole('link', { name: m.subject_community_more() }));
+    await expect(await canvas.findByRole('link', { name: laterTitle })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'A family seen from inside its household' })).toBeNull();
   },
 };

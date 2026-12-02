@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   useContext,
@@ -84,9 +85,9 @@ function problemText(problem: SetupFailure) {
 function SetupDetails({ children }: { children: ReactNode }) {
   return (
     <details className="min-w-0 text-sm text-muted-foreground">
-      <summary className="cursor-pointer text-foreground focus-visible:ring-3 focus-visible:ring-ring/30">
+      <NativeDisclosureSummary className="cursor-pointer text-foreground focus-visible:ring-3 focus-visible:ring-ring/30">
         {m.space_setup_details_heading()}
-      </summary>
+      </NativeDisclosureSummary>
       <p className="mt-2 leading-relaxed">{children}</p>
     </details>
   );
@@ -234,7 +235,9 @@ function Choice({
         <FieldDescription>{m.space_setup_picker_unavailable()}</FieldDescription>
       )}
       <details className="rounded-xl border border-border p-3" open={value ? undefined : true}>
-        <summary className="cursor-pointer text-sm font-medium">{m.space_setup_load_existing()}</summary>
+        <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
+          {m.space_setup_load_existing()}
+        </NativeDisclosureSummary>
         <div className="mt-3 space-y-3">
           <FieldDescription id={`${id}-hint`}>{m.space_setup_reference_hint()}</FieldDescription>
           <label htmlFor={id} className="text-sm">

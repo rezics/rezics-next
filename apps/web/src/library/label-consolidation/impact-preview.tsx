@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ReviewPage } from './client';
@@ -38,7 +39,9 @@ export function ConsolidationImpactPreview({
               <span className="text-sm">{stateLabel(item.outcome)}</span>
             </div>
             <details className="mt-2 text-sm">
-              <summary className="min-h-10 cursor-pointer py-2">{m.library_selection_heading()}</summary>
+              <LibraryDisclosureSummary className="min-h-10 py-2">
+                {m.library_selection_heading()}
+              </LibraryDisclosureSummary>
               <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
                 <EvidenceValue label={sourceName}>
                   {item.source

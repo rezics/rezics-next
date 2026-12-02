@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { MouseEvent } from 'react';
 import type { SalesCoordinate, SalesMovement } from './creator-sales-windows';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -204,7 +205,9 @@ export function CreatorSalesPage({
   const evidence =
     page.kind === 'ready' ? (
       <details className="min-w-0 rounded-xl border p-4 sm:p-5">
-        <summary className="cursor-pointer font-medium">{m.creator_review_page_context()}</summary>
+        <NativeDisclosureSummary className="cursor-pointer font-medium">
+          {m.creator_review_page_context()}
+        </NativeDisclosureSummary>
         <div className="min-w-0 space-y-4 pt-4">
           <p className="text-sm text-muted-foreground">{m.creator_sale_statements_hint()}</p>
           <p className="text-sm text-muted-foreground">{m.creator_review_page_context_hint()}</p>

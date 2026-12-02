@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Cover, sharedRatio } from '@rezics/ui/cover';
 import { ContentItem } from '@rezics/ui/content-item';
 import { coverSrc } from '../media/cover-src';
@@ -49,9 +50,9 @@ export function ThreadSubjects({ subjects }: { subjects: readonly ThreadSubject[
     list
   ) : (
     <details className="min-w-0 rounded-lg border border-border px-3">
-      <summary className="cursor-pointer py-3 text-sm font-medium focus-visible:outline-ring">
+      <NativeDisclosureSummary className="cursor-pointer py-3 text-sm font-medium focus-visible:outline-ring">
         {m.thread_subjects_heading()} ({titled.length})
-      </summary>
+      </NativeDisclosureSummary>
       {list}
     </details>
   );

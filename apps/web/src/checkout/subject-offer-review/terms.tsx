@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -135,9 +136,9 @@ export function OfferTermsReading({
         </p>
       </div>
       <details className="min-w-0 rounded-lg border px-4">
-        <summary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.subject_choice_money_references({}, { locale })}
-        </summary>
+        </NativeDisclosureSummary>
         <dl className="min-w-0 space-y-4 pb-4 text-sm [&_dd]:mt-1 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere] [&_dt]:font-medium">
           <div>
             <dt>{m.subject_choice_raw_amount({}, { locale })}</dt>

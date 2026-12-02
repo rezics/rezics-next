@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import type { LiteraryWorkIdentity } from './model';
@@ -14,7 +15,7 @@ function LiteraryNames({ identity, locale }: { identity: LiteraryWorkIdentity; l
   if (!otherTitles.length && !identity.aliases.length) return null;
   return (
     <details className="min-w-0">
-      <summary className={style.disclosure}>{m.literary_reader_aliases({}, o)}</summary>
+      <NativeDisclosureSummary className={style.disclosure}>{m.literary_reader_aliases({}, o)}</NativeDisclosureSummary>
       <div className="grid gap-4 py-2 sm:grid-cols-2">
         {[
           { title: m.literary_reader_titles({}, o), names: otherTitles },
@@ -46,18 +47,15 @@ function LiteraryDescription({ identity, locale }: { identity: LiteraryWorkIdent
   return (
     <div className="max-w-prose space-y-2 leading-relaxed [overflow-wrap:anywhere]">
       {expanded ? (
-        <details className="group">
-          <summary className={`${style.disclosure} list-none`}>
-            <span lang={primary.language} className="block whitespace-pre-line font-normal group-open:hidden">
+        <NativeTextDisclosure
+          moreLabel={m.literary_reader_read_more({}, o)}
+          lessLabel={m.literary_reader_show_less({}, o)}
+          preview={
+            <p lang={primary.language} className="whitespace-pre-line">
               {primary.text.length > 420 ? `${primary.text.slice(0, 420).trimEnd()}…` : primary.text}
-            </span>
-            <span className="mt-2 inline-block underline underline-offset-4 group-open:hidden">
-              {m.literary_reader_read_more({}, o)}
-            </span>
-            <span className="hidden underline underline-offset-4 group-open:inline">
-              {m.literary_reader_show_less({}, o)}
-            </span>
-          </summary>
+            </p>
+          }
+        >
           <div className="space-y-4 pb-2">
             {identity.descriptions.map(({ language, text }) => (
               <p key={`${language}:${text}`} lang={language} className="whitespace-pre-line">
@@ -65,7 +63,7 @@ function LiteraryDescription({ identity, locale }: { identity: LiteraryWorkIdent
               </p>
             ))}
           </div>
-        </details>
+        </NativeTextDisclosure>
       ) : (
         <p lang={primary.language}>{primary.text}</p>
       )}
@@ -225,7 +223,9 @@ export function LiteraryReader({
               )}
             </nav>
             <details className="space-y-2">
-              <summary className={style.disclosure}>{m.literary_reader_about_reading({}, o)}</summary>
+              <NativeDisclosureSummary className={style.disclosure}>
+                {m.literary_reader_about_reading({}, o)}
+              </NativeDisclosureSummary>
               <div className="max-w-prose space-y-2">
                 <p className={style.muted}>{scopeText ?? m.literary_reader_scope({}, o)}</p>
                 <p className={style.muted}>{m.literary_reader_return({}, o)}</p>

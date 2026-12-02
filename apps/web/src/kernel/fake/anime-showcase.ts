@@ -23,6 +23,7 @@ import {
   animeRealm,
   animeRelease,
   animeSeasons,
+  animeSpecial,
   animeSubjectMap,
   animeSubjects,
   animeSubjectRead,
@@ -38,9 +39,10 @@ import { storyViewerId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
-export type AnimeScenario = 'rich' | 'failure';
-let active = false;
+export type AnimeScenario = 'rich' | 'failure' | 'failed-episodes' | 'withheld-episodes' | 'withheld-cover';
+let scenario: AnimeScenario | undefined;
 let failPage = false;
+let failEpisodes = false;
 const entries = new Map<string, { state: string; revision: number }>();
 const votes = new Map<string, { units: number; revision: number }>();
 type ProgressState = {
@@ -63,18 +65,19 @@ function activeState(id: string) {
     ? animeRelease.libraryProfiles![profileId]!.entryStateSet!.states.find((state) => state.role === 'active')!.id
     : undefined;
 }
-export function selectAnimeShowcase(scenario?: AnimeScenario) {
-  active = scenario !== undefined;
-  failPage = scenario === 'failure';
+export function selectAnimeShowcase(next?: AnimeScenario) {
+  scenario = next;
+  failPage = next === 'failure';
+  failEpisodes = next === 'failed-episodes';
   entries.clear();
   votes.clear();
   progress.clear();
   progressReplays.clear();
-  if (!active) return;
-  for (const id of [anime.id, animeSeasons[0]!.id]) {
+  if (!scenario) return;
+  for (const id of [anime.id, animeSeasons[0]!.id, animeSpecial.id]) {
     entries.set(id, { state: activeState(id)!, revision: 1 });
     votes.set(id, { units: 17, revision: 1 });
-    progress.set(id, { amount: '3', revision: 1, state: 'active', completedAt: null });
+    if (id !== animeSpecial.id) progress.set(id, { amount: '3', revision: 1, state: 'active', completedAt: null });
   }
 }
 
@@ -98,58 +101,69 @@ const reviewBodies = [
   'I came for the painted skies and stayed for the conversations. The series makes room for people of different ages without turning every encounter into a lesson.',
   'Mika Sen’s score knows when to fall silent. The sound of footsteps on the hill does as much work as the music. The second season changes the setting while keeping that attention to ordinary life.',
 ];
+const filmReviewTitles = ['A city caught between stops', 'The night route has its own pace', 'The final handoff'];
+const filmReviewBodies = [
+  'The film follows one route closely enough that I began to recognize the regular passengers by the way they waited.',
+  'The decision to keep the journey within a single shift gives every detour a purpose. I especially liked the empty stop on the seawall.',
+  'The quiet scene at the depot made the return trip feel different even though the driver took the same streets.',
+];
+
 function threads(kind: 'review' | 'discussion', id: string, member: boolean) {
   if (sparse(id)) return [];
   const item = animeSubjectMap.get(id)!;
   const subject = { id, label: item.labels.en! };
-  return (kind === 'review' ? animeReviewTitles : discussionTitles).map(
-    (title, index): ReturnType<typeof communityThread> => {
-      const base = communityThread(kind, false, subject);
-      // This fixture factory supplies an available opening post for both thread kinds.
-      const firstPost = base.firstPost as Extract<typeof base.firstPost, { availability: 'available' }>;
-      const boardId = animeId(kind === 'review' ? 80 : 81);
-      // Subject-local identity prevents a Season review opening the Series' thread.
-      const subjectIndex = animeSubjects.findIndex((row) => row.id === id);
-      const threadId = animeId(20000 + subjectIndex * 100 + (kind === 'review' ? 0 : 50) + index);
-      return {
-        ...base,
-        id: threadId,
+  const isFilm = id === animeSpecial.id;
+  const reviewTitles = isFilm ? filmReviewTitles : animeReviewTitles;
+  const reviewText = isFilm ? filmReviewBodies : reviewBodies;
+  const topics = isFilm ? ['What did you notice on the night route?'] : discussionTitles;
+  return (kind === 'review' ? reviewTitles : topics).map((title, index): ReturnType<typeof communityThread> => {
+    const base = communityThread(kind, false, subject);
+    // This fixture factory supplies an available opening post for both thread kinds.
+    const firstPost = base.firstPost as Extract<typeof base.firstPost, { availability: 'available' }>;
+    const boardId = animeId(kind === 'review' ? 80 : 81);
+    // Subject-local identity prevents a Season review opening the Series' thread.
+    const subjectIndex = animeSubjects.findIndex((row) => row.id === id);
+    const threadId = animeId(20000 + subjectIndex * 100 + (kind === 'review' ? 0 : 50) + index);
+    return {
+      ...base,
+      id: threadId,
+      boardId,
+      title,
+      licence: 'CC0-1.0',
+      firstPost: {
+        ...firstPost,
+        id: animeId(30000 + subjectIndex * 100 + (kind === 'review' ? 0 : 50) + index),
+        threadId,
         boardId,
-        title,
         licence: 'CC0-1.0',
-        firstPost: {
-          ...firstPost,
-          id: animeId(30000 + subjectIndex * 100 + (kind === 'review' ? 0 : 50) + index),
-          threadId,
-          boardId,
-          licence: 'CC0-1.0',
-          voteCitation: kind === 'review' ? { questionId: QUESTION, units: 14 + (index % 6), revision: 1 } : null,
-          revisionId: animeId(40000 + subjectIndex * 100 + (kind === 'review' ? 0 : 50) + index),
-          body: fromPlainText(
-            kind === 'review'
-              ? reviewBodies[index % reviewBodies.length]!
-              : `${title} Please name the season and episode you are discussing and mark spoilers for later visitors.`,
-            'blocks',
-          ),
-        },
-        reactions: { like: 12 + index, insightful: 3 + index },
-        viewerReaction: member ? 'like' : null,
-      };
-    },
-  );
+        voteCitation: kind === 'review' ? { questionId: QUESTION, units: 14 + (index % 6), revision: 1 } : null,
+        revisionId: animeId(40000 + subjectIndex * 100 + (kind === 'review' ? 0 : 50) + index),
+        body: fromPlainText(
+          kind === 'review'
+            ? reviewText[index % reviewText.length]!
+            : `${title} Please name the season and episode you are discussing and mark spoilers for later visitors.`,
+          'blocks',
+        ),
+      },
+      reactions: { like: 12 + index, insightful: 3 + index },
+      viewerReaction: member ? 'like' : null,
+    };
+  });
 }
 const collectionTitles = ['Small places, wide skies', 'Quiet anime for a rainy evening', 'Cities after the last train'];
 function collections(id: string) {
   if (sparse(id)) return [];
-  return collectionTitles.map((title, index) => ({
+  const isFilm = id === animeSpecial.id;
+  const titles = isFilm ? ['Films that stay on the night shift'] : collectionTitles;
+  return titles.map((title, index) => ({
     ...collectionRecording.collection,
-    id: animeId(800 + index),
+    id: animeId((isFilm ? 810 : 800) + index),
     title,
     description: 'An authored list of animated stories about ordinary people and the places they share.',
     memberCount: 1,
-    cover: animeSummary(anime.id).cover,
+    cover: animeSummary(id).cover,
     coverSource: 'member',
-    presentationKind: 'schema:TVSeries',
+    presentationKind: isFilm ? 'schema:Movie' : 'schema:TVSeries',
     presentationKindSource: 'owner',
   }));
 }
@@ -214,7 +228,13 @@ export function animeShowcasePage(
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
-      reads[key] = { status: 200, body: animePageSubjectRead(id, locale, context.id) };
+      const body = animePageSubjectRead(id, locale, context.id);
+      const cover = body.summary?.cover;
+      const summary =
+        scenario === 'withheld-cover' && id === animeSpecial.id && cover
+          ? { ...body.summary!, cover: { ...cover, withheld: 'suitability' } }
+          : body.summary;
+      reads[key] = { status: 200, body: { ...body, summary } };
     } else if (selected && selected !== key) {
       reads[key] = { status: 204, body: null };
     } else if (read.kind === 'links' || read.kind === 'relations') {
@@ -392,13 +412,13 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/definitions/active',
-    story: () => (active ? { status: 200, digest: animeDigest } : undefined),
+    story: () => (scenario ? { status: 200, digest: animeDigest } : undefined),
   },
   {
     method: 'GET',
     path: /^\/v1\/definitions\/releases\/([^/]+)$/,
     story: ({ match }) =>
-      active && decodeURIComponent(match![1]!) === animeDigest
+      scenario && decodeURIComponent(match![1]!) === animeDigest
         ? { status: 200, digest: animeDigest, release: animeRelease }
         : undefined,
   },
@@ -464,17 +484,21 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const property = query.get('property')!;
       const inverse = match![2] === 'links';
-      const page = windowOf(
-        animeRelationRows(id, property, inverse, query.get('language') ?? language(request)),
-        Number(query.get('limit') ?? 12),
-        property,
-        query.get('cursor') ?? undefined,
-      );
+      const seriesMembership = inverse && property === 'schema:isPartOf' && id === anime.id;
+      if (seriesMembership && failEpisodes) {
+        failEpisodes = false;
+        return { status: 503, code: 'dependency_unavailable' };
+      }
+      const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));
+      const page = windowOf(rows, Number(query.get('limit') ?? 12), property, query.get('cursor') ?? undefined);
+      const withheld = seriesMembership && scenario === 'withheld-episodes';
       return {
         status: 200,
-        [inverse ? 'links' : 'relations']: page.items.map((row) =>
-          inverse ? { ...row, statement: row.statement.id } : row,
-        ),
+        [inverse ? 'links' : 'relations']: page.items.flatMap((row, index) => {
+          // The withheld membership stays out of the response; the native total still accounts for it.
+          if (withheld && index === 1) return [];
+          return [inverse ? { ...row, statement: row.statement.id } : row];
+        }),
         count: page.count,
         next: page.next,
         freshness,
@@ -569,18 +593,22 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/collections\/([^/]+)(\/members)?$/,
     story: ({ match }) => {
-      const collection = collections(anime.id).find((row) => row.id === match?.[1]);
+      const subject = match?.[1] === animeId(810) ? animeSpecial.id : anime.id;
+      const collection = collections(subject).find((row) => row.id === match?.[1]);
       if (!collection) return;
       if (!match?.[2]) return { status: 200, collection };
       return {
         status: 200,
         members: [
           {
-            id: animeId(900),
-            subjectId: anime.id,
-            note: 'Start with the first season.',
+            id: animeId(subject === animeSpecial.id ? 910 : 900),
+            subjectId: subject,
+            note:
+              subject === animeSpecial.id
+                ? 'Watch the streets change as the route turns inland.'
+                : 'Start with the first season.',
             addedAt: '2026-11-01T00:00:00.000Z',
-            subject: animeSummary(anime.id),
+            subject: animeSummary(subject),
           },
         ],
         next: null,

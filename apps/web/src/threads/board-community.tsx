@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useState, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import {
@@ -177,9 +178,9 @@ export function BoardCommunity({
             </div>
           </div>
           <details className="border-t border-border pt-3 xl:hidden">
-            <summary className="max-w-full cursor-pointer content-center rounded-lg text-sm font-semibold hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="max-w-full cursor-pointer content-center rounded-lg text-sm font-semibold hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.board_community_about()}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="mt-3 min-w-0 space-y-4 rounded-2xl bg-muted/40 p-4 [overflow-wrap:anywhere] [&_a]:max-w-full [&_a]:whitespace-normal [&_pre]:whitespace-pre-wrap">
               <BoardCommunityAboutBody page={page} postingInterval={postingInterval} />
             </div>

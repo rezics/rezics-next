@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -250,11 +251,8 @@ function PrivateCopyVisit({
   const count = selected?.size ?? 0;
   const titleField = { field: 'title' as const, id: titleId, value: title, submitted };
   return (
-    <details className="mb-4 min-w-0 rounded-lg border border-border bg-card p-3" data-collection-private-copy>
-      <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-ring">
-        {labels.action}
-      </summary>
-      <div className="space-y-4 pt-3">
+    <NativeDisclosure label={labels.action} className="mb-4" data-collection-private-copy>
+      <div className="space-y-4">
         {episode?.state === 'created' ? (
           <p role="status">
             <a
@@ -387,6 +385,6 @@ function PrivateCopyVisit({
           </>
         )}
       </div>
-    </details>
+    </NativeDisclosure>
   );
 }

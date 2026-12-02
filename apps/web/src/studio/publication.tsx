@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -225,7 +226,7 @@ export function StudioPublication({
         </p>
       ) : null}
       <details className="studio-publication-history">
-        <summary>{m.studio_release_history({}, options)}</summary>
+        <NativeDisclosureSummary>{m.studio_release_history({}, options)}</NativeDisclosureSummary>
         {state.publications.items.length ? (
           <ol className="studio-history-list">
             {state.publications.items.map((publication) => (
@@ -245,7 +246,7 @@ export function StudioPublication({
                 </p>
                 <p className="studio-break">{m.studio_release_revision({ revision: publication.revision }, options)}</p>
                 <details>
-                  <summary>{m.studio_release_included({}, options)}</summary>
+                  <NativeDisclosureSummary>{m.studio_release_included({}, options)}</NativeDisclosureSummary>
                   <ol>
                     {publication.entries.map((entry) => (
                       <li key={entry.occurrenceId ?? entry.document.postId}>

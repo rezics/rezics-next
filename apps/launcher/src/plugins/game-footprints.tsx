@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { gameFootprintsPlugin } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useState } from 'react';
@@ -25,7 +26,7 @@ function GameFootprints({ api }: { api: FootprintsApi }) {
   const busy = status.pending || action.pending;
   return (
     <details className="space-y-2 rounded-md border p-3">
-      <summary className="cursor-pointer font-medium">Game footprints</summary>
+      <NativeDisclosureSummary className="font-medium">Manage game footprints</NativeDisclosureSummary>
       <p className="text-sm text-muted-foreground">
         Record completed runs of games linked to a REZICS Subject. Export the local records and import them from
         Footprints on the REZICS website.

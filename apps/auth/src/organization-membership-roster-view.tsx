@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef } from 'react';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
@@ -102,7 +103,9 @@ export function OrganizationMembershipRoster({
                           details.querySelector('summary')?.focus();
                       }}
                     >
-                      <summary className="auth-disclosure">{m.auth_members_account_address()}</summary>
+                      <NativeDisclosureSummary className="auth-disclosure">
+                        {m.auth_members_account_address()}
+                      </NativeDisclosureSummary>
                       <code className="break-all">{holder.accountId}</code>
                     </details>
                   </div>

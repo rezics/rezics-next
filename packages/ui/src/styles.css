@@ -6,6 +6,48 @@
 @import 'shadcn/tailwind.css';
 @import './hitbox.css';
 
+@layer components {
+  [data-slot='native-disclosure-summary'] {
+    list-style: none;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  [data-slot='native-disclosure-summary']::-webkit-details-marker {
+    display: none;
+  }
+
+  [data-slot='native-disclosure-summary']:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  [data-slot='native-disclosure-summary']:has(> [data-disclosure-state]) {
+    display: inline-flex;
+    width: fit-content;
+    max-width: 100%;
+    align-items: center;
+    min-height: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  @media (pointer: coarse) {
+    [data-slot='native-disclosure-summary']:has(> [data-disclosure-state]) {
+      min-height: 2.75rem;
+    }
+  }
+
+  [data-disclosure-preview]:has(+ details[open]),
+  details:not([open]) > [data-slot='native-disclosure-summary'] > [data-disclosure-state='open'],
+  details[open] > [data-slot='native-disclosure-summary'] > [data-disclosure-state='closed'],
+  button[aria-expanded='false'] > [data-disclosure-state='open'],
+  button[aria-expanded='true'] > [data-disclosure-state='closed'] {
+    display: none;
+  }
+}
+
 /* Cloned components use data-selected="true". A bare data-selected still matches. */
 @custom-variant data-selected {
   &:where([data-selected='true']),

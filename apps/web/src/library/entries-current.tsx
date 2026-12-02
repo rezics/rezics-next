@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -149,9 +150,9 @@ export function DisplayControls({
   );
   const guidance = compact ? (
     <details className="min-w-0 text-sm">
-      <summary className="cursor-pointer content-center rounded-md px-2 text-sm text-muted-foreground hover:text-foreground">
+      <LibraryDisclosureSummary className="rounded-md px-2 text-sm text-muted-foreground hover:text-foreground">
         {m.library_shelf_view_details()}
-      </summary>
+      </LibraryDisclosureSummary>
       <div className="flex max-w-xl flex-wrap gap-2 rounded-lg border bg-background p-3">{viewDetails}</div>
     </details>
   ) : (

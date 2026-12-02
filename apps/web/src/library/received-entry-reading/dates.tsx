@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -24,15 +25,15 @@ function Instant({ value, locale, isCurrent }: { value: string; locale: string; 
           if (!isCurrent() && event.currentTarget.open) event.currentTarget.open = false;
         }}
       >
-        <summary
+        <LibraryDisclosureSummary
           aria-controls={exactId}
-          className="w-fit max-w-full cursor-pointer rounded-sm py-2 text-sm underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="w-fit py-2 text-sm underline-offset-2 hover:underline"
           onClick={(event) => {
             if (!isCurrent()) event.preventDefault();
           }}
         >
           {m.library_entry_reading_exact_value({}, options)}
-        </summary>
+        </LibraryDisclosureSummary>
         <code id={exactId} dir="ltr" className="block break-all rounded bg-muted px-2 py-1 text-xs">
           {value}
         </code>

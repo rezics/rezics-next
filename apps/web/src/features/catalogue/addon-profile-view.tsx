@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { releaseDigest } from '@rezics/definitions';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -259,14 +260,14 @@ function AddonProfileLive({
                 className="min-w-0 max-w-full text-sm"
                 aria-label={`${m.addon_title({}, o)} · ${m.profile_work_reference_details({}, o)}`}
               >
-                <summary
+                <NativeDisclosureSummary
                   className={
                     addonActionTarget +
                     ' cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
                   }
                 >
                   {m.profile_work_reference_details({}, o)}
-                </summary>
+                </NativeDisclosureSummary>
                 <dl className="grid min-w-0 gap-3 py-2">
                   <div className="min-w-0">
                     <dt className="text-muted-foreground">{m.profile_work_reference_type({}, o)}</dt>

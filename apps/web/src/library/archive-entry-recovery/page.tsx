@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -317,9 +318,9 @@ export function ArchiveEntryRecoveryView({
   );
   const uploadPanel = (
     <details key={state?.upload?.id ?? 'upload'} open={!hasUpload && !state?.results} className="space-y-3">
-      <summary className={control + ' cursor-pointer font-medium'}>
+      <LibraryDisclosureSummary className={control + ' cursor-pointer font-medium'}>
         {hasUpload || state?.results ? m.library_archive_entry_replace() : m.library_archive_upload_step()}
-      </summary>
+      </LibraryDisclosureSummary>
       <section aria-labelledby="archive-upload" className="space-y-3 pt-3">
         <h2 id="archive-upload" className="text-xl font-semibold">
           {m.library_archive_upload_step()}
@@ -376,9 +377,9 @@ export function ArchiveEntryRecoveryView({
   );
   const scopePanel = (
     <details className="space-y-3 rounded-lg border p-4">
-      <summary id="archive-scope" className={control + ' cursor-pointer font-semibold'}>
+      <LibraryDisclosureSummary id="archive-scope" className={control + ' cursor-pointer font-semibold'}>
         {m.library_archive_scope_title()}
-      </summary>
+      </LibraryDisclosureSummary>
       <p>{m.library_archive_entry_scope()}</p>
       <p>{m.library_archive_personal_help()}</p>
       <p>{m.library_archive_deliberate()}</p>
@@ -395,9 +396,9 @@ export function ArchiveEntryRecoveryView({
       </p>
       <p>{m.library_archive_entry_expiry({ date: state!.upload!.metadata.expiresAt })}</p>
       <details className="rounded-lg border p-3">
-        <summary id="archive-inventory" className={control + ' cursor-pointer font-semibold'}>
+        <LibraryDisclosureSummary id="archive-inventory" className={control + ' cursor-pointer font-semibold'}>
           {m.library_archive_entry_inventory()}
-        </summary>
+        </LibraryDisclosureSummary>
         <p>{m.library_archive_entry_count_help()}</p>
         <dl className="grid gap-2 sm:grid-cols-2">
           {state!.upload!.metadata.coverage.map((item) => (

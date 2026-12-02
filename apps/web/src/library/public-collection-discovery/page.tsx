@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { CatalogueFilterForm, CatalogueFilterTextField } from '../../search/catalogue-filter-form';
@@ -127,19 +128,21 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
         </Field>
       </div>
       <details data-slot="public-collection-discovery-identity-filters" className="min-w-0 rounded-lg border p-3">
-        <summary className="h-auto cursor-pointer rounded-md py-2 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          <span className="block font-medium">
-            {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
-          </span>
-          <span className="mt-1 grid gap-1 text-xs leading-relaxed text-muted-foreground">
-            <span>
-              {m.collection_discovery_curator_label({}, options)}: <code>{selection.curator ?? '—'}</code>
+        <LibraryDisclosureSummary className="h-auto rounded-md py-2">
+          <span className="min-w-0">
+            <span className="block font-medium">
+              {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
             </span>
-            <span>
-              {m.collection_discovery_subject_label({}, options)}: <code>{selection.subject ?? '—'}</code>
+            <span className="mt-1 grid gap-1 text-xs leading-relaxed text-muted-foreground">
+              <span>
+                {m.collection_discovery_curator_label({}, options)}: <code>{selection.curator ?? '—'}</code>
+              </span>
+              <span>
+                {m.collection_discovery_subject_label({}, options)}: <code>{selection.subject ?? '—'}</code>
+              </span>
             </span>
           </span>
-        </summary>
+        </LibraryDisclosureSummary>
         <div className="mt-3 grid min-w-0 gap-3">
           <CatalogueFilterTextField
             name="curator"

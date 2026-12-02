@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SearchTextMeaning } from './search-text-meaning';
 import { usesQueryTextOperators } from './query-text-operators';
 import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
@@ -1053,9 +1054,9 @@ export function SearchPage({
       )}
       {constraints.some(({ details }) => details !== undefined) && (
         <details className="min-w-0 text-sm" data-search-constraint-details>
-          <summary className="w-fit max-w-full cursor-pointer rounded-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="w-fit max-w-full cursor-pointer rounded-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.search_constraint_identity_details({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           <dl className="space-y-3 pt-2">
             {constraints.map(({ key, text, details }, index) =>
               details !== undefined ? (
@@ -1169,9 +1170,9 @@ export function SearchPage({
       </div>
       {constraints.length > 0 && (
         <details className="min-w-0 rounded-lg border border-border/60 p-3 lg:hidden">
-          <summary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {filterCopy.current} ({number.format(activeFilterCount)})
-          </summary>
+          </NativeDisclosureSummary>
           <ul className="space-y-2 pt-2 text-sm text-muted-foreground">
             {constraints.map(({ key, text, lang }) => (
               <li key={key} lang={lang} className="wrap-anywhere">
@@ -1440,9 +1441,9 @@ export function SearchPage({
           }
           className="min-w-0 border-t border-border/60 pt-5"
         >
-          <summary className="cursor-pointer content-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.condition_heading({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           <div className="pt-3">
             <ConditionEditor
               key={`${stateKey}-${revertVersion}`}

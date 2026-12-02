@@ -1,11 +1,13 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ReadingDomainContext } from './reading-overview';
-import { BookOverviewContext, BOOK_REVIEW_PREVIEW_LIMIT } from './book-overview';
+import { BookOverviewContext } from './book-overview';
+import { READING_REVIEW_PREVIEW_LIMIT } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
@@ -1059,11 +1061,13 @@ function SummaryContent({
   value,
   section,
   read,
+  descriptionLead,
 }: {
   id: string;
   value: OverviewValue;
   section: Section;
   read: SubjectRead;
+  descriptionLead?: string | undefined;
 }) {
   const literary = useContext(ReadingDomainContext) === 'book';
   const title = m.subject_about({}, { locale: value.locale as never });
@@ -1293,6 +1297,9 @@ function SummaryContent({
   const description = selectedDocument
     ? undefined
     : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
+  const paragraphs = descriptionLead && description?.text.trim().split(/\r?\n\s*\r?\n/);
+  const descriptionText =
+    paragraphs && paragraphs[0] === descriptionLead ? paragraphs.slice(1).join('\n\n') : description?.text;
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1305,7 +1312,7 @@ function SummaryContent({
     !legacyUnavailable &&
     !noSynopsis &&
     !selectorUnavailable &&
-    !description?.text &&
+    !descriptionText &&
     !facts &&
     !tags
   )
@@ -1434,11 +1441,10 @@ function SummaryContent({
     ) : null;
   const candidateEvidence =
     literary && candidateEvidenceBody ? (
-      <details data-slot="synopsis-evidence" className="group mt-3 max-w-prose text-sm text-muted-foreground">
-        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1.5 font-medium marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+      <details data-slot="synopsis-evidence" className="mt-3 max-w-prose text-sm text-muted-foreground">
+        <DisclosureSummary className="py-1.5 font-medium hover:text-foreground">
           {m.subject_synopsis_evidence({}, options)}
-          <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
-        </summary>
+        </DisclosureSummary>
         <div className="mt-2 border-s border-border ps-4">{candidateEvidenceBody}</div>
       </details>
     ) : (
@@ -1609,12 +1615,12 @@ function SummaryContent({
             </>
           ))}
       </div>
-      {description?.text && (
+      {description && descriptionText && (
         <div className="space-y-1">
           <p className="text-sm font-medium">{m.subject_short_description({}, options)}</p>
           <DescriptionPassage
             key={`${read.subject.id}/${value.locale}/${read.subject.context}/${description.lang}`}
-            text={description.text}
+            text={descriptionText}
             language={description.lang}
             locale={value.locale}
           />
@@ -1631,27 +1637,16 @@ function SummaryContent({
           {m.subject_synopsis_advice_unavailable({}, options)}
         </p>
       )}
-      {literary && (facts || tags) ? (
-        <details className="group border-y border-border/75 py-2.5">
-          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-semibold marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
-            {m.subject_book_facts({}, options)}
-            <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground group-open:rotate-180" />
-          </summary>
-          <div className="space-y-5 pt-3 pb-2">
-            {facts}
-            {tags}
-          </div>
-        </details>
-      ) : (
-        <>
-          {facts}
-          {tags}
-        </>
-      )}
-      {!literary && viewHref(value, 'details') && (
+      {facts}
+      {tags}
+      {(!literary || facts || tags) && viewHref(value, 'details') && (
         <p className="text-sm">
-          <a className={`${linkClass} ${linkColor}`} href={viewHref(value, 'details')!}>
+          <a
+            className={`${linkClass} ${linkColor} inline-flex items-center gap-1.5`}
+            href={viewHref(value, 'details')!}
+          >
             {value.details}
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           </a>
         </p>
       )}
@@ -1679,7 +1674,15 @@ export function Summary(props: Record<string, unknown>) {
         locale={value.locale}
       />
     );
-  return <SummaryContent id={id} value={value} section={section} read={read} />;
+  return (
+    <SummaryContent
+      id={id}
+      value={value}
+      section={section}
+      read={read}
+      descriptionLead={typeof props.descriptionLead === 'string' ? props.descriptionLead : undefined}
+    />
+  );
 }
 
 export function RatingSummary(props: Record<string, unknown>) {
@@ -1708,7 +1711,8 @@ export function RatingSummary(props: Record<string, unknown>) {
 const emptyCommunityAuthors = {};
 
 function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 'review' | 'discussion' }) {
-  const bookOverview = useContext(BookOverviewContext);
+  const readingOverview = useContext(BookOverviewContext);
+  const literaryOverview = useContext(ReadingDomainContext) === 'book';
   const state = useOverview(props.id);
   const node = String(props.id);
   const data = useSubjectCommunity(kind, node);
@@ -1742,7 +1746,10 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
         href={href}
         {...(value.currentHref !== undefined ? { currentHref: value.currentHref } : {})}
         paged={props.paged === true}
-        {...(bookOverview && kind === 'review' ? { previewLimit: BOOK_REVIEW_PREVIEW_LIMIT } : {})}
+        {...(readingOverview && kind === 'review'
+          ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
+          : {})}
+        showCount={literaryOverview && kind === 'review'}
       />
     </div>
   );

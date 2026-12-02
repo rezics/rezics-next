@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -331,9 +332,9 @@ function CharacterProfileLive({
               >
                 <p role="status">{m.character_created({}, o)}</p>
                 <details className="min-w-0 text-sm">
-                  <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                  <NativeDisclosureSummary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                     {m.catalogue_creation_technical_details({}, o)}
-                  </summary>
+                  </NativeDisclosureSummary>
                   <dl className="min-w-0">
                     <dt>{m.specialist_identity_subject_id({}, o)}</dt>
                     <dd>
