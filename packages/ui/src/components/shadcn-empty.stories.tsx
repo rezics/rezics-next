@@ -16,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   render: () => (
-    <Empty className="border">
+    <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <BookOpenIcon />
@@ -38,7 +38,7 @@ export const Default: Story = {
 
 export const TextOnly: Story = {
   render: () => (
-    <Empty className="border">
+    <Empty>
       <EmptyHeader>
         <EmptyTitle>Nothing to review yet</EmptyTitle>
         <EmptyDescription>
@@ -55,7 +55,7 @@ export const TextOnly: Story = {
 export const LongAndCjkText: Story = {
   render: () => (
     <div className="grid max-w-md gap-4">
-      <Empty className="border">
+      <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <BookOpenIcon />
@@ -64,7 +64,7 @@ export const LongAndCjkText: Story = {
           <EmptyDescription>從作品頁面加入作品之後，它們會顯示在這裡，也可以隨時重新排序。</EmptyDescription>
         </EmptyHeader>
       </Empty>
-      <Empty className="border">
+      <Empty>
         <EmptyHeader>
           <EmptyTitle>No Works match “a-very-long-search-phrase-without-any-natural-break-points-in-it”</EmptyTitle>
           <EmptyDescription>Try fewer words, or check the spelling of the original title.</EmptyDescription>

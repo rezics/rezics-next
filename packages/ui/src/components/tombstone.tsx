@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AspectRatio } from '../shadcn/aspect-ratio.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
-import { useCoverRatio } from './cover-card.tsx';
-import { ratioValue, type CoverRatio } from './cover-model.ts';
+import { coverRadius } from './cover.tsx';
+import { useCoverRatio, useCoverTileLayout } from './cover-card.tsx';
+import { coverFrameStyle, ratioValue, type CoverRatio } from './cover-model.ts';
 import { useLocale } from './locale.tsx';
 
 export const tombstoneLabels = {
@@ -43,6 +44,8 @@ export function Tombstone({
   const text = { ...tombstoneLabels, ...labels };
   const { locale } = useLocale();
   const collectionRatio = useCoverRatio();
+  const { maxBlockSize } = useCoverTileLayout();
+  const frameRatio = collectionRatio ?? ratio ?? '2:3';
   const deadline = restoreUntil === undefined ? NaN : new Date(restoreUntil).getTime();
   const [now, setNow] = useState(Date.now);
   const restorable = reason === 'deleted' && !!onRestore && Number.isFinite(deadline) && deadline > now;
@@ -82,8 +85,8 @@ export function Tombstone({
       data-slot="tombstone"
       data-shape={shape}
       className={cn(
-        'min-w-0 rounded-lg bg-card text-card-foreground',
-        shape === 'card' ? 'overflow-hidden ring-1 ring-foreground/10' : 'flex items-center border p-4',
+        'min-w-0',
+        shape !== 'card' && 'flex items-center py-4',
         shape === 'post' && 'min-h-32',
         shape === 'row' && 'min-h-16',
         className,
@@ -91,7 +94,12 @@ export function Tombstone({
       style={style}
     >
       {shape === 'card' ? (
-        <AspectRatio ratio={ratioValue(collectionRatio ?? ratio ?? '2:3')} aria-hidden className="bg-muted" />
+        <div
+          className="mx-auto"
+          style={collectionRatio ? coverFrameStyle('fill', frameRatio, maxBlockSize) : undefined}
+        >
+          <AspectRatio ratio={ratioValue(frameRatio)} aria-hidden className={cn(coverRadius, 'bg-muted')} />
+        </div>
       ) : null}
       <div
         ref={content}

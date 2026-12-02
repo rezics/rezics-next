@@ -67,15 +67,11 @@ export function NativeTextDisclosure({
 /** Inline disclosure that can be opened by the browser before the page hydrates. */
 export function NativeDisclosure({ label, children, className, ...props }: NativeDisclosureProps) {
   return (
-    <details
-      {...props}
-      data-slot="native-disclosure"
-      className={cn('group/disclosure min-w-0 rounded-lg border bg-card text-sm', className)}
-    >
-      <NativeDisclosureSummary className="min-h-11 content-center rounded-lg px-3 py-2 font-medium [overflow-wrap:anywhere] sm:min-h-9">
+    <details {...props} data-slot="native-disclosure" className={cn('group/disclosure min-w-0 text-sm', className)}>
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm py-2 font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9">
         {label}
       </NativeDisclosureSummary>
-      <div className="min-w-0 border-t px-3 py-3 [overflow-wrap:anywhere] motion-safe:group-open/disclosure:animate-in motion-safe:group-open/disclosure:fade-in">
+      <div className="min-w-0 border-t py-3 [overflow-wrap:anywhere] motion-safe:group-open/disclosure:animate-in motion-safe:group-open/disclosure:fade-in">
         {children}
       </div>
     </details>

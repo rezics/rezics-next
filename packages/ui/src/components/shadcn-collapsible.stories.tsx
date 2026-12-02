@@ -19,15 +19,15 @@ const Editions = ({
   editions = ['Kestrel Press, 1968', 'Estuary Books, 1992', 'Stormglass Press, 2018'],
   ...props
 }: { heading?: string; editions?: string[] } & React.ComponentProps<typeof Collapsible>) => (
-  <Collapsible className="flex w-80 flex-col gap-2" {...props}>
+  <Collapsible className="flex w-80 max-w-full flex-col gap-2" {...props}>
     <h4 className="text-sm font-medium">{heading}</h4>
-    <div className="rounded-xl border px-3 py-2 text-sm">{editions[0]}</div>
+    <div className="py-2 text-sm">{editions[0]}</div>
     <CollapsibleTrigger render={<Button variant="link" size="sm" className="w-fit" />}>
       <DisclosureLabels moreLabel="Show more" lessLabel="Show less" />
     </CollapsibleTrigger>
-    <CollapsibleContent className="flex flex-col gap-2">
+    <CollapsibleContent className="divide-y divide-border">
       {editions.slice(1).map((edition) => (
-        <div key={edition} className="rounded-xl border px-3 py-2 text-sm">
+        <div key={edition} className="py-2 text-sm">
           {edition}
         </div>
       ))}

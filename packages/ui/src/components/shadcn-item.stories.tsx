@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   render: () => (
-    <Item variant="outline" className="max-w-md">
+    <Item className="max-w-md">
       <ItemMedia variant="icon">
         <BookOpenIcon />
       </ItemMedia>
@@ -73,7 +73,7 @@ export const Variants: Story = {
 
 export const AsLink: Story = {
   render: () => (
-    <Item variant="outline" className="max-w-md" render={<a href="#shelf" />}>
+    <Item className="max-w-md" render={<a href="#shelf" />}>
       <ItemContent>
         <ItemTitle>Open the shelf</ItemTitle>
         <ItemDescription>Opens in the same tab</ItemDescription>
@@ -122,7 +122,7 @@ export const GroupWithSeparators: Story = {
 export const LongAndCjkText: Story = {
   render: () => (
     <ItemGroup className="max-w-xs">
-      <Item variant="outline" role="listitem">
+      <Item role="listitem">
         <ItemContent>
           <ItemTitle>三体Ⅲ：死神永生（完整版，含外傳與作者後記）</ItemTitle>
           <ItemDescription>
@@ -130,13 +130,13 @@ export const LongAndCjkText: Story = {
           </ItemDescription>
         </ItemContent>
       </Item>
-      <Item variant="outline" role="listitem">
+      <Item role="listitem">
         <ItemContent>
           <ItemTitle>
             The Absolutely True Diary of a Part-Time Indian, Illustrated Edition with Extended Notes
           </ItemTitle>
           <ItemDescription>
-            A very long description that keeps going well past the width of the card so that it wraps.
+            A very long description that keeps going well past the width of the row so that it wraps.
           </ItemDescription>
         </ItemContent>
       </Item>

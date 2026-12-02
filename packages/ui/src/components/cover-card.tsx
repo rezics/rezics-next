@@ -37,6 +37,14 @@ export function useCoverRatio() {
   return useContext(RatioContext);
 }
 
+/** Apply the same density and size limit to a cover tile and the frame that can replace it. */
+export function useCoverTileLayout(densityOverride?: CoverDensity) {
+  const contextDensity = useContext(DensityContext);
+  const density = densityOverride ?? contextDensity ?? 'medium';
+  const maxBlockSize = coverWidths[densityCoverSizes[density]] / ratioValue(defaultCoverRatio);
+  return { density, maxBlockSize };
+}
+
 /** What the card needs of the link that carries its title: a site passes its router link here. */
 export type CoverCardLink = ComponentType<{
   href: string;
@@ -111,10 +119,8 @@ export function CoverCard({
   onClick,
 }: CoverCardProps) {
   const ratio = useContext(RatioContext);
-  const contextDensity = useContext(DensityContext);
-  const density = densityProp ?? contextDensity ?? 'medium';
+  const { density, maxBlockSize } = useCoverTileLayout(densityProp);
   const small = density === 'small';
-  const maxBlockSize = coverWidths[densityCoverSizes[density]] / ratioValue(defaultCoverRatio);
   const listPresentation = listPresentationForCover(cover.subject, cover.listPresentation);
   const Link = link ?? 'a';
   const credit = essentialCredit != null;

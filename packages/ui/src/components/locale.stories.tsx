@@ -31,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 const LocaleSummary = () => {
   const { locale } = useLocale();
   return (
-    <div className="rounded-2xl border border-border/60 bg-card p-6 text-foreground">
+    <div className="text-foreground">
       <p className="text-sm text-muted-foreground">Current catalogue locale</p>
       <p className="mt-1 font-mono font-semibold text-foreground">{locale}</p>
       <p className="mt-3 text-lg text-foreground" lang={locale}>

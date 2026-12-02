@@ -458,12 +458,9 @@ export function EntityPicker({
         // Keep selection changes in a live region that stays available while Base UI scopes access to the popup.
         <div aria-live="polite" className={selected.length === 0 ? 'sr-only' : undefined}>
           {selected.length > 0 ? (
-            <ul aria-label={t.selected} className="grid min-w-0 gap-2">
+            <ul aria-label={t.selected} className="min-w-0 divide-y divide-border">
               {selected.map((subject) => (
-                <li
-                  key={subject.id}
-                  className="flex min-w-0 items-start gap-3 rounded-2xl border border-border bg-card p-2 text-card-foreground"
-                >
+                <li key={subject.id} className="flex min-w-0 items-start gap-3 py-2">
                   <ResultCover subject={subject} src={src} ratio={selectedRatio} />
                   <ResultText subject={subject} />
                   <Button

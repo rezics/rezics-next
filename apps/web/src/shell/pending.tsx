@@ -63,21 +63,17 @@ export function RouteLoading({ layout = 'page' }: { layout?: PendingLayout }) {
       <div aria-hidden="true" className="space-y-6" data-slot="route-skeleton">
         <div data-skeleton-block className={`${block} h-5 w-2/3 max-w-96`} />
         {layout === 'feed' ? (
-          <div className="grid gap-4 md:grid-cols-2">
+          <ul className="max-w-3xl divide-y divide-border">
             {[0, 1, 2, 3].map((row) => (
-              <div
-                key={row}
-                data-skeleton-block
-                className={`${block} flex h-32 gap-4 border border-border p-4 md:h-40`}
-              >
-                <div className="w-16 shrink-0 rounded bg-background/70 md:w-20" />
-                <div className="flex flex-1 flex-col justify-center gap-3">
-                  <div className="h-4 w-3/4 rounded bg-background/70" />
-                  <div className="h-3 w-full rounded bg-background/70" />
+              <li key={row} data-skeleton-block className="flex items-center gap-4 py-3 sm:py-4">
+                <div className={`${block} h-20 w-16 shrink-0 md:w-20`} />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <div className={`${block} h-4 w-3/4`} />
+                  <div className={`${block} h-3 w-full`} />
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : layout === 'detail' ? (
           <div className="grid gap-6 sm:grid-cols-[minmax(7rem,1fr)_3fr]">
             <div data-skeleton-block className={`${block} aspect-3/4 w-28 sm:w-full sm:max-w-52`} />

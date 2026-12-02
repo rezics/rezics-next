@@ -234,18 +234,14 @@ export function ReportDialog({
           <DialogDescription>{labels.description}</DialogDescription>
         </DialogHeader>
         {success ? (
-          <div
-            aria-label={labels.success}
-            className="grid min-w-0 gap-1 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]"
-            role="status"
-          >
+          <div aria-label={labels.success} className="grid min-w-0 gap-1 [overflow-wrap:anywhere]" role="status">
             <p className="font-medium">{labels.success}</p>
             <p className="text-muted-foreground text-sm">{labels.successDescription}</p>
           </div>
         ) : (
           <form className="grid min-w-0 gap-3" onSubmit={submit}>
             {fixedReason === undefined && (
-              <FormSection aria-labelledby={reasonsLabelId} className="gap-2 p-3 sm:gap-2 sm:p-4">
+              <FormSection aria-labelledby={reasonsLabelId} className="gap-2 sm:gap-2">
                 <h2 className="text-sm font-semibold" id={reasonsLabelId}>
                   {labels.reasons}
                 </h2>
@@ -290,7 +286,7 @@ export function ReportDialog({
               </FormSection>
             )}
 
-            <FormSection aria-labelledby={detailsLabelId} className="gap-2 p-3 sm:gap-2 sm:p-4">
+            <FormSection aria-labelledby={detailsLabelId} className="gap-2 sm:gap-2">
               <FieldLabel htmlFor={detailsId} id={detailsLabelId}>
                 {labels.details}
                 {requiresDetails ? <span aria-hidden="true"> *</span> : null}

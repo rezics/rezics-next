@@ -553,8 +553,8 @@ export const ComposedCompatibility: Story = {
       name: 'More actions for A translated work',
     });
     const menuRect = menuButton.getBoundingClientRect();
-    await expect(menuRect.width).toBe(20);
-    await expect(menuRect.height).toBe(20);
+    await expect(menuRect.width).toBe(24);
+    await expect(menuRect.height).toBe(24);
     await expect(document.elementFromPoint(menuRect.left - 1, menuRect.top + menuRect.height / 2)).toBe(menuButton);
     await expect(document.elementFromPoint(menuRect.left + menuRect.width / 2, menuRect.bottom + 1)).toBe(menuButton);
     await userEvent.tab();
