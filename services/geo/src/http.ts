@@ -17,38 +17,37 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function readJson(message: Request | Response, limit: number, timeoutMs: number): Promise<unknown> {
+async function readJson(message: Request | Response, limit: number, signal: AbortSignal): Promise<unknown> {
+  const { body } = message;
   if (Number(message.headers.get('content-length')) > limit) {
-    void message.body?.cancel().catch(() => {});
+    void body?.cancel().catch(() => {});
     throw new PayloadTooLarge();
   }
-  if (!message.body) throw new Error('Missing JSON body');
+  if (!body) throw new Error('Missing JSON body');
 
-  const reader = message.body.getReader();
+  const reader = body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
-  let complete = false;
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    void reader.cancel().catch(() => {});
-  }, timeoutMs);
+  const interrupt = () => reader.releaseLock();
+  signal.addEventListener('abort', interrupt, { once: true });
   let bytes = 0;
   let text = '';
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (timedOut) throw new Error('JSON body timed out');
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > limit) throw new PayloadTooLarge();
-      text += decoder.decode(value, { stream: true });
+    try {
+      signal.throwIfAborted();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return JSON.parse(text + decoder.decode());
+        bytes += value.byteLength;
+        if (bytes > limit) throw new PayloadTooLarge();
+        text += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      signal.removeEventListener('abort', interrupt);
+      reader.releaseLock();
     }
-    complete = true;
-    return JSON.parse(text + decoder.decode());
-  } finally {
-    clearTimeout(timer);
-    if (!complete) void reader.cancel().catch(() => {});
-    reader.releaseLock();
+  } catch (error) {
+    void body.cancel().catch(() => {});
+    throw error;
   }
 }
 
@@ -117,7 +116,7 @@ export function createGeoHttpHandler({
 
     let body: unknown;
     try {
-      body = await readJson(request, MAX_REQUEST_BYTES, REQUEST_BODY_TIMEOUT_MS);
+      body = await readJson(request, MAX_REQUEST_BYTES, AbortSignal.timeout(REQUEST_BODY_TIMEOUT_MS));
     } catch (error) {
       return error instanceof PayloadTooLarge ? failure('payload_too_large', 413) : failure('invalid_input', 400);
     }
@@ -193,16 +192,17 @@ export function createHttpGeoPort({
     let response: Response;
     let payload: unknown;
     try {
+      const signal = AbortSignal.timeout(timeoutMs);
       response = await fetchRequest(
         new Request(new URL(operation, prefix), {
           method: 'POST',
           headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
+          signal,
           redirect: 'error',
         }),
       );
-      payload = await readJson(response, MAX_RESPONSE_BYTES, timeoutMs);
+      payload = await readJson(response, MAX_RESPONSE_BYTES, signal);
     } catch {
       throw new Error('Geo service request failed');
     }
