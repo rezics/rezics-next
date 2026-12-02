@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Snak } from '../../pages/shared';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -155,9 +156,9 @@ export function MangaOccurrenceEvidence({
         </section>
       </div>
       <details className="min-w-0 text-sm">
-        <summary className={`${action} max-w-full cursor-pointer [overflow-wrap:anywhere]`}>
+        <NativeDisclosureSummary className={`${action} max-w-full cursor-pointer [overflow-wrap:anywhere]`}>
           {m.manga_reader_association({}, o)}
-        </summary>
+        </NativeDisclosureSummary>
         <dl className="mt-3 min-w-0 space-y-2 [overflow-wrap:anywhere]">
           <div className="min-w-0">
             <dt className="font-medium">{m.manga_reader_node({}, o)}</dt>

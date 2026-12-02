@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -121,9 +122,9 @@ function SuppliedDifferences({ first, second, locale }: { first: SubjectOffer; s
             : m.subject_choice_different_editions({}, { locale })}
       </p>
       <details className="min-w-0 rounded-lg border px-4">
-        <summary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {m.subject_choice_differences_meaning({}, { locale })}
-        </summary>
+        </NativeDisclosureSummary>
         <ul className="list-disc space-y-3 pb-4 pl-5 text-sm leading-relaxed text-muted-foreground">
           <li>{m.subject_choice_identity_difference({}, { locale })}</li>
           <li>{m.subject_choice_version_difference({}, { locale })}</li>

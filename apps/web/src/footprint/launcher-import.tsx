@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ImportFileField } from '../features/import-review/file-field';
 import { useEffect, useRef, useState } from 'react';
@@ -129,7 +130,9 @@ export function LauncherImport({
   }
   return (
     <details className="space-y-3 rounded-lg border p-3">
-      <summary className="cursor-pointer font-medium">{m.footprint_import_launcher()}</summary>
+      <NativeDisclosureSummary className="cursor-pointer font-medium">
+        {m.footprint_import_launcher()}
+      </NativeDisclosureSummary>
       <ImportFileField
         label={m.footprint_choose_export()}
         accept=".jsonl,application/x-ndjson"

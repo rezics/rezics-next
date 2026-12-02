@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
 
 /** Shared responsive frames for the creator Offer journey. */
@@ -38,9 +39,9 @@ export function CreatorOfferWorkspaceDisclosure({
 }) {
   return (
     <details className={`min-w-0 ${className}`}>
-      <summary className="cursor-pointer content-center break-words text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="cursor-pointer content-center break-words text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {title}
-      </summary>
+      </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]">{children}</div>
     </details>
   );

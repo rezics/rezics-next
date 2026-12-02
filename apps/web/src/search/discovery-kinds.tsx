@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useLayoutEffect as useBrowserLayoutEffect, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
@@ -348,7 +349,9 @@ export function DiscoveryKinds({
         }}
       />
       <details open={chosen.size > 0}>
-        <summary className="cursor-pointer text-sm font-medium">{m.search_choose_kinds({}, options)}</summary>
+        <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
+          {m.search_choose_kinds({}, options)}
+        </NativeDisclosureSummary>
         <ul className="space-y-2 pt-3">
           {values.map((kind) => {
             const label = localizedLabel(kind.labels, locale);

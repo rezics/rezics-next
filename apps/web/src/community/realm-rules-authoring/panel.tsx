@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -901,7 +902,9 @@ export function RealmRulesAuthoringPanel({
 
         <aside className="min-w-0 space-y-3" data-supporting-reading>
           <details className="min-w-0 rounded-xl border p-4">
-            <summary className="cursor-pointer font-medium">{m.realm_appearance_current()}</summary>
+            <NativeDisclosureSummary className="cursor-pointer font-medium">
+              {m.realm_appearance_current()}
+            </NativeDisclosureSummary>
             <CurrentRules read={prepared} reference={attachedReference} appearanceRead={state.read} />
           </details>
           {published ? (
@@ -910,7 +913,9 @@ export function RealmRulesAuthoringPanel({
               open={candidateReadingOpen}
               onToggle={(event) => setCandidateReadingOpen(event.currentTarget.open)}
             >
-              <summary className="cursor-pointer font-medium">{m.realm_rules_authoring_review()}</summary>
+              <NativeDisclosureSummary className="cursor-pointer font-medium">
+                {m.realm_rules_authoring_review()}
+              </NativeDisclosureSummary>
               <div className="min-w-0 space-y-3 pt-2">
                 <h4 className="break-words font-medium">
                   {published.title ?? m.realm_rules_authoring_title_unknown()}

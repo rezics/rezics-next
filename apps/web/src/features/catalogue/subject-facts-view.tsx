@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
@@ -1131,9 +1132,9 @@ function SubjectFactsLive({
       {current && (
         <>
           <details className="border-y border-border/70">
-            <summary className="min-h-10 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
               {m.facts_other_editors({}, o)}
-            </summary>
+            </NativeDisclosureSummary>
             <nav
               aria-label={m.facts_other_editors({}, o)}
               className="flex min-w-0 flex-wrap gap-2 pb-3 [&_a]:h-auto [&_a]:min-h-10 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words"

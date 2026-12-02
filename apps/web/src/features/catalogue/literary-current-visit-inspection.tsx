@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -302,7 +303,9 @@ export function LiteraryCurrentAssertionInspection({
           )}
           {!!revealed.statement.references.length && (
             <details>
-              <summary className="cursor-pointer">{m.correction_references({}, o)}</summary>
+              <NativeDisclosureSummary className="cursor-pointer">
+                {m.correction_references({}, o)}
+              </NativeDisclosureSummary>
               <ol className="space-y-3">
                 {revealed.statement.references.map((reference, index) => (
                   <li key={index} className="border-s-2 border-border ps-3">

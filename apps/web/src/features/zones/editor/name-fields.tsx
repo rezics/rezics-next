@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { UI_LOCALES, zonePrimaryLanguage, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -111,9 +112,9 @@ export function ZoneNameFields({
         </Field>
       </div>
       <details ref={translations} className="min-w-0 space-y-4 rounded-lg border border-border bg-background p-4">
-        <summary className="min-h-10 cursor-pointer content-center break-words font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center break-words font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {m.zone_name_translations({}, options)}
-        </summary>
+        </NativeDisclosureSummary>
         <p className="text-sm text-muted-foreground">{m.zone_name_translation_help({}, options)}</p>
         {UI_LOCALES.filter((language) => language !== primary && Object.hasOwn(labels, language)).map((language) => (
           <Field key={language} data-invalid={invalid(language)}>

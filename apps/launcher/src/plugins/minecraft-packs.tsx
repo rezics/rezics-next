@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   isEarlierMinecraftRelease,
   minecraftLoaderNames,
@@ -64,27 +65,32 @@ function PackContents({ pack }: { pack: ModrinthPackPreview }) {
       <h3 className="wrap-anywhere text-sm font-semibold">{pack.name}</h3>
       <MetaLine items={[pack.versionId, ...packLane(pack.selection)]} />
       {pack.summary && <p className="wrap-anywhere text-sm text-muted-foreground">{pack.summary}</p>}
-      <details onToggle={(event) => setShowFiles(event.currentTarget.open)}>
-        <summary className="cursor-pointer rounded-sm text-sm focus-visible:ring-2 focus-visible:ring-ring">
+      <div className="text-sm">
+        <p>
           {required} downloads · {pack.overrides.length} overrides{skipped > 0 && ` · ${skipped} skipped`}
-        </summary>
-        {showFiles && (
-          <ul className="mt-2 grid max-h-56 gap-1 overflow-y-auto pr-1 text-sm" aria-label="Pack files">
-            {pack.files.map((file) => (
-              <li key={file.path} className="flex flex-wrap items-center gap-2 wrap-anywhere">
-                <span className="min-w-0">{file.path}</span>
-                <Badge variant="outline">{file.client === 'required' ? 'Download' : `Skipped · ${file.client}`}</Badge>
-              </li>
-            ))}
-            {pack.overrides.map((file) => (
-              <li key={`${file.kind}:${file.path}`} className="flex flex-wrap items-center gap-2 wrap-anywhere">
-                <span className="min-w-0">{file.path}</span>
-                <Badge variant="outline">{file.kind === 'client' ? 'Client override' : 'Shared override'}</Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </details>
+        </p>
+        <details onToggle={(event) => setShowFiles(event.currentTarget.open)}>
+          <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
+          {showFiles && (
+            <ul className="mt-2 grid max-h-56 gap-1 overflow-y-auto pr-1 text-sm" aria-label="Pack files">
+              {pack.files.map((file) => (
+                <li key={file.path} className="flex flex-wrap items-center gap-2 wrap-anywhere">
+                  <span className="min-w-0">{file.path}</span>
+                  <Badge variant="outline">
+                    {file.client === 'required' ? 'Download' : `Skipped · ${file.client}`}
+                  </Badge>
+                </li>
+              ))}
+              {pack.overrides.map((file) => (
+                <li key={`${file.kind}:${file.path}`} className="flex flex-wrap items-center gap-2 wrap-anywhere">
+                  <span className="min-w-0">{file.path}</span>
+                  <Badge variant="outline">{file.kind === 'client' ? 'Client override' : 'Shared override'}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      </div>
     </div>
   );
 }
@@ -112,9 +118,9 @@ function PackUpdateContents({ update }: { update: ModrinthPackUpdatePreview }) {
       <MetaLine items={groups.map(({ label, files }) => `${label} ${files.length}`)} />
       {changed ? (
         <details onToggle={(event) => setShowPaths(event.currentTarget.open)}>
-          <summary className="cursor-pointer rounded-sm text-sm focus-visible:ring-2 focus-visible:ring-ring">
+          <NativeDisclosureSummary className="cursor-pointer rounded-sm text-sm focus-visible:ring-2 focus-visible:ring-ring">
             View changed paths
-          </summary>
+          </NativeDisclosureSummary>
           {showPaths && (
             <ul className="mt-2 grid max-h-56 gap-1 overflow-y-auto pr-1 text-sm" aria-label="Changed paths">
               {groups.flatMap(({ label, files }) =>

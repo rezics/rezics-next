@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { SubjectRead } from '@rezics/client';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,9 +23,9 @@ export function FictionalReferenceDetails({
   const o = { locale: locale as never };
   return (
     <details className="min-w-0 text-sm">
-      <summary className={`${referenceActionClass} cursor-pointer text-muted-foreground`}>
+      <NativeDisclosureSummary className={`${referenceActionClass} cursor-pointer text-muted-foreground`}>
         {m.fictional_work_technical_details({}, o)}
-      </summary>
+      </NativeDisclosureSummary>
       <dl className="min-w-0 space-y-3 py-2">
         {id && (
           <div className="min-w-0">
