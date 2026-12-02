@@ -217,9 +217,9 @@ async function run() {
     const {
       REZICS_DEV_PERSONA_ACCOUNT: account,
       REZICS_DEV_PERSONA_ACCOUNT_KEY: accountKeyPath,
-      REZICS_DEV_PERSONA_CLIENT: grantorClient,
+      REZICS_DEV_DEVICE_GRANTOR_CLIENT: grantorClient,
     } = seed;
-    requireStep(account && accountKeyPath && grantorClient, 'walk omitted its development grantor');
+    requireStep(account && accountKeyPath && grantorClient, 'walk omitted its device authorization grantor');
     requireStep(
       seed.AUTH_ORIGIN === stack.native && seed.KERNEL_ORIGIN === stack.kernel,
       'walk grantor origins differ',
@@ -231,7 +231,7 @@ async function run() {
         client: grantorClient,
         authOrigin: stack.native,
         issuerOrigin: stack.issuer,
-        scopes: ['access:grant'],
+        scopes: ['access:grant', 'gate:any'],
       })
     )();
     const [alice, bob] = await Promise.all([signup(stack, 'devicealice'), signup(stack, 'devicebob')]);
