@@ -26,6 +26,7 @@ export type BookAudience = {
   labels: AudienceLabels;
   reading?: ReadingGroup;
   wantToRead?: ReadingGroup;
+  reviewTotal?: number;
   friends?: readonly Friend[];
   recommendation?: { href: string; title: string };
 };
@@ -33,7 +34,7 @@ export type BookAudience = {
 const BookAudienceContext = createContext<BookAudience | undefined>(undefined);
 export const BookAudienceProvider = BookAudienceContext.Provider;
 
-function useBookAudience(subjectId: string) {
+export function useBookAudience(subjectId: string) {
   const audience = useContext(BookAudienceContext);
   return audience?.subjectId === subjectId ? audience : undefined;
 }
