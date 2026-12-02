@@ -18,6 +18,8 @@ import {
   session,
   shell,
   Tray,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron';
 import type { RpcResult } from '../shared/desktop';
@@ -32,12 +34,18 @@ import {
   modFolderChangedChannel,
   overlayPreferencesChannel,
   overlayStatusChannel,
+  releaseActivationChannel,
   rpcChannel,
   saveHistoryChangedChannel,
   sessionChannel,
 } from '../shared/desktop';
 import { readPackagedMinecraftClientId } from '../shared/minecraft-client';
 import { createLauncherHost } from './host';
+import {
+  createReleaseActivationInbox,
+  releaseActivationArgument,
+  secondInstanceReleaseActivation,
+} from './release-activation';
 import { createDesktopRpc } from './rpc';
 
 const scheme = 'rezics-launcher';
@@ -49,7 +57,16 @@ const runFile = promisify(execFile);
 protocol.registerSchemesAsPrivileged([{ scheme, privileges: { standard: true, secure: true } }]);
 app.enableSandbox();
 
-if (app.requestSingleInstanceLock()) {
+const releaseActivations = createReleaseActivationInbox();
+const releaseActivation = releaseActivationArgument(process.argv);
+let showLauncher: (() => void) | undefined;
+if (app.requestSingleInstanceLock(releaseActivation && { releaseActivation: releaseActivation.link })) {
+  if (releaseActivation) releaseActivations.offer(releaseActivation.activation);
+  app.on('second-instance', (_event, _commandLine, _workingDirectory, data: unknown) => {
+    const activation = secondInstanceReleaseActivation(data);
+    if (activation) releaseActivations.offer(activation);
+    showLauncher?.();
+  });
   void app
     .whenReady()
     .then(start)
@@ -179,16 +196,21 @@ async function start() {
   registerRendererRoutes();
   session.defaultSession.setPermissionRequestHandler((_view, _permission, resolve) => resolve(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
+  ipcMain.on(releaseActivationChannel, (event, acknowledged: unknown) => {
+    const frame = launcherFrame(event);
+    if (!frame || closing) return;
+    if (acknowledged === undefined) {
+      releaseActivations.connect((sequence, activation) => {
+        if (!frame.isDestroyed() && !frame.detached && frame.url === rendererUrl) {
+          frame.send(releaseActivationChannel, sequence, activation);
+        }
+      });
+    } else if (typeof acknowledged === 'number') {
+      releaseActivations.acknowledge(acknowledged);
+    }
+  });
   ipcMain.handle(rpcChannel, async (event, name: unknown, ...args: unknown[]): Promise<RpcResult<unknown>> => {
-    const sender = event.senderFrame;
-    if (
-      !launcher ||
-      event.sender !== launcher.webContents ||
-      sender !== launcher.webContents.mainFrame ||
-      sender?.url !== rendererUrl ||
-      typeof name !== 'string' ||
-      !Object.hasOwn(handle, name)
-    ) {
+    if (!launcherFrame(event) || typeof name !== 'string' || !Object.hasOwn(handle, name)) {
       return { ok: false, error: 'This request is unavailable from the current window.' };
     }
     if (closing) return { ok: false, error: 'The Launcher host is closing.' };
@@ -209,7 +231,7 @@ async function start() {
   tray.on('click', show);
   updateTray();
   app.on('activate', show);
-  app.on('second-instance', show);
+  showLauncher = show;
   app.on('window-all-closed', () => {});
   app.on('before-quit', (event) => {
     if (quitting) return;
@@ -225,6 +247,7 @@ async function start() {
     }
     event.preventDefault();
     closing = true;
+    releaseActivations.disconnect();
     const packagesClosed = abandonRendererRequests();
     stopSession();
     stopSignIn();
@@ -241,6 +264,18 @@ async function start() {
       });
   });
   show();
+
+  function launcherFrame(event: IpcMainEvent | IpcMainInvokeEvent) {
+    const frame = event.senderFrame;
+    if (
+      launcher &&
+      event.sender === launcher.webContents &&
+      frame?.url === rendererUrl &&
+      frame === launcher.webContents.mainFrame
+    ) {
+      return frame;
+    }
+  }
 
   function cancelQuit() {
     quitRequest = undefined;
@@ -290,6 +325,7 @@ async function start() {
   }
 
   function show(): void {
+    if (closing) return;
     if (launcher) {
       if (launcher.isMinimized()) launcher.restore();
       launcher.show();
@@ -317,18 +353,26 @@ async function start() {
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     window.webContents.on('will-redirect', (event) => event.preventDefault());
     window.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
-      if (isMainFrame && !isSameDocument) void abandonRendererRequests();
+      if (isMainFrame && !isSameDocument) abandonWindowRequests();
     });
-    window.webContents.on('render-process-gone', abandonRendererRequests);
+    window.webContents.on('render-process-gone', abandonWindowRequests);
     window.on('close', (event) => {
       if (quitting) return;
       event.preventDefault();
       window.hide();
     });
     window.on('closed', () => {
-      if (launcher === window) launcher = null;
+      if (launcher === window) {
+        releaseActivations.disconnect();
+        launcher = null;
+      }
     });
     void window.loadURL(rendererUrl).catch(() => console.error('Could not load the launcher interface.'));
+
+    function abandonWindowRequests() {
+      releaseActivations.disconnect();
+      void abandonRendererRequests();
+    }
   }
 }
 

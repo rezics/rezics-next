@@ -706,8 +706,10 @@ export const LongNotesSparseContinuation: Story = {
     for (const [index, note] of collectionLongNotesSparse.notes.entries()) {
       await userEvent.click(openers[index]!);
       const detail = context.canvasElement.querySelector<HTMLElement>('[data-slot="member-reading-detail"]')!;
-      await expect(detail).toHaveFocus();
-      await within(detail).findByText(note);
+      await expect(openers[index]).toHaveFocus();
+      const renderedNote = detail.querySelector('[data-slot="collection-member-note"]');
+      await expect(renderedNote).toBeVisible();
+      expect(renderedNote?.textContent).toBe(note);
       await userEvent.click(within(detail).getByRole('button', { name: m.collection_reading_close() }));
       await expect(openers[index]).toHaveFocus();
     }

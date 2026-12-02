@@ -1,6 +1,7 @@
 import {
   bundledPluginManifests,
   isDestinationId,
+  isLauncherReleaseActivation,
   type BundledPluginId,
   type LocalInstanceInput,
 } from '@rezics/launcher-contract';
@@ -72,6 +73,11 @@ export function createDesktopRpc(
       throw new Error('Choose the file or folder with the launcher file picker.');
     }
     return value;
+  }
+
+  function publishInstalled() {
+    const contents = getWindow()?.webContents;
+    if (contents && !contents.isDestroyed()) contents.send(installedChangedChannel);
   }
 
   async function importInstance(value: unknown) {
@@ -177,8 +183,20 @@ export function createDesktopRpc(
       const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
         core.installOpenSourceRelease(ref, control),
       );
-      const contents = getWindow()?.webContents;
-      if (instance && contents && !contents.isDestroyed()) contents.send(installedChangedChannel);
+      if (instance) publishInstalled();
+      return instance;
+    },
+    resolveReleaseActivation(activation) {
+      if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid Launcher release link.');
+      return core.resolveReleaseActivation(activation);
+    },
+    async installReleaseActivation(activation, revision, attempt) {
+      if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid Launcher release link.');
+      const pinned = reviewRevision(revision, 'open-source release');
+      const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
+        core.installReleaseActivation(activation, pinned, control),
+      );
+      if (instance) publishInstalled();
       return instance;
     },
     repairOpenSourceGame: (id) => core.repairOpenSourceGame(text(id)),

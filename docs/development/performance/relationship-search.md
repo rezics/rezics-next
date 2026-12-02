@@ -168,6 +168,16 @@ generation, and a non-seed home born at generation one.
 [Live continuation evidence](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/canonical-continuation-churn.log)
 · [PostgreSQL control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/canonical-installation-seeds-native.log)
 
+The follow-up activated Discovery with all five owners certified and all six Books visible in the physical index.
+The named Book view was still absent after Source and receiver acknowledged every home. Its publication query
+compared two independent tagged encodings as text. Semantic stored the consumer's scalar values under `value`;
+Search stored them under `scalar`. The query now compares the complete decoded consumer at this boundary and
+continues to bind the exact Search registration, receiver receipt and physical allocation. A PostgreSQL control
+accepted the two encodings of the same consumer and rejected changed incarnation, definition and missing catalogue.
+The ordinary Book journey still needs a post-change test.
+[Ordinary HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-after-seed-recovery.log#L77)
+· [Consumer identity control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-native-consumer-identity-control.log)
+
 An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
 Book on its relation overflow marker even when its title and word count match and the requested tag is absent.
 The ranked Book traversal now consumes that raw ordinal if the current owner proves the predicate false.

@@ -122,7 +122,7 @@ export const Home: Story = {
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
     const marks = rows[0]!.querySelector('[data-slot="review-score"]');
     const formatCount = new Intl.NumberFormat(getLocale());
-    await expect(marks).toHaveTextContent(`${formatCount.format(3.5)} / ${formatCount.format(5)}`);
+    await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(3.5)} / ${formatCount.format(5)}`));
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
     await expect(
