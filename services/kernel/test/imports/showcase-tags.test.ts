@@ -408,9 +408,10 @@ function guessedTagCreate(input: {
 }
 
 async function acceptAdopted(
-  runtime: { acceptAndAdopt(subjectId: string, property: string): Promise<void> },
+  runtime: { acceptAndAdopt(subjectId: string, property: string, target?: string): Promise<void> },
   subjectId: string,
   property: string,
+  target?: string,
 ) {
   await runtime.acceptAndAdopt(subjectId, property, target);
 }
@@ -494,7 +495,7 @@ test('default selected VN tag publication keeps language-less names as und throu
       (imported.readings[0]?.subject as { subject?: { id: string } }).subject?.id ??
       (imported.readings[0]?.subject as { id?: string }).id;
     expect(workId).toBeTruthy();
-    await acceptAdopted(runtime, workId!, 'schema:genre');
+    for (const target of [hanId, latinId]) await acceptAdopted(runtime, workId!, 'schema:genre', target);
     expect(await labelsOf(hanId)).toEqual({ und: '学園' });
     expect(await labelsOf(kanaId)).toEqual({ und: '親タグ' });
     expect(await labelsOf(latinId)).toEqual({ und: 'Authored erotic tag' });
@@ -644,7 +645,7 @@ test('reopening a pre-repair journal recovers sealed tag creates and original Co
       (imported.readings[0]?.subject as { subject?: { id: string } }).subject?.id ??
       (imported.readings[0]?.subject as { id?: string }).id;
     expect(workId).toBeTruthy();
-    await acceptAdopted(runtime, workId!, 'schema:genre');
+    for (const target of [hanId, latinId]) await acceptAdopted(runtime, workId!, 'schema:genre', target);
     const read = await editor.http(`/v1/subjects/${workId}?context=${globalContext}`);
     expect(read.status).toBe(200);
     const genres = (
