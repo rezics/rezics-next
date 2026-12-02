@@ -62,11 +62,8 @@ export function discoveryBookWithdrawalCaptureCost(
   }
   if (filter) visit(filter);
   if (!ready) return CAPTURE_KEYS + 4 * Math.min(64, tags.size);
-  // Only canonical UUIDs reach the Subject and redirect points. The current
-  // search_subject visibility overlay reads Access for version 8 only.
-  const canonical = [...tags].filter((tag) => CANONICAL_UUID.test(tag));
-  if (canonical.length > 64) return CAPTURE_KEYS + 3 * 64;
-  return CAPTURE_KEYS + 2 * canonical.length + canonical.filter((tag) => tag[14] === '8').length;
+  // At ready placement each canonical literal uses one current Semantic point.
+  return CAPTURE_KEYS + Math.min(64, [...tags].filter((tag) => CANONICAL_UUID.test(tag)).length);
 }
 
 /** Each operand is authored SQL from the owning statement, never a request value. */
@@ -82,11 +79,12 @@ export function discoveryBookWithdrawalScope(
   const proof = scope
     .replace(/\$([1-5])\b/g, (_, slot: string) => `book_withdrawal_arguments.${columns[Number(slot) - 1]}`)
     .replace('/* book-withdrawal-ready-placement */', ready ? 'AND ready' : '')
-    .replace(
-      '/* book-withdrawal-tag-placement */',
+    .replace(/\/\* book-withdrawal-tag-proof \*\/[\s\S]*?\/\* end-book-withdrawal-tag-proof \*\//, (direct) =>
       ready
-        ? ''
-        : "JOIN core.partition owner ON owner.partition_no=s.route/16 AND owner.write_state='active' AND owner.moved_to IS NULL",
+        ? `JOIN LATERAL (
+               SELECT subject_id FROM semantic.discovery_book_direct_tag WHERE subject_id=tags.id OFFSET 0
+             ) s ON true`
+        : direct,
     )
     .replace('/* discovery-book-withdrawal-live */', () =>
       liveWithdrawal(

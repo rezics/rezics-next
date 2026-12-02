@@ -1242,19 +1242,38 @@ END; $$;
 CREATE FUNCTION semantic.capture_discovery_book_tag_change() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE old_tag uuid; new_tag uuid; changed record;
 BEGIN
   IF TG_OP='TRUNCATE' THEN
-    -- A cut before the reset cannot prove disjointness.
     UPDATE semantic.discovery_book_tag_revision SET revision=revision+9,changes='{}';
-  ELSIF TG_TABLE_SCHEMA='access' THEN
-    PERFORM semantic.record_discovery_book_tag_change(ARRAY[semantic.personal_agent_id(NEW.account_id)]);
-  ELSIF TG_TABLE_NAME='subject' OR TG_OP='DELETE' THEN
-    PERFORM semantic.record_discovery_book_tag_change(ARRAY[OLD.subject_id]);
-  ELSIF TG_OP='INSERT' THEN
-    PERFORM semantic.record_discovery_book_tag_change(ARRAY[NEW.subject_id]);
-  ELSE
-    PERFORM semantic.record_discovery_book_tag_change(ARRAY[OLD.subject_id,NEW.subject_id]);
+    PERFORM semantic.rebuild_discovery_book_direct_tags();
+    RETURN NULL;
   END IF;
+  IF TG_TABLE_NAME='subject' THEN
+    IF TG_OP<>'INSERT' AND OLD.type='skos:Concept' AND OLD.visibility='visible' THEN old_tag:=OLD.subject_id; END IF;
+    IF TG_OP<>'DELETE' AND NEW.type='skos:Concept' AND NEW.visibility='visible' THEN new_tag:=NEW.subject_id; END IF;
+  ELSIF TG_TABLE_SCHEMA='access' THEN
+    IF TG_OP<>'INSERT' THEN old_tag:=semantic.personal_agent_id(OLD.account_id); END IF;
+    IF TG_OP<>'DELETE' THEN new_tag:=semantic.personal_agent_id(NEW.account_id); END IF;
+  ELSE
+    IF TG_OP<>'INSERT' THEN old_tag:=OLD.subject_id; END IF;
+    IF TG_OP<>'DELETE' THEN new_tag:=NEW.subject_id; END IF;
+  END IF;
+  FOR changed IN
+    SELECT DISTINCT id,get_byte(uuid_send(id),11)/16%8 AS lane,
+      (TG_TABLE_NAME<>'subject' OR id IS NOT DISTINCT FROM old_tag) AS invalidate
+    FROM unnest(ARRAY[old_tag,new_tag]) AS input(id) WHERE id IS NOT NULL ORDER BY lane,id
+  LOOP
+    IF changed.invalidate THEN
+      PERFORM semantic.record_discovery_book_tag_change(ARRAY[changed.id]);
+    ELSE
+      -- A gain still serializes with a concurrent loss of the same proof.
+      UPDATE semantic.discovery_book_tag_revision SET revision=revision WHERE lane=changed.lane;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Book tag revision lane is missing'; END IF;
+    END IF;
+    -- A later statement observes the committed writer after the lane lock.
+    PERFORM semantic.refresh_discovery_book_direct_tag(changed.id);
+  END LOOP;
   RETURN NULL;
 END
 $$;
@@ -5516,6 +5535,25 @@ $$;
 
 
 --
+-- Name: rebuild_discovery_book_direct_tags(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.rebuild_discovery_book_direct_tags() RETURNS void
+    LANGUAGE sql
+    AS $$
+  DELETE FROM semantic.discovery_book_direct_tag;
+  INSERT INTO semantic.discovery_book_direct_tag
+  SELECT s.subject_id FROM semantic.search_subject s
+  LEFT JOIN LATERAL (
+    SELECT r.target FROM semantic.redirect r
+    WHERE (r.route,r.subject_id)=(s.route,s.subject_id)
+    ORDER BY r.sequence DESC LIMIT 1
+  ) redirect ON true
+  WHERE s.type='skos:Concept' AND s.visibility='visible' AND redirect.target IS NULL;
+$$;
+
+
+--
 -- Name: receive_identity_epoch_empty_bootstrap(integer, uuid, integer, bigint, uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -5848,6 +5886,29 @@ BEGIN
     ORDER BY f.language COLLATE "C",h.slot_id DESC,f.log_seq DESC LIMIT 1
   ) WHERE route=r AND subject_id=id;
 END;
+$$;
+
+
+--
+-- Name: refresh_discovery_book_direct_tag(uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.refresh_discovery_book_direct_tag(tag uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE route_no integer := get_byte(uuid_send(tag),10)*256+get_byte(uuid_send(tag),11);
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM semantic.search_subject s
+    WHERE (s.route,s.subject_id)=(route_no,tag) AND s.type='skos:Concept' AND s.visibility='visible'
+      AND (SELECT r.target FROM semantic.redirect r WHERE (r.route,r.subject_id)=(route_no,tag)
+           ORDER BY r.sequence DESC LIMIT 1) IS NULL
+  ) THEN
+    INSERT INTO semantic.discovery_book_direct_tag VALUES (tag) ON CONFLICT DO NOTHING;
+  ELSE
+    DELETE FROM semantic.discovery_book_direct_tag WHERE subject_id=tag;
+  END IF;
+END
 $$;
 
 
@@ -8275,6 +8336,15 @@ CREATE TABLE semantic.definition_type_property (
     id json NOT NULL,
     body json NOT NULL,
     CONSTRAINT definition_type_property_route_check CHECK ((route = 0))
+);
+
+
+--
+-- Name: discovery_book_direct_tag; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.discovery_book_direct_tag (
+    subject_id uuid NOT NULL
 );
 
 
@@ -12824,6 +12894,14 @@ ALTER TABLE ONLY semantic.definition_type_property
 
 
 --
+-- Name: discovery_book_direct_tag discovery_book_direct_tag_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.discovery_book_direct_tag
+    ADD CONSTRAINT discovery_book_direct_tag_pkey PRIMARY KEY (subject_id);
+
+
+--
 -- Name: discovery_book_tag_revision discovery_book_tag_revision_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -16753,12 +16831,25 @@ CREATE CONSTRAINT TRIGGER definition_release_erasure_capture AFTER INSERT OR UPD
 
 CREATE TRIGGER discovery_book_tag_delete AFTER DELETE ON semantic.subject FOR EACH ROW WHEN (((old.type = 'skos:Concept'::text) AND (old.visibility = 'visible'::text))) EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
 
+ALTER TABLE semantic.subject ENABLE ALWAYS TRIGGER discovery_book_tag_delete;
+
+
+--
+-- Name: subject discovery_book_tag_insert; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_insert AFTER INSERT ON semantic.subject FOR EACH ROW WHEN (((new.type = 'skos:Concept'::text) AND (new.visibility = 'visible'::text))) EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+ALTER TABLE semantic.subject ENABLE ALWAYS TRIGGER discovery_book_tag_insert;
+
 
 --
 -- Name: redirect discovery_book_tag_redirect; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
 CREATE TRIGGER discovery_book_tag_redirect AFTER INSERT OR DELETE OR UPDATE OF route, subject_id, sequence, target ON semantic.redirect FOR EACH ROW EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+ALTER TABLE semantic.redirect ENABLE ALWAYS TRIGGER discovery_book_tag_redirect;
 
 
 --
@@ -16767,6 +16858,8 @@ CREATE TRIGGER discovery_book_tag_redirect AFTER INSERT OR DELETE OR UPDATE OF r
 
 CREATE TRIGGER discovery_book_tag_redirect_truncate AFTER TRUNCATE ON semantic.redirect FOR EACH STATEMENT EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
 
+ALTER TABLE semantic.redirect ENABLE ALWAYS TRIGGER discovery_book_tag_redirect_truncate;
+
 
 --
 -- Name: subject discovery_book_tag_truncate; Type: TRIGGER; Schema: semantic; Owner: -
@@ -16774,12 +16867,16 @@ CREATE TRIGGER discovery_book_tag_redirect_truncate AFTER TRUNCATE ON semantic.r
 
 CREATE TRIGGER discovery_book_tag_truncate AFTER TRUNCATE ON semantic.subject FOR EACH STATEMENT EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
 
+ALTER TABLE semantic.subject ENABLE ALWAYS TRIGGER discovery_book_tag_truncate;
+
 
 --
 -- Name: subject discovery_book_tag_update; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER discovery_book_tag_update AFTER UPDATE OF route, subject_id, type, visibility ON semantic.subject FOR EACH ROW WHEN (((old.type = 'skos:Concept'::text) AND (old.visibility = 'visible'::text) AND ((((old.route IS DISTINCT FROM new.route) OR (old.subject_id IS DISTINCT FROM new.subject_id)) OR (old.type IS DISTINCT FROM new.type)) OR (old.visibility IS DISTINCT FROM new.visibility)))) EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+CREATE TRIGGER discovery_book_tag_update AFTER UPDATE OF route, subject_id, type, visibility ON semantic.subject FOR EACH ROW WHEN (((((old.type = 'skos:Concept'::text) AND (old.visibility = 'visible'::text)) OR ((new.type = 'skos:Concept'::text) AND (new.visibility = 'visible'::text))) AND ((((old.route IS DISTINCT FROM new.route) OR (old.subject_id IS DISTINCT FROM new.subject_id)) OR (old.type IS DISTINCT FROM new.type)) OR (old.visibility IS DISTINCT FROM new.visibility)))) EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+ALTER TABLE semantic.subject ENABLE ALWAYS TRIGGER discovery_book_tag_update;
 
 
 --

@@ -3974,7 +3974,7 @@ export function createNativePublicFilterSourceBinding(
                   withdrawn_ids: string[];
                 }
               >({
-                name: `semantic_capture_discovery_book_withdrawals_v4_${ready ? 'ready' : 'direct'}_${points}`,
+                name: `semantic_capture_discovery_book_withdrawals_v5_${ready ? 'ready' : 'direct'}_${points}`,
                 text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${query}`,
                 values: [
                   consumer.physicalTarget,

@@ -468,24 +468,33 @@ In the migrated PostgreSQL control, a Book with one live keyword and 64 requeste
 one prefix statement and one exact literal probe. The reference proved the same result with
 64 literal probes. Hiding the tag retired the retained witness and made a fresh observation agree with the
 reference's unknown result. The portable two-home case kept the original consumed prefix after
-one definite nonmatch and still reanchored a page rejected solely by word count. This change
-reduces current predicate work. The 1,084-input coverage subtotal and HTTP acceptance remain open.
+one definite nonmatch and still reanchored a page rejected solely by word count. This reduced
+current predicate work separately from the 1,084-input coverage subtotal at that stage.
 [Bounded prefix](../../../services/kernel/src/semantic/search-book-keyword-prefix.sql) ·
 [Exact relation path](../../../services/kernel/src/semantic/search-relations.ts) ·
 [Native witness control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-keyword-witness-pg19/identity.log)
 
-The current pre-query cut still verifies each cold literal against Subject, Redirect and, for
-version-eight IDs, Access erasure. An empty redirect or erasure route range can save those point
-reads in the fixture. Dense ranges must pay for point fallback, and this range density is absent
-from the retained workload evidence. The publication-side candidate is an owner-maintained
-eligibility projection addressable by tag, with its completeness and changes bound to the ready
-Book view. Keep blocking, same-transaction invalidation for a lost Concept, redirect, erasure or
-placement change. Compare cold requests across many homes, including a populated exception
-range and an in-flight revocation. The new owner path has to remove pre-query work for these cases
-and still account for PIT renewal and closure. Measure the publication costs surfaced by that
-projection under the same ordinary Create workload.
-[Cold tag checks](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql) ·
-[Transactional tag invalidation](../../../services/kernel/db/semantic/migrations/20261202162500_discovery_book_tag_cut.sql)
+For a settled Book withdrawal, capture under ready placement now reads one Semantic eligibility
+key per cold tag literal. A Book generation can contain only Books, so it cannot use Search copies to
+prove the presence of arbitrary Concepts. The Semantic owner stores only directly visible Concept
+IDs. It derives those IDs from Subject, the latest Redirect, and Access erasure. Each writer
+changes the positive proof and the existing tag revision lane in one transaction. A Concept gain
+also writes the lane before taking its fresh owner observation, so a concurrent erasure cannot
+leave a stale positive. The lane history continues to bind CAPTURE to handoff, START and FINAL.
+Current ready placement is still required. Placement and tag writers also update the proof when
+the native rows are replayed. Outside ready placement, capture checks the original native values
+and their current owners.
+
+At 64 version-eight tags, the ready capture reservation falls from 267 to 139 keys including
+its two writes. The resulting conditional two-window subtotal is 956 keys through FINAL when
+using the other recorded phases, before PIT rotation and close. Density of unrelated Redirect and
+erasure records no longer enters the ready capture plan. The migration initializes the directory
+with the owner tables locked, and ordinary Book birth does not write the directory or its lanes.
+Measure activation time on the intended data volume and verify the complete HTTP request and
+ordinary publication together before drawing a latency or throughput conclusion.
+[Cold tag reads](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql) ·
+[Transactional eligibility](../../../services/kernel/db/semantic/migrations/20261203034000_discovery_book_direct_tags.sql) ·
+[Two-window native control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-eligibility-pg19/two-window.log)
 
 #### Route measurement
 

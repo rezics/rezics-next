@@ -39,9 +39,9 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
   const allVersionEightTags = wideTags.map((tag) => tag.slice(0, 14) + '8' + tag.slice(15));
   const cost = (tags: string[], ready: boolean) =>
     discoveryBookWithdrawalCaptureCost({ statement: { property: 'schema:keywords', in: tags } }, ready);
-  assert.equal(cost(wideTags, true) + 2, 204);
+  assert.equal(cost(wideTags, true) + 2, 139);
   assert.equal(cost(wideTags, false) + 2, 331);
-  assert.equal(cost(allVersionEightTags, true) + 2, 267);
+  assert.equal(cost(allVersionEightTags, true) + 2, 139);
   assert.equal(cost([...wideTags, tagged], true), cost(wideTags, true));
   const unrelatedTag = newId(1);
   const release = 'sha256:' + uid().replaceAll('-', '').repeat(2),
@@ -428,6 +428,38 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       0,
     );
     await q('ROLLBACK TO mixed_placement');
+    await q('SAVEPOINT dense_tag_exceptions');
+    const unrelatedRedirects = Array.from({ length: 64 }, () => newId(1));
+    const unrelatedAccounts = Array.from({ length: 64 }, () => newId(0));
+    await q(
+      `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id)
+       SELECT 1,id,'skos:Concept',$2 FROM unnest($1::uuid[]) id`,
+      unrelatedRedirects,
+      transaction,
+    );
+    await q(
+      `INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
+       SELECT 1,id,1,$2,$3 FROM unnest($1::uuid[]) id`,
+      unrelatedRedirects,
+      withdrawn,
+      transaction,
+    );
+    await q("SET LOCAL session_replication_role='replica'");
+    await q(
+      `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
+       SELECT 0,id,'actor','deleted',$2 FROM unnest($1::uuid[]) id`,
+      unrelatedAccounts,
+      transaction,
+    );
+    await q(
+      'INSERT INTO access.erasure(route,account_id,version,at) SELECT 0,id,1,now() FROM unnest($1::uuid[]) id',
+      unrelatedAccounts,
+    );
+    await q("SET LOCAL session_replication_role='origin'");
+    const dense = await read(wideId, true);
+    assert.equal(dense[0]?.status, 'settled');
+    assert.deepEqual(dense, await read(wideId));
+    await q('ROLLBACK TO dense_tag_exceptions');
     const setRedirect = (id: string, sequence: number, target: string | null) =>
       q(
         'INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id) VALUES(1,$1,$2,$3,$4)',
@@ -472,7 +504,9 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     await q('ROLLBACK TO changed_visibility');
 
     await q('SAVEPOINT moved_owner');
+    await q("SET LOCAL session_replication_role='replica'");
     await q("UPDATE core.partition SET write_state='fenced' WHERE partition_no=2");
+    await q("SET LOCAL session_replication_role='origin'");
     assert.deepEqual(await readRetained(wideId, lastReceipt), []);
     assert.deepEqual(await read(wideId), []);
     assert.deepEqual(await read(wideId, true), []);

@@ -25,15 +25,17 @@ WITH RECURSIVE placement AS MATERIALIZED (
 ), direct_tags AS MATERIALIZED (
   SELECT tags.value,s.subject_id
   FROM canonical_tags tags
+  /* book-withdrawal-tag-proof */
   JOIN semantic.search_subject s ON (s.route,s.subject_id)=
     (get_byte(uuid_send(tags.id),10)*256+get_byte(uuid_send(tags.id),11),tags.id)
     AND s.visibility='visible' AND s.type='skos:Concept'
-  /* book-withdrawal-tag-placement */
+  JOIN core.partition owner ON owner.partition_no=s.route/16 AND owner.write_state='active' AND owner.moved_to IS NULL
   LEFT JOIN LATERAL (
     SELECT target FROM semantic.redirect WHERE (route,subject_id)=(s.route,s.subject_id)
     ORDER BY sequence DESC LIMIT 1
   ) redirect ON true
   WHERE redirect.target IS NULL
+  /* end-book-withdrawal-tag-proof */
 ), tag_cut AS MATERIALIZED (
   SELECT jsonb_build_object('placement',p.generation,'revisions',clock.revisions) AS cut
   FROM placement p
