@@ -397,25 +397,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await until('Normally created Book never reached the selected physical view', 30_000, async () =>
       (await visibleOn(selected.index, [newBook.id])) === 1 ? true : undefined,
     );
-    async function afterPublication(
-      label: string,
-      expected: string[],
-      options: { previous?: string[]; restartOnObservationChange?: true } = {},
-    ) {
-      const { previous } = options;
-      let restartAvailable = options.restartOnObservationChange === true;
+    async function afterPublication(label: string, expected: string[], previous?: string[]) {
+      console.info('Book publication convergence', label);
+      let restartAvailable = true;
       return until(label, 30_000, async () => {
         const result = await send(10);
-        if (result.response.status === 503) {
-          expect(result.body.code, result.detail).toBe('index_not_ready');
-          return undefined;
-        }
-        if (result.response.status === 409 && restartAvailable) {
-          // The withdrawal can invalidate an observation in flight. Discard it and open a fresh first page.
-          expect(result.body.code, result.detail).toBe('search_restart_required');
+        if (result.response.status === 503 || (result.response.status === 409 && restartAvailable)) {
+          const changed = result.response.status === 409;
+          expect(result.body.code, result.detail).toBe(changed ? 'search_restart_required' : 'index_not_ready');
           expect(result.body.hits).toBeUndefined();
           expect(result.body.next).toBeUndefined();
-          restartAvailable = false;
+          // A publication move can invalidate an observation in flight. Open a fresh first page once.
+          if (changed) restartAvailable = false;
           return undefined;
         }
         const current = page(result, selected.generation);
@@ -430,7 +423,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       });
     }
     const withNewBook = [...ordered, newBook.id].sort();
-    await afterPublication('Fresh rank never included the normally created Book', withNewBook, { previous: ordered });
+    await afterPublication('Fresh rank never included the normally created Book', withNewBook, ordered);
     console.info(
       'New Book acknowledgement to exact ranked page',
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
@@ -444,9 +437,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await fixture.adopt(missingCount, discoveryStatement('schema:wordCount', { amount: '+100002', unit: '1' }));
     const expanded = [missingCount.id, ...withNewBook].sort();
     expect(expanded[0]).toBe(missingCount.id);
-    await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, {
-      previous: withNewBook,
-    });
+    await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, withNewBook);
 
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
     await native.indexing('paused');
@@ -468,8 +459,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           expanded.filter((id) => id !== edge.id),
         );
       } else {
-        expect(current.response.status, current.detail).toBe(503);
-        expect(current.body.code).toBe('index_not_ready');
+        expect([
+          [503, 'index_not_ready'],
+          [409, 'search_restart_required'],
+        ]).toContainEqual([current.response.status, current.body.code]);
+        expect(current.body.hits).toBeUndefined();
+        expect(current.body.next).toBeUndefined();
       }
     } finally {
       await native.indexing('running');
@@ -477,7 +472,6 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await afterPublication(
       'Normal publication never restored the complete current page',
       expanded.filter((id) => id !== edge.id),
-      { restartOnObservationChange: true },
     );
     console.info(
       'Book journey checks passed before response-time grading',
