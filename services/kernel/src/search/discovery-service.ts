@@ -577,7 +577,7 @@ function executeDiscoverySearch(
       let finalCurrent: (() => Promise<boolean>) | undefined;
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
-      const allowDefiniteRelationNonmatches = isBookViewRequest(request);
+      const bookView = isBookViewRequest(request);
       const currentRows = (candidates: readonly DiscoveryEngineHit[]) =>
         currentDiscoveryCandidates(
           registry,
@@ -587,7 +587,7 @@ function executeDiscoverySearch(
           {
             ...currentContext,
             ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
-            ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches: true }),
+            ...(bookView && { allowDefiniteRelationNonmatches: true }),
             ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
           },
           config.disclosure,
@@ -1054,13 +1054,25 @@ function executeDiscoverySearch(
         failed = true;
         throw error;
       } finally {
-        await coverage.dispose();
-        if (!retained && observationOpened) {
-          try {
-            await config.consumer.closeObservation(queried, nativeContext);
-          } catch (error) {
-            // Cleanup of a lost physical observation must not replace its restart/readiness error.
-            if (!failed) throw error;
+        if (
+          !failed &&
+          exhausted &&
+          !terminal &&
+          observationOpened &&
+          queried.snapshot.kind === 'pit' &&
+          bookView &&
+          coverage.closeExhausted
+        ) {
+          await coverage.closeExhausted();
+        } else {
+          await coverage.dispose();
+          if (!retained && observationOpened) {
+            try {
+              await config.consumer.closeObservation(queried, nativeContext);
+            } catch (error) {
+              // Cleanup of a lost physical observation must not replace its restart/readiness error.
+              if (!failed) throw error;
+            }
           }
         }
       }

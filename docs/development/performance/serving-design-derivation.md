@@ -326,6 +326,12 @@ identity work or PIT rotation. The sparse wide shape still exceeds 1,000 under t
 [Journal proof](../../../services/kernel/db/semantic/migrations/20261202175900_discovery_book_tag_cut_changes.sql) ·
 [Staged native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-suffix-pricing-pg19/stages.log)
 
+An exhausted ordinary Book PIT now releases its finished page reference in the close barrier.
+This removes the separate reference-delete submission from the response path. A refused Book
+FINAL still uses failed-page disposal, and pages with a cursor keep their retained observation.
+[Completed Discovery cleanup](../../../services/kernel/src/search/discovery-service.ts) ·
+[Lifecycle controls](../../../services/kernel/test/search/discovery-service.test.ts)
+
 #### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page

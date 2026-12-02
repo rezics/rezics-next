@@ -8,6 +8,7 @@ import type { DiscoveryKey, DiscoveryReadContext } from '../../src/search/discov
 import type { PublicDiscoveryConsumerOperations } from '../../src/search/public-filter-consumer-contract.ts';
 import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
 import { admitDiscoveryPage, discoveryHttpPage } from '../../src/search/discovery-http.ts';
+import type { MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
 
 // Lifecycle regressions, authored without running the deferred native campaign. The
 // installed opener is an explicit unit double; it is not Source population evidence.
@@ -29,7 +30,7 @@ const cost = {
   frontierWrites: 0,
 };
 
-function fixture(withCandidate = false) {
+function fixture(withCandidate = false, bookPit = false) {
   const calls: string[] = [];
   const readActors: Array<DiscoveryReadContext['actor']> = [];
   const consumer = {
@@ -42,7 +43,9 @@ function fixture(withCandidate = false) {
   };
   const queried = {
     consumer,
-    snapshot: { kind: 'prepared' as const, observation: 'observation', build: 'build', generation: 1n },
+    snapshot: bookPit
+      ? { kind: 'pit' as const, observation: 'observation', pit: 'book-pit' }
+      : { kind: 'prepared' as const, observation: 'observation', build: 'build', generation: 1n },
   };
   const operations: PublicDiscoveryConsumerOperations = {
     capture: unused,
@@ -91,6 +94,12 @@ function fixture(withCandidate = false) {
         calls.push('final');
         if (refuseFinal) throw new Error('Changed original cut');
       },
+      ...(bookPit && {
+        async closeExhausted() {
+          calls.push('close-exhausted');
+          disposed = true;
+        },
+      }),
       async dispose() {
         if (!disposed) {
           calls.push('dispose');
@@ -176,7 +185,20 @@ function fixture(withCandidate = false) {
       return '2026-11-02T00:00:00.000Z';
     },
   };
-  const request = { representation: 'discovery-v1' as const, sort: 'id' as const, limit: 1 };
+  const request: MixedDiscoveryRequest = bookPit
+    ? {
+        representation: 'discovery-v1',
+        text: 'book',
+        filter: {
+          and: [
+            { type: { in: ['schema:Book'] } },
+            { statement: { property: 'schema:keywords', in: [id] } },
+            { statement: { property: 'schema:wordCount', range: { gte: 100, unit: '1' } } },
+          ],
+        },
+        limit: 1,
+      }
+    : { representation: 'discovery-v1', sort: 'id', limit: 1 };
   return {
     calls,
     readActors,
@@ -308,6 +330,21 @@ test('completed public search composes the retained native operation', async () 
   const f = fixture();
   expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
   expect(f.calls).toEqual(['open', 'capture', 'query', 'consume', 'as-of', 'final', 'dispose', 'close-observation']);
+});
+
+test('an exhausted Book releases its page reference while it closes the exact PIT', async () => {
+  const f = fixture(false, true);
+  expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
+  expect(f.calls).toEqual(['open', 'capture', 'query', 'consume', 'as-of', 'final', 'close-exhausted']);
+});
+
+test('a refused Book FINAL uses ordinary failed-page cleanup', async () => {
+  const f = fixture(false, true);
+  f.refuseFinal();
+  await expect(createDiscoverySearch(f.config)('anonymous', f.request, f.context)).rejects.toMatchObject({
+    code: 'index_not_ready',
+  });
+  expect(f.calls.slice(-3)).toEqual(['final', 'dispose', 'close-observation']);
 });
 
 test('invalid full keys fail before owner I/O and late operations cannot reuse a retained page', async () => {
