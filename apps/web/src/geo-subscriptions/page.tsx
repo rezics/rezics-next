@@ -30,7 +30,7 @@ import {
 import { readGeoSubscription, readGeoSubscriptions, writeGeoSubscription, type GeoSubscriptionRead } from './server';
 
 type Intent = { command: GeoSubscriptionCommand; key: string };
-type Notice = 'saved' | 'conflict' | 'invalid' | 'uncertain' | 'detail' | null;
+type Notice = 'saved' | 'conflict' | 'invalid' | 'uncertain' | 'detail' | 'gone' | 'area_unavailable' | null;
 
 function conditionLabel(condition: GeoSubscriptionCondition) {
   if (condition.kind === 'area') return m.geo_subscription_fixed_area();
@@ -273,17 +273,17 @@ export function GeoSubscriptionsPage({ initial, area }: { initial: GeoSubscripti
   }
 
   const noticeText =
-    notice === 'saved'
-      ? m.settings_saved()
-      : notice === 'conflict'
-        ? m.geo_subscription_conflict()
-        : notice === 'invalid'
-          ? m.geo_subscription_invalid()
-          : notice === 'uncertain'
-            ? m.geo_subscription_uncertain()
-            : notice === 'detail'
-              ? m.geo_subscription_unavailable()
-              : null;
+    notice === null
+      ? null
+      : {
+          saved: m.settings_saved,
+          conflict: m.geo_subscription_conflict,
+          invalid: m.geo_subscription_invalid,
+          uncertain: m.geo_subscription_uncertain,
+          detail: m.geo_subscription_unavailable,
+          gone: m.geo_subscription_unavailable,
+          area_unavailable: m.geo_subscription_area_unavailable,
+        }[notice]();
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6 sm:py-12" aria-busy={busy}>

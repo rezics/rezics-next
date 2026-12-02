@@ -766,6 +766,7 @@
   "book_reader_title": "ブックリーダー",
   "book_reader_unavailable": "この閲覧は利用できません。もう一度お試しください。",
   "geo_subscription_area_id": "行政区域 ID",
+  "geo_subscription_area_unavailable": "この行政区域の承認済み境界は利用できません。",
   "geo_subscription_condition": "条件",
   "geo_subscription_conflict": "一覧が更新されました。再読み込みしてからやり直してください。",
   "geo_subscription_delete_description": "この購読を削除すると更新が停止し、保存した条件が削除されます。",
