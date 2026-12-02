@@ -61,8 +61,15 @@ function detail(operation: 'list' | 'read' | 'create' | 'update' | 'delete', wri
     operationId: `geo_subscription.${operation}`,
     'x-action': write ? 'geo:subscribe' : 'geo:read',
     'x-exposure': 'gate:geo_read',
+    'x-private-response': true,
     security: [{ bearerAuth: [] }],
-    ...(write ? { 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) } : {}),
+    ...(write
+      ? {
+          'x-authority-anchor': 'own-account' as const,
+          'x-authority-resource-types': ['access.account'],
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+        }
+      : {}),
   };
 }
 
