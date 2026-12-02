@@ -176,7 +176,7 @@ function correctionRows(body: PersonalEntrySourceCorrection, current: PersonalEn
 
 function FieldStatus({ title, before, after }: { title: string; before: string; after: string }) {
   return (
-    <div className="grid gap-1 rounded-md border p-3 sm:grid-cols-[8rem_1fr_1fr] sm:items-start">
+    <div className="grid gap-1 border-t border-border pt-2 sm:grid-cols-[8rem_1fr_1fr] sm:items-start">
       <dt className="font-medium">{title}</dt>
       <dd>
         <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">

@@ -427,7 +427,7 @@ function Comparison({
 }) {
   const item = page.items[index]!;
   return (
-    <article className="min-w-0 space-y-3 rounded-md border p-3">
+    <article className="min-w-0 space-y-3 border-t border-border pt-3">
       <h5 className="break-all font-medium">{item.selected.subjectId}</h5>
       <p role="status">
         {item.eligibility} · {item.outcome}

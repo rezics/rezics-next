@@ -812,14 +812,14 @@ function PrivateEntryReview({
   }
   if (query.isPending) {
     return (
-      <section aria-label={m.library_rich_entry_heading()} className="mt-5 rounded-lg border p-4">
+      <section aria-label={m.library_rich_entry_heading()} className="mt-5">
         {m.library_rich_entry_loading()}
       </section>
     );
   }
   if (!entry) {
     return (
-      <section aria-label={m.library_rich_entry_heading()} className="mt-5 rounded-lg border p-4">
+      <section aria-label={m.library_rich_entry_heading()} className="mt-5">
         <p>{m.library_rich_entry_unavailable()}</p>
         <Button
           type="button"

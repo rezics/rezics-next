@@ -146,7 +146,7 @@ function CopyLoanVisit({
   const copyCanStartLoan = copy.status === 'owned' && copy.disposedOn === null && copy.kind !== null;
   const title = copy.subject ? displayLibraryTitle(copy.subject.label, getLocale()) : undefined;
   return (
-    <section className="min-w-0 space-y-4 rounded-lg border border-border p-4" aria-labelledby={`${id}-title`}>
+    <section className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={`${id}-title`}>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 id={`${id}-title`} className="font-medium">
           {m.library_loans_heading()}

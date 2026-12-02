@@ -76,7 +76,7 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
     })),
   ];
   return (
-    <section className="space-y-4 rounded-md border p-4">
+    <section className="space-y-4">
       <h2 className="text-xl font-semibold">{m.library_archive_progress_mapping()}</h2>
       <details>
         <LibraryDisclosureSummary className={`${action} cursor-pointer`}>

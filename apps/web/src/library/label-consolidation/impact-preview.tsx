@@ -31,9 +31,9 @@ export function ConsolidationImpactPreview({
           </li>
         ))}
       </ul>
-      <ol className="space-y-3">
+      <ol role="list" className="divide-y divide-border">
         {items.map((item) => (
-          <li key={item.selected.assignmentId} className="min-w-0 rounded-md border p-3 sm:p-4">
+          <li key={item.selected.assignmentId} className="min-w-0 py-3">
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
               <span className="h-auto break-words font-medium">{titleFor(item.selected.subjectId)}</span>
               <span className="text-sm">{stateLabel(item.outcome)}</span>

@@ -76,7 +76,7 @@ export function ImportTarget({ target }: { target: string | null | undefined }) 
 
 export function ImportEmpty({ results = false }: { results?: boolean }) {
   return (
-    <p role="status" className="rounded-md border border-dashed p-5 text-muted-foreground">
+    <p role="status" className="py-3 text-muted-foreground">
       {results ? m.library_import_no_results() : m.library_import_empty()}
     </p>
   );

@@ -471,7 +471,7 @@ export function BangumiLabelAdoption({
 
   if (!rowRevision || !current) {
     return (
-      <section className="space-y-2 rounded-md border p-4" data-bangumi-labels={ordinal}>
+      <section className="min-w-0 space-y-2 border-t border-border pt-3" data-bangumi-labels={ordinal}>
         <h4 className="font-medium">{m.library_bangumi_label_adoption()}</h4>
         <p className="text-sm text-muted-foreground">{m.library_bangumi_label_needs_subject_review()}</p>
       </section>
@@ -500,7 +500,7 @@ export function BangumiLabelAdoption({
     (current.command.kind === 'apply-labels' || current.command.rowRevision !== rowRevision);
 
   return (
-    <details className="rounded-md border p-4" data-bangumi-labels={ordinal}>
+    <details className="min-w-0 border-t border-border pt-3" data-bangumi-labels={ordinal}>
       <LibraryDisclosureSummary className="py-2">{m.library_bangumi_label_adoption()}</LibraryDisclosureSummary>
       <div className="space-y-4 pt-3">
         {staleCommand ? <p role="status">{m.library_bangumi_label_prior_command_pending()}</p> : null}
@@ -576,12 +576,12 @@ export function BangumiLabelAdoption({
           <div className="space-y-3">
             <p role="status">{evidenceLabel(page.evidence)}</p>
             {page.tags.length ? (
-              <ul className="space-y-3">
+              <ul role="list" className="divide-y divide-border">
                 {page.tags.map((tag) => {
                   const target = current.mappings[tag.index];
                   const query = current.queries[tag.index] ?? tag.proposedName ?? textValue(tag.value);
                   return (
-                    <li key={tag.index} className="space-y-3 rounded-md border p-3" data-bangumi-tag-index={tag.index}>
+                    <li key={tag.index} className="min-w-0 space-y-3 py-3" data-bangumi-tag-index={tag.index}>
                       <p className="text-sm font-medium">{m.library_bangumi_label_tag_index({ index: tag.index })}</p>
                       <p className="h-auto break-words">
                         <span className="font-medium">{m.library_bangumi_label_source_text()}</span>{' '}
@@ -754,9 +754,9 @@ export function BangumiLabelAdoption({
             ) : (
               <p>{m.library_bangumi_label_subject_unavailable()}</p>
             )}
-            <ul className="space-y-2">
+            <ul role="list" className="divide-y divide-border">
               {current.labels.review.items.map((item) => (
-                <li key={item.index} className="rounded border p-2" data-bangumi-label-review-index={item.index}>
+                <li key={item.index} className="min-w-0 py-2" data-bangumi-label-review-index={item.index}>
                   <p>
                     {m.library_bangumi_label_tag_index({ index: item.index })}: {textValue(item.source)}
                   </p>
@@ -802,7 +802,7 @@ export function BangumiLabelAdoption({
         ) : null}
         <BangumiLabelOutcomes panel={current} />
         {current.labels?.review.subject ? (
-          <section className="space-y-2 rounded-md border p-3">
+          <section className="min-w-0 space-y-2 border-t border-border pt-3">
             <h5 className="font-medium">{m.library_bangumi_label_current_assignments()}</h5>
             <ImportAction
               type="button"
@@ -845,9 +845,9 @@ export function BangumiLabelOutcomes({ panel }: { panel: BangumiLabelPanelState 
   return outcomes.length ? (
     <section className="space-y-3" aria-label={m.library_bangumi_label_results()}>
       <h5 className="font-medium">{m.library_bangumi_label_results()}</h5>
-      <ul className="space-y-2">
+      <ul role="list" className="divide-y divide-border">
         {outcomes.map((outcome) => (
-          <li key={outcome.index} className="space-y-1 rounded border p-3" data-bangumi-label-outcome={outcome.status}>
+          <li key={outcome.index} className="min-w-0 space-y-1 py-3" data-bangumi-label-outcome={outcome.status}>
             <p>
               {m.library_bangumi_label_tag_index({ index: outcome.index })}: {outcomeLabel(outcome.status)}
             </p>

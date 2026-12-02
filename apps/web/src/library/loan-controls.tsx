@@ -119,7 +119,7 @@ export function LoanControls({
 
   if (state.phase === 'saved')
     return (
-      <div ref={controls} className="min-w-0 space-y-4 rounded-lg border border-border bg-background p-4">
+      <div ref={controls} className="min-w-0 space-y-4">
         <p
           ref={receipt}
           tabIndex={-1}

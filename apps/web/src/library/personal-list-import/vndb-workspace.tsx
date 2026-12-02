@@ -51,7 +51,7 @@ export function VndbStage({ stage, children, actions }: { stage: string; childre
     >
       <div className="min-w-0 space-y-5">{children}</div>
       <div className="min-w-0 lg:sticky lg:top-4 lg:self-start" data-vndb-action-area>
-        <div className="min-w-0 rounded-lg border bg-muted/20 p-4">{actions}</div>
+        <div className="min-w-0 rounded-lg bg-muted/20 p-4">{actions}</div>
       </div>
     </section>
   );

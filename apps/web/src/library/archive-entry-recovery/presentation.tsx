@@ -280,7 +280,7 @@ export function ArchiveCurrentFacts({ value }: { value: unknown }) {
   const envelope = value as Record<string, unknown> | null;
   const facts = (envelope?.libraryEntry ?? envelope?.label ?? envelope) as Record<string, unknown> | null;
   return (
-    <section className="space-y-3 rounded-md border p-4">
+    <section className="space-y-3">
       <h3 className="font-semibold">{m.library_archive_entry_current()}</h3>
       {facts ? (
         <>
