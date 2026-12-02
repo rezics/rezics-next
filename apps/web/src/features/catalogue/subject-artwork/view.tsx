@@ -26,6 +26,7 @@ type Selection = { key: string; id: string };
 type Reading = { selection: Selection; result: ArtworkResult | { kind: 'loading' } };
 const ArtworkContext = createContext<{
   incarnation?: number;
+  canRead?: boolean;
   reading?: Reading | undefined;
   select?: ((selection: Selection) => void) | undefined;
   retire?: ((key: string) => void) | undefined;
@@ -148,7 +149,7 @@ function ArtworkVisit({
       setReading({ selection, result });
   };
   return (
-    <ArtworkContext.Provider value={{ incarnation: generation, reading, select, retire, fallback }}>
+    <ArtworkContext.Provider value={{ incarnation: generation, canRead: !!read, reading, select, retire, fallback }}>
       {children}
     </ArtworkContext.Provider>
   );
@@ -192,6 +193,7 @@ export function SubjectArtwork({
   propertyLabel,
   locale,
   suitability,
+  preview = false,
 }: {
   subject: string;
   statement: Stmt;
@@ -199,6 +201,8 @@ export function SubjectArtwork({
   propertyLabel: string;
   locale: string;
   suitability: Reader['suitability'];
+  /** A gallery may preview its one selected image after the reader admits artwork. */
+  preview?: boolean;
 }) {
   const { incarnation } = useContext(ArtworkContext);
   const identity = JSON.stringify([incarnation, subject, statement, title, propertyLabel, locale]);
@@ -211,6 +215,7 @@ export function SubjectArtwork({
       propertyLabel={propertyLabel}
       locale={locale}
       suitability={suitability}
+      preview={preview}
     />
   );
 }
@@ -222,6 +227,7 @@ function ArtworkFact({
   propertyLabel,
   locale,
   suitability,
+  preview,
 }: {
   identity: string;
   statement: Stmt;
@@ -229,17 +235,33 @@ function ArtworkFact({
   propertyLabel: string;
   locale: string;
   suitability: Reader['suitability'];
+  preview: boolean;
 }) {
-  const { reading, select, retire, fallback } = useContext(ArtworkContext);
+  const { reading, select, retire, fallback, canRead } = useContext(ArtworkContext);
   const [disclosure, setDisclosure] = useState<'default' | 'revealed' | 'hidden'>('default');
   const revealed = disclosure === 'revealed' || (disclosure === 'default' && suitability === 'show');
   useLayoutEffect(() => () => retire?.(identity), [identity, retire]);
   const options = { locale: locale as never };
   const content = statement.value.type === 'value' ? statement.value.content : undefined;
-  if (!canonicalMediaId(content)) return <p>{m.subject_artwork_unsupported({}, options)}</p>;
   const selected = reading?.selection.key === identity;
   const result = selected ? reading.result : undefined;
   const busy = reading?.result.kind === 'loading';
+  const attemptedPreview = useRef(false);
+  useEffect(() => {
+    if (!preview || !canRead || !select || busy || result || suitability !== 'show' || !canonicalMediaId(content))
+      return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      // Wait for the current reader and skip the disposed mount of a Strict Mode remount.
+      if (cancelled || attemptedPreview.current) return;
+      attemptedPreview.current = true;
+      select({ key: identity, id: content });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [preview, canRead, select, busy, result, suitability, content, identity]);
+  if (!canonicalMediaId(content)) return <p>{m.subject_artwork_unsupported({}, options)}</p>;
   const choose = () => {
     setDisclosure('revealed');
     select?.({ key: identity, id: content });

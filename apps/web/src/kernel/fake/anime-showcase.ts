@@ -34,6 +34,7 @@ import {
 } from '../fixtures/anime-showcase';
 import type { FakeRoute } from '../fake-modules';
 import filmMedia from '../fixtures/anime-film-media.json';
+import type { DocumentImagePresentation } from '../../threads/document-media';
 import { subjectReactionKinds } from '../../threads/reaction-request';
 import { communityAuthor, communityBoard, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
@@ -502,25 +503,30 @@ export const routes: FakeRoute[] = [
     path: '/v1/media/presentations',
     story: async ({ request }) => {
       const { ids } = (await request.json()) as { ids?: string[] };
-      if (ids?.length !== 1 || !filmStills.some(({ id }) => id === ids[0])) return;
-      const digest = filmMedia[ids[0] as keyof typeof filmMedia];
+      const id = ids?.[0];
+      if (ids?.length !== 1 || !id || !filmStills.some((still) => still.id === id)) return;
+      const digest = filmMedia[id as keyof typeof filmMedia];
       if (!digest) return;
-      return {
-        status: 200,
-        images: [
-          {
-            id: ids[0],
-            containerId: animeSpecial.id,
-            digest,
-            width: 640,
-            height: 360,
-            variants: [{ format: 'webp', width: 640, height: 360 }],
-            placeholder: null,
-            focalPoint: null,
-            credit: { rightsHolder: 'REZICS Film Demo', license: 'CC0-1.0', obligations: [] },
+      const image: DocumentImagePresentation = {
+        id,
+        containerId: animeSpecial.id,
+        digest,
+        width: 640,
+        height: 360,
+        variants: [{ format: 'webp', width: 640, height: 360 }],
+        placeholder: null,
+        focalPoint: null,
+        credit: {
+          rightsHolder: 'REZICS Film Demo',
+          via: {
+            name: 'Authored Observatory artwork',
+            url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
           },
-        ],
+          license: 'CC0-1.0',
+          obligations: [],
+        },
       };
+      return { status: 200, images: [image] };
     },
   },
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({

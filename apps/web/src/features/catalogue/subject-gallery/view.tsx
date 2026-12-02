@@ -19,6 +19,8 @@ type SubjectGalleryProps = {
   locale: string;
   reader: Reader;
   messages: SubjectGalleryMessages;
+  imagesOnly?: boolean;
+  previewSelectedImage?: boolean;
 };
 
 export function SubjectGalleryTab(props: SubjectGalleryProps) {
@@ -30,7 +32,15 @@ export function SubjectGalleryTab(props: SubjectGalleryProps) {
 }
 
 /** Accept the same disclosed Subject and settings used by the view frame. */
-export function SubjectGallery({ subject, definitions, locale, reader, messages }: SubjectGalleryProps) {
+export function SubjectGallery({
+  subject,
+  definitions,
+  locale,
+  reader,
+  messages,
+  imagesOnly = false,
+  previewSelectedImage = false,
+}: SubjectGalleryProps) {
   const authority = useContext(ArtworkReaderContext);
   const scope = JSON.stringify([
     subject.id,
@@ -41,8 +51,11 @@ export function SubjectGallery({ subject, definitions, locale, reader, messages 
     locale,
     reader.spoilerLevel,
     reader.suitability,
+    imagesOnly,
   ]);
-  const admitted = projectSubjectGallery({ subject, definitions, reader, locale });
+  const admitted = projectSubjectGallery({ subject, definitions, reader, locale }).filter(
+    ({ kind }) => !imagesOnly || kind === 'image',
+  );
   const entries: GalleryEntry[] = admitted.map((entry, index) => ({
     ...entry,
     title: entry.title ?? messages.entryTitle(entry.purpose ?? entry.kind, index + 1),
@@ -54,6 +67,7 @@ export function SubjectGallery({ subject, definitions, locale, reader, messages 
         key={scope}
         entries={entries}
         messages={messages}
+        navigation={imagesOnly ? 'numbered' : 'select'}
         renderImage={(entry) => {
           const exact = admitted.find((candidate) => candidate.id === entry.id);
           return exact?.kind === 'image' ? (
@@ -64,6 +78,7 @@ export function SubjectGallery({ subject, definitions, locale, reader, messages 
               propertyLabel={messages.imageLabel(entry.purpose ?? 'image')}
               locale={locale}
               suitability={reader.suitability}
+              preview={previewSelectedImage}
             />
           ) : null;
         }}
