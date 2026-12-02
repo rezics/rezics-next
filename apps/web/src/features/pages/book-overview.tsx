@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react';
 import { platformRegistry } from '@rezics/composition';
-import { m } from '../../paraglide/messages.js';
-import { CoverList } from './cover-list';
-import { statementItems } from './overview';
-import { OverviewSection, useOverview } from './overview-section';
 import type { PageDocument } from './render';
+export { BookOverviewAuthor } from './book-overview-author';
 import { projectReadingDocument, readingOverviewDocument } from './reading-overview';
 
 // Retain the installed Book consumer contract while all reading domains use the same presentation policy.
@@ -61,6 +58,7 @@ function authorCreditNode(content: readonly ReadingNode[]): string | undefined {
 /** Rearrange only leaves already requested by the mounted composition. */
 export function bookOverviewParts(document: PageDocument, edition: boolean) {
   return {
+    similarNode: 'out-related',
     authorNode: authorCreditNode(document.content),
     editions: bookReadingNodes(
       document,
@@ -72,24 +70,11 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
       document,
       (node) =>
         node.type === 'RelationGroups' ||
-        (node.type === 'OutgoingRelations' && node.props.property !== 'schema:exampleOfWork'),
+        (node.type === 'OutgoingRelations' &&
+          node.props.property !== 'schema:exampleOfWork' &&
+          node.props.id !== 'out-related'),
     ),
   };
-}
-
-export function BookOverviewAuthor({ node }: { node: string }) {
-  const state = useOverview(node);
-  if (!state) return null;
-  const { section, value } = state;
-  const items = statementItems(section, 'schema:author', Number.POSITIVE_INFINITY, value)?.items;
-  const author = items?.find((item) => !item.gated && !!item.label.text);
-  if (!author) return null;
-  const title = m.subject_about_author({}, { locale: value.locale as never });
-  return (
-    <OverviewSection id={node} data-slot="book-about-author" headingId={`${node}-title`} title={title}>
-      <CoverList items={[author]} value={value} label={title} preview />
-    </OverviewSection>
-  );
 }
 
 export function BookOverviewLead({
