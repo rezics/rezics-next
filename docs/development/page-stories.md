@@ -400,6 +400,16 @@ Unread return address. Both stories mount the signed-in Inbox Detail route with 
 | apps/web/src/routes/library/copies.tsx | error                   | owner or curator | apps/web/src/stories/library-copies.stories.tsx#Error       | apps/web/src/stories/library-copies.stories.tsx#Error       |
 | apps/web/src/routes/library/copies.tsx | error                   | suspended        | missing                                                     | missing                                                     |
 
+## Exact Copy and Loan details
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Web `/library/copies/$id`, open a selected holding as its owner or conceal it from a different member | apps/web/src/stories/library-copies.stories.tsx#ExactCopyOwner, apps/web/src/stories/library-copies.stories.tsx#ExactCopyConcealed | `pages-library-copies--exact-copy-owner`, `pages-library-copies--exact-copy-concealed` |
+| Web `/library/loans/$id`, open the addressed overdue or undated loan or conceal it from a different member | apps/web/src/stories/library-loans.stories.tsx#ExactLoanOverdue, apps/web/src/stories/library-loans.stories.tsx#ExactLoanUndated, apps/web/src/stories/library-loans.stories.tsx#ExactLoanConcealed | `pages-library-loans--exact-loan-overdue`, `pages-library-loans--exact-loan-undated`, `pages-library-loans--exact-loan-concealed` |
+
+These synthetic fixtures mount the installed routes and their existing point-read adapters. Index publication,
+desktop and phone interaction acceptance remain pending.
+
 ## apps/web/src/routes/library/following.tsx
 
 | Route                                     | State                   | Viewer                          | Desktop                                                            | Phone                                                              |

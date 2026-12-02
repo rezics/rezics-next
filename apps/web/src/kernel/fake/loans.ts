@@ -1,11 +1,14 @@
 import type { KernelClient, Loan, LoanPage, LoanWrite } from '@rezics/client';
 import { loanCalendarDay } from '../../library/loans-query';
 import type { FakeRoute } from '../fake-modules';
+import { storyAccountId, storyViewerId } from './identities';
 
 /** Illustrative contracts, not recorded native acceptance or a second loan implementation. */
 export type LoansStoryMode = 'open' | 'history' | 'concealed' | 'uncertain' | 'conflict' | 'copy';
 export const loanStoryBoundary: LoanPage['boundary'] = { calendar: 'gregorian', zone: 'UTC', today: '2026-11-14' };
 const id = (value: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(value).padStart(12, '0')}`;
+export const exactLoanStoryIds = { overdue: id(1), undated: id(3) };
+export const loanStoryNonOwner = id(201);
 const availableAction = { allowed: true, reason: null } as const;
 const returnedAction = { allowed: false, reason: 'returned' } as const;
 const voidedAction = { allowed: false, reason: 'voided' } as const;
@@ -18,7 +21,7 @@ export function illustrativeLoan(overrides: Partial<Loan> = {}): Loan {
   const action =
     overrides.state === 'returned' ? returnedAction : overrides.state === 'voided' ? voidedAction : availableAction;
   return {
-    id: id(1),
+    id: exactLoanStoryIds.overdue,
     copyId: '01a17a3b-700b-7781-9456-f4cc234fc6cc',
     revision: 3,
     direction: 'lent',
@@ -58,7 +61,7 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
       'Kokoro',
     ),
     item(
-      illustrativeLoan({ id: id(3), copyId: id(13), dueOn: null, state: 'undated' }),
+      illustrativeLoan({ id: exactLoanStoryIds.undated, copyId: id(13), dueOn: null, state: 'undated' }),
       'A long illustrated collection of stories for the whole reading group',
     ),
   ];
@@ -131,6 +134,8 @@ export function resetLoansStoryMode() {
 const conflict = { status: 409, code: 'conflict', type: 'https://rezics.com/problems/conflict' };
 const invalid = { status: 400, code: 'invalid_request', type: 'https://rezics.com/problems/invalid_request' };
 const unavailable = { status: 503, code: 'unavailable', type: 'https://rezics.com/problems/unavailable' };
+const privateResponse = { 'cache-control': 'private, no-store' };
+const notFound = { status: 404, code: 'not_found', headers: privateResponse };
 
 type LoanDetailRoute = ReturnType<KernelClient['copy-loans']>;
 type StoryLoanWrite =
@@ -141,6 +146,7 @@ type StoryLoanWrite =
 
 async function write(request: Request, routeOperation: StoryLoanWrite['operation']) {
   if (!mode || !page) return;
+  if (storyAccountId() !== storyViewerId) return notFound;
   const { operation, input } = { operation: routeOperation, input: await request.json() } as StoryLoanWrite;
   const path = new URL(request.url).pathname;
   const key = request.headers.get('idempotency-key') ?? '';
@@ -243,13 +249,26 @@ export const routes: FakeRoute[] = [
         status: 200,
         ...page,
         filter,
-        items: page.items.filter(
-          ({ loan }) =>
-            (filter === 'open') === loanIsOpen(loan) &&
-            (direction === null || loan.direction === direction) &&
-            (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
-        ),
+        items:
+          storyAccountId() === storyViewerId
+            ? page.items.filter(
+                ({ loan }) =>
+                  (filter === 'open') === loanIsOpen(loan) &&
+                  (direction === null || loan.direction === direction) &&
+                  (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
+              )
+            : [],
       };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/copy-loans\/([^/]+)$/,
+    story: ({ request, match }) => {
+      if (!mode || !page || request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
+      const item =
+        storyAccountId() === storyViewerId ? page.items.find(({ loan }) => loan.id === match?.[1]) : undefined;
+      return item ? { status: 200, item, boundary: page.boundary, headers: privateResponse } : notFound;
     },
   },
   { method: 'POST', path: '/v1/copy-loans', story: ({ request }) => write(request, 'create') },
