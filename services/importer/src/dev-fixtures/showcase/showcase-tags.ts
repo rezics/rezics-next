@@ -71,6 +71,7 @@ import {
   planVndbPublicTags,
   readVndbPublicTagBindings,
   vndbPublicTagVocabularyAdmission,
+  vndbTagWorksOverCapacity,
   type AdmittedPublicTag,
   type VndbPublicTagKnownBindings,
   type VndbPublicTagPlan,
@@ -253,6 +254,7 @@ export async function projectShowcaseTagTables(
   dictionary: Map<string, VndbPublicTagDictionaryRow>;
   sourceParents: ShowcaseTagSourceParent[];
   invalidParentTags: string[];
+  incompleteTagWorks: readonly string[];
 }> {
   const selected = selectedWorkIds(selectedVids);
   const gaps: CrossMediaGap[] = [];
@@ -261,22 +263,41 @@ export async function projectShowcaseTagTables(
     gaps.push(safeTagRow(table, record, reason));
   };
   const associations: Row[] = [];
+  const incompleteTagWorks = new Set<string>();
+  const sourceTagsByWork = new Map<string, Set<string>>();
   const needed = new Set<string>();
   let associationCount = 0;
   const admittedAssociations = new Set<string>();
   for await (const row of input.rows('vndb', 'tags_vn')) {
     const vid = typeof row.vid === 'string' ? row.vid : undefined;
     if (!vid || !selected.has(vid)) continue;
+    const projected = tryProjectAssociation(row);
+    const validVote =
+      projected &&
+      !projected.ignore &&
+      !projected.lie &&
+      Number.isInteger(projected.vote) &&
+      projected.vote >= 1 &&
+      projected.vote <= 3;
+    // Count distinct possible associations before filtering to already reviewed Concepts.
+    // The 65th identity proves this Work cannot have a complete selected tag request.
+    if (projected && validVote && !incompleteTagWorks.has(vid)) {
+      const sourceTags = sourceTagsByWork.get(vid) ?? new Set<string>();
+      sourceTags.add(projected.tag);
+      if (sourceTags.size > vndbPublicTagLimits.perWork) {
+        incompleteTagWorks.add(vid);
+        sourceTagsByWork.delete(vid);
+      } else sourceTagsByWork.set(vid, sourceTags);
+    }
     let admittedKey: string | undefined;
     if (admittedCodes) {
-      if (!admittedCodes.has(String(row.tag))) continue;
-      const projected = tryProjectAssociation(row);
-      if (!projected || projected.ignore || projected.lie || projected.vote < 1 || projected.vote > 3) continue;
+      if (!projected || !validVote || !admittedCodes.has(projected.tag)) continue;
       const key = `${vid}:${projected.tag}`;
       if (admittedAssociations.has(key)) continue;
       admittedKey = key;
     }
     if (associationCount >= vndbPublicTagLimits.associations) {
+      incompleteTagWorks.add(vid);
       if (!truncated.value) gap('tags_vn', row, 'Selected tag associations exceed the bounded import cap');
       truncated.value = true;
       continue;
@@ -284,7 +305,6 @@ export async function projectShowcaseTagTables(
     associationCount += 1;
     if (admittedKey) admittedAssociations.add(admittedKey);
     associations.push(row);
-    const projected = tryProjectAssociation(row);
     if (projected) needed.add(projected.tag);
     else if (typeof row.tag === 'string' && tagId.test(row.tag)) needed.add(row.tag);
   }
@@ -493,6 +513,7 @@ export async function projectShowcaseTagTables(
     dictionary,
     sourceParents,
     invalidParentTags: [...invalidParentTags].sort(),
+    incompleteTagWorks: [...incompleteTagWorks],
   };
 }
 
@@ -727,10 +748,15 @@ export async function prepareShowcaseTags(input: {
     invalidParentTags: planned.invalidParentTags,
     bindings,
   });
-  const admitted = withholdShowcaseTagAssociations(planned.admitted, parents.unavailableTagCodes);
+  const tagRefreshWithheld = [
+    ...new Set([...projected.incompleteTagWorks, ...vndbTagWorksOverCapacity(planned.admitted)]),
+  ];
+  const selectedVids = input.selectedVids.filter((id) => !tagRefreshWithheld.includes(id));
+  const selectedAssociations = planned.admitted.filter(({ vid }) => !tagRefreshWithheld.includes(vid));
+  const admitted = withholdShowcaseTagAssociations(selectedAssociations, parents.unavailableTagCodes);
   const withParentGaps = { ...planned, gaps: mergeGaps([...planned.gaps, ...parents.gaps]) };
   const ratingAcquisition = await acquireShowcaseVndbTagRatings({
-    selectedVids: input.selectedVids,
+    selectedVids,
     admitted,
     bindings,
     identity: tagRatingIdentity,
@@ -740,17 +766,24 @@ export async function prepareShowcaseTags(input: {
   return {
     ...planned,
     admitted,
+    truncated: planned.truncated || tagRefreshWithheld.length > 0,
     bindings,
     associationBindings: associationBindings(admitted, bindings),
-    tagAssociationWithdrawals: associationWithdrawals(planned.admitted, parents.unavailableTagCodes),
+    tagAssociationWithdrawals: associationWithdrawals(selectedAssociations, parents.unavailableTagCodes),
     tagParentEvidence: parents.tagParentEvidence,
     parentBindingGaps: parents.gaps,
     tagParentRefreshes: tagParentRefreshes(projected, planned, parents.gaps, bindings),
-    gaps: withParentGaps.gaps,
-    associationRefreshes: associationRefreshes(withParentGaps, input.selectedVids),
+    gaps: mergeGaps([
+      ...withParentGaps.gaps,
+      ...tagRefreshWithheld.map((vid) =>
+        safeTagRow('tags_vn', { vid }, 'Selected work tag associations exceed the bounded import cap'),
+      ),
+    ]),
+    associationRefreshes: associationRefreshes(withParentGaps, selectedVids),
     vocabularyAdmission: vndbPublicTagVocabularyAdmission(bindings, admitted, ratingAcquisition.snapshots),
     tagWeightObservations: ratingAcquisition.observations,
-    tagWeightRefreshes: [...new Set(input.selectedVids)],
+    tagWeightRefreshes: [...new Set(selectedVids)],
+    tagRefreshWithheld,
   };
 }
 
@@ -776,10 +809,15 @@ export async function importShowcaseTags(input: {
     invalidParentTags: planned.invalidParentTags,
     bindings,
   });
-  const admitted = withholdShowcaseTagAssociations(planned.admitted, parents.unavailableTagCodes);
+  const tagRefreshWithheld = [
+    ...new Set([...projected.incompleteTagWorks, ...vndbTagWorksOverCapacity(planned.admitted)]),
+  ];
+  const selectedVids = input.selectedVids.filter((id) => !tagRefreshWithheld.includes(id));
+  const selectedAssociations = planned.admitted.filter(({ vid }) => !tagRefreshWithheld.includes(vid));
+  const admitted = withholdShowcaseTagAssociations(selectedAssociations, parents.unavailableTagCodes);
   const withParentGaps = { ...planned, gaps: mergeGaps([...planned.gaps, ...parents.gaps]) };
   const ratingAcquisition = await acquireShowcaseVndbTagRatings({
-    selectedVids: input.selectedVids,
+    selectedVids,
     admitted,
     bindings,
     identity: tagRatingIdentity,
@@ -794,6 +832,7 @@ export async function importShowcaseTags(input: {
     port: input.port,
     bindings,
     admitted,
+    tagRefreshWithheld,
     ratings: ratingAcquisition.snapshots,
     ...(input.destination ? { destination: input.destination } : {}),
   });
@@ -810,13 +849,13 @@ export async function importShowcaseTags(input: {
     tagParentEvidence: parents.tagParentEvidence,
     parentBindingGaps: parents.gaps,
     tagParentRefreshes: tagParentRefreshes(projected, planned, parents.gaps, bindings),
-    truncated: planned.truncated,
+    truncated: planned.truncated || tagRefreshWithheld.length > 0,
     bindings,
     associationBindings: associationBindings(admitted, bindings),
-    tagAssociationWithdrawals: associationWithdrawals(planned.admitted, parents.unavailableTagCodes),
-    associationRefreshes: associationRefreshes(withImportGaps, input.selectedVids),
+    tagAssociationWithdrawals: associationWithdrawals(selectedAssociations, parents.unavailableTagCodes),
+    associationRefreshes: associationRefreshes(withImportGaps, selectedVids),
     tagWeightObservations: ratingAcquisition.observations,
-    tagWeightRefreshes: [...new Set(input.selectedVids)],
+    tagWeightRefreshes: [...new Set(selectedVids)],
   };
 }
 
