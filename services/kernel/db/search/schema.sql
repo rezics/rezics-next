@@ -1300,14 +1300,20 @@ CREATE FUNCTION search.mark_public_filter_repair_copy() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF TG_OP = 'DELETE' THEN
-    PERFORM search.advance_public_filter_repair_authority(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16);
-  ELSE
+  IF TG_OP='DELETE' THEN
+    IF OLD.kind='schema:Book' THEN
+      -- Physical removal erases the keyed witness and invalidates older lane cuts.
+      INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision,book_rank_floor)
+      VALUES (OLD.prefix||'discovery-g'||OLD.generation, (OLD.route/16)%4, 1, 1)
+      ON CONFLICT (physical_target,lane) DO UPDATE SET revision=a.revision+1,book_rank_floor=a.revision+1;
+    ELSE
+      PERFORM search.advance_public_filter_repair_authority(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16);
+    END IF;
+  ELSIF NEW.kind<>'schema:Book' OR NOT NEW.settled THEN
     PERFORM search.advance_public_filter_repair_authority(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
   END IF;
   RETURN NULL;
-END
-$$;
+END $$;
 
 
 --
@@ -2472,6 +2478,33 @@ $$;
 
 
 --
+-- Name: stamp_discovery_book_rank_copy(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.stamp_discovery_book_rank_copy() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' THEN
+    IF (OLD.route,OLD.source_id,OLD.prefix,OLD.generation,OLD.kind) IS DISTINCT FROM
+       (NEW.route,NEW.source_id,NEW.prefix,NEW.generation,NEW.kind) THEN
+      RAISE EXCEPTION 'Discovery Book copy identity is immutable';
+    END IF;
+    NEW.book_rank_revision := OLD.book_rank_revision;
+  ELSE
+    NEW.book_rank_revision := NULL;
+  END IF;
+  IF NEW.settled THEN
+    INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision)
+    VALUES (NEW.prefix||'discovery-g'||NEW.generation, (NEW.route/16)%4, 1)
+    ON CONFLICT (physical_target,lane) DO UPDATE SET revision=a.revision+1
+    RETURNING revision INTO NEW.book_rank_revision;
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: subject_ack_windows_v1(text, integer, integer); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2762,6 +2795,8 @@ CREATE TABLE search.discovery_copy (
     book_withdrawal_position bigint,
     book_withdrawal_revision bigint,
     book_withdrawal_command bigint,
+    book_rank_revision bigint,
+    CONSTRAINT discovery_copy_book_rank_revision_check CHECK (((book_rank_revision IS NULL) OR ((kind = 'schema:Book'::text) AND (book_rank_revision > 0)))),
     CONSTRAINT discovery_copy_book_withdrawal_check CHECK (((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 0) OR ((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 4) AND (kind = 'schema:Book'::text) AND deleted AND settled AND (book_withdrawal_epoch > 0) AND (book_withdrawal_position > 0) AND (book_withdrawal_revision > 0) AND (book_withdrawal_command > 0) AND (book_withdrawal_command <= "position")))),
     CONSTRAINT discovery_copy_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT discovery_copy_position_check CHECK (("position" >= 0)),
@@ -3961,6 +3996,8 @@ CREATE TABLE search.public_filter_repair_authority (
     lane integer NOT NULL,
     revision bigint DEFAULT 0 NOT NULL,
     subject_pages bytea,
+    book_rank_floor bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT public_filter_repair_authority_book_rank_floor_check CHECK (((book_rank_floor >= 0) AND (book_rank_floor <= revision))),
     CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane <= 3))),
     CONSTRAINT public_filter_repair_authority_revision_check CHECK ((revision >= 0)),
     CONSTRAINT subject_ack_page_clock CHECK (((subject_pages IS NULL) OR ((physical_target = '@source'::text) AND (octet_length(subject_pages) = 512))))
@@ -5282,6 +5319,13 @@ ALTER TABLE ONLY search.type_collection_rank_settlement
 
 
 --
+-- Name: discovery_copy_book_rank_revision; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_copy_book_rank_revision ON search.discovery_copy USING btree (prefix, generation, (((route / 16) % 4)), book_rank_revision) WHERE ((kind = 'schema:Book'::text) AND (book_rank_revision IS NOT NULL));
+
+
+--
 -- Name: discovery_copy_book_withdrawal; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -5804,6 +5848,20 @@ CREATE INDEX type_collection_rank_dirty_target ON search.type_collection_rank_di
 --
 
 CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, subject_type, count_key, name_key, subject) INCLUDE (security_revision);
+
+
+--
+-- Name: discovery_copy discovery_book_rank_copy_insert; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_rank_copy_insert BEFORE INSERT ON search.discovery_copy FOR EACH ROW WHEN ((new.kind = 'schema:Book'::text)) EXECUTE FUNCTION search.stamp_discovery_book_rank_copy();
+
+
+--
+-- Name: discovery_copy discovery_book_rank_copy_update; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_rank_copy_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((old.kind = 'schema:Book'::text) OR (new.kind = 'schema:Book'::text))) EXECUTE FUNCTION search.stamp_discovery_book_rank_copy();
 
 
 --

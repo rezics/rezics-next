@@ -465,6 +465,25 @@ the Book is already indexed before it matches the word range.
 [Physical copy authority](../../../services/kernel/db/search/schema.sql) ·
 [Catalogue freshness](../../filtered-lists.md#freshness)
 
+Discovery now records the last settled rank revision on each keyed Book copy. The same lane
+advance already required for settlement assigns that revision. An unresolved intent preserves
+the previous stamp and remains pending. A settled withdrawal stays addressable as a deleted
+copy. Removing the copy records a floor on the same lane so an older reader can detect lost
+membership evidence. The delta seeks by physical generation, lane and revision and keeps
+one copy stamp per key, with an added partial index. The independent PostgreSQL control
+observes one authority advance per intent or settlement, no advance when replay retains
+no action, and no committed stamp from a rolled-back settlement. A normal Book projection
+retains the changed key at the version in its scripted refresh-visible receipt.
+[Copy stamping](../../../services/kernel/db/search/migrations/20261203044500_stamped_discovery_book_copies.sql) ·
+[Publisher and delta receipts](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-rank-stamp-pg19/native.log)
+
+The Book stamp can enumerate changed Book keys. The original PIT still owns mixed-corpus score
+statistics. A non-Book update and a Book that fails the filter can change scores in a new PIT.
+Keep that distinction when using the copied keys to check the original ranked prefix. Serve a
+moved cut only under the pinned ranking contract or with an exact current prefix proof. Direct
+engine changes also need independent physical evidence. PIT binding and these consumer checks
+remain open after the publisher change.
+
 The Book publisher now stores the original epoch and privacy position for each home with the exact
 published view. FINAL can reuse that baseline after binding its root and continuity clock. It still
 reads current privacy heads, original and terminal privacy points and the whole-query change witness.
