@@ -207,10 +207,12 @@ test('chapter languages freeze authored bodies, select preferred keys, preserve 
 test('prepared release ingests more than one page of language alternatives and activates one complete selection', async () => {
   const book = await f.native.thread('published');
   const source = await f.native.thread('published', fromPlainText('A separately authored language body.'));
+  const translation = await f.native.thread('published', fromPlainText('A distinct translation body.'));
   const catalogueId = book.firstPost.id;
   const path = `/v1/hostedCatalogues/${catalogueId}`;
   const occurrenceId = f.newOccurrenceIdFor(catalogueId);
   const target = f.target(source);
+  const translationTarget = f.target(translation);
   const partId = f.newOccurrenceIdFor(catalogueId);
   const created = await f.native.command('/v1/hostedCatalogues', {
     postId: catalogueId,
@@ -222,6 +224,7 @@ test('prepared release ingests more than one page of language alternatives and a
   });
   let head = created.revisionId;
   const languageKeys = Array.from({ length: 25 }, (_, index) => `en-x-l${index}`);
+  const translationLanguage = languageKeys.at(-1)!;
   for (const language of languageKeys) {
     const bound = await f.native.command(
       `${path}/occurrences/${occurrenceId}:bindLanguage`,
@@ -229,7 +232,7 @@ test('prepared release ingests more than one page of language alternatives and a
         expectedRevisionId: head,
         language,
         title: `Authored ${language}`,
-        target,
+        target: language === translationLanguage ? translationTarget : target,
       },
       200,
     );
@@ -297,13 +300,25 @@ test('prepared release ingests more than one page of language alternatives and a
   }
   expect(steps).toBeGreaterThanOrEqual(4);
   expect((await f.native.call('POST', `${stage}:seal`, {})).status).toBe(200);
+  const stagedTargets = await f.native.pool.query<{ observed: string; retained: string }>(
+    `SELECT stage.target_observation_count::text AS observed,
+       (SELECT count(*)::text FROM content.hosted_publication_staging_target target
+        WHERE (target.route,target.catalogue_id,target.stage_id)=(stage.route,stage.catalogue_id,stage.stage_id))
+        AS retained
+     FROM content.hosted_publication_staging stage
+     WHERE stage.route=$1 AND stage.catalogue_id=$2 AND stage.stage_id=$3 AND stage.status='sealed'`,
+    [routeOf(catalogueId), catalogueId, stageId],
+  );
+  expect(stagedTargets.rows).toEqual([{ observed: '2', retained: '2' }]);
   result = await f.native.call('POST', `${stage}:startActivation`, {});
   expect(result.status, JSON.stringify(result.value)).toBe(200);
+  expect(result.value).toMatchObject({ checkedTargetCount: '0', totalTargetCount: '3' });
   for (let step = 0; result.value.state !== 'ready'; step++) {
     expect(step).toBeLessThan(8);
     result = await f.native.call('POST', `${stage}:advanceActivation`, {});
     expect(result.status, JSON.stringify(result.value)).toBe(200);
   }
+  expect(result.value).toMatchObject({ checkedTargetCount: '3', totalTargetCount: '3' });
   const activated = await f.native.call('POST', `${stage}:activate`, {});
   expect(activated.status, JSON.stringify(activated.value)).toBe(200);
   const query = `kind=publication&revisionId=${activated.value.publicationId}`;
@@ -323,27 +338,20 @@ test('prepared release ingests more than one page of language alternatives and a
   expect([...first.value.items, ...next.value.items].map((item: { language: string }) => item.language)).toEqual(
     languageKeys,
   );
-  const exact = await f.native.call(
-    'GET',
-    `${base}/body?${query}&language=${languageKeys[24]}&targetPostId=${target.postId}&targetRevisionId=${target.revisionId}&targetSha256=${target.sha256}`,
-    undefined,
-    { anonymous: true },
-  );
-  expect(exact.value.selectedLanguage).toBe(languageKeys[24]);
-  expect(exact.value.document.sha256).toBe(target.sha256);
+  const exactPath = `${base}/body?${query}&language=${translationLanguage}&targetPostId=${translationTarget.postId}&targetRevisionId=${translationTarget.revisionId}&targetSha256=${translationTarget.sha256}`;
+  const exact = await f.native.call('GET', exactPath, undefined, { anonymous: true });
+  expect(exact.status).toBe(200);
+  expect(exact.value.selectedLanguage).toBe(translationLanguage);
+  expect(exact.value.document.sha256).toBe(translationTarget.sha256);
   await f.native.command(`${stage}:cancel`, {}, 200);
-  await cleanupStage(catalogueId, stageId);
-  const afterCleanup = await f.native.call(
-    'GET',
-    `${base}/body?${query}&language=${languageKeys[24]}&targetPostId=${target.postId}&targetRevisionId=${target.revisionId}&targetSha256=${target.sha256}`,
-    undefined,
-    { anonymous: true },
-  );
-  expect(afterCleanup.value.document).toEqual(exact.value.document);
+  await expect(cleanupStage(catalogueId, stageId)).rejects.toThrow('Sealed hosted publication staging is retained');
+  const retained = await f.native.call('GET', exactPath, undefined, { anonymous: true });
+  expect(retained.status).toBe(200);
+  expect(retained.value.document).toEqual(exact.value.document);
   expect(
-    (await readHostedLanguageNamespaceBinding(f.native.pool, catalogueId, stageId, occurrenceId, languageKeys[24]!))
+    (await readHostedLanguageNamespaceBinding(f.native.pool, catalogueId, stageId, occurrenceId, translationLanguage))
       ?.title,
-  ).toBe(`Authored ${languageKeys[24]}`);
+  ).toBe(`Authored ${translationLanguage}`);
 });
 
 test('native account cleanup redacts private language facts without changing a published namespace snapshot', async () => {

@@ -319,6 +319,8 @@ test('mounted whole and nested selection builds complete private candidates with
         nativeSteps: string;
         advanceReceipts: string;
         candidatePages: string;
+        stageTargetCount: string;
+        targetRows: string;
       }>(
         `SELECT
            (SELECT count(*)::text FROM content.hosted_publication_staging_candidate
@@ -329,7 +331,11 @@ test('mounted whole and nested selection builds complete private candidates with
             WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3 AND result_preparation IS NOT NULL)
             AS "advanceReceipts",
            (SELECT count(*)::text FROM content.hosted_version_release_candidate_page
-            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3) AS "candidatePages"`,
+            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3) AS "candidatePages",
+           (SELECT target_observation_count::text FROM content.hosted_publication_staging
+            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3) AS "stageTargetCount",
+           (SELECT count(*)::text FROM content.hosted_publication_staging_target
+            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3) AS "targetRows"`,
         [routeOf(book.catalogueId), book.catalogueId, retainedStageId],
       )
     ).rows[0];
@@ -475,6 +481,7 @@ test('mounted whole and nested selection builds complete private candidates with
   );
   expect(replayedStep.status).toBe(200);
   expect(replayedStep.value).toEqual(wholeStep.value);
+  expect(await retainedCounts(stageId)).toMatchObject({ stageTargetCount: '1', targetRows: '1' });
 
   const secondStageStartBody = {
     stageId: book.newId(),
@@ -572,6 +579,17 @@ test('mounted whole and nested selection builds complete private candidates with
     candidate: { placementCount: '3', sealed: true },
     candidateReady: true,
   });
+  const selectedCounts = await retainedCounts(selectedStartBody.stageId);
+  expect(selectedCounts).toMatchObject({ stageTargetCount: '1', targetRows: '1' });
+  const replayedSelectionStep = await f.native.call(
+    'POST',
+    `${selectedStage}:advance`,
+    { stepId: selectionStepId },
+    { key: selectionStepKey },
+  );
+  expect(replayedSelectionStep.status).toBe(200);
+  expect(replayedSelectionStep.value).toEqual(settled.value);
+  expect(await retainedCounts(selectedStartBody.stageId)).toEqual(selectedCounts);
 
   const revisedDraft = await f.native.call('POST', `${book.path}:appendRootChapter`, {
     expectedRevisionId: book.created.revisionId,

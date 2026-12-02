@@ -573,6 +573,11 @@ one exact target page outside the command checkout. The stage-locked command rec
 opening and staged page before retaining observations against that pass's fixed vector; stale concurrent pages
 conflict and cancellation keeps the stage-row serialization order.
 
+Activation initializes each pass from the sealed stage's count of distinct chapter and language targets.
+Staging adds new exact target keys and their count under the same stage lock and transaction. Exact replay
+returns the stored result before target writes. Target-row cleanup requires terminal unsealed staging.
+The pass adds its current opening, then deducts the overlap if the same exact target appears on a stage page.
+
 Ordinary partition log position is not an authority epoch; home movement changes its generation. The 4,096-home
 vector bounds topology work, not Book size. This fixed-home vector supersedes the proposed universal singleton lock.
 

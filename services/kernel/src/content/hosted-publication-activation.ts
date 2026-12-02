@@ -112,6 +112,7 @@ type CandidateRow = QueryResultRow & {
   stage_expires_at: string;
   stage_expired: boolean;
   language_occurrence_count: string;
+  target_observation_count: string;
 };
 
 type PreparedActivationObservation = Readonly<{
@@ -131,7 +132,6 @@ type PreparedActivationAdvance = Readonly<{
   page: Readonly<{ items: readonly HostedPublicationActivationTarget[]; next: HostedPublicationTargetCursor | null }>;
   opening: HostedChapterTarget;
   openingNeedsObservation: boolean;
-  stageTargetCount: bigint | null;
   observations: readonly PreparedActivationObservation[];
   refusal: HostedPublicationActivationIneligibleError['reason'] | null;
 }>;
@@ -329,7 +329,7 @@ async function readCandidate(
          candidate.placement_count::text,candidate.chapter_count::text,candidate.source_revision_id,
          candidate.expected_head_revision_id,candidate.expected_publication_id,
          candidate.initiator_account_id,candidate.owner_epoch::text,candidate.status,
-         stage.status AS stage_status,stage.language_occurrence_count::text,
+         stage.status AS stage_status,stage.language_occurrence_count::text,stage.target_observation_count::text,
          to_char(stage.expires_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stage_expires_at,
          (stage.expires_at<=$4::timestamptz) AS stage_expired
        FROM content.hosted_version_release_candidate candidate
@@ -440,23 +440,6 @@ async function insertVector(
   );
 }
 
-async function stageTargetCount(
-  tx: CommandTransaction,
-  route: number,
-  catalogueId: string,
-  stageId: string,
-): Promise<bigint> {
-  const row = (
-    await tx.query<{ target_count: string }>(
-      `SELECT count(*)::text AS target_count
-       FROM content.hosted_publication_staging_target
-       WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
-      [route, catalogueId, stageId],
-    )
-  ).rows[0];
-  return BigInt(row?.target_count ?? '0');
-}
-
 /** Begin currentness checks for one immutable, sealed candidate. The full
  * installed vector is captured before any fresh target or container read. */
 export function startHostedPublicationActivation(
@@ -504,7 +487,8 @@ export function startHostedPublicationActivation(
     const vector = await capturePublicationAuthorityVector(tx as AccessClient);
     const passId = newId(route);
     const activationRevisionId = newId(route);
-    const totalTargets = (await stageTargetCount(tx, route, catalogueId, stageId)) + 1n;
+    // Each pass starts with the sealed chapter target count and resolves its own opening.
+    const totalTargets = BigInt(candidate.target_observation_count) + 1n;
     await tx.query(
       `INSERT INTO content.hosted_publication_activation
          (route,catalogue_id,stage_id,initiator_account_id,owner_epoch,pass_id,activation_revision_id,
@@ -763,6 +747,7 @@ function sameCandidate(left: CandidateRow, right: CandidateRow): boolean {
     left.owner_epoch === right.owner_epoch &&
     left.status === right.status &&
     left.stage_status === right.stage_status &&
+    left.target_observation_count === right.target_observation_count &&
     left.stage_expires_at === right.stage_expires_at &&
     left.stage_expired === right.stage_expired
   );
@@ -850,7 +835,6 @@ async function prepareActivationAdvance(
       }
       const pageLimit = openingNeedsObservation ? AUTHORITY_PAGE_SIZE - 1 : AUTHORITY_PAGE_SIZE;
       const page = await readActivationPageForPreparation(client, route, catalogueId, stageId, cursor, pageLimit);
-      const targetCount = resetting ? await stageTargetCount(readClient, route, catalogueId, stageId) : null;
       return {
         frontier,
         candidate,
@@ -862,7 +846,6 @@ async function prepareActivationAdvance(
         page,
         opening,
         openingNeedsObservation,
-        stageTargetCount: targetCount,
       };
     })
   ).value;
@@ -1001,19 +984,15 @@ export function advanceHostedPublicationActivationAuthority(
       if (!observationsMatchPage(prepared))
         throw new HostedPublicationActivationConflictError('The authority observations do not cover the exact page');
 
-      const resetting = prepared.resetting;
-      if (resetting) {
-        if (!prepared.vector || prepared.stageTargetCount === null)
+      if (prepared.resetting) {
+        if (!prepared.vector)
           throw new HostedPublicationActivationConflictError('The restarted authority vector was not prepared');
-        const currentTargetCount = await stageTargetCount(tx, route, catalogueId, stageId);
-        if (currentTargetCount !== prepared.stageTargetCount)
-          throw new HostedPublicationActivationConflictError('The sealed target set changed during restart');
-        row = await resetPass(tx, row, prepared.passId, prepared.vector, prepared.stageTargetCount);
+        row = await resetPass(tx, row, prepared.passId, prepared.vector, BigInt(candidate.target_observation_count));
       }
 
       const opening = prepared.opening;
-      let checked = resetting ? 0n : BigInt(row.target_checked_count);
-      let total = resetting ? prepared.stageTargetCount! + 1n : BigInt(row.target_total_count);
+      let checked = BigInt(row.target_checked_count);
+      let total = BigInt(row.target_total_count);
       if (prepared.openingNeedsObservation) checked += 1n;
       for (const item of targetPage.items) {
         const duplicateOpening = sameTarget(item.target, opening);
