@@ -3,7 +3,7 @@ import { m } from '../../../../paraglide/messages.js';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
 import { GameFact } from './evidence';
-import { action } from './controls';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 
 type WorkReleaseCardView = Extract<
   NonNullable<GameReaderReady['workReleaseCards']>,
@@ -48,7 +48,9 @@ export function WorkReleaseComparison({
   ];
   return (
     <details className="mt-4 min-w-0 space-y-3 border-t border-border pt-3" data-slot="work-release-comparison">
-      <summary className={`${action} cursor-pointer font-medium`}>{m.game_reader_compare_title({}, o)}</summary>
+      <NativeDisclosureSummary className="min-h-7 py-1 text-sm font-medium">
+        {m.game_reader_compare_title({}, o)}
+      </NativeDisclosureSummary>
       <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {groups.map((group) => {
           const fields = group.properties.map((property) => card.fields[property]);

@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { pickText } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/load-subject';
 import { contextHref } from '../../pages/context-navigation';
@@ -36,7 +37,6 @@ import {
   GameFactRow,
   GameLeadContext,
   GameLeadFactRows,
-  gameDisclosureClass,
   gameFactListClass,
   type GameDestinations,
 } from './reading/presentation';
@@ -361,7 +361,9 @@ function GameWindow({
         </GameDestination>
       ) : null}
       <details data-slot="game-release-destination" className="min-w-0 rounded-lg border border-border">
-        <summary className={cn(gameDisclosureClass, 'px-4 py-3')}>{m.subject_editions({}, o)}</summary>
+        <NativeDisclosureSummary className="px-4 py-3 text-sm font-medium text-primary">
+          {m.subject_editions({}, o)}
+        </NativeDisclosureSummary>
         <section
           key={window.revision}
           aria-label={m.subject_editions({}, o)}
@@ -601,7 +603,9 @@ function GameWindow({
                         }
                         className="min-w-0"
                       >
-                        <summary className={cn(gameDisclosureClass, 'py-2')}>{groups[group.id]}</summary>
+                        <NativeDisclosureSummary className="py-2 text-sm font-medium text-primary">
+                          {groups[group.id]}
+                        </NativeDisclosureSummary>
                         <div className="pt-2">{content}</div>
                       </details>
                     </div>
@@ -611,7 +615,9 @@ function GameWindow({
             </>
           )}
           <details className="min-w-0 border-t border-border pt-3">
-            <summary className={cn(gameDisclosureClass, 'py-2')}>{m.subject_sources({}, o)}</summary>
+            <NativeDisclosureSummary className="py-2 text-sm font-medium text-primary">
+              {m.subject_sources({}, o)}
+            </NativeDisclosureSummary>
             <section className="space-y-2">
               <h3 className="font-semibold">{m.music_reader_source_evidence({}, o)}</h3>
               <p>{m.music_reader_source_editorial({}, o)}</p>
@@ -638,7 +644,9 @@ function GameWindow({
             </Link>
           </nav>
           <details data-slot="game-reading-details" className="min-w-0 border-t border-border pt-3">
-            <summary className={cn(gameDisclosureClass, 'py-2')}>{m.literary_reader_about_reading({}, o)}</summary>
+            <NativeDisclosureSummary className="py-2 text-sm font-medium text-primary">
+              {m.literary_reader_about_reading({}, o)}
+            </NativeDisclosureSummary>
             <p className="text-sm text-muted-foreground">{m.game_reader_scope({}, o)}</p>
             <p className="text-sm text-muted-foreground">{m.game_reader_return({}, o)}</p>
             <div className="rounded-lg border border-border p-3 space-y-2" data-slot="game-window-address">

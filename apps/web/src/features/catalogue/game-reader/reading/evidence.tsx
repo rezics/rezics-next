@@ -5,7 +5,7 @@ import { historicalStatement } from '../../release-fidelity/model';
 import { useWorkReading, type WorkReadingLink } from '../../work-reading-port';
 import { gameDateLabel, gameDatePresentation } from '../date';
 import type { GameReaderReady, GameStatement } from '../model';
-import { action } from './controls';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 
 type FactProps = {
   statement: GameStatement;
@@ -90,7 +90,9 @@ export function GameEvidence({
         data-slot="game-fact-evidence"
         className="min-w-0 overflow-hidden rounded-md border border-border text-sm"
       >
-        <summary className={`${action} cursor-pointer`}>{m.game_reader_evidence({}, o)}</summary>
+        <NativeDisclosureSummary className="min-h-7 px-2 py-1 text-sm">
+          {m.game_reader_evidence({}, o)}
+        </NativeDisclosureSummary>
         <div className="min-w-0 space-y-3 border-t border-border bg-muted/20 p-3">
           {qualifiers}
           {statement.property.data_type === 'time' ? (

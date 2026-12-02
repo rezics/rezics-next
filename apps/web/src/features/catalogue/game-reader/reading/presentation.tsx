@@ -89,9 +89,6 @@ export function GameFactRow({
   );
 }
 
-export const gameDisclosureClass =
-  'min-w-0 cursor-pointer list-none text-sm font-medium text-primary underline-offset-4 hover:underline marker:content-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&::-webkit-details-marker]:hidden';
-
 export function GameDestination({ className, children, ...props }: ComponentProps<'a'>) {
   return (
     <a
