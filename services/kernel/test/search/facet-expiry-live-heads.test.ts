@@ -46,8 +46,9 @@ test('facet preparation expires only indexed live heads across retired history',
   const fixtures: { definition: string; observation: string; generation: string }[] = [];
 
   const key = (consumer: string, digest: string, observation: string) => {
-    const definition = hash({ consumer, property: 'type', meaning: digest });
-    const generation = hash({ observation, property: 'type' });
+    const operands = { property: 'type', kinds: null, text: null, textField: null, creditQualifiers: null };
+    const definition = hash({ consumer, meaning: digest, ...operands });
+    const generation = hash({ observation, ...operands });
     fixtures.push({ definition, observation, generation });
     return { definition, generation };
   };
@@ -101,7 +102,8 @@ test('facet preparation expires only indexed live heads across retired history',
       search: {} as never,
       clock: () => new Date(now),
     });
-    await storage.prepareFacetStep(
+    const meter = cost();
+    const ready = await storage.prepareFacetStep(
       {
         filterDocument: undefined,
         text: undefined,
@@ -114,9 +116,9 @@ test('facet preparation expires only indexed live heads across retired history',
         snapshot: { kind: 'prepared', observation, build: 'build', generation: 1n },
       },
       { deadline },
-      cost(),
+      meter,
     );
-    return generation;
+    return { generation, ready, meter };
   };
 
   try {
@@ -125,7 +127,7 @@ test('facet preparation expires only indexed live heads across retired history',
       { generation: 'expired-building', state: 'building', expires: now - 1, lease: 0 },
       { generation: 'retained-ready', state: 'ready', expires: now + 86_400_000, lease: 0 },
     ]);
-    const created = await prepare(
+    const { generation: created } = await prepare(
       'consumer-building-expired',
       'meaning-building-expired',
       'observation-building-expired',
@@ -184,6 +186,32 @@ test('facet preparation expires only indexed live heads across retired history',
       expect(sql).toContain('WHERE partition_no=$1 AND definition=$2');
       expect(sql).not.toContain("state<>'retired'");
     }
+
+    const third = key('consumer-exact-ready', 'meaning-exact-ready', 'observation-exact-ready');
+    const expires = now + 86_400_000;
+    await seed(third.definition, 'observation-exact-ready', [
+      { generation: 'expired-sibling', state: 'building', expires: now - 1, lease: 0 },
+      { generation: third.generation, state: 'ready', expires, lease: 0 },
+    ]);
+    const beforeReady = queries.length;
+    const checked = await prepare('consumer-exact-ready', 'meaning-exact-ready', 'observation-exact-ready');
+    expect(checked).toMatchObject({ generation: third.generation, ready: true, meter: { resultWrites: 1 } });
+    expect(queries.slice(beforeReady)).toHaveLength(1);
+    const thirdRows = (
+      await native.query(
+        `SELECT generation,state,expires_at,lease_until,version FROM search.facet_generation
+         WHERE partition_no=$1 AND definition=$2`,
+        [partition, third.definition],
+      )
+    ).rows;
+    expect(thirdRows.find((row) => row.generation === third.generation)).toMatchObject({
+      state: 'ready',
+      expires_at: String(expires),
+      lease_until: '0',
+      version: '1',
+    });
+    expect(thirdRows.find((row) => row.generation === 'expired-sibling')?.state).toBe('retired');
+    expect(thirdRows.filter((row) => row.state === 'retired')).toHaveLength(257);
   } finally {
     for (const fixture of fixtures)
       await native.query('DELETE FROM search.facet_generation WHERE partition_no=$1 AND definition=$2', [
