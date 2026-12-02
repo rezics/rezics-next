@@ -703,17 +703,23 @@ bind the same native observation and START still proves its own reference and pe
 [Native reference control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
 [Request wiring](../../../services/kernel/src/search/public-filter-consumer.ts)
 
-In an isolated PostgreSQL comparison, the handoff returned the exact parent proof and a
-START in the same repeatable-read transaction consumed it. It produced the original START
-row and started the same page with no second execution of the parent proof. START still
-read its own lease and compiler-only pending keys. START withheld on a missing lease or
-a receipt with a mismatched parent, child, definition, incarnation, owner epoch, coverage
-generation or withdrawal bytes. Extra pending compiler scope returned the original refusal.
-The second proof carries a fixed 41-key charge before changed tag entries. The comparison
-does not price the final transaction and response shape. Share the proof only inside a
-transaction that binds the exact adopted observation and its first page. Dispatch engine
-requests outside that transaction. Keep the independent
-post-ranked FINAL so commits after START still prevent disclosure when they affect the result.
+On the fresh settled-withdrawal Book path, handoff, first-page planning and START now
+commit in one repeatable-read transaction. START consumes the exact parent proof returned
+by handoff. It still checks its own lease, last-home root, current coverage changes and
+compiler-only pending keys. Engine requests run outside this transaction. The independent
+post-rank FINAL can see commits made after START and withhold the result. Detached capture
+and cursor restoration keep their own roles.
+
+The PostgreSQL regression starts the same exact page as the original control with 41 fewer
+input keys in the stable case. A missing reference or mismatched observation withholds START.
+Rolling back after START removes the page start and leaves the original claim retained.
+The earlier wider control also withheld START on altered coverage bindings or extra pending
+compiler keys. Applying the 41-key reduction to the 986-key closure ledger gives 945,
+which leaves arithmetic room for the 44-key one-copy rank comparison. The actual combined
+HTTP path still needs a full work and correctness receipt. The transaction also introduces
+explicit begin and commit submissions where the old roles ran separately. Measure checkout
+wait, transaction residence and response latency together.
+[Native START regression](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Same-transaction control](../../../.temp/book-handoff-start-control/native.log)
 
 For each ranked Book PIT window, the committed reserve now precedes one combined index

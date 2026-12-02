@@ -7,7 +7,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { bookPreparationTiming } from '../search/book-preparation-timing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { nativePopulationStartId, readPublicFilterPopulation } from './public-filter-coverage-population.ts';
+import {
+  nativePopulationStartId,
+  readHandedOffDiscoveryStart,
+  readPublicFilterPopulation,
+} from './public-filter-coverage-population.ts';
 import {
   readOriginalPublicFilterProjectionPage,
   readRetainedPublicFilterProjectionPage,
@@ -737,11 +741,17 @@ type NativePreparationInput =
       coldEnrollment?: ColdEnrollmentRequest;
       recovery?: PublicSourceBootstrapRecovery;
     }>;
-type FreshPitTransfer = (
+export type FreshPitTransfer = (
   queried: PublicFilterQueriedObservation,
   previousWork: string,
   adoptedWork: string,
-) => Promise<{ transferred: boolean; cost: PublicFilterCost } | PublicFilterBindingFailure>;
+  page?: Readonly<{
+    context: PublicFilterConsumerContext;
+    plan(handoffCost: PublicFilterCost): Promise<void>;
+  }>,
+) => Promise<
+  { transferred: boolean; cost: PublicFilterCost; started?: PrivacyReductionObservation } | PublicFilterBindingFailure
+>;
 export type NativePublicFilterPreparation =
   | (Extract<PublicSourceBootstrapResult, { status: 'begun' }> & {
       enrollmentAdvanced?: true;
@@ -1146,6 +1156,17 @@ const handoffDiscoveryBookPit = handoffServingPit.replace(
     )}) proof WHERE b.book_withdrawals IS NOT NULL AND proof.generation>=b.coverage_generation
       AND i.physical_target ~ 'discovery-g[1-9][0-9]*$' LIMIT 1`,
 );
+export const handoffDiscoveryBookPitForPage = handoffDiscoveryBookPit
+  .replace('SELECT proof.tag_change_keys FROM (', 'SELECT proof.tag_change_keys,to_jsonb(proof) AS coverage FROM (')
+  .replace(
+    '/* handoff-retained-proof */',
+    `,population.coverage || jsonb_build_object(
+      'physical_target',i.physical_target,'incarnation',i.incarnation,'child_definition',i.read_definition,
+      'child_bootstrap',b.bootstrap,'observation',o.observation,'child_generation',b.coverage_generation,
+      'owner_epoch',i.owner_epoch,'book_withdrawals',b.book_withdrawals) AS coverage`,
+  )
+  .replace('/* handoff-moved-proof */', ',a.coverage')
+  .replace('/* handoff-returned-proof */', ',m.coverage::text AS proof');
 const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_bootstrap b
   CROSS JOIN LATERAL (${currentDiscoveryBookWithdrawalCoverage(
     '$1',
@@ -1167,33 +1188,40 @@ function checkDeadline(context: PublicFilterConsumerContext): void {
   if (!Number.isFinite(context.deadline) || context.deadline <= Date.now()) throw new BindingError('deadline');
 }
 /** Charge native release lookups as well as Source SQL, including failed submissions. */
+async function measureSourceQuery<T>(
+  cost: BindingCost,
+  text: string,
+  parameters: readonly unknown[],
+  dispatch: () => Promise<T>,
+): Promise<T> {
+  // Authored native point queries declare their complete keyed relation
+  // footprint. Reserve it before submission, including misses, CAS loss
+  // and thrown attempts. A joined result is not another native row.
+  const native = /^\s*\/\* semantic\.native-keyed:(\d+):(\d+)(?::(\d+))? \*\//.exec(text);
+  const writes = native !== null && /^\s*(?:\/\*[\s\S]*?\*\/\s*)*(?:INSERT|UPDATE|DELETE)\b/.test(text);
+  cost.statements++;
+  cost.inputKeys += native ? Number(native[2]) : parameters.length;
+  cost.bytes += Buffer.byteLength(text) + Buffer.byteLength(encode(parameters));
+  if (native) {
+    cost.rows += Number(native[1]);
+    cost.dependencyPoints += Number(native[1]);
+    cost.resultWrites += native[3] === undefined ? Number(writes) : Number(native[3]);
+  }
+  const result = await dispatch();
+  const { rowCount, rows } = result as QueryResult;
+  if (!native) {
+    cost.rows += rowCount ?? 0;
+    cost.dependencyPoints += rowCount ?? 0;
+  }
+  cost.bytes += Buffer.byteLength(encode(rows));
+  if (!native && /\b(INSERT|UPDATE|DELETE)\b/.test(text)) cost.resultWrites += rowCount ?? 0;
+  return result;
+}
+
 function measuredQueries<T>(cost: BindingCost, body: () => Promise<T>): Promise<T> {
   return withQueryAccounting(
     {
-      async query(text, parameters, dispatch) {
-        // Authored native point queries declare their complete keyed relation
-        // footprint. Reserve it before submission, including misses, CAS loss
-        // and thrown attempts. A joined result is not another native row.
-        const native = /^\s*\/\* semantic\.native-keyed:(\d+):(\d+)(?::(\d+))? \*\//.exec(text);
-        const writes = native !== null && /^\s*(?:\/\*[\s\S]*?\*\/\s*)*(?:INSERT|UPDATE|DELETE)\b/.test(text);
-        cost.statements++;
-        cost.inputKeys += native ? Number(native[2]) : parameters.length;
-        cost.bytes += Buffer.byteLength(text) + Buffer.byteLength(encode(parameters));
-        if (native) {
-          cost.rows += Number(native[1]);
-          cost.dependencyPoints += Number(native[1]);
-          cost.resultWrites += native[3] === undefined ? Number(writes) : Number(native[3]);
-        }
-        const result = await dispatch();
-        const { rowCount, rows } = result as QueryResult;
-        if (!native) {
-          cost.rows += rowCount ?? 0;
-          cost.dependencyPoints += rowCount ?? 0;
-        }
-        cost.bytes += Buffer.byteLength(encode(rows));
-        if (!native && /\b(INSERT|UPDATE|DELETE)\b/.test(text)) cost.resultWrites += rowCount ?? 0;
-        return result;
-      },
+      query: (text, parameters, dispatch) => measureSourceQuery(cost, text, parameters, dispatch),
       connection: (dispatch) => dispatch(),
     },
     body,
@@ -3661,8 +3689,12 @@ export function createNativePublicFilterSourceBinding(
           const definitionPayload = registration.registeredDefinition;
           const scopedWithdrawal = mixed && cut.row.withdrawal_digest !== null;
           const receiptCost = scopedWithdrawal ? DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS : 0;
-          const transfer: FreshPitTransfer = async (queried, previousWork, adoptedWork) => {
+          const transfer: FreshPitTransfer = async (queried, previousWork, adoptedWork, page) => {
             const q = structuredClone(queried);
+            const client = page && ports.search.coverageRoleClient?.(page.context, pool, 'REPEATABLE READ');
+            const pageId = page && ports.search.coverageStart(page.context);
+            if (page && (!scopedWithdrawal || !client || !pageId || page.context.deadline !== deadline))
+              return fail('binding_mismatch');
             const settled = await run({ deadline }, async (cost, store) => {
               if (
                 q.snapshot.kind !== 'pit' ||
@@ -3672,12 +3704,17 @@ export function createNativePublicFilterSourceBinding(
                 throw new BindingError('binding_mismatch');
               // The new UUID belongs to this invocation. Validate the current population and the
               // stored bytes from both owners before handing this exact physical receipt to its page.
-              const result = await store.query<{ bootstrap: string; tag_change_keys: number | null }>({
-                name: scopedWithdrawal
-                  ? 'semantic_discovery_book_withdrawal_pit_handoff_v5'
-                  : 'semantic_fresh_serving_pit_handoff_v4',
+              const query = {
+                name: page
+                  ? 'semantic_discovery_book_withdrawal_page_handoff_v1'
+                  : scopedWithdrawal
+                    ? 'semantic_discovery_book_withdrawal_pit_handoff_v6'
+                    : 'semantic_fresh_serving_pit_handoff_v5',
                 text: scopedWithdrawal
-                  ? handoffDiscoveryBookPit.replace('25:47:3', `${25 + receiptCost}:${47 + receiptCost}:3`)
+                  ? (page ? handoffDiscoveryBookPitForPage : handoffDiscoveryBookPit).replace(
+                      '25:47:3',
+                      `${25 + receiptCost}:${47 + receiptCost}:3`,
+                    )
                   : handoffServingPit,
                 values: [
                   id,
@@ -3704,10 +3741,15 @@ export function createNativePublicFilterSourceBinding(
                   bootstrap.consumer.incarnation,
                   [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
                 ],
-              });
+              };
+              type HandoffRow = { bootstrap: string; tag_change_keys: number | null; proof?: string };
+              const result = client
+                ? await measureSourceQuery(cost, query.text, query.values, () => client.query<HandoffRow>(query))
+                : await store.query<HandoffRow>(query);
               return {
                 transferred: result.rowCount === 1 && result.rows[0]?.bootstrap === id,
                 tagChangeKeys: result.rows[0]?.tag_change_keys,
+                proof: result.rows[0]?.proof,
                 cost,
               };
             });
@@ -3719,7 +3761,7 @@ export function createNativePublicFilterSourceBinding(
               scopedWithdrawal && settled.transferred
                 ? receiptCost - discoveryBookWithdrawalCurrentKeys(settled.tagChangeKeys) + 1
                 : 0;
-            return {
+            const handoff = {
               transferred: settled.transferred,
               cost: {
                 ...settled.cost,
@@ -3727,6 +3769,19 @@ export function createNativePublicFilterSourceBinding(
                 dependencyPoints: settled.cost.dependencyPoints - unused,
                 rows: settled.cost.rows - unused,
               },
+            };
+            if (!page || !client || !pageId || !handoff.transferred || !settled.proof) return handoff;
+            await page.plan(handoff.cost);
+            return {
+              ...handoff,
+              started: await readHandedOffDiscoveryStart(
+                pool,
+                nativeRouting,
+                { kind: 'population', queried: q, start: null, context: page.context },
+                ports.search,
+                ports.access,
+                { client, pageId, proof: settled.proof },
+              ),
             };
           };
           return {

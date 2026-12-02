@@ -165,7 +165,11 @@ export type PublicFilterSearchBindingPort = Readonly<{
   encodeState(value: unknown): string;
   encodedStateByteLength(value: unknown): number;
   decodeState<T>(value: string): T;
-  coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined;
+  coverageRoleClient?(
+    context: PublicFilterConsumerContext,
+    pool: Pool,
+    isolation?: 'REPEATABLE READ',
+  ): PoolClient | undefined;
   coverageStart(context: PublicFilterConsumerContext): string | null;
   readConsumerCustody(
     pool: Pool,

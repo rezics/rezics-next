@@ -7,6 +7,7 @@ import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './publi
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
 import type {
+  FreshPitTransfer,
   NativePublicFilterPublication,
   NativePublicFilterPublicationCompletion,
 } from '../semantic/public-filter-source-binding.ts';
@@ -1549,27 +1550,57 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       publicFilterSourceOrigin(config.source)?.pool !== config.pool
     )
       return run();
+    return commitPageTransaction(page, 'READ COMMITTED', run);
+  }
+  async function commitPageTransaction<T>(
+    page: Page,
+    isolation: 'READ COMMITTED' | 'REPEATABLE READ',
+    run: () => Promise<T>,
+  ): Promise<T> {
     return withBoundedCommandConnection(
       config.pool,
       page.context.deadline,
       async (client) => {
-        await page.m.sql('BEGIN ISOLATION LEVEL READ COMMITTED', [], true, client);
+        await page.m.sql(`BEGIN ISOLATION LEVEL ${isolation}`, [], true, client);
         // Reserve the boundary before the first role write. The bounded connection
         // rolls back or discards the session on loss of the native result.
         page.m.fundSql('COMMIT', []);
         page.roleClient = client;
         try {
-          await withPublicFilterRoleClient(page.context, config.pool, client, run);
+          const value = await withPublicFilterRoleClient(page.context, config.pool, client, run, isolation);
           const result = await client.query('COMMIT');
           if (result.command !== 'COMMIT') throw new ConsumerFailure('source_pending');
           page.m.cost.bytes += treeByteLength(result.rows, 'value');
           page.m.check();
+          return value;
         } finally {
           delete page.roleClient;
         }
       },
       { isUncertainSettledQueryError: () => true },
     );
+  }
+  function planPage(
+    page: Page,
+    id: string,
+    use: CustodyUse,
+    ceiling: number,
+    prefix?: PublicFilterConsumerRefill,
+    previous: string | null = null,
+  ) {
+    return pageControl(page, 'plan', use.observation, id, { points: 8, keys: 18, writes: 1 }, () => [
+      locatorHome(use.observation),
+      use.observation,
+      id,
+      use.token,
+      Date.now(),
+      page.context.deadline,
+      prefix?.execution ?? null,
+      prefix?.consumed ?? 0,
+      previous,
+      ceiling,
+      encodeState(page.m.cost),
+    ]);
   }
   async function beginPage(
     page: Page,
@@ -1587,25 +1618,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     )
       throw new ConsumerFailure('observation_lost');
     if (page.id !== null) {
-      if (page.queried?.snapshot.observation !== q.snapshot.observation || page.tail !== prefix?.execution)
+      if (!page.start || page.tail !== (prefix?.execution ?? null) || (!prefix && !isDeepStrictEqual(page.queried, q)))
         throw new ConsumerFailure('observation_lost');
       return;
     }
     const id = randomUUID();
     await commitPopulationRole(page, async () => {
-      await pageControl(page, 'plan', q.snapshot.observation, id, { points: 8, keys: 18, writes: 1 }, () => [
-        locatorHome(q.snapshot.observation),
-        q.snapshot.observation,
-        id,
-        use.token,
-        Date.now(),
-        page.context.deadline,
-        prefix?.execution ?? null,
-        prefix?.consumed ?? 0,
-        previous,
-        ceiling,
-        encodeState(page.m.cost),
-      ]);
+      await planPage(page, id, use, ceiling, prefix, previous);
       page.id = id;
       page.queried = q;
       page.use = use;
@@ -1613,6 +1632,46 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (!observationIsDisclosableFromUnknown(observed)) throw new ConsumerFailure('source_pending');
       page.start = observed.start;
     });
+  }
+  async function startHandedOffPage(
+    page: Page,
+    use: CustodyUse,
+    q: PublicFilterQueriedObservation,
+    ceiling: number,
+    transfer: FreshPitTransfer,
+    previous: string,
+    adopted: string,
+  ) {
+    const id = randomUUID();
+    const start = await commitPageTransaction(page, 'REPEATABLE READ', () =>
+      withPublicFilterCoverageStart(page.context, id, async () => {
+        const moved = await transfer(q, previous, adopted, {
+          context: page.context,
+          async plan(cost) {
+            page.m.takePreparation({ cost });
+            page.m.cost.frontierWrites += 2;
+            await planPage(page, id, use, ceiling);
+          },
+        });
+        if (!('transferred' in moved) || !moved.transferred || !moved.started) {
+          page.m.takePreparation(moved);
+          throw new ConsumerFailure('source_pending');
+        }
+        const observed = page.m.take(moved.started);
+        if (
+          observed.status !== 'observed' ||
+          observed.coverage !== 'all_native_homes' ||
+          !observed.routingComplete ||
+          !observationIsDisclosableFromUnknown(observed) ||
+          observed.start.observation !== `population:${id}`
+        )
+          throw new ConsumerFailure('source_pending');
+        return observed.start;
+      }),
+    );
+    page.id = id;
+    page.queried = q;
+    page.start = start;
   }
   async function reservePage(
     page: Page,
@@ -3067,9 +3126,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
         // The transfer adopts the prepared Source cut before the first ranked candidate.
         const adoptedWork = boundedWork({ ...work, adopted: true });
-        const moved = m.takePreparation(await freshPit.transfer(q, encoded, adoptedWork));
-        if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
-        m.cost.frontierWrites += 2;
+        if (
+          freshPit.withdrawnDiscoveryBooks &&
+          page.use &&
+          config.discoveryBookView &&
+          config.discoveryPreparation === undefined &&
+          'representation' in plan &&
+          publicFilterSourceOrigin(config.source)?.pool === config.pool
+        ) {
+          await startHandedOffPage(
+            page,
+            page.use,
+            q,
+            Math.min(600, 6 * (plan.pageSize ?? plan.size) + 3),
+            freshPit.transfer,
+            encoded,
+            adoptedWork,
+          );
+        } else {
+          const moved = m.takePreparation(await freshPit.transfer(q, encoded, adoptedWork));
+          if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
+          m.cost.frontierWrites += 2;
+        }
         const cut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
         if (servingSubject) page.bookCut = cut;
         else
@@ -3872,7 +3950,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             { consumer: q.consumer, job: q.snapshot.observation },
             m,
             page,
-            (page?.id === null && prefix === undefined ? retainedCut?.adoptedWork : undefined) ?? enrolledWork,
+            (page?.rounds === 0 && prefix === undefined ? retainedCut?.adoptedWork : undefined) ?? enrolledWork,
           );
       const { work } = loaded;
       if (!work.adopted || !isDeepStrictEqual(work.bootstrap.covered, cut.covered))

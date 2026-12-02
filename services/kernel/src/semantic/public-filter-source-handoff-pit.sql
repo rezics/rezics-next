@@ -24,6 +24,7 @@ WITH input(bootstrap,registration,observation,now_ms,previous_work,adopted_work,
     AND r.definition=a.definition AND t.incarnation=a.incarnation
 ), retained AS MATERIALIZED (
   SELECT b.partition_no,b.bootstrap,c.registration,o.observation,i.adopted_work,population.tag_change_keys
+    /* handoff-retained-proof */
   FROM registration i JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,i.bootstrap)
   JOIN search.public_filter_pit_claim c ON (c.partition_no,c.bootstrap)=(b.partition_no,b.bootstrap)
   JOIN search.public_filter_observation o ON (o.partition_no,o.registration,o.observation)=(c.partition_no,c.registration,i.observation)
@@ -53,6 +54,8 @@ WITH input(bootstrap,registration,observation,now_ms,previous_work,adopted_work,
 ), moved AS (
   UPDATE search.public_filter_observation o SET consumer_work=a.adopted_work,consumer_bootstrap=a.observation FROM adopted a
   WHERE (o.partition_no,o.observation)=(a.partition_no,a.observation) RETURNING a.partition_no,a.bootstrap,a.tag_change_keys
+    /* handoff-moved-proof */
 )
 UPDATE search.public_filter_pit_claim c SET state='handed',consumer_work=NULL FROM moved m
 WHERE (c.partition_no,c.bootstrap)=(m.partition_no,m.bootstrap) RETURNING c.bootstrap,m.tag_change_keys
+  /* handoff-returned-proof */

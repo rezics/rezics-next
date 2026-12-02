@@ -122,17 +122,21 @@ export function publicFilterCoverageStart(context: PublicFilterConsumerContext):
   return starts.get(context) ?? null;
 }
 
-const roleClients = new WeakMap<PublicFilterConsumerContext, { pool: Pool; client: PoolClient }>();
+const roleClients = new WeakMap<
+  PublicFilterConsumerContext,
+  { pool: Pool; client: PoolClient; isolation: 'READ COMMITTED' | 'REPEATABLE READ' }
+>();
 
-/** Only the exact native Source role may join its page's bounded READ COMMITTED transaction. */
+/** Only the exact native Source role may join its page's bounded transaction. */
 export async function withPublicFilterRoleClient<T>(
   context: PublicFilterConsumerContext,
   pool: Pool,
   client: PoolClient,
   run: () => Promise<T>,
+  isolation: 'READ COMMITTED' | 'REPEATABLE READ' = 'READ COMMITTED',
 ): Promise<T> {
   if (roleClients.has(context)) throw new TypeError('Concurrent native coverage roles');
-  roleClients.set(context, { pool, client });
+  roleClients.set(context, { pool, client, isolation });
   try {
     return await run();
   } finally {
@@ -140,7 +144,11 @@ export async function withPublicFilterRoleClient<T>(
   }
 }
 
-export function publicFilterRoleClient(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined {
+export function publicFilterRoleClient(
+  context: PublicFilterConsumerContext,
+  pool: Pool,
+  isolation?: 'REPEATABLE READ',
+): PoolClient | undefined {
   const lease = roleClients.get(context);
-  return lease?.pool === pool ? lease.client : undefined;
+  return lease?.pool === pool && (isolation === undefined || lease.isolation === isolation) ? lease.client : undefined;
 }

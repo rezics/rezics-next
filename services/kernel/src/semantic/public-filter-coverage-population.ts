@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { MAX_PAGE_COST, MAX_PAGE_READS } from '@rezics/composition';
 import { BoundedReadDeadlineError, withBoundedReadConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
@@ -41,6 +41,16 @@ const coveragePreparation =
   /\/\* semantic\.coverage-preparation \*\/([\s\S]*?)\/\* semantic\.end-coverage-preparation \*\//;
 const verifiedWithdrawal = '(b.book_withdrawals IS NOT NULL AND attached.job=b.coverage_publication) IS TRUE';
 const reusedWithdrawalPoints = 2;
+const discoveryWithdrawalProof = currentDiscoveryBookWithdrawalCoverage(
+  'r.physical_target',
+  't.incarnation',
+  'b.read_definition',
+  'b.coverage_publication',
+  'r.consumer',
+  'b.book_withdrawals',
+  'b.coverage_generation',
+  'p.epoch',
+);
 const discoveryStatement = statement
   .replace(
     attachedCoverage,
@@ -53,16 +63,7 @@ const discoveryStatement = statement
       SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
         proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
         proof.tag_change_keys,proof.legacy_population_clock
-      FROM (${currentDiscoveryBookWithdrawalCoverage(
-        'r.physical_target',
-        't.incarnation',
-        'b.read_definition',
-        'b.coverage_publication',
-        'r.consumer',
-        'b.book_withdrawals',
-        'b.coverage_generation',
-        'p.epoch',
-      )}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
+      FROM (${discoveryWithdrawalProof}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
         AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
   )
   // The exact withdrawal attachment already joined this completed preparation
@@ -107,6 +108,25 @@ function populationRoles(statement: string) {
 }
 const subjectRoles = populationRoles(statement);
 const discoveryRoles = populationRoles(discoveryStatement);
+const handedOffDiscoveryStart = discoveryRoles.start
+  .replace(
+    `(${discoveryWithdrawalProof}) proof WHERE`,
+    () => `jsonb_to_record($7::jsonb) proof(
+       job uuid,bootstrap uuid,registration text,definition uuid,consumer text,generation bigint,
+       covered_generation bigint,coverage_root text,coverage_keys text[],tag_change_keys integer,
+       legacy_population_clock boolean,physical_target text,incarnation text,child_definition uuid,
+       child_bootstrap uuid,observation text,child_generation bigint,owner_epoch integer,book_withdrawals jsonb)
+     WHERE (proof.physical_target,proof.incarnation,proof.child_definition,proof.child_bootstrap,
+            proof.observation,proof.child_generation,proof.owner_epoch,proof.job,proof.book_withdrawals)=
+           (r.physical_target,t.incarnation,b.read_definition,b.bootstrap,o.observation,
+            b.coverage_generation,p.epoch,b.coverage_publication,b.book_withdrawals) AND`,
+  )
+  .replace(
+    'FROM binding b WHERE b.execution_id IS NULL AND EXISTS',
+    'FROM binding b WHERE b.execution_id IS NULL AND b.withdrawal_verified AND EXISTS',
+  );
+type HandedOffStart = Readonly<{ client: PoolClient; pageId: string; proof: string }>;
+type PopulationAccess = Pick<PublicFilterAccessBindingPort, 'requireDeadline' | 'classifyUnavailability'>;
 // A sealed publication owns its coverage. The bootstrap constraint excludes a
 // serving attachment when publication_job is set, and prepared cuts have no
 // PIT withdrawals or own window. Keep the common binding and current probes.
@@ -455,6 +475,7 @@ function populationResult(
   pageId: string | null,
   search: PublicFilterSearchBindingPort,
   publication?: PublicationPopulation,
+  handedOff = false,
 ): PrivacyReductionObservation {
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
   const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
@@ -485,6 +506,7 @@ function populationResult(
   const admissible =
     cost.bytes <= 4 * 1024 * 1024 &&
     validBindings(row, request, search, row, publication) &&
+    (!handedOff || row.withdrawal_verified) &&
     !row.pending &&
     !row.fenced &&
     !row.heads.some(
@@ -497,7 +519,7 @@ function populationResult(
     (row.heads.length > 0
       ? final
       : row.admitted && (final || (row.inserted_start === start && (pageId === null || row.started_page === pageId))));
-  if (withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget)) {
+  if (!handedOff && withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget)) {
     // Conflicts can return a head for recovery even after the tag proof ran.
     // Only an admitted role with its exact current proof settles the suffix.
     const actual = discoveryBookWithdrawalCurrentKeys(
@@ -536,9 +558,10 @@ async function readPopulations(
   routeKey: Uint8Array,
   requests: readonly PopulationRequest[],
   search: PublicFilterSearchBindingPort,
-  access: PublicFilterAccessBindingPort,
+  access: PopulationAccess,
   publication?: PublicationPopulation,
   bookPage = true,
+  handedOff?: HandedOffStart,
 ): Promise<PrivacyReductionObservation[]> {
   if (!requests.length || requests.length > MAX_PAGE_READS) throw new RangeError('Invalid population page width');
   const final = requests[0]!.start !== null;
@@ -584,7 +607,7 @@ async function readPopulations(
           !/^[0-9a-f]{64}$/.test(publication.terminal.root))
       )
         throw new TypeError('Invalid publication population');
-      const pageId = final ? null : search.coverageStart(requests[slot]!.context);
+      const pageId = final ? null : (handedOff?.pageId ?? search.coverageStart(requests[slot]!.context));
       if (bookPage && (q.snapshot.kind !== 'pit' || (!final && pageId === null)))
         throw new TypeError('A composed population requires native pages');
       const start = maintenanceStart
@@ -647,11 +670,13 @@ async function readPopulations(
     const discovery = /discovery-g[1-9][0-9]*$/.test(members[0]!.physical_target);
     const role = final ? 'final' : 'start';
     const sql = (
-      publication
-        ? maintenanceStart
-          ? publicationStatement
-          : publishedPageStatement
-        : (discovery ? discoveryRoles : subjectRoles)[role]
+      handedOff
+        ? handedOffDiscoveryStart
+        : publication
+          ? maintenanceStart
+            ? publicationStatement
+            : publishedPageStatement
+          : (discovery ? discoveryRoles : subjectRoles)[role]
     ).replace('semantic.privacy-role', `semantic.privacy-${role}`);
     const values = [
       JSON.stringify(members),
@@ -660,25 +685,29 @@ async function readPopulations(
       [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
       members.length,
       MAX_PAGE_COST,
+      ...(handedOff ? [handedOff.proof] : []),
     ];
     const shared = costs[0]!;
     shared.statements++;
     shared.bytes = Buffer.byteLength(sql) + search.encodedStateByteLength(values);
     dispatched = true;
     const query = {
-      name: publication
-        ? maintenanceStart
-          ? 'semantic_privacy_publication_final_v3'
-          : 'semantic_privacy_published_page_final_v2'
-        : discovery
-          ? `semantic_privacy_discovery_${role}_v10`
-          : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
+      name: handedOff
+        ? 'semantic_privacy_discovery_handed_off_start_v1'
+        : publication
+          ? maintenanceStart
+            ? 'semantic_privacy_publication_final_v3'
+            : 'semantic_privacy_published_page_final_v2'
+          : discovery
+            ? `semantic_privacy_discovery_${role}_v10`
+            : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
       query_timeout: Math.max(1, deadline - Date.now()),
     };
-    const joined = publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool);
-    // READ COMMITTED gives this role its own snapshot after the page control writes.
+    const joined =
+      handedOff?.client ?? (publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool));
+    // Only the fresh START shares the handoff snapshot. Other roles read current owner state.
     const result = await withRequestDeadline(deadline, () =>
       joined
         ? joined.query<Row>(query)
@@ -688,7 +717,7 @@ async function readPopulations(
     );
     shared.bytes += search.encodedStateByteLength(result.rows);
     if (!result.rows.length) {
-      if (!publication && discovery) chargeDiscoveryBookWithdrawalRead(shared);
+      if (!handedOff && !publication && discovery) chargeDiscoveryBookWithdrawalRead(shared);
       accounted = true;
       requireDeadline();
       return unready();
@@ -697,7 +726,16 @@ async function readPopulations(
       throw new TypeError('Incomplete native population binding');
     const observations = result.rows.map((row, slot) => {
       const member = members[slot]!;
-      return populationResult(row, admitted[slot]!, costs[slot]!, member.start_id, member.page_id, search, publication);
+      return populationResult(
+        row,
+        admitted[slot]!,
+        costs[slot]!,
+        member.start_id,
+        member.page_id,
+        search,
+        publication,
+        !!handedOff,
+      );
     });
     requireDeadline();
     accounted = true;
@@ -742,9 +780,22 @@ export async function readPublicFilterPopulation(
   routeKey: Uint8Array,
   request: PopulationRequest,
   search: PublicFilterSearchBindingPort,
-  access: PublicFilterAccessBindingPort,
+  access: PopulationAccess,
   publication?: PublicationPopulation,
 ): Promise<PrivacyReductionObservation> {
   const [result] = await readPopulations(pool, routeKey, [request], search, access, publication, false);
+  return result!;
+}
+
+/** Internal START for the first page, while the exact native handoff transaction is open. */
+export async function readHandedOffDiscoveryStart(
+  pool: Pool,
+  routeKey: Uint8Array,
+  request: PopulationRequest & { start: null },
+  search: PublicFilterSearchBindingPort,
+  access: PopulationAccess,
+  handoff: HandedOffStart,
+): Promise<PrivacyReductionObservation> {
+  const [result] = await readPopulations(pool, routeKey, [request], search, access, undefined, false, handoff);
   return result!;
 }
