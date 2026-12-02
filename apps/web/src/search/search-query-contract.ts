@@ -1,4 +1,5 @@
 import type { FilterDocument, FilterRange } from '@rezics/filter';
+import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import type { SearchLoaderDeps } from './search-params';
 import type { SearchResourceScope } from './advanced-scope';
 import type { ConditionMetadata, SearchProblem } from './condition-editor-model';
@@ -16,7 +17,8 @@ export type SearchRequestParams = {
   syntax?: 'advanced';
   locale: string;
   cursor?: string | undefined;
-  sort?: 'rating' | undefined;
+  sort?: 'rating' | 'distance' | undefined;
+  geo?: GeoSearchCriteria | undefined;
   type?: string | undefined;
   kinds?: string[] | undefined;
   languages?: string[] | undefined;
@@ -64,7 +66,7 @@ export type SearchPageData = {
   facetRetry: boolean;
   facetIndexNotReady: boolean;
   staleCursorRestarted: boolean;
-  sort: 'relevance' | 'rating';
+  sort: 'relevance' | 'rating' | 'distance';
   ratingPopulation?: string;
   ratingPopulations?: readonly RealmRatingPopulationOption[];
   ratingReadiness?: RealmRatingReadiness;

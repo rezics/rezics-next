@@ -1032,6 +1032,64 @@
         "zh-Hant": "以地點表示的具名行政區域，與其中的活動場所分別識別。"
       }
     },
+    "schema:City": {
+      "iri": "http://schema.org/City",
+      "labels": {
+        "en": "city"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:AdministrativeArea",
+        "schema:Place",
+        "schema:Thing"
+      ],
+      "properties": [
+        "schema:containedInPlace",
+        "schema:image",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url"
+      ],
+      "facets": [],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": []
+      },
+      "schemaOrgType": "https://schema.org/City",
+      "descriptions": {
+        "en": "A city with a distinct name and identity in the geographic catalogue."
+      }
+    },
+    "schema:Country": {
+      "iri": "http://schema.org/Country",
+      "labels": {
+        "en": "country"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:AdministrativeArea",
+        "schema:Place",
+        "schema:Thing"
+      ],
+      "properties": [
+        "schema:containedInPlace",
+        "schema:image",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url"
+      ],
+      "facets": [],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": []
+      },
+      "schemaOrgType": "https://schema.org/Country",
+      "descriptions": {
+        "en": "A named country represented as an administrative place."
+      }
+    },
     "schema:ProductModel": {
       "iri": "http://schema.org/ProductModel",
       "labels": {
@@ -11232,6 +11290,44 @@
         "type": {
           "in": [
             "wd:Q20631656"
+          ]
+        }
+      }
+    },
+    "geo/cities": {
+      "labels": {
+        "de": "Städte",
+        "en": "Cities",
+        "es": "Ciudades",
+        "fr": "Villes",
+        "ja": "都市",
+        "ko": "도시",
+        "zh-Hans": "城市",
+        "zh-Hant": "城市"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:City"
+          ]
+        }
+      }
+    },
+    "geo/music-venues": {
+      "labels": {
+        "de": "Musikspielstätten",
+        "en": "Music venues",
+        "es": "Recintos musicales",
+        "fr": "Salles de concert",
+        "ja": "音楽会場",
+        "ko": "음악 공연장",
+        "zh-Hans": "音乐场馆",
+        "zh-Hant": "音樂場館"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:MusicVenue"
           ]
         }
       }

@@ -48,6 +48,20 @@ anonymous admission when saving and restoring that location. Confirmed withdrawa
 falls back to the saved Subject or the Web home. A temporary check failure opens Home and leaves
 the chapter available for a later restart. Selecting a Subject makes it the next restore location.
 
+## Downloaded chapters
+
+Use **Download chapter** in the hosted Book reader when the Website offers an exact CC0 chapter for
+retention. The Desktop process obtains and validates the Website's current offer, including its body
+digest, before saving it. Use **File → Downloaded Chapters** to open the shared library and reopen or
+remove individual copies. Each Website origin and verified account has up to eight retained chapters.
+A confirmed signed-out Website session uses a separate library.
+
+When the Website transport is unavailable, the packaged reader can open an exact current checkpoint
+or the library under the last verified Website session. Account replacement retires the open local
+view. Online chapter refusals stay with the Website. The library omits invalid retained records.
+The packaged reader runs in a separate sandboxed session and uses the shared Web reader, document
+renderer and download format.
+
 ## Build and check
 
 Install the repository's pinned dependencies, then run:

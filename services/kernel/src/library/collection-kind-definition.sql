@@ -18,7 +18,7 @@ SELECT collection.revision,
        collection.builtin_profile_id AS "profileId", collection.builtin_state_set_id AS "stateSetId",
        collection.builtin_state_id AS "stateId", collection.rule_revision::text AS "ruleRevision",
        collection.rule_release_digest AS "ruleRelease",
-       (collection.rule_filter IS NOT NULL AND collection.rule_sort='id'
+       (collection.rule_filter IS NOT NULL AND collection.rule_geo IS NULL AND collection.rule_sort='id'
          AND collection.rule_release_digest IS NOT NULL) AS "ruleReady",
        facts.generation AS "factGeneration",
        partition.epoch AS "ownerEpoch", partition.position::text AS "partitionPosition",
