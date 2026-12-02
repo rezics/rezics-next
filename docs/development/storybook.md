@@ -150,7 +150,8 @@ and its navigation at both sizes before sharing the captures.
 
 The full index includes all configured stories and docs. Vite transforms preview modules on demand. Track indexing,
 first canvas load, manifest extraction and static build costs separately. `task storybook` defaults to manual review
-for the Web catalogue. It keeps the full index and skips per-module component prop extraction.
+for the Web catalogue. It keeps the full index and Vite live updates while skipping per-module prop extraction
+and Storybook's background dependency crawl for Git change status.
 Use `STORYBOOK_REVIEW=0 task storybook` to enable inferred Controls for component API review.
 [Vite dev server](https://vite.dev/guide/why)
 
