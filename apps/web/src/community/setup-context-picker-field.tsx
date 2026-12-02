@@ -228,7 +228,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
         </FieldLabel>
       </div>
       {current ? (
-        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4">
+        <div className="flex min-w-0 flex-col gap-3">
           <div id={`${id}-current-reading`} className="flex min-w-0 flex-col gap-1">
             <p className="text-xs font-medium text-muted-foreground">{m.setup_context_current()}</p>
             <Resolution value={current} saved />
@@ -358,8 +358,9 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
               </p>
               {page.contexts.length ? (
                 <ul
+                  role="list"
                   aria-label={m.setup_context_results_label()}
-                  className="w-full min-w-0 divide-y divide-border rounded-xl border border-border"
+                  className="w-full min-w-0 divide-y divide-border"
                 >
                   {page.contexts.map((choice) => (
                     <li key={choice.id} className="min-w-0">
@@ -465,7 +466,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
           id={`${id}-reference-draft-reading`}
           role="group"
           aria-labelledby={`${id}-reference-draft-label`}
-          className="flex min-w-0 flex-col gap-1 rounded-xl border border-border p-3"
+          className="flex min-w-0 flex-col gap-1"
         >
           <p id={`${id}-reference-draft-label`} className="text-xs font-medium text-muted-foreground">
             {m.space_setup_reference()}
@@ -476,7 +477,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
         </div>
       ) : null}
       <details
-        className="min-w-0 max-w-full rounded-xl border border-border p-3"
+        className="min-w-0 max-w-full"
         open={referenceOpen}
         onToggle={(event) => setReferenceOpen(event.currentTarget.open)}
       >

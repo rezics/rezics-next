@@ -161,7 +161,7 @@ function ThreadCard({
       data-thread-id={thread.id}
       data-board-occurrence={`${occurrence.section}-${occurrence.index}`}
       tabIndex={-1}
-      className="min-w-0 rounded-2xl bg-card px-4 py-5 [overflow-wrap:anywhere] sm:px-5"
+      className="min-w-0 py-5 wrap-anywhere"
     >
       <header data-slot="board-thread-meta" className="min-w-0 space-y-2">
         {available ? (
@@ -215,7 +215,7 @@ function ThreadCard({
           ) : null}
         </div>
       ) : null}
-      <div data-slot="board-thread-actions" className="mt-4 min-w-0 max-w-full border-t border-border pt-3">
+      <div data-slot="board-thread-actions" className="mt-4 min-w-0 max-w-full">
         {available ? (
           <FeedActionBar
             locale={locale}
@@ -659,7 +659,7 @@ function BoardFeedVisit({
           <p id={pinHeadingId} className="min-w-0 max-w-full text-base font-semibold">
             {m.board_pin_section_heading()}
           </p>
-          <ul className="space-y-2">
+          <ul role="list" className="divide-y divide-border">
             {section.threads.map((thread, index) => {
               const fromProducer = pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
               return card(
@@ -674,7 +674,7 @@ function BoardFeedVisit({
         <BoardPinPageStatus state={{ state: 'unavailable' }} onRetry={pins.refresh} />
       ) : null}
       {ordinary.threads.length ? (
-        <ul className="space-y-2">
+        <ul role="list" className="divide-y divide-border">
           {ordinary.threads.map((thread, index) => card(thread, { section: 'ordinary', index }))}
         </ul>
       ) : section.state === 'ready' ? null : (

@@ -501,7 +501,7 @@ export function EditionPublication({
       {state.busy ? <p role="status">{m.edition_publication_loading()}</p> : null}
       {failure ? (
         <section
-          className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+          className="space-y-4 rounded-xl bg-muted/40 p-4 sm:p-5"
           aria-label={m.edition_publication_status_heading()}
         >
           <p role="alert">
@@ -615,7 +615,7 @@ export function EditionPublication({
               />
             )}
           />
-          <div className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="space-y-3">
             <Field>
               <FieldLabel htmlFor={subjectId}>{m.edition_publication_subject()}</FieldLabel>
               <p className="text-sm text-muted-foreground">{m.edition_publication_subject_help()}</p>
@@ -678,10 +678,7 @@ export function EditionPublication({
         </section>
       ) : null}
       {state.review && !state.uncertain && (source || edition) ? (
-        <section
-          className="space-y-4 rounded-xl border border-border p-4 sm:p-5"
-          aria-label={m.edition_publication_review_heading()}
-        >
+        <section className="space-y-4 border-t border-border pt-5" aria-label={m.edition_publication_review_heading()}>
           <h2 className="text-lg font-semibold">{m.edition_publication_review_heading()}</h2>
           <p className="text-sm">{m.edition_publication_review_help()}</p>
           {state.review.edition ? (
@@ -709,10 +706,7 @@ export function EditionPublication({
         </Button>
       ) : null}
       {edition?.state === 'draft' ? (
-        <section
-          className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
-          aria-label={m.edition_publication_draft_heading()}
-        >
+        <section className="space-y-4 border-t border-border pt-5" aria-label={m.edition_publication_draft_heading()}>
           <h2 ref={resultHeading} tabIndex={-1} className="text-lg font-semibold">
             {m.edition_publication_draft_heading()}
           </h2>
@@ -753,7 +747,7 @@ export function EditionPublication({
       ) : null}
       {published ? (
         <section
-          className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
+          className="space-y-4 border-t border-border pt-5"
           aria-label={m.edition_publication_published_heading()}
           role="status"
         >

@@ -40,7 +40,7 @@ export function PortableWritingPreview({
         ? m.thread_portable_format_markdown()
         : m.thread_portable_format_text();
   return (
-    <section aria-labelledby={id} className="min-w-0 space-y-3 rounded-xl border p-4" data-private-writing>
+    <section aria-labelledby={id} className="min-w-0 space-y-3" data-private-writing>
       <h3
         id={id}
         ref={heading}

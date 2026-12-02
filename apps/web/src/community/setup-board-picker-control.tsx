@@ -262,7 +262,7 @@ export function SetupBoardPicker({
             </p>
           )
         ) : shown.status !== 'loading' ? (
-          <div className="space-y-3 rounded-xl border border-border bg-muted/50 p-4">
+          <div className="space-y-3 rounded-xl bg-muted/50 p-4">
             <p id={`${id}-recovery-status`} role="status" className="text-sm leading-relaxed text-muted-foreground">
               {shown.status === 'denied'
                 ? m.space_setup_denied()

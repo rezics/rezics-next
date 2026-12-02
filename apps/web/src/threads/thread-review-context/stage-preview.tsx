@@ -23,7 +23,7 @@ export function StageReviewPreview({
   return (
     <section
       aria-label="Stage review"
-      className="min-w-0 space-y-2 rounded-xl border bg-card p-4 text-sm text-card-foreground [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-2 rounded-xl bg-muted/40 p-4 text-sm [overflow-wrap:anywhere]"
     >
       <h3 className="font-semibold">Stage review</h3>
       <p className="text-muted-foreground">

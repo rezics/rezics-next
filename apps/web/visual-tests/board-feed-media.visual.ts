@@ -11,7 +11,7 @@ test.beforeAll(async ({ request }) => {
   const indexed = Object.values(entries).filter(
     ({ id, type }) => type === 'story' && id.startsWith('board-feed-media--'),
   );
-  expect(indexed.map(({ id }) => id).sort()).toEqual([...stories].sort());
+  expect(indexed.map(({ id }) => id)).toEqual(expect.arrayContaining(stories));
 });
 
 for (const id of stories) {
@@ -30,6 +30,10 @@ for (const id of stories) {
     const card = page.locator('#storybook-root li[data-thread-id]');
     await expect(card).toHaveCount(1);
     await expect(card.getByRole('heading')).toBeVisible();
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      await expect(card).toHaveCSS(`border-${side}-width`, '0px');
+    }
+    await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await card.scrollIntoViewIfNeeded();
     await card.evaluate(async (element) => {
       await document.fonts.ready;

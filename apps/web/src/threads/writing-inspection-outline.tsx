@@ -83,9 +83,9 @@ export function WritingInspectionOutline({
     <div className="grid min-w-0 gap-5 md:grid-cols-2">
       <nav aria-label={m.thread_inspection_outline()} className="min-w-0 space-y-2">
         <h3 className="font-medium">{m.thread_inspection_outline()}</h3>
-        <ol className="max-h-72 min-w-0 space-y-2 overflow-auto rounded-lg border p-2">
+        <ol className="max-h-72 min-w-0 divide-y divide-border overflow-auto">
           {projection.outline.map((entry) => (
-            <li key={entry.ordinal} className="min-w-0" data-inspection-outline-row>
+            <li key={entry.ordinal} className="min-w-0 py-2" data-inspection-outline-row>
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <Button
                   nativeButton={false}
@@ -123,9 +123,9 @@ export function WritingInspectionOutline({
         {projection.issueTotal === 0 ? (
           <p className="text-sm">{m.thread_inspection_no_issues()}</p>
         ) : (
-          <ul className="max-h-72 min-w-0 space-y-2 overflow-auto rounded-lg border p-2">
+          <ul className="max-h-72 min-w-0 divide-y divide-border overflow-auto">
             {projection.issues.map((issue, index) => (
-              <li key={index} className="min-w-0 space-y-1 rounded-md bg-muted/40 p-2" data-inspection-diagnostic-row>
+              <li key={index} className="min-w-0 space-y-1 py-2" data-inspection-diagnostic-row>
                 <p>{issueText(issue)}</p>
                 {!['unknown', 'sending', 'refusal'].includes(issue.kind) ? (
                   <Button

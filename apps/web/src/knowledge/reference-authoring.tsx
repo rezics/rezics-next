@@ -316,12 +316,9 @@ export function KnowledgeReferenceAuthoring({
               <h4 id={`${heading}-repairs`} ref={repairHeadingRef} tabIndex={-1} className="font-medium">
                 {copy.repairReview}
               </h4>
-              <ul className="min-w-0 space-y-3">
+              <ul role="list" className="min-w-0 divide-y divide-border">
                 {issues.map((issue) => (
-                  <li
-                    key={`${issue.kind}:${issue.id}`}
-                    className="min-w-0 space-y-2 rounded-lg border border-border p-3"
-                  >
+                  <li key={`${issue.kind}:${issue.id}`} className="min-w-0 space-y-2 py-3">
                     <details className="min-w-0">
                       <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
                         {copy.inspect}
@@ -343,7 +340,7 @@ export function KnowledgeReferenceAuthoring({
             </section>
           ) : null}
           {editing ? (
-            <fieldset className="min-w-0 space-y-4 rounded-lg border border-border p-4" disabled={disabled}>
+            <fieldset className="min-w-0 space-y-4 border-t border-border pt-4" disabled={disabled}>
               <legend ref={entryLegendRef} tabIndex={-1} className="px-1 font-medium">
                 {copy.edit}
               </legend>
@@ -401,7 +398,7 @@ export function KnowledgeReferenceAuthoring({
             </fieldset>
           ) : null}
           {draft.references.length ? (
-            <ul className="min-w-0 space-y-3" aria-label={copy.title}>
+            <ul role="list" className="min-w-0 divide-y divide-border" aria-label={copy.title}>
               {draft.references.map((reference) => {
                 const label = referenceLabel(draft.body, reference.id);
                 const targetName =
@@ -413,7 +410,7 @@ export function KnowledgeReferenceAuthoring({
                         ? copy.live
                         : copy.exact;
                 return (
-                  <li key={reference.id} className="min-w-0 rounded-lg border border-border p-3">
+                  <li key={reference.id} className="min-w-0 py-3">
                     <div className="min-w-0 space-y-2">
                       {label ? (
                         <p className="min-w-0 text-sm [overflow-wrap:anywhere]">

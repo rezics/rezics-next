@@ -170,7 +170,7 @@ export function WritingInspectionControls({
               />
             </div>
           ) : (
-            <p role="status" className="min-w-0 rounded-lg border p-3">
+            <p role="status" className="min-w-0 text-sm text-muted-foreground">
               {unavailableText(state)}
             </p>
           )}

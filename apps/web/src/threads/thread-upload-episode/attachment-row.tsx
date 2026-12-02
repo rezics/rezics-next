@@ -76,7 +76,7 @@ export function ComposerAttachmentRow({
       editor?.focus();
   }
   return (
-    <div ref={host} role="group" aria-labelledby={label} className="my-2 min-w-0 rounded-md border p-3 text-sm">
+    <div ref={host} role="group" aria-labelledby={label} className="my-2 min-w-0 border-t border-border py-3 text-sm">
       <p id={label} className="min-w-0 font-medium [overflow-wrap:anywhere]">
         {attachment.alt || m.thread_attachment_image()}
       </p>

@@ -120,7 +120,7 @@ function WritingRequestRecovery({
   return (
     <section
       aria-labelledby={heading}
-      className="mt-5 min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-4 [overflow-wrap:anywhere]"
+      className="mt-5 min-w-0 space-y-3 rounded-xl bg-muted/30 p-4 [overflow-wrap:anywhere]"
     >
       <h3 id={heading} className="font-semibold">
         {m.thread_recovery_heading()}
@@ -134,7 +134,7 @@ function WritingRequestRecovery({
       {request.revisionId ? (
         <p className="text-sm text-muted-foreground">{m.thread_recovery_revision({ revision: request.revisionId })}</p>
       ) : null}
-      <details className="min-w-0 rounded-lg border border-border bg-background p-3">
+      <details className="min-w-0">
         <NativeDisclosureSummary
           className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}
           aria-controls={reader}
@@ -148,7 +148,7 @@ function WritingRequestRecovery({
               <p className="font-semibold whitespace-pre-wrap">{command.title}</p>
             </div>
           ) : null}
-          <div className="max-h-[60dvh] min-w-0 overflow-auto rounded-lg border border-border p-3">
+          <div className="max-h-[60dvh] min-w-0 overflow-auto rounded-lg bg-background p-3">
             <DocumentBody
               document={command.body}
               locale={getLocale()}
@@ -563,7 +563,7 @@ export function mediaIssueList(
   );
   if (issues.length === 0) return null;
   return (
-    <ul className="min-w-0 space-y-2 [overflow-wrap:anywhere]" aria-label={m.thread_media_status()}>
+    <ul role="list" className="min-w-0 divide-y divide-border wrap-anywhere" aria-label={m.thread_media_status()}>
       {issues.map((item) => {
         const processing = item.state === 'reserved' || item.state === 'uploaded';
         const alt = imageAlt(snapshot, item.id);
@@ -583,7 +583,7 @@ export function mediaIssueList(
         return (
           <li
             key={item.id}
-            className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-lg border border-border/70 p-3 [overflow-wrap:anywhere]"
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-2 py-3 [overflow-wrap:anywhere]"
           >
             <span className="min-w-0 max-w-full font-medium [overflow-wrap:anywhere]">{alt || m.editor_image()}</span>
             {!processing && !used && !unknown ? (
@@ -1381,9 +1381,9 @@ function PostComposerContent<T, Context = undefined>({
   return (
     <div
       data-slot="conversation-composer"
-      className="min-w-0 rounded-xl border border-border/70 bg-card p-4 sm:p-6 [container-type:inline-size] [overflow-wrap:anywhere]"
+      className="min-w-0 border-t border-border pt-5 sm:pt-6 [container-type:inline-size] [overflow-wrap:anywhere]"
     >
-      <header className="mb-4 min-w-0 rounded-lg border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
+      <header className="mb-4 min-w-0 [overflow-wrap:anywhere]">
         {!titleRequired ? (
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">{m.conversation_write_reply()}</h2>
@@ -1410,11 +1410,7 @@ function PostComposerContent<T, Context = undefined>({
       ) : null}
       <form
         id={formId}
-        className={
-          titleRequired
-            ? 'mb-3 min-w-0 rounded-xl border border-border/60 bg-background/40 p-3 sm:p-4 [overflow-wrap:anywhere]'
-            : 'min-w-0 [overflow-wrap:anywhere]'
-        }
+        className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
         onSubmit={submit}
       >
         {titleRequired ? (
@@ -1440,10 +1436,7 @@ function PostComposerContent<T, Context = undefined>({
         ) : null}
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
       </form>
-      <div
-        className="min-w-0 space-y-2 rounded-xl border border-border/60 bg-background/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
-        onInputCapture={captureEditorInput}
-      >
+      <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]" onInputCapture={captureEditorInput}>
         <p className={titleRequired ? 'text-sm font-medium' : 'sr-only'}>{bodyLabel}</p>
         <div ref={editorHost} className="min-w-0">
           {plainEditorVisible ? (
@@ -1566,7 +1559,7 @@ function PostComposerContent<T, Context = undefined>({
         />
       ) : null}
       {writing || inspection ? (
-        <details className="mt-4 min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
+        <details className="mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]">
           <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {[writing ? m.thread_portable_heading() : null, inspection ? m.thread_inspection_open() : null]
               .filter(Boolean)
@@ -2179,7 +2172,7 @@ function InlinePostEditorContent({
   return (
     <div
       ref={editorRoot}
-      className="min-w-0 space-y-4 rounded-xl border border-border/70 bg-card p-5 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
       onBeforeInputCapture={(event) => {
         if (event.target instanceof HTMLElement && event.target.closest('[contenteditable="true"]'))
           noteLiveHostInput();
@@ -2211,10 +2204,7 @@ function InlinePostEditorContent({
           {m.editor_uploading()}
         </p>
       ) : null}
-      <form
-        className="min-w-0 space-y-4 rounded-xl border border-border/60 bg-background/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
-        onSubmit={submit}
-      >
+      <form className="min-w-0 space-y-4 [overflow-wrap:anywhere]" onSubmit={submit}>
         {title === undefined ? null : (
           <div className="min-w-0 space-y-2">
             <Label htmlFor={titleId}>{m.thread_title_label()}</Label>
@@ -2342,7 +2332,7 @@ function InlinePostEditorContent({
         ) : null}
       </form>
       {inspection ? (
-        <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
+        <details className="min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]">
           <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.thread_inspection_edit_target({ target: containerId, revision: revisionId })}
           </NativeDisclosureSummary>
@@ -2358,7 +2348,7 @@ function InlinePostEditorContent({
         </details>
       ) : null}
       {ownDraftContext ? (
-        <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
+        <details className="min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]">
           <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.own_drafts_edit_context()}
           </NativeDisclosureSummary>

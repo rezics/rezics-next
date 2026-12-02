@@ -292,7 +292,7 @@ export function RevisionSummaryRow({
             id={inspectorId}
             aria-label={m.revision_history_inspector({ number: ordinal })}
             data-history-inspector=""
-            className="min-w-0 space-y-4 rounded-xl border border-border bg-background p-3 sm:p-5"
+            className="min-w-0 space-y-4 rounded-xl bg-muted/40 p-3 sm:p-5"
             onKeyDown={(event) => {
               // Nested media, spoiler and provenance controls retain their own Escape behaviour.
               if (event.key === 'Escape' && !event.defaultPrevented && event.target === event.currentTarget) {

@@ -35,7 +35,7 @@ export function CreatorEditionOriginPanel({
   return (
     <section
       aria-label={m.creator_edition_origin_heading()}
-      className="my-4 rounded-lg border border-border bg-card p-4"
+      className="my-4 rounded-lg bg-muted/40 p-4"
       data-creator-edition-origin={isCurrent ? 'current' : 'lost'}
     >
       <h2 className="text-lg font-semibold">{m.creator_edition_origin_heading()}</h2>

@@ -325,7 +325,7 @@ export function AuthoringDepartureProvider({
       {retired.current ? (
         <div
           role="alert"
-          className="mx-auto grid min-w-0 max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border border-border bg-card p-5 text-start text-foreground sm:p-6"
+          className="mx-auto grid min-w-0 max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-card p-5 text-start text-foreground sm:p-6"
         >
           <p className="min-w-0 text-base leading-relaxed [overflow-wrap:anywhere]">
             {m.thread_authoring_session_changed()}

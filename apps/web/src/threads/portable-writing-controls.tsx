@@ -143,7 +143,7 @@ export function PortableWritingControls({
   return (
     <div
       ref={host}
-      className="mt-4 min-w-0 space-y-4 rounded-xl border p-4 [overflow-wrap:anywhere]"
+      className="mt-4 min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();

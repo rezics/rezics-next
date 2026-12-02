@@ -235,7 +235,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
           id={regionId}
           role="group"
           aria-label={m.thread_reply_parent()}
-          className="min-w-0 space-y-2 rounded-lg border p-3"
+          className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3"
         >
           {result.state === 'loading' ? <p role="status">{m.thread_reply_parent_loading()}</p> : null}
           {result.state === 'unavailable' ? (

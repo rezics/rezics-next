@@ -98,18 +98,18 @@ export const WritingInspectionPreview = memo(function WritingInspectionPreview({
     <section aria-label={m.thread_inspection_reader()} className="min-w-0 space-y-3">
       <h3 className="font-medium">{m.thread_inspection_reader()}</h3>
       {context ? (
-        <aside className="min-w-0 rounded-lg border p-3" aria-label={m.thread_inspection_context()}>
+        <aside className="min-w-0" aria-label={m.thread_inspection_context()}>
           <p className="mb-1 text-sm font-medium">{m.thread_inspection_context()}</p>
           {context}
         </aside>
       ) : null}
       {projection.title !== null ? (
-        <div className="min-w-0 rounded-lg border p-3">
+        <div className="min-w-0">
           <p className="text-sm text-muted-foreground">{m.thread_inspection_draft_title()}</p>
           <p className="font-heading text-xl">{projection.title || m.thread_inspection_title_empty()}</p>
         </div>
       ) : null}
-      <div ref={host} className="max-h-[65dvh] min-w-0 overflow-auto rounded-xl border bg-background p-3 sm:p-5">
+      <div ref={host} className="max-h-[65dvh] min-w-0 overflow-auto rounded-xl bg-muted/40 p-3 sm:p-5">
         <DocumentBody
           document={projection.body}
           locale={getLocale()}

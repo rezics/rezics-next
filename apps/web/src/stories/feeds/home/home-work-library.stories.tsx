@@ -63,7 +63,7 @@ function PreparedHomeWorkLibrary() {
         delivery.
       </p>
       <HomeWorkLibraryProvider expectedScope={{ ...scope, locale }} signedIn enabled projection={projection}>
-        <section aria-label="Repeated reference to a saved work" className="space-y-2 rounded-lg border p-4">
+        <section aria-label="Repeated reference to a saved work" className="space-y-2 border-t border-border pt-4">
           <h2 className="font-semibold">Prepared work — repeated reference</h2>
           <HomeWorkLibraryAction
             rowKey="occurrence-1"
@@ -78,7 +78,7 @@ function PreparedHomeWorkLibrary() {
             locale={locale}
           />
         </section>
-        <section aria-label="Work with no Library entry" className="space-y-2 rounded-lg border p-4">
+        <section aria-label="Work with no Library entry" className="space-y-2 border-t border-border pt-4">
           <h2 className="font-semibold">Prepared work — no Entry</h2>
           <HomeWorkLibraryAction
             rowKey="occurrence-2"
@@ -87,7 +87,7 @@ function PreparedHomeWorkLibrary() {
             locale={locale}
           />
         </section>
-        <section aria-label="Work with unavailable private state" className="space-y-2 rounded-lg border p-4">
+        <section aria-label="Work with unavailable private state" className="space-y-2 border-t border-border pt-4">
           <h2 className="font-semibold">Prepared work — private state unavailable</h2>
           <HomeWorkLibraryAction
             rowKey="occurrence-3"

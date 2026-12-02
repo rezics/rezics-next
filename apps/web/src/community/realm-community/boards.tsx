@@ -104,7 +104,7 @@ export function RealmCommunityBoards({
     <RealmShelfSection node="boards" title={m.realm_boards_heading()} focus={focus} continuation={continuation}>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.community_boards_description()}</p>
       {boards.length ? (
-        <ul className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-2">
+        <ul role="list" className="min-w-0 divide-y divide-border">
           {boards.map((board) => {
             const returnTo = returnFor(board.id);
             const visitHref = boardRequestHref(locale, board.id, returnTo ? { returnTo } : {});
@@ -122,12 +122,12 @@ export function RealmCommunityBoards({
                 ref={board.id === focus.firstId ? focus.itemRef : null}
                 tabIndex={-1}
                 aria-label={board.id === focus.firstId ? focus.regionLabel : undefined}
-                className="min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+                className="min-w-0 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <article
                   data-slot="realm-board-card"
                   data-visibility={board.visibility}
-                  className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5"
+                  className="min-w-0 space-y-3 py-4 sm:py-5"
                 >
                   <header className="min-w-0 space-y-2">
                     <h3 className="text-lg leading-snug font-semibold sm:text-xl">
@@ -169,7 +169,7 @@ export function RealmCommunityBoards({
                         {purposeLabel(board.purpose)}
                       </span>
                       {visibilityLabel ? (
-                        <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground">
+                        <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
                           {visibilityLabel}
                         </span>
                       ) : null}

@@ -75,7 +75,7 @@ export function KnowledgeLifecyclePanel({
           ? m.knowledge_lifecycle_loading({}, options)
           : m.knowledge_lifecycle_unavailable({}, options);
   return (
-    <section className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6" aria-labelledby={titleId}>
+    <section className="min-w-0 space-y-4" aria-labelledby={titleId}>
       <h2 id={titleId} className="text-lg font-semibold">
         {heading}
       </h2>

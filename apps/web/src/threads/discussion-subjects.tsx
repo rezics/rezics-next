@@ -49,11 +49,7 @@ function DiscussionSubjectsVisit({
   }
 
   return (
-    <section
-      className="space-y-3 rounded-xl border border-border/70 bg-card p-5"
-      aria-label={m.thread_discussion_subjects()}
-      aria-describedby={countId}
-    >
+    <section className="min-w-0 space-y-3" aria-label={m.thread_discussion_subjects()} aria-describedby={countId}>
       <Label>{m.thread_discussion_subjects()}</Label>
       <p id={countId} role="status" className="text-sm text-muted-foreground">
         {m.thread_discussion_subject_count({ count: value.length, limit })}

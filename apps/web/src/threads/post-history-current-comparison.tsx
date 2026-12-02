@@ -90,7 +90,7 @@ export function HistoryComparisonReader({
           ref={target}
           tabIndex={-1}
           aria-label={m.post_history_compare()}
-          className="space-y-3 rounded-lg border p-3"
+          className="space-y-3 border-t border-border pt-3"
         >
           <p>
             {m.post_history_comparison_from()}: <span dir="ltr">{comparison.fromRevisionId}</span>

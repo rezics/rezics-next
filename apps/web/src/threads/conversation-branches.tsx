@@ -211,7 +211,7 @@ export function ConversationBranches({
           <nav
             data-slot="conversation-return-navigation"
             aria-label={m.thread_branch_return_navigation()}
-            className="sticky top-20 z-10 flex min-w-0 flex-wrap items-center gap-1 rounded-xl border border-border p-2"
+            className="sticky top-20 z-10 flex min-w-0 flex-wrap items-center gap-1 rounded-xl bg-muted/50 p-2"
           >
             <Button type="button" variant="outline" className={controlClass} onClick={returnToOrigin}>
               {m.thread_branch_return({ position: returnPoint.index + 1 })}
@@ -223,7 +223,10 @@ export function ConversationBranches({
           ref={listRef}
           aria-hidden={!current}
           inert={!current}
-          className={current ? 'space-y-3 scroll-mt-24' : 'invisible space-y-3 scroll-mt-24'}
+          className={cn(
+            'scroll-mt-24 [&>li:not([hidden])~li:not([hidden])]:border-t [&>li]:border-border',
+            !current && 'invisible',
+          )}
         >
           {model.rows.map((row) => {
             const collapsed = visit.collapsed.has(row.index);
@@ -240,9 +243,7 @@ export function ConversationBranches({
                 hidden={conversationRowHidden(row, visit.collapsed)}
                 onClickCapture={(event) => follow(event, row)}
                 className={
-                  opening
-                    ? 'min-w-0 space-y-2 rounded-xl border border-border/70 bg-muted/30 p-2 sm:p-3'
-                    : 'min-w-0 space-y-2 border-s-2 border-border ps-2 sm:ps-3'
+                  opening ? 'min-w-0 space-y-2 pb-3' : 'min-w-0 space-y-2 border-s-2 border-border py-3 ps-2 sm:ps-3'
                 }
                 style={{ marginInlineStart: `min(${Math.min(row.ancestors.length, 3) * 0.5}rem, 4vw)` }}
               >
@@ -253,7 +254,7 @@ export function ConversationBranches({
                   {opening ? (
                     <span
                       data-slot="conversation-opening-label"
-                      className="inline-flex min-h-6 items-center rounded-full border border-border/70 bg-background px-2 font-semibold text-foreground"
+                      className="inline-flex min-h-6 items-center rounded-full bg-muted px-2 font-semibold text-foreground"
                     >
                       {m.conversation_opening()}
                     </span>

@@ -72,7 +72,7 @@ function Controls() {
           <div
             key={index}
             data-parent-example={index}
-            className="min-w-0 rounded-xl border p-3"
+            className="min-w-0 py-3"
             style={index === 2 ? { maxWidth: '6rem' } : undefined}
           >
             <ReplyContext parentId={parentId} parents={new Map()} reader={reader} />

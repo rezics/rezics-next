@@ -40,7 +40,7 @@ export function ReadingScheduleView({
 
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
   return (
-    <section aria-labelledby={realmReadingScheduleHeading} className="min-w-0 space-y-3 rounded-xl border p-4 sm:p-5">
+    <section aria-labelledby={realmReadingScheduleHeading} className="min-w-0 space-y-3">
       <h2
         ref={heading}
         id={realmReadingScheduleHeading}
@@ -69,7 +69,9 @@ export function ReadingScheduleView({
                     {edition.label || m.realm_reading_schedule_edition()}
                   </a>
                 ) : (
-                  <span className="text-sm text-muted-foreground">{m.realm_reading_schedule_edition_unavailable()}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {m.realm_reading_schedule_edition_unavailable()}
+                  </span>
                 )}
                 {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
               </div>
@@ -214,11 +216,13 @@ export function ReadingScheduleEditor({
   }
 
   return (
-    <form aria-labelledby={heading} className="min-w-0 space-y-4 rounded-xl border p-4 sm:p-5" onSubmit={save}>
-      <h3 id={heading} className="font-semibold">{m.realm_reading_schedule_edit()}</h3>
+    <form aria-labelledby={heading} className="min-w-0 space-y-4" onSubmit={save}>
+      <h3 id={heading} className="font-semibold">
+        {m.realm_reading_schedule_edit()}
+      </h3>
       {draft.map(({ id, date, reading, edition }) => (
-        <fieldset key={id} className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2" disabled={locked}>
-          <legend className="px-1 text-sm">{edition?.title || m.realm_reading_schedule_meeting()}</legend>
+        <fieldset key={id} className="grid min-w-0 gap-3 border-t border-border py-3 sm:grid-cols-2" disabled={locked}>
+          <legend className="pe-2 text-sm font-medium">{edition?.title || m.realm_reading_schedule_meeting()}</legend>
           <CalendarDayField
             id={`${heading}-date-${id}`}
             label={m.realm_reading_schedule_date()}
@@ -259,7 +263,11 @@ export function ReadingScheduleEditor({
           </Button>
         </fieldset>
       ))}
-      {result ? <p role="status" className="text-sm">{feedback[result]()}</p> : null}
+      {result ? (
+        <p role="status" className="text-sm">
+          {feedback[result]()}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {result === 'conflict' || result === 'saved' ? (
           <Button type="button" variant="outline" onClick={() => void refresh().catch(() => {})}>
@@ -281,9 +289,7 @@ export function ReadingScheduleEditor({
             </Button>
             <Button
               type="submit"
-              disabled={
-                busy || !csrfToken || !subject || (result !== 'unavailable' && (locked || !changed || !ready))
-              }
+              disabled={busy || !csrfToken || !subject || (result !== 'unavailable' && (locked || !changed || !ready))}
             >
               {result === 'unavailable' ? m.realm_reading_schedule_retry() : m.realm_reading_schedule_save()}
             </Button>

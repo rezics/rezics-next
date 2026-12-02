@@ -192,10 +192,7 @@ function ReviewFieldsVisit({
   }
 
   return (
-    <section
-      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card p-5"
-      aria-labelledby={`${detailsId}-heading`}
-    >
+    <section className="flex min-w-0 flex-col gap-3" aria-labelledby={`${detailsId}-heading`}>
       <h2 id={`${detailsId}-heading`} className="text-base font-medium [overflow-wrap:anywhere]">
         {m.thread_review_details_heading()}
       </h2>
@@ -229,10 +226,7 @@ function ReviewFieldsVisit({
         </div>
       ) : null}
       {vote ? (
-        <Field
-          data-disabled={disabled}
-          className="min-w-0 gap-0 rounded-lg border border-border/70 bg-background text-sm"
-        >
+        <Field data-disabled={disabled} className="min-w-0 gap-0 rounded-lg bg-muted/40 text-sm">
           <div className="flex min-w-0 items-center gap-3 px-3">
             <Checkbox
               id={`${detailsId}-cite-vote`}
