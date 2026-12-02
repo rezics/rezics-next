@@ -216,6 +216,7 @@ test('rendered current rows expose only admitted destinations and retain supplie
 });
 
 test('one leave review follows the selected row’s Leave control and independent advice stays on each row', async () => {
+  const messages = { locale: 'en' } as const;
   const admitted = itemAt(0);
   const source = itemAt(1);
   const withheld: MyRealmsNativeItem = {
@@ -249,23 +250,23 @@ test('one leave review follows the selected row’s Leave control and independen
   expect(review).toContain(`<h3`);
   expect(review).toContain(selected.name);
   expect(review).not.toContain(admitted.name);
-  expect(review).toContain(m.my_realms_leave_confirm_button());
-  expect(review).toContain(m.action_cancel());
-  expect(rows[0]).not.toContain(m.my_realms_leave_confirm_button());
-  for (const row of rows) expect(row).toContain(m.realm_leave());
+  expect(review).toContain(m.my_realms_leave_confirm_button({}, messages));
+  expect(review).toContain(m.action_cancel({}, messages));
+  expect(rows[0]).not.toContain(m.my_realms_leave_confirm_button({}, messages));
+  for (const row of rows) expect(row).toContain(m.realm_leave({}, messages));
   expect(rows[0]).toContain('aria-expanded="false"');
   expect(rows[1]).toContain('aria-expanded="true"');
   expect(rows[1]).toMatch(/aria-controls="[^"]+-leave-review"/u);
   expect(rows[1]).not.toContain(`/realms/${withheld.realmId}"`);
   expect(rows[1]).toContain(`/realms/${withheld.realmId}/members`);
-  expect(rows[1]).toContain(m.my_realms_action_prohibited({ action: m.my_realms_open() }));
+  expect(rows[1]).toContain(m.my_realms_action_prohibited({ action: m.my_realms_open({}, messages) }, messages));
 
   for (const [phase, status] of [
-    ['submitting', m.realm_membership_checking()],
-    ['pending', m.realm_membership_checking()],
-    ['uncertain', m.realm_leave_uncertain()],
-    ['refused', m.realm_leave_owner_required()],
-    ['blocked', m.my_realms_leave_blocked()],
+    ['submitting', m.realm_membership_checking({}, messages)],
+    ['pending', m.realm_membership_checking({}, messages)],
+    ['uncertain', m.realm_leave_uncertain({}, messages)],
+    ['refused', m.realm_leave_owner_required({}, messages)],
+    ['blocked', m.my_realms_leave_blocked({}, messages)],
   ] as const) {
     const { markup: state } = await render([admitted, withheld], null, 'en', {
       ...controller,
@@ -273,9 +274,9 @@ test('one leave review follows the selected row’s Leave control and independen
     });
     expect(state.match(/data-slot="my-realms-leave-review"/gu)).toHaveLength(1);
     expect(state).toContain(`data-phase="${phase}"`);
-    expect(state).toContain(m.my_realms_leave_confirm({ realm: selected.name }));
+    expect(state).toContain(m.my_realms_leave_confirm({ realm: selected.name }, messages));
     expect(state).toContain(status);
-    expect(state).not.toContain(m.my_realms_leave_confirm_button());
+    expect(state).not.toContain(m.my_realms_leave_confirm_button({}, messages));
   }
   const { markup: retired } = await render([admitted], null, 'en', controller);
   expect(retired).not.toContain('my-realms-leave-review');

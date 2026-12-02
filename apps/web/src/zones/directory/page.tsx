@@ -10,7 +10,7 @@ import { PublicResultWindow } from '../../search/public-result-window';
 import { ClosedErrorPage } from '../../shell/closed';
 import { PageHeading } from '../../shell/page-heading';
 import { ZoneDirectoryCard } from './card';
-import { restoreZoneDirectoryReturn } from './return-focus';
+import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { validDirectoryLanguage } from './role';
 
 export function ZoneDirectoryPage({
@@ -33,7 +33,7 @@ export function ZoneDirectoryPage({
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (root.current) restoreZoneDirectoryReturn(router, root.current);
+    if (root.current) restoreHistoryReturnFocus(router, 'zone-directory', root.current);
   }, [router, page]);
   const messages = { locale };
   const title = heading ?? m.zone_directory_heading({}, messages);
@@ -56,7 +56,7 @@ export function ZoneDirectoryPage({
       data-slot="zone-directory"
     >
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-4">
-        <PageHeading data-zone-directory-heading tabIndex={-1}>
+        <PageHeading data-history-return-heading tabIndex={-1}>
           {title}
         </PageHeading>
         <div className="flex min-w-0 max-w-full flex-col gap-1.5">

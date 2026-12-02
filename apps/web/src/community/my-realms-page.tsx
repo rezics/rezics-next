@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -14,11 +14,13 @@ export function MyRealmsPageView({
   page,
   navigation,
   onMove,
+  onOpen,
   focusContinuation,
   currentController,
 }: {
   page: MyRealmsPage;
   navigation?: MyRealmsNavigation | undefined;
+  onOpen?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   onMove?: (kind: MyRealmsMovement, cursor: string | null, trigger?: HTMLElement) => boolean;
   focusContinuation?: (() => boolean) | undefined;
   currentController?: MyRealmsCurrentController | undefined;
@@ -49,7 +51,7 @@ export function MyRealmsPageView({
     <article data-slot="my-realms-page" className="min-w-0 max-w-3xl text-foreground [overflow-wrap:anywhere]">
       <section aria-labelledby={headingId} className="space-y-8">
         <header className="space-y-3">
-          <PageHeading id={headingId} ref={heading} tabIndex={-1}>
+          <PageHeading id={headingId} ref={heading} data-history-return-heading tabIndex={-1}>
             {m.realms_heading()}
           </PageHeading>
           <p className="max-w-prose leading-relaxed text-muted-foreground">{m.my_realms_page_description()}</p>
@@ -60,6 +62,7 @@ export function MyRealmsPageView({
               <li key={realm.realmId}>
                 <MyRealmsCurrentRowView
                   row={realm}
+                  onOpen={onOpen}
                   controller={currentController}
                   reviewId={`${headingId}-leave-review`}
                   review={

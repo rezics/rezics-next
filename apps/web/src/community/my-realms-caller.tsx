@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { useSession } from '../session/query';
 import type { MyRealmsPage } from './space';
 import { MyRealmsPageView } from './my-realms-page';
@@ -78,7 +79,8 @@ export function MyRealmsCallerHost({
     return disconnect;
   }, [caller]);
 
-  if (!matchingAddress) throw new Error('My Realms route changed');
+  // A pending router transition may render the previous match with the new location.
+  if (!matchingAddress) return null;
   if (!hydrated && caller.acceptsHydrationSeed(initial.visit, initial.page))
     return (
       <div className="space-y-6">
@@ -130,18 +132,26 @@ function MyRealmsAdmittedPage({
   onMove: (kind: MyRealmsMovement, cursor: string | null, trigger?: HTMLElement) => boolean;
   focusContinuation: (() => boolean) | undefined;
 }) {
+  const router = useRouter();
+  const root = useRef<HTMLDivElement>(null);
+  const { subject, csrfFingerprint } = owner.visit.session;
+  const returnOwner = subject ? JSON.stringify([subject, csrfFingerprint]) : undefined;
   caller.assertCurrent();
   const query = useQuery({ ...myRealmsQuery(cursor, caller), enabled: false });
-  if (query.isError) throw query.error;
   const page = caller.acceptsQueryData(query.data)
     ? query.data
     : caller.acceptsLoaderData(initial.visit, initial.page)
       ? initial.page
       : undefined;
+  useLayoutEffect(() => {
+    if (page && returnOwner && root.current && owner.isCurrent())
+      restoreHistoryReturnFocus(router, 'my-realms', root.current, returnOwner);
+  }, [router, page, owner, returnOwner]);
+  if (query.isError) throw query.error;
   if (!page) throw new Error('Realm list is unavailable');
 
   return (
-    <div className="space-y-6">
+    <div ref={root} className="space-y-6">
       <Link to="/realms/new" className="inline-flex items-center text-primary underline underline-offset-4">
         {m.space_setup_heading()}
       </Link>
@@ -149,6 +159,9 @@ function MyRealmsAdmittedPage({
         {(controller) => (
           <MyRealmsPageView
             page={page}
+            onOpen={(event) => {
+              if (returnOwner && owner.isCurrent()) rememberHistoryReturnFocus(router, 'my-realms', event, returnOwner);
+            }}
             navigation={caller.navigation()}
             onMove={onMove}
             focusContinuation={focusContinuation}

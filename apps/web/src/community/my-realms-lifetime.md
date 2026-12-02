@@ -69,8 +69,11 @@ replacement row.
 
 The existing caller, Query object, page, session, source, locale and credential fences also govern the selected
 review, readback and retry. Exposure or presentation retirement discards the selection and fences late effects.
-Returning from entry or management obtains a fresh admitted inventory page; keyboard return restores focus only
-within that current visit. This extension preserves the reserved private SSR/hydration boundary above.
+Returning from entry or management obtains a fresh admitted inventory page. Browser Back restores the exact
+entry or management link under the same viewer and session. If that link is no longer admitted, focus moves to
+the page heading. Deliberate focus or input while the page is loading takes precedence. The browser keeps only
+the originating history entry, link key and session identity in memory. The private SSR/hydration boundary above
+still applies.
 
 ## Current native cost
 

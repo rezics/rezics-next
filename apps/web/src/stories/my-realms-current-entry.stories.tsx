@@ -255,7 +255,9 @@ export const RoutedMemberEntry: Story = {
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(`/${getLocale()}${routedMemberPath}`));
     const restored = within(await canvas.findByRole('article', { name: interfaceRealmTitle }));
-    await expect(restored.getByRole('link', { name: m.my_realms_open() })).toHaveAttribute('href', href);
+    const restoredOpen = restored.getByRole('link', { name: m.my_realms_open() });
+    await expect(restoredOpen).toHaveAttribute('href', href);
+    await waitFor(() => expect(restoredOpen).toHaveFocus());
   },
 };
 

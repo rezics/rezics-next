@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type MouseEvent, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { MediaImage } from '@rezics/ui/media-image';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -73,12 +73,14 @@ export function MyRealmsCurrentRowView({
   row,
   controller,
   onLeaveSelect,
+  onOpen,
   reviewId,
   review,
 }: {
   row: MyRealmsCurrentRow;
   reviewId?: string | undefined;
   controller?: MyRealmsCurrentController | undefined;
+  onOpen?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   onLeaveSelect?: ((trigger: HTMLButtonElement) => void) | undefined;
   review?: ReactNode | undefined;
 }) {
@@ -111,7 +113,13 @@ export function MyRealmsCurrentRowView({
             className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center"
           >
             {actions.enter.state === 'available' ? (
-              <Link to="/realms/$id" params={{ id: row.realmId }} className={cn(buttonVariants(), entryLinkClass)}>
+              <Link
+                to="/realms/$id"
+                params={{ id: row.realmId }}
+                className={cn(buttonVariants(), entryLinkClass)}
+                data-history-return-key={`${row.realmId}:enter`}
+                onClick={onOpen}
+              >
                 {m.my_realms_open()}
               </Link>
             ) : null}
@@ -120,6 +128,8 @@ export function MyRealmsCurrentRowView({
                 to="/realms/$id/members"
                 params={{ id: row.realmId }}
                 className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
+                data-history-return-key={`${row.realmId}:manage`}
+                onClick={onOpen}
               >
                 {m.my_realms_manage()}
               </Link>
