@@ -1,4 +1,5 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { DisclosureSummary } from './disclosure-summary';
 import { ReadingDomainContext } from './reading-overview';
 import { BookOverviewContext, BOOK_REVIEW_PREVIEW_LIMIT } from './book-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -1434,11 +1435,10 @@ function SummaryContent({
     ) : null;
   const candidateEvidence =
     literary && candidateEvidenceBody ? (
-      <details data-slot="synopsis-evidence" className="group mt-3 max-w-prose text-sm text-muted-foreground">
-        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1.5 font-medium marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+      <details data-slot="synopsis-evidence" className="mt-3 max-w-prose text-sm text-muted-foreground">
+        <DisclosureSummary className="py-1.5 font-medium hover:text-foreground">
           {m.subject_synopsis_evidence({}, options)}
-          <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
-        </summary>
+        </DisclosureSummary>
         <div className="mt-2 border-s border-border ps-4">{candidateEvidenceBody}</div>
       </details>
     ) : (
@@ -1631,27 +1631,16 @@ function SummaryContent({
           {m.subject_synopsis_advice_unavailable({}, options)}
         </p>
       )}
-      {literary && (facts || tags) ? (
-        <details className="group border-y border-border/75 py-2.5">
-          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-semibold marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
-            {m.subject_book_facts({}, options)}
-            <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground group-open:rotate-180" />
-          </summary>
-          <div className="space-y-5 pt-3 pb-2">
-            {facts}
-            {tags}
-          </div>
-        </details>
-      ) : (
-        <>
-          {facts}
-          {tags}
-        </>
-      )}
-      {!literary && viewHref(value, 'details') && (
+      {facts}
+      {tags}
+      {(!literary || facts || tags) && viewHref(value, 'details') && (
         <p className="text-sm">
-          <a className={`${linkClass} ${linkColor}`} href={viewHref(value, 'details')!}>
+          <a
+            className={`${linkClass} ${linkColor} inline-flex items-center gap-1.5`}
+            href={viewHref(value, 'details')!}
+          >
             {value.details}
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           </a>
         </p>
       )}

@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './disclosure-summary';
 import { useContext, useRef, useState } from 'react';
 import { ArrowUpRight, Globe2, Newspaper, PencilLine, Star, UsersRound, type LucideIcon } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -354,9 +355,9 @@ export function WorkRatings({
           }}
           className="min-w-0 border-t border-border/60 pt-2"
         >
-          <summary className="min-h-10 w-fit max-w-full cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+          <DisclosureSummary className="min-h-10 w-fit max-w-full cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
             {m.work_rating_explore({}, options)}
-          </summary>
+          </DisclosureSummary>
           {explored && (
             <div className="mt-3 min-w-0 space-y-5">
               {!personal && sources.question.kind !== 'ready' && (

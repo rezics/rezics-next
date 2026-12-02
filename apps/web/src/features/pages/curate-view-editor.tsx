@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './disclosure-summary';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { platformRegistry, validateProfile, type CompositionDocument, type View } from '@rezics/composition';
 import { ClientOnly } from '@tanstack/react-router';
@@ -1215,9 +1216,9 @@ function AdmittedPresentationViewEditor({
               : m.curation_saved({}, options)}
         </p>
         <details className="text-sm">
-          <summary className={editorDisclosureClass}>
+          <DisclosureSummary className={editorDisclosureClass}>
             {m.presentation_editor_saved_version_details({}, options)}
-          </summary>
+          </DisclosureSummary>
           <p className="mt-2 break-all font-mono">
             {m.presentation_editor_version_reference({ head: saved.head, digest: saved.digest }, options)}
           </p>
@@ -1466,7 +1467,9 @@ function AdmittedPresentationViewEditor({
             onReset={resetCompanion}
           />
           <details className="text-sm">
-            <summary className={editorDisclosureClass}>{m.presentation_editor_resolver_details({}, options)}</summary>
+            <DisclosureSummary className={editorDisclosureClass}>
+              {m.presentation_editor_resolver_details({}, options)}
+            </DisclosureSummary>
             <p className="mt-2 text-muted-foreground">{m.curation_fallback({}, options)}</p>
           </details>
         </section>

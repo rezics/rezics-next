@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './disclosure-summary';
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
@@ -385,9 +386,9 @@ export function SubjectCommunityRegion({
                       locale={locale}
                     />
                     <details className="min-w-0 text-sm text-muted-foreground">
-                      <summary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                      <DisclosureSummary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                         {m.subject_details({}, options)}
-                      </summary>
+                      </DisclosureSummary>
                       <div className="mt-2 space-y-2">
                         <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
                         {!compact && (

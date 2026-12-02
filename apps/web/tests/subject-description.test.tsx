@@ -186,7 +186,8 @@ test('Long fallback Subject descriptions remain bounded before explicit expansio
   expect(full.getAttribute('lang')).toBe('fr');
   expect(full.textContent).toBe(text);
   expect(details.querySelectorAll(':scope > p')).toHaveLength(1);
-  expect(summary.querySelector('span')?.className).toContain('group-open:hidden');
+  expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
+  expect(summary.querySelector('span')?.className).toContain('group-open/reading-passage:hidden');
   // Native open changes reveal the same stored text; there is no JS body replacement or second full prose copy.
   details.open = true;
   expect(details.querySelector(':scope > p')).toBe(full);

@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './disclosure-summary';
 import {
   isView,
   platformRegistry,
@@ -80,7 +81,7 @@ export function CurationFailureNotice({
                 </Button>
               )}
               <details className="break-all text-sm">
-                <summary>{m.curation_diagnostics({}, options)}</summary>
+                <DisclosureSummary>{m.curation_diagnostics({}, options)}</DisclosureSummary>
                 <code>
                   {pointer || '/'} — {code}
                 </code>
@@ -372,9 +373,9 @@ export function CurationProfileComparison({
       {rows(changed)}
       {unchanged.length ? (
         <details className="min-w-0 space-y-3">
-          <summary className="cursor-pointer [overflow-wrap:anywhere]">
+          <DisclosureSummary className="cursor-pointer [overflow-wrap:anywhere]">
             {m.curation_review_unchanged({ count: unchanged.length }, options)}
-          </summary>
+          </DisclosureSummary>
           {rows(unchanged)}
         </details>
       ) : null}
@@ -464,7 +465,9 @@ export function CurationPublicationRecovery({
         <>
           <p role="status">{m.presentation_editor_published({}, options)}</p>
           <details className="text-sm">
-            <summary className="cursor-pointer">{m.presentation_editor_publication_details({}, options)}</summary>
+            <DisclosureSummary className="cursor-pointer">
+              {m.presentation_editor_publication_details({}, options)}
+            </DisclosureSummary>
             <p className="mt-2 break-all font-mono">
               {m.presentation_editor_version_reference({ head: result.head, digest: result.digest }, options)}
             </p>
@@ -530,7 +533,9 @@ export function CurationPublicationRecovery({
             <p>{m.curation_resolve_first({}, options)}</p>
           )}
           <details className="text-sm">
-            <summary className="cursor-pointer">{m.presentation_editor_active_version_details({}, options)}</summary>
+            <DisclosureSummary className="cursor-pointer">
+              {m.presentation_editor_active_version_details({}, options)}
+            </DisclosureSummary>
             <p className="mt-2 break-all font-mono">
               {m.curation_actual_head({ head: active.head, digest: active.digest }, options)}
             </p>
@@ -582,7 +587,9 @@ export function CurationPublicationRecovery({
             </div>
           )}
           <details className="min-w-0 space-y-3 text-sm">
-            <summary className="cursor-pointer">{m.presentation_editor_publication_details({}, options)}</summary>
+            <DisclosureSummary className="cursor-pointer">
+              {m.presentation_editor_publication_details({}, options)}
+            </DisclosureSummary>
             <section className="min-w-0 space-y-2">
               <h3 className="font-semibold">{m.curation_review_original({}, options)}</h3>
               <p>{m.curation_retained({ head: intent.expectedHead }, options)}</p>

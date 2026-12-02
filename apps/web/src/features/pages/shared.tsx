@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './disclosure-summary';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { useState, type ComponentType, type ReactNode } from 'react';
@@ -126,9 +127,9 @@ export function ProfileDetails({
       data-slot="people-profile-details"
       className="min-w-0 border-t border-border pt-4"
     >
-      <summary className="flex cursor-pointer items-center font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <DisclosureSummary className="flex cursor-pointer items-center font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.subject_details({}, { locale: locale as never })}
-      </summary>
+      </DisclosureSummary>
       <div className="min-w-0 space-y-6 pt-4 [overflow-wrap:anywhere]">{children}</div>
     </details>
   );

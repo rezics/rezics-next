@@ -4,7 +4,9 @@ import { NativeDocumentImage } from '../../threads/document-media-image';
 import { m } from '../../paraglide/messages.js';
 import { conversationActivity, threadActivity } from '../../threads/activity';
 import { PostImageGallery } from '../../threads/post-image-gallery';
+import { DisclosureSummary } from './disclosure-summary';
 import type { CommunityThread } from './subject-community';
+import { ReadingDisclosureAction } from './subject-passage';
 import { SpoilerGate } from './values';
 
 const disclosureClass =
@@ -29,11 +31,10 @@ export function SubjectReviewBody({ thread, href, locale }: { thread: CommunityT
           {thread.summary}
         </p>
       )}
-      <details className="group/review-body mt-1">
-        <summary className={disclosureClass}>
-          <span className="group-open/review-body:hidden">{m.subject_summary_expand({}, options)}</span>
-          <span className="hidden group-open/review-body:inline">{m.subject_summary_collapse({}, options)}</span>
-        </summary>
+      <details className="group/reading-passage mt-1">
+        <DisclosureSummary className={disclosureClass}>
+          <ReadingDisclosureAction locale={locale} />
+        </DisclosureSummary>
         <div className="mt-3 space-y-3">
           {body ? (
             <DocumentBody

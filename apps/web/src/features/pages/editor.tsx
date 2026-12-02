@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './disclosure-summary';
 import { platformRegistry } from '@rezics/composition';
 import { Puck, createUsePuck, useGetPuck, type Config, type FieldRenderFunctions } from '@puckeditor/core';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -218,7 +219,7 @@ function violationsHeader(children: ReactNode, errors: CompositionViolation[], p
         <div className="border-t border-destructive/30 bg-destructive/5 px-4 py-3 text-sm" role="alert">
           <p className="mb-2 font-semibold">{m.curation_invalid({}, options)}</p>
           <details>
-            <summary>{m.curation_diagnostics({}, options)}</summary>
+            <DisclosureSummary>{m.curation_diagnostics({}, options)}</DisclosureSummary>
             <ul className="list-disc space-y-1 ps-5">
               {errors.map(({ pointer, code }, index) => (
                 <li key={`${pointer}:${code}:${index}`}>

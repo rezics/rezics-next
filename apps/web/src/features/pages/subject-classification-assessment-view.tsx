@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './disclosure-summary';
 import { createContext, useContext, useId, useMemo, useState, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -36,7 +37,7 @@ const sectionClass = 'min-w-0 space-y-4 in-data-[density=compact]:space-y-3';
 const headingClass =
   'text-2xl leading-snug font-semibold tracking-tight text-balance in-data-[heading-scale=lg]:text-3xl';
 const summaryClass =
-  'hitbox-y-[8px] list-item list-inside min-h-7 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'hitbox-y-[8px] min-h-7 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export const ClassificationAssessmentContext = createContext<ClassificationAssessmentSnapshot | null>(null);
 export const ClassificationAssessmentSelectionContext = createContext<DisclosedClassificationAssociation[] | null>(
@@ -411,7 +412,9 @@ export function ClassificationAssessmentView({
           </ContentItemHeading>
           <p className="text-sm">{selected.targetLabel}</p>
           <details data-slot="classification-assessment-provenance" className="text-sm">
-            <summary className={summaryClass}>{m.subject_classification_assessment_provenance({}, options)}</summary>
+            <DisclosureSummary className={summaryClass}>
+              {m.subject_classification_assessment_provenance({}, options)}
+            </DisclosureSummary>
             <div className="mt-3 space-y-2 text-muted-foreground">
               <p>{selected.property}</p>
               <p>{selected.associationId}</p>
