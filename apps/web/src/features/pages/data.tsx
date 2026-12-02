@@ -504,7 +504,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         id="subject-identity"
         data-slot="subject-header"
         data-subject-family="software"
-        className="mx-auto flex w-[90%] min-w-0 flex-wrap items-center justify-center gap-4 py-6 sm:justify-start sm:gap-6 sm:py-8 2xl:w-[min(100%,64rem)]"
+        className="mx-auto flex w-[90%] min-w-0 flex-wrap items-center justify-center gap-4 py-6 sm:flex-none! sm:justify-start sm:gap-6 sm:py-8 2xl:w-[min(100%,64rem)]"
       >
         {coverOf(summary) && <div className="size-24 shrink-0 sm:m-2 sm:size-32">{cover('fill')}</div>}
         <div
