@@ -90,15 +90,19 @@ export const OwnerDiscoveryPhone: Story = {
     apply.focus();
     await userEvent.keyboard('{Enter}');
 
-    const more = await view.findByRole('button', { name: m.library_progress_more() });
+    const more = () => view.getByRole('button', { name: m.library_progress_more() });
+    await waitFor(() => expect(more()).toBeEnabled());
     await expect(kokoro()).not.toBeInTheDocument();
-    more.focus();
+    const button = more();
+    button.focus();
+    await expect(button).toHaveFocus();
     await userEvent.keyboard('{Enter}');
+    const link = await view.findByRole('link', { name: /^Kokoro$/ });
     await waitFor(() =>
       expect(view.getByRole('heading', { name: m.library_progress_index_list_heading() })).toHaveFocus(),
     );
+    await expect(view.getByRole('button', { name: m.library_progress_index_previous() })).toBeEnabled();
 
-    const link = await view.findByRole('link', { name: /^Kokoro$/ });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/library/progress/${originalHistorySessionId}`);
     link.focus();
     await userEvent.keyboard('{Enter}');

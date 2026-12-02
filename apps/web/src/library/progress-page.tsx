@@ -326,25 +326,27 @@ function CurrentViewerProgressIndexContent({
   const query = useQuery({
     ...personalRead,
     queryKey,
-    queryFn: async () => {
-      const currentRead = () => origin.isCurrent() && store.dispatchVersion('progress_session.list') === listVersion;
-      if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
-      try {
-        const readCursor = readCursorOverride.current === undefined ? cursor : readCursorOverride.current;
-        readCursorOverride.current = undefined;
-        const readAddress = { ...requested };
-        if (readCursor === null) delete readAddress.cursor;
-        else readAddress.cursor = readCursor;
-        const result = await readCurrentViewerProgressIndex({
-          data: readAddress,
-        });
-        if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
-        if (result.requested.cursor !== readCursor) throw new Error('Progress response cursor mismatch');
-        return readCursor === cursor ? result : { ...result, requested: { ...result.requested, cursor } };
-      } catch (error) {
-        if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
+    queryFn: async ({ signal }) => {
+      // The Query observer may start the read before the new controls' layout effects mount.
+      const currentRead = () =>
+        !signal.aborted &&
+        !origin.retired &&
+        origin.validate() &&
+        origin.available() &&
+        store.dispatchVersion('progress_session.list') === listVersion;
+      if (!currentRead()) throw new CancelledError();
+      const readCursor = readCursorOverride.current === undefined ? cursor : readCursorOverride.current;
+      readCursorOverride.current = undefined;
+      const readAddress = { ...requested };
+      if (readCursor === null) delete readAddress.cursor;
+      else readAddress.cursor = readCursor;
+      const result = await readCurrentViewerProgressIndex({ data: readAddress, signal }).catch((error: unknown) => {
+        if (!currentRead()) throw new CancelledError();
         throw error;
-      }
+      });
+      if (!currentRead()) throw new CancelledError();
+      if (result.requested.cursor !== readCursor) throw new Error('Progress response cursor mismatch');
+      return readCursor === cursor ? result : { ...result, requested: { ...result.requested, cursor } };
     },
     enabled: personalRead.enabled && hydrated && !!viewer && allowed && !addressIssue,
     // Do not duplicate the bounded loader read on hydration. Invalidations still refetch.
@@ -490,6 +492,7 @@ function CurrentViewerProgressIndexContent({
     return unsubscribe;
   }, [client, instance, router, visit.visit, windowIdentity, windowKey]);
   const admittedCursor = result?.page.admittedCursor === undefined ? cursor : result.page.admittedCursor;
+  // Render from the response provenance. Committing or moving a window still requires mounted controls.
   const pageCanAdmitWindow =
     hydrated &&
     allowed &&
@@ -498,12 +501,14 @@ function CurrentViewerProgressIndexContent({
     (result?.page.viewerState === undefined || result.page.viewerState === 'signed_in') &&
     !result?.page.addressIssue &&
     !addressIssue &&
-    origin.isCurrent() &&
-    source.isCurrent() &&
+    !origin.retired &&
+    origin.validate() &&
+    !source.retired &&
+    source.validate() &&
     store.dispatchVersion('progress_session.list') === listVersion &&
     progressIndexAdmission(client, 'progress_session.list', admitted);
   useLayoutEffect(() => {
-    if (!pageCanAdmitWindow || admittedCursor === undefined) return;
+    if (!pageCanAdmitWindow || admittedCursor === undefined || !origin.isCurrent() || !source.isCurrent()) return;
     const existing = client.getQueryData<ProgressIndexWindowState>(windowKey);
     let next: ProgressIndexWindowState;
     if (existing?.identity !== windowIdentity) {
@@ -573,7 +578,7 @@ function CurrentViewerProgressIndexContent({
     progressIndexAdmission(client, 'progress_session.list', admitted);
   const exactWindow = windows?.identity === windowIdentity && windows.current === admittedCursor ? windows : undefined;
   const moveWindow = (kind: ProgressIndexWindowMove, target: ProgressIndexCoordinate, keyboard: boolean) => {
-    if (!pageCanAdmitWindow || admittedCursor === undefined || !currentReadAllowed()) return;
+    if (!pageCanAdmitWindow || admittedCursor === undefined || !currentReadAllowed() || !source.isCurrent()) return;
     const base = exactWindow ?? startProgressIndexWindows(windowIdentity, admittedCursor);
     if (base.current === undefined) return;
     const move = crypto.randomUUID();

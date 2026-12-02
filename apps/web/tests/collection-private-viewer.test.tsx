@@ -867,6 +867,62 @@ test('anonymous SSR and hydration keep only the explicit public loader; unknown 
   }
 });
 
+test('the same anonymous Collection keeps an open occurrence while browser session and exposure settle', async () => {
+  const ui = await mount({ id: 'original' }, { observeViewer: true });
+  try {
+    const call = { input: { id: address.id, credentialMode: 'anonymous' as const }, kind: 'page' as const };
+    const page = ready(call as Call, 'public', {
+      visibility: null,
+      disclosedVisibility: 'public',
+      publicMemberWindow: true,
+    });
+    const first = page.members[0]!;
+    const duplicate = { ...first, id: 'exact-second-occurrence', note: 'Second occurrence in the public window.' };
+    initialPage = { ...page, members: [first, duplicate], provenance: provenance(call, null) };
+    if (!('preparing' in initialPage)) delete initialPage.viewerActions;
+
+    const note = () => ui.host.querySelector('[data-slot="collection-member-note"]');
+    const openDuplicate = () =>
+      settle(() => {
+        ui.host
+          .querySelector<HTMLButtonElement>(`[data-collection-member-id="${duplicate.id}"] button[aria-expanded]`)!
+          .click();
+      });
+    await ui.show(null, { state: 'signed-out', csrf: null });
+    await settle(() => {
+      ui.client
+        .getQueryCache()
+        .find({ queryKey: sessionQuery.queryKey })!
+        .setState({ status: 'pending', data: undefined });
+    });
+    await openDuplicate();
+    const openNote = note();
+    expect(openNote?.textContent).toBe(duplicate.note);
+
+    await ui.show(null, { state: 'signed-out', csrf: null });
+    expect(note() === openNote).toBe(true);
+    await settle(() => {
+      ui.client.setQueryData(['exposure', 'anonymous'], { subject: null, admitted: [] });
+    });
+    expect(note() === openNote).toBe(true);
+    expect(calls).toHaveLength(0);
+
+    initialPage = { ...initialPage, members: [first, { ...duplicate, note: 'Replacement read.' }] };
+    await ui.show(null, { state: 'signed-out', csrf: null });
+    expect(openNote?.isConnected).toBe(false);
+    expect(note()).toBeNull();
+    await openDuplicate();
+    expect(note()?.textContent).toBe('Replacement read.');
+
+    await ui.show('alice');
+    expect(note()).toBeNull();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(({ input }) => input.id === address.id && input.credentialMode === 'session')).toBe(true);
+  } finally {
+    await ui.close();
+  }
+});
+
 test('server provenance comes from the actual prepared subject for curated/dynamic ready and not-ready paths; explicit bearer alone is refused', async () => {
   const { createKernelClient } = await import('@rezics/client');
   const sessionEnv = {
