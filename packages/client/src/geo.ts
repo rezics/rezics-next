@@ -2,6 +2,9 @@ import type {
   GeoBatchPage,
   GeoBatchQuery,
   GeoPlaceAdoption,
+  GeoPlaceBoundaryCandidate,
+  GeoPlaceBoundaryCandidateRef,
+  GeoPlaceBoundaryProposal,
   GeoPlaceCandidate,
   GeoPlaceCandidateRef,
   GeoPlaceDetails,
@@ -37,6 +40,8 @@ type GeoReadClient = {
     $search: ReadEndpoint<GeoPlaceSearch, GeoPlaceMatches>;
     $reverse: ReadEndpoint<GeoPlaceReverse, GeoPlaceMatches>;
     $candidate: ReadEndpoint<GeoPlaceCandidateRef, GeoPlaceCandidate>;
+    $boundaryCandidate: ReadEndpoint<GeoPlaceBoundaryCandidateRef, GeoPlaceBoundaryCandidate>;
+    $proposeBoundary: ReadEndpoint<GeoPlaceBoundaryProposal, GeoPlaceBoundaryCandidateRef>;
     $adopt: ReadEndpoint<GeoPlaceAdoption, GeoPlaceSelection>;
     $propose: ReadEndpoint<GeoPlaceProposal, GeoPlaceCandidateRef>;
     $retire: ReadEndpoint<GeoPlaceRetirement, GeoPlaceRetired>;
@@ -113,4 +118,20 @@ export function geoPlaceRetire(
   options: GeoCommandOptions,
 ): Result<GeoPlaceRetired> {
   return geoReads(client).places.$retire.post(body, readOptions(options));
+}
+
+export function geoPlaceBoundaryCandidate(
+  client: KernelClient,
+  body: GeoPlaceBoundaryCandidateRef,
+  options?: GeoReadOptions,
+): Result<GeoPlaceBoundaryCandidate> {
+  return geoReads(client).places.$boundaryCandidate.post(body, readOptions(options));
+}
+
+export function geoPlaceProposeBoundary(
+  client: KernelClient,
+  body: GeoPlaceBoundaryProposal,
+  options: GeoCommandOptions,
+): Result<GeoPlaceBoundaryCandidateRef> {
+  return geoReads(client).places.$proposeBoundary.post(body, readOptions(options));
 }

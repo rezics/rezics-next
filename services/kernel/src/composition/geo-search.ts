@@ -1,3 +1,4 @@
+import { readPlaceAdministrativeCandidates } from '../geo/gazetteer/reads.ts';
 import type { Pool } from 'pg';
 import type { GeoSpatialProjection } from '../geo/reader.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -47,5 +48,7 @@ export function composeGeoSearch(deps: { pool: Pool; projection: GeoSpatialProje
     },
     disclose: (reader, versions) => disclose(reader, versions),
     discloseAdministrative: (reader, versions, area) => disclose(reader, versions, area),
+    administrativeCandidates: (reader, area, limit) =>
+      readPlaceAdministrativeCandidates(pool, area, limit, reader.deadline),
   });
 }

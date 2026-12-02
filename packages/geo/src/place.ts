@@ -1,4 +1,4 @@
-import type { Position } from './index.ts';
+import type { AreaGeometry, Position } from './index.ts';
 
 export type GeoPlaceKind = 'country' | 'administrativeArea' | 'city' | 'venue' | 'place' | 'address';
 
@@ -24,6 +24,8 @@ export type GeoPlaceDetails = {
   parents: string[];
   address?: GeoPlaceAddress;
   geometryVersionId: string | null;
+  geometrySource?: GeoPlaceBoundarySource;
+  geometryCitation?: string;
   source: GeoPlaceSource;
   citation: string;
 };
@@ -35,6 +37,7 @@ export type GeoPlaceSnapshot = {
   names: PlaceName[];
   parents: PlaceParentClaim[];
   countries?: PlaceParentClaim[];
+  japanMunicipalityCodes?: { code: string; claimId: string }[];
   address?: GeoPlaceAddress;
   points: { coordinates: Position; accuracyMeters: number | null; claimId: string }[];
   gaps?: { property: string; reason: string; claimId?: string }[];
@@ -48,7 +51,7 @@ export type GeoPlaceAdoption = GeoPlaceCandidateRef & {
   expectedVersionId: string | null;
   previousSourceSubjectId?: string;
   parents: { subjectId: string; claimId: string }[];
-  geometry: { claimId: string } | null;
+  geometry: { claimId: string } | { boundaryCandidateId: string } | null;
 };
 export type GeoPlaceSelection = { subjectId: string; versionId: string };
 export type GeoPlaceRetirement = {
@@ -77,3 +80,15 @@ export type GeoPlaceMatches = {
     distanceMeters?: number;
   }[];
 };
+
+export type GeoPlaceBoundarySource = GeoPlaceSource & { source: 'mlit_n03'; converter_revision: 'mlit-n03@1' };
+export type GeoPlaceBoundary = {
+  source: GeoPlaceBoundarySource;
+  citation: string;
+  wikidataId: string;
+  geometry: AreaGeometry;
+  accuracyMeters: null;
+};
+export type GeoPlaceBoundaryProposal = { subjectId: string; boundary: GeoPlaceBoundary };
+export type GeoPlaceBoundaryCandidateRef = { subjectId: string; boundaryCandidateId: string };
+export type GeoPlaceBoundaryCandidate = GeoPlaceBoundaryCandidateRef & { boundary: GeoPlaceBoundary };

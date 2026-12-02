@@ -8,11 +8,11 @@ import {
   createNativePlacePinEvidence,
   createNativePlaceReadEvidence,
   createNativePlaceWriteEvidence,
-  readPlaceDetails,
+  validateBoundaryWithGeoCore,
   readPlaceGeometryPins,
 } from '../geo/gazetteer/index.ts';
 import type { PlaceRoutePorts } from '../geo/gazetteer/http.ts';
-import type { GeoProjection, SelectedLocation } from '../geo/reader.ts';
+import type { GeoSpatialProjection, SelectedLocation } from '../geo/reader.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck, type Access, type Actor, type AccessCheck, type Resource } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -23,7 +23,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 
 const group = { 'geo:read': GEO_READ_GATE, 'geo:import': GEO_IMPORT_GATE, 'geo:manage': GEO_MANAGE_GATE } as const;
 
-export async function readNativeGeoSelection(
+export function readNativeGeoSelection(
   deps: {
     pool: Pool;
     routeKey: Uint8Array;
@@ -41,16 +41,9 @@ export async function readNativeGeoSelection(
     deadline,
     prepareSubjectRead: (resource) => accessCheck(access(), actor, 'subject:read', resource, { pool, deadline }),
   });
-  const admitted = await readPlaceGeometryPins(pool, exactVersions, evidence, deadline);
-  const area = deps.administrativeArea;
-  if (area === undefined) return admitted;
-  const related = new Set<string>();
-  for (const { subjectId, versionId } of exactVersions) {
-    if (!admitted.has(subjectId)) continue;
-    const current = await readPlaceDetails(pool, { subjectId }, evidence, deadline);
-    if (current?.geometryVersionId === versionId && current.parents.includes(area)) related.add(subjectId);
-  }
-  return related;
+  return readPlaceGeometryPins(pool, exactVersions, evidence, deadline, {
+    ...(deps.administrativeArea === undefined ? {} : { administrativeArea: deps.administrativeArea }),
+  });
 }
 
 export function composeGeoGazetteer(deps: {
@@ -59,7 +52,7 @@ export function composeGeoGazetteer(deps: {
   cursorKeys: KeyRing;
   access: () => Access;
   clock: () => Date;
-  projection: GeoProjection;
+  projection: GeoSpatialProjection;
 }) {
   const { pool, routeKey, access, projection, clock } = deps;
   const prepareSubjectRead = (actor: Actor, resource: Resource, deadline: number) =>
@@ -108,6 +101,8 @@ export function composeGeoGazetteer(deps: {
   const places: PlaceRoutePorts = {
     pool,
     readEvidence: evidence,
+    validateBoundary: (geometry, deadline) =>
+      validateBoundaryWithGeoCore({ evaluate: (input) => projection.evaluate(input, deadline) }, geometry),
     async assertAccess(actor, action, deadline) {
       await admitGroup({ pool, access, clock, actor, group: group[action], clientAction: action, deadline });
       if (action === 'geo:read') return;
