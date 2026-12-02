@@ -40,6 +40,13 @@ export {
   withPlatformClosedRecognition,
 } from './platform-closed.ts';
 
+export {
+  contentFavorites,
+  type FavoriteEntry,
+  type FavoritePage,
+  type FavoriteSort,
+  type FavoriteStates,
+} from './content-favorites.ts';
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
 export type { ZoneDirectoryPage } from './kernel/zones/contract.ts';

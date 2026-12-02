@@ -40,6 +40,7 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
     styleSource,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data:",
+    "worker-src 'self'",
     `connect-src 'self'${development ? ` ${websocket.origin}` : ''}${stripeConnect}`,
     frameSource,
     `form-action 'self'${authOrigin}`,
@@ -52,7 +53,8 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
     'content-security-policy': policy,
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
-    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    // Client-side geography navigation retains the current document policy. Location is requested from its explicit control.
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
     'cross-origin-opener-policy': 'same-origin',
   });
   if (url.protocol === 'https:') headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');

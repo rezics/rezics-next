@@ -69,7 +69,7 @@ export async function grantCommand<T>(
     key: string;
     input: unknown;
     denied: () => Error;
-    /** A transfer's new direct holder must be a real active native account.
+    /** A named recipient must be a real active native account.
      * Checked on its source connection before target checkout, including replay. */
     recipientAccountId?: string;
     /** Exact Zone grant target and identity recipient, when the mutation writes grant rows. */
@@ -108,7 +108,8 @@ export async function grantCommand<T>(
             const home = await readPartition(bounded, partitionOf(route));
             if (!home || home.writeState !== 'active') throw new AccessUnavailableError('overloaded');
             const account = await accountRead.run(bounded, { route, account_id: options.recipientAccountId! });
-            if (!account || account.state !== 'active' || account.fenced) throw options.denied();
+            if (!account || account.kind !== 'actor' || account.state !== 'active' || account.fenced)
+              throw options.denied();
           });
         }
         if (options.consentedActions?.some((action) => !actor.scopes.includes(action))) throw options.denied();

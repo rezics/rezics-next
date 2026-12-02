@@ -67,3 +67,34 @@ export function registerWatchHistoryConsumers({ history }: { history: HistoryReg
     });
   }
 }
+
+/** Favorite command copies retain one owner association without a projection or response consumer. */
+export function registerFavoriteHistoryConsumers(history: HistoryRegistry): void {
+  const command = 'content.favorite.change';
+  const notReady = { ready: false, gap: 'content-favorite-owner-association-unavailable' } as const;
+  history.registerOwner({
+    name: command,
+    artifactType: 'command-receipt/v1',
+    version: 1,
+    async readiness(_tx, artifact, barrier) {
+      const { locator } = artifact;
+      return locator.artifactType === 'command-receipt/v1' &&
+        locator.commandKindId === COMMAND_HISTORY_KINDS[command] &&
+        locator.principalKind === 'account' &&
+        locator.principalId === barrier.accountId &&
+        exactOwnerAssociation(artifact, barrier)
+        ? { ready: true }
+        : notReady;
+    },
+  });
+  history.registerOwner({
+    name: 'com.rezics.content.favorite.changed.v1',
+    artifactType: 'outbox-event/v1',
+    version: 1,
+    async readiness(_tx, artifact, barrier) {
+      return artifact.locator.artifactType === 'outbox-event/v1' && exactOwnerAssociation(artifact, barrier)
+        ? { ready: true }
+        : notReady;
+    },
+  });
+}
