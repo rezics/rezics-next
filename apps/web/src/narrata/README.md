@@ -5,6 +5,19 @@ revision still choose the chapter snapshots, translations, account and access. N
 and graph projections. Its independent Hosted Book remains the SDK and service reference.
 [Narrata integration contract](https://github.com/rezics/narrata/blob/f0db749c401842db5aa2e89da9ed540fece318b8/docs/integrations/rezics.md)
 
+## Storybook acceptance
+
+The Storm Ledger is a backend-free Harbor Lights story. Its atlas lets the reviewer drill from eight districts
+into forty sections, inspect a localized choice and its destination, then open the chapter excerpt. The same
+fixture provides a dense view with all 1,000 chapters and a saved route with only revealed chapters and choices.
+Preview links open the playable reader detour and Studio choice editing against local fixture state.
+
+- [Thousand-chapter atlas](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--thousand-chapter-atlas)
+- [Every chapter](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--every-chapter)
+- [Revealed storm route](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--revealed-storm-route)
+- [Playable reader](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
+- [Studio choice editing](https://storybook.rezics.com/?path=/story/connected-studio-narrata-choices--large-interactive-book)
+
 ## Harbor Lights pilot
 
 - The Web owner wires the ordinary reader, exact interactive entry, account lifetime and native document rendering.

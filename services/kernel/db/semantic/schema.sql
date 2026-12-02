@@ -1626,6 +1626,14 @@ DECLARE
   new_pending integer := 0;
   changed boolean := true;
 BEGIN
+  IF TG_TABLE_NAME='identity_epoch_group' AND TG_OP='INSERT' THEN
+    IF semantic.identity_basis_birth(NEW) THEN
+      UPDATE semantic.identity_home SET birth_revision=birth_revision+1,birth_xid=pg_current_xact_id()
+      WHERE partition_no=NEW.partition_no;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Missing identity home for certified birth'; END IF;
+      RETURN NULL;
+    END IF;
+  END IF;
   IF TG_TABLE_NAME='redirect' THEN
     old_home := OLD.route/16;
     new_home := NEW.route/16;
@@ -4158,9 +4166,8 @@ BEGIN
     RETURN NEXT; RETURN;
   END IF;
 
-  INSERT INTO semantic.identity_epoch_group(partition_no,terminal,observed_count,generation,ready,owner_epoch)
-    VALUES(home,subject,1,gen_random_uuid(),true,home_epoch) RETURNING generation,published_epoch INTO group_generation,group_epoch;
-  IF NOT FOUND THEN status:='unavailable'; RETURN NEXT; RETURN; END IF;
+  group_generation := gen_random_uuid();
+  group_epoch := 1;
   INSERT INTO semantic.identity_epoch_mapping
     (route,original,terminal,epoch,origin,recorded_transaction_id,control_partition,control_group,owner_epoch,source_revision)
     VALUES(subject_route,subject,subject,group_epoch,'creation',source_transaction,home,subject,home_epoch,
@@ -4170,12 +4177,24 @@ BEGIN
   INSERT INTO semantic.identity_epoch_original(partition_no,generation,original,terminal,source_partition,source_generation,present)
     VALUES(home,group_generation,subject,subject,home,0,true);
   UPDATE semantic.identity_epoch_dirty d SET captured_revision=d.revision WHERE (d.route,d.original)=(subject_route,subject);
-  -- Only this branch inserted a new self group and all four of its native birth records.
-  -- Its single structural pulse is part of this transaction. Every other pulse remains.
-  UPDATE semantic.identity_basis_shard SET structural_revision=structural_revision-1
-  WHERE shard=home%64 AND xmin::text=pg_current_xact_id()::text AND structural_revision>0;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Missing fresh identity group revision'; END IF;
+  INSERT INTO semantic.identity_epoch_group
+    (partition_no,terminal,observed_count,generation,ready,owner_epoch,published_epoch)
+    VALUES(home,subject,1,group_generation,true,home_epoch,group_epoch);
+  IF NOT FOUND THEN status:='unavailable'; RETURN NEXT; RETURN; END IF;
   status:='created'; RETURN NEXT;
+END $$;
+
+
+--
+-- Name: invalidate_identity_home_birth_inventory(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.invalidate_identity_home_birth_inventory() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE semantic.identity_basis_shard SET read_lineage=gen_random_uuid();
+  RETURN NULL;
 END $$;
 
 
@@ -9831,6 +9850,9 @@ CREATE TABLE semantic.identity_home (
     control_epoch bigint,
     control_pending boolean NOT NULL,
     pending bigint GENERATED ALWAYS AS ((group_pending + (control_pending)::integer)) STORED,
+    birth_revision bigint DEFAULT 0 NOT NULL,
+    birth_xid xid8,
+    CONSTRAINT identity_home_birth_revision_check CHECK ((birth_revision >= 0)),
     CONSTRAINT identity_home_group_pending_check CHECK ((group_pending >= 0)),
     CONSTRAINT identity_home_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
 );
@@ -15556,6 +15578,13 @@ CREATE INDEX identity_epoch_topology_open_home ON semantic.identity_epoch_bootst
 
 
 --
+-- Name: identity_home_birth_transaction; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX identity_home_birth_transaction ON semantic.identity_home USING btree (birth_xid) WHERE (birth_xid IS NOT NULL);
+
+
+--
 -- Name: identity_public_dirty_revision; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -17124,7 +17153,7 @@ ALTER TABLE semantic.identity_epoch_group ENABLE ALWAYS TRIGGER identity_basis_g
 -- Name: identity_epoch_group identity_basis_group_insert; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER identity_basis_group_insert AFTER INSERT ON semantic.identity_epoch_group FOR EACH ROW WHEN ((NOT semantic.identity_basis_birth(new.*))) EXECUTE FUNCTION semantic.capture_identity_basis_effect();
+CREATE TRIGGER identity_basis_group_insert AFTER INSERT ON semantic.identity_epoch_group FOR EACH ROW EXECUTE FUNCTION semantic.capture_identity_basis_effect();
 
 ALTER TABLE semantic.identity_epoch_group ENABLE ALWAYS TRIGGER identity_basis_group_insert;
 
@@ -17764,6 +17793,24 @@ CREATE TRIGGER identity_epoch_step_immutable BEFORE DELETE OR UPDATE ON semantic
 CREATE TRIGGER identity_home_basis AFTER UPDATE ON semantic.identity_home FOR EACH ROW EXECUTE FUNCTION semantic.update_identity_basis_shard();
 
 ALTER TABLE semantic.identity_home ENABLE ALWAYS TRIGGER identity_home_basis;
+
+
+--
+-- Name: identity_home identity_home_birth_inventory_delete; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER identity_home_birth_inventory_delete AFTER DELETE ON semantic.identity_home FOR EACH STATEMENT EXECUTE FUNCTION semantic.invalidate_identity_home_birth_inventory();
+
+ALTER TABLE semantic.identity_home ENABLE ALWAYS TRIGGER identity_home_birth_inventory_delete;
+
+
+--
+-- Name: identity_home identity_home_birth_inventory_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER identity_home_birth_inventory_truncate AFTER TRUNCATE ON semantic.identity_home FOR EACH STATEMENT EXECUTE FUNCTION semantic.invalidate_identity_home_birth_inventory();
+
+ALTER TABLE semantic.identity_home ENABLE ALWAYS TRIGGER identity_home_birth_inventory_truncate;
 
 
 --

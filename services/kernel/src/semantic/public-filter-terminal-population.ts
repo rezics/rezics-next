@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { freshSearchIdentityBasisSql } from './identity-adapters/search-basis-sql.ts';
+import { identityStructuralHistorySql } from './identity-adapters/search-basis-sql.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { PUBLIC_FILTER_CATALOGUE_TEXT_KEYS, publicFilterCoverageKeys } from './public-filter-coverage-pending.ts';
@@ -40,7 +40,7 @@ publication AS MATERIALIZED (
 )
 SELECT p.job,p.bootstrap,p.registration,p.generation::text,p.covered_generation::text,p.coverage_root,p.source_id,
   p.configuration,p.owner_epoch,p.release_head,identity.structural AS identity_history
-FROM population p CROSS JOIN input i CROSS JOIN (${freshSearchIdentityBasisSql}) identity
+FROM population p CROSS JOIN input i CROSS JOIN (${identityStructuralHistorySql}) identity
 WHERE (SELECT count(*) FROM population)=1
   AND NOT EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.pending_keys))
   AND NOT EXISTS (SELECT 1 FROM semantic.public_filter_privacy_head WHERE population_fenced)

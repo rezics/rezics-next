@@ -90,7 +90,7 @@ export async function beginIdentityBirthTransaction(
   home: number,
   wait?: { deadline: number; prepare: () => Promise<void> },
 ): Promise<'writer' | 'receipt'> {
-  const key = [IDENTITY_BIRTH_LOCK, home % 64];
+  const key = [IDENTITY_BIRTH_LOCK, home];
   let preparing = false;
   try {
     if (wait) {

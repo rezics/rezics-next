@@ -222,6 +222,13 @@ through `database/pool.ts`; Content's integrated receiver remains the acceptance
 
 Subject IDs are permanent and never reused. Global subject:create creates revision 1 with its self mapping in the source transaction; import also needs batch authority. Creation is independent of Search, and compact facts do not create another revision target. subject:merge asserts duplicate identity only, with the optional atomic [reviewed Person evidence](identity-epoch-contract.md#reviewed-person-identity-precondition) precondition. Editions, translations and formats remain distinct subjects linked by relations. Durable completion requires mapping and both fixed participants.
 
+The native creation command serializes at the target home before its writer snapshot. The birth predicate
+verifies the same-transaction Subject, revision, self mapping, gate and original. A proved birth advances the
+native home version without rotating the shared structural history. Unproved groups and topology changes
+still advance structural history. Strict Search and Subject coverage compare the full basis, which binds
+birth revisions, structural history and restore lineage. A fresh ranked Search may accept an intervening
+proved birth and returns the later full basis for its cursor.
+
 The pure kernel-identity-core leaf owns mapping DTOs, bounded evidence classification and immutable merge/unmerge/repoint transforms. Its public entry is identity-core/index.ts: no SQL, runtime, command, Access, environment, clock, randomness or crypto. It indexes acquired evidence once and performs O(N) time/space for at most 100 originals; its four states and reasons are unchanged, and pending never implies self.
 
 Semantic's registered contract/core/application/adapter layers keep inward use cases over owned ports. Contracts hold

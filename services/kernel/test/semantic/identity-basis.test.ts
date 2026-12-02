@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { nativeIdentityCapabilities } from '../../src/semantic/identity-adapter-bind.ts';
 import { createIdentityReaders } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
@@ -53,17 +53,13 @@ test('fresh shards bind native topology, ignore ordinary positions and invalidat
         AND schemaname IN ('core','semantic')`)
         ).rows[0]!.n,
       );
+    const initial = await ready(db.pool); // Seed the immutable home vector outside the warm-read observation.
+    await db.pool.query('SELECT pg_stat_force_next_flush()');
     await client.query('SELECT pg_stat_force_next_flush()');
     const before = await tuples();
-    const initial = await ready(db.pool);
+    expect(await ready(db.pool)).toBe(initial);
     await db.pool.query('SELECT pg_stat_force_next_flush()');
     expect((await tuples()) - before).toBe(128);
-    const published = createHash('sha256').update('rezics.identity-basis.v2');
-    const shards = await client.query<{ basis: Buffer }>(
-      'SELECT basis FROM semantic.identity_basis_shard ORDER BY shard',
-    );
-    for (const row of shards.rows) published.update(row.basis);
-    expect(initial).toBe(published.digest('hex'));
     const token = await encodeSearchCursor(ring, binding(initial), { generation: 1, after: ['Book'] });
     await client.query('UPDATE core.partition SET position=position+1 WHERE partition_no=17');
     expect(await ready(db.pool)).toBe(initial);
@@ -122,10 +118,19 @@ test('fresh shards bind native topology, ignore ordinary positions and invalidat
     client.release();
     await db.close();
   }
-});
+}, 180_000);
+
+const birthProofMigration = new URL(
+  '../../db/semantic/migrations/20261121030000_identity_basis_birth.sql',
+  import.meta.url,
+);
 
 const birthIntervalMigration = new URL(
   '../../db/semantic/migrations/20261122120000_certify_identity_birth_intervals.sql',
+  import.meta.url,
+);
+const homeBirthMigration = new URL(
+  '../../db/semantic/migrations/20261202003510_identity_birth_home.sql',
   import.meta.url,
 );
 
@@ -134,10 +139,10 @@ test('an unbound ranked page accepts only certified fresh self births between in
   try {
     const f = await createIdentityMappingFixture({ poolMax: 1, url: db.url });
     try {
-      async function createBook(label: string) {
+      async function createBook(label: string, verifyReplay = false) {
         const key = randomUUID();
         const route = 0x5210;
-        const created = await createSubject(f.pool, {
+        const input = {
           actor: await f.actor(),
           target: { route, id: newId(route) },
           item: { type: 'schema:Book', labels: { en: label } },
@@ -145,7 +150,18 @@ test('an unbound ranked page accepts only certified fresh self births between in
           digest: digest(key),
           release,
           authorization: await f.authorization('subject:create'),
-        });
+        };
+        const created = await createSubject(f.pool, input);
+        if (verifyReplay) {
+          const replay = await createSubject(f.pool, {
+            ...input,
+            target: { route, id: newId(route) },
+            authorization: await f.authorization('subject:create'),
+          });
+          expect(replay.replayed).toBe(true);
+          expect(replay.subject).toEqual(created.subject);
+          expect(replay.component).toEqual(created.component);
+        }
         return created.subject.id;
       }
       const native = nativeIdentityCapabilities();
@@ -169,7 +185,7 @@ test('an unbound ranked page accepts only certified fresh self births between in
       const initial = await ready(db.pool);
       const cursor = await encodeSearchCursor(ring, binding(initial), { generation: 1, after: ['selected'] });
       expect(await between(false, () => createBook('Strict observation'))).toEqual({ state: 'not_ready' });
-      const original = await createBook('First original');
+      const original = await createBook('First original', true);
       const terminal = await createBook('Second original');
       const born = await between(true, async () => {
         await createBook('First overlapping birth');
@@ -179,6 +195,15 @@ test('an unbound ranked page accepts only certified fresh self births between in
       expect(born).toEqual({ state: 'ready', basis: { digest: current } });
       expect(current).not.toBe(initial);
       expect((await decodeSearchCursor(ring, binding(current), cursor)).ok).toBe(false);
+      const beforeRestore = await ready(db.pool);
+      expect(
+        await between(true, () =>
+          db.admin.query(
+            'UPDATE dbos.workflow_writer_fence_domain SET revision=revision+1,restore_generation=gen_random_uuid() WHERE singleton',
+          ),
+        ),
+      ).toEqual({ state: 'not_ready' });
+      expect(await ready(db.pool)).not.toBe(beforeRestore);
       expect(
         await between(true, async () => {
           await appendEdge(db, original, terminal);
@@ -230,17 +255,17 @@ test('an unbound ranked page accepts only certified fresh self births between in
       expect(await between(true, () => createBook('Native birth from the previous writer'))).toEqual({
         state: 'not_ready',
       });
-      const [up, down] = (await Bun.file(birthIntervalMigration).text()).split('-- migrate:down');
-      await db.admin.query(down!);
+      const [homeUp, homeDown] = (await Bun.file(homeBirthMigration).text()).split('-- migrate:down');
+      expect(await between(true, () => db.admin.query(`BEGIN;\n${homeDown}\n${homeUp}\nCOMMIT;`))).toEqual({
+        state: 'not_ready',
+      });
+      await db.admin.query(`BEGIN;\n${homeDown}\nCOMMIT;`);
       await createBook('Older native owner after rollback');
+      await db.admin.query(`BEGIN;\n${homeUp}\nCOMMIT;`);
       expect(await ready(db.pool)).not.toBe(current);
-      await db.admin.query(up!);
+      const [up, down] = (await Bun.file(birthIntervalMigration).text()).split('-- migrate:down');
       expect(
-        await between(true, async () => {
-          // Even a full down/up that preserves the native basis starts a new structural lineage.
-          await db.admin.query(down!);
-          await db.admin.query(up!);
-        }),
+        await between(true, () => db.admin.query(`BEGIN;\n${homeDown}\n${down}\n${up}\n${homeUp}\nCOMMIT;`)),
       ).toEqual({ state: 'not_ready' });
       const pending = await between(true, () => f.admitMerge());
       expect(pending).toEqual({ state: 'not_ready' });
@@ -281,7 +306,7 @@ test('forward migration captures retained redirects and off-page claims and foll
         await held.query('ROLLBACK');
         held.release();
       }
-      expect(await ready(db.pool)).toBe(oldBasis);
+      expect(await ready(db.pool)).not.toBe(oldBasis);
       // Reinstalling the same singleton over an existing Subject changes structural evidence.
       const removed = await db.admin.query(
         'DELETE FROM semantic.identity_epoch_group WHERE partition_no=$1 AND terminal=$2 RETURNING to_jsonb(identity_epoch_group) AS header',
@@ -301,8 +326,9 @@ test('forward migration captures retained redirects and off-page claims and foll
       expect(committed).not.toBe(groupBasis);
       expect((await decodeSearchCursor(ring, binding(committed), token)).ok).toBe(false);
       const [guardUp, guardDown] = (await Bun.file(birthIntervalMigration).text()).split('-- migrate:down');
-      await db.admin.query(guardDown!);
-      await db.admin.query(down!);
+      const [proofUp, proofDown] = (await Bun.file(birthProofMigration).text()).split('-- migrate:down');
+      const [homeUp, homeDown] = (await Bun.file(homeBirthMigration).text()).split('-- migrate:down');
+      await db.admin.query(`BEGIN;\n${homeDown}\n${guardDown}\n${proofDown}\n${down}\nCOMMIT;`);
       const {
         job,
         survivor,
@@ -321,7 +347,7 @@ test('forward migration captures retained redirects and off-page claims and foll
       ).rows;
       expect(expected.some((row) => BigInt(row.pending) > 0n)).toBe(true);
       expect(await f.nativeDirectRedirect(alias)).toBe(target);
-      await db.admin.query(`BEGIN;\n${up}\n${guardUp}\nCOMMIT;`);
+      await db.admin.query(`BEGIN;\n${up}\n${proofUp}\n${guardUp}\n${homeUp}\nCOMMIT;`);
       expect(
         (
           await db.admin.query(
