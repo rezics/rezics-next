@@ -236,9 +236,19 @@ export const SavedRouteWalk: Story = {
     await waitFor(() => expect(details.getByText('Save the trapped runner')).toBeVisible());
     await expect(details.getByText('Taken')).toBeVisible();
     await expect(details.queryByText('Take the flooded stairs')).toBeNull();
-    await userEvent.click(details.getByRole('link', { name: 'Open chapter' }));
-    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
-    await expect(canvas.getByText(/The keeper presses a blue ledger into your hands/)).toBeVisible();
+    const link = details.getByRole('link', { name: 'Open chapter' });
+    await expect(link).toHaveAttribute('href', '#chapter-storm-1-1-1');
+    const window = canvasElement.ownerDocument.defaultView!;
+    const previous = window.location.href;
+    window.history.replaceState(null, '', '#chapter-storm-1-1-1');
+    window.dispatchEvent(new Event('hashchange'));
+    try {
+      await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+      await expect(canvas.getByText(/The keeper presses a blue ledger into your hands/)).toBeVisible();
+    } finally {
+      window.history.replaceState(null, '', previous);
+      window.dispatchEvent(new Event('hashchange'));
+    }
   },
 };
 

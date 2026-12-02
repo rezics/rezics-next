@@ -35,7 +35,8 @@ export const EditsAndPlacesChoice: Story = {
       await waitFor(() => expect(trigger).toBeEnabled());
       await userEvent.click(trigger);
       const scope = within(await page.findByRole('dialog', { name: copy.title }));
-      await scope.findByRole('button', { name: copy.addChoice });
+      const add = await scope.findByRole('button', { name: copy.addChoice });
+      await waitFor(() => expect(add).toBeVisible());
       return scope;
     }
 
@@ -59,7 +60,7 @@ export const EditsAndPlacesChoice: Story = {
     await dialogClosed();
 
     dialog = await choices();
-    await expect(dialog.getByText(new RegExp(editedLabel))).toBeVisible();
+    await waitFor(() => expect(dialog.getByText(new RegExp(editedLabel))).toBeVisible());
     await userEvent.click(dialog.getByRole('button', { name: copy.addChoice }));
     await userEvent.type(dialog.getByRole('textbox', { name: copy.optionLabel }), newLabel);
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: copy.destination }), 'storm-1-1-13');
@@ -82,7 +83,7 @@ export const EditsAndPlacesChoice: Story = {
     await canvas.findByRole('heading', { name: stormLedgerChapter(1, otherLanguage) });
     dialog = await choices();
     const otherLabel = otherLanguage === 'en' ? 'Save the trapped runner' : '救出受困的传令员';
-    await expect(dialog.getByText(new RegExp(otherLabel))).toBeVisible();
+    await waitFor(() => expect(dialog.getByText(new RegExp(otherLabel))).toBeVisible());
     await expect(dialog.getByRole('button', { name: copy.placeChoice })).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: copy.close }));
     await dialogClosed();
