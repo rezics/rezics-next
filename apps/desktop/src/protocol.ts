@@ -107,21 +107,25 @@ export function parseSubjectLink(input: unknown, webOrigin: string): SubjectRout
   }
 }
 
+export function isBookReaderPath(pathname: string): boolean {
+  const [root, locale, resource, catalogueId, read, extra] = pathname.split('/');
+  return (
+    root === '' &&
+    isSubjectLocale(locale) &&
+    resource === 'books' &&
+    hostedId.test(catalogueId ?? '') &&
+    read === 'read' &&
+    extra === undefined
+  );
+}
+
 /** Accept the Web reader's complete frozen chapter selection without normalizing the incoming query. */
 export function parseBookChapterLink(input: unknown, webOrigin: string): BookChapterRoute | undefined {
   if (typeof input !== 'string') return;
   const address = launchAddress(input, webOrigin);
   if (!address || address.hash || address.search.length > maxSearchAndHashLength) return;
   const { pathname, search } = address;
-  const [, locale, resource, catalogueId, read, extra] = pathname.split('/');
-  if (
-    !isSubjectLocale(locale) ||
-    resource !== 'books' ||
-    !hostedId.test(catalogueId ?? '') ||
-    read !== 'read' ||
-    extra !== undefined
-  )
-    return;
+  if (!isBookReaderPath(pathname)) return;
 
   try {
     if (/[\u0000-\u001f\u007f\\\uD800-\uDFFF]/u.test(decodeURIComponent(search))) return;
