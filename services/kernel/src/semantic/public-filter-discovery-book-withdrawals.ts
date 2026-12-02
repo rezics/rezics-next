@@ -108,7 +108,8 @@ export function discoveryBookWithdrawalScope(
   ) book_withdrawal_arguments CROSS JOIN LATERAL (${proof}) verified_scope`;
 }
 
-/** Operands refer to a retained child's exact immutable row. */
+/** Operands refer to a retained child's exact immutable row. An active owner
+ * epoch may come from the outer role's same-snapshot partition-zero check. */
 export function currentDiscoveryBookWithdrawalCoverage(
   target: string,
   incarnation: string,
@@ -117,10 +118,27 @@ export function currentDiscoveryBookWithdrawalCoverage(
   consumer: string,
   receipt: string,
   generation: string,
+  activeOwnerEpoch?: string,
 ): string {
-  const operands = [target, incarnation, definition, bootstrap, consumer, receipt, generation];
-  return current
-    .replace(/\$([1-7])\b/g, (_, slot: string) => operands[Number(slot) - 1]!)
+  const operands = [
+    target,
+    incarnation,
+    definition,
+    bootstrap,
+    consumer,
+    receipt,
+    generation,
+    activeOwnerEpoch ?? 'NULL',
+  ];
+  const parent =
+    activeOwnerEpoch === undefined
+      ? current
+      : current.replace(
+          /\/\* discovery-book-withdrawal-parent-owner \*\/[\s\S]*?\/\* end-discovery-book-withdrawal-parent-owner \*\//,
+          'AND b.owner_epoch=i.active_owner_epoch',
+        );
+  return parent
+    .replace(/\$([1-8])\b/g, (_, slot: string) => operands[Number(slot) - 1]!)
     .replace('/* discovery-book-withdrawal-live */', () =>
       liveWithdrawal('i.receipt->0', 'r.id', 'b.bootstrap', 'v.prefix', 'v.generation', 'd.coverage_keys'),
     );

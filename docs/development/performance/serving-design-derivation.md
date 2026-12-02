@@ -512,6 +512,22 @@ control needs at least 33 fewer existing keys just to admit a stable page. The m
 additional space for the examined suffix and any required engine work.
 [Two-window closure ledger](#selected-repair-and-first-decision-gate)
 
+The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
+enclosing Source statement. START and FINAL also reuse the exact completed parent preparation
+returned by the current withdrawal proof. The original home-4095 root, retained execution,
+pending scope, affected-home checks and every raw Subject privacy point still apply. A role
+without verified withdrawal coverage uses the original preparation lookup.
+The paired PostgreSQL control retained the same START and FINAL rows with 102 original Books
+across 102 homes. START charged 105 → 103 keys and FINAL 320 → 318, or 319 after an unrelated
+tag edit. The fallback preparation scan did not execute on the verified path. A changed
+parent epoch, a missing raw privacy row, a fenced home and a changed prefix still refused.
+Confirmed handoff also retires one reused point, for five fewer input keys on that complete
+settled-withdrawal path. On the earlier three-rotation ledger this would leave a subtotal of
+995. Installed HTTP latency and capacity remain unmeasured at this revision.
+[Native withdrawal proof](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-current.sql) ·
+[Population binding](../../../services/kernel/src/semantic/public-filter-coverage-population.ts) ·
+[Paired PostgreSQL control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-preparation-reuse-pg19/native.log)
+
 The Book publisher now stores the original epoch and privacy position for each home with the exact
 published view. FINAL can reuse that baseline after binding its root and continuity clock. It still
 reads current privacy heads, original and terminal privacy points and the whole-query change witness.
@@ -663,6 +679,14 @@ other interval stayed fixed, the first HTTP sample would still take 426.22 ms be
 Neither sample establishes today's percentile or a measured improvement.
 [Compound stage receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/continuation.md#measured-request-stages-and-an-immutable-release-read-removed) ·
 [Warm Search trace](relationship-search.md)
+
+The same HTTP artifact contains seven subsequent successful first pages from the fixed journey,
+including publication observations. After removing duplicate log lines, those pages took
+260.27–404.41 ms. The interval from QUERY to emitted FINAL ranged from 129.37 to 178.21 ms.
+Two pages had already spent more than 200 ms when QUERY finished. Keep separate work limits
+for admission and ranking, and for current owner validation and presentation, even on this
+warm sample. These sequential fixture requests do not establish a traffic percentile.
+[Installed request stages](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-withdrawal-restart-ffd68346bb5a.log#L123)
 
 Use that sample to screen the proposed repair. Reaching 200 ms in the browser would require at
 least 481.51 ms off the historical HTTP path even if network and rendering outside HTTP were free.

@@ -92,10 +92,24 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         clauses(child),
       )
     ).rows;
-  const readRetained = async (child: string, receipt: unknown, generation = 3) =>
-    (
+  const readRetained = async (child: string, receipt: unknown, generation = 3, reuseOwner = false) => {
+    const proof = currentDiscoveryBookWithdrawalCoverage(
+      '$1',
+      '$2',
+      '$3',
+      '$4',
+      '$5',
+      '$6',
+      '$7',
+      reuseOwner ? 'i.owner_epoch' : undefined,
+    );
+    const statement = reuseOwner
+      ? `SELECT proof.* FROM (SELECT epoch AS owner_epoch FROM core.partition
+          WHERE partition_no=0 AND write_state='active') i CROSS JOIN LATERAL (${proof}) proof`
+      : proof;
+    return (
       await q(
-        currentDiscoveryBookWithdrawalCoverage('$1', '$2', '$3', '$4', '$5', '$6', '$7'),
+        statement,
         physicalTarget,
         target.uuid,
         child,
@@ -105,6 +119,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         generation,
       )
     ).rows;
+  };
   try {
     await q('BEGIN');
     const epoch = (await q('SELECT epoch FROM core.partition WHERE partition_no=0')).rows[0].epoch;
@@ -403,6 +418,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       const [retained] = await readRetained(child, lastReceipt);
       assert.equal(retained?.job, parent);
       assert.equal(retained.tag_change_keys, 0);
+      assert.deepEqual(await readRetained(child, lastReceipt, 3, true), [retained]);
       assert.deepEqual(await readRetained(child, lastReceipt, 2), []);
     }
     await q('SAVEPOINT changed_receiver');

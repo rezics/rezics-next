@@ -72,10 +72,15 @@ binding AS MATERIALIZED (
          THEN i.catalogue_text_keys ELSE '{}'::text[] END AS keys
   ) pending_scope
   JOIN LATERAL (
-    SELECT * FROM search.public_filter_coverage_preparation c
+    /* semantic.coverage-preparation */
+    SELECT c.partition_no,c.registration,c.bootstrap,c.root,c.generation,c.definition,c.consumer,
+      c.after_home,c.population_protocol,c.ack_protocol,c.legacy_population_clock
+    FROM search.public_filter_coverage_preparation c
     WHERE (c.partition_no,c.registration,c.bootstrap)=
       (o.partition_no,coalesce(attached.registration,o.registration),coalesce(attached.bootstrap,b.bootstrap))
+      /* semantic.preparation-fallback */
     LIMIT 1
+    /* semantic.end-coverage-preparation */
   ) c ON true
   JOIN LATERAL (
     SELECT original.root FROM search.public_filter_original_home(c.partition_no,c.registration,c.bootstrap,4095) original

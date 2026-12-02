@@ -37,17 +37,22 @@ const statement = readFileSync(new URL('./public-filter-coverage-population.sql'
 // The native registration must match the bound physical target. Plan only its
 // proof family, while keeping the family predicate inside each native statement.
 const attachedCoverage = /\/\* semantic\.attached-coverage \*\/[\s\S]*?\/\* semantic\.end-attached-coverage \*\//;
+const coveragePreparation =
+  /\/\* semantic\.coverage-preparation \*\/([\s\S]*?)\/\* semantic\.end-coverage-preparation \*\//;
 const verifiedWithdrawal = '(b.book_withdrawals IS NOT NULL AND attached.job=b.coverage_publication) IS TRUE';
+const reusedWithdrawalPoints = 2;
 const discoveryStatement = statement
   .replace(
     attachedCoverage,
-    () => `SELECT proof.*,NULL::integer AS tag_change_keys FROM semantic.public_filter_mixed_coverage(
+    () => `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
+      FROM semantic.public_filter_mixed_coverage(
         r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
       ) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL
         AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
       UNION ALL
       SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
-        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,proof.tag_change_keys
+        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
+        proof.tag_change_keys,proof.legacy_population_clock
       FROM (${currentDiscoveryBookWithdrawalCoverage(
         'r.physical_target',
         't.incarnation',
@@ -56,8 +61,20 @@ const discoveryStatement = statement
         'r.consumer',
         'b.book_withdrawals',
         'b.coverage_generation',
+        'p.epoch',
       )}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
         AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
+  )
+  // The exact withdrawal attachment already joined this completed preparation
+  // in the current statement. The matching root and tail checks below still run.
+  .replace(
+    coveragePreparation,
+    (_, ordinary: string) => `SELECT o.partition_no,attached.registration,attached.bootstrap,
+      attached.coverage_root AS root,attached.covered_generation AS generation,attached.definition,attached.consumer,
+      4096 AS after_home,1 AS population_protocol,0 AS ack_protocol,attached.legacy_population_clock
+      WHERE ${verifiedWithdrawal}
+      UNION ALL
+      (${ordinary.replace('/* semantic.preparation-fallback */', `AND NOT (${verifiedWithdrawal})`)})`,
   )
   // The withdrawal branch alone proves the original home, pending parent keys
   // and global fence. Extra compiler scope still needs its own pending check.
@@ -69,7 +86,8 @@ const discoveryStatement = statement
   )
   .replace(
     '/* semantic.discovery-withdrawal-cost */',
-    `+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS}
+    `-CASE WHEN withdrawal_verified THEN ${reusedWithdrawalPoints} ELSE 0 END
+      +CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS}
       +coalesce(tag_change_keys,${DISCOVERY_BOOK_TAG_CHANGE_LIMIT}) END`,
   );
 // A START has no execution or retained children. Its current population checks and
@@ -441,6 +459,12 @@ function populationResult(
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
   const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
   const headsRead = row.slot === 0 ? row.heads.length : 0;
+  if (row.withdrawal_verified) {
+    // Reuse the attached preparation and the same active partition-zero owner.
+    cost.inputKeys -= reusedWithdrawalPoints;
+    cost.dependencyPoints -= reusedWithdrawalPoints;
+    cost.rows -= reusedWithdrawalPoints;
+  }
   cost.inputKeys += 4 * genericWithdrawals + 4 * row.own_births;
   cost.dependencyPoints += 3 * genericWithdrawals + 2 * row.own_births;
   cost.rows += 3 * genericWithdrawals + 2 * row.own_births;
@@ -647,7 +671,7 @@ async function readPopulations(
           ? 'semantic_privacy_publication_final_v3'
           : 'semantic_privacy_published_page_final_v2'
         : discovery
-          ? `semantic_privacy_discovery_${role}_v9`
+          ? `semantic_privacy_discovery_${role}_v10`
           : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,

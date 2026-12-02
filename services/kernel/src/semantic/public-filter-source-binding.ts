@@ -1142,6 +1142,7 @@ const handoffDiscoveryBookPit = handoffServingPit.replace(
       'i.search_consumer',
       'b.book_withdrawals',
       'b.coverage_generation',
+      'i.owner_epoch',
     )}) proof WHERE b.book_withdrawals IS NOT NULL AND proof.generation>=b.coverage_generation
       AND i.physical_target ~ 'discovery-g[1-9][0-9]*$' LIMIT 1`,
 );
@@ -1389,7 +1390,7 @@ export function createNativePublicFilterSourceBinding(
     // Reuse only the PostgreSQL plan. Each execution checks the current publication and cut.
     const current = await db.query({
       name: withdrawals
-        ? 'semantic_serving_discovery_book_withdrawals_v3'
+        ? 'semantic_serving_discovery_book_withdrawals_v4'
         : mixed
           ? 'semantic_serving_mixed_coverage_v1'
           : 'semantic_serving_published_coverage_v1',
@@ -3673,7 +3674,7 @@ export function createNativePublicFilterSourceBinding(
               // stored bytes from both owners before handing this exact physical receipt to its page.
               const result = await store.query<{ bootstrap: string; tag_change_keys: number | null }>({
                 name: scopedWithdrawal
-                  ? 'semantic_discovery_book_withdrawal_pit_handoff_v4'
+                  ? 'semantic_discovery_book_withdrawal_pit_handoff_v5'
                   : 'semantic_fresh_serving_pit_handoff_v4',
                 text: scopedWithdrawal
                   ? handoffDiscoveryBookPit.replace('25:47:3', `${25 + receiptCost}:${47 + receiptCost}:3`)
@@ -3712,10 +3713,11 @@ export function createNativePublicFilterSourceBinding(
             });
             if (!('transferred' in settled)) return settled;
             // Only a confirmed handoff settles the unused part of the bounded
-            // tag-journal reservation. Refusals and uncertain writes keep it.
+            // tag-journal reservation and the reused active owner point.
+            // Refusals and uncertain writes keep the original charge.
             const unused =
               scopedWithdrawal && settled.transferred
-                ? receiptCost - discoveryBookWithdrawalCurrentKeys(settled.tagChangeKeys)
+                ? receiptCost - discoveryBookWithdrawalCurrentKeys(settled.tagChangeKeys) + 1
                 : 0;
             return {
               transferred: settled.transferred,
