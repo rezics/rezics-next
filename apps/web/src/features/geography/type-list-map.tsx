@@ -1,0 +1,136 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { useEffect, useMemo, useState } from 'react';
+import type { GeoLocation } from '@rezics/geo-contract';
+import { m } from '../../paraglide/messages.js';
+import type { GeoAdmission } from './admission';
+import MapCanvas, { type GeoMapCamera, type GeoMapFeature, type MapCanvasProps } from './map-canvas';
+import { cameraForGeometry, internalGeoHref } from './model';
+
+export type TypeListMapRow = {
+  subjectId: string;
+  versionId: string;
+  type: string;
+  label: string;
+  href: string;
+};
+
+type TypeListMapProps = {
+  locale: string;
+  rows: readonly TypeListMapRow[];
+  reader: Extract<GeoAdmission, { state: 'ready' }>;
+  onDenied: () => void;
+};
+
+type Basemap = Exclude<MapCanvasProps['style'], string>;
+const unstyledMap: Basemap = { version: 8, sources: {}, layers: [] };
+type MapMark = GeoMapFeature & { href: string };
+type Result =
+  | { kind: 'ready'; style: Basemap | null; marks: readonly MapMark[]; camera: GeoMapCamera }
+  | { kind: 'unavailable' };
+
+function admittedMarks(rows: readonly TypeListMapRow[], locations: readonly GeoLocation[]): MapMark[] | undefined {
+  const bySubject = new Map(locations.map((location) => [location.subjectId.toLowerCase(), location]));
+  if (rows.length !== locations.length || bySubject.size !== rows.length) return;
+  const marks: MapMark[] = [];
+  const versions = new Set<string>();
+  for (const row of rows) {
+    const location = bySubject.get(row.subjectId.toLowerCase());
+    const href = internalGeoHref(row.href);
+    if (
+      !href ||
+      !location ||
+      location.subject?.type !== row.type ||
+      location.versionId !== row.versionId ||
+      versions.has(row.versionId)
+    )
+      return;
+    versions.add(row.versionId);
+    marks.push({ id: row.versionId, geometry: location.geometry, label: row.label, href });
+  }
+  return marks;
+}
+
+/** The admitted native page supplies this exact cohort, version and destination for each marker. */
+export function TypeListMap({ locale, rows, reader, onDenied }: TypeListMapProps) {
+  const [open, setOpen] = useState(false);
+  const [visit] = useState(() => ({ rows, reader }));
+  return (
+    <NativeDisclosure
+      data-type-list-map
+      label={m.geography_map({}, { locale: locale as never })}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      {open && <TypeListMapVisit locale={locale} {...visit} onDenied={onDenied} />}
+    </NativeDisclosure>
+  );
+}
+
+function TypeListMapVisit({ locale, rows, reader, onDenied }: TypeListMapProps) {
+  const [result, setResult] = useState<Result>();
+  const mapLocale = useMemo(() => {
+    const options = { locale: locale as never };
+    return {
+      'NavigationControl.ZoomIn': m.geography_zoom_in({}, options),
+      'NavigationControl.ZoomOut': m.geography_zoom_out({}, options),
+      'AttributionControl.ToggleAttribution': m.geography_attribution({}, options),
+    };
+  }, [locale]);
+
+  useEffect(() => {
+    const request = new AbortController();
+    const { signal } = request;
+    void (async () => {
+      try {
+        const { createGeoReaderPort, readGeoPlacements } = await import('./transport');
+        if (signal.aborted || !reader.isCurrent()) return;
+        const placement = await readGeoPlacements(
+          { expectedReader: reader.subject, locale, subjectIds: rows.map(({ subjectId }) => subjectId) },
+          signal,
+        );
+        if (signal.aborted || !reader.isCurrent()) return;
+        if (placement.state === 'denied') return onDenied();
+        const marks = placement.state === 'ready' ? admittedMarks(rows, placement.data) : undefined;
+        if (!marks || placement.state !== 'ready') return setResult({ kind: 'unavailable' });
+        const camera = cameraForGeometry(placement.data.map(({ geometry }) => geometry));
+        const style = await createGeoReaderPort(reader, locale)
+          .basemap(signal, { center: [camera.longitude, camera.latitude], zoom: camera.zoom })
+          .catch(() => null);
+        if (!signal.aborted && reader.isCurrent()) setResult({ kind: 'ready', style, marks, camera });
+      } catch {
+        if (!signal.aborted && reader.isCurrent()) setResult({ kind: 'unavailable' });
+      }
+    })();
+    return () => request.abort();
+  }, [locale, onDenied, reader, rows]);
+
+  if (!reader.isCurrent()) return null;
+  const options = { locale: locale as never };
+  const loading = m.geography_loading_map({}, options);
+  const unavailable = m.geography_map_unavailable({}, options);
+  if (result?.kind !== 'ready') return <p role="status">{result ? unavailable : loading}</p>;
+  return (
+    <div className="space-y-2">
+      <MapCanvas
+        style={result.style ?? unstyledMap}
+        camera={result.camera}
+        features={result.marks}
+        label={m.geography_map({}, options)}
+        unavailableLabel={unavailable}
+        loadingLabel={loading}
+        locale={mapLocale}
+        onAccessDenied={onDenied}
+        onViewportChange={() => {}}
+        onSelect={(versionId) => {
+          if (!reader.isCurrent()) return;
+          const mark = result.marks.find(({ id }) => id === versionId);
+          if (mark) window.location.assign(mark.href);
+        }}
+      />
+      {result.style === null && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.geography_basemap_unavailable({}, options)}
+        </p>
+      )}
+    </div>
+  );
+}
