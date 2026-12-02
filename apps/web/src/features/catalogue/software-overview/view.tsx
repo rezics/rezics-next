@@ -15,32 +15,27 @@ import { galleryCopy } from '../subject-gallery/copy';
 import { SubjectGallery } from '../subject-gallery/view';
 import type { SoftwareOverviewReading } from './model';
 
-/** Mount under the ordinary SubjectHeader title, before its existing actions. */
-export function SoftwareOverviewLead({ reading, locale }: { reading: SoftwareOverviewReading; locale: string }) {
-  const options = { locale: locale as never };
-  const { description, website } = reading;
+export function SoftwareOverviewLead({ reading }: { reading: SoftwareOverviewReading }) {
+  const { description } = reading;
   const firstParagraph = description.text.trim().split(/\r?\n\s*\r?\n/, 1)[0];
+  return firstParagraph && firstParagraph.length <= 160 ? (
+    <p lang={description.lang} className="max-w-prose text-pretty [overflow-wrap:anywhere]">
+      {firstParagraph}
+    </p>
+  ) : null;
+}
+
+export function SoftwareProjectAction({ reading, locale }: { reading: SoftwareOverviewReading; locale: string }) {
+  if (!reading.website) return null;
   return (
-    <>
-      {firstParagraph && firstParagraph.length <= 160 && (
-        <p lang={description.lang} className="max-w-prose text-pretty [overflow-wrap:anywhere]">
-          {firstParagraph}
-        </p>
-      )}
-      {website && (
-        <a
-          data-slot="software-website"
-          className={cn(
-            buttonVariants(),
-            'h-auto min-h-11 w-fit max-w-full whitespace-normal [overflow-wrap:anywhere]',
-          )}
-          href={website}
-        >
-          {m.editor_open_link({}, options)}
-          <ExternalLink aria-hidden="true" />
-        </a>
-      )}
-    </>
+    <a
+      data-slot="software-website"
+      className={cn(buttonVariants(), 'h-auto min-h-11 w-fit max-w-full whitespace-normal [overflow-wrap:anywhere]')}
+      href={reading.website}
+    >
+      {m.editor_open_link({}, { locale: locale as never })}
+      <ExternalLink aria-hidden="true" />
+    </a>
   );
 }
 

@@ -6,6 +6,7 @@ import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/ind
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
 import { GameOverview } from './work-reading-binding';
+import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { gameOverviewInitial } from './game-overview';
 import type { GameReaderRead, GameStatement } from '../catalogue/game-reader/model';
 import { EditorialEntry } from '../catalogue/editorial-entry';
@@ -879,8 +880,11 @@ export function SubjectPage({
       ? editionTranslatorScope(literarySubject, page.catalogue, realm, page.context)
       : undefined;
   const publicationReader = reader ?? defaultReader;
-  const software =
-    overview && !framed && read ? softwareOverviewReading(page, read, locale, publicationReader) : undefined;
+  const softwareReading =
+    (overview || view === 'details') && !framed && read
+      ? softwareOverviewReading(page, read, locale, publicationReader)
+      : undefined;
+  const software = overview ? softwareReading : undefined;
   const softwareFacts =
     overview && !page.account && read && !read.account && releasedDefinitions
       ? projectSoftwareFacts(composedSubjectRead(read), releasedDefinitions, locale)
@@ -1247,9 +1251,10 @@ export function SubjectPage({
   ]);
   const CompositionRoot = readingOverview ? BookOverviewRoot : PageRoot;
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
-  const softwareSummary = softwareOverviewFacts
-    ? composition.remaining.content.find(({ type }) => type === 'Summary')?.props.id
-    : undefined;
+  const softwareSummary =
+    !software && softwareOverviewFacts
+      ? composition.remaining.content.find(({ type }) => type === 'Summary')?.props.id
+      : undefined;
   const readingParts = useMemo(() => readingOverviewParts(composition.remaining), [composition.remaining]);
   const peopleParts = useMemo(() => peopleOverviewParts(composition.remaining), [composition.remaining]);
   const overviewHeader = composition.header ? (
@@ -1393,6 +1398,7 @@ export function SubjectPage({
       )}
     </>
   );
+  const gameGalleryHref = viewHref('gallery');
   const gameOverview =
     readingDomain === 'game' && read && semanticProfiles?.gameReader ? (
       <GameOverview
@@ -1407,13 +1413,38 @@ export function SubjectPage({
         spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
         {...(returnCheck?.selection ? { returnSelection: returnCheck.selection } : {})}
         {...(gameInitial ? { initial: gameInitial } : {})}
-        lead={overviewHeader}
+        lead={
+          header ? (
+            overviewHeader
+          ) : (
+            <>
+              {overviewHeader}
+              {bar}
+              {invite}
+            </>
+          )
+        }
         about={readingLead}
+        community={readingCommunity}
+        visitHref={currentHref}
+        media={
+          gameGalleryHref
+            ? gameOverviewMedia({
+                subject: read.subject,
+                definitions: releasedDefinitions,
+                reader: reader ?? defaultReader,
+                locale,
+                href: gameGalleryHref,
+              })
+            : null
+        }
         destinations={{
           editions: viewHref('editions'),
           credits: viewHref('credits'),
           relations: viewHref('relations'),
           details: viewHref('details'),
+          gallery: gameGalleryHref,
+          requirements: viewHref('requirements'),
         }}
       />
     ) : null;
@@ -1542,7 +1573,7 @@ export function SubjectPage({
   const afterHeader = overview ? (
     <>
       {!bookTop && bar}
-      {!readingLayout && overviewTags}
+      {!readingLayout && !software && overviewTags}
       {invite}
     </>
   ) : null;
@@ -1562,6 +1593,7 @@ export function SubjectPage({
                 locale={locale}
                 readingView={view}
                 software={software}
+                softwareAfterAbout={software ? softwareOverviewFacts : undefined}
                 detailsHref={viewHref('details')}
                 gameLead={
                   gameDescription && gameLeadText && gameLeadText.length <= 160
@@ -1624,7 +1656,19 @@ export function SubjectPage({
                 })}
               >
                 <div className="flex w-full flex-col gap-8">
-                  {gameOverview ?? overviewHeader}
+                  {gameOverview ? (
+                    <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
+                      <SubjectCommunityContext.Provider
+                        value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
+                      >
+                        <SubjectCommunityVerificationContext.Provider value={verification}>
+                          {gameOverview}
+                        </SubjectCommunityVerificationContext.Provider>
+                      </SubjectCommunityContext.Provider>
+                    </SubjectCommunityRefreshContext.Provider>
+                  ) : (
+                    overviewHeader
+                  )}
                   {bookTop && bar}
                   {overview && recipeReturnInput.kind !== 'absent' && (
                     <RecipeCurrentVisitReturn
@@ -1782,7 +1826,8 @@ export function SubjectPage({
                     />
                   ) : null}
                   {!overview && bar}
-                  {overview && !header && afterHeader}
+                  {view === 'details' && softwareReading && overviewTags}
+                  {overview && !header && !gameOverview && afterHeader}
                   {overview &&
                   !readingOverview &&
                   read &&
@@ -1903,6 +1948,7 @@ export function SubjectPage({
                             related={read.related}
                             reader={reader}
                             detailsHref={viewHref('details')}
+                            afterAbout={softwareOverviewFacts}
                           />
                         )}
                         {peopleFamily ? (
@@ -1944,14 +1990,14 @@ export function SubjectPage({
                             ) : (
                               !gameOverview && readingLead
                             )}
-                            {screenOverview ?? readingCommunity}
+                            {screenOverview ?? (gameOverview ? null : readingCommunity)}
                             {!bookParts && literaryDestinations}
                           </BookOverviewSections>
                         ) : (
                           <SoftwareSummaryContext.Provider
                             value={softwareSummary ? { id: softwareSummary, facts: softwareOverviewFacts } : undefined}
                           >
-                            {!softwareSummary && softwareOverviewFacts}
+                            {!software && !softwareSummary && softwareOverviewFacts}
                             <CompositionRender
                               document={composition.remaining}
                               definitions={pageDefinitions}
