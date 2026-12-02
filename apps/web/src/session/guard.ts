@@ -42,6 +42,7 @@ const signedInPaths = [
   /^\/editions\/new(?:\/|$)/,
   /^\/imports\/review(?:\/|$)/,
   /^\/my\/zones(?:\/|$)/,
+  /^\/geography\/subscriptions\/?$/,
   /^\/access(?:\/|$)/,
   /^\/platform\/accounts(?:\/|$)/,
   /^\/platform\/exposure(?:\/|$)/,
