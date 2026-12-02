@@ -33,3 +33,22 @@ ancestry review follows at most 128 distinct selected ancestors. Lookup discover
 and returns at most 100 read-authorized records. The native acceptance scenario is in
 [`gazetteer-storage.test.ts`](../../../test/geo/gazetteer-storage.test.ts). The importer owns the
 [Wikidata acquisition command](../../../../importer/README.md#geographic-place-proposals).
+
+## Administrative boundaries
+
+Japanese municipality boundaries can be proposed separately from place metadata. The MLIT National Land
+Numerical Information N03 record retains the archive SHA-256, reference date, five-digit `N03_007` code,
+and two-dimensional CRS84 Polygon or MultiPolygon. The reviewed Wikidata item needs a current six-digit
+`P429` claim with the matching five-digit prefix. The proposed boundary and the chosen name snapshot must
+name the same existing native Subject. Core validates topology through its stateless evaluator before the
+candidate is recorded. The Gazetteer version pins either a cited point or a cited area.
+
+Selection records the highest adopted MLIT reference date and digest for the exact provider record. The
+same selection event drives durable Core projection of either shape. Current reads check the selected
+native version and both exact source fences. Historical version reads retain the geometry source and
+shape for authorized internal replay. A retired place or one without approved area geometry cannot
+activate a fixed administrative-area subscription. A projected geometry alone supplies no permission.
+
+Bunkyō, Tokyo uses full municipality 13105 geometry from the 2026-01-01 MLIT release. The
+[fixture notes and attribution](../../../../importer/src/dev-fixtures/geo/fixtures/README.md) record the
+coordinate processing and show how to reproduce the fixed data.
