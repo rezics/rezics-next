@@ -48,25 +48,22 @@ export async function prunePublicationFrequencyPage(pool: Pool, table: Table, cu
 export async function registerPublicationFrequencyRetention(context: WorkContext) {
   const workflowName = 'content.publication-frequency.retention';
   const prune = DBOS.registerStep(
-    (table: Table, cutoff: string) => prunePublicationFrequencyPage(context.pool, table, cutoff, Date.now() + 60_000),
-    { name: `${workflowName}.page`, retriesAllowed: true, maxAttempts: 3, intervalSeconds: 1, backoffRate: 2 },
-  );
-  DBOS.registerWorkflow(
-    async (scheduledAt: Date) => {
-      const cutoff = scheduledAt.toISOString();
+    async (cutoff: string) => {
+      const deadline = Date.now() + 40_000;
       for (const table of TABLES) {
-        for (let page = 0; page < 16; page++) {
-          if ((await prune(table, cutoff)) < PAGE) break;
+        for (let page = 0; page < 16 && Date.now() < deadline - 1_000; page++) {
+          if ((await prunePublicationFrequencyPage(context.pool, table, cutoff, deadline)) < PAGE) break;
         }
       }
     },
-    { name: workflowName },
+    { name: `${workflowName}.page` },
   );
+  DBOS.registerWorkflow(async (scheduledAt: Date) => prune(scheduledAt.toISOString()), { name: workflowName });
   await context.client.applySchedules([
     {
-      scheduleName: `${workflowName}.hourly`,
+      scheduleName: `${workflowName}.every-minute`,
       workflowName,
-      schedule: '0 * * * *',
+      schedule: '* * * * *',
       queueName: 'maintenance',
       cronTimezone: 'UTC',
       automaticBackfill: false,

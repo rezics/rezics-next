@@ -25,6 +25,7 @@ reporter, or content bodies.
 
 The optional [classifier](moderation-automation.md) adds revision-bound classification and triage advice to the same Board signal.
 
-Signals expire after seven days. The private hourly worker prunes the indexed due windows and signals in Board-local
-batches of up to 100. Writes do not recreate expired counting windows. Delayed pruning leaves expired rows inaccessible
-through the review endpoint.
+Signals expire after seven days. The private worker prunes the indexed due windows and signals in Board-local
+batches of up to 100. Due-index selection can step over fenced routes. A once-per-minute workflow gives the whole
+sweep one 40-second deadline and bounds each table to 16 pages. Writes do not recreate expired counting windows. Delayed pruning leaves expired rows
+inaccessible through the review endpoint.
