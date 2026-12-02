@@ -247,8 +247,10 @@ of the Launcher build.
 
 An open Logs panel follows the selected instance's launch report, including failures before a process starts
 and reports that finish draining output after the process exits. Desktop and Host CLI launches use the same
-report. The diagnostics plugin notifies the desktop with the instance ID, and the panel reads the updated report
-through its existing command. Logs shows up to two completed launches in start order, with the finish time,
+report. Each attempt publishes one completion. The observed child's close settles the result and final output.
+If no child was observed, the startup failure completes the attempt directly. The diagnostics plugin notifies the
+desktop with the instance ID, and the panel reads the updated report through its existing command. Logs shows up
+to two completed launches in start order, with the finish time,
 result, exit code and recognized issue when present. After a repair and retry, the player can see which
 outcome changed. Only the newest report retains process output. Prism also keeps an open instance log
 bound to its launch task.

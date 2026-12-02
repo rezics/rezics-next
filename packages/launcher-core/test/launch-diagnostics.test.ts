@@ -92,6 +92,8 @@ test('keeps the two newest launch attempts when earlier output drains after a re
   const slow = child();
   const retry = child();
   const failure = new LaunchFailure(launchIssues.installation);
+  const notifications: string[] = [];
+  const unsubscribe = diagnostics.subscribe((id) => notifications.push(id));
   try {
     const previous = diagnostics.begin('instance', false, launchIssues.installation);
     const previousDone = previous.watch(slow as unknown as ChildProcess);
@@ -104,10 +106,11 @@ test('keeps the two newest launch attempts when earlier output drains after a re
     retry.emit('close', 0, null);
     await retryDone;
 
+    const refused = previous.fail(failure);
     slow.stdout.end();
     slow.emit('close', 7, null);
-    await previousDone;
-    await previous.fail(failure); // A spawn refusal and close can both finish the same launch.
+    await Promise.all([previousDone, refused]);
+    expect(notifications).toEqual(['instance', 'instance']);
 
     const reopened = createLaunchDiagnostics(directory);
     const current = await reopened.read('instance');
@@ -131,6 +134,7 @@ test('keeps the two newest launch attempts when earlier output drains after a re
       current!.terminalSummaries![0]!,
     ]);
   } finally {
+    unsubscribe();
     slow.stdout.destroy();
     retry.stdout.destroy();
     await rm(root, { force: true, recursive: true });
