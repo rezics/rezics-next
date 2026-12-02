@@ -1884,13 +1884,13 @@ function SessionRow({
       state={<span className="text-sm text-muted-foreground">{stateLabel(session.state)}</span>}
       preview={
         <div className="space-y-2">
-          <ListRowControl>
+          <div className="pointer-events-none">
             <ProgressRow
               value={progress?.percent == null ? null : progress.percent / 100}
               label={progress?.text ?? m.home_continue_in_progress()}
               menu={
                 entries.length ? (
-                  <ListRowControl className="max-md:p-2.5 pointer-coarse:p-2.5">
+                  <ListRowControl className="pointer-events-auto max-md:p-2.5 pointer-coarse:p-2.5">
                     <Menu
                       title={m.library_collection_actions()}
                       trigger={
@@ -1909,7 +1909,7 @@ function SessionRow({
                 ) : null
               }
             />
-          </ListRowControl>
+          </div>
           {meaning ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
           {
             <details className="text-sm text-muted-foreground">
