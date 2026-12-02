@@ -43,9 +43,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const SignedIn: Story = {
   name: 'Owner',
-  play: async (context) => {
-    await libraryProgressSessionReady(context);
-    const history = within(context.canvasElement).getByRole('region', { name: m.library_progress_changes() });
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(await view.findByText(m.library_progress_recording_unavailable())).toBeVisible();
+    expect(view.queryByRole('button', { name: m.library_progress_update() })).not.toBeInTheDocument();
+    const history = await view.findByRole('region', { name: m.library_progress_changes() });
     expect(
       within(history).getByRole('heading', { level: 3, name: m.library_progress_change_recorded() }),
     ).toHaveAttribute('data-content-item-slot', 'title');
