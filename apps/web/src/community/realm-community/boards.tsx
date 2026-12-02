@@ -20,7 +20,7 @@ function commentsLabel(comments: RealmBoardRecentThread['comments']): string | n
     : m.realm_board_recent_replies({ count });
 }
 
-function recentRegion(board: RealmBoard, boardHref: string, current: () => boolean) {
+function recentRegion(board: RealmBoard, boardHref: string, current: () => boolean, directory: boolean) {
   const recent: RealmBoardRecent | undefined = board.recent;
   if (!recent) return null;
   if (recent.state === 'unavailable') {
@@ -37,8 +37,18 @@ function recentRegion(board: RealmBoard, boardHref: string, current: () => boole
       </p>
     ) : null;
   return (
-    <div className="min-w-0 space-y-2 border-t border-border pt-3" data-slot="realm-board-recent">
-      <p aria-hidden="true" className="text-xs font-semibold text-muted-foreground">
+    <div
+      className={directory ? 'min-w-0 space-y-2' : 'min-w-0 space-y-2 border-t border-border pt-3'}
+      data-slot="realm-board-recent"
+    >
+      <p
+        aria-hidden="true"
+        className={
+          directory
+            ? 'text-xs font-semibold text-muted-foreground md:hidden'
+            : 'text-xs font-semibold text-muted-foreground'
+        }
+      >
         {m.realm_board_recent()}
       </p>
       <ul className="min-w-0 divide-y divide-border" aria-label={m.realm_board_recent()}>
@@ -89,10 +99,12 @@ export function RealmCommunityBoards({
   returnFor,
   canonicalLinkFor,
   current,
+  directory = false,
 }: {
   returnFor: (id: string) => string | undefined;
   canonicalLinkFor: (board: RealmBoard) => boolean;
   current: () => boolean;
+  directory?: boolean;
   boards: RealmBoard[];
   unavailable: number;
   continuation: ReactNode;
@@ -101,8 +113,24 @@ export function RealmCommunityBoards({
 }) {
   const locale = getLocale();
   return (
-    <RealmShelfSection node="boards" title={m.realm_boards_heading()} focus={focus} continuation={continuation}>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.community_boards_description()}</p>
+    <RealmShelfSection
+      node="boards"
+      title={directory ? m.realm_view_categories() : m.realm_boards_heading()}
+      focus={focus}
+      continuation={continuation}
+    >
+      {directory ? null : (
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.community_boards_description()}</p>
+      )}
+      {directory && boards.length ? (
+        <div
+          aria-hidden="true"
+          className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-8 border-b border-border pb-2 text-xs font-medium text-muted-foreground md:grid"
+        >
+          <span>{m.realm_category_column()}</span>
+          <span>{m.realm_board_recent()}</span>
+        </div>
+      ) : null}
       {boards.length ? (
         <ul role="list" className="min-w-0 divide-y divide-border">
           {boards.map((board) => {
@@ -127,7 +155,11 @@ export function RealmCommunityBoards({
                 <article
                   data-slot="realm-board-card"
                   data-visibility={board.visibility}
-                  className="min-w-0 space-y-3 py-4 sm:py-5"
+                  className={
+                    directory
+                      ? 'grid min-w-0 items-start gap-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-8'
+                      : 'min-w-0 space-y-3 py-4 sm:py-5'
+                  }
                 >
                   <header className="min-w-0 space-y-2">
                     <h3 className="text-lg leading-snug font-semibold sm:text-xl">
@@ -168,7 +200,7 @@ export function RealmCommunityBoards({
                       <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
                         {purposeLabel(board.purpose)}
                       </span>
-                      {visibilityLabel ? (
+                      {visibilityLabel && (!directory || board.visibility !== 'published') ? (
                         <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
                           {visibilityLabel}
                         </span>
@@ -178,7 +210,7 @@ export function RealmCommunityBoards({
                       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{board.description}</p>
                     ) : null}
                   </header>
-                  {recentRegion(board, visitHref, current)}
+                  {recentRegion(board, visitHref, current, directory)}
                 </article>
               </li>
             );

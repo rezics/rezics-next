@@ -24,6 +24,7 @@ export function RealmCatalogueCurrent({
   sourceRevision = 0,
   isCurrentSource,
   searchDefaults,
+  visible = true,
 }: {
   page: SpacePageData;
   available: boolean;
@@ -31,6 +32,7 @@ export function RealmCatalogueCurrent({
   sourceRevision?: number;
   isCurrentSource?: () => boolean;
   searchDefaults?: HeaderSearchPreset['params'];
+  visible?: boolean;
 }) {
   const lifetime = useSpacePageLifetime();
   const session = useSession();
@@ -101,6 +103,7 @@ export function RealmCatalogueCurrent({
     };
   }, [admitted, community, entry, isCurrent, realm, searchDefaults]);
   useRegisterHeaderSearchPreset(preset);
+  if (!visible) return null;
   return (
     <>
       <RealmCatalogueNavigation

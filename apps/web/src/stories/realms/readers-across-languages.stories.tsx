@@ -4,6 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import {
   interfaceBoardId,
   interfaceBoardTitle,
+  interfaceReviewBoardTitle,
   interfaceRealmId,
   interfaceRealmTitle,
   interfaceSpaceAddress,
@@ -54,10 +55,13 @@ export const Home: Story = {
   render: () => <PageStory visitor="Signed Out" path={realmPath} />,
   play: async (context) => {
     const view = await realmHome(context);
-    await expect(view.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
-    const published = within(view.getByRole('region', { name: m.realm_published_heading() }));
-    await expect(published.getByRole('link', { name: workName() })).toBeVisible();
-    await expect(view.queryByRole('button', { name: m.community_manage() })).toBeNull();
+    const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
+    await expect(feed.getAllByRole('article')).toHaveLength(5);
+    await expect(feed.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
+    await expect(feed.getByText('Which translation would you read again?')).toBeVisible();
+    await expect(view.getByRole('complementary', { name: m.realm_view_about() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.nav_home() })).toHaveAttribute('aria-current', 'page');
+    await expect(view.queryByRole('link', { name: m.realm_view_settings() })).toBeNull();
   },
 };
 
@@ -74,6 +78,41 @@ export const Boards: Story = {
     await expect(await view.findByRole('heading', { level: 1, name: interfaceBoardTitle })).toBeVisible();
     await expect(view.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
     await expect(view.getByRole('link', { name: m.realm_reading_return() })).toBeVisible();
+  },
+};
+
+export const Categories: Story = {
+  render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=categories`} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const categories = within(await view.findByRole('region', { name: m.realm_view_categories() }));
+    await expect(categories.getByRole('link', { name: interfaceBoardTitle })).toBeVisible();
+    await expect(categories.getByRole('link', { name: interfaceReviewBoardTitle })).toBeVisible();
+    await expect(categories.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
+    await expect(view.queryByRole('region', { name: m.realm_published_heading() })).toBeNull();
+    await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
+  },
+};
+
+export const Publications: Story = {
+  render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=publications`} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const shelf = within(await view.findByRole('region', { name: m.realm_published_heading() }));
+    await expect(shelf.getByRole('link', { name: workName() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realm_view_publications() })).toHaveAttribute('aria-current', 'page');
+  },
+};
+
+export const About: Story = {
+  render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=about`} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const about = within(await view.findByRole('region', { name: m.realm_view_about() }));
+    await expect(
+      about.getByText('Read slowly, compare translations, and make room for another interpretation.'),
+    ).toBeVisible();
+    await expect(about.getByRole('heading', { name: m.board_community_rules() })).toBeVisible();
   },
 };
 
@@ -107,10 +146,10 @@ export const DiscussionVisit: Story = {
   play: async (context) => {
     const canvas = within(context.canvasElement);
     const view = await realmHome(context);
-    const sections = within(view.getByRole('navigation', { name: m.community_page_navigation() }));
+    const sections = within(view.getByRole('navigation', { name: m.realm_view_navigation() }));
     const address = location.href;
-    await userEvent.click(sections.getByRole('button', { name: m.realm_boards_heading() }));
-    await expect(view.getByRole('heading', { name: m.realm_boards_heading() })).toHaveFocus();
+    await userEvent.click(sections.getByRole('link', { name: m.realm_view_categories() }));
+    await expect(await view.findByRole('heading', { name: m.realm_view_categories() })).toBeVisible();
     await userEvent.click(view.getByRole('link', { name: interfaceThreadTitle }));
     await expect(await canvas.findByRole('heading', { level: 1, name: interfaceThreadTitle })).toBeVisible();
     await expect(canvas.getByText('Which translation would you read again?')).toBeVisible();
@@ -119,6 +158,7 @@ export const DiscussionVisit: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: interfaceBoardTitle })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: m.realm_reading_return() }));
     await realmHome(context);
+    await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
     await expect(location.href).toBe(address);
   },
 };

@@ -34,7 +34,7 @@ export const Route = createFileRoute('/spaces/$address')({
   validateSearch: realmCataloguePageSearch,
   loaderDeps: ({ search }) => realmReadingSearch(search),
   loader: ({ params, context, abortController }): Promise<SpaceLoaderData> =>
-    readCommunityRoute(context.queryClient, 'anonymous', async (credentialMode) => {
+    readCommunityRoute(context.queryClient, context.credentialMode, async (credentialMode) => {
       const locale = getLocale();
       const target: SpacePageTarget = { kind: 'space', address: params.address };
       const signal = abortController.signal;
@@ -132,7 +132,7 @@ function SpaceRoute() {
         locale={locale}
         credentialMode={current.request.credentialMode}
       >
-        <SpacePage page={current.page} />
+        <SpacePage page={current.page} realmTabs />
       </SpacePageLifetimeHost>
     </>
   );
