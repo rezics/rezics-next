@@ -12413,6 +12413,7 @@
   "studio_book_add_part": "部を追加",
   "studio_book_busy": "先に現在の本の操作を終えてください。",
   "studio_book_catalogue": "カタログ",
+  "studio_book_catalogue_subjects_save": "主題の参照を保存",
   "studio_book_chapter_unavailable": "この本、またはいずれかの章の版そのものが利用できません。",
   "studio_book_denied": "現在のセッションでは、この本の操作を実行できません。",
   "studio_book_edit_chapter": "章「{title}」を編集",

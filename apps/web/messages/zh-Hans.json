@@ -12436,6 +12436,7 @@
   "studio_book_add_part": "添加分部",
   "studio_book_busy": "请先完成当前的书籍操作。",
   "studio_book_catalogue": "目录条目",
+  "studio_book_catalogue_subjects_save": "保存主题引用",
   "studio_book_chapter_unavailable": "此书或其某个确切的章节版本不可用。",
   "studio_book_denied": "当前会话无法执行此书籍操作。",
   "studio_book_edit_chapter": "编辑章节「{title}」",
