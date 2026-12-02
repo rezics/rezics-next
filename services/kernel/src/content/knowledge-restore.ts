@@ -109,7 +109,7 @@ function preparedRestoreDocuments(
       document,
       documentId: destinations[index]!.documentId,
       revisionId: destinations[index]!.revisionId,
-      snapshot: previewRestorableSnapshot(document),
+      snapshot: projectKnowledgeRestoreSnapshot(document.snapshot),
     })),
   );
   return documents.map((document, index) => ({
@@ -143,7 +143,7 @@ export async function previewKnowledgeDocumentRestore(
       title: document.title,
       language: document.language,
       licence: document.licence,
-      snapshot: projectKnowledgeRestoreSnapshot(document.snapshot),
+      snapshot: previewRestorableSnapshot(document),
       referenceCount: document.references.length,
     },
     anchors: result.anchors,
