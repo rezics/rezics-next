@@ -31,7 +31,7 @@ WITH RECURSIVE child AS MATERIALIZED (
 ), parent AS MATERIALIZED (
   SELECT view.prefix,view.generation AS physical_generation,b.bootstrap AS job,b.bootstrap,r.id AS registration,
     d.read_definition AS definition,r.consumer,r.coverage_generation AS generation,
-    b.coverage_generation AS covered_generation,b.coverage_root,d.coverage_keys
+    b.coverage_generation AS covered_generation,b.coverage_root,d.coverage_keys,view.release_head
   FROM child ca
   JOIN search.discovery_book_view view ON view.partition_no=0 AND view.release_digest=ca.release_digest
     AND view.prefix=regexp_replace($1,'discovery-g[1-9][0-9]*$','')
@@ -98,7 +98,10 @@ WITH RECURSIVE child AS MATERIALIZED (
 SELECT p.job,p.bootstrap,p.registration,p.definition,p.consumer,p.generation,p.covered_generation,p.coverage_root,
   p.coverage_keys,delta.status,
   coalesce((
-    SELECT jsonb_agg(receipt || '{"family":"discovery-book"}'::jsonb ORDER BY ordinal)
+    SELECT jsonb_agg(receipt || jsonb_build_object(
+      'family','discovery-book','releaseHead',p.release_head,
+      'tags',(SELECT jsonb_agg(subject_id ORDER BY subject_id) FROM direct_tags)
+    ) ORDER BY ordinal)
     FROM jsonb_array_elements(delta.withdrawals) WITH ORDINALITY w(receipt,ordinal)
   ),'[]'::jsonb) AS withdrawals
 FROM parent p
@@ -106,6 +109,7 @@ CROSS JOIN LATERAL (
   /* discovery-book-withdrawal-evidence */
 ) delta
 WHERE NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(p.registration,p.generation))
+  AND (delta.status<>'settled' OR jsonb_array_length(delta.withdrawals)=1)
   AND EXISTS (SELECT FROM direct_tags)
   AND NOT EXISTS (SELECT value FROM requested_tags EXCEPT SELECT value FROM direct_tags)
   AND NOT EXISTS (

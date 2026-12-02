@@ -5,6 +5,7 @@ import { newId } from '../../src/route/route.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 import {
   captureDiscoveryBookWithdrawals,
+  currentDiscoveryBookWithdrawalCoverage,
   discoveryBookWithdrawalScope,
 } from '../../src/semantic/public-filter-discovery-book-withdrawals.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
@@ -76,6 +77,19 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         child,
         parent,
         clauses(child),
+      )
+    ).rows;
+  const readRetained = async (child: string, receipt: unknown, generation = 3) =>
+    (
+      await q(
+        currentDiscoveryBookWithdrawalCoverage('$1', '$2', '$3', '$4', '$5', '$6', '$7'),
+        physicalTarget,
+        target.uuid,
+        child,
+        parent,
+        clauses(child),
+        JSON.stringify(receipt),
+        generation,
       )
     ).rows;
   try {
@@ -268,10 +282,21 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       deleted: true,
       repair: false,
     });
-    assert.equal((await read())[0]?.status, 'unclassified');
+    assert.equal((await read())[0]?.status, 'awaiting');
     const unready = uid();
     assert.equal((await attach(childId, unready, childId, epoch)).rows[0]?.bootstrap, null);
     assert.equal((await q('SELECT 1 FROM search.public_filter_pit_claim WHERE bootstrap=$1', unready)).rowCount, 0);
+    await q('SAVEPOINT legacy_copy');
+    await q(
+      'UPDATE search.discovery_copy SET settled=true WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,$5)',
+      route,
+      withdrawn,
+      target.prefix,
+      target.generation,
+      kind,
+    );
+    assert.equal((await read())[0]?.status, 'unclassified');
+    await q('ROLLBACK TO legacy_copy');
     await settleDiscoveryBookWithdrawal(client, { route, id: withdrawn }, target, 2n);
     for (const id of [namedId, childId, wideId]) {
       const [proof] = await read(id);
@@ -288,12 +313,15 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
           revision: '1',
           command: '2',
           family: 'discovery-book',
+          releaseHead,
+          tags: [tagged],
         },
       ]);
     }
     const wrong = uid();
     assert.equal((await attach(childId, wrong, wideId, epoch)).rows[0]?.bootstrap, null);
     assert.equal((await q('SELECT 1 FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', wrong)).rowCount, 0);
+    let lastReceipt: unknown;
     for (const child of [childId, wideId]) {
       const lease = uid();
       const {
@@ -310,6 +338,12 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         lease,
       );
       assert.deepEqual(claim, { registration: child, bootstrap: lease, target_prefix: target.prefix });
+      const {
+        rows: [cut],
+      } = await q('SELECT book_withdrawals FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', lease);
+      lastReceipt = cut!.book_withdrawals;
+      assert.equal((await readRetained(child, lastReceipt))[0]?.job, parent);
+      assert.deepEqual(await readRetained(child, lastReceipt, 2), []);
     }
     // Exercise the release shape check independently of the pointer and identity checks.
     await q('SAVEPOINT item_qualifier');
@@ -329,6 +363,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     assert.deepEqual(await read(), []);
     const redirected = uid();
     assert.equal((await attach(childId, redirected, childId, epoch)).rowCount, 0);
+    assert.deepEqual(await readRetained(wideId, lastReceipt), []);
   } finally {
     await q('ROLLBACK');
     await client.end();

@@ -25,17 +25,43 @@ import type {
 } from './source-binding-port.ts';
 
 import { readBookRole } from './public-filter-book-role.ts';
+import {
+  currentDiscoveryBookWithdrawalCoverage,
+  DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
+  DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS,
+} from './public-filter-discovery-book-withdrawals.ts';
 
 const statement = readFileSync(new URL('./public-filter-coverage-population.sql', import.meta.url), 'utf8');
 // The native registration must match the bound physical target. Plan only its
 // proof family, while keeping the family predicate inside each native statement.
 const attachedCoverage = /\/\* semantic\.attached-coverage \*\/[\s\S]*?\/\* semantic\.end-attached-coverage \*\//;
-const discoveryStatement = statement.replace(
-  attachedCoverage,
-  () => `SELECT proof.* FROM semantic.public_filter_mixed_coverage(
-      r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
-    ) proof WHERE b.coverage_publication IS NOT NULL AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
-);
+const discoveryStatement = statement
+  .replace(
+    attachedCoverage,
+    () => `SELECT proof.* FROM semantic.public_filter_mixed_coverage(
+        r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
+      ) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL
+        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
+      UNION ALL
+      SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
+        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys
+      FROM (${currentDiscoveryBookWithdrawalCoverage(
+        'r.physical_target',
+        't.incarnation',
+        'b.read_definition',
+        'b.coverage_publication',
+        'r.consumer',
+        'b.book_withdrawals',
+        'b.coverage_generation',
+      )}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
+        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
+  )
+  .replace(
+    '64+4*coalesce(jsonb_array_length(book_withdrawals),0)',
+    `64+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS}
+       +${DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS}*jsonb_array_length(book_withdrawals->0->'tags') END
+       +4*coalesce(jsonb_array_length(book_withdrawals),0)`,
+  );
 // A START has no execution or retained children. Its current population checks and
 // original durable enrollment still run together in the same statement.
 function populationRoles(statement: string) {
@@ -196,7 +222,8 @@ function validBindings(
   const retained = search.decodeState<{ digest: string; data: CustodyRetainedDefinition }>(row.definition);
   const definition = retained.data;
   const capture = search.decodeState<PublicCanonicalCaptureInput>(row.capture);
-  search.catalogue(q.consumer, 'representation' in capture);
+  const discovery = 'representation' in capture;
+  search.catalogue(q.consumer, discovery);
   const covered = search.decodeState<{ observation: string }>(row.covered);
   const expectedKeys = [
     ...publicFilterCoverageKeys(
@@ -223,7 +250,12 @@ function validBindings(
     !isDeepStrictEqual(search.decodeState(row.bootstrap_consumer), q.consumer) ||
     covered.observation !== `0:${row.bootstrap}` ||
     (row.book_withdrawals !== null &&
-      (q.snapshot.kind !== 'pit' || !('bookTypeList' in capture) || capture.bookTypeList !== true)) ||
+      (q.snapshot.kind !== 'pit' ||
+        (discovery
+          ? !Array.isArray(row.book_withdrawals) ||
+            row.book_withdrawals.length !== 1 ||
+            row.book_withdrawals[0]?.family !== 'discovery-book'
+          : !('bookTypeList' in capture) || capture.bookTypeList !== true))) ||
     row.snapshot_kind !== q.snapshot.kind ||
     row.queried !== search.encodeState(q) ||
     row.consumer !== search.encodeConsumer(q.consumer) ||
@@ -390,6 +422,14 @@ function populationResult(
   // The single population CTE checks the common withdrawals and reads the head
   // once. Births, keyed home controls and own Subjects are per retained window.
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
+  if (
+    Array.isArray(row.book_withdrawals) &&
+    withdrawals > 0 &&
+    /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget)
+  ) {
+    const tags: unknown = row.book_withdrawals[0]?.tags;
+    chargeDiscoveryBookWithdrawalRead(cost, Array.isArray(tags) ? tags.length : 64);
+  }
   const headsRead = row.slot === 0 ? row.heads.length : 0;
   cost.inputKeys += 4 * withdrawals + 4 * row.own_births;
   cost.dependencyPoints += 3 * withdrawals + 2 * row.own_births;
@@ -433,6 +473,13 @@ function populationResult(
     blocking: heads.map((head) => ({ ...head, scope: 'filter_or_order' })),
     cost,
   };
+}
+
+function chargeDiscoveryBookWithdrawalRead(cost: Cost, tags: number) {
+  const points = DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS + DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS * tags;
+  cost.inputKeys += points;
+  cost.dependencyPoints += points;
+  cost.rows += points;
 }
 
 /** Each role reads its own current snapshot. Grouped Book pages bind every
@@ -577,7 +624,9 @@ async function readPopulations(
         ? maintenanceStart
           ? 'semantic_privacy_publication_final_v3'
           : 'semantic_privacy_published_page_final_v2'
-        : `semantic_privacy_${discovery ? 'discovery' : 'subjects'}_${role}_v${final ? 5 : 4}`,
+        : discovery
+          ? `semantic_privacy_discovery_${role}_v6`
+          : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
       query_timeout: Math.max(1, deadline - Date.now()),
@@ -593,6 +642,7 @@ async function readPopulations(
     );
     shared.bytes += search.encodedStateByteLength(result.rows);
     if (!result.rows.length) {
+      if (!publication && discovery) chargeDiscoveryBookWithdrawalRead(shared, 64);
       accounted = true;
       requireDeadline();
       return unready();

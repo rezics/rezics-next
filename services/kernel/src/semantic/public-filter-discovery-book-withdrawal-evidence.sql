@@ -29,7 +29,7 @@ WITH named AS MATERIALIZED (
   /* end-discovery-withdrawal-parent */
 ), dirty AS MATERIALIZED (
   SELECT h.* FROM named n
-  CROSS JOIN LATERAL semantic.public_filter_effective_homes(n.registration,n.bootstrap,NULL,9) h
+  CROSS JOIN LATERAL semantic.public_filter_effective_homes(n.registration,n.bootstrap,NULL,/* withdrawal-home-limit */ 9) h
 ), homes AS MATERIALIZED (
   SELECT h.source_home,h.source_epoch,base.source_position,h.relevant_position
   FROM dirty h
@@ -47,7 +47,7 @@ WITH named AS MATERIALIZED (
 ), budget AS MATERIALIZED (
   SELECT sum(relevant_position-source_position) AS steps FROM homes
   HAVING count(*)=(SELECT count(*) FROM dirty)
-    AND sum(relevant_position-source_position) BETWEEN 1 AND 8
+    AND sum(relevant_position-source_position) BETWEEN 1 AND /* withdrawal-position-limit */ 8
 ), settled AS MATERIALIZED (
   SELECT h.source_home,h.source_epoch,expected.position,s.route,s.subject_id,s.visibility,s.security_revision,
     copy.book_withdrawal_command AS command_position
@@ -66,13 +66,38 @@ WITH named AS MATERIALIZED (
   JOIN semantic.subject s ON (s.route,s.subject_id)=(copy.route,copy.source_id)
     AND s.type='schema:Book' AND s.visibility IN ('hidden','taken_down')
     AND s.security_revision=copy.book_withdrawal_revision
+), waiting_copy AS MATERIALIZED (
+  -- Only an unsettled exact event waits here. Old settled copies lacking a
+  -- receipt can still be recovered by the ordinary path.
+  SELECT 1
+  FROM budget CROSS JOIN homes h CROSS JOIN named n
+  JOIN semantic.public_filter_privacy_log log ON (log.partition_no,log.owner_epoch,log.position)=
+    (h.source_home,h.source_epoch,h.relevant_position)
+    AND log.cause='subject' AND log.affected=log.impacts
+  JOIN editorial.write_basis basis ON (basis.partition_no,basis.transaction_id,basis.epoch)=
+    (log.partition_no,log.transaction_id,log.owner_epoch)
+  JOIN core.outbox event ON (event.partition_no,event.epoch,event.position,event.event_seq)=
+    (basis.partition_no,basis.epoch,basis.position,0)
+    AND event.type='com.rezics.subject.visibility_changed.v1'
+  JOIN semantic.subject s ON (s.route,s.subject_id)=
+    ((log.affected->0->>'route')::integer,(log.affected->0->>'subject')::uuid)
+    AND s.route/16=h.source_home AND s.type='schema:Book' AND s.visibility IN ('hidden','taken_down')
+    AND event.subject=s.subject_id::text AND event.data->>'id'=event.subject
+    AND (s.visibility,s.security_revision::text)=(event.data->>'visibility',event.data->>'security_revision')
+  WHERE budget.steps=1 AND NOT EXISTS (SELECT FROM settled)
+    AND log.affected=jsonb_build_array(jsonb_build_object('kind','subject','route',s.route,'subject',s.subject_id))
+    AND NOT EXISTS (
+      SELECT FROM search.discovery_copy c WHERE (c.route,c.source_id,c.prefix,c.generation,c.kind)=
+        (s.route,s.subject_id,n.prefix,n.generation,'schema:Book') AND c.settled AND c.deleted AND c.position>=basis.position
+    )
 ), decision AS (
   SELECT CASE
-    WHEN (SELECT steps FROM budget) IS NULL THEN 'unclassified'
     WHEN EXISTS (
         SELECT FROM named n JOIN semantic.public_filter_privacy_pending p ON p.live AND p.input_key=ANY(n.coverage_keys)
       )
-      OR semantic.public_filter_population_is_fenced() THEN 'awaiting'
+      OR (EXISTS (SELECT FROM named) AND semantic.public_filter_population_is_fenced()) THEN 'awaiting'
+    WHEN (SELECT steps FROM budget) IS NULL THEN 'unclassified'
+    WHEN EXISTS (SELECT FROM waiting_copy) THEN 'awaiting'
     WHEN (SELECT steps FROM budget) IS DISTINCT FROM (SELECT count(*) FROM settled) THEN 'unclassified'
     ELSE 'settled'
   END AS status

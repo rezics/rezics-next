@@ -757,7 +757,7 @@ import {
 } from './account-discovery.ts';
 import { readCandidateAccounts } from './discovery-current.ts';
 import { readOwnerCandidates, type DiscoveryOwnerCandidate } from './disclosure/owner-current.ts';
-import { hasDiscoveryDocumentFormat } from './discovery-documents.ts';
+import { discoveryDocumentId, hasDiscoveryDocumentFormat } from './discovery-documents.ts';
 import { discoveryAliasMatches, discoveryConsumer } from './generations.ts';
 import { subjectConsumer } from './runner.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
@@ -2407,6 +2407,49 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     };
   }
   const materializationPitLifetimeMs = 300_000;
+  async function verifyDiscoveryBookWithdrawals(
+    q: PublicFilterQueriedObservation,
+    books: readonly string[],
+    m: Meter,
+    context: PublicFilterConsumerContext,
+  ) {
+    const registry = config.registry;
+    if (!registry || q.snapshot.kind !== 'pit' || books.length < 1 || books.length > 8)
+      throw new ConsumerFailure('source_pending');
+    const values = books.map((id) => {
+      const route = routeOf(id);
+      if (route === null) throw new ConsumerFailure('source_pending');
+      return discoveryDocumentId(registry, { id, route, owner: 'semantic', kind: 'schema:Book' });
+    });
+    const pit = q.snapshot.pit;
+    const acquired = m.take(await custody.acquire(q, context));
+    if (acquired.status !== 'acquired') throw new ConsumerFailure('observation_lost');
+    try {
+      const { status, body } = await m.native.request<unknown>(
+        'POST',
+        '/_search',
+        { pit: { id: pit }, query: { ids: { values } }, _source: false, size: 1, track_total_hits: false },
+        { query: { allow_partial_search_results: false } },
+      );
+      if (record(body) && typeof body.pit_id === 'string' && body.pit_id !== pit) {
+        // Retain a successor even if the search ultimately fails validation.
+        const retained = m.take(await custody.retainPit({ use: acquired.use, queried: q, pit: body.pit_id }, context));
+        if (retained.status !== 'retained') throw new ConsumerFailure('observation_lost');
+        q = retained.queried;
+        own(q, context, m);
+      }
+      assertCompleteSearch(body);
+      if (!record(body) || !record(body._shards) || typeof body._shards.total !== 'number' || body._shards.total < 1)
+        throw new ConsumerFailure('dependency_unavailable');
+      m.cost.engineIteratorSteps += body._shards.total * values.length;
+      if (status !== 200 || !record(body.hits) || !Array.isArray(body.hits.hits) || body.hits.hits.length !== 0)
+        throw new ConsumerFailure('source_pending');
+      return q;
+    } finally {
+      await releaseUse(acquired.use, context, m);
+    }
+  }
+
   async function advanceCapture(
     work: ConsumerWork,
     encoded: string,
@@ -2418,7 +2461,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     bookPage?: boolean,
     freshPit?: Pick<
       NonNullable<Extract<NativePublicFilterPreparation, { status: 'begun' }>['freshPit']>,
-      'adopt' | 'transfer'
+      'adopt' | 'transfer' | 'withdrawnDiscoveryBooks'
     > & {
       bootstrap: PublicSourceBootstrap;
       admitPhysicalOpen?: () => Promise<(() => void) | undefined>;
@@ -2907,7 +2950,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.materializing = null;
       encoded = await save(work, encoded, true, m);
     }
-    const q = work.queried!;
+    let q = work.queried!;
     const plan = recovery.bootstrap.definition.capture;
     const preparedBook =
       page &&
@@ -2961,6 +3004,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         (servingSubject || (servingDiscovery && work.bootstrap.coveragePublication !== undefined)) &&
         recovered.status === 'begun'
       ) {
+        if (freshPit.withdrawnDiscoveryBooks) {
+          q = await verifyDiscoveryBookWithdrawals(q, freshPit.withdrawnDiscoveryBooks, m, context);
+          work.queried = q;
+        }
         // The transfer adopts the prepared Source cut before the first ranked candidate.
         const moved = m.takePreparation(await freshPit.transfer(q, encoded, boundedWork({ ...work, adopted: true })));
         if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
@@ -3318,6 +3365,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return m.unavailable('incarnation_changed');
       }
       const registration = registered.registration;
+      const preparation = {
+        source: config.source,
+        meaning,
+        capture: canonical,
+        consumer: registered.consumer,
+        snapshot,
+      };
+      const discoveryBookPit =
+        mixedPage !== undefined &&
+        config.discoveryBookView &&
+        snapshot === 'pit' &&
+        !publication &&
+        config.discoveryPreparation === undefined;
+      const availablePreparationInputs = () =>
+        Math.max(0, m.inputLimit - m.cost.inputKeys - PUBLIC_FILTER_PREPARATION_INPUT_RESERVE);
       if (page && snapshot === 'pit' && !publication && 'bookTypeList' in canonical && canonical.bookTypeList)
         page.bookBinding = true;
       const old =
@@ -3329,7 +3391,30 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 [registration.partition, registration.id],
               )
             ).rows[0];
-      if (old?.consumer_work) {
+      // An older private repair may remain independently recoverable while the
+      // shared Book view can already certify a new serving cut.
+      const exactAttachment =
+        old?.consumer_work && discoveryBookPit
+          ? await advanceNativePublicFilterPreparation(
+              binding,
+              {
+                ...preparation,
+                definition: resolved.definition,
+                inputLimit: availablePreparationInputs(),
+                usePublishedCoverage: 'discovery-book-attach-only',
+              },
+              context,
+            )
+          : null;
+      const attached = exactAttachment?.status === 'begun' ? exactAttachment : null;
+      if (exactAttachment && !attached) {
+        m.takePreparation(exactAttachment);
+        if ('withdrawalGate' in exactAttachment && exactAttachment.withdrawalGate === 'discovery_book_copy_pending') {
+          if (mixedPage) mixedPage.captureWitness = { stage: 'begin', reason: exactAttachment.reason };
+          return m.unavailable('source_pending');
+        }
+      }
+      if (old?.consumer_work && !attached) {
         const retained = decodeWork(old.consumer_work);
         // A previous request may have ended between physical adoption and the Search handoff.
         const releaseAdopted = bootstrapBinding(binding) && binding.releaseAdoptedRegistration;
@@ -3446,15 +3531,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (resumed) return resumed;
       }
       if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
-      const preparation = {
-        source: config.source,
-        meaning,
-        capture: canonical,
-        consumer: registered.consumer,
-        snapshot,
-      };
       if (mixedPage) mixedPage.captureWitness = { stage: 'begin' };
-      const inputLimit = Math.max(0, m.inputLimit - m.cost.inputKeys - PUBLIC_FILTER_PREPARATION_INPUT_RESERVE);
+      const inputLimit = availablePreparationInputs();
       const group =
         page && !publication && snapshot === 'pit' && 'bookTypeList' in canonical && canonical.bookTypeList
           ? composedBookCapture(
@@ -3467,6 +3545,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const grouped = await group;
       const native =
         grouped ??
+        attached ??
         (await advanceNativePublicFilterPreparation(
           binding,
           {
@@ -3488,7 +3567,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                               ('purpose' in canonical ||
                                 rankedBookCapture(canonical) ||
                                 isNameOrderedTypeCapture(canonical)))
-                        ? ('independent-pit' as const)
+                        ? discoveryBookPit
+                          ? ('discovery-book-pit' as const)
+                          : ('independent-pit' as const)
                         : (true as const),
                 }
               : {}),
@@ -3592,6 +3673,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               bootstrap: begun.bootstrap,
               adopt: fresh.adopt,
               ...(fresh.transfer ? { transfer: fresh.transfer } : {}),
+              ...(fresh.withdrawnDiscoveryBooks ? { withdrawnDiscoveryBooks: fresh.withdrawnDiscoveryBooks } : {}),
               ...(fresh.independent
                 ? {
                     admitPhysicalOpen: async () => {
@@ -3625,7 +3707,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           retireServingPitClaim(
             config.pool,
             config.search,
-            target.replace(/subjects-g[1-9][0-9]*$/, ''),
+            target.replace(/(?:subjects|discovery)-g[1-9][0-9]*$/, ''),
             { deadline },
             original,
           ),

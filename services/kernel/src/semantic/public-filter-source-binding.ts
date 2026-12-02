@@ -30,6 +30,14 @@ import defineSource from './public-filter-source-binding-define.sql';
 import lookupDefinition from './public-filter-source-binding-lookup.sql';
 import readDefinition from './public-filter-source-binding-definition.sql';
 import captureBookWithdrawals from './public-filter-book-withdrawals.sql';
+import {
+  captureDiscoveryBookWithdrawals,
+  currentDiscoveryBookWithdrawalCoverage,
+  discoveryBookWithdrawalTagCount,
+  DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS,
+  DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
+  DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS,
+} from './public-filter-discovery-book-withdrawals.ts';
 import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
 import adoptBootstrap from './public-filter-source-binding-adopt.sql';
@@ -342,7 +350,7 @@ export type PublicFilterSourceDefinition = Readonly<{
 export type PublicFilterBindingFailure = Readonly<{
   status: 'unready' | 'unavailable';
   reason: SourceBindingFailureReason;
-  /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+  /** Fixed native Book withdrawal reason, including a recognized pending copy. */
   withdrawalGate?: string;
   cost: PublicFilterCost;
 }>;
@@ -709,11 +717,17 @@ type SubjectEnrollment = Readonly<{
   registration: { partition: number; id: string };
   capturingOnly?: true;
 }>;
+type PublishedCoverageMode =
+  | true
+  | 'reconcile'
+  | 'independent-pit'
+  | 'discovery-book-pit'
+  | 'discovery-book-attach-only';
 type NativePreparationInput =
   | (Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] &
       Readonly<{
         inputLimit?: number;
-        usePublishedCoverage?: true | 'reconcile' | 'independent-pit';
+        usePublishedCoverage?: PublishedCoverageMode;
         definition?: PublicFilterSourceDefinition;
       }>)
   | Readonly<{
@@ -734,6 +748,7 @@ export type NativePublicFilterPreparation =
       freshPit?: Readonly<{
         independent?: true;
         transfer?: FreshPitTransfer;
+        withdrawnDiscoveryBooks?: readonly string[];
         unopened(
           initialWork?: string,
         ): Promise<{ unopened: boolean; cost: PublicFilterCost } | PublicFilterBindingFailure>;
@@ -1116,6 +1131,35 @@ function restoreDefinition(
   };
 }
 const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
+const handoffDiscoveryBookPit = handoffServingPit.replace(
+  /\/\* discovery-handoff \*\/[\s\S]*?\/\* end-discovery-handoff \*\//,
+  () =>
+    `SELECT FROM (${currentDiscoveryBookWithdrawalCoverage(
+      'i.physical_target',
+      'i.incarnation',
+      'i.read_definition',
+      'b.coverage_publication',
+      'i.search_consumer',
+      'b.book_withdrawals',
+      'b.coverage_generation',
+    )}) population WHERE b.book_withdrawals IS NOT NULL`,
+);
+const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_bootstrap b
+  CROSS JOIN LATERAL (${currentDiscoveryBookWithdrawalCoverage(
+    '$1',
+    '$2',
+    '$3',
+    '$4',
+    '$5',
+    'b.book_withdrawals',
+    '$6',
+  )}) population
+  WHERE (b.partition_no,b.bootstrap)=(0,$7::uuid) AND b.coverage_publication=$4::uuid`;
+
+function discoveryBookWithdrawalReadCost(capture: PublicCanonicalCaptureInput, base: number) {
+  const tags = 'representation' in capture ? discoveryBookWithdrawalTagCount(capture.filterDocument) : 0;
+  return base + DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS * tags;
+}
 const retireSplitObservations = readFileSync(
   new URL('./public-filter-source-retire-split.sql', import.meta.url),
   'utf8',
@@ -1340,13 +1384,23 @@ export function createNativePublicFilterSourceBinding(
     if (!publication) return requirePopulationBaseline(cut.row);
     const consumer = cut.bootstrap.consumer;
     const mixed = 'representation' in cut.definition.capture;
+    const withdrawals = mixed && cut.row.withdrawal_digest !== null;
+    const points = withdrawals
+      ? discoveryBookWithdrawalReadCost(cut.definition.capture, DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS + 1)
+      : 0;
     const coverage = mixed
       ? 'semantic.public_filter_mixed_coverage($1,$2,$3,$4,$5::text)'
       : 'semantic.public_filter_published_coverage($1,$2,$3,$4,$5::text[])';
     // Reuse only the PostgreSQL plan. Each execution checks the current publication and cut.
     const current = await db.query({
-      name: mixed ? 'semantic_serving_mixed_coverage_v1' : 'semantic_serving_published_coverage_v1',
-      text: `/* semantic.native-keyed:15:20 */
+      name: withdrawals
+        ? `semantic_serving_discovery_book_withdrawals_v2_${points}`
+        : mixed
+          ? 'semantic_serving_mixed_coverage_v1'
+          : 'semantic_serving_published_coverage_v1',
+      text: withdrawals
+        ? `/* semantic.native-keyed:${points}:${points} */\n${currentDiscoveryBookCoverage}`
+        : `/* semantic.native-keyed:15:20 */
        SELECT 1 FROM ${coverage}
        WHERE generation >= $6::bigint`,
       values: [
@@ -1356,6 +1410,7 @@ export function createNativePublicFilterSourceBinding(
         publication,
         mixed ? ports.search.encodeConsumer(consumer) : [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
         cut.row.coverage_generation,
+        ...(withdrawals ? [cut.row.bootstrap] : []),
       ],
     });
     if (current.rowCount !== 1) throw new BindingError('owner_unavailable');
@@ -3481,7 +3536,7 @@ export function createNativePublicFilterSourceBinding(
       receiptPageOnly?: true;
     },
     inputLimit = preparationInputLimit,
-    usePublishedCoverage: boolean | 'reconcile' | 'independent-pit' = false,
+    usePublishedCoverage: false | PublishedCoverageMode = false,
     definition?: PublicFilterSourceDefinition,
     collect?: (item: BookCutGroup) => void,
     bookRegistration?: Awaited<ReturnType<typeof ports.search.readGenerationPublicationCustody>>,
@@ -3563,11 +3618,15 @@ export function createNativePublicFilterSourceBinding(
           if (covered.rowCount) throw new BindingError('owner_unavailable');
         }
         const bookList = !mixed && snapshot === 'pit' && 'bookTypeList' in capture && capture.bookTypeList === true;
+        const discoveryBook =
+          mixed &&
+          (usePublishedCoverage === 'discovery-book-pit' || usePublishedCoverage === 'discovery-book-attach-only');
         const independent =
-          usePublishedCoverage === 'independent-pit' &&
+          (usePublishedCoverage === 'independent-pit' || discoveryBook) &&
           snapshot === 'pit' &&
           !bookList &&
           (!mixed || registration.registeredDefinition !== undefined);
+        if (discoveryBook && !independent) throw new BindingError('owner_unavailable');
         const coverage = mixed
           ? independent
             ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
@@ -3586,7 +3645,7 @@ export function createNativePublicFilterSourceBinding(
               ))`
           : 'NULL::jsonb';
         const newId = randomUUID();
-        const attachedCut = async (id: string, row?: CutWitness) => {
+        const attachedCut = async (id: string, row?: CutWitness, withdrawnDiscoveryBooks?: readonly string[]) => {
           const locator = '0:' + id;
           const cut = row
             ? materializeBootstrap(locator, row, resolved.definition)
@@ -3604,6 +3663,10 @@ export function createNativePublicFilterSourceBinding(
             return { status: 'begun' as const, bootstrap, cost };
           freeze(bootstrap);
           const definitionPayload = registration.registeredDefinition;
+          const scopedWithdrawal = mixed && cut.row.withdrawal_digest !== null;
+          const receiptCost = scopedWithdrawal
+            ? discoveryBookWithdrawalReadCost(bootstrap.definition.capture, DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS)
+            : 0;
           const transfer: FreshPitTransfer = (queried, previousWork, adoptedWork) => {
             const q = structuredClone(queried);
             return run({ deadline }, async (cost, store) => {
@@ -3616,8 +3679,12 @@ export function createNativePublicFilterSourceBinding(
               // The new UUID belongs to this invocation. Validate the current population and the
               // stored bytes from both owners before handing this exact physical receipt to its page.
               const result = await store.query({
-                name: 'semantic_fresh_serving_pit_handoff_v3',
-                text: handoffServingPit,
+                name: scopedWithdrawal
+                  ? `semantic_discovery_book_withdrawal_pit_handoff_v2_${receiptCost}`
+                  : 'semantic_fresh_serving_pit_handoff_v3',
+                text: scopedWithdrawal
+                  ? handoffDiscoveryBookPit.replace('25:47:3', `${25 + receiptCost}:${47 + receiptCost}:3`)
+                  : handoffServingPit,
                 values: [
                   id,
                   registration.registration.id,
@@ -3655,6 +3722,7 @@ export function createNativePublicFilterSourceBinding(
               ...(independent
                 ? { independent: true as const, ...(definitionPayload === undefined ? {} : { transfer }) }
                 : {}),
+              ...(withdrawnDiscoveryBooks === undefined ? {} : { withdrawnDiscoveryBooks }),
               unopened(initialWork?: string) {
                 // Recheck under the actual Search registration claim. A competing
                 // opener can complete between cut insertion and claim acquisition.
@@ -3936,6 +4004,39 @@ export function createNativePublicFilterSourceBinding(
             // The claim and its exact Source cut are returned by the same native statement.
             const [row] = (await db.query<CutWitness & { bootstrap: string }>(statement)).rows;
             if (row) return attachedCut(row.bootstrap, row);
+            if (discoveryBook) {
+              const points = discoveryBookWithdrawalReadCost(
+                resolved.definition.capture,
+                DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS,
+              );
+              if (inputLimit - cost.inputKeys < points + 2) throw new BindingError('owner_unavailable');
+              const [delta] = (
+                await db.query<
+                  CutWitness & {
+                    bootstrap: string | null;
+                    status: 'unclassified' | 'awaiting' | 'settled';
+                    withdrawn_ids: string[];
+                  }
+                >({
+                  name: `semantic_capture_discovery_book_withdrawals_v2_${points}`,
+                  text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${captureDiscoveryBookWithdrawals}`,
+                  values: [
+                    consumer.physicalTarget,
+                    consumer.incarnation,
+                    resolved.definition.readDefinition,
+                    ports.search.encodeConsumer(consumer),
+                    newId,
+                    encode(consumer),
+                    resolved.definition.source.epoch,
+                    registration.registration.id,
+                    deadline,
+                  ],
+                })
+              ).rows;
+              if (delta?.bootstrap) return attachedCut(delta.bootstrap, delta, delta.withdrawn_ids);
+              if (delta && delta.status !== 'unclassified')
+                throw new BookWithdrawalRefused('discovery_book_copy_pending');
+            }
           } else {
             const [row] = (await db.query<{ bootstrap: string }>(statement)).rows;
             if (row) return attachedCut(row.bootstrap);
@@ -3950,6 +4051,7 @@ export function createNativePublicFilterSourceBinding(
               throw new BookWithdrawalRefused(withdrawal.withdrawal_gate ?? 'owner_unavailable');
           }
         }
+        if (usePublishedCoverage === 'discovery-book-attach-only') throw new BindingError('owner_unavailable');
         if (mixed) {
           // A second read must not replace the baseline while its original repair
           // is scanning, verifying writers or acknowledging the receiver homes. The

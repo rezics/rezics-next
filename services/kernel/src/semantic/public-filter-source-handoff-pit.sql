@@ -35,8 +35,11 @@ WITH input(bootstrap,registration,observation,now_ms,previous_work,adopted_work,
     AND (EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=i.digest)
       OR EXISTS (SELECT FROM semantic.release_composite WHERE digest=i.digest))
     AND CASE WHEN i.physical_target ~ 'discovery-g[1-9][0-9]*$' THEN EXISTS (
+      /* discovery-handoff */
       SELECT FROM semantic.public_filter_mixed_coverage(i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.search_consumer) population
-      WHERE population.generation>=b.coverage_generation)
+      WHERE b.book_withdrawals IS NULL
+      /* end-discovery-handoff */
+      AND population.generation>=b.coverage_generation)
     ELSE EXISTS (
       SELECT FROM semantic.public_filter_published_coverage(i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.text_keys) population
       WHERE population.generation>=b.coverage_generation)
