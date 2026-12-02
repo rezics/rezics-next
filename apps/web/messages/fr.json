@@ -766,6 +766,7 @@
   "book_reader_title": "Lecteur de livres",
   "book_reader_unavailable": "Cette lecture est indisponible. Réessayez.",
   "geo_subscription_area_id": "Identifiant de la zone administrative",
+  "geo_subscription_area_unavailable": "Aucune limite approuvée n’est disponible pour cette zone administrative.",
   "geo_subscription_condition": "Condition",
   "geo_subscription_conflict": "La liste a changé. Actualisez-la avant de réessayer.",
   "geo_subscription_delete_description": "La suppression arrête les mises à jour et efface la condition enregistrée.",
