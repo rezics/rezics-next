@@ -180,16 +180,6 @@
       "zh-Hans": "由 AniDB 标识并与其发布的文件关联的来源组。其身份与每个文件及出版发行版分别保留。",
       "zh-Hant": "由 AniDB 識別並與其發佈的檔案關聯的來源群組。其身分與各檔案及出版發行版分開保留。"
     },
-    "schema:SoftwareApplication": {
-      "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
-      "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
-      "es": "Una aplicación identificable, como un lector; las obras de videojuegos y sus lanzamientos tienen tipos propios.",
-      "fr": "Une application identifiable, comme un logiciel de lecture ; les jeux et leurs éditions ont des types distincts.",
-      "ja": "閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。",
-      "ko": "독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.",
-      "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
-      "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
-    },
     "wd:Q2620972": {
       "de": "Ein benannter, geordneter Abschnitt aus Folgen oder Kapiteln eines Werks mit erster und letzter Teilnummer.",
       "en": "A named, ordered span of episodes or chapters within a work, with first and last part numbers.",
@@ -309,6 +299,16 @@
       "ko": "논픽션이나 여러 매체를 아우를 수 있는 이름 있는 작품 시리즈입니다. 개인이 고른 목록은 컬렉션으로 다룹니다.",
       "zh-Hans": "有名称的创作作品系列，可包括非虚构或不同媒介作品；个人策划的列表属于收藏集。",
       "zh-Hant": "具名稱的創作作品系列，可包含非虛構或不同媒介作品；個人策劃的清單屬於收藏集。"
+    },
+    "schema:SoftwareApplication": {
+      "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
+      "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
+      "es": "Una aplicación identificable, como un lector; las obras de videojuegos y sus lanzamientos tienen tipos propios.",
+      "fr": "Une application identifiable, comme un logiciel de lecture ; les jeux et leurs éditions ont des types distincts.",
+      "ja": "閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。",
+      "ko": "독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.",
+      "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
+      "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
     },
     "wd:Q689445": {
       "de": "Eine Visual Novel als Werk, unabhängig von Sprach- oder Plattformveröffentlichungen; Figuren und Mitwirkende sind über Aussagen am Werk verknüpft.",

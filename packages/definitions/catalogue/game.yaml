@@ -13,6 +13,7 @@ default_range: string
 imports:
   - linkml:types
   - core
+  - gallery
   - book
   - classification
   - anime
@@ -25,6 +26,8 @@ classes:
       Shared video game work fields; source identifiers are declared on concrete profiles.
       Sources: https://schema.org/VideoGame and https://www.wikidata.org/wiki/Q7889.
     slots:
+      - galleryImage
+      - galleryVideo
       - stylisticallyComparableTo
       - alternateName
       - creativeWorkStatus
@@ -175,6 +178,8 @@ classes:
     exact_mappings:
       - wd:Q209163
     slots:
+      - galleryImage
+      - galleryVideo
       - bangumiSubjectId
       - alternateName
       - gamePlatform

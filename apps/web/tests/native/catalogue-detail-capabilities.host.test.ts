@@ -139,3 +139,77 @@ test('anonymous application, history and exact release visits read the normal na
   expect(sparse).not.toContain('Apache-2.0');
   expect(sparse).not.toContain('/willow/license');
 }, 120_000);
+
+test('an admitted external trailer reaches the ordinary Gallery tab without loading the player', async () => {
+  const watch = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
+  const trailer = {
+    ...cited('rezics:galleryVideo', watch, '/observatory/trailer'),
+    qualifiers: [
+      value('rezics:galleryVideoPurpose', 'trailer'),
+      value('rezics:galleryCredit', 'Observatory Demo Team'),
+      {
+        property: { id: 'rezics:galleryCaption' },
+        value: { type: 'value', content: { language: 'en', text: 'Observatory Signal trailer' } },
+      },
+    ],
+  };
+  const game = await create('schema:VideoGame', 'Observatory Signal', [trailer]);
+  const read = await json<SubjectRead>(await stack.kernel(`/v1/subjects/${game.id}`), 200);
+  expect(read.subject.statements['rezics:galleryVideo']).toMatchObject([
+    {
+      value: { type: 'value', content: watch },
+      qualifiers: expect.arrayContaining([
+        {
+          property: expect.objectContaining({ id: 'rezics:galleryVideoPurpose' }),
+          value: { type: 'value', content: 'trailer' },
+        },
+      ]),
+    },
+  ]);
+  const overview = await readPage(game.href);
+  expect(overview).toContain(`href="${game.href}/gallery"`);
+  const gallery = await readPage(`${game.href}/gallery`);
+  expect(gallery).toContain('data-slot="gallery"');
+  expect(gallery).toContain('Observatory Signal trailer');
+  expect(gallery).toContain('Observatory Demo Team');
+  expect(gallery).toContain(`href="${watch}"`);
+  expect(gallery).toContain('Load video');
+  expect(gallery).not.toContain('<iframe');
+}, 120_000);
+
+test('the work requirements tab opens the exact release requirements and retains their citation', async () => {
+  const byte = 'http://www.wikidata.org/entity/Q8799';
+  const linux = await create('skos:Concept', 'Linux');
+  const work = await create('schema:VideoGame', 'City of Lenses');
+  const minimum = {
+    ...cited('rezics:gameMinimumSystemRequirements', linux.id, '/lenses/requirements'),
+    qualifiers: [
+      {
+        property: { id: 'rezics:gameRequirementMemory' },
+        value: { type: 'value', content: { amount: '+8589934592', unit: byte } },
+      },
+    ],
+  };
+  const exact = await create('wd:Q20631656', 'City of Lenses Linux release', [
+    cited('schema:exampleOfWork', work.id, '/lenses/linux'),
+    cited('schema:gamePlatform', linux.id, '/lenses/linux'),
+    minimum,
+  ]);
+  const query = new URLSearchParams({ property: 'schema:exampleOfWork', type: 'wd:Q20631656', limit: '12' });
+  const deadline = performance.now() + 30_000;
+  for (;;) {
+    const window = await json<SubjectLinksResponse>(await stack.kernel(`/v1/subjects/${work.id}/links?${query}`), 200);
+    if (window.freshness.caught_up && window.links.some((row) => row.subject === exact.id)) break;
+    if (performance.now() >= deadline) throw new Error('The exact Game release membership did not become readable');
+    await Bun.sleep(100);
+  }
+  const overview = await readPage(work.href);
+  expect(overview).toContain(`href="${work.href}/requirements"`);
+  const editions = await readPage(`${work.href}/requirements`);
+  expect(editions).toContain(`${exact.href}/requirements`);
+  expect(editions).toContain('City of Lenses Linux release');
+  const requirements = await readPage(`${exact.href}/requirements`);
+  expect(requirements).toContain('data-slot="game-release-requirements"');
+  expect(requirements).toContain('8 GiB');
+  expect(requirements).toContain(`${source}/lenses/requirements`);
+}, 120_000);

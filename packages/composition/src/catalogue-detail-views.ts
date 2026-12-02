@@ -52,7 +52,18 @@ function detailDocuments(release: CatalogueDetailRelease | undefined, type: stri
     properties.includes('rezics:currentSoftwareRelease') &&
     release?.types['rezics:SoftwareRelease']?.properties.includes('rezics:releaseOfSoftware')
   ) {
-    documents.releases = readSubject('releases');
+    documents.releases = readSubject('releases', [
+      {
+        type: 'RelationGroups',
+        props: {
+          id: 'software-releases',
+          property: 'rezics:releaseOfSoftware',
+          type: 'rezics:SoftwareRelease',
+          limit: 12,
+          paged: true,
+        },
+      },
+    ]);
   }
   return documents;
 }

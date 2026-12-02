@@ -9,6 +9,7 @@ prefixes:
 default_range: string
 imports:
   - core
+  - gallery
 classes:
   SoftwareApplication:
     is_a: Thing
@@ -17,6 +18,8 @@ classes:
     exact_mappings:
       - wd:Q166142
     slots:
+      - galleryImage
+      - galleryVideo
       - softwareLicense
       - currentSoftwareRelease
     annotations:
