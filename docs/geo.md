@@ -92,7 +92,7 @@ The [basemap tools](../tools/geo-basemap/README.md) own versioned regional archi
 Operators need their applicable native Global Context action in addition to the direct platform gate and
 matching client scope. Governance can delegate those native actions through the ordinary grant interface.
 
-Directory and geometry acceptance use separate cited claims. The [Gazetteer owner contract](geo-gazetteer.md)
+Directory and geometry acceptance use separate cited claims. The [Gazetteer owner contract](../services/kernel/src/geo/gazetteer/README.md)
 covers Wikidata place points and licensed Japanese MLIT administrative boundaries. Search and area subscriptions
 resolve exact selected geometry and native parent claims through the same current selection reader.
 
