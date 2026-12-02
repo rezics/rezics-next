@@ -324,7 +324,7 @@ const outcomeLabels: Record<ShelfLabelOutcome['status'], () => string> = {
 export function ShelfLabelOutcomes({ controls }: { controls: Controls }) {
   if (!controls.labelOutcomes.length) return null;
   return (
-    <section aria-label={m.library_selected_labels_results()} className="space-y-2 rounded-lg border p-3 text-sm">
+    <section aria-label={m.library_selected_labels_results()} className="space-y-2 text-sm">
       <p className="break-words">{m.library_selected_labels_result_name({ name: controls.assignedLabelName })}</p>
       <p>
         {controls.labelKind === 'unassign'

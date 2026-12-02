@@ -752,7 +752,7 @@ function OccurrenceControls({
         </>
       ) : null}
       {journal && editing ? (
-        <form className="min-w-0 space-y-5 rounded-xl border bg-card p-4 sm:p-6" onSubmit={submitJournal} noValidate>
+        <form className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
           <h3 className="text-lg font-semibold">{m.library_journal_edit_entry()}</h3>
           <p className="text-sm text-muted-foreground">{m.library_occurrence_date_help()}</p>
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
@@ -1242,7 +1242,7 @@ function JournalDraftReview({
   children?: ReactNode;
 }) {
   return (
-    <section className="space-y-4 rounded-lg border p-4" aria-label={m.library_journal_review()}>
+    <section className="space-y-4 border-t border-border pt-4" aria-label={m.library_journal_review()}>
       <h3 className="font-semibold">{m.library_journal_review()}</h3>
       <p className="text-sm text-muted-foreground">{m.library_journal_review_basis({ revision })}</p>
       <p className="text-sm text-muted-foreground">{m.library_occurrence_private_help()}</p>
@@ -1290,7 +1290,7 @@ function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJourna
           ? m.library_journal_precision_month()
           : m.library_journal_precision_year();
   return (
-    <section className="space-y-4 rounded-lg border p-4" aria-label={m.library_journal_current_value()}>
+    <section className="space-y-4 border-t border-border pt-4" aria-label={m.library_journal_current_value()}>
       <div className="space-y-1">
         <h3 className="font-medium">{m.library_journal_current_value()}</h3>
         <p className="text-sm text-muted-foreground">

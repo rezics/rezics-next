@@ -60,7 +60,7 @@ export function CollectionDiscoveryCard({ card, locale }: { card: PublicCollecti
         <p className="max-w-3xl whitespace-pre-wrap leading-relaxed text-muted-foreground">{card.description}</p>
       ) : null}
       {card.preview.state === 'available' ? (
-        <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+        <div className="space-y-2">
           <p className="text-sm font-medium">{m.discovery_collection_preview({}, options)}</p>
           <ul className="space-y-1" aria-label={m.discovery_collection_preview({}, options)}>
             {card.preview.members.map((member) => (

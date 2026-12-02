@@ -422,7 +422,7 @@ function YearlyGoalScreen({
               {m.account_sign_in()}
             </a>
           ) : null}
-          <section aria-labelledby="yearly-goal-target" className="space-y-4 rounded-lg border p-4">
+          <section aria-labelledby="yearly-goal-target" className="space-y-4 border-t border-border pt-4">
             <h2 id="yearly-goal-target" className="text-lg font-semibold">
               {m.library_yearly_goal_target()}
             </h2>
@@ -636,7 +636,7 @@ function YearlyGoalScreen({
               </Button>
             ) : null}
           </section>
-          <section aria-labelledby="yearly-goal-progress" className="space-y-4 rounded-lg border p-4">
+          <section aria-labelledby="yearly-goal-progress" className="space-y-4 border-t border-border pt-4">
             <h2 id="yearly-goal-progress" className="text-lg font-semibold">
               {m.library_yearly_goal_progress()}
             </h2>
@@ -670,7 +670,7 @@ function YearlyGoalScreen({
 
 function SummaryView({ year, summary }: { year: number; summary: ReportedYearSummary }) {
   const bucketView = (counts: ReportedYearSummary['monthUnallocated'], month?: number | 'unallocated') => (
-    <li key={month ?? 'year'} className="min-w-0 rounded-md border p-3">
+    <li key={month ?? 'year'} className="min-w-0 border-t border-border pt-3">
       {month === undefined ? null : (
         <a
           href={`/${getLocale()}/library/history?year=${year}&month=${month}`}

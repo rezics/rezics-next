@@ -100,7 +100,7 @@ export function PassageNotebookDownload({ visit }: { visit: ExportVisit }) {
   }
 
   return (
-    <details className="space-y-3 rounded-lg border p-4">
+    <details className="space-y-3 border-t border-border pt-3">
       <LibraryDisclosureSummary className="w-fit">{m.library_passage_notebook_title()}</LibraryDisclosureSummary>
       <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>
         {m.library_passage_notebook_download()}
@@ -284,7 +284,7 @@ export function PassageNotebookRestore({ scope }: { scope: ArchiveScope }) {
   const statusByOrdinal = new Map(results.map(({ ordinal, status }) => [ordinal, status]));
   const locked = busy || uncertain;
   return (
-    <details className="space-y-3 rounded-lg border p-4">
+    <details className="space-y-3 border-t border-border pt-3">
       <LibraryDisclosureSummary className="w-fit">{m.library_passage_notebook_title()}</LibraryDisclosureSummary>
       <ImportFileField
         label={m.library_passage_notebook_file()}

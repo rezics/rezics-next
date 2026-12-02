@@ -153,7 +153,7 @@ export function DisplayControls({
       <LibraryDisclosureSummary className="rounded-md px-2 text-sm text-muted-foreground hover:text-foreground">
         {m.library_shelf_view_details()}
       </LibraryDisclosureSummary>
-      <div className="flex max-w-xl flex-wrap gap-2 rounded-lg border bg-background p-3">{viewDetails}</div>
+      <div className="flex max-w-xl flex-wrap gap-2">{viewDetails}</div>
     </details>
   ) : (
     viewDetails

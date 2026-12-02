@@ -23,7 +23,7 @@ function Outcome({ outcome, row }: { outcome: AniListOutcome; row: AniListRowMet
     >
       <ImportTarget target={row?.target} />
       <div className="grid min-w-0 gap-3 md:grid-cols-2">
-        <section className="min-w-0 space-y-1 rounded-lg border p-3" data-anilist-state-effect>
+        <section className="min-w-0 space-y-1" data-anilist-state-effect>
           <h4 className="font-medium">{m.library_anilist_state_effect()}</h4>
           <p>{aniListOutcomeLabel(outcome.status)}</p>
           {applied.length ? (
@@ -32,7 +32,7 @@ function Outcome({ outcome, row }: { outcome: AniListOutcome; row: AniListRowMet
             <p className="text-sm">{m.library_anilist_applied_summary()}</p>
           )}
         </section>
-        <section className="min-w-0 space-y-1 rounded-lg border p-3" data-anilist-score-effect>
+        <section className="min-w-0 space-y-1" data-anilist-score-effect>
           <h4 className="font-medium">{m.library_anilist_score_effect()}</h4>
           {scoreStatus ? (
             <p>{scoreOutcomeLabel(scoreStatus)}</p>
@@ -59,7 +59,7 @@ function Outcome({ outcome, row }: { outcome: AniListOutcome; row: AniListRowMet
           ) : null}
         </section>
       </div>
-      <section className="min-w-0 space-y-1 rounded-lg border p-3" data-anilist-source-retention>
+      <section className="min-w-0 space-y-1" data-anilist-source-retention>
         <h4 className="font-medium">{m.library_anilist_source_retention()}</h4>
         {row?.scoreSource ? (
           <>
@@ -88,7 +88,7 @@ function Outcome({ outcome, row }: { outcome: AniListOutcome; row: AniListRowMet
         <p className="text-sm text-muted-foreground">{m.library_anilist_stale_help()}</p>
       ) : null}
       {row?.sourceAdmission ? (
-        <section className="min-w-0 rounded-lg border p-3" data-anilist-source-effect>
+        <section className="min-w-0" data-anilist-source-effect>
           <ImportSourceOutcome outcome={row.sourceAdmission} />
         </section>
       ) : null}
@@ -191,14 +191,14 @@ export function AniListResultPage({
         ))}
       </ImportBatchList>
       {page.some((row) => rows.get(row.ordinal)?.labels) ? (
-        <section className="min-w-0 space-y-3 rounded-xl border bg-muted/20 p-4 sm:p-5" data-anilist-label-results>
+        <section className="min-w-0 space-y-3" data-anilist-label-results>
           <h3 className="text-lg font-semibold">{m.library_import_labels()}</h3>
           {page
             .filter((row) => rows.get(row.ordinal)?.labels)
             .map((row) => (
               <section
                 key={row.ordinal}
-                className="min-w-0 space-y-3 rounded-lg border bg-card p-3 sm:p-4"
+                className="min-w-0 space-y-3 border-t border-border pt-3"
                 data-anilist-label-result-row={row.ordinal}
               >
                 <h4 className="h-auto font-medium [overflow-wrap:anywhere]">{rows.get(row.ordinal)?.title}</h4>

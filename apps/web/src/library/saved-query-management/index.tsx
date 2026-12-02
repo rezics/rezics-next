@@ -306,7 +306,7 @@ function SavedQueryManagementLifetime({
       ) : null}
 
       {state.phase === 'ready' && state.snapshot ? (
-        <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <div className="space-y-4">
           <div className="space-y-2">
             <h2 className="text-lg font-semibold">{m.library_saved_query_management_heading()}</h2>
             <p className="h-auto break-words font-medium">{state.snapshot.title}</p>
@@ -316,7 +316,7 @@ function SavedQueryManagementLifetime({
           </div>
           {renderOutcome()}
           {state.intent ? (
-            <div className="min-w-0 space-y-3 rounded-lg border border-border p-3 text-sm">
+            <div className="min-w-0 space-y-3 text-sm">
               <dl className="grid min-w-0 gap-2">
                 <dt className="font-medium">{m.library_collection_title()}</dt>
                 <dd className="h-auto break-words">

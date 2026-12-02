@@ -41,7 +41,7 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Boo
       target="_blank"
       rel="noopener"
       data-slot="book-catalogue-search"
-      className="flex min-w-0 flex-col flex-wrap gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-end"
+      className="flex min-w-0 flex-col flex-wrap gap-3 sm:flex-row sm:items-end"
     >
       <Field className="min-w-0 sm:flex-1 sm:basis-60">
         <FieldLabel htmlFor={queryId}>{m.search_heading({}, options)}</FieldLabel>

@@ -87,7 +87,7 @@ export function InsightsPanel<T>({
   failedContent?: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="min-w-0 space-y-4 rounded-xl border border-border p-4 sm:p-6">
+    <section aria-labelledby={id} className="min-w-0 space-y-4">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
@@ -169,7 +169,7 @@ export function YearPanel({
       </nav>
       <div
         className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        role="region"
+        role="group"
         aria-label={m.library_insights_reported_year({ year: value.year })}
         tabIndex={0}
       >
@@ -305,7 +305,7 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
       />
       <div
         className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        role="region"
+        role="group"
         aria-label={m.library_insights_profiles()}
         tabIndex={0}
       >

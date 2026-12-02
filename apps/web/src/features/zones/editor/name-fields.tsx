@@ -65,7 +65,7 @@ export function ZoneNameFields({
       </p>
       <p className="text-sm text-muted-foreground">{m.zone_name_fallback({}, options)}</p>
       {!primaryLanguage ? <p className="text-sm text-muted-foreground">{m.zone_name_legacy({}, options)}</p> : null}
-      <div className="grid min-w-0 gap-4 rounded-lg border border-border bg-background p-4 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)]">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)]">
         <Field data-invalid={!!descriptions?.['zone-primary-language']}>
           <FieldLabel htmlFor="zone-primary-language">{m.zone_name_language({}, options)}</FieldLabel>
           <SharedSelect.Select
@@ -111,7 +111,7 @@ export function ZoneNameFields({
           {error(primary)}
         </Field>
       </div>
-      <details ref={translations} className="min-w-0 space-y-4 rounded-lg border border-border bg-background p-4">
+      <details ref={translations} className="min-w-0 space-y-4 border-t border-border pt-4">
         <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center break-words font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {m.zone_name_translations({}, options)}
         </NativeDisclosureSummary>
@@ -190,7 +190,7 @@ export function ZoneNameFields({
         .filter(([id]) => id === 'zone-names' || id === 'zone-primary-language' || id.startsWith('zone-label-'))
         .map(([, value]) => value)
         .join(' ')}
-      className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6 xl:col-start-1 xl:row-start-1"
+      className="min-w-0"
     >
       {fields}
     </section>

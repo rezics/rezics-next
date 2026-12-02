@@ -53,7 +53,7 @@ export function CollectionTransferReviewPanel({
         </p>
       </div>
       <dl className="grid min-w-0 gap-3 sm:grid-cols-2" data-transfer-endpoints>
-        <div className="min-w-0 space-y-1 rounded-lg border border-border p-3" data-transfer-source>
+        <div className="min-w-0 space-y-1" data-transfer-source>
           <dt className="text-xs font-medium text-muted-foreground">{m.library_collection_move_review_source()}</dt>
           <dd className="min-w-0">
             <a
@@ -70,7 +70,7 @@ export function CollectionTransferReviewPanel({
             </p>
           </dd>
         </div>
-        <div className="min-w-0 space-y-1 rounded-lg border border-border p-3" data-transfer-destination>
+        <div className="min-w-0 space-y-1" data-transfer-destination>
           <dt className="text-xs font-medium text-muted-foreground">
             {m.library_collection_move_review_destination()}
           </dt>
@@ -94,7 +94,7 @@ export function CollectionTransferReviewPanel({
         <p className="font-medium">
           {m.library_collection_move_review_occurrences({ count: transfer.occurrences.length })}
         </p>
-        <ol className="min-w-0 divide-y divide-border rounded-lg border border-border" data-transfer-occurrences>
+        <ol className="min-w-0 divide-y divide-border" data-transfer-occurrences>
           {transfer.occurrences.map((occurrence, index) => (
             <li
               key={occurrence.id}

@@ -40,11 +40,7 @@ export function ReceivedAssignmentObservation({
   const workHref = row.subject && title ? subjectHref({ id: row.subject.id, label: title.text }, locale).href : null;
   if (!isCurrent()) return null;
   return (
-    <article
-      aria-labelledby={titleId}
-      data-received-assignment-observation=""
-      className="min-w-0 rounded-lg border bg-background p-4 text-foreground sm:p-5"
-    >
+    <article aria-labelledby={titleId} data-received-assignment-observation="" className="min-w-0 text-foreground">
       <header className="min-w-0 space-y-2 border-b pb-4">
         <p className="text-sm text-muted-foreground">{m.library_received_reading_assignment({ position })}</p>
         <h3

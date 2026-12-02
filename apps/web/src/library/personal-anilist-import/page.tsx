@@ -238,7 +238,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
         />
       ) : null}
       {snap.stage === 'upload' || snap.stage === 'cleanup' ? (
-        <section className="min-w-0 rounded-xl border bg-card p-4 sm:p-6" data-anilist-upload-stage>
+        <section className="min-w-0" data-anilist-upload-stage>
           <AniListUploadForm
             busy={snap.cleanupPending ? false : snap.busy}
             disabled={!snap.cleanupPending && locked}

@@ -242,7 +242,7 @@ export function PersonalLibraryPage({
       ) : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
       <section hidden={!entriesAdmitted} aria-labelledby="tracked-entries-heading" className="min-w-0 space-y-4">
-        <div className="rounded-xl border bg-muted/20 p-3 sm:p-4" data-shelf-filters>
+        <div className="min-w-0" data-shelf-filters>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div
               className="flex min-w-0 flex-wrap items-center gap-2"
@@ -322,7 +322,7 @@ export function PersonalLibraryPage({
         </div>
         {page.cursorReset ? <p role="status">{m.library_sort_restarted()}</p> : null}
         {page.readState ? (
-          <div className="space-y-3 rounded-xl border border-dashed bg-muted/20 p-4 sm:p-6" data-shelf-recovery>
+          <div className="space-y-3" data-shelf-recovery>
             {page.readState === 'score-unavailable' ? (
               <ShelfScoreUnavailable locale={locale} view={firstPage} />
             ) : page.readState === 'preparing' && sort.orderBy === 'personalScore' && scorePreparation ? (
@@ -588,10 +588,7 @@ export function LabelShelfPage({
         </a>
       </header>
       <SubjectLabelNotice {...(page.labelResult !== undefined ? { result: page.labelResult } : {})} />
-      <div
-        className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-3"
-        data-shelf-filters
-      >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3" data-shelf-filters>
         <nav aria-label={m.library_shelf_filters()} className="flex min-w-0 flex-wrap items-center gap-2">
           <span
             className="max-w-full break-words rounded-md border bg-background px-3 py-2 text-sm font-medium"

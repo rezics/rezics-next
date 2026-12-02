@@ -455,7 +455,7 @@ export function PrivateDiaryPage({
                           </time>
                           <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-border" />
                         </p>
-                        <ol className="min-w-0 space-y-3">
+                        <ol role="list" className="min-w-0 divide-y divide-border">
                           {group.rows.map((occurrence, index) => (
                             <ReadingOccurrence
                               key={`${group.date}:${group.offset + index}:${occurrence.id}`}

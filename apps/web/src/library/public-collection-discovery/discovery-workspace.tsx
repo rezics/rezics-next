@@ -25,7 +25,7 @@ export function PublicCollectionDiscoveryWorkspace({
 }) {
   const options = messageOptions(locale);
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 [overflow-wrap:anywhere]">
+    <article className="mx-auto w-full min-w-0 max-w-6xl space-y-6 [overflow-wrap:anywhere]">
       <header className="space-y-4">
         <div className="space-y-2">
           <PageHeading ref={headingRef} tabIndex={-1}>
@@ -74,6 +74,6 @@ export function PublicCollectionDiscoveryWorkspace({
       >
         {results}
       </section>
-    </main>
+    </article>
   );
 }

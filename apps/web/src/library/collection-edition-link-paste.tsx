@@ -142,7 +142,7 @@ export function CollectionEditionLinkPaste({
   return (
     <section
       hidden={!ready}
-      className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
       aria-labelledby={`${inputId}-heading`}
     >
       <h2 id={`${inputId}-heading`} className="font-semibold">

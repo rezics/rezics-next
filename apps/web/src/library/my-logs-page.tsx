@@ -390,7 +390,7 @@ export function MyLogsPageView({
         <>
           {page.restarted ? <p role="status">{m.library_my_logs_restarted()}</p> : null}
           {page.logs.length ? (
-            <ol aria-label={m.library_logs_heading()} className="space-y-2">
+            <ol aria-label={m.library_logs_heading()} role="list" className="divide-y divide-border">
               {page.logs.map((log, index) => {
                 const title = log.subject
                   ? displayLibraryTitle(log.subject.label, getLocale())
@@ -409,12 +409,12 @@ export function MyLogsPageView({
                     headingLevel={2}
                     context={
                       index === 0 || page.logs[index - 1]!.publishedAt.slice(0, 10) !== log.publishedAt.slice(0, 10) ? (
-                        <p data-log-date-group className="mb-2 border-b pb-3 text-sm font-medium text-muted-foreground">
+                        <p data-log-date-group className="mb-2 text-sm font-medium text-muted-foreground">
                           {recordedDayLabel(log.publishedAt.slice(0, 10), getLocale())}
                         </p>
                       ) : null
                     }
-                    className="rounded-xl border bg-card px-4 [overflow-wrap:anywhere]"
+                    className="[overflow-wrap:anywhere]"
                     visual={<SubjectCover subject={log.subject} ratio={ratio} />}
                     state={
                       <p className="text-sm text-muted-foreground">

@@ -141,7 +141,7 @@ export function VndbRowReview({
   ];
   return (
     <article
-      className="min-w-0 space-y-4 rounded-lg border p-4"
+      className="min-w-0 space-y-4 border-t border-border pt-4"
       data-vndb-row={row.ordinal}
       data-vndb-match={row.match.status}
     >

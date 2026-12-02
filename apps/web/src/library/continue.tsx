@@ -291,10 +291,7 @@ export function ContinueSection({
           <ResultEmptyState locale={locale} headingLevel={destination ? 2 : 3} title={message} />
         </div>
       ) : (
-        <div
-          className="min-w-0 rounded-lg border border-border p-6 sm:p-8"
-          aria-busy={busy || result.state === 'unknown'}
-        >
+        <div className="min-w-0 py-4" aria-busy={busy || result.state === 'unknown'}>
           <p
             role={result.state === 'unavailable' ? 'alert' : 'status'}
             className="text-sm leading-relaxed wrap-anywhere text-muted-foreground"

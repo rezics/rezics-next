@@ -21,10 +21,7 @@ export function IndependentMeasuresReview({
   onCancel?: () => void;
 }) {
   return (
-    <section
-      className="space-y-4 rounded-xl border border-border bg-muted/30 p-4"
-      aria-label={m.library_progress_measures_review()}
-    >
+    <section className="space-y-4" aria-label={m.library_progress_measures_review()}>
       <h3 className="text-lg font-semibold">{m.library_progress_measures_review()}</h3>
       <p className="text-sm text-muted-foreground">{m.library_progress_measures_intro()}</p>
       {correction ? <p role="alert">{m.library_progress_measures_correction()}</p> : null}

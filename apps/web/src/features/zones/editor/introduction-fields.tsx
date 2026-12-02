@@ -52,7 +52,7 @@ export function ZoneIntroductionFields({
       data-correction-section=""
       aria-labelledby="zone-introductions-heading"
       aria-describedby={descriptions['zone-introductions']}
-      className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6"
+      className="min-w-0"
     >
       <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-4">
         <legend id="zone-introductions-heading" className="mb-3 text-lg font-semibold">

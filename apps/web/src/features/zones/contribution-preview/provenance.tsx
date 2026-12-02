@@ -50,8 +50,8 @@ export function ContributionProvenance({
   const catalogueHref = subjectHref(subject, locale).href;
 
   return (
-    <div className="grid min-w-0 gap-5 md:grid-cols-2">
-      <section aria-label="Public catalogue" className="min-w-0 space-y-2 rounded-xl border p-4">
+    <div className="grid min-w-0 gap-6 md:grid-cols-2">
+      <section aria-label="Public catalogue" className="min-w-0 space-y-2">
         <p className="text-sm font-medium text-muted-foreground">Public catalogue</p>
         <h2 className="text-xl font-semibold">
           <a href={origin ? withSubjectVisitReturn(catalogueHref, origin, locale) : catalogueHref}>
@@ -64,7 +64,10 @@ export function ContributionProvenance({
         </a>
       </section>
       {currentNote || destination ? (
-        <section aria-label="Realm explanation" className="min-w-0 space-y-2 rounded-xl border p-4">
+        <section
+          aria-label="Realm explanation"
+          className="min-w-0 space-y-2 border-t border-border pt-4 md:border-s md:border-t-0 md:ps-6 md:pt-0"
+        >
           <h2 className="text-lg font-semibold">Realm explanation</h2>
           {currentNote ? (
             <>

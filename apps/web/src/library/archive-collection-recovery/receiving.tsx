@@ -35,7 +35,7 @@ export function ArchiveReceivingCollection({
   const titles = new Map([...(targets?.values() ?? [])].map((target) => [target.id, target.title]));
   return (
     <section
-      className="grid min-w-0 gap-3 rounded-lg border p-4"
+      className="grid min-w-0 gap-3"
       data-receiving-collection={visible?.id ?? ''}
       aria-labelledby="recovery-receiving-title"
       aria-busy={window.loading}
@@ -84,9 +84,13 @@ export function ArchiveReceivingCollection({
           </p>
           <p className="text-sm">{m.library_archive_recovery_receiving_shown({ count: visible.members.length })}</p>
           {visible.members.length ? (
-            <ul className="grid gap-2" aria-label={m.library_archive_recovery_receiving_members()}>
+            <ul
+              role="list"
+              className="divide-y divide-border"
+              aria-label={m.library_archive_recovery_receiving_members()}
+            >
               {visible.members.map((member) => (
-                <li key={member.id} className="h-auto min-w-0 rounded-md border p-3 text-sm [overflow-wrap:anywhere]">
+                <li key={member.id} className="h-auto min-w-0 py-3 text-sm [overflow-wrap:anywhere]">
                   <p className="font-medium">
                     {(member.subjectId ? titles.get(member.subjectId) : null) ||
                       m.library_archive_present_title_unavailable()}

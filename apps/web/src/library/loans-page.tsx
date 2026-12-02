@@ -194,9 +194,9 @@ export function LoansPage({
         </Button>
       ) : null}
       {page.items.length ? (
-        <ul className="m-0 list-none space-y-4 p-0">
+        <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border p-0">
           {page.items.map((item) => (
-            <li key={item.loan.id} className="min-w-0 space-y-4 rounded-xl border border-border p-4 sm:p-5">
+            <li key={item.loan.id} className="min-w-0 space-y-4 py-4">
               <LoanIdentity item={item} />
               <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
               <div className="flex flex-wrap gap-2">

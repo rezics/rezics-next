@@ -128,7 +128,6 @@ export function SearchRecovery({
         density="compact"
         role={state.status === 'loading' || retry ? 'status' : 'alert'}
         busy={state.status === 'loading'}
-        className="border"
       />
     </div>
   );

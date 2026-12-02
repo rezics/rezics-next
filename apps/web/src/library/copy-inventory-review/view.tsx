@@ -116,7 +116,7 @@ function ReceivedCopy({
     <article
       aria-labelledby={heading}
       data-copy-comparison-id={copy.id}
-      className="grid min-w-0 content-start rounded-xl border border-border bg-background p-4 lg:row-span-3 lg:grid-rows-subgrid"
+      className="grid min-w-0 content-start border-t border-border pt-4 lg:row-span-3 lg:grid-rows-subgrid"
     >
       <header className="min-w-0 space-y-2 pb-3">
         <p className="text-sm font-medium text-muted-foreground">
@@ -352,7 +352,7 @@ export function CopyInventoryReview({
     wasOpen.current = selection.open;
   }, [selection.open]);
   const focusHeading = () => heading.current?.focus();
-  // Wide screens keep the cards side by side; narrow screens read one complete record at a time.
+  // Wide screens align records side by side. Narrow screens show one complete record at a time.
   const columns =
     selection.count === 4
       ? 'lg:grid-cols-4'
@@ -362,7 +362,7 @@ export function CopyInventoryReview({
           ? 'lg:grid-cols-2'
           : 'lg:grid-cols-1';
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 space-y-4 rounded-xl border border-border p-4">
+    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 space-y-4 border-t border-border pt-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
           <h2
@@ -417,7 +417,7 @@ export function CopyInventoryReview({
         </div>
       </div>
       {selection.retired.length ? (
-        <div role="status" className="space-y-2 rounded-lg border border-border p-3 text-sm">
+        <div role="status" className="space-y-2 text-sm">
           <p>{m.library_copy_compare_reselect()}</p>
           {selection.retired.some((item) => item.reason === 'changed') ? (
             <p>{m.library_copy_compare_changed()}</p>
@@ -442,7 +442,7 @@ export function CopyInventoryReview({
       {selection.count === 4 ? <p className="text-sm">{m.library_copy_compare_limit()}</p> : null}
       <div id={`${id}-body`} hidden={!selection.open} className="min-w-0 space-y-4">
         {editorOpen ? (
-          <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+          <div className="space-y-2 text-sm">
             <p>{m.library_copy_compare_editor_open()}</p>
             <Button type="button" variant="outline" className={control} onClick={onReturnToEditor}>
               {m.library_copy_compare_return_editor()}

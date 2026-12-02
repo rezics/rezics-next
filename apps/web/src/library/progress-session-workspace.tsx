@@ -62,7 +62,7 @@ export function ProgressSessionWorkspace({
         {identity}
       </header>
 
-      <section aria-labelledby={taskHeadingId} className="space-y-4 rounded-xl border border-border bg-muted/10 p-4">
+      <section aria-labelledby={taskHeadingId} className="space-y-4">
         <h2 ref={taskHeadingRef} id={taskHeadingId} tabIndex={-1} className="text-xl font-semibold">
           {taskHeading}
         </h2>

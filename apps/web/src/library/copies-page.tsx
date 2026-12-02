@@ -584,10 +584,7 @@ export function CopyForm({
         }}
       >
         {copy?.subject ? (
-          <section
-            aria-label={m.library_copy_edition()}
-            className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3"
-          >
+          <section aria-label={m.library_copy_edition()} className="flex min-w-0 items-start gap-3">
             <div className="w-14 shrink-0">
               <SubjectCover subject={copy.subject} ratio={rowRatio([copy.subject])} size="fill" />
             </div>

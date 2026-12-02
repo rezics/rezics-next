@@ -128,7 +128,7 @@ export function FollowingInspection({
       id="following-inspection"
       role="dialog"
       aria-labelledby="following-inspection-title"
-      className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
+      className="min-w-0 space-y-5"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();

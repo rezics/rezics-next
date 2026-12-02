@@ -96,7 +96,7 @@ export function FollowingWorkspace({
       {windowStatus}
 
       {selection ? (
-        <div className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 xl:hidden">
+        <div className="flex min-w-0 items-center justify-between gap-3 xl:hidden">
           <p className="min-w-0 text-sm leading-snug wrap-anywhere">
             <span className="mr-2 font-medium text-muted-foreground">{m.following_reading_inspection()}</span>
             <span className="font-semibold" {...(selection.titleLang ? { lang: selection.titleLang } : {})}>

@@ -31,10 +31,7 @@ export function ProgressIndexWorkspace({
     <article className="max-w-7xl space-y-6 text-foreground" onClickCapture={onClickCapture}>
       <PageHeading>{m.library_progress_heading()}</PageHeading>
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] lg:items-start">
-        <section
-          aria-labelledby="progress-discovery-heading"
-          className="min-w-0 space-y-4 rounded-xl border border-border p-4 sm:p-5 lg:col-span-2"
-        >
+        <section aria-labelledby="progress-discovery-heading" className="min-w-0 space-y-4 lg:col-span-2">
           <h2 id="progress-discovery-heading" className="font-semibold">
             {m.library_progress_discovery_search()}
           </h2>
@@ -61,7 +58,7 @@ export function ProgressIndexWorkspace({
           <details
             data-progress-start=""
             open={startOpen || undefined}
-            className="rounded-xl border border-border p-4 sm:p-5"
+            className="border-t border-border pt-4 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0"
           >
             <LibraryDisclosureSummary id="start-progress-heading" className="font-semibold">
               {m.library_progress_start_heading()}

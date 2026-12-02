@@ -466,7 +466,7 @@ export function PublishedLogPageView({
         <p className="text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
         <PublishedLogBack logId={log.id} locale={locale} sessionSubject={sessionSubject} />
       </header>
-      <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
+      <section className="space-y-4">
         <SubjectIdentity subject={log.subject} ratio={rowRatio([log.subject])} size="md" />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
           <LogContributor attribution={log.attribution} account={log.account} locale={getLocale()} />
@@ -485,7 +485,7 @@ export function PublishedLogPageView({
           </div>
         ) : null}
       </section>
-      <details className="rounded-lg border px-4">
+      <details className="border-t border-border pt-3">
         <LibraryDisclosureSummary className="text-sm">{m.library_logs_dates()}</LibraryDisclosureSummary>
         <section aria-label={m.library_logs_dates()} className="space-y-2 border-t py-4 text-sm">
           <SnapshotTime label={m.library_logs_started()} value={log.startedAt} />

@@ -157,7 +157,7 @@ function CollectionAddMembersForm({
   return (
     <form
       hidden={!ready}
-      className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
       onSubmit={(event) => void add(event)}
       aria-label={m.library_collection_add_items()}
       aria-describedby={failure ? `${noteId}-error` : undefined}

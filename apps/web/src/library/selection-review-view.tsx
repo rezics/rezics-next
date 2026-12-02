@@ -20,7 +20,7 @@ export function SelectionReviewList({
   labelledBy: string;
 }) {
   return (
-    <ol aria-label={labelledBy} className="max-h-64 space-y-2 overflow-y-auto rounded-md border p-3">
+    <ol aria-label={labelledBy} className="max-h-64 space-y-2 overflow-y-auto py-2">
       {items.map((item) => (
         <li key={item.subjectId} data-selection-review-entry={item.subjectId} className="min-w-0 space-y-1">
           <p className="break-words font-medium">{item.title}</p>

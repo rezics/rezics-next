@@ -139,7 +139,7 @@ export function ReadingPeriod({
         : m.library_diary_period_month({ month: monthName(month), year: address.year! });
 
   return (
-    <section aria-labelledby="library-diary-active-period" className="min-w-0 space-y-4 rounded-lg border p-4">
+    <section aria-labelledby="library-diary-active-period" className="min-w-0 space-y-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="library-diary-active-period" className="h-auto text-lg font-semibold [overflow-wrap:anywhere]">

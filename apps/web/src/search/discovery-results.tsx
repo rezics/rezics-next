@@ -106,7 +106,10 @@ function ViewerFactsRow({
   if (row.vote.state === 'absent') labels.push(m.subject_rating_control_unrated({}, options));
   if (labels.length === 0) return null;
   return (
-    <div data-slot="discovery-viewer-facts" className="ml-6 rounded-md border px-3 py-2 text-sm text-muted-foreground">
+    <div
+      data-slot="discovery-viewer-facts"
+      className="ms-4 min-w-0 text-sm wrap-anywhere text-muted-foreground sm:ms-6"
+    >
       {labels.join(' · ')}
     </div>
   );
@@ -155,7 +158,10 @@ function CreditMatchRow({
   const person = { id: match.targetId, label: match.name.value };
   const roles = creditRoles(match);
   return (
-    <div data-slot="discovery-credit-match" className="ml-6 rounded-md border px-3 py-2 text-sm text-muted-foreground">
+    <div
+      data-slot="discovery-credit-match"
+      className="ms-4 min-w-0 text-sm wrap-anywhere text-muted-foreground sm:ms-6"
+    >
       {m.subject_credit_named({}, options)}{' '}
       <a
         className="text-primary underline underline-offset-4"
@@ -207,7 +213,6 @@ export function DiscoveryResults({
             title={discoveryMessage(state.status, locale)}
             headingLevel={3}
             density="compact"
-            className="border"
             role={
               ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
                 ? 'alert'
@@ -246,12 +251,12 @@ export function DiscoveryResults({
           {m.discovery_viewer_unavailable({}, messageOptions(locale))}
         </p>
       ) : null}
-      <ul role="list" className="space-y-2" data-slot="discovery-results">
+      <ul role="list" className="divide-y divide-border" data-slot="discovery-results">
         {state.page.hits.map((hit) => {
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
             return (
-              <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
+              <li key={discoveryKey(hit)} className="min-w-0 space-y-2 py-3 first:pt-0">
                 <AccountResultRow
                   account={hit.summary.value}
                   kind={kind}
@@ -275,7 +280,7 @@ export function DiscoveryResults({
                 ? state.page.spaceEntries.rows.find((row) => row.id === hit.key.id)
                 : undefined;
             return (
-              <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
+              <li key={discoveryKey(hit)} className="min-w-0 space-y-2 py-3 first:pt-0">
                 <DiscoveryPublicRow
                   hit={hit}
                   actions={
@@ -318,7 +323,7 @@ export function DiscoveryResults({
               ].filter(({ value }) => value.items.length > 0)
             : [];
           return (
-            <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
+            <li key={discoveryKey(hit)} className="min-w-0 space-y-2 py-3 first:pt-0">
               <ResultRow
                 as="div"
                 hit={{
@@ -354,12 +359,12 @@ export function DiscoveryResults({
                 />
               ) : null}
               {renderPersonal ? (
-                <div data-discovery-personal-row={discoveryKey(hit)} className="ml-6 rounded-md border px-3 py-2">
+                <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 sm:ms-6">
                   {renderPersonal(hit, label?.value ?? hit.key.id)}
                 </div>
               ) : null}
               {contextLists.map(({ key, label: heading, value }) => (
-                <div key={key} className="ml-6 rounded-md border px-3 py-2 text-sm">
+                <div key={key} className="ms-4 min-w-0 text-sm wrap-anywhere sm:ms-6">
                   <p className="font-medium">{heading}</p>
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {value.items.map((context) => {

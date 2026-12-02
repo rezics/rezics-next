@@ -44,7 +44,7 @@ export function ExportCoverage({
           <p>{m.library_export_no_reimport()}</p>
         </div>
       </section>
-      <details className="rounded-lg border">
+      <details className="border-t border-border pt-3">
         <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
           {m.library_export_sections_heading()}
         </LibraryDisclosureSummary>

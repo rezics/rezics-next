@@ -118,7 +118,7 @@ function CharacterPersonForm({
     <form
       action={searchPath(locale)}
       method="get"
-      className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2"
+      className="grid min-w-0 gap-4 sm:grid-cols-2"
       onChange={onDraftChange}
       onSubmit={(event) => {
         if (!canApply || !reader.current()) event.preventDefault();
@@ -356,7 +356,7 @@ export function CharacterPersonSearchPage({
         onReady={setSelectionReady}
       />
       {parsed.search.mode === 'works' && !dirty && state.status === 'ready' && (
-        <form action={searchPath(locale)} method="get" className="rounded-lg border p-4">
+        <form action={searchPath(locale)} method="get" className="min-w-0">
           <input type="hidden" name="mode" value="works" />
           <input type="hidden" name="name" value={parsed.search.name} />
           {parsed.search.syntax && <input type="hidden" name="syntax" value={parsed.search.syntax} />}

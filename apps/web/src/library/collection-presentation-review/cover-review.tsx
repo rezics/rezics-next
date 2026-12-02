@@ -185,7 +185,7 @@ export function LoadedCoverGallery({
         </span>
       </label>
       {selected !== null && !options.some((option) => option.mediaId === selected) ? (
-        <p role="status" className="rounded-lg border border-dashed border-border p-3 text-sm">
+        <p role="status" className="text-sm text-muted-foreground">
           {m.collection_choice_selected_cover_unavailable()}
         </p>
       ) : null}
@@ -244,9 +244,7 @@ export function LoadedCoverGallery({
           </ul>
         </ReadingDisclosureScope>
       ) : (
-        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-          {m.collection_choice_no_cover_options()}
-        </p>
+        <p className="text-sm text-muted-foreground">{m.collection_choice_no_cover_options()}</p>
       )}
       <p className="text-sm text-muted-foreground">{m.collection_choice_cover_options_scope()}</p>
       <CoverAvailability members={members} />

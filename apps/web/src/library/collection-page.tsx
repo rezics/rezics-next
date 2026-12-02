@@ -1966,7 +1966,7 @@ function CollectionPageLifetime({
                     {m.library_bulk_occurrence_remove_preview()}
                   </Button>
                   <details
-                    className="min-w-0 basis-full rounded-lg border border-border bg-card p-3"
+                    className="min-w-0 basis-full"
                     data-collection-transfer-tools
                     open={transferToolsOpen}
                     onToggle={(event) => setTransferToolsOpen(event.currentTarget.open)}
@@ -2426,7 +2426,7 @@ function CollectionPageLifetime({
           saveActions={
             editing && ownerCurrent ? (
               <section
-                className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 xl:sticky xl:bottom-3 xl:z-20"
+                className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl bg-muted p-3 xl:sticky xl:bottom-3 xl:z-20"
                 data-collection-save
                 aria-labelledby="collection-save-heading"
               >

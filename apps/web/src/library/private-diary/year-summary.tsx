@@ -48,7 +48,7 @@ export function ReportedYearPanel({
   const monthName = (month: number) =>
     new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)));
   return (
-    <section aria-labelledby="library-diary-year-summary" className="space-y-4 rounded-lg border p-4">
+    <section aria-labelledby="library-diary-year-summary" className="space-y-4">
       <h2 id="library-diary-year-summary" className="text-lg font-semibold">
         {m.library_diary_year_heading({ year })}
       </h2>
@@ -64,9 +64,9 @@ export function ReportedYearPanel({
           <p className="min-w-0 break-all text-sm">
             {presentation.snapshot.label}: <bdi dir="ltr">{presentation.snapshot.revision}</bdi>
           </p>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul role="list" className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             {summary.months.map((bucket) => (
-              <li key={bucket.month} className="min-w-0 rounded-md border p-3">
+              <li key={bucket.month} className="min-w-0 border-t border-border pt-3">
                 <Link
                   to="/library/history"
                   search={{ year, month: bucket.month, returnTo: address.returnTo }}
@@ -78,7 +78,7 @@ export function ReportedYearPanel({
                 <CountsView presentation={reportPresentation(summary, bucket, locale)} />
               </li>
             ))}
-            <li className="min-w-0 rounded-md border p-3">
+            <li className="min-w-0 border-t border-border pt-3">
               <Link
                 to="/library/history"
                 search={{ year, month: 'unallocated', returnTo: address.returnTo }}
