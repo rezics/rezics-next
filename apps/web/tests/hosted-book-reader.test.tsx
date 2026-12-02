@@ -1245,7 +1245,7 @@ test('the default production route reads native contents and exact chapters, the
     await import('@tanstack/react-router');
   const { observeHostedBookVisit } = await import('../src/books/reader/visit');
   const { hostedBookHref } = await import('../src/books/reader/address');
-  const workReturn = `/en/subjects/${ids.author}/the-observatory/contents?node=series-works&cursor=series%2Fpage%3D2#series-works`;
+  const workReturn = `/en/subjects/${ids.author}/the-observatory/editions?node=editions&streamProperty=schema%3AexampleOfWork&streamDirection=inverse&cursor=editions%2Fpage%3D2#literary-reader`;
   const actualVisit = { ...(await import('../src/books/reader/native-visit')) };
   const actualRead = { ...(await import('../src/books/reader/native-read')) };
   const book = createIllustrativeHostedBook('failed-page');

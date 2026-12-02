@@ -269,6 +269,9 @@ reader or credential replacement retires the preceding reading, including A-to-B
 private drafts or cancels a command. Canonical work links use only the currently admitted native disclosure; no
 parent resolver or per-target read is added.
 
+The hosted reading link carries the validated literary address through publication selection and chapter reading.
+Returning restores the originating Contents or Editions visit with its native window and reader anchor.
+
 Decision: Previous retains at most eight prior addresses, evicting the oldest; it reloads current native facts and restores focus only when the exact assertion remains disclosed. A removed row leaves a currentness message and the available Restart or Next actions.
 
 `subject.tsx` keeps the composition-owned literary Overview and mounts the public `LiteraryReaderEntry` on Contents and Editions. Its module exports that entry
