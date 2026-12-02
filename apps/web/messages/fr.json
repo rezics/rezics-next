@@ -12757,6 +12757,8 @@
   "subject_artwork_withheld": "Choisissez Afficher l’image pour charger et voir cette image.",
   "subject_book_community_reviews": "Avis de la communauté",
   "subject_book_more_reviews": "Plus d’avis",
+  "subject_book_review_search": "Rechercher dans les titres des critiques",
+  "subject_book_review_search_clear": "Effacer la recherche par titre",
   "subject_book_review_window": "Avis {first} à {last} sur {count}",
   "subject_cast": "Distribution",
   "subject_characters": "Personnages",

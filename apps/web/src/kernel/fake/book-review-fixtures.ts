@@ -1,8 +1,27 @@
+import { normalizeReviewTitle, parseSubjectReviewQuery, type SubjectReviewQuery } from '@rezics/composition';
 import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, type communityThread } from './subject-community';
 
 type Example = { title: string; text: string; units: number | null; spoiler?: true };
 type Thread = ReturnType<typeof communityThread>;
+
+export function bookFixtureReviewQuery(kind: string, search: URLSearchParams) {
+  return kind === 'review'
+    ? parseSubjectReviewQuery({
+        q: search.get('q') ?? undefined,
+        ratingQuestionId: search.get('ratingQuestionId') ?? undefined,
+      })
+    : undefined;
+}
+
+export function matchingBookReviews<T extends Thread>(rows: T[], query?: SubjectReviewQuery): T[] {
+  if (!query) return rows;
+  return rows.filter(
+    ({ title, firstPost }) =>
+      (!query.q || normalizeReviewTitle(title ?? '').includes(query.q)) &&
+      (!query.ratingQuestionId || firstPost.voteCitation?.questionId === query.ratingQuestionId),
+  );
+}
 
 export const atlasReviewExamples: readonly Example[] = [
   {

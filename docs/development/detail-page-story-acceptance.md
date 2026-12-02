@@ -41,13 +41,16 @@ Reference surfaces include the fixed reading actions and cover, edition metadata
 | Shelf state, collections, progress, chapters and history | Atlas `--member-readback-interaction`, `--nested-contents-return-interaction`, `--tab-navigation-interaction`, `--signed-out-navigation-interaction`, `--permission-limited-interaction` | Keep shelf readback, independently addressed Contents and exact return. Verify progress in the installed Library options and sign-in on the same Subject address. Retail buying, prices and merchandising are absent from the literary fixture and the release properties in `features/pages/subject-metadata.ts`. |
 | Failed or withheld sections | Atlas `--section-retry-interaction`; `pages-subjects-literary-grain--withheld`; `pages-subjects-edition-work--hidden-target` | The independent edition retry covers the transport failure. The latter two witness admitted hiding at the literary or edition surface. Verify the integrated overview omits the hidden value and onward destination. |
 
-The Book review reference was observed on the English title at desktop width and the Spanish edition at 390 px.
+The Book review reference was observed on December 2, 2026, on the English title at desktop width and the
+Spanish edition at 390 px.
 The community list reported rows 1–10 of 65,779, independently of the 65,980 review headline and the 1,165,746
 desktop rating population. The ten phone excerpts were capped at 160 px. Nine desktop excerpts reached the cap,
 and the shorter desktop excerpt fit without a control. The anthology comparison included two spoiler gates.
 Expanding one phone review grew its excerpt from 160 to 3,059 px while the neighbouring excerpt stayed at 160 px.
 The fictional Atlas showcase uses the same five-bucket rating total as a separate, synthetic rating population and
-a native bounded review range with a continuation. Its community count remains a lower bound.
+a native bounded review range with a continuation. Its community count remains a lower bound. Atlas
+`--community-review-disclosure` exercises independent expansion, and `--community-review-search` enters the canonical
+Reviews view using a published title and clears the continuation when a new search starts.
 [English title](https://www.goodreads.com/book/show/320.One_Hundred_Years_of_Solitude)
 [Spanish edition](https://www.goodreads.com/book/show/370523.Cien_a_os_de_soledad)
 [Anthology comparison](https://www.goodreads.com/book/show/17702284)
