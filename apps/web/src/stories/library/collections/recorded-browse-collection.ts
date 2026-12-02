@@ -1,6 +1,6 @@
 import type { CollectionBrowseRecord } from '../../../library/collection-browser';
+import { collectionStoryMembers } from '../../../kernel/fake/collection-stories';
 import { subjectOf } from '../../../library/reads';
-import memberPage from '../../../kernel/recorded/library-collection-members.json';
 import recording from '../../../kernel/recorded/library-collection.json';
 
 export function recordedBrowseCollection(): CollectionBrowseRecord {
@@ -9,6 +9,6 @@ export function recordedBrowseCollection(): CollectionBrowseRecord {
     presentationKindSource: 'mixed',
     visibility: 'public',
     curator: recording.collection.curator,
-    preview: { state: 'loaded', members: memberPage.members.map((member) => subjectOf(member.subject)!) },
+    preview: { state: 'loaded', members: collectionStoryMembers.map((member) => subjectOf(member.subject)!) },
   };
 }
