@@ -110,7 +110,10 @@ export function BookOverviewLead({
       data-book-lead=""
       className="grid min-w-0 gap-y-6 max-lg:[reading-flow:grid-rows] lg:grid-cols-[clamp(12rem,24%,16rem)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14"
     >
-      <div data-slot="subject-identity" className="row-start-2 min-w-0 space-y-3 lg:col-start-2 lg:row-start-1">
+      <div
+        data-slot="subject-identity"
+        className="row-start-2 min-w-0 space-y-3 text-center lg:col-start-2 lg:row-start-1 lg:text-start"
+      >
         {identity}
       </div>
       <div

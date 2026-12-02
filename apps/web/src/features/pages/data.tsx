@@ -374,7 +374,10 @@ function BookByline({ creators }: { creators: Creator[] }) {
     else groups.push({ role: creator.role, members: [creator] });
   }
   return (
-    <ul data-slot="subject-creators" className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+    <ul
+      data-slot="subject-creators"
+      className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm font-medium lg:justify-start"
+    >
       {groups.map(({ role, members }) => (
         <li key={members[0]!.id} className="min-w-0 wrap-anywhere">
           {members.map(({ id, node }, index) => (
@@ -425,7 +428,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
   };
-  const cover = (size: 'sm' | 'lg') => (
+  const cover = (size: 'sm' | 'md' | 'lg') => (
     <SubjectPageCover
       subject={coverFor}
       cover={coverOf(summary)}
@@ -471,7 +474,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         }
         cover={
           <>
-            <div className="w-24 sm:w-32 lg:hidden">{cover('sm')}</div>
+            <div className="w-28 sm:w-36 lg:hidden">{cover('md')}</div>
             <div className="hidden lg:block">{cover('lg')}</div>
           </>
         }
