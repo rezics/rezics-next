@@ -1,0 +1,21 @@
+.rezics-geo-map-container.maplibregl-map {
+  position: absolute;
+  inset: 0;
+}
+
+.rezics-geo-map-container .maplibregl-canvas:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+
+.rezics-geo-map-container .maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
+}
+
+@media (pointer: coarse) {
+  .rezics-geo-map-container .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
