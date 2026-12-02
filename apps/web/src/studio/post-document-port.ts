@@ -173,11 +173,17 @@ export function createPostDocumentPort(visit: PostDocumentVisit): PostDocumentPo
   async function open(
     input: Parameters<StudioPort['open']>[0],
     signal: AbortSignal,
+    deviceRecovery?: true,
   ): Promise<StudioResult<StudioSelection>> {
     if (!admitted(input.projectId, input.postId, signal)) return unavailable(visit.locale);
     try {
       const result = await readPostDocumentHead({
-        data: { postId: input.postId, accountId: visit.accountId, locale: options.locale },
+        data: {
+          postId: input.postId,
+          accountId: visit.accountId,
+          locale: options.locale,
+          ...(deviceRecovery ? { deviceRecovery } : {}),
+        },
         signal,
       });
       if (!admitted(input.projectId, input.postId, signal)) return unavailable(visit.locale);
@@ -198,11 +204,13 @@ export function createPostDocumentPort(visit: PostDocumentVisit): PostDocumentPo
     createDraft: async () => failure('unavailable', m.studio_no_title_draft({}, options)),
     open,
     async readCurrentDraft(input, signal) {
-      const result = await open(input, signal);
+      const result = await open(input, signal, input.deviceRecovery);
       if (!result.ok) return result;
       return result.value.permissions.edit && result.value.native?.threadId === input.threadId
         ? result
-        : unavailable(visit.locale);
+        : input.deviceRecovery
+          ? failure('denied', m.studio_document_unavailable({}, options))
+          : unavailable(visit.locale);
     },
     async reapplyDraftBlock(input, signal) {
       const postId = input.base.postId;

@@ -172,7 +172,12 @@ export type HeaderSearchProps = {
   loadScopedSuggestions?: HeaderSuggestionLoader;
   onNavigate?(href: string, scope?: SearchScope): void;
   hostPath?: string;
-  overlay?: { results: ReactNode; historyKey: string; dismiss(): void } | undefined;
+  overlay?: {
+    results: ReactNode;
+    historyKey: string;
+    admitReturnComposer?: (composer: HTMLElement) => boolean;
+    dismiss(): void;
+  } | undefined;
   /** Resolve a member's list presentation only when supplied by the read. Otherwise use its own type. */
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
   /** Reserved named empty action slot. No action is rendered. */
@@ -1167,8 +1172,10 @@ function HeaderSearchController({
     if (!pending || (pending === 'return' && (overlayOpen || state.expanded))) return;
     pendingFocus.current = null;
     returningFocus.current = true;
-    if (pending === 'input') input.current?.focus({ preventScroll: true });
-    else {
+    if (pending === 'input') {
+      const field = input.current;
+      if (field && overlay?.admitReturnComposer?.(field) !== false) field.focus({ preventScroll: true });
+    } else {
       const prior = priorFocus.current;
       const fallback =
         window.matchMedia(compactSearch).matches || presentation !== 'responsive' ? trigger.current : input.current;

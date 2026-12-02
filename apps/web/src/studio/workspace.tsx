@@ -57,6 +57,7 @@ import type { HostedDraftPicker } from './hosted-draft-picker';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import type { HostedReleaseReaderBinding } from './hosted-release-reader-link';
 import { WorkbenchRegion, useAuthoringSelection, visibleWorkbenchTarget } from './workbench-region';
+import { DeviceDraftControl, type StudioDeviceDraftViewer } from './device-draft-control';
 import { StudioDraftPreview } from './draft-preview';
 import { choiceMarkerBlock, type NarrataChoice, type NarrataChoiceBinding } from './narrata-choice';
 import { NarrataChoiceEditor } from './narrata-choice-view';
@@ -87,6 +88,7 @@ export type StudioWorkspaceProps = {
   presentation?: StudioPresentation;
   /** Route-owned preparation links belong beside the deliberate publication controls. */
   publicationTools?: ReactNode;
+  deviceDraftViewer?: StudioDeviceDraftViewer;
 };
 
 /** Production composition surface. No route, generated-operation binding or public authority is inferred here. */
@@ -112,6 +114,7 @@ function studioNavigationContext({ pathname, search }: AuthoringLocation) {
     search.append,
     search.points,
     search.prepare,
+    search.import,
     search.stageId,
     search.ownerAccount,
     search.ownerEpoch,
@@ -142,6 +145,7 @@ function StudioWorkbenchVisit({
   narrataChoices,
   presentation = {},
   publicationTools,
+  deviceDraftViewer,
 }: WorkbenchProps) {
   const chapterOnly = input.profile.kind === 'book' && input.profile.structure === null;
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
@@ -444,12 +448,14 @@ function StudioWorkbenchVisit({
       selected.uploading ||
       !selected.source.permissions.edit ||
       blocked ||
+      state.deviceNativeBlocked ||
+      state.deviceAutosaveSuspended ||
       state.issue
     )
       return;
     const timer = window.setTimeout(() => void controller.save(), 1200);
     return () => window.clearTimeout(timer);
-  }, [controller, selected, blocked, state.issue, canvas]);
+  }, [controller, selected, blocked, state.deviceNativeBlocked, state.deviceAutosaveSuspended, state.issue, canvas]);
   useEffect(() => {
     if (postId && previousPost.current !== postId) {
       setView('write');
@@ -1049,6 +1055,7 @@ function StudioWorkbenchVisit({
                     type="button"
                     disabled={
                       !selected.source.permissions.edit ||
+                      state.deviceNativeBlocked ||
                       selected.conflicted ||
                       Boolean(state.operation) ||
                       (unresolved && state.issue?.kind !== 'uncertain' && state.issue?.kind !== 'unavailable') ||
@@ -1221,6 +1228,9 @@ function StudioWorkbenchVisit({
                     if (editorCurrent()) void controller.save();
                   }}
                 />
+                {deviceDraftViewer ? (
+                  <DeviceDraftControl controller={controller} viewer={deviceDraftViewer} selected={selected} />
+                ) : null}
                 <WorkbenchRegion title={copy.draftActions} attention={discard || selected.dirty}>
                   <ExactVersionDetails exact={selected.source.revision.exact} />
                   <div className="studio-action-row">
