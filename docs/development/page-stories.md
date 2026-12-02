@@ -13,6 +13,12 @@ All eight locale, phone390/desktop1280 and light/dark globals apply. Native acce
 The illustrated Books Zone index is `apps/web/src/stories/zones/books.stories.tsx#Index`
 at `pages-books-catalogue--anonymous-browse`.
 
+`apps/web/src/stories/book/works/the-meridian-register.stories.tsx#InlineChapterReturnsToPublishedWindow`
+uses the installed Reader and the synthetic Meridian catalogue. Story
+`pages-book-catalogue-stress--inline-chapter-returns-to-published-window` opens chapter 561 with Enter from
+the second Published Volumes window, reads the exact chapter text, and uses Back to work to restore the same
+ranked rows and focus the originating volume. The explicit Reader link carries the cursor and row ID.
+
 ## apps/web/src/routes/check-in.tsx
 
 The [installed Check-in contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)

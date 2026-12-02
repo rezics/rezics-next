@@ -175,3 +175,75 @@ export const SharedChapterAndStandaloneVolume: Story = {
     );
   },
 };
+
+const publishedWindow = '[data-slot="literary-window"][data-node="series-works"]';
+const volumeLinks = 'li[data-statement-id] > a[id^="literary-row-"]';
+
+function volumeOrder(canvas: HTMLElement) {
+  return [...canvas.querySelectorAll(`${publishedWindow} ${volumeLinks}`)].map((link) => link.id);
+}
+
+export const InlineChapterReturnsToPublishedWindow: Story = {
+  name: 'Interaction · inline chapter returns to its published window',
+  tags: ['interaction'],
+  render: () => <CatalogueStory series={novelCatalogueStress} />,
+  play: async (context) => {
+    await catalogueStoryReady(context, novelCatalogueStress, 'contents');
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const firstVolume = catalogueStressVolumeSubject(novelCatalogueStress, 1);
+    await canvas.findByRole('link', { name: firstVolume.label });
+    const continuation = canvasElement.querySelector<HTMLAnchorElement>(`${publishedWindow} nav a[href*="cursor="]`);
+    if (!continuation) throw new Error('The published volumes must have a second window');
+    const pageTwo = new URL(continuation.href);
+    const cursor = pageTwo.searchParams.get('cursor');
+    await expect(cursor).toBeTruthy();
+    await userEvent.click(continuation);
+
+    const volume = catalogueStressVolumeSubject(novelCatalogueStress, 15);
+    const branch = await openPublishedChapters(canvas, volume.label);
+    const originalRow = canvas.getByRole('link', { name: volume.label, exact: true });
+    const ranked = volumeOrder(canvasElement);
+    await expect(ranked.indexOf(originalRow.id)).toBe(2);
+    await expect(canvas.queryByRole('link', { name: firstVolume.label })).toBeNull();
+
+    const part = await branch.findByRole('button', { name: catalogueStressPartLabel(1) });
+    part.focus();
+    await userEvent.keyboard(getComputedStyle(part).direction === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}');
+    await expect(part).toHaveAttribute('aria-expanded', 'true');
+    const chapter = await branch.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 561) });
+    exactTarget(chapter);
+    const destination = new URL(chapter.getAttribute('href')!, window.location.origin);
+    const returnAddress = destination.searchParams.get('workReturn');
+    if (!returnAddress) throw new Error('The inline chapter must carry its work return address');
+    const workReturn = new URL(returnAddress, window.location.origin);
+    await expect(workReturn.pathname).toContain(`/subjects/${novelCatalogueStress.id}/`);
+    await expect(workReturn.searchParams.get('cursor')).toBe(cursor);
+    await expect(workReturn.searchParams.get('node')).toBe(pageTwo.searchParams.get('node'));
+    await expect(workReturn.hash).toBe('#literary-reader');
+    const focus = workReturn.searchParams.get('focus');
+    await expect(focus).toBeTruthy();
+    await expect(originalRow.id).toBe(`literary-row-${encodeURIComponent(focus!)}`);
+
+    for (let step = 0; step < 32 && chapter.ownerDocument.activeElement !== chapter; step++) await userEvent.tab();
+    await expect(chapter).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(
+      await canvas.findByText(
+        'This is generated chapter 561 of The Meridian Register, a catalogue stress-test fixture.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    const returnLabel = m.publication_back();
+    const navigation = within(await canvas.findByRole('navigation', { name: returnLabel, exact: true }));
+    const readerReturn = navigation.getByRole('link', { name: returnLabel, exact: true });
+    await expect(readerReturn).toHaveAttribute('href', returnAddress);
+    await userEvent.click(readerReturn);
+
+    await catalogueStoryReady(context, novelCatalogueStress, 'contents');
+    const returned = await canvas.findByRole('link', { name: volume.label, exact: true });
+    await expect(returned).toHaveAttribute('id', originalRow.id);
+    await expect(volumeOrder(canvasElement)).toEqual(ranked);
+    await waitFor(() => expect(returned).toHaveFocus());
+  },
+};
