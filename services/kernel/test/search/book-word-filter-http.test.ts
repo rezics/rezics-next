@@ -491,18 +491,35 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       try {
         await diagnosePublication('withdrawal');
         const pending = await fixture.inspect(
-          `SELECT kind,revision::text,due_at::text,lease_until::text
+          `SELECT kind,revision::text,due_at::text,lease_until::text,locator #>> '{retry,reason}' AS retry_reason
            FROM search.public_preparation WHERE partition_no=0 AND prefix=$1
            ORDER BY due_at LIMIT 8`,
           [prefix],
         );
+        const home = partitionOf(routeOf(edge.id)!);
+        const parent = await fixture.inspect(
+          `SELECT h.behind,h.relevant_position::text,h.acknowledged_position::text,
+             EXISTS (SELECT FROM semantic.public_filter_effective_homes(v.registration,v.bootstrap,NULL,1)) AS behind_home,
+             EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.coverage_generation)) AS changed_home,
+             EXISTS (SELECT FROM semantic.public_filter_privacy_pending k
+               WHERE k.live AND k.input_key=ANY(d.coverage_keys)) AS pending_privacy,
+             EXISTS (SELECT FROM semantic.public_filter_privacy_head WHERE population_fenced) AS population_fenced
+           FROM search.discovery_book_view v
+           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,v.registration)
+           JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,v.definition)
+           LEFT JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,$2)
+           WHERE v.partition_no=0 AND v.prefix=$1 AND v.release_digest=$3`,
+          [prefix, home, fixture.release.digest],
+        );
         const repair = await fixture.inspect(
-          `SELECT b.state,h.behind,h.acknowledged_execution IS NOT NULL AS acknowledged_execution,
+          `SELECT v.registration IS NOT NULL AS book_view_registration,v.bootstrap=b.bootstrap AS book_view_baseline,
+             b.state,h.behind,h.acknowledged_execution IS NOT NULL AS acknowledged_execution,
              s.steps,s.completed,s.verified,s.ack_after
            FROM search.public_filter_registration r
            JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
            JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
            JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+           LEFT JOIN search.discovery_book_view v ON (v.partition_no,v.prefix,v.registration)=(0,$2,r.id)
            LEFT JOIN LATERAL (
              SELECT count(*)::int AS steps,bool_or(complete) AS completed,
                 bool_or(verified_root IS NOT NULL AND verified_next IS NULL) AS verified,max(ack_after) AS ack_after
@@ -510,14 +527,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
            ) s ON true
            WHERE r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
              AND semantic.discovery_book_view_capture(d.capture)
-           ORDER BY r.id LIMIT 8`,
-          [selected.index],
+           ORDER BY book_view_registration DESC,r.id LIMIT 8`,
+          [selected.index, prefix],
         );
         console.info(
           'Book withdrawal recovery observation',
           JSON.stringify({
             hiddenOnPhysicalTarget: await visibleOn(selected.index, [edge.id]),
             pending: pending.rows,
+            parent: parent.rows,
             repair: repair.rows,
           }),
         );
