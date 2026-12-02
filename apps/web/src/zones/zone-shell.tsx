@@ -6,6 +6,7 @@ import { env } from 'cloudflare:workers';
 import { SubjectFrame, SubjectViewPage } from '../features/pages/subject-frame';
 import { subjectFrame } from '../features/pages/subject-frame-model';
 import { subjectBody } from '../features/pages/subject-read';
+import { ZoneGeoClusterContext } from '../features/pages/type-list';
 import { SubjectPage, subjectPageTitle, subjectPageType, type SubjectPageData } from '../features/pages/subject';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import {
@@ -595,24 +596,33 @@ export function ZoneComposedPage({
   const listHref =
     visit.target.kind === 'route' ? (node: string, cursor?: string) => slots.listHref(node, cursor) : undefined;
   const route = visit.target.kind === 'route' ? visit.target.route : '';
+  const clusterScope =
+    visit.target.kind === 'route' &&
+    page.zone.id === visit.zoneId &&
+    page.template.scope === 'route' &&
+    page.template.key === route
+      ? { zone: page.zone.id, revision: page.zone.revision, target: { route } }
+      : undefined;
   const document = page.document as CompositionDocument;
   return (
     <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => (
           <CatalogueContextExpected.Provider value={false}>
-            <RoutePage
-              page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
-              locale={visit.locale}
-              heading={zonePageHeading(page, visit)}
-              messages={subjectPageMessages(visit.locale)}
-              link={link ?? memberLink}
-              currentHref={slots.currentHref}
-              {...(listHref ? { listHref } : {})}
-              memberHref={memberHref}
-              renderJsonLd={false}
-              {...(nonce !== undefined ? { nonce } : {})}
-            />
+            <ZoneGeoClusterContext.Provider value={clusterScope}>
+              <RoutePage
+                page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
+                locale={visit.locale}
+                heading={zonePageHeading(page, visit)}
+                messages={subjectPageMessages(visit.locale)}
+                link={link ?? memberLink}
+                currentHref={slots.currentHref}
+                {...(listHref ? { listHref } : {})}
+                memberHref={memberHref}
+                renderJsonLd={false}
+                {...(nonce !== undefined ? { nonce } : {})}
+              />
+            </ZoneGeoClusterContext.Provider>
           </CatalogueContextExpected.Provider>
         )}
       </ZonePageSurface>

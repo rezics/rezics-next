@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, MapOptions, RequestTransformFunction } from 'maplibre-gl';
+import type { GeoCluster } from '@rezics/geo-contract';
 import type { GeoMap } from './map-engine.ts';
 
 export interface GeoMapCamera {
@@ -34,6 +35,8 @@ export interface MapCanvasProps {
   style: NonNullable<MapOptions['style']>;
   camera: GeoMapCamera;
   features: readonly GeoMapFeature[];
+  clusters?: readonly GeoCluster[] | undefined;
+  clusterLabel?: ((count: number) => string) | undefined;
   selectedId?: string | null | undefined;
   label: string;
   unavailableLabel: string;
@@ -42,6 +45,8 @@ export interface MapCanvasProps {
   className?: string;
   transformRequest?: RequestTransformFunction;
   onSelect: (featureId: string) => void;
+  onClusterSelect?: ((cluster: GeoCluster) => void) | undefined;
+  onViewportMoving?: (() => void) | undefined;
   onViewportChange: (viewport: GeoMapViewport) => void;
   onAccessDenied?: () => void;
 }
@@ -61,6 +66,15 @@ export default function MapCanvas(props: MapCanvasProps) {
 
     if (previous.features !== props.features || previous.selectedId !== props.selectedId) {
       map.setFeatures(props.features, props.selectedId);
+    }
+
+    if (previous.clusters !== props.clusters) {
+      map.setClusters(props.clusters);
+    } else if (
+      previous.clusterLabel !== props.clusterLabel ||
+      Boolean(previous.onClusterSelect) !== Boolean(props.onClusterSelect)
+    ) {
+      map.updateClusterControls();
     }
 
     if (
@@ -103,11 +117,20 @@ export default function MapCanvas(props: MapCanvasProps) {
           locale,
           camera: current.current.camera,
           features: current.current.features,
+          clusters: current.current.clusters,
+          clusterLabel: (count) => current.current.clusterLabel?.(count) ?? String(count),
+          canSelectCluster: () => Boolean(current.current.onClusterSelect),
           selectedId: current.current.selectedId,
           label: current.current.label,
           transformRequest: (url, resource) => current.current.transformRequest?.(url, resource),
           onSelect: (id) => {
             if (mounted) current.current.onSelect(id);
+          },
+          onClusterSelect: (cluster) => {
+            if (mounted) current.current.onClusterSelect?.(cluster);
+          },
+          onViewportMoving: () => {
+            if (mounted) current.current.onViewportMoving?.();
           },
           onViewportChange: (viewport) => {
             if (mounted) current.current.onViewportChange(viewport);
