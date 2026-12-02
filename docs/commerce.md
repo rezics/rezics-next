@@ -42,9 +42,23 @@ first-paid receipt follow their own retention policy. Installing a support produ
 for the exact beneficiary and subject, private term application, and Commerce and Accounts custody for seller and
 beneficiary erasure across buyer homes. The capture and status reader are available for explicit private composition.
 
+### Buyer payment methods
+
+The account Settings payment-methods page uses the private `/v1/paymentMethods` routes. The platform must grant
+`gate:payment_methods` directly to the buyer. The credential needs `payment_method:list` to read and
+`payment_method:manage` to change the buyer's own methods. The test rail is composed explicitly with a direct
+Stripe test account and a matching test publishable key.
+
+The buyer gives on-session consent before setup. Stripe's hosted card field handles card entry. REZICS keeps
+the buyer-home binding, explicit consent and opaque provider references. It displays only the current provider's
+brand, last four digits and expiration. A buyer can reload Settings to resume an interrupted setup or retry a
+removal. Confirmation uses the current associated SetupIntent and method evidence. A return from the provider
+never confirms setup by itself. Removal ends redisplay before provider detachment.
+
 Payment profiles must be reconciled before provider checkout can use them. Freeze the exact profile binding in
 the original order attempt; do not attach a new profile to a replay or send a browser-supplied customer identifier
 to the provider. Keep provider profile removal and account erasure separate from financial evidence retention.
+The Commerce owner retains checkout, recurring billing and off-session policy.
 Verify closed-default and ordinary-login denial as well as admitted payment, exact replay, refund, reader use,
 cross-language access, concurrent claim, expiry and restoration before considering broader exposure.
 The [Economy ledger](economy.md) is not the owner of offers or reading rights; pass it only the separately

@@ -17,6 +17,12 @@ export type GeoBasemapRegion = {
   stylePath: string;
 };
 
+export type GeoBasemapViewport = {
+  center: readonly [longitude: number, latitude: number];
+  zoom: number;
+  bounds?: Readonly<GeoBasemapRegion['bounds']>;
+};
+
 type GeoBasemapManifest = {
   version: string;
   regions: GeoBasemapRegion[];
@@ -101,14 +107,61 @@ export async function loadGeoBasemapManifest(
   return { version, regions };
 }
 
+function overlap(start: number, end: number, otherStart: number, otherEnd: number) {
+  return Math.max(0, Math.min(end, otherEnd) - Math.max(start, otherStart));
+}
+
+function coverage(region: GeoBasemapRegion, viewport: GeoBasemapViewport) {
+  const [west, south, east, north] = region.bounds;
+  if (!viewport.bounds) return (east - west) * (north - south);
+  const [viewWest, viewSouth, viewEast, viewNorth] = viewport.bounds;
+  const longitude =
+    viewWest <= viewEast
+      ? overlap(west, east, viewWest, viewEast)
+      : overlap(west, east, viewWest, 180) + overlap(west, east, -180, viewEast);
+  return longitude * overlap(south, north, viewSouth, viewNorth);
+}
+
+function selectRegion(
+  regions: readonly GeoBasemapRegion[],
+  viewport: GeoBasemapViewport,
+): GeoBasemapRegion | undefined {
+  const [longitude, latitude] = viewport.center;
+  if (
+    !Number.isFinite(longitude) ||
+    Math.abs(longitude) > 180 ||
+    !Number.isFinite(latitude) ||
+    Math.abs(latitude) > 90 ||
+    !Number.isFinite(viewport.zoom) ||
+    viewport.zoom < 0 ||
+    (viewport.bounds && !viewport.bounds.every(Number.isFinite))
+  )
+    return undefined;
+
+  const zoom = Math.floor(viewport.zoom);
+  const covering = regions.filter(({ bounds: [west, south, east, north] }) => {
+    const sameMeridian = (longitude === -180 && east === 180) || (longitude === 180 && west === -180);
+    return latitude >= south && latitude <= north && (sameMeridian || (longitude >= west && longitude <= east));
+  });
+  const zoomGap = ({ minZoom, maxZoom }: GeoBasemapRegion) => Math.max(0, minZoom - zoom, zoom - maxZoom);
+  return covering.sort((a, b) => zoomGap(a) - zoomGap(b) || coverage(b, viewport) - coverage(a, viewport))[0];
+}
+
 export async function loadGeoBasemap(
   manifestUrl: string | URL,
-  regionId = defaultGeoBasemapRegion,
+  selection: string | GeoBasemapViewport = defaultGeoBasemapRegion,
   options: FetchOptions = {},
 ): Promise<{ version: string; region: GeoBasemapRegion; style: GeoBasemapStyle }> {
   const manifest = await loadGeoBasemapManifest(manifestUrl, options);
-  const region = manifest.regions.find(({ id }) => id === regionId);
-  if (!region) throw new Error('Unknown basemap region ' + regionId);
+  const region =
+    typeof selection === 'string'
+      ? manifest.regions.find(({ id }) => id === selection)
+      : selectRegion(manifest.regions, selection);
+  if (!region) {
+    throw new Error(
+      typeof selection === 'string' ? 'Unknown basemap region ' + selection : 'No basemap covers this viewport',
+    );
+  }
 
   const baseUrl = new URL(manifestUrl, globalThis.location?.origin);
   const styleUrl = new URL(region.stylePath, baseUrl);
@@ -129,7 +182,7 @@ export async function loadGeoBasemap(
     typeof style.sources.basemap.attribution !== 'string' ||
     !style.sources.basemap.attribution.trim()
   ) {
-    throw new Error('Invalid style for basemap region ' + regionId);
+    throw new Error('Invalid style for basemap region ' + region.id);
   }
 
   const source = {

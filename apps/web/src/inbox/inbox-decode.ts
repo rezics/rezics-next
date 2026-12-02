@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { INBOX_PAGE_SIZE, MAX_INBOX_CURSOR_LENGTH } from './inbox-work';
+import { subjectHref } from '../subject/subject-href';
 import type { InboxContentPort } from './ports/content';
 
 export const INBOX_SELECTIONS = ['all', 'unread'] as const;
@@ -183,7 +184,7 @@ function validAvatarSummary(value: unknown): boolean {
 function validClosedActorLabels(
   value: Record<string, unknown>,
   state: 'withheld' | 'system',
-  displayName: 'Former or unavailable account' | 'Moderation team',
+  displayName: 'Former or unavailable account' | 'Moderation team' | 'Geographic subscriptions',
 ): boolean {
   const installed = exactKeys(value, ['state', 'displayName', 'handle', 'avatar', 'avatarUrl']);
   const retained = exactKeys(value, ['state', 'displayName', 'handle', 'avatarUrl']);
@@ -222,12 +223,27 @@ function validActor(value: unknown): value is NativeActor {
     );
   }
   if (value.state === 'withheld') return validClosedActorLabels(value, 'withheld', 'Former or unavailable account');
-  return validClosedActorLabels(value, 'system', 'Moderation team');
+  return (
+    validClosedActorLabels(value, 'system', 'Moderation team') ||
+    validClosedActorLabels(value, 'system', 'Geographic subscriptions')
+  );
 }
 
 function validTarget(value: unknown): value is NativeTarget {
-  if (!isRecord(value) || !exactKeys(value, ['state', 'threadId', 'postId', 'boardId', 'threadTitle', 'boardTitle']))
+  if (
+    !isRecord(value) ||
+    !exactKeys(value, [
+      'state',
+      'threadId',
+      'postId',
+      'boardId',
+      'threadTitle',
+      'boardTitle',
+      ...('subjectId' in value ? ['subjectId'] : []),
+    ])
+  )
     return false;
+  if ('subjectId' in value && !noticeId(value.subjectId)) return false;
   if (value.state !== 'available' && value.state !== 'withheld') return false;
   for (const field of ['threadId', 'postId', 'boardId'] as const)
     if (value[field] !== null && !noticeId(value[field])) return false;
@@ -241,6 +257,7 @@ function validOpenAction(value: unknown): value is NativeActions['open'] {
   if (!isRecord(value) || typeof value.kind !== 'string') return false;
   if (value.kind === 'board') return exactKeys(value, ['kind', 'boardId']) && noticeId(value.boardId);
   if (value.kind === 'thread') return exactKeys(value, ['kind', 'threadId']) && noticeId(value.threadId);
+  if (value.kind === 'subject') return exactKeys(value, ['kind', 'subjectId']) && noticeId(value.subjectId);
   if (value.kind === 'thread_post')
     return exactKeys(value, ['kind', 'threadId', 'postId']) && noticeId(value.threadId) && noticeId(value.postId);
   if (value.kind === 'moderation_decision')
@@ -254,6 +271,8 @@ function openMatchesNotice(open: NativeActions['open'], item: Record<string, unk
   const target = item.target as NativeTarget;
   if (open.kind === 'board') return target.state === 'available' && target.boardId === open.boardId;
   if (open.kind === 'thread') return target.state === 'available' && target.threadId === open.threadId;
+  if (open.kind === 'subject')
+    return item.kind === 'geo_subscription' && target.state === 'available' && target.subjectId === open.subjectId;
   if (open.kind === 'thread_post')
     return target.state === 'available' && target.threadId === open.threadId && target.postId === open.postId;
   if (open.kind === 'moderation_decision')
@@ -280,7 +299,9 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
       'unread',
     ]) ||
     !noticeId(value.id) ||
-    !['reply', 'mention', 'moderation_decision', 'thread_watch', 'board_activity'].includes(String(value.kind)) ||
+    !['reply', 'mention', 'moderation_decision', 'thread_watch', 'board_activity', 'geo_subscription'].includes(
+      String(value.kind),
+    ) ||
     typeof value.createdAt !== 'string' ||
     !Number.isFinite(Date.parse(value.createdAt)) ||
     new Date(value.createdAt).toISOString() !== value.createdAt ||
@@ -300,7 +321,11 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
   for (const field of ['actorId', 'threadId', 'postId', 'decisionId', 'reportId'] as const)
     if (value[field] !== null && !noticeId(value[field])) return false;
   if (value.postId !== null && value.threadId === null) return false;
-  if (value.actor.state === 'system' && value.kind !== 'moderation_decision') return false;
+  if (
+    value.actor.state === 'system' &&
+    value.kind !== (value.actor.displayName === 'Geographic subscriptions' ? 'geo_subscription' : 'moderation_decision')
+  )
+    return false;
   if (value.actor.state === 'available' && value.actorId !== value.actor.accountId) return false;
   const expectedPath = accountId
     ? `/v1/accounts/${encodeURIComponent(accountId)}/notifications/${encodeURIComponent(value.id)}:markSeen`
@@ -311,6 +336,23 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
   const target = value.target;
   if (value.threadId !== target.threadId || value.postId !== target.postId) return false;
   const open = value.actions.open as NativeActions['open'];
+  if (value.kind === 'geo_subscription') {
+    if (
+      value.actor.state !== 'system' ||
+      value.actorId !== null ||
+      target.state !== 'available' ||
+      target.postId !== null ||
+      target.boardId !== null ||
+      target.threadTitle !== null ||
+      target.boardTitle !== null ||
+      value.decisionId !== null ||
+      value.reportId !== null
+    )
+      return false;
+    if (open?.kind === 'subject') return target.threadId === null && openMatchesNotice(open, value);
+    return open?.kind === 'thread' && target.subjectId === undefined && openMatchesNotice(open, value);
+  }
+  if (target.subjectId !== undefined) return false;
   if (value.kind === 'reply' || value.kind === 'mention')
     return (
       target.state === 'available' &&
@@ -525,6 +567,8 @@ export function inboxOpenHref(item: InboxNotice, threadHref: InboxContentPort['t
     return localizeHref(`/boards/${encodeURIComponent(open.boardId)}`);
   if (open.kind === 'thread' && item.target.threadId === open.threadId)
     return threadHref(getLocale(), { id: open.threadId, title: item.target.threadTitle });
+  if (open.kind === 'subject' && item.kind === 'geo_subscription' && item.target.subjectId === open.subjectId)
+    return subjectHref({ id: open.subjectId, label: '' }, getLocale()).href;
   if (open.kind === 'thread_post' && item.target.threadId === open.threadId && item.target.postId === open.postId)
     return threadHref(getLocale(), { id: open.threadId, title: item.target.threadTitle, postId: open.postId });
   if (open.kind === 'moderation_decision' && item.kind === 'moderation_decision' && item.decisionId === open.decisionId)
@@ -600,6 +644,7 @@ export function decodeUnreadCount(value: unknown, status?: number): UnreadCountR
 export function inboxKindLabel(item: Pick<InboxNotice, 'kind' | 'watch' | 'reportId'>): string {
   if (item.kind === 'thread_watch' || item.watch === 'thread') return m.inbox_kind_thread_activity();
   if (item.kind === 'board_activity' || item.watch === 'board') return m.inbox_kind_board_activity();
+  if (item.kind === 'geo_subscription') return m.inbox_kind_geo_subscription();
   if (item.reportId || item.kind === 'moderation_decision') return m.inbox_kind_moderation();
   if (item.kind === 'mention') return m.inbox_kind_mention();
   if (item.kind === 'reply') return m.inbox_kind_reply();

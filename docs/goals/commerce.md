@@ -82,6 +82,12 @@ fixture comments may identify the user scenario; assertions prove its effects an
 | Prepay support or subscribe separately | Signed payment starts exactly one 30-day, 90-day or one-year term and access ends at its stated deadline without another provider call. Renewal requires a separate subscription and consent; canceling or expiring that subscription cannot remove a purchased Work. |
 | Keep private capabilities private | Anonymous, ordinary signed-in, wrong-owner and revoked callers see neither protected bodies nor private order or payment data. Denied commands and closed provider ingress write no orders, ledger entries, entitlements or outbox effects. |
 
+The settings slice's [isolated native HTTP journey](../../services/kernel/test/commerce/buyer-payment-methods.test.ts)
+exercises exact platform admission, another buyer on the same route, confirmed provider evidence, interrupted setup
+and removal, and data minimization. The broader saved-method checkout and one-time purchase cases use their own
+checkout acceptance. Native HTTP and browser acceptance for the settings slice remain queued for the next authorized
+verification cycle.
+
 Run the existing prior-scope closed-default and captured-edition API baselines with
 `bun run --cwd services/kernel check --tests-only test/commerce/exposure.test.ts test/commerce/paid-content-journey.test.ts test/economy/access-fence.test.ts`.
 These tests inspect existing purchase and wallet behavior; they do not certify the new Work/support/payment-account

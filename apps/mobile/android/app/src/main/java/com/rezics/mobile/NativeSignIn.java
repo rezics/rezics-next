@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 final class NativeSignIn {
     static final String SIGN_IN_PATH = "/auth/sign-in";
     static final String RETURN_PATH = "/auth/mobile/return";
+    static final String PREPARE_PATH = "/auth/mobile/prepare";
     static final String COMPLETE_PATH = "/auth/mobile/complete";
     static final long LIFETIME_MS = 600_000;
 
@@ -48,13 +49,17 @@ final class NativeSignIn {
         if (!isSignInUrl(links, href)) return null;
         Map<String, String> query = parseQuery(URI.create(href).getRawQuery());
         if (query.size() != 1) return null;
-        return links.frozenReaderPath(query.get("return_to"));
+        return links.nativeReturnPath(query.get("return_to"));
+    }
+
+    static String handoffDocumentPath(MobileLinks links, String returnPath) {
+        return links.isSharedReturnPath(returnPath) ? PREPARE_PATH : returnPath;
     }
 
     record Completion(String attempt, String grant, String verifier, String readerPath) {}
 
     static Completion complete(MobileLinks links, String href, Pending pending, long now) {
-        if (pending == null || !pending.isLive(now)) return null;
+        if (pending == null || !pending.isLive(now) || links.nativeReturnPath(pending.readerPath()) == null) return null;
         Map<String, String> query = returnParameters(links, href);
         String grant = query.get("grant");
         if (query.size() != 2 || !pending.attempt().equals(query.get("attempt")) || !isSecret(grant)) {
