@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { Description, Primary, Stories, Title } from '@storybook/addon-docs/blocks';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CollectionPresentationFields } from '../../../library/collection-editor';
@@ -20,9 +21,17 @@ const meta = {
   tags: ['autodocs'],
   parameters: {
     docs: {
+      page: () => (
+        <>
+          <Title />
+          <Description of="meta" />
+          <Primary />
+          <Stories includePrimary={false} />
+        </>
+      ),
       description: {
         component:
-          'A bounded strip of the first three actual members, in source order. An unavailable preview is distinct from a proven empty Collection. The native preview transport is still unavailable in this checkout; these recorded members exercise only the presentation boundary.',
+          'Shows the first three members in collection order. Recorded examples show how the preview looks when members are available, empty, unavailable, or still loading.',
       },
     },
   },
@@ -40,9 +49,9 @@ function renderPreview(state: 'members' | 'empty' | 'unavailable' | 'preparing')
   if (state === 'preparing') collection.preview = { state: 'preparing' };
   return (
     <PatternStory>
-      <div className="w-full p-4">
+      <ul className="w-full">
         <CollectionPreview collection={collection} />
-      </div>
+      </ul>
     </PatternStory>
   );
 }
@@ -51,7 +60,23 @@ export const Members: Story = {
   render: () => renderPreview('members'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('link', { name: 'Snow Country' });
+    const title = await canvas.findByRole('link', { name: 'Snow Country' });
+    const cover = title.closest('[data-slot="cover-card"]')!.querySelector('[data-slot="cover"]')!;
+    const titleBox = title.getBoundingClientRect();
+    const coverBox = cover.getBoundingClientRect();
+    await expect(titleBox.x + titleBox.width / 2).toBeCloseTo(coverBox.x + coverBox.width / 2, 0);
+    await expect(
+      canvasElement.ownerDocument
+        .elementFromPoint(coverBox.x + coverBox.width / 2, coverBox.y + coverBox.height / 2)
+        ?.closest('a'),
+    ).toBe(title);
+
+    const trailing = canvasElement.querySelector('[data-content-item-slot="trailing"]')!;
+    const heading = canvas.getByRole('heading', { level: 2 });
+    await expect(trailing.getBoundingClientRect().top).toBeLessThan(heading.getBoundingClientRect().bottom);
+
+    const prince = canvas.getByRole('link', { name: 'The Little Prince' }).closest('[data-slot="cover-card"]')!;
+    await waitFor(() => expect(prince.querySelector('img')?.naturalWidth ?? 0).toBeGreaterThan(0));
     await expect(canvas.queryByRole('link', { name: 'Kokoro' })).toBeNull();
   },
 };

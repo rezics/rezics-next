@@ -150,6 +150,24 @@ The retained Book pointer is the corresponding boundary for deployments that alr
 · [First allocation](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-cold-root-candidate-timeline.jsonl)
 · [Native cohort check](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/cold-home-cohort/discovery-finalization-native.log#L50)
 
+For a fresh or restored installation, start the ordinary worker, then run
+`bun run --cwd services/kernel search book-ready` with its PostgreSQL, OpenSearch and Search prefix configuration.
+Run it as a one-shot admission check. Exit zero reports the selected generation and release after observing the
+published Book receiver, physical identity and all searchable shard checkpoints. A `waiting` result exits one.
+Once it succeeds, check a known public Book through ordinary filtered Search,
+including continuation and Detail, before sending Book traffic. Each visitor request still owns its current
+authority check. Kernel health remains independent of Book admission.
+
+A correctness run with a longer cold window reached 4,096 certified homes for all five owners. The final
+generation check still reopened frontiers as canonical recovery moved the shared home heads. Its indexed work
+inventory counted 4,094 pending homes while the writable canonical view already excluded untouched installation
+seeds. The worker repeatedly committed identical continuation coordinates after finding pages with no eligible
+deliveries. The indexed pending flags now use the writable view's eligibility rule. The PostgreSQL control
+checks both recovery modes on a fresh installation and preserves an older seed announcement, a real later
+generation, and a non-seed home born at generation one.
+[Live continuation evidence](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/canonical-continuation-churn.log)
+· [PostgreSQL control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/canonical-installation-seeds-native.log)
+
 An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
 Book on its relation overflow marker even when its title and word count match and the requested tag is absent.
 The ranked Book traversal now consumes that raw ordinal if the current owner proves the predicate false.
