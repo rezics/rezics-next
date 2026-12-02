@@ -4,7 +4,11 @@ import { initializeEventTypes } from './events/catalogue.ts';
 import pg from 'pg';
 import { accountPoolQueries } from './database/pool.ts';
 import type { KernelClock } from './clock.ts';
-import { ConfigError } from './commerce/config.ts';
+import {
+  ConfigError,
+  validateTestPaymentProfilesConfig,
+  type TestStripePaymentProfilesConfig,
+} from './commerce/config.ts';
 import { createWorkClient } from './work/client.ts';
 import { bindExecutionContract } from './command/execution-contract.ts';
 import { historyExecutionPort } from './history/application/index.ts';
@@ -81,6 +85,8 @@ export type WorkerConfig = {
   realmConsent?: CurrentConsentReader;
   /** Explicit private trial on a test ledger. */
   firstPostTrial?: FirstPostTrialConfig;
+  /** Explicit isolated rail shared with the configured test HTTP host. */
+  buyerPaymentMethods?: TestStripePaymentProfilesConfig;
   /** An enclosing worker entry may own signals and channel teardown. */
   handleSignals?: boolean;
 };
@@ -141,6 +147,7 @@ export async function startWorker(
   modules?: readonly WorkModule[] | KernelWorkModuleDecorator,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ) {
+  if (config.buyerPaymentMethods) validateTestPaymentProfilesConfig(config.buyerPaymentMethods);
   composeRatingDependencies();
   composeAccessApplication();
   composeWorkApplication();
@@ -178,6 +185,7 @@ export async function startWorker(
       undefined,
       config.sessionRevocation,
       config.realmConsent,
+      config.buyerPaymentMethods,
     );
     return [...ordinary, ...trial];
   };

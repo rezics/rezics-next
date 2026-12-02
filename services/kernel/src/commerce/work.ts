@@ -4,6 +4,7 @@ import type { WorkerAuthorization } from '../work/authorization.ts';
 import { registerSubjectOfferWork } from './subject-offer-work.ts';
 import { registerCreatorSales } from './creator-sales-work.ts';
 import { registerCommerceErasure } from './erasure-participant.ts';
+import type { StripePaymentProfilePort } from './payment-profile-provider.ts';
 import { routeOf } from '../route/route.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { createCheckoutAnchorResolver, type CheckoutAnchor, type CheckoutAnchorResult } from './checkout-anchor.ts';
@@ -44,6 +45,7 @@ export type CommerceWorkDependencies = {
   royaltyClock?: () => Date;
   checkout: { successUrl: string; cancelUrl: string };
   provider?: Readonly<{ accountNamespace: string; livemode: boolean }>;
+  buyerPaymentMethods?: Readonly<{ provider: StripePaymentProfilePort; providerNamespace: string }>;
 };
 
 /** Registration owns closures over explicit ports; the worker supplies its pool and queue registry. */
@@ -54,7 +56,7 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
     name: 'commerce',
     async register(context) {
       const { pool, queues, client, addEffects, env, clock: workClock } = context;
-      registerCommerceErasure(context);
+      registerCommerceErasure(context, deps.buyerPaymentMethods);
       registerSubjectOfferWork(context);
       await registerCreatorSales(context);
       const provider = { ...(deps.provider ?? readCommerceProviderConfig(env)) };
