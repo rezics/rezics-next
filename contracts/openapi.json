@@ -629127,6 +629127,15 @@
           },
           {
             "in": "query",
+            "name": "reviewTotal",
+            "required": false,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "cursor",
             "required": false,
             "schema": {
@@ -630427,6 +630436,42 @@
                       },
                       "required": [],
                       "type": "object"
+                    },
+                    "reviewTotal": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "state": {
+                              "const": "exact",
+                              "type": "string"
+                            },
+                            "value": {
+                              "maximum": 200,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "value"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "state": {
+                              "const": "incomplete",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state"
+                          ],
+                          "type": "object"
+                        }
+                      ]
                     },
                     "threads": {
                       "items": {

@@ -2606,9 +2606,21 @@ revision. Optional `board` continues to select creation
 advice for this Subject/place. Listing membership follows the Subject/place index.
 
 Matching uses the existing four-times-limit raw scan bound, so an empty window can have `next`. A returned window
-proves its displayed count only. Exact cross-page ranks or totals require a complete, stable population observed
-against current placement and audience authority. The live projection and activity cursor do not provide that
-observation. The body matcher reads the already-disclosed opening and does not enlarge the raw scan window.
+proves its displayed count. The body matcher reads the already-disclosed opening and does not enlarge the raw scan
+window.
+
+An initial `kind=review` request can opt into `reviewTotal=1`. Configured literary Overview and Reviews pages opt in
+for their initial review regions. The result carries `reviewTotal` as an exact admitted count or an incomplete observation. It uses the
+same Subject, Global/Realm place, viewer and normalized filters as the listing, while Board selection continues to
+affect creation advice. The count checks the candidate prefix and home position against the page, then admits every
+candidate under the ordinary Content disclosure rules at a shared native authorization time in a bounded repeatable-read
+snapshot. Counts describe that admitted snapshot. A changed selected opening, exhausted budget, unavailable authority or truncated range returns
+incomplete without a number. A continued request cannot use the count as a rank or offset.
+
+The additional work is limited to 200 candidates plus one lookahead key and a 600 ms sub-deadline, with at least
+300 ms reserved for the ordinary read to finish. Batches hold at most 16 opening bodies. The count uses the same bound for text and criterion queries. A requested criterion is
+admitted before enumeration and revalidated during the ordinary page finalizer. The ordinary cursor, ordering and
+window remain unchanged, and requests that omit the operand perform no count work.
 
 The response retains `threads` and `next` and adds required `context: {subject, place, kind}`. Subject identity
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure

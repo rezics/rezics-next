@@ -1992,22 +1992,42 @@ async function publishShowcasePhases(
     group.ids.add(assertion.candidateId);
     grouped.set(key, group);
   }
-  for (const workId of manifest.tagWeightRefreshes) {
-    const record = manifest.records.find(
-      (item) => item.provider === 'vndb' && item.sourceAlias === input.aliases.vndb && item.sourceKey === workId,
+  // A removed source tag is absent from the new manifest. Its sealed original
+  // proposal still identifies the former target, including independently cited
+  // candidate variants. The current native slot decides whether anything remains
+  // selected and prevents this refresh from changing other producers' candidates.
+  const addPriorTagSlots = (workIds: readonly string[]) => {
+    const records = new Map(
+      manifest.records.flatMap((record) =>
+        record.provider === 'vndb' &&
+        record.sourceAlias === input.aliases.vndb &&
+        record.kind === 'work' &&
+        workIds.includes(record.sourceKey)
+          ? [[record.sourceKey, record] as const]
+          : [],
+      ),
     );
-    if (!record?.subjectId) continue;
-    const key = groupKey(record.subjectId, 'schema:genre');
-    if (!grouped.has(key)) grouped.set(key, { record, property: 'schema:genre', ids: new Set<string>() });
-  }
-  for (const workId of manifest.tagAssociationRefreshes ?? []) {
-    const record = manifest.records.find(
-      (item) => item.provider === 'vndb' && item.sourceAlias === input.aliases.vndb && item.sourceKey === workId,
-    );
-    if (!record?.subjectId) continue;
-    const key = groupKey(record.subjectId, 'schema:genre');
-    if (!grouped.has(key)) grouped.set(key, { record, property: 'schema:genre', ids: new Set<string>() });
-  }
+    for (const { command } of acknowledgements) {
+      if (
+        command.op !== 'propose' ||
+        command.statement.property.id !== 'schema:genre' ||
+        command.source.source !== input.aliases.vndb
+      )
+        continue;
+      const record = records.get(command.source.external_id);
+      if (!record?.subjectId || command.subject !== record.subjectId) continue;
+      if (
+        !tagAssociationPath(record, command.source, command.statement) &&
+        !(sourceTagWeight(command.statement) && sourceTagId(command.statement))
+      )
+        continue;
+      const slot = relationSlot(command.statement);
+      if (!slot) continue;
+      const key = groupKey(record.subjectId, 'schema:genre', slot);
+      if (!grouped.has(key)) grouped.set(key, { record, property: 'schema:genre', slot, ids: new Set<string>() });
+    }
+  };
+  addPriorTagSlots([...manifest.tagWeightRefreshes, ...(manifest.tagAssociationRefreshes ?? [])]);
 
   const publicSubjects = new Map<string, Promise<ReviewedSubjectRead | null>>();
   let finalPublicReadback = false;
@@ -2541,18 +2561,10 @@ async function publishShowcasePhases(
   const parentWithheldWithdrawals = (manifest.tagAssociations ?? [])
     .filter((association) => withheldParentTags.has(association.tagId))
     .map((association) => ({ workId: association.workId, sourceKey: association.sourceKey, tagId: association.tagId }));
-  const withdrawalWorkIds = new Set([
+  addPriorTagSlots([
     ...(manifest.tagAssociationWithdrawals ?? []).map((item) => item.workId),
     ...parentWithheldWithdrawals.map((item) => item.workId),
   ]);
-  for (const workId of withdrawalWorkIds) {
-    const record = manifest.records.find(
-      (item) => item.provider === 'vndb' && item.sourceAlias === input.aliases.vndb && item.sourceKey === workId,
-    );
-    if (!record?.subjectId) continue;
-    const key = groupKey(record.subjectId, 'schema:genre');
-    if (!grouped.has(key)) grouped.set(key, { record, property: 'schema:genre', ids: new Set<string>() });
-  }
 
   progress.enter('membership-acceptance');
   for (const { record, assertion } of assertions) {
@@ -3036,7 +3048,11 @@ async function publishShowcasePhases(
       const cursors = new Set<string>();
       let cursor: string | undefined;
       // Allow enough pages for a full selected record even if one property holds all its candidates.
-      for (let count = 0; count < showcaseLimits.candidatesPerRecord; count += publicRelationPageSize) {
+      const limit =
+        record.provider === 'vndb' && record.kind === 'work' && property === 'schema:genre'
+          ? showcaseLimits.vndbTagCandidatesPerWork
+          : showcaseLimits.candidatesPerRecord;
+      for (let count = 0; count < limit; count += publicRelationPageSize) {
         const page = await input.publicClient.readSubjectRelations(id, property, cursor).catch(() => null);
         if (!page) break;
         for (const statement of page.statements) {

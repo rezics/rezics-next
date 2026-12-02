@@ -4,7 +4,8 @@ import { ProblemError } from '../http/problem-error.ts';
 import { revisionCitations } from './review-citations.ts';
 import { assertCurrentRatingQuestionSelection, resolveRatingQuestionSelection } from './review-context-eligibility.ts';
 import { accessCheck } from './access-port.ts';
-import type { AccessCheck, Actor } from '../request/access.ts';
+import type { AccessCheck, AccessClient, Actor } from '../request/access.ts';
+import { classifyUnavailability } from '../access/unavailable.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -12,7 +13,13 @@ import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
-import { ContentNotFoundError, readSubjectThreads, type ThreadView } from './reads.ts';
+import {
+  contentSourceWitness,
+  ContentNotFoundError,
+  readSubjectThreads,
+  withSubjectThreadPopulation,
+  type ThreadView,
+} from './reads.ts';
 import page from './page-subject-threads.sql';
 import { prepareSubjectThreadContext, type SubjectThreadContext } from './subject-threads-context.ts';
 import {
@@ -32,12 +39,14 @@ export type SubjectThreadPageInput = {
   kind: SubjectThreadKind;
   boardId?: string;
   reviewQuery?: SubjectReviewQuery | undefined;
+  includeReviewTotal?: true;
   cursor?: string;
   limit?: number;
 };
 export type SubjectThreadPage = {
   context: SubjectThreadContext;
   reviewQuery?: SubjectReviewQuery;
+  reviewTotal?: SubjectReviewTotal;
   entry: SubjectThreadEntry;
   entries: readonly SubjectThreadCardEntry[];
   reactionsAsOf: ReactionCountFreshness | null;
@@ -45,6 +54,7 @@ export type SubjectThreadPage = {
   anchor: AnchoredPosition;
   anchors: readonly AnchoredPosition[];
 };
+export type SubjectReviewTotal = Readonly<{ state: 'exact'; value: number } | { state: 'incomplete' }>;
 export type SubjectThreadDependencies = SubjectThreadCardDependencies &
   Pick<ContentCommandDependencies, 'realmParticipation'> & {
     /** Trusted service configuration, independent of authentication's wall clock. */
@@ -57,6 +67,10 @@ type CandidatePage = { candidates: readonly Candidate[]; anchor: AnchoredPositio
 
 const PAGE_LIMIT = 20;
 const SCAN_FACTOR = 4;
+const REVIEW_TOTAL_LIMIT = 200;
+const REVIEW_TOTAL_BATCH = 16;
+const REVIEW_TOTAL_MS = 600;
+const REVIEW_TOTAL_FINAL_RESERVE_MS = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const UTC_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z$/;
 
@@ -163,26 +177,37 @@ async function pageCandidates(
             !!input.reviewQuery,
             questionRevision,
           );
-    const parameters = {
-      route,
-      subject_id: subjectId,
-      place_id: input.place,
-      kind: input.kind,
-      has_after: after !== null,
-      after_at: after?.lastActivityAt ?? '-infinity',
-      after_thread_id: after?.threadId ?? '00000000-0000-0000-0000-000000000000',
-      limit,
-    };
-    const rows = await client.query<(typeof page)['~reylo']['element']>(
-      page.sql,
-      page.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
-    return { partition, rows };
+    return { partition, candidates: await readCandidateRange(client, route, subjectId, input, after, limit) };
   });
   return {
-    candidates: snapshot.rows.rows.map((row) => ({ threadId: row.thread_id, lastActivityAt: row.last_activity_at! })),
+    candidates: snapshot.candidates,
     anchor: { partition: snapshot.partition, epoch: snapshot.partition.epoch, position: snapshot.partition.position },
   };
+}
+
+async function readCandidateRange(
+  client: AccessClient,
+  route: number,
+  subjectId: string,
+  input: Pick<SubjectThreadPageInput, 'place' | 'kind'>,
+  after: SubjectThreadKey | null,
+  limit: number,
+): Promise<Candidate[]> {
+  const parameters = {
+    route,
+    subject_id: subjectId,
+    place_id: input.place,
+    kind: input.kind,
+    has_after: after !== null,
+    after_at: after?.lastActivityAt ?? '-infinity',
+    after_thread_id: after?.threadId ?? '00000000-0000-0000-0000-000000000000',
+    limit,
+  };
+  const result = await client.query<(typeof page)['~reylo']['element']>(
+    page.sql,
+    page.params.map((name) => parameters[name as keyof typeof parameters]),
+  );
+  return result.rows.map((row) => ({ threadId: row.thread_id, lastActivityAt: row.last_activity_at! }));
 }
 
 function matchesReview(thread: ThreadView, query: SubjectReviewQuery): boolean {
@@ -209,6 +234,88 @@ function matchesReviewText(
   return documentTextOutsideSpoilers(body).some((text) => normalizeReviewTitle(text).includes(query));
 }
 
+async function currentReviewTotal(
+  dependencies: SubjectThreadDependencies,
+  subjectId: string,
+  route: number,
+  input: SubjectThreadPageInput,
+  context: ReadContext,
+  initial: CandidatePage,
+  selected: readonly ThreadView[],
+): Promise<SubjectReviewTotal> {
+  const incomplete = { state: 'incomplete' } as const;
+  if (input.cursor !== undefined) return incomplete;
+  const now = Date.now();
+  const deadline = Math.min(context.deadline - REVIEW_TOTAL_FINAL_RESERVE_MS, now + REVIEW_TOTAL_MS);
+  if (deadline <= now) return incomplete;
+  const bounded = { ...context, deadline };
+  try {
+    const subject = await accessCheck(
+      dependencies.access,
+      context.actor,
+      'subject:read',
+      { route, id: subjectId, eligibility: subjectReadEligibility({ route, id: subjectId }) },
+      { pool: dependencies.pool, deadline: bounded.deadline },
+    );
+    return await withSubjectThreadPopulation<SubjectReviewTotal>(
+      dependencies,
+      bounded,
+      subjectId,
+      input.place,
+      async (client, disclose, time) => {
+        const partition = await readPartition(client, partitionOf(route));
+        if (
+          !partition ||
+          partition.writeState === 'moved' ||
+          partition.epoch !== initial.anchor.epoch ||
+          partition.position !== initial.anchor.position ||
+          !(await subject(client, time))
+        )
+          return incomplete;
+        // The extra raw key distinguishes a full bounded read from a truncated one. It is never counted or exposed.
+        const candidates = await readCandidateRange(client, route, subjectId, input, null, REVIEW_TOTAL_LIMIT + 1);
+        if (
+          candidates.length > REVIEW_TOTAL_LIMIT ||
+          initial.candidates.some(
+            (entry, index) =>
+              entry.threadId !== candidates[index]?.threadId ||
+              entry.lastActivityAt !== candidates[index]?.lastActivityAt,
+          )
+        )
+          return incomplete;
+        const expected = new Map(selected.map((entry) => [entry.id, entry]));
+        let count = 0;
+        for (let offset = 0; offset < candidates.length; offset += REVIEW_TOTAL_BATCH) {
+          const rows = await disclose(
+            candidates.slice(offset, offset + REVIEW_TOTAL_BATCH).map(({ threadId }) => threadId),
+          );
+          for (const { value: thread } of rows) {
+            if (!thread || thread.kind !== 'review' || (input.reviewQuery && !matchesReview(thread, input.reviewQuery)))
+              continue;
+            const previous = expected.get(thread.id);
+            if (
+              previous &&
+              (!contentSourceWitness(previous) || contentSourceWitness(previous) !== contentSourceWitness(thread))
+            )
+              return incomplete;
+            expected.delete(thread.id);
+            count++;
+          }
+        }
+        return expected.size ? incomplete : { state: 'exact', value: count };
+      },
+    );
+  } catch (error) {
+    if (
+      classifyUnavailability(error) ||
+      error instanceof ContentNotFoundError ||
+      (error instanceof ProblemError && error.code === 'dependency_unavailable')
+    )
+      return incomplete;
+    throw error;
+  }
+}
+
 /** Pages a bounded subject/place/kind index range and discloses every candidate before returning it. */
 export async function listSubjectThreads(
   dependencies: SubjectThreadDependencies,
@@ -229,7 +336,7 @@ export async function listSubjectThreads(
   } catch {
     throw new ProblemError('invalid_request');
   }
-  if (reviewQuery && input.kind !== 'review') throw new ProblemError('invalid_request');
+  if ((reviewQuery || input.includeReviewTotal) && input.kind !== 'review') throw new ProblemError('invalid_request');
 
   const now = dependencies.cursorNow();
   if (!Number.isSafeInteger(now)) throw new TypeError('Invalid content cursor');
@@ -281,6 +388,9 @@ export async function listSubjectThreads(
   }
 
   const hasMore = scanned < candidates.candidates.length || candidates.candidates.length === limit * SCAN_FACTOR;
+  const reviewTotal = input.includeReviewTotal
+    ? await currentReviewTotal(dependencies, subjectId, subjectRoute, request, context, candidates, entries)
+    : undefined;
   const conversationActivity = await selectSubjectThreadConversationActivity(
     dependencies.pool,
     entries.map((entry) => entry.id),
@@ -307,6 +417,9 @@ export async function listSubjectThreads(
   return {
     context: finalContext!,
     ...(reviewQuery ? { reviewQuery } : {}),
+    ...(reviewTotal
+      ? { reviewTotal: composed.entries.length === entries.length ? reviewTotal : { state: 'incomplete' } }
+      : {}),
     entry: finalEntry!,
     entries: composed.entries,
     reactionsAsOf: composed.reactionsAsOf,

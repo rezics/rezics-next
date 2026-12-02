@@ -11,7 +11,7 @@ import { releasedReviewedVocabulary } from '../../../ops/review/reviewed-vocabul
 import type { Candidate, Owner, RecordBindings } from '../../../runtime/record-bindings.ts';
 import type { ImportIdentifierLookup, ImportIdentifierResolution } from '../../../runtime/importer.ts';
 import { ImportTransportError, type ReviewedCandidatePage } from '../../../api/import-client.ts';
-import { readCurrentCandidatePages } from '../showcase-current-reads.ts';
+import { readCurrentCandidatePages, relationSlot } from '../showcase-current-reads.ts';
 import type { ShowcaseJournal } from '../showcase-journal.ts';
 import { createSelectedFamilySourceRegistration } from '../../../providers/source-registry.ts';
 import {
@@ -240,10 +240,13 @@ export async function prepareShowcaseBangumiGenres(input: {
         }
       });
       if (!exact.length) continue;
+      const slot = relationSlot(proposal.statement);
+      if (!slot) continue;
       let page: Awaited<ReturnType<typeof readCurrentCandidatePages>>;
       try {
         page = await readCurrentCandidatePages(input.port, claim.subject, 'schema:keywords', {
           ...(input.journal ? { journal: input.journal } : {}),
+          slot,
           intent: 'showcase-bangumi-genres-current-candidates-v1',
         });
       } catch (error) {
