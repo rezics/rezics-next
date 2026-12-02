@@ -146,6 +146,7 @@ test('the rich review population has a bounded last page and a matching rating h
   const figure = ratings.data?.figures.find(({ population }) => population === GLOBAL);
   expect(figure?.count).toBe(4257);
   expect(figure?.histogram?.reduce((sum, count) => sum + count, 0)).toBe(4257);
+  expect((await endpoint.figure.get()).data?.figure.count).toBe(4257);
 });
 
 test('the mounted game embeds the original synopsis and a withheld comparison leaves other release facts available', async () => {

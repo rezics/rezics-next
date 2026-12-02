@@ -64,6 +64,7 @@ export function GameLeadFactRows({
           }
           label={field.label.text || m.subject_value_unlabelled({}, { locale: locale as never })}
           labelLang={field.label.lang ?? undefined}
+          className="sm:grid-cols-[minmax(5.5rem,2fr)_minmax(0,3fr)]"
         >
           <ul className="flex min-w-0 flex-wrap gap-x-3 gap-y-1" role="list">
             {field.statements.map((statement) => (
@@ -90,16 +91,18 @@ export function GameFactRow({
   labelLang,
   property,
   href,
+  className,
   children,
 }: {
   label: string;
   labelLang?: string | undefined;
   property?: string;
   href?: string | undefined;
+  className?: string | undefined;
   children: ReactNode;
 }) {
   return (
-    <FactRow data-property={property} label={label} labelLang={labelLang} href={href}>
+    <FactRow data-property={property} label={label} labelLang={labelLang} href={href} className={className}>
       <FactValue className="space-y-3">{children}</FactValue>
     </FactRow>
   );

@@ -21,7 +21,7 @@ export function gameOverviewMedia({ href, ...props }: Media) {
   return (
     <div className="min-w-0 space-y-2" data-slot="game-gallery-stage">
       {images.length ? (
-        <div className="min-w-0 [&_[data-slot=gallery]]:grid-cols-1 [&_[data-slot=gallery]>div]:col-start-1 [&_[data-slot=gallery]>div:first-child:not([role=group])]:row-start-2 [&_[data-slot=gallery]>div[role=group]]:row-start-1">
+        <div className="min-w-0 [&_[data-slot=gallery]]:grid-cols-1 [&_[data-slot=gallery]>div]:col-start-1 [&_[data-slot=gallery]>div:first-child:not([role=group])]:row-start-2 [&_[data-slot=gallery]>div[role=group]]:row-start-1 [&_[data-slot=subject-artwork]:not(:has(img))]:grid [&_[data-slot=subject-artwork]:not(:has(img))]:aspect-video [&_[data-slot=subject-artwork]:not(:has(img))]:place-content-center [&_[data-slot=subject-artwork]:not(:has(img))]:justify-items-center [&_[data-slot=subject-artwork]:not(:has(img))]:rounded-lg [&_[data-slot=subject-artwork]:not(:has(img))]:bg-muted [&_[data-slot=subject-artwork]:not(:has(img))]:px-4 [&_[data-slot=subject-artwork]:not(:has(img))]:text-center">
           <SubjectGallery {...props} subject={subject} messages={messages} />
         </div>
       ) : null}
