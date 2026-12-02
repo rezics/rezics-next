@@ -243,12 +243,18 @@ export function HostedBookVisitView({
   const workReturn = bookWorkReturn(location?.search.workReturn, locale);
   const catalogueReturn = chooser ? null : bookCatalogueReturn(location?.search ?? {});
   const catalogueScope = chooser ?? catalogueReturn;
-  if (catalogueScope) {
-    if (coordinates.catalogues.bind(JSON.stringify([catalogueScope.subjectId, locale, session.publicReadSnapshot()]))) {
-      coordinates.cancelFocus();
+  const catalogueIdentity = catalogueScope
+    ? JSON.stringify([catalogueScope.subjectId, locale, session.publicReadSnapshot()])
+    : null;
+  const observedCatalogueCursor = visit.state === 'catalogues' ? chooser?.cursor : undefined;
+  useLayoutEffect(() => {
+    if (catalogueIdentity === null) {
+      coordinates.catalogues.retire();
+      return;
     }
-    if (visit.state === 'catalogues') coordinates.catalogues.observe(chooser!.cursor);
-  } else coordinates.catalogues.retire();
+    if (coordinates.catalogues.bind(catalogueIdentity)) coordinates.cancelFocus();
+    if (observedCatalogueCursor !== undefined) coordinates.catalogues.observe(observedCatalogueCursor);
+  }, [catalogueIdentity, coordinates, observedCatalogueCursor, visit]);
   const catalogueHeading = useRef<HTMLHeadingElement>(null);
   const catalogueRegion = useRef<HTMLElement>(null);
   const catalogueFocus = coordinates.catalogueFocusOnRead();
@@ -321,7 +327,7 @@ export function HostedBookVisitView({
           : m.book_reader_unavailable({}, options);
   if (chooser) {
     const page = visit.state === 'catalogues' ? visit.page : null;
-    const previous = coordinates.catalogues.previous(chooser.cursor);
+    const previous = coordinates.catalogues.previousForVisit(catalogueIdentity, chooser.cursor, page !== null);
     const next = page?.nextCursor;
     const href = (cursor: string | null) =>
       hostedBookSubjectHref(chooser.subjectId, locale, cursor ?? undefined, workReturn);
