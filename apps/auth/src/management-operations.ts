@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import {
   ACCOUNT_OPERATION_APPROVAL_MAX_RESPONSE_BYTES,
+  isInteractiveAuthenticationMethods,
   parseAccountOperationApprovalResponse,
   parseAccountOperationRefusal,
   securityResponseLimits,
@@ -55,9 +56,7 @@ function parseManagementSession(body: unknown, scopeLimit: number): ManagementSe
     !Number.isSafeInteger(body.auth_time) ||
     (body.auth_time as number) < 0 ||
     (body.auth_time as number) > Math.floor(Date.now() / 1000) ||
-    !Array.isArray(body.amr) ||
-    body.amr.length !== 1 ||
-    (body.amr[0] !== 'pwd' && body.amr[0] !== 'pop')
+    !isInteractiveAuthenticationMethods(body.amr)
   )
     return { kind: 'unavailable' };
   return {
@@ -67,7 +66,7 @@ function parseManagementSession(body: unknown, scopeLimit: number): ManagementSe
     scopes: body.scope as string[],
     authTime: body.auth_time as number,
     authnEpoch: body.authn_epoch as number,
-    amr: body.amr as ('pwd' | 'pop')[],
+    amr: [...body.amr],
   };
 }
 

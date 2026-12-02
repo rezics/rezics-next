@@ -19,8 +19,9 @@ export async function readSavedCatalogueMembers(
   const page = await search.search(
     `account:${input.actor.accountId}`,
     {
-      filter: input.filter,
-      sort: 'id',
+      ...(input.filter ? { filter: input.filter } : {}),
+      ...(input.geo ? { geo: input.geo } : {}),
+      sort: input.sort ?? 'id',
       limit: input.limit,
       ...(input.cursor == null ? {} : { cursor: input.cursor }),
     },

@@ -48,7 +48,8 @@ export function SaveQueryLink({ id, selection }: { id: string; selection: SavedQ
           !owner.isOwnerCurrent() ||
           !writeSavedQueryHandoff({
             viewerId: owner.subject,
-            filter: selection.filter,
+            ...(selection.filter ? { filter: selection.filter } : {}),
+            ...(selection.geo ? { geo: selection.geo } : {}),
             sort: selection.sort,
             source: selection.source,
           })

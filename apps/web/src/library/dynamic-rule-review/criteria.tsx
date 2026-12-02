@@ -1,5 +1,6 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { FilterDocument } from '@rezics/filter';
+import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { memo, useMemo } from 'react';
 import type { LibraryProfile } from '@rezics/definitions';
 import type { ConditionMetadata } from '../../search/contracts/condition-metadata';
@@ -25,7 +26,9 @@ export type RuleReviewRelease = {
 };
 
 export type DynamicRuleReviewProps = {
-  filter: FilterDocument;
+  filter: FilterDocument | undefined;
+  geo?: GeoSearchCriteria | undefined;
+  sort?: 'id' | 'distance' | undefined;
   stage: RuleReviewStage;
   current: RuleReviewRelease;
   accepted?: RuleReviewRelease | undefined;
@@ -350,6 +353,8 @@ function Tree({
 /** A read-only rendering of the admitted grammar. It does not find, count, sort, or evaluate members. */
 export const DynamicRuleReview = memo(function DynamicRuleReview({
   filter,
+  geo,
+  sort,
   stage,
   current,
   accepted,
@@ -369,10 +374,10 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
   const acceptedMeaning = useMemo(() => release(acceptedRelease), [acceptedRelease]);
   const currentMeaning = useMemo(() => release(current), [current]);
   const tree = useMemo(
-    () => (ownerCurrent ? savedFilterReviewTree(filter, acceptedMeaning, currentMeaning, locale) : null),
+    () => (ownerCurrent && filter ? savedFilterReviewTree(filter, acceptedMeaning, currentMeaning, locale) : null),
     [acceptedMeaning, currentMeaning, filter, locale, ownerCurrent],
   );
-  if (!ownerCurrent || !tree)
+  if (!ownerCurrent || (!tree && !geo))
     return (
       <section role="alert" className="rounded-lg border border-destructive/50 p-4">
         <h2 className="font-semibold">{m.library_rule_review_heading()}</h2>
@@ -413,25 +418,35 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
         collectionId={collectionId}
         ownerCurrent={ownerCurrent}
       />
-      <div className="min-w-0 space-y-2">
-        <h3 className="font-semibold">{m.saved_filter_review_operands()}</h3>
-        <ul className="min-w-0 space-y-3">
-          <Tree
-            value={tree}
-            choices={choices}
-            profiles={ownerProfiles}
-            profileState={ownerProfileState}
-            locale={locale}
-            labels={{}}
-          />
-        </ul>
-      </div>
+      {geo && (
+        <div className="min-w-0 space-y-2">
+          <h3 className="font-semibold">{m.search_input_field_geo()}</h3>
+          <p className="text-sm text-muted-foreground">
+            {sort === 'distance' ? m.library_rule_sort_distance() : m.library_rule_sort()}
+          </p>
+        </div>
+      )}
+      {tree && (
+        <div className="min-w-0 space-y-2">
+          <h3 className="font-semibold">{m.saved_filter_review_operands()}</h3>
+          <ul className="min-w-0 space-y-3">
+            <Tree
+              value={tree}
+              choices={choices}
+              profiles={ownerProfiles}
+              profileState={ownerProfileState}
+              locale={locale}
+              labels={{}}
+            />
+          </ul>
+        </div>
+      )}
       <details className="min-w-0">
         <LibraryDisclosureSummary className="underline underline-offset-4">
           {m.saved_filter_review_exact()}
         </LibraryDisclosureSummary>
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
-          {JSON.stringify(filter, null, 2)}
+          {JSON.stringify(geo ? { ...(filter ? { filter } : {}), geo, sort } : filter, null, 2)}
         </pre>
       </details>
     </section>

@@ -485,6 +485,7 @@ export function createCollectionCommands(config: {
     const visibility = visibilityOf(draft.visibility);
     const selection = presentationSelection(draft);
     const rule = draft.membershipKind === 'dynamic' ? parseCollectionRule(draft.rule) : null;
+    if (rule?.geo && visibility !== 'private') throw new ProblemError('unsupported_query');
     const copy = 'copy' in draft && draft.copy !== undefined ? parseCollectionPrivateCopy(draft.copy) : null;
     if (copy && (visibility !== 'private' || rule)) throw new ProblemError('invalid_request');
     const input = {
@@ -583,6 +584,7 @@ export function createCollectionCommands(config: {
                   admitted.filter,
                   attempt,
                   deadlineFor(WORK_STEP_DEADLINE_MS),
+                  admitted.geo,
                 )
               : [];
           let copied: CollectionCopyPreview | null = null;
@@ -891,12 +893,13 @@ export function createCollectionCommands(config: {
   async function updateCollectionRule(
     actor: Actor,
     id: string,
-    input: { revision: number; filter: unknown; sort?: string; source?: unknown },
+    input: { revision: number; filter?: unknown; geo?: unknown; sort?: string; source?: unknown },
     requestKey: string,
   ): Promise<CommandOutcome<Collection>> {
     const revision = input.revision === 0 ? 0 : revisionOf(input.revision);
     const rule = parseCollectionRule({
-      filter: input.filter,
+      ...(input.filter === undefined ? {} : { filter: input.filter }),
+      ...(input.geo === undefined ? {} : { geo: input.geo }),
       ...(input.sort === undefined ? {} : { sort: input.sort }),
       ...(input.source === undefined ? {} : { source: input.source }),
     });
@@ -909,13 +912,15 @@ export function createCollectionCommands(config: {
       {
         collectionId: id,
         revision,
-        filter: input.filter,
+        ...(input.filter === undefined ? {} : { filter: input.filter }),
+        ...(input.geo === undefined ? {} : { geo: input.geo }),
         ...(input.sort === undefined ? {} : { sort: input.sort }),
         ...(input.source === undefined ? {} : { source: input.source }),
       },
       async (tx, command, route) => {
         if (!command.rule) throw new Error('Missing admitted Collection rule');
         const previous = await activeCollection(tx, route, id);
+        if (command.rule.geo && previous.visibility !== 'private') throw new ProblemError('unsupported_query');
         const result = await collectionMutationApplication().updateRule(
           tx,
           { before: previous, revision },
@@ -928,6 +933,7 @@ export function createCollectionCommands(config: {
               return (
                 !!saved &&
                 isDeepStrictEqual(saved.filter, command.rule!.filter) &&
+                isDeepStrictEqual(saved.geo, command.rule!.geo) &&
                 saved.sort === command.rule!.sort &&
                 saved.source.kind === command.rule!.source.kind &&
                 saved.releaseDigest === command.rule!.releaseDigest

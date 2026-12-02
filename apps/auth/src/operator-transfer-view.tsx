@@ -12,6 +12,9 @@ import { AuthPage } from './frame';
 import { AuthValidatedDeparture } from './auth-native-departure-dialog';
 import { ErrorAlert } from './alert';
 import { PasswordSignInFields } from './password-sign-in-fields';
+import { AuthenticatorChallengeView } from './authenticator-challenge-view';
+import { useInlineAuthenticator } from './inline-authenticator';
+import type { InlineAuthenticationProof } from './inline-reauthentication';
 import { loadAccountSession, type AccountSessionResult } from './account-operations';
 import { m } from './paraglide/messages.js';
 import {
@@ -111,6 +114,7 @@ export function OperatorTransferPage({
   const [result, setResult] = useState<TransferResult | null>(null);
   const [current, setCurrent] = useState<OperatorRelation | null>(null);
   const [needsProof, setNeedsProof] = useState(false);
+  const factor = useInlineAuthenticator(needsProof);
   const [nativeAdvice, setNativeAdvice] = useState<'source' | 'destination' | null>(null);
   const [reconfirmed, setReconfirmed] = useState(false);
   const [invalidContinuation, setInvalidContinuation] = useState(false);
@@ -232,6 +236,7 @@ export function OperatorTransferPage({
       setDestination('');
       setRequestText('');
       setAcceptance('');
+      factor.clear();
       setPassword('');
       setEmail('');
       setFileFeedback(null);
@@ -812,12 +817,17 @@ export function OperatorTransferPage({
   }
   function authenticate(event: FormEvent) {
     event.preventDefault();
+    if (email && password) runAuthentication({ email, password });
+  }
+  function runAuthentication(proof: InlineAuthenticationProof) {
+    if (!needsProof || invalidContinuation || !factor.admits(proof)) return;
     const started = view.current;
     void perform(async () => {
       // Explicit sign-in starts a new read lifetime after step-up retired the old one.
       // Native readiness and saved-command review remain locked until it completes.
       lifetime.current = new AbortController();
       retired.current = false;
+      setPassword('');
       const caller = session?.kind === 'ready' ? session : await loadAccountSession(lifetime.current.signal);
       if (started !== view.current) return;
       if (caller.kind !== 'ready') {
@@ -826,13 +836,16 @@ export function OperatorTransferPage({
       }
       const outcome = await reauthenticateTransfer(
         caller.accountId,
-        email,
-        password,
+        proof,
         () => started === view.current,
         lifetime.current.signal,
       );
       if (started !== view.current) return;
-      setPassword('');
+      if (outcome?.kind === 'factor' || outcome?.kind === 'factor-error') {
+        factor.observe(outcome);
+        return;
+      }
+      factor.clear();
       if (outcome) showFailure(outcome);
       else {
         const readiness = await readOperatorTransferPage(
@@ -1111,9 +1124,19 @@ export function OperatorTransferPage({
             </div>
           ) : null}
         </div>
-        {needsProof && !invalidContinuation ? (
+        {needsProof && !invalidContinuation && factor.challenge ? (
+          <AuthenticatorChallengeView
+            pending={pending}
+            message={factor.message}
+            onCancel={factor.clear}
+            onSubmit={(method, code) => {
+              if (factor.challenge) runAuthentication({ challenge: factor.challenge, method, code });
+            }}
+          />
+        ) : needsProof && !invalidContinuation ? (
           <form className="auth-login-form" onSubmit={authenticate} method="post" action="/signin">
             <p>{m.auth_transfer_step_up()}</p>
+            {factor.message ? <ErrorAlert>{factor.message}</ErrorAlert> : null}
             <PasswordSignInFields
               email={{
                 id: 'transfer-email',

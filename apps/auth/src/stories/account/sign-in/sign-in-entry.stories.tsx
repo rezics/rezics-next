@@ -30,6 +30,7 @@ type Mode =
   | 'uncertain'
   | 'signed-out'
   | 'retry'
+  | 'authenticator'
   | 'refused'
   | 'long-copy';
 // Presentation fixtures for the real route, not native/browser acceptance evidence.
@@ -91,6 +92,8 @@ function Page({ mode }: { mode: Mode }) {
         });
       }
       if (input === '/signin') {
+        if (mode === 'authenticator')
+          return Response.json({ status: 'second_factor_required', challenge_id: 'C'.repeat(43) }, { status: 202 });
         if (mode === 'refused') return Response.json({ error: 'authentication_denied' }, { status: 401 });
         if (mode === 'pending') return new Promise<Response>(() => {});
         throw new TypeError('Story: acknowledgement unavailable');
@@ -194,5 +197,22 @@ export const DepartureChoice = {
     await waitFor(() => email.value === 'reader@example.test');
     canvasElement.querySelector<HTMLAnchorElement>('a[href="/recovery"]')!.click();
     await waitFor(() => canvasElement.ownerDocument.querySelector('[role="alertdialog"][data-open]'));
+  },
+};
+
+export const AuthenticatorChallenge = {
+  render: () => <Page mode="authenticator" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await submit(canvasElement);
+    await waitFor(() => canvasElement.querySelector('[data-auth-factor-challenge] input'));
+    if (canvasElement.querySelector('#login-password')) throw new Error('Password remained after the first factor');
+  },
+};
+export const BackupCodeChallenge = {
+  render: () => <Page mode="authenticator" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await AuthenticatorChallenge.play({ canvasElement });
+    (await waitFor(() => button(canvasElement, m.auth_factor_use_backup()))).click();
+    await waitFor(() => button(canvasElement, m.auth_factor_use_authenticator()));
   },
 };

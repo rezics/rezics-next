@@ -26,7 +26,7 @@ export function scopedRefinementRequests(
   requested: RequestedFacet[],
 ): { search: ReturnType<typeof discoveryRequest>; facets?: FacetRequest } {
   const search = discoveryRequest(state, fallbackLanguages);
-  if (!requested.length) return { search };
+  if (!requested.length || state.geo) return { search };
   let filter: FilterDocument | undefined;
   try {
     filter = semanticFacetFilter(state, state.filter);
