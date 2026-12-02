@@ -236,8 +236,10 @@ export const CoverWithheld: Story = {
   render: () => <AnimeStory entry="film" member={false} scenario="withheld-cover" />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
-    await expect(await page.findByText(m.subject_cover_withheld())).toBeVisible();
-    await expect(page.getByRole('button', { name: m.subject_cover_reveal() })).toBeVisible();
+    const revealControls = await page.findAllByRole('button', { name: m.subject_cover_reveal() });
+    await expect(revealControls[0]).toBeVisible();
+    const labels = page.getAllByText(m.subject_cover_withheld());
+    await expect(labels.some((label) => label.closest('[data-slot="cover"][data-state="withheld"]'))).toBe(true);
     await expect(page.queryByRole('button', { name: m.subject_cover_open({ title: animeSpecial.label }) })).toBeNull();
   },
 };
