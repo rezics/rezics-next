@@ -6,12 +6,13 @@ import { boundedActiveRelease } from '../semantic/definitions.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import type { LeafOptions } from '../semantic/scope-leaf-evidence.ts';
 import type { AccountActor } from '../request/access.ts';
-import type { SearchGeoCandidate, SearchGeoMatch, SearchGeoSource } from './geo-contract.ts';
+import type { SearchGeoCandidate, SearchGeoMatch, SearchGeoObservation, SearchGeoSource } from './geo-contract.ts';
 import { GEO_SEARCH_PREFIX_LIMIT } from './geo-execution.ts';
 
 type Marker = { generation: string; asOf: string };
 type LocationVersion = Pick<GeoLocation, 'subjectId' | 'versionId'>;
 type NativeCandidate = { location: GeoLocation; cursor: string };
+type GeoDisclosure = { admitted: ReadonlyMap<string, unknown>; verify(): Promise<void> };
 
 export interface SearchGeoProjection {
   observe(deadline: number): Promise<Marker>;
@@ -33,13 +34,17 @@ export type SearchGeoDependencies = {
   pool: Pool;
   projection: SearchGeoProjection;
   admit(reader: LeafOptions): Promise<void>;
-  disclose(
+  disclose(reader: LeafOptions, versions: readonly LocationVersion[]): Promise<GeoDisclosure>;
+  discloseAdministrative(
     reader: LeafOptions,
     versions: readonly LocationVersion[],
-  ): Promise<{
-    admitted: ReadonlyMap<string, unknown>;
-    verify(): Promise<void>;
-  }>;
+    administrativeArea: string,
+  ): Promise<GeoDisclosure>;
+  administrativeCandidates?(
+    reader: LeafOptions,
+    administrativeArea: string,
+    limit: number,
+  ): Promise<readonly string[] | undefined>;
 };
 
 const MAX_RAW_PREFIXES = 2;
@@ -56,7 +61,10 @@ async function project<T>(read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (error) {
-    if (error instanceof ProblemError && error.code === 'stale_cursor') restart();
+    if (error instanceof ProblemError) {
+      if (error.code === 'stale_cursor') restart();
+      if (error.code === 'invalid_request' || error.code === 'deadline_exceeded') throw error;
+    }
     if (error instanceof Error && error.name === 'GeoProjectionChangedError') restart();
     if (error instanceof Error && error.name === 'GeoInputError')
       throw new ProblemError('invalid_request', { errors: [{ pointer: '/geo', code: 'invalid_format' }] });
@@ -127,7 +135,12 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
       const markers = new Map([[marker.asOf, marker]]);
       const disclose = async (locations: readonly GeoLocation[]) => {
         if (!locations.length) return new Map<string, unknown>();
-        const proof = await project(() => deps.disclose(reader, locations));
+        const versions = locations.map(({ subjectId, versionId }) => ({ subjectId, versionId }));
+        const proof = await project(() =>
+          administrative
+            ? deps.discloseAdministrative(reader, versions, window.subjectId)
+            : deps.disclose(reader, versions),
+        );
         checks.push(proof.verify);
         return proof.admitted;
       };
@@ -174,7 +187,8 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
         }
         throw indexNotReady();
       }
-      return {
+      const administrativeCandidates = deps.administrativeCandidates;
+      const observation: SearchGeoObservation = {
         basis: canonicalize([marker.generation, actor.accountId, actor.requestedBy, actor.clientId, actor.authnEpoch])!,
         ...(administrative ? {} : { prefix: (after: string | null, limit: number) => prefix(window, after, limit) }),
         async match(ids) {
@@ -208,6 +222,16 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
           for (const check of checks) await project(check);
           await deps.admit(reader);
           return true;
+        },
+      };
+      if (!administrative || !administrativeCandidates) return observation;
+      return {
+        ...observation,
+        async cohort() {
+          const ids = await project(() => administrativeCandidates(reader, window.subjectId, GEO_SEARCH_PREFIX_LIMIT));
+          if (!ids) return undefined;
+          const matched = await observation.match(ids);
+          return ids.filter((id) => matched.has(id));
         },
       };
     },

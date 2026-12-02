@@ -20,6 +20,8 @@ export type SearchGeoPrefix = Readonly<{
 /** An opaque request observation. Its basis binds the selected geography and its disclosure cut. */
 export interface SearchGeoObservation {
   readonly basis: string;
+  /** A bounded native area can prove its complete geographic population. */
+  cohort?(): Promise<readonly string[] | undefined>;
   /** The native Geo order, before applying the exact remaining Search criteria. */
   prefix?(after: string | null, limit: number): Promise<SearchGeoPrefix>;
   /** Call only with Subjects approved by the caller's native disclosure. */

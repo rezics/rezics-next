@@ -61,8 +61,19 @@ async function prefix(geo: SearchGeoObservation, after: string | null, limit: nu
 
 /** A small complete geographic population can be restricted before native ranking. */
 export async function searchGeoCohort(geo: SearchGeoObservation): Promise<readonly string[] | undefined> {
-  if (!geo.prefix) return undefined;
   try {
+    if (geo.cohort) {
+      const cohort = await geo.cohort();
+      if (
+        cohort &&
+        (cohort.length > GEO_SEARCH_PREFIX_LIMIT ||
+          cohort.some((id) => !subjectId.test(id)) ||
+          new Set(cohort).size !== cohort.length)
+      )
+        unavailable();
+      return cohort;
+    }
+    if (!geo.prefix) return undefined;
     const page = await prefix(geo, null, GEO_SEARCH_PREFIX_LIMIT);
     return page.exhausted ? page.candidates.map(({ subjectId: id }) => id) : undefined;
   } catch (error) {
