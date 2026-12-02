@@ -117,19 +117,19 @@ export const statement = (id: string, content: unknown, qualifiers: ReturnType<t
 });
 
 /** Isolate cases that change the shared catalogue or require a specific complete population. */
-export async function fixture(options: { isolated?: boolean; url?: string } = {}) {
+export async function fixture(options: { isolated?: boolean; url?: string; bookSearchFacets?: boolean } = {}) {
   const isolated = options.isolated ? await openIsolatedGrowthDatabase() : undefined;
   const db = isolated?.database ?? (await openGrowthDatabase(options.url));
   const close = isolated?.close ?? (() => db.close());
   try {
-    return { ...(await prepareFixture(db)), close };
+    return { ...(await prepareFixture(db, options.bookSearchFacets ?? false)), close };
   } catch (error) {
     await close();
     throw error;
   }
 }
 
-async function prepareFixture(db: GrowthDatabase) {
+async function prepareFixture(db: GrowthDatabase, bookSearchFacets: boolean) {
   const routeKey = new Uint8Array(32).fill(79);
   const accounts = { editor: newId(31000) };
   const real = await createRealAccess(db.admin, accounts, actions);
@@ -156,7 +156,12 @@ async function prepareFixture(db: GrowthDatabase) {
   };
   release.types['schema:Book']!.properties = [...release.types['schema:Book']!.properties, 'ex:credit'].sort();
   release.types['schema:Organization']!.facets = ['rezics:penNameOf'];
-  release.types['schema:Book']!.facets = ['schema:author', 'schema:inLanguage', 'ex:credit'].sort();
+  release.types['schema:Book']!.facets = [
+    'schema:author',
+    'schema:inLanguage',
+    'ex:credit',
+    ...(bookSearchFacets ? ['schema:keywords', 'schema:wordCount'] : []),
+  ].sort();
   await bootstrapRelease(db.pool, release);
   const digest = releaseDigest(release);
   const kernel = createKernel({

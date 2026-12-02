@@ -26,9 +26,16 @@ import {
 
 test('native public Subject identity batches retain the same anchors without creating projection builds', async () => {
   const { publicFilterSource } = await nativeProducer();
-  const f = await fixture();
+  const f = await fixture({ bookSearchFacets: true });
   try {
-    const subjects = [await f.create('schema:Book'), await f.create('schema:Person')];
+    const tag = await f.create('skos:Concept');
+    const subjects = [
+      await f.create('schema:Book', {
+        'schema:keywords': [statement('schema:keywords', tag)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+100001', unit: '1' })],
+      }),
+      await f.create('schema:Person'),
+    ];
     const source = publicFilterSource(f.config);
     const read = (ids: readonly string[], meaning = f.meaning) =>
       source.readPublicFilterSubjectIdentities!({
@@ -69,6 +76,10 @@ test('native public Subject identity batches retain the same anchors without cre
       });
       expect(page.status).toBe('complete');
       if (page.status !== 'complete') throw new Error('The native projection did not complete');
+      if (subject === subjects[0])
+        expect(page.records.map(({ statement }) => statement.property.id)).toEqual(
+          expect.arrayContaining(['schema:keywords', 'schema:wordCount']),
+        );
       const { terminal, partition, securityRevision, currentRelease } = page.source;
       expected.push({ subject, terminal, partition, securityRevision, currentRelease });
     }

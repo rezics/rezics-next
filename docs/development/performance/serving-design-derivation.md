@@ -217,6 +217,20 @@ avoidable interval first and rerun the same bounded comparison before another fu
 [Mixed ranked dispatch](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [OpenSearch profiling cost and exclusions](https://docs.opensearch.org/latest/api-reference/search-apis/profile/)
 
+For an ordinary Book PIT attached to published coverage, the engine window now supplies its raw
+original IDs to the existing bounded identity reader together. Search used only the original,
+terminal, partition, security revision and release from each former full projection. Native
+coverage still owns completeness of the ranked population. Current title, live tag and word-count
+checks, card hydration, and the final authority observation still run. A redirected raw original
+cannot claim the rank of its visible terminal before the current predicate sees the page.
+
+The rating card reads the standard question scale and the requested Global figures in one
+statement in each of its two existing snapshots. The second snapshot still refuses a changed
+public figure. The change removes two statement submissions on eligible pages. Component
+observations establish the work change. They leave complete-page latency and capacity open.
+[Ranked candidate binding](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Global figure reads](../../../services/kernel/src/rating/public-figure-views.sql)
+
 Consider two publication mechanisms against the same guest request and stock score view.
 
 | Mechanism | Prediction | Reject when |

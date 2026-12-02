@@ -2,6 +2,7 @@ import { encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
+import { isBookViewRequest } from './discovery-request.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
@@ -2167,7 +2168,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     hits: readonly DiscoveryEngineHit[],
     m: Meter,
     context: PublicFilterConsumerContext,
-    identitiesOnly = false,
+    mode: 'projection' | 'identity' | 'published-book' = 'projection',
   ) {
     const rows: CustodyExecution['ownRows'][number][] = [];
     const accepted: number[] = [];
@@ -2195,14 +2196,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           accountRows.set(account.id, { position: snapshot.position, revision: String(account.revision) });
     };
     const subjects = [...new Set(hits.filter(({ key }) => key.owner === 'semantic').map(({ key }) => key.id))];
-    const nativeIdentities = config.source.readPublicFilterSubjectIdentities;
+    const nativeIdentities = mode === 'projection' ? undefined : config.source.readPublicFilterSubjectIdentities;
     // Reserve the other owner points before offering the remainder to the
     // independent Source read, including a possible second metadata chunk.
     const anchorAllowance = m.inputLimit - m.cost.inputKeys - hits.length + subjects.length;
+    if (nativeIdentities && subjects.length && anchorAllowance < subjects.length)
+      throw new ConsumerFailure('source_pending');
     const [metadataRead, accountRead, anchorRead] = await Promise.allSettled([
       proveMetadataRows(hits, m, context),
       readAccounts(),
-      identitiesOnly && nativeIdentities && subjects.length
+      nativeIdentities && subjects.length
         ? nativeIdentities({ subjects, meaning, inputLimit: anchorAllowance, context })
         : null,
     ]);
@@ -2248,6 +2251,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           anchor.currentRelease !== meaning.digest
         )
           throw new MixedOwnerPending();
+        // Do not let a redirected original consume its terminal's rank before current disclosure.
+        if (mode === 'published-book' && anchor.terminal !== item.key.id) throw new ConsumerFailure('observation_lost');
         row = { original: item.key.id, terminal: anchor.terminal };
       } else {
         const revision = Number(item.revision);
@@ -3889,18 +3894,32 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (raw.some((hit) => !('key' in hit))) return m.unavailable('observation_lost');
         let checked: Awaited<ReturnType<typeof ownMixedRows>>;
         try {
-          // Own rows need only the current original/terminal and revision. A serving Discovery
-          // page proves ordinary text on current public values and rechecks the hydrated anchors.
-          checked = await ownMixedRows(
-            raw as readonly DiscoveryEngineHit[],
-            m,
-            context,
-            Boolean(config.discoveryTarget) &&
-              q.snapshot.kind === 'pit' &&
-              'representation' in plan &&
+          let mode: Parameters<typeof ownMixedRows>[3] = 'projection';
+          if (config.discoveryTarget && q.snapshot.kind === 'pit' && 'representation' in plan) {
+            if (
+              page &&
+              config.discoveryBookView &&
+              work.bootstrap.coveragePublication !== undefined &&
+              isBookViewRequest({
+                representation: plan.representation,
+                filter: plan.filterDocument,
+                sort: plan.sort,
+                text: plan.text,
+                ...(plan.textField === undefined ? {} : { textField: plan.textField }),
+                ...(plan.creditQualifiers === undefined ? {} : { creditQualifiers: plan.creditQualifiers }),
+              })
+            ) {
+              // The published population owns completeness. The serving reader still
+              // proves the current predicate, hydrates and rechecks the whole window.
+              mode = 'published-book';
+            } else if (
               (plan.filterDocument === undefined || 'kind' in plan.filterDocument) &&
-              (plan.text === undefined || (page !== undefined && plan.textField === undefined)),
-          );
+              (plan.text === undefined || (page !== undefined && plan.textField === undefined))
+            ) {
+              mode = 'identity';
+            }
+          }
+          checked = await ownMixedRows(raw as readonly DiscoveryEngineHit[], m, context, mode);
         } catch (error) {
           if (error instanceof MixedOwnerPending) return preparing();
           throw error;
