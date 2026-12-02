@@ -89,8 +89,8 @@ export type ContentItemProps = ContentItemElement & {
   preview?: ReactNode;
   state?: ReactNode;
   actions?: ReactNode;
-  /** Keep expansive controls below the reading column at every container width. */
-  railPlacement?: 'responsive' | 'below';
+  /** Place compact controls beside the content at every width, or keep expansive controls below it. */
+  railPlacement?: 'responsive' | 'beside' | 'below';
   trailing?: ReactNode;
   forceOverlay?: boolean;
 };
@@ -150,6 +150,9 @@ export function ContentItem({
           hasRail &&
             railPlacement === 'responsive' &&
             '@min-[40rem]/content-item:grid @min-[40rem]/content-item:grid-cols-[minmax(0,1fr)_fit-content(40%)] @min-[40rem]/content-item:items-start @min-[40rem]/content-item:gap-x-4',
+          hasRail &&
+            railPlacement === 'beside' &&
+            'grid grid-cols-[minmax(0,1fr)_fit-content(40%)] items-start gap-x-3 sm:gap-x-4',
         )}
       >
         <div className="min-w-0">
@@ -196,7 +199,8 @@ export function ContentItem({
         {hasRail && (
           <div
             className={cn(
-              'mt-3 flex min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full',
+              'flex min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full',
+              railPlacement === 'beside' ? 'justify-end' : 'mt-3',
               railPlacement === 'responsive' &&
                 '@min-[40rem]/content-item:col-start-2 @min-[40rem]/content-item:row-start-1 @min-[40rem]/content-item:mt-0 @min-[40rem]/content-item:justify-end',
             )}
