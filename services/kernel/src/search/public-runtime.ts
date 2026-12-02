@@ -88,6 +88,7 @@ export type BoundPublicRequest = Readonly<{
 }>;
 type DiscoveryPopulation = 'home' | 'book-filters';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
+type BookDiscoverySelection = NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>;
 type BookViewPublication = { status: 'published' | 'waiting' } | { status: 'repair'; job: PublicFilterConsumerJob };
 export type DefaultPublicFilterRuntime = Readonly<{
   /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
@@ -98,6 +99,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     context: PublicFilterConsumerContext,
     queried?: PublicFilterQueriedObservation,
     mode?: DiscoveryOpenMode,
+    bookSelection?: BookDiscoverySelection,
   ): Promise<PublicDiscoveryConsumerOperations>;
   prepareDefaultHome(
     target: DiscoveryTarget,
@@ -615,10 +617,23 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   }
 
   return {
-    openDiscovery(registry, scope, digest, context, queried, mode = 'shared') {
+    openDiscovery(registry, scope, digest, context, queried, mode = 'shared', bookSelection) {
       return track(async () => {
         checkDeadline(context);
         const originalBookFamily = bookFamily;
+        if (scope.prefix !== config.prefix || !scope.uuid) notReady();
+        const target = discoveryIndexName(config.prefix, scope.generation);
+        const familyKey = mode === 'book-view' ? 'book:' : 'shared:';
+        const allocationKey = familyKey + JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
+        const kinds = discoveryKindDirectory(registry).map(({ kind }) => kind);
+        const key = allocationKey + ':' + JSON.stringify([mode, kinds]);
+        const selectedFactory =
+          mode === 'book-view' &&
+          bookSelection?.scope === scope &&
+          bookSelection.digest === digest &&
+          originalBookFamily?.allocation === allocationKey
+            ? mixed.get(key)
+            : undefined;
         const bookScopeUnavailable = () => {
           if (queried) throw new ProblemError('search_restart_required');
           notReady();
@@ -637,13 +652,18 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             bookScopeUnavailable();
           return book;
         };
-        const release = mode === 'book-view' ? await currentBook() : await requestMeaning(context);
+        // The route has just read this exact allocation and release. Reuse that
+        // observation only to reopen the same factory. Native capture, ranking
+        // and FINAL independently check their live serving bindings.
+        let release = selectedFactory
+          ? bookSelection
+          : mode === 'book-view'
+            ? await currentBook()
+            : await requestMeaning(context);
         if (!release) notReady();
         if (release.digest !== digest) throw new ProblemError('search_restart_required');
-        const target = discoveryIndexName(config.prefix, scope.generation);
         const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
-        if (scope.prefix !== config.prefix || !scope.uuid || !(await matches(requestSearch(context), scope)))
-          notReady();
+        if (!(await matches(requestSearch(context), scope))) notReady();
         if (
           queried &&
           (queried.consumer.physicalTarget !== target ||
@@ -651,21 +671,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             queried.consumer.meaningDigest !== digest)
         )
           throw new ProblemError('search_restart_required');
-        const familyKey = mode === 'book-view' ? 'book:' : 'shared:';
-        const allocationKey = familyKey + JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
         if (mode === 'book-view') {
           // A slow old index response cannot retire a factory installed by another
           // request after this request's original Book selection.
           const installed = bookFamily;
-          if (installed !== originalBookFamily && installed?.allocation !== allocationKey) {
-            await currentBook();
+          if (
+            (installed !== originalBookFamily && installed?.allocation !== allocationKey) ||
+            (selectedFactory && mixed.get(key) !== selectedFactory)
+          ) {
+            release = await currentBook();
             if (bookFamily !== installed && bookFamily?.allocation !== allocationKey) bookScopeUnavailable();
           }
           checkDeadline(context);
           if (bookFamily?.allocation !== allocationKey) bookFamily = { allocation: allocationKey };
         }
-        const kinds = discoveryKindDirectory(registry).map(({ kind }) => kind);
-        const key = allocationKey + ':' + JSON.stringify([mode, kinds]);
         let operations = mixed.get(key);
         if (!operations) {
           operations = create(

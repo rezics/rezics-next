@@ -654,7 +654,12 @@ test('default Book Discovery finishes current authority before closing an exhaus
     spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async () => registry()),
     spyOn(publicRuntime, 'createDefaultPublicFilterRuntime').mockImplementation((config) => ({
       ...createRuntime(config),
-      openDiscovery: async () => operations,
+      async openDiscovery(_registry, target, digest, _context, _queried, mode, selection) {
+        expect(mode).toBe('book-view');
+        expect(target).toBe(selection?.scope);
+        expect(digest).toBe(selection?.digest);
+        return operations;
+      },
     })),
     spyOn(freshness, 'createFreshness').mockReturnValue({
       async current(context) {

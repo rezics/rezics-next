@@ -409,10 +409,19 @@ test('the shared reader can move to a new copy while Book retains its original f
   try {
     const book = await publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view');
     await publicRuntime.openDiscovery(registry, second, digest, context());
-    expect(await publicRuntime.openDiscovery(registry, first, digest, context(), oldCursor, 'book-view')).toBe(book);
+    for (const queried of [undefined, oldCursor]) {
+      const before = bookScope.mock.calls.length;
+      const request = context();
+      const selection = await discoveryOwners.readBookDiscoveryScope({} as Pool, first.prefix, request.deadline);
+      if (!selection?.scope) throw new Error('Expected the request allocation');
+      expect(
+        await publicRuntime.openDiscovery(registry, selection.scope, digest, request, queried, 'book-view', selection),
+      ).toBe(book);
+      expect(bookScope.mock.calls.length - before).toBe(1);
+    }
     expect(factories[calls]?.closed).toBe(0);
     expect(alias.mock.calls.map(([, target]) => target.generation)).toEqual([2]);
-    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1, 1]);
     expect(activeRelease.mock.calls.length - releaseReads).toBe(1);
 
     bookScope.mockResolvedValue({ ...observed, scope: undefined });
@@ -426,7 +435,7 @@ test('the shared reader can move to a new copy while Book retains its original f
     await expect(
       publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view'),
     ).rejects.toMatchObject({ code: 'search_restart_required' });
-    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1, 1]);
     expect(factories.length).toBe(calls + 2);
 
     bookScope.mockResolvedValue({ ...observed, scope: scopeOf(second, 'ready') });
@@ -477,9 +486,22 @@ test('a delayed old Book check cannot retire the factory that won the cutover', 
   const cursor = queriedOf(indices.discoveryIndexName(first.prefix, first.generation), 'old-book');
   try {
     await publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view');
+    const before = bookScope.mock.calls.length;
+    const request = context();
+    const selection = await discoveryOwners.readBookDiscoveryScope({} as Pool, first.prefix, request.deadline);
+    if (!selection?.scope) throw new Error('Expected the request allocation');
     delayed = true;
-    const older = publicRuntime.openDiscovery(registry, first, digest, context(), cursor, 'book-view');
+    const older = publicRuntime.openDiscovery(
+      registry,
+      selection.scope,
+      digest,
+      request,
+      cursor,
+      'book-view',
+      selection,
+    );
     await checkedOld;
+    expect(bookScope.mock.calls.length - before).toBe(1);
     selected = second;
     const newer = await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view');
     proceed();

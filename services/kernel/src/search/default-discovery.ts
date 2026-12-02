@@ -382,6 +382,7 @@ export function createDefaultDiscoverySearch(
           nativeContext,
           queried,
           book ? 'book-view' : enrollmentOnly ? 'enrollment' : 'shared',
+          bookSelection,
         );
       const confirmCapability = async () => {
         try {

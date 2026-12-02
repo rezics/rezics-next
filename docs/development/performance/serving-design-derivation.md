@@ -688,6 +688,14 @@ submission counts leave the existing input-key subtotal in place.
 [Paired native control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-ranked-admission-pg19/native.log) ·
 [OpenSearch index metadata](https://docs.opensearch.org/latest/api-reference/index-apis/get-index/)
 
+Keep rank qualification after the reservation commits. An isolated PostgreSQL 19 control
+held a page row locked, observed a reservation statement waiting, committed a newer
+publication head and then released the lock. A read in the reservation's outer statement
+still returned head 1. A volatile function reading after the lock, and a separate read after
+commit, returned head 2. The reservation charged its child once. A future combined operation
+needs a fresh observation after the lock wait and must preserve the durable charge when
+qualification fails. [Lock-wait control](../../../.temp/book-runtime-selection/rank-snapshot.log)
+
 #### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page
@@ -789,11 +797,14 @@ remain open.
 [Global figure reads](../../../services/kernel/src/rating/public-figure-views.sql) ·
 [Figure observation control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-figure-observation/native.log)
 
-Book allocation and consumer open each observe the active release and the exact named allocation
-in one native statement. Each still owns its current observation. Missing or mismatched Book
-publication refuses the appropriate continuation, and the active release remains available to
-the established first-page readiness path. A verified cached release body needs only that
-initial statement. A cold body is read by digest on the same checkout.
+Book allocation observes the active release and exact named allocation in one native statement
+when the release body is already verified. A cold body is read by digest on the same checkout.
+When the request's selection matches a live factory's allocation, release digest and kind directory,
+consumer open reuses that selection. First construction and a factory change during the physical
+index check require their own current native read. The warm control recorded one selection instead
+of two on both a first page and an existing cursor. The cutover control rejected a delayed old
+cursor and preserved its successor factory. Capture, rank admission and FINAL have their own
+serving checks. [Runtime controls](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts)
 
 Book capture qualifies the named allocation, active release and mounted kinds before registration.
 One canonical physical read carries both the mapping and the UUID. An exact read-only registration
