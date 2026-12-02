@@ -1,11 +1,14 @@
 -- Resolve the published parent independently of current dirty homes. The old
 -- home-zero ACK still names the original settlement, including when home zero
 -- is one of the homes covered by the withdrawal suffix.
-WITH RECURSIVE child AS MATERIALIZED (
+WITH RECURSIVE placement AS MATERIALIZED (
+  SELECT generation FROM core.partition_coverage WHERE singleton /* book-withdrawal-ready-placement */
+), child AS MATERIALIZED (
   SELECT *,semantic.public_filter_native_json(capture::jsonb)->'filterDocument' AS root
   FROM semantic.public_filter_read_definition
   WHERE (partition_no,read_definition)=(0,$3) AND semantic.discovery_book_view_capture(capture)
     AND '["domain","accounts"]'=ANY(coverage_keys)
+    AND EXISTS (SELECT FROM placement)
 ), filters(node) AS (
   SELECT root FROM child
   UNION ALL
@@ -16,25 +19,28 @@ WITH RECURSIVE child AS MATERIALIZED (
   FROM filters
   CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN node#>>'{statement,property}'='schema:keywords'
     THEN node#>'{statement,in}' ELSE '[]'::jsonb END) value
+), canonical_tags AS MATERIALIZED (
+  -- Charge eligibility probes only for the canonical literal the owner can verify.
+  SELECT value,id FROM requested_tags WHERE value=id::text
 ), direct_tags AS MATERIALIZED (
   SELECT tags.value,s.subject_id
-  FROM requested_tags tags
+  FROM canonical_tags tags
   JOIN semantic.search_subject s ON (s.route,s.subject_id)=
     (get_byte(uuid_send(tags.id),10)*256+get_byte(uuid_send(tags.id),11),tags.id)
     AND s.visibility='visible' AND s.type='skos:Concept'
-  JOIN core.partition owner ON owner.partition_no=s.route/16 AND owner.write_state='active' AND owner.moved_to IS NULL
+  /* book-withdrawal-tag-placement */
   LEFT JOIN LATERAL (
     SELECT target FROM semantic.redirect WHERE (route,subject_id)=(s.route,s.subject_id)
     ORDER BY sequence DESC LIMIT 1
   ) redirect ON true
-  WHERE tags.value=s.subject_id::text AND redirect.target IS NULL
+  WHERE redirect.target IS NULL
 ), tag_cut AS MATERIALIZED (
   SELECT jsonb_build_object('placement',p.generation,'revisions',clock.revisions) AS cut
-  FROM core.partition_coverage p
+  FROM placement p
   CROSS JOIN (
     SELECT jsonb_agg(revision::text ORDER BY lane) AS revisions
     FROM semantic.discovery_book_tag_revision HAVING count(*)=8
-  ) clock WHERE p.singleton
+  ) clock
 ), parent AS MATERIALIZED (
   SELECT view.prefix,view.generation AS physical_generation,b.bootstrap AS job,b.bootstrap,r.id AS registration,
     d.read_definition AS definition,r.consumer,r.coverage_generation AS generation,

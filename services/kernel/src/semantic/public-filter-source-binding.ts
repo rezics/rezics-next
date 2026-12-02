@@ -32,11 +32,10 @@ import readDefinition from './public-filter-source-binding-definition.sql';
 import captureBookWithdrawals from './public-filter-book-withdrawals.sql';
 import {
   captureDiscoveryBookWithdrawals,
+  captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
-  discoveryBookWithdrawalTagCount,
-  DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS,
+  discoveryBookWithdrawalCaptureCost,
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
-  DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
 import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
@@ -1156,10 +1155,6 @@ const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_boots
   )}) population
   WHERE (b.partition_no,b.bootstrap)=(0,$7::uuid) AND b.coverage_publication=$4::uuid`;
 
-function discoveryBookWithdrawalCaptureCost(capture: PublicCanonicalCaptureInput) {
-  const tags = 'representation' in capture ? discoveryBookWithdrawalTagCount(capture.filterDocument) : 0;
-  return DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS + DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS * tags;
-}
 const retireSplitObservations = readFileSync(
   new URL('./public-filter-source-retire-split.sql', import.meta.url),
   'utf8',
@@ -3943,14 +3938,16 @@ export function createNativePublicFilterSourceBinding(
           const statement = {
             name: independent
               ? mixed
-                ? 'semantic_attach_mixed_request_pit_v1'
+                ? discoveryBook
+                  ? 'semantic_attach_discovery_book_request_pit_v1'
+                  : 'semantic_attach_mixed_request_pit_v1'
                 : 'semantic_attach_request_pit_v3'
               : mixed
                 ? 'semantic_attach_mixed_coverage_v1'
                 : bookList
                   ? 'semantic_attach_book_coverage_v1'
                   : 'semantic_attach_subject_coverage_v1',
-            text: `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
+            text: `/* semantic.native-keyed:${discoveryBook ? '22:31:2' : independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
            WITH parent AS MATERIALIZED (
              SELECT * FROM ${coverage}
            ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)${independent ? ', attached AS (' : ''}
@@ -3979,7 +3976,13 @@ export function createNativePublicFilterSourceBinding(
                INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
                SELECT 0,$10,bootstrap,$11,regexp_replace($1,'(subjects|discovery)-g[1-9][0-9]*$',''),$11 FROM attached
                RETURNING bootstrap
-             ) SELECT b.* FROM attached b JOIN claimed USING(bootstrap)`
+             ) SELECT b.*${discoveryBook ? ',NULL::boolean AS ready_placement' : ''} FROM attached b JOIN claimed USING(bootstrap)${
+               discoveryBook
+                 ? ` UNION ALL SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,
+                       (SELECT ready FROM core.partition_coverage WHERE singleton)
+                       WHERE NOT EXISTS (SELECT FROM claimed)`
+                 : ''
+             }`
                : '::text'
            }`,
             values: [
@@ -3998,10 +4001,18 @@ export function createNativePublicFilterSourceBinding(
           };
           if (independent) {
             // The claim and its exact Source cut are returned by the same native statement.
-            const [row] = (await db.query<CutWitness & { bootstrap: string }>(statement)).rows;
-            if (row) return attachedCut(row.bootstrap, row);
-            if (discoveryBook) {
-              const points = discoveryBookWithdrawalCaptureCost(resolved.definition.capture);
+            const [row] = (
+              await db.query<
+                (CutWitness & { bootstrap: string }) | { bootstrap: null; ready_placement: boolean | null }
+              >(statement)
+            ).rows;
+            if (row?.bootstrap) return attachedCut(row.bootstrap, row);
+            if (discoveryBook && 'representation' in resolved.definition.capture) {
+              // The hint chooses the reservation. The discounted statement
+              // independently proves ready placement in its own snapshot.
+              const ready = row != null && 'ready_placement' in row && row.ready_placement === true;
+              const points = discoveryBookWithdrawalCaptureCost(resolved.definition.capture.filterDocument, ready);
+              const query = ready ? captureDiscoveryBookWithdrawalsOnReadyPlacement : captureDiscoveryBookWithdrawals;
               if (inputLimit - cost.inputKeys < points + 2) throw new BindingError('owner_unavailable');
               const [delta] = (
                 await db.query<
@@ -4011,8 +4022,8 @@ export function createNativePublicFilterSourceBinding(
                     withdrawn_ids: string[];
                   }
                 >({
-                  name: `semantic_capture_discovery_book_withdrawals_v3_${points}`,
-                  text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${captureDiscoveryBookWithdrawals}`,
+                  name: `semantic_capture_discovery_book_withdrawals_v4_${ready ? 'ready' : 'direct'}_${points}`,
+                  text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${query}`,
                   values: [
                     consumer.physicalTarget,
                     consumer.incarnation,

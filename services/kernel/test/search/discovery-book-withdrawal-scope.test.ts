@@ -5,7 +5,9 @@ import { newId } from '../../src/route/route.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 import {
   captureDiscoveryBookWithdrawals,
+  captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
+  discoveryBookWithdrawalCaptureCost,
   discoveryBookWithdrawalScope,
 } from '../../src/semantic/public-filter-discovery-book-withdrawals.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
@@ -34,6 +36,13 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
   const account = newId(0);
   const erasedTag: string = (await q('SELECT semantic.personal_agent_id($1) AS id', account)).rows[0].id;
   const wideTags = [tagged, erasedTag, ...Array.from({ length: 62 }, (_, i) => newId((i + 2) * 16))];
+  const allVersionEightTags = wideTags.map((tag) => tag.slice(0, 14) + '8' + tag.slice(15));
+  const cost = (tags: string[], ready: boolean) =>
+    discoveryBookWithdrawalCaptureCost({ statement: { property: 'schema:keywords', in: tags } }, ready);
+  assert.equal(cost(wideTags, true) + 2, 204);
+  assert.equal(cost(wideTags, false) + 2, 331);
+  assert.equal(cost(allVersionEightTags, true) + 2, 267);
+  assert.equal(cost([...wideTags, tagged], true), cost(wideTags, true));
   const unrelatedTag = newId(1);
   const release = 'sha256:' + uid().replaceAll('-', '').repeat(2),
     root = 'b'.repeat(64),
@@ -72,10 +81,10 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       'fixture:scalar': { datatype: 'quantity' },
     },
   };
-  const read = async (child = childId) =>
+  const read = async (child = childId, ready = false) =>
     (
       await q(
-        discoveryBookWithdrawalScope('$1::text', '$2::text', '$3::uuid', '$4::uuid', '$5::text'),
+        discoveryBookWithdrawalScope('$1::text', '$2::text', '$3::uuid', '$4::uuid', '$5::text', ready),
         physicalTarget,
         target.uuid,
         child,
@@ -162,9 +171,9 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         physicalTarget,
         clauses(child),
       );
-    const attach = (definition: string, newId: string, consumerRegistration: string, epoch: number) =>
+    const attach = (definition: string, newId: string, consumerRegistration: string, epoch: number, ready = false) =>
       q(
-        captureDiscoveryBookWithdrawals,
+        ready ? captureDiscoveryBookWithdrawalsOnReadyPlacement : captureDiscoveryBookWithdrawals,
         physicalTarget,
         target.uuid,
         definition,
@@ -339,8 +348,10 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     assert.deepEqual(await published(), { withdrawal_generation: null, settled_withdrawal: null });
     await settleDiscoveryBookWithdrawal(client, { route, id: withdrawn }, target, 2n);
     assert.deepEqual(await published(), ready);
+    assert.equal((await q('SELECT ready FROM core.partition_coverage WHERE singleton')).rows[0]?.ready, true);
     for (const id of [namedId, childId, wideId]) {
       const [proof] = await read(id);
+      if (id === wideId) assert.deepEqual(await read(id, true), [proof]);
       assert.equal(proof?.job, parent);
       assert.equal(proof.status, 'settled');
       assert.equal(proof.from_publication, true);
@@ -373,7 +384,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       const lease = uid();
       const {
         rows: [attached],
-      } = await attach(child, lease, child, epoch);
+      } = await attach(child, lease, child, epoch, child === wideId);
       assert.equal(attached?.bootstrap, lease);
       assert.deepEqual(attached.withdrawn_ids, [withdrawn]);
       assert.equal(attached.coverage_publication, parent);
@@ -404,6 +415,17 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     assert.equal((await attach(wideId, changed, wideId, epoch)).rows[0]?.bootstrap, null);
     assert.equal((await q('SELECT 1 FROM search.public_filter_pit_claim WHERE bootstrap=$1', changed)).rowCount, 0);
     await q('ROLLBACK TO changed_receiver');
+    await q('SAVEPOINT mixed_placement');
+    await q('UPDATE core.partition_coverage SET ready=false WHERE singleton');
+    assert.equal((await q('SELECT ready FROM core.partition_coverage WHERE singleton')).rows[0]?.ready, false);
+    assert.equal((await read(wideId))[0]?.status, 'settled');
+    const placementMiss = uid();
+    assert.equal((await attach(wideId, placementMiss, wideId, epoch, true)).rowCount, 0);
+    assert.equal(
+      (await q('SELECT 1 FROM search.public_filter_pit_claim WHERE bootstrap=$1', placementMiss)).rowCount,
+      0,
+    );
+    await q('ROLLBACK TO mixed_placement');
     const setRedirect = (id: string, sequence: number, target: string | null) =>
       q(
         'INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id) VALUES(1,$1,$2,$3,$4)',
@@ -429,6 +451,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       'hidden',
     );
     assert.deepEqual(await readRetained(wideId, lastReceipt), []);
+    assert.deepEqual(await read(wideId, true), []);
     await q('ROLLBACK TO v8_erasure');
 
     await q('SAVEPOINT history_gap');
@@ -447,6 +470,8 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     await q('SAVEPOINT moved_owner');
     await q("UPDATE core.partition SET write_state='fenced' WHERE partition_no=2");
     assert.deepEqual(await readRetained(wideId, lastReceipt), []);
+    assert.deepEqual(await read(wideId), []);
+    assert.deepEqual(await read(wideId, true), []);
     await q('ROLLBACK TO moved_owner');
     // Exercise the release shape check independently of the pointer and identity checks.
     await q('SAVEPOINT item_qualifier');
@@ -459,6 +484,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     await q('ROLLBACK TO item_qualifier');
     await setRedirect(tagged, 1, withdrawn);
     assert.deepEqual(await read(), []);
+    assert.deepEqual(await read(childId, true), []);
     const redirected = uid();
     assert.equal((await attach(childId, redirected, childId, epoch)).rowCount, 0);
     assert.deepEqual(await readRetained(wideId, lastReceipt), []);
@@ -466,4 +492,4 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     await q('ROLLBACK');
     await client.end();
   }
-});
+}, 15_000);

@@ -35,10 +35,13 @@ function liveWithdrawal(
 // Capture checks the placement clock and eight tag lanes alongside the literal
 // proofs. Later roles also reserve up to eight changed identities from those lanes.
 export const DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS = 32 + 1 + 8 + 8;
-export const DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS = 4;
-export const DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS = 64 + 1 + 8;
+const CAPTURE_KEYS = 64 + 1 + 8;
+const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export function discoveryBookWithdrawalTagCount(filter: DiscoveryFilterDocument | undefined): number {
+export function discoveryBookWithdrawalCaptureCost(
+  filter: DiscoveryFilterDocument | undefined,
+  ready: boolean,
+): number {
   const tags = new Set<string>();
   function visit(node: DiscoveryFilterDocument) {
     if ('and' in node) node.and.forEach(visit);
@@ -46,7 +49,12 @@ export function discoveryBookWithdrawalTagCount(filter: DiscoveryFilterDocument 
       for (const value of node.statement.in) tags.add(value);
   }
   if (filter) visit(filter);
-  return Math.min(64, tags.size);
+  if (!ready) return CAPTURE_KEYS + 4 * Math.min(64, tags.size);
+  // Only canonical UUIDs reach the Subject and redirect points. The current
+  // search_subject visibility overlay reads Access for version 8 only.
+  const canonical = [...tags].filter((tag) => CANONICAL_UUID.test(tag));
+  if (canonical.length > 64) return CAPTURE_KEYS + 3 * 64;
+  return CAPTURE_KEYS + 2 * canonical.length + canonical.filter((tag) => tag[14] === '8').length;
 }
 
 /** Each operand is authored SQL from the owning statement, never a request value. */
@@ -56,10 +64,18 @@ export function discoveryBookWithdrawalScope(
   definition: string,
   bootstrap: string,
   consumer: string,
+  ready = false,
 ): string {
   const columns = ['target', 'incarnation', 'definition', 'bootstrap', 'consumer'];
   const proof = scope
     .replace(/\$([1-5])\b/g, (_, slot: string) => `book_withdrawal_arguments.${columns[Number(slot) - 1]}`)
+    .replace('/* book-withdrawal-ready-placement */', ready ? 'AND ready' : '')
+    .replace(
+      '/* book-withdrawal-tag-placement */',
+      ready
+        ? ''
+        : "JOIN core.partition owner ON owner.partition_no=s.route/16 AND owner.write_state='active' AND owner.moved_to IS NULL",
+    )
     .replace('/* discovery-book-withdrawal-live */', () =>
       liveWithdrawal(
         'p.settled_withdrawal',
@@ -101,8 +117,19 @@ export function currentDiscoveryBookWithdrawalCoverage(
 }
 
 /** Persist the immutable Source cut and its exact Search claim together. */
-export const captureDiscoveryBookWithdrawals = readStatement(
-  './public-filter-discovery-book-withdrawal-capture.sql',
-).replace('/* discovery-book-withdrawal-scope */', () =>
+const capture = readStatement('./public-filter-discovery-book-withdrawal-capture.sql');
+export const captureDiscoveryBookWithdrawals = capture.replace('/* discovery-book-withdrawal-scope */', () =>
   discoveryBookWithdrawalScope('i.target', 'i.incarnation', 'i.read_definition', 'NULL::uuid', 'i.search_consumer'),
+);
+export const captureDiscoveryBookWithdrawalsOnReadyPlacement = capture.replace(
+  '/* discovery-book-withdrawal-scope */',
+  () =>
+    discoveryBookWithdrawalScope(
+      'i.target',
+      'i.incarnation',
+      'i.read_definition',
+      'NULL::uuid',
+      'i.search_consumer',
+      true,
+    ),
 );

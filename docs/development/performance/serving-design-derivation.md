@@ -193,9 +193,8 @@ published Books with 64 distinct tags. At the original candidate, the first four
 PIT custody, 70 for page transitions, 50 for the batched originals, 24 for the two coverage-key
 sets, and 26 for the post-window execution join. The final own check adds `103 + 2H` keys
 for `H` distinct homes. The sum through FINAL is at least `1048 + 2H` before refills, PIT
-renewal, or cleanup. Removing the redundant 26-key execution join leaves at least 1,122
-keys for 50 homes and 1,024 even for one home. This request still requires a smaller
-authority path before it can disclose a complete page under the existing limit.
+renewal, or cleanup. Removing the redundant 26-key execution join left at least 1,122
+keys for 50 homes and 1,024 even for one home before the ready-placement change below.
 [Phase ledger](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/continuation.md#book-opening-and-exact-window-completion) ·
 [Final native key accounting](../../../services/kernel/src/semantic/public-filter-coverage-population.ts)
 
@@ -282,13 +281,24 @@ and requested tags. An unavailable receipt leaves the existing exact classificat
 [Publisher](../../../services/kernel/src/search/discovery-publish-book-withdrawal.sql) ·
 [Shared live withdrawal check](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-live.sql)
 
-The wide-page budget remains open. On a ready Core placement, one transactional placement row
-can replace individual active and unmoved home checks. A canonical requested literal then needs
-native Subject and latest-redirect points, plus an erasure point for version-8 identities.
-Dispatch this lower-cost plan only with the ready-placement guard in the same owner snapshot.
-Keep the general placement path with its actual charge. Include a separate all-version-8
-control before claiming the full admitted width. [Placement authority](../../../services/kernel/db/migrations/20261121034620_partition_coverage.sql) ·
-[Erasure overlay](../../../services/kernel/db/semantic/migrations/20261121110600_search_erased_account_agent.sql)
+The ready-placement capture reads one transactional placement row in its own owner snapshot.
+It skips individual active and unmoved home checks, retaining the native Subject and latest
+redirect points and an erasure point for each version-8 literal. The ordinary attachment's
+miss reports readiness for pricing, at a reservation of one extra key. An out-of-date hint
+cannot authorize the cheaper proof. The general path still handles per-home placement.
+With 64 tags, including one version-8 identity, capture now reserves 204 keys, down from 331.
+The previous 50-home ledger implies at least 996 keys through FINAL, before refill,
+PIT renewal or cleanup. With 64 version-8 identities, the same ledger is still at least 1,059.
+[Placement authority](../../../services/kernel/db/migrations/20261121034620_partition_coverage.sql) ·
+[Erasure overlay](../../../services/kernel/db/semantic/migrations/20261121110600_search_erased_account_agent.sql) ·
+[Placement and erasure controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+
+The next comparison should reuse the exact current withdrawal observation inside START and
+FINAL. It already proves the original home, owner epoch, visibility revision, copy settlement
+and sole dirty home in the same snapshot. Keep each role independent and retain the prefix
+change, raw window and candidate controls. Omit any repeated pending-key probe only when the
+same snapshot's parent proof covers the whole child scope, including any expanded text keys.
+Measure the saved work on the all-version-8 control and leave room for subsequent page work.
 
 #### Route measurement
 
