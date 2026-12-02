@@ -1,6 +1,7 @@
 import type { Source } from '@rezics/definitions/bulk';
 import { Type, type Static } from 'typebox';
 import { Value } from 'typebox/value';
+import { PlaceBoundarySourceSchema, type PlaceBoundary } from './boundary-contract.ts';
 
 const closed = { additionalProperties: false } as const;
 const uuid = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
@@ -63,6 +64,9 @@ export const PlaceSnapshotSchema = Type.Object(
     ),
     parents: claimParents,
     countries: Type.Optional(claimParents),
+    japanMunicipalityCodes: Type.Optional(
+      Type.Array(Type.Object({ code: Type.String({ pattern: '^[0-9]{6}$' }), claimId }, closed), { maxItems: 12 }),
+    ),
     address: Type.Optional(PlaceAddressSchema),
     points,
     gaps: Type.Optional(
@@ -70,6 +74,23 @@ export const PlaceSnapshotSchema = Type.Object(
         maxItems: 64,
       }),
     ),
+  },
+  closed,
+);
+export const PlaceDetailsInputSchema = Type.Object({ subjectId: uuid, versionId: Type.Optional(uuid) }, closed);
+export const PlaceDetailsSchema = Type.Object(
+  {
+    subjectId: uuid,
+    versionId: uuid,
+    kind: PlaceKindSchema,
+    names: PlaceSnapshotSchema.properties.names,
+    parents: Type.Array(uuid),
+    address: Type.Optional(PlaceAddressSchema),
+    geometryVersionId: Type.Union([uuid, Type.Null()]),
+    geometrySource: Type.Optional(PlaceBoundarySourceSchema),
+    geometryCitation: Type.Optional(scalar(200)),
+    source: PlaceSourceSchema,
+    citation: scalar(200),
   },
   closed,
 );
@@ -81,7 +102,11 @@ export const PlaceAdoptionSchema = Type.Object(
     expectedVersionId: Type.Union([uuid, Type.Null()]),
     previousSourceSubjectId: Type.Optional(uuid),
     parents: Type.Array(Type.Object({ subjectId: uuid, claimId }, closed), { maxItems: 12 }),
-    geometry: Type.Union([Type.Object({ claimId }, closed), Type.Null()]),
+    geometry: Type.Union([
+      Type.Object({ claimId }, closed),
+      Type.Object({ boundaryCandidateId: uuid }, closed),
+      Type.Null(),
+    ]),
   },
   closed,
 );
@@ -105,7 +130,10 @@ export const PlaceRetirementSchema = Type.Object(
 export type PlaceKind = Static<typeof PlaceKindSchema>;
 export type PlaceAddress = Static<typeof PlaceAddressSchema>;
 export type PlaceSource = Source & Static<typeof PlaceSourceSchema>;
+export type PlaceGeometrySource = PlaceSource | PlaceBoundary['source'];
 export type PlaceSnapshot = Static<typeof PlaceSnapshotSchema>;
+export type PlaceDetailsInput = Static<typeof PlaceDetailsInputSchema>;
+export type PlaceDetails = Static<typeof PlaceDetailsSchema>;
 export type PlaceProposal = Static<typeof PlaceProposalSchema>;
 export type PlaceAdoption = Static<typeof PlaceAdoptionSchema>;
 export type PlaceRetirement = Static<typeof PlaceRetirementSchema>;
@@ -136,9 +164,9 @@ function usable(value: string, bytes: number): boolean {
 
 export function validatePlaceProposal(input: unknown): asserts input is PlaceProposal {
   if (!Value.Check(PlaceProposalSchema, input)) throw new PlaceInputError('Invalid place proposal');
-  const { source, citation, names, parents, points, address, countries, gaps } = input.snapshot;
+  const { source, citation, names, parents, points, address, countries, gaps, japanMunicipalityCodes } = input.snapshot;
   const expected = `https://www.wikidata.org/wiki/Special:EntityData/${source.external_id}.json?revision=${source.record_revision}`;
-  const rows = [...parents, ...points, ...(countries ?? [])];
+  const rows = [...parents, ...points, ...(countries ?? []), ...(japanMunicipalityCodes ?? [])];
   if (
     citation !== expected ||
     !Number.isSafeInteger(Number(source.record_revision)) ||
