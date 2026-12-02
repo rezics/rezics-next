@@ -13064,6 +13064,8 @@
   "subject_relation_unavailable": "Cette relation est indisponible.",
   "subject_relations": "Relations",
   "subject_relations_more": "Plus de relations",
+  "subject_review_profile_followers": "{count} abonnés",
+  "subject_review_profile_reviews": "{count} avis",
   "subject_reviews": "Critiques",
   "subject_reviews_empty": "Aucune critique pour le moment.",
   "subject_reviews_unavailable": "Les critiques ne sont pas encore ouvertes. Dès qu’elles le seront, vous pourrez écrire la première.",

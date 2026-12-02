@@ -34,6 +34,7 @@ import {
 import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
+import { bookReviewReaderAuthor, withBookReviewAuthor } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { storyViewerId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
@@ -97,6 +98,12 @@ const reviewHistogram = Array.from({ length: 21 }, (_, unit) =>
 const reviewMean = reviewHistogram.reduce((sum, count, unit) => sum + count * unit, 0) / reviewCount;
 
 type GameThreadKind = 'review' | 'discussion';
+
+function gameThreadBase(subjectId: string, kind: GameThreadKind) {
+  return 1_000_000 + Number(subjectId.slice(-12)) * 50_000 + (kind === 'review' ? 0 : 25_000);
+}
+
+export const harbourShowcaseReviewId = gameId(gameThreadBase(game.id, 'review'));
 function threadCount(kind: GameThreadKind, subjectId: string) {
   const type = gameSubjectMap.get(subjectId)?.type;
   if (!type || !['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].includes(type) || subjectId === gameSparse.id)
@@ -119,7 +126,7 @@ function threadAt(
     : kind === 'review'
       ? `Playing ${item.labels.en}`
       : `Questions about ${item.labels.en}`;
-  const identity = 1000000 + Number(subjectId.slice(-12)) * 50000 + (kind === 'review' ? 0 : 25000);
+  const identity = gameThreadBase(subjectId, kind);
   const base = communityThread(kind, false, { id: subjectId, label: item.labels.en! });
   const id = gameId(identity + index);
   const row: ReturnType<typeof communityThread> = {
@@ -157,7 +164,9 @@ function threadAt(
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,
   };
-  return primary && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
+  return primary && kind === 'review' && index === 0
+    ? withShowcaseReviewReport(withBookReviewAuthor(row, 2), member)
+    : row;
 }
 const collectionMembers = [game.id, gameId(71), gameId(72)];
 function collections() {
@@ -603,18 +612,7 @@ export const routes: FakeRoute[] = [
       const thread = threadAt(kind, owner, member, index);
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(
-        thread,
-        [],
-        [
-          {
-            id: communityAuthor.id,
-            displayName: communityAuthor.displayName,
-            handle: communityAuthor.handle,
-            avatar: null,
-          },
-        ],
-      );
+      const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
       if (member) {
         page.viewer = { kind: 'account', id: storyViewerId };
         page.watch = { state: 'unavailable', retryable: true };

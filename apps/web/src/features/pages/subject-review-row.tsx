@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { cn } from '@rezics/ui/utils';
 import { Star } from 'lucide-react';
@@ -14,6 +14,18 @@ import { Byline, fullDateTime, timeText } from '../../threads/byline';
 import type { PageAuthor } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
+
+type ReviewProfile = {
+  authorId: string;
+  reviewCount?: number;
+  followerCount?: number;
+  follow?: ReactNode;
+  tags?: readonly string[];
+};
+
+export const SubjectReviewProfileContext = createContext<Readonly<Record<string, ReviewProfile>> | undefined>(
+  undefined,
+);
 
 const disclosureClass =
   'w-fit cursor-pointer rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11';
@@ -150,14 +162,49 @@ export function SubjectReviewRow({
   details: ReactNode;
   actions: ReactNode;
 }) {
+  const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
+  const profile =
+    author?.handle && author.state !== 'deleted' && author.id === suppliedProfile?.authorId
+      ? suppliedProfile
+      : undefined;
   const options = { locale: locale as never };
+  const count = new Intl.NumberFormat(locale);
+  const stats = [
+    profile?.reviewCount === undefined
+      ? null
+      : m.subject_review_profile_reviews({ count: count.format(profile.reviewCount) }, options),
+    profile?.followerCount === undefined
+      ? null
+      : m.subject_review_profile_followers({ count: count.format(profile.followerCount) }, options),
+  ].filter((value) => value !== null);
   return (
     <article
       data-slot="subject-review"
       className="grid min-w-0 gap-4 py-6 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] md:gap-7 md:py-8 lg:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
     >
-      <div data-slot="community-native-author" className="min-w-0 self-start">
-        <Byline author={author} createdAt={thread.createdAt} now={now} showTime={false} locale={locale} />
+      <div
+        data-slot="community-native-author"
+        className="flex min-w-0 flex-wrap items-start justify-between gap-3 self-start md:flex-col"
+      >
+        <Byline
+          author={author}
+          createdAt={thread.createdAt}
+          now={now}
+          showTime={false}
+          locale={locale}
+          className="flex-[1_1_9rem] md:w-full md:flex-auto md:flex-col md:items-start [&_[data-slot=avatar]]:size-11"
+        >
+          {stats.length > 0 && (
+            <span data-slot="subject-review-profile-stats" className="block break-words text-xs">
+              {stats.join(' · ')}
+            </span>
+          )}
+        </Byline>
+        {profile?.follow && (
+          <div data-slot="subject-review-profile-follow" className="max-w-full shrink-0 [&_button]:min-h-11">
+            {profile.follow}
+          </div>
+        )}
       </div>
       <div data-slot="subject-review-content" className="min-w-0 space-y-3">
         <div
@@ -173,16 +220,33 @@ export function SubjectReviewRow({
             {timeText(thread.createdAt, now, locale)}
           </time>
         </div>
-        <ContentItemHeading level={3} className="min-w-0 text-base leading-snug font-semibold wrap-anywhere">
-          <ContentItemTitleLink
-            stretch={false}
-            className={`${linkClass} inline-flex items-center underline-offset-4 hover:underline pointer-coarse:min-h-11`}
-            href={href}
-          >
-            {thread.title || m.threads_untitled({}, options)}
-          </ContentItemTitleLink>
-        </ContentItemHeading>
+        {thread.title && (
+          <ContentItemHeading level={3} className="min-w-0 text-base leading-snug font-semibold wrap-anywhere">
+            <ContentItemTitleLink
+              stretch={false}
+              className={`${linkClass} inline-flex items-center underline-offset-4 hover:underline pointer-coarse:min-h-11`}
+              href={href}
+            >
+              {thread.title}
+            </ContentItemTitleLink>
+          </ContentItemHeading>
+        )}
         <SubjectReviewBody key={thread.postRevisionId ?? thread.summary} thread={thread} href={href} locale={locale} />
+        {profile?.tags?.length ? (
+          <ul
+            data-slot="subject-review-tags"
+            className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-muted-foreground"
+          >
+            {profile.tags.map((tag) => (
+              <li key={tag}>{tag}</li>
+            ))}
+          </ul>
+        ) : null}
+        {!thread.title && (
+          <a className={`${linkClass} inline-block text-sm`} href={href}>
+            {m.board_feed_open_thread({}, options)}
+          </a>
+        )}
         {details}
         {actions}
       </div>
