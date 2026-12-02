@@ -361,7 +361,13 @@ labels, totals, credentials or viewer advice. When the ceiling drops an older wi
 suffix and First window deliberately starts at the first address. A direct cursor link has no invented predecessor
 or absolute window number. An ancestor token cannot become a forward continuation. Return and browser traversal
 re-read one native address with no-store; a restart/refusal never replays the chain or falls back to Global. Opening
-an existing native result route uses normal browser return, which restores only addresses and re-reads current data.
+an existing native result route uses normal browser return, which restores the address and re-reads current data.
+Keyboard activation of a Book title on a continued homepage overlay page also remembers its localized Subject
+link in memory. Back uses the original entry, current reader and cursor. After that page is ready, focus returns
+once to the unique matching title link or to Results if the link is gone. The composer keeps keyboard focus in the
+dialog while the page is loading. Subsequent interaction retires the handoff. The overlay retains its ordinary
+scroll restoration. Discover / Search / Book Results provides Overlay Book Return Desktop and Overlay Book Return
+Phone interactions for the mounted journey.
 Query, ordered languages, predicates, scope and rating population remain in every window address. Activated page
 navigation owns one request-keyed focus handoff to surviving navigation/recovery or the named result region; reader,
 locale or request replacement, cancellation, leaving Search and a reader's focus move retire that handoff.
