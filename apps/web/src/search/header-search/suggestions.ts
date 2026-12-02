@@ -1,3 +1,4 @@
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import type { SuggestionResult } from '../suggestions';
 import type { SearchScope } from './types';
 import { problem } from '../../media/kernel';
@@ -13,6 +14,18 @@ export type HeaderSuggestionLoader = (
   scope?: SearchScope,
   fields?: readonly [string, string][],
 ) => Promise<SuggestionResult>;
+
+/** The prefix operation can express one exact Book catalogue type and ordered display languages. */
+export function admittedBookSuggestionType(fields: readonly [string, string][] = []): string | undefined {
+  let type: string | undefined;
+  for (const [key, value] of fields) {
+    if (key === 'syntax' || key === 'language') continue;
+    if (key !== 'type' || type !== undefined || !BOOK_CATALOGUE_TYPES.some((admitted) => admitted === value))
+      return undefined;
+    type = value;
+  }
+  return type;
+}
 
 /** Keep the browser list bounded even when a test or future producer returns more than the server cap. */
 export async function readHeaderSuggestions(
@@ -66,7 +79,13 @@ async function requestSuggestions(signal: AbortSignal, params: URLSearchParams):
 
 export const loadGlobalHeaderSuggestions: HeaderSuggestionLoader = async (query, locale, signal, scope, fields) => {
   if (scope) throw new Error('Scoped suggestions are unavailable');
-  return requestSuggestions(signal, suggestionUrl(query, locale, fields, false));
+  const params = suggestionUrl(query, locale, fields, false);
+  if (fields?.some(([key]) => key === 'type')) {
+    const type = admittedBookSuggestionType(fields);
+    if (!type) throw problem(422, 'unsupported_query', 'This typeahead query is unavailable');
+    params.set('filter', JSON.stringify({ type: { in: [type] } }));
+  }
+  return requestSuggestions(signal, params);
 };
 
 export const loadScopedHeaderSuggestions: HeaderSuggestionLoader = async (query, locale, signal, scope, fields) => {

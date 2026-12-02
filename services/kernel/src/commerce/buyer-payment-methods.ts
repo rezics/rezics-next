@@ -369,7 +369,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
     setupId: string,
     includeSecret: boolean,
   ): Promise<BuyerPaymentSetup> {
-    let { setup, profile } = await currentSetup(context, key, setupId);
+    let { setup, profile }: { setup: Setup; profile: Profile } = await currentSetup(context, key, setupId);
     if (setup.state !== 'pending') return setupView(setup);
     if (!includeSecret && setup.setupIntentId === null)
       return expired(profile, setup) ? recoveryRequired(setup) : setupView(setup);

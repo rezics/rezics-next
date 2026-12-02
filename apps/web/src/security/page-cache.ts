@@ -232,6 +232,7 @@ export function isPageCacheRequest(request: Request): boolean {
     isPublicPageGetRequest(request) &&
     !request.headers.has('cookie') &&
     !request.headers.has('authorization') &&
+    !/(?:^|\/)collections\/[^/]+\/members\/[^/]+\/?$/u.test(new URL(request.url).pathname) &&
     !(
       isCollectionPage(request) &&
       [...new URL(request.url).searchParams].some(

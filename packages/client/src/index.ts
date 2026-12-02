@@ -56,6 +56,12 @@ export {
   geoPlaceAdopt,
   geoPlacePropose,
   geoPlaceRetire,
+  geoSearchClusters,
+  geoZoneClusters,
+  type GeoScopedClusterResult,
+  type GeoScopedSearchBody,
+  type GeoScopedZoneBody,
+  type GeoScopedZoneOptions,
   type GeoCommandOptions,
   type GeoReadOptions,
 } from './geo.ts';

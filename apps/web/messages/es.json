@@ -3866,6 +3866,8 @@
   "geography_basemap_unavailable": "No hay un mapa base disponible para esta vista.",
   "geography_check_access": "Volver a comprobar el acceso",
   "geography_cities": "Ciudades",
+  "geography_cluster_results": "{count} ubicaciones coincidentes",
+  "geography_cluster_scope": "Los grupos reúnen todas las ubicaciones que coinciden en esta vista del mapa.",
   "geography_clear": "Borrar filtros",
   "geography_copy_link": "Copiar enlace al mapa",
   "geography_details_failed": "No se pudieron cargar los detalles de la ubicación.",

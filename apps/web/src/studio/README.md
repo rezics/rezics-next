@@ -1133,9 +1133,11 @@ owns invocation evidence.
 Decision: Book Studio freezes the admitted catalogue, exact draft and known release (including proven absence) at
 explicit review, prepares the whole draft or an explicit selection in bounded interruptible steps, and seals only
 native candidate readiness.
-The existing release stays current. Pause stops before another request. An ambiguous command retains its exact body,
-step and key in memory for replay. Only the stage locator is added to the private Studio URL. Placements, command
-bodies and credentials stay out of browser storage and the address.
+The existing release stays current. Resume changes in place to “Pause after this step” so a keyboard user can
+pause while an advance is waiting for its reply. The issued step settles and the loop stops before sending another.
+If the author moves focus while waiting, the phase update preserves that choice.
+An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to
+the private Studio URL. Placements, command bodies and credentials stay out of browser storage and the address.
 
 On `/studio`, the installed TanStack browser history (`@tanstack/history` 1.162.5) notifies Router subscribers when
 `window.history.replaceState` changes the address. Studio reads the updated `stageId` from route search. When the
@@ -1154,7 +1156,8 @@ narrow Storybook stories exercise a controller fixture. The existing 390px `page
 shows the signed-in workbench with its publication section collapsed.
 
 The mounted-entry regression holds Start open across the browser history notification and checks same-command
-retry, stage replacement and return after departure. After integration the dev verifier can run
+retry, stage replacement and return after departure. The mounted view case uses Enter to resume, Space to pause
+an outstanding advance and Shift+Tab to leave the control during a later advance. The dev verifier can run
 `bun run --cwd apps/web test tests/studio-hosted-release-preparation.test.tsx`. When browser and native capacity
 is available, use the ordinary signed-in `/studio` preparation entry and observe Start settle before reloading.
 

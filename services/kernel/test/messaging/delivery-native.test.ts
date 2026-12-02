@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
+import { openMessagingDeliveryCursor, sealMessagingDeliveryCursor } from '../../src/messaging/delivery-cursor.ts';
 import deliveryRead from '../../src/messaging/delivery-read.sql';
 import type { NativeMessagingDeliveryPage } from '../../src/messaging/delivery-store.ts';
-import { createNativeContentSystemWithWriteRateOverrides } from '../content/support/native-system.ts';
+import { createNativeContentSystemWithWriteRateOverrides, nativeGrantor } from '../content/support/native-system.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
@@ -10,6 +11,7 @@ const prefix = '/v1/messaging';
 const conversations = `${prefix}/conversations`;
 const gate = 'gate:messaging';
 const pageSize = 32;
+const retainedPositions = 512;
 
 type Viewer = { bearer: string };
 type Conversation = { id: string; membershipId: string };
@@ -68,6 +70,29 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
 
   const sync = (viewer: Viewer, after?: string, wait?: boolean) =>
     json<NativeMessagingDeliveryPage>(viewer, changesPath(after, wait));
+
+  async function pollAcross<T>(viewer: Viewer, cursor: string, transition: () => Promise<T>) {
+    const observer = observeSql(pool);
+    const firstRead = observer.hold({ statement: deliveryRead.sql }, 'after');
+    const pending = handle(viewer, changesPath(cursor, true));
+    try {
+      await Promise.race([
+        firstRead.entered,
+        pending.then((response) => {
+          throw new Error(`Messaging wait missed its first snapshot: ${response.status}`);
+        }),
+      ]);
+      const result = await transition();
+      firstRead.release();
+      const response = await pending;
+      const reads = observer.records.filter(({ statement }) => statement === deliveryRead.sql).length;
+      return { result, response, reads };
+    } finally {
+      firstRead.release();
+      await pending.catch(() => {});
+      await observer.close();
+    }
+  }
 
   try {
     await installIdentityGrants(pool, PLATFORM_RESOURCE.id, sender.actor.accountId, [gate]);
@@ -167,35 +192,118 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
     });
     await json(desktop, `${groupPath}/messages`, 404);
 
-    // Park the first empty snapshot, revoke the exact grant, then let the waiting request recheck.
+    // A send committed after the first empty snapshot reaches the pending device on its second read.
+    const live = await pollAcross(desktop, afterExit.cursor, () =>
+      json<Message>(
+        sender,
+        `${directPath}/messages`,
+        200,
+        'POST',
+        sendInput(direct.membershipId, 'Committed during wait'),
+      ),
+    );
+    const livePage = (await live.response.json()) as NativeMessagingDeliveryPage;
+    expect(live.response.status, JSON.stringify(livePage)).toBe(200);
+    expect(live.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(live.reads).toBe(2);
+    expect(livePage).toMatchObject({
+      changes: [messageChange(direct.id, live.result.id, true)],
+      hasMore: false,
+      reset: false,
+    });
+    expect((await sync(phone, afterExit.cursor)).changes).toEqual(livePage.changes);
+
+    // Five authorized waits compete for the same account's four idle slots.
+    const devices = [phone, desktop, phone, desktop, phone];
     const observer = observeSql(pool);
-    const firstRead = observer.hold({ statement: deliveryRead.sql }, 'after');
-    const pending = handle(desktop, changesPath(afterExit.cursor, true));
+    const snapshots = devices.map((_, index) =>
+      observer.hold({ statement: deliveryRead.sql, occurrence: index + 1 }, 'after'),
+    );
+    const barriers = [...snapshots];
+    const waits = devices.map((viewer) => handle(viewer, changesPath(livePage.cursor, true)));
+    const first = Promise.race(waits);
+    const completedEarly = first.then((response) => {
+      throw new Error(`Messaging capacity request finished before its empty transaction committed: ${response.status}`);
+    });
+    const readCount = () => observer.records.filter(({ statement }) => statement === deliveryRead.sql).length;
     try {
-      await Promise.race([
-        firstRead.entered,
-        pending.then((response) => {
-          throw new Error(`Messaging wait missed its first snapshot: ${response.status}`);
-        }),
-      ]);
-      await json(phone, '/v1/grants:revoke', 200, 'POST', {
+      await Promise.race([Promise.all(snapshots.map(({ entered }) => entered)), completedEarly]);
+      // Wait for all COMMIT results before releasing the requests together into idle admission.
+      const commits = devices.map((_, index) => observer.hold({ statement: 'COMMIT', occurrence: index + 1 }, 'after'));
+      barriers.push(...commits);
+      for (const snapshot of snapshots) snapshot.release();
+      await Promise.race([Promise.all(commits.map(({ entered }) => entered)), completedEarly]);
+      for (const commit of commits) commit.release();
+
+      expect((await first).status).toBe(200);
+      expect(readCount()).toBe(5);
+      for (const response of await Promise.all(waits)) {
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('private, no-store');
+        expect(await response.json()).toEqual({ ...livePage, changes: [] });
+      }
+      expect(readCount()).toBe(9);
+    } finally {
+      for (const barrier of barriers) barrier.release();
+      await Promise.allSettled(waits);
+      await observer.close();
+    }
+
+    // Revoking the exact grant after the first empty snapshot stops the second read.
+    const revoked = await pollAcross(desktop, livePage.cursor, () =>
+      json(nativeGrantor(system), '/v1/grants:revoke', 200, 'POST', {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id: recipientId },
         actions: [gate],
         valid: '(,)',
-      });
-      firstRead.release();
-      const denied = await pending;
-      const problem = await denied.json();
-      expect(denied.status, JSON.stringify(problem)).toBe(403);
-      expect(problem).toMatchObject({ code: 'platform_closed' });
-      expect(denied.headers.get('cache-control')).toBe('private, no-store');
-      expect(observer.records.filter(({ statement }) => statement === deliveryRead.sql)).toHaveLength(1);
-    } finally {
-      firstRead.release();
-      await pending.catch(() => {});
-      await observer.close();
-    }
+      }),
+    );
+    const problem = await revoked.response.json();
+    expect(revoked.response.status, JSON.stringify(problem)).toBe(403);
+    expect(problem).toMatchObject({ code: 'platform_closed' });
+    expect(revoked.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(revoked.reads).toBe(1);
+
+    // Seed the full retained tail, then cross its boundary through an ordinary group send.
+    const senderId = sender.actor.accountId;
+    await pool.query('DELETE FROM messaging.delivery_change WHERE account_id = $1', [senderId]);
+    await pool.query('UPDATE messaging.delivery_head SET position = $2 WHERE account_id = $1', [
+      senderId,
+      retainedPositions,
+    ]);
+    await pool.query(
+      `INSERT INTO messaging.delivery_change (account_id, position, kind)
+       SELECT $1, position, 'conversations' FROM generate_series(1, $2::integer) AS positions(position)`,
+      [senderId, retainedPositions],
+    );
+    const tail = await json<Message>(
+      sender,
+      `${groupPath}/messages`,
+      200,
+      'POST',
+      sendInput(group.membershipId, 'Moves the retention boundary'),
+    );
+    const cursorAt = (position: number) => sealMessagingDeliveryCursor(system.tokenKeys, senderId, String(position));
+    const positionOf = (cursor: string) => openMessagingDeliveryCursor(system.tokenKeys, senderId, cursor);
+    const oldest = await sync(sender, cursorAt(1));
+    expect(oldest).toMatchObject({
+      changes: Array.from({ length: pageSize }, () => ({ kind: 'conversations' })),
+      hasMore: true,
+      reset: false,
+    });
+    expect(positionOf(oldest.cursor)).toBe(String(1 + pageSize));
+    const expired = await sync(sender, cursorAt(0), true);
+    expect(expired).toMatchObject({ changes: [], hasMore: false, reset: true });
+    expect(positionOf(expired.cursor)).toBe(String(retainedPositions + 1));
+    expect((await sync(sender, cursorAt(retainedPositions))).changes).toEqual([
+      messageChange(group.id, tail.id, false),
+    ]);
+    const retained = await pool.query(
+      `SELECT count(*)::integer AS count, min(position)::integer AS oldest, max(position)::integer AS newest
+       FROM messaging.delivery_change WHERE account_id = $1`,
+      [senderId],
+    );
+    expect(retained.rows).toEqual([{ count: retainedPositions, oldest: 2, newest: retainedPositions + 1 }]);
   } finally {
     await system.close();
   }

@@ -3866,6 +3866,8 @@
   "geography_basemap_unavailable": "此範圍沒有可用的底圖。",
   "geography_check_access": "重新確認存取權限",
   "geography_cities": "城市",
+  "geography_cluster_results": "{count} 個符合條件的地點",
+  "geography_cluster_scope": "分組彙整目前地圖範圍內所有符合條件的地點。",
   "geography_clear": "清除篩選",
   "geography_copy_link": "複製地圖連結",
   "geography_details_failed": "無法載入位置詳細資訊。",

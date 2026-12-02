@@ -73,7 +73,7 @@ export function searchFormFields(search: Record<string, unknown>): [string, stri
   };
 
   if (search.syntax === 'advanced') append('syntax', search.syntax);
-  if (typeof search.type === 'string' && search.type) append('type', search.type);
+  if (search.type !== '') append('type', search.type);
   if (search.sort === 'rating' || search.sort === 'distance') append('sort', search.sort);
   append('geo', search.geo);
   if (typeof search[RATING_POPULATION_FIELD] === 'string' && search[RATING_POPULATION_FIELD] !== '')

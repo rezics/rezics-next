@@ -3866,6 +3866,8 @@
   "geography_basemap_unavailable": "Aucun fond de carte n’est disponible pour cette vue.",
   "geography_check_access": "Vérifier à nouveau l’accès",
   "geography_cities": "Villes",
+  "geography_cluster_results": "{count} lieux correspondants",
+  "geography_cluster_scope": "Les groupes réunissent tous les lieux correspondants dans cette vue de la carte.",
   "geography_clear": "Effacer les filtres",
   "geography_copy_link": "Copier le lien de la carte",
   "geography_details_failed": "Impossible de charger les détails du lieu.",
