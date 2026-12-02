@@ -20,6 +20,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { boardRowAnchor } from '../../../threads/board-navigation';
 import { threadHref } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
+import { mountedReplyEditor } from './reply-editor-interaction';
 
 const boardPath = `/boards/${conversationBoardId}?sort=hot&cursor=${encodeURIComponent(conversationBoardCursor)}`;
 const meta = {
@@ -32,6 +33,19 @@ const meta = {
 } satisfies Meta<typeof PageStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+async function typeReply(view: ReturnType<typeof within>, response: string) {
+  const editor = await mountedReplyEditor(view);
+  await userEvent.click(editor);
+  await expect(editor).toHaveFocus();
+  await userEvent.keyboard(response);
+  // Leave the editor so the native snapshot can settle before any command is attempted.
+  await userEvent.tab();
+  const send = view.getByRole('button', { name: m.thread_write_send() });
+  await waitFor(() => expect(send).toBeEnabled());
+  await expect(editor).toHaveTextContent(response.trim());
+  return { editor, send };
+}
 
 export const BoardBranchReplyReturn: Story = {
   tags: ['interaction'],
@@ -61,11 +75,9 @@ export const BoardBranchReplyReturn: Story = {
     const post = canvasElement.querySelector<HTMLElement>(`#post-${selected.id}`)!;
     await userEvent.click(within(post).getByRole('button', { name: m.thread_reply_to_post() }));
 
-    const editor = await view.findByRole('textbox', { name: m.thread_reply_label() });
     const response = 'The pause makes room for another reader. I noticed it in our translation too.';
-    await userEvent.click(editor);
-    await userEvent.keyboard(response);
-    await userEvent.click(view.getByRole('button', { name: m.thread_write_send() }));
+    const { send } = await typeReply(view, response);
+    await userEvent.click(send);
     await view.findByText(response, { exact: true });
     const back = view.getByRole('link', { name: m.board_reading_return() });
     await expect(back).toHaveAttribute('href', origin);
@@ -81,12 +93,10 @@ export const LongDraftStaysLocal: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: conversationDiscussion.title! });
-    const editor = await view.findByRole('textbox', { name: m.thread_reply_label() });
     const key = canvasElement.querySelector<HTMLInputElement>('input[name="idempotency_key"]')!;
     const initialKey = key.value;
     const response = 'A translation can preserve an event and still change the time we spend with it. '.repeat(12);
-    await userEvent.click(editor);
-    await userEvent.keyboard(response);
+    const { editor } = await typeReply(view, response);
     const opening = canvasElement.querySelector<HTMLElement>('[data-conversation-row="0"]')!;
     await userEvent.click(within(opening).getByRole('button', { name: m.thread_branch_collapse({ count: 3 }) }));
     await expect(editor).toHaveTextContent(response.trim());
@@ -104,13 +114,11 @@ export const ReplyFailureThenExactRetry: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: conversationFailure.title! });
-    const editor = await view.findByRole('textbox', { name: m.thread_reply_label() });
     const response = 'The illustration can wait; the supplied text is enough for my response.';
-    await userEvent.click(editor);
-    await userEvent.keyboard(response);
+    const { editor, send } = await typeReply(view, response);
     const key = canvasElement.querySelector<HTMLInputElement>('input[name="idempotency_key"]')!;
     const sentKey = key.value;
-    await userEvent.click(view.getByRole('button', { name: m.thread_write_send() }));
+    await userEvent.click(send);
     const retry = await view.findByRole('button', { name: m.thread_recovery_retry_original() });
     await expect(editor).toHaveTextContent(response);
     await expect(key.value).toBe(sentKey);
