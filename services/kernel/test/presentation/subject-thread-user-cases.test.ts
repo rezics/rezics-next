@@ -100,7 +100,7 @@ async function contribution(
 }
 
 beforeAll(async () => {
-  fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
+  fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native', localShowcaseBoardCreation: true });
   await fixture.grant('steward', ['board:create'], PAGE_GLOBAL_CONTEXT);
   subject = (await fixture.createSubject('schema:Book', 'Composed native discussion and review')).id;
   const concept = await fixture.createSubject('skos:Concept', 'Native community topic');

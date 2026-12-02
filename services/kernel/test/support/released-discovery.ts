@@ -264,6 +264,7 @@ export async function createReleasedDiscoveryFixture(
     searchWorker?: 'owned-child';
     subjectSubscriptionProtocol?: 1;
     writeRateOverrides?: string;
+    localShowcaseBoardCreation?: boolean;
   } = {
     version: releasedDiscoveryVersion,
   },
@@ -367,6 +368,7 @@ export async function createReleasedDiscoveryFixture(
     {
       strictCleanup: true,
       clock: kernelClock,
+      ...(options.localShowcaseBoardCreation ? { localShowcaseBoardCreation: true } : {}),
       ...(options.kernelPool ? { kernelPool: options.kernelPool } : {}),
       ...(native ? { isolatedAuth: true, linkProjection: 'external' } : {}),
       beforeClose: async () => {
