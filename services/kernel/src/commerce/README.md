@@ -532,6 +532,41 @@ orders, followed by at most one same-route unique-order entitlement probe per se
 history walk, global Session index or client held across foreign/provider reads. Indexed blocks are
 `O((k+1) * L(N))` with bounded page sorting, not constant physical latency.
 
+### Buyer payment methods
+
+The [private payment-profile rail](payment-profile-provider.md) serves the admitted account's settings. The buyer
+home binds one profile to the exact account, configured Stripe namespace and test mode. Each setup captures the
+versioned affirmative on-session consent and its time, a routed attempt and a digest of the original request key.
+A buyer can recover one pending setup and have up to eight attached or removing methods on the installed rail.
+All point reads and mutations constrain the buyer account even when two accounts have the same route.
+
+Separate buyer-home commands arm Stripe Customer and SetupIntent creation before their first possible dispatch.
+They reauthorize before a same-key result and each persisted transition. Provider I/O runs after the native
+transaction has released its connection. A lost acknowledgment replays the immutable provider request within
+23 hours. After that cutoff, a missing Customer locator requires a positive exact metadata match. A missing
+SetupIntent locator stays in recovery without another create. An exact recorded SetupIntent remains retrievable
+after the cutoff. Provider-confirmed success and current attachment of the exact method commit in one native
+transition. An unresolved or canceled setup does not enter the saved-method list.
+
+The browser gets a SetupIntent secret only for a current pending handoff. The native journal retains provider
+locators only as needed for setup, attached-method display and recovery. Stripe supplies current brand, last
+four digits and expiration for at most eight exact attachments. A second buyer-home snapshot suppresses
+superseded ready views. Nothing persists the form values, provider card summary or client secret. The account
+and partition are rechecked before private state is returned.
+
+Removal first withholds redisplay, then detaches the exact attested provider method. A provider-confirmed
+detachment clears the method locator. A missing acknowledgement retains the original operation so the buyer
+can retry it. Old setup and removal replays do not attach a method again.
+
+A committed Account tombstone fences every buyer write. The Commerce erasure worker uses its explicitly
+installed test rail to verify and remove the associated Stripe Customer, then clears the local method and setup
+journals in bounded pages. If a Customer request may have been sent and the locator is missing, an exact
+positive lookup can authorize deletion. Search absence and an unavailable or mismatched rail preserve pending
+provider custody. Financial custody proceeds through the separate order retention path. A provider transport
+failure can retry through the native erasure step once financial cleanup reaches its pending state. A later
+explicit resume uses the same captured provider binding. A positive cleanup clears its exact blocker and
+preserves outstanding financial and shared-history custody.
+
 ## Seller and provider boundary
 
 Use one direct US Stripe account, hosted Checkout and Managed Payments with **REZICS as direct licensed seller**.
