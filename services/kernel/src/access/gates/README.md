@@ -93,6 +93,13 @@ which holds the viewer's authenticated identity evidence. The read additionally 
 operation markers enable shell journeys without inferring endpoint support from group admission; native exposure and
 authorization stay unchanged. They add no Access or SQL calls. The read sends `cache-control: no-store`.
 
+Studio calls this read with `X-Rezics-Studio-Feature: studio_device_drafts` or `studio_book_import` for a
+fresh, targeted admission. The response contains only the requested group when the current account holds its
+direct Global identity grant. Device drafts require the installed `post:revise` scope. Book import requires
+`thread:create` and `post:revise`. These groups appear in Global grant management and stay closed to broad grants
+and platform opening. The normal discovery read has no Studio feature probes. The receiving Studio operation still
+checks the selected Post or Book with the existing native owner.
+
 ## Current management configuration
 
 `GET /v1/platform/exposure/management` (`exposure.read_management`) declares public exposure and the nonanonymous
