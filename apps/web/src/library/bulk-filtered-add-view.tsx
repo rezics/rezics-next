@@ -267,7 +267,10 @@ function FilteredAddLifetime({
         : null;
   if (!owner.isCurrent() || !(isCurrent?.() ?? true)) return null;
   return (
-    <section aria-label={m.library_filtered_add_heading()} className="min-w-0 space-y-3 rounded-xl border p-3">
+    <section
+      aria-label={m.library_filtered_add_heading()}
+      className={`min-w-0 space-y-3${journey ? ' rounded-xl border p-3' : ''}`}
+    >
       <h2 ref={stageHeading} tabIndex={-1} className="font-semibold">
         {m.library_filtered_add_heading()}
       </h2>

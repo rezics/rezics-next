@@ -94,7 +94,11 @@ export const Zone: Story = {
     sections: { label: sectionLabel, links: sectionLinks },
   },
   play: async ({ canvasElement }) => {
-    const tile = within(within(canvasElement).getByRole('article', { name: book.name.en }));
+    const frame = within(canvasElement).getByRole('article', { name: book.name.en });
+    const style = getComputedStyle(frame);
+    await expect(style.boxShadow).toBe('none');
+    await expect(style.borderWidth).toBe('0px');
+    const tile = within(frame);
     await expect(tile.getByRole('heading', { name: book.name.en, level: 2 })).toHaveAttribute('lang', 'en');
     await expect(tile.getByRole('link', { name: `${openLabel} ${book.name.en}` })).toHaveAttribute('href', bookHref);
     await expect(tile.getByText(book.deck.en)).toBeVisible();

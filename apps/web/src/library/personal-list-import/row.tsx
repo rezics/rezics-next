@@ -194,7 +194,7 @@ export function VndbRowReview({
         {(action === 'state' || action === 'progress') && !notMappable ? (
           <div className="space-y-3">
             {row.target ? (
-              <div className="space-y-2 rounded-md border p-3">
+              <div className="min-w-0 space-y-2">
                 <p className="h-auto break-words text-sm">{m.library_vndb_target_id({ id: row.target.targetId })}</p>
                 <ImportAction
                   type="button"

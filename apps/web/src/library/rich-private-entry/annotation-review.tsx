@@ -52,7 +52,7 @@ function ReviewField({
   onEdit: () => void;
 }) {
   return (
-    <div className="min-w-0 space-y-3 rounded-md border p-3">
+    <div className="min-w-0 space-y-3 border-t border-border pt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="font-medium">{label}</h4>
         <span className="rounded-md bg-muted px-2 py-1 text-sm">{change}</span>
@@ -182,7 +182,7 @@ export function AnnotationReview({
 /** Confirmed values are rendered from the native response, never from the submitted draft. */
 export function AnnotationSaved({ entry }: { entry: PersonalEntry }) {
   return (
-    <div className="space-y-3 rounded-md border p-3" role="status">
+    <div className="space-y-3 border-t border-border pt-3" role="status">
       <h3 className="font-semibold">{m.library_annotation_saved()}</h3>
       <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
         <div className="min-w-0">

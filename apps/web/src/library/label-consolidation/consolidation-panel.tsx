@@ -274,7 +274,7 @@ export function ConsolidationPanel({
 
               {!confirmation ? (
                 <>
-                  <details className="rounded-md border px-3">
+                  <details className="min-w-0 border-t border-border">
                     <LibraryDisclosureSummary className="py-3">
                       {m.library_selection_heading()} · {m.library_selection_count({ count: picked.length })}
                     </LibraryDisclosureSummary>
@@ -404,9 +404,9 @@ function SelectedAssignments({
           <span className="text-sm text-muted-foreground">{m.library_selection_count({ count: picked.length })}</span>
         </div>
       ) : null}
-      <ol className="space-y-2">
+      <ol role="list" className="divide-y divide-border">
         {picked.map((item) => (
-          <li key={item.selected.assignmentId} className="min-w-0 rounded-md border px-3 py-2">
+          <li key={item.selected.assignmentId} className="min-w-0 py-2">
             <span className="h-auto block break-words font-medium">{item.title}</span>
             <code className="mt-1 block break-all text-xs text-muted-foreground">
               {item.selected.subjectId} · {item.selected.assignmentId} · {item.selected.revision}
@@ -519,7 +519,7 @@ function ResultAssignment({
   onUndoSubmit(event: FormEvent<HTMLFormElement>): void;
 }) {
   return (
-    <li data-consolidation-result={item.status} className="min-w-0 rounded-md border p-3 sm:p-4">
+    <li data-consolidation-result={item.status} className="min-w-0 border-t border-border py-3">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <span className="h-auto break-words font-medium">{title}</span>
         <span className="text-sm">{stateLabel(item.status)}</span>

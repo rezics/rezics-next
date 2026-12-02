@@ -819,7 +819,7 @@ export function LabelsPageView({
         action={mutationPath}
         onSubmit={onSubmit}
         noValidate
-        className="space-y-3 rounded-xl border bg-muted/20 p-4 sm:p-5"
+        className="min-w-0 space-y-3 border-t border-border pt-4"
         aria-label={m.library_label_create()}
         data-label-create
       >

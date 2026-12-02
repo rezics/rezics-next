@@ -66,10 +66,10 @@ export function ContextLabelRows({
             key={row.id}
             id={row.id}
             disabled={disabled}
-            className="min-w-0 space-y-3 rounded-lg border border-border p-3"
+            className="min-w-0 space-y-3 border-b border-border pb-4"
             data-context-label-row={row.id}
           >
-            <legend className="px-1 text-sm font-semibold">{nameText}</legend>
+            <legend className="text-sm font-semibold">{nameText}</legend>
             <Field data-invalid={issue === 'language' || issue === 'duplicate' || undefined}>
               <FieldLabel htmlFor={languageId}>{languageText}</FieldLabel>
               <SharedSelect.Select

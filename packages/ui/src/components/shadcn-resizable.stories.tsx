@@ -19,7 +19,7 @@ const Pane = ({ children }: { children: string }) => (
 export const Horizontal: Story = {
   args: { orientation: 'horizontal', children: null },
   render: (args) => (
-    <ResizablePanelGroup {...args} className="max-w-md rounded-2xl border" style={{ height: 200 }}>
+    <ResizablePanelGroup {...args} className="max-w-md" style={{ height: 200 }}>
       <ResizablePanel defaultSize="30%" minSize="20%">
         <Pane>Shelves</Pane>
       </ResizablePanel>
@@ -43,7 +43,7 @@ export const Horizontal: Story = {
 export const Vertical: Story = {
   args: { orientation: 'vertical', children: null },
   render: (args) => (
-    <ResizablePanelGroup {...args} className="max-w-md rounded-2xl border" style={{ height: 260 }}>
+    <ResizablePanelGroup {...args} className="max-w-md" style={{ height: 260 }}>
       <ResizablePanel defaultSize="40%">
         <Pane>简介</Pane>
       </ResizablePanel>
@@ -65,7 +65,7 @@ export const Vertical: Story = {
 export const Disabled: Story = {
   args: { orientation: 'horizontal', children: null },
   render: (args) => (
-    <ResizablePanelGroup {...args} className="max-w-md rounded-2xl border" style={{ height: 160 }}>
+    <ResizablePanelGroup {...args} className="max-w-md" style={{ height: 160 }}>
       <ResizablePanel defaultSize="50%">
         <Pane>Fixed left</Pane>
       </ResizablePanel>

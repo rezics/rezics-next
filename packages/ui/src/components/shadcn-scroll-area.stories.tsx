@@ -40,7 +40,7 @@ const Shelf = () => (
 
 export const Vertical: Story = {
   render: () => (
-    <ScrollArea className="h-56 w-72 rounded-2xl border" aria-label="Shelf">
+    <ScrollArea className="h-56 w-72" aria-label="Shelf">
       <Shelf />
     </ScrollArea>
   ),
@@ -55,7 +55,7 @@ export const Vertical: Story = {
 
 export const Horizontal: Story = {
   render: () => (
-    <ScrollArea className="w-72 rounded-2xl border whitespace-nowrap" aria-label="Covers">
+    <ScrollArea className="w-72 whitespace-nowrap" aria-label="Covers">
       <div className="flex w-max gap-3 p-4 text-sm">
         {titles.map((title) => (
           <figure key={title} className="grid h-24 w-28 place-items-center rounded-xl bg-muted p-2 text-center">
@@ -76,7 +76,7 @@ export const Horizontal: Story = {
 
 export const ShortContent: Story = {
   render: () => (
-    <ScrollArea className="h-56 w-72 rounded-2xl border" aria-label="Short shelf">
+    <ScrollArea className="h-56 w-72" aria-label="Short shelf">
       <p className="p-4 text-sm">暂无作品。No Works yet.</p>
     </ScrollArea>
   ),

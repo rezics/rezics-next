@@ -153,7 +153,7 @@ export function BuiltinCollectionMetadata({
     );
 
   return (
-    <form className="mt-3 grid max-w-xl gap-3 rounded-lg border p-4" onSubmit={(event) => void send(event)}>
+    <form className="mt-3 grid max-w-xl gap-3" onSubmit={(event) => void send(event)}>
       <Field>
         <FieldLabel htmlFor={titleId}>{m.library_collection_title()}</FieldLabel>
         <Input

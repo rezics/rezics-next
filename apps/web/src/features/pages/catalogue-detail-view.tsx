@@ -13,7 +13,8 @@ import { GameReleaseRequirements, GameRequirementsEditions } from '../catalogue/
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { projectSoftwareReleaseHistory } from '../catalogue/software-releases/model';
 import { SoftwareReleaseHistory } from '../catalogue/software-releases/view';
-import { SubjectGalleryTab, type SubjectGalleryMessages } from '../catalogue/subject-gallery/view';
+import { galleryCopy } from '../catalogue/subject-gallery/copy';
+import { SubjectGalleryTab } from '../catalogue/subject-gallery/view';
 import { contextHref } from './context-navigation';
 import { pageContext, type SubjectPageData } from './page-model';
 import { subjectPageTitle } from './subject-page-summary';
@@ -37,32 +38,6 @@ function relationWindow(page: SubjectPageData, id: string) {
   const read = key ? plan.reads[key] : undefined;
   if (read?.kind !== 'links' || !key) return;
   return { limit: read.limit, result: page.reads[key] };
-}
-
-function galleryCopy(locale: string): SubjectGalleryMessages {
-  const o = { locale: locale as never };
-  const names = {
-    image: m.subject_gallery_image({}, o),
-    screenshot: m.subject_gallery_screenshot({}, o),
-    video: m.subject_gallery_video({}, o),
-    trailer: m.subject_gallery_trailer({}, o),
-  };
-  return {
-    label: m.subject_gallery({}, o),
-    choose: m.subject_gallery_choose({}, o),
-    previous: m.subject_gallery_previous({}, o),
-    next: m.subject_gallery_next({}, o),
-    empty: m.subject_gallery_empty({}, o),
-    loadVideo: m.subject_gallery_load({}, o),
-    closeVideo: m.subject_gallery_close({}, o),
-    loadingVideo: m.subject_gallery_loading({}, o),
-    videoUnavailable: m.subject_gallery_failed({}, o),
-    retry: m.subject_section_retry({}, o),
-    watchOnYouTube: m.subject_gallery_watch_youtube({}, o),
-    watchOnSource: (host) => m.subject_gallery_watch_source({ host }, o),
-    entryTitle: (purpose, index) => m.subject_gallery_entry({ kind: names[purpose], index }, o),
-    imageLabel: (purpose) => names[purpose],
-  };
 }
 
 export function SubjectCatalogueDetail({

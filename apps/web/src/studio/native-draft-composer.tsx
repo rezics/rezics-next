@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import {
   useEffect,
   useId,
@@ -375,11 +375,8 @@ export function NativeDraftComposer({
                   ? m.studio_workspace_unsaved({}, options)
                   : m.studio_workspace_private_draft({}, options)}
       </p>
-      <details className="min-w-0 rounded-lg border border-border bg-card">
-        <NativeDisclosureSummary className="min-h-10 content-center px-4 py-2.5 text-sm font-medium [overflow-wrap:anywhere]">
-          {m.studio_native_metadata({}, options)}
-        </NativeDisclosureSummary>
-        <FormFields className="border-t border-border px-4 py-4">
+      <NativeDisclosure label={m.studio_native_metadata({}, options)}>
+        <FormFields>
           <Field className="min-w-0 gap-2 sm:col-span-2">
             <FieldLabel htmlFor={`${id}-licence`}>{m.own_drafts_licence({}, options)}</FieldLabel>
             <Input
@@ -414,7 +411,7 @@ export function NativeDraftComposer({
             <FieldDescription id={`${id}-media-help`}>{m.studio_account_media_help({}, options)}</FieldDescription>
           </Field>
         </FormFields>
-      </details>
+      </NativeDisclosure>
       {submission ? (
         <section
           className="studio-stack min-w-0 border-t border-border pt-4"

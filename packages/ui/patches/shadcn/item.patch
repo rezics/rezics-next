@@ -1,0 +1,17 @@
+diff --git a/src/shadcn/item.tsx b/src/shadcn/item.tsx
+index ca4e7aee968ac..51e0ad760e61f 100644
+--- a/src/shadcn/item.tsx
++++ b/src/shadcn/item.tsx
+@@ -37,3 +37,3 @@ function ItemSeparator({
+ const itemVariants = cva(
+-  "group/item flex w-full flex-wrap items-center rounded-2xl border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted",
++  "group/item flex w-full flex-wrap items-center rounded-2xl border border-transparent text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted",
+   {
+@@ -41,5 +41,4 @@ const itemVariants = cva(
+       variant: {
+-        default: "border-transparent",
+-        outline: "border-border",
+-        muted: "border-transparent bg-muted/50",
++        default: "",
++        muted: "bg-muted/50",
+       },

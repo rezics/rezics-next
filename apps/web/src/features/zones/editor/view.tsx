@@ -467,11 +467,8 @@ export function ZoneConfigurationEditor({
               </h2>
               <p className="text-sm text-muted-foreground">{m.zone_editor_navigation_note()}</p>
               {saved && (
-                <fieldset
-                  key={`${saved.zone.id}:${state.generation}`}
-                  className="min-w-0 space-y-4 rounded-md border border-border p-3"
-                >
-                  <legend className="px-1 text-sm font-medium">{m.zone_editor_images()}</legend>
+                <fieldset key={`${saved.zone.id}:${state.generation}`} className="min-w-0 space-y-4">
+                  <legend className="text-sm font-medium">{m.zone_editor_images()}</legend>
                   {(
                     [
                       { field: 'avatarMediaId', purpose: 'zone-avatar', image: saved.zone.avatar },
