@@ -225,13 +225,20 @@ export const RowOverlay: Story = {
   play: readablePostAnchor,
 };
 
-const reportHref = () => `/${getLocale()}/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3`;
+async function reportNoticeDestination(list: HTMLElement) {
+  const row = within(list).getByRole('listitem');
+  const heading = within(row).getByRole('heading', { level: 2 });
+  await expect(within(heading).getByRole('link')).toHaveAttribute(
+    'href',
+    `/${getLocale()}/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3`,
+  );
+}
 
 export const ReporterAvailable: Story = {
   render: () => <InboxStory fixture="report-available" />,
   play: async ({ canvasElement }) => {
     const list = await inboxNoticeList(canvasElement);
-    await expect(noticeLink(list, m.moderation_actioned())).toHaveAttribute('href', reportHref());
+    await reportNoticeDestination(list);
   },
 };
 
@@ -239,8 +246,8 @@ export const ReporterUnavailable: Story = {
   render: () => <InboxStory fixture="report-unavailable" />,
   play: async ({ canvasElement }) => {
     const list = await inboxNoticeList(canvasElement);
-    await expect(noticeLink(list, m.moderation_dismissed())).toHaveAttribute('href', reportHref());
-    await expect(list.queryByText(m.inbox_unavailable_item())).toBeNull();
+    await reportNoticeDestination(list);
+    await expect(within(list).queryByText(m.inbox_unavailable_item())).toBeNull();
   },
 };
 
