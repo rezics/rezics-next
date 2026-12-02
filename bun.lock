@@ -505,6 +505,16 @@
         "reylo": "0.7.0",
       },
     },
+    "services/geo": {
+      "name": "@rezics/geo",
+      "version": "0.1.0",
+      "dependencies": {
+        "@rezics/geo-contract": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.5",
+      },
+    },
     "services/importer": {
       "name": "@rezics/importer",
       "version": "0.1.0",
@@ -1424,6 +1434,8 @@
     "@rezics/editor": ["@rezics/editor@workspace:packages/editor"],
 
     "@rezics/filter": ["@rezics/filter@workspace:packages/filter"],
+
+    "@rezics/geo": ["@rezics/geo@workspace:services/geo"],
 
     "@rezics/geo-contract": ["@rezics/geo-contract@workspace:packages/geo"],
 
