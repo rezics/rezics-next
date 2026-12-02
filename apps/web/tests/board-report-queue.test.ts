@@ -7,6 +7,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { resolveReportedRevisions } = await import('../src/moderation/reports-read');
 const { reportDecisionReason, takeDownReport } = await import('../src/moderation/actions');
 const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
+const reviewedRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000106';
 const report: Report = {
   id: 'report',
   target: { kind: 'post', id: 'known-post' },
@@ -47,10 +48,16 @@ test('edited targets show original reported content separately and submit one re
       reportId: report.id,
       targetKind: 'post',
       targetId: 'known-post',
+      expectedRevisionId: reviewedRevisionId,
       reason: 'R'.repeat(1024),
     },
   );
-  expect(commands).toEqual([{ path: '/v1/posts/known-post:takeDown', body: { reason: 'R'.repeat(1024) } }]);
+  expect(commands).toEqual([
+    {
+      path: '/v1/posts/known-post:takeDown',
+      body: { reason: 'R'.repeat(1024), expectedRevisionId: reviewedRevisionId },
+    },
+  ]);
   expect(() => reportDecisionReason('R'.repeat(1025))).toThrow();
   expect(() => reportDecisionReason('   ')).toThrow();
 });
@@ -72,7 +79,7 @@ test('unknown post identity and refused exact revision stay neutrally unavailabl
       onAction: async () => {},
     }),
   );
-  expect(markup).not.toContain('original-revision');
+  expect(markup).toContain('>original-revision</dd>');
   expect(markup).not.toContain('href=');
   expect(markup).not.toContain('Original readable revision');
 });
@@ -94,7 +101,7 @@ test('review cards keep submitted evidence and native resolution times separate 
   expect(markup).toContain('dateTime="2026-10-31T09:00:00.000Z"');
   expect(markup).not.toContain('Private revision');
   expect(markup).not.toContain('Removed body');
-  expect(markup).not.toContain('original-revision');
+  expect(markup).toContain('>original-revision</dd>');
   expect(markup).not.toContain('<textarea');
 });
 
