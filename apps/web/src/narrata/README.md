@@ -60,10 +60,13 @@ bounded disclosed chapter resolution before increasing the binding size.
    Studio's authoring port. Stage the checked Narrata artifact and graph against selected native chapter revisions.
    Verify readiness and reject changed revisions before the Content owner changes the current playable release.
    Exercise marker edits, release-validation errors and retries, and ensure old saves keep their original artifacts.
+   The verified editable Harbor Lights export seeds this work.
+   [Narrata authoring boundary](https://github.com/rezics/narrata/blob/763c29581da3c01259cc41f132aebe6e03fd5af6/docs/integrations/rezics-authoring.md)
 
 The browser acceptance harness ran against the real Narrata PostgreSQL reader and graph service, using fixture
 account and Content responses. It exercised nested save and restoration, a language switch, a state-dependent
-final choice, revealed-route disclosure and 390-pixel touch interaction. The production-built map harness loaded
+final choice, revealed-route disclosure, localized full-map choices, and 390-pixel touch interaction.
+The production-built map harness loaded
 the checked 1,000-chapter work overview with 1,039 nodes and 2,967 edges in 1.49 seconds. Its pan frame median
 was 16.7 ms and its peak was 83.3 ms. Zoom, pointer selection, group and section entry, and return navigation passed.
 The largest section contained 64 nodes. Full native Content and Website account acceptance is tracked separately.
