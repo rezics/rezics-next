@@ -12,6 +12,7 @@ import {
   searchUrlIntake,
 } from './search-input/intake';
 import type { FilterDocument, FilterRange } from '@rezics/filter';
+import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { RATING_POPULATION_FIELD } from './rating-population';
 import * as v from 'valibot';
 
@@ -30,7 +31,8 @@ export type SearchLoaderDeps = {
   ranges?: Record<string, FilterRange>;
   condition?: FilterDocument | undefined;
   cursor: string | undefined;
-  sort: 'rating' | undefined;
+  sort: 'rating' | 'distance' | undefined;
+  geo?: GeoSearchCriteria | undefined;
   kinds?: string[] | undefined;
   languages?: string[] | undefined;
   filter?: string | undefined;
@@ -72,7 +74,8 @@ export function searchFormFields(search: Record<string, unknown>): [string, stri
 
   if (search.syntax === 'advanced') append('syntax', search.syntax);
   if (typeof search.type === 'string' && search.type) append('type', search.type);
-  if (search.sort === 'rating') append('sort', 'rating');
+  if (search.sort === 'rating' || search.sort === 'distance') append('sort', search.sort);
+  append('geo', search.geo);
   if (typeof search[RATING_POPULATION_FIELD] === 'string' && search[RATING_POPULATION_FIELD] !== '')
     append(RATING_POPULATION_FIELD, search[RATING_POPULATION_FIELD]);
   const scope = isSearchResourceScope(search.resourceScope)
@@ -128,7 +131,10 @@ export function removeSearchInput<Search extends object>(search: Search, key: st
     const remaining = removeSearchResourceScope(next.filter);
     if (remaining !== undefined) next.filter = remaining;
     else delete next.filter;
-  } else delete next[key];
+  } else {
+    delete next[key];
+    if (key === 'geo' && next.sort === 'distance') delete next.sort;
+  }
   return next as Search;
 }
 
@@ -140,6 +146,7 @@ export function discoverySearchParams(state: SearchLoaderDeps, cursorParam = 'cu
       syntax: state.syntax,
       type: state.type,
       sort: state.sort,
+      geo: state.geo ? JSON.stringify(state.geo) : undefined,
       [RATING_POPULATION_FIELD]: state.ratingPopulation,
       filter: state.filter,
       resourceScope: state.resourceScope,

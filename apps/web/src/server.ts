@@ -7,6 +7,7 @@ import { cookie, clearCookie, SESSION_COOKIE, validId } from './session/cookies.
 import type { SessionEnv } from './session/client.ts';
 import { sessionSubject } from './session/request.ts';
 import { readSessionState } from './session/state.ts';
+import { desktopBookDownloadViewer, desktopBookDownloadViewerPath } from './session/desktop-book-download-viewer';
 import {
   carriesSession,
   csrfTokenFromRequest,
@@ -475,6 +476,14 @@ async function fetchRequest(request: Request): Promise<Response> {
     );
   }
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === desktopBookDownloadViewerPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `desktop-book-download-viewer:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return refused ?? desktopBookDownloadViewer(request, sessionEnv);
+  }
   if (url.pathname.startsWith('/api/narrata/')) {
     const limited = await limitRead(request, env as typeof env & ReadRateLimitEnv, `narrata:${readLimitKey(request)}`);
     if (limited) return limited;

@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
+import { parseGeoSearchCriteria, type GeoSearchCriteria } from '@rezics/geo-contract';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -22,8 +23,9 @@ export type RuleWrite = {
   revision?: number;
   title?: string;
   description?: string;
-  filter: FilterDocument;
-  sort: 'id';
+  filter?: FilterDocument;
+  geo?: GeoSearchCriteria;
+  sort: 'id' | 'distance';
   source?: SavedQuerySource;
   idempotencyKey: string;
 };
@@ -32,15 +34,29 @@ export function validateRuleWrite(input: unknown): RuleWrite {
   const value = input as Record<string, unknown>;
   if (
     Object.keys(value).some(
-      (key) => !['id', 'revision', 'title', 'description', 'filter', 'sort', 'source', 'idempotencyKey'].includes(key),
+      (key) =>
+        !['id', 'revision', 'title', 'description', 'filter', 'geo', 'sort', 'source', 'idempotencyKey'].includes(key),
     ) ||
     typeof value.idempotencyKey !== 'string' ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.idempotencyKey) ||
-    value.sort !== 'id'
+    (value.sort !== 'id' && value.sort !== 'distance')
   )
     throw new Error('Invalid rule');
-  const filter = parseFilter(value.filter);
+  const filter = value.filter === undefined ? undefined : parseFilter(value.filter);
+  const geo = value.geo === undefined ? undefined : parseGeoSearchCriteria(value.geo);
   const source = value.source === undefined ? undefined : parseSavedQuerySource(value.source);
+  if (
+    (!filter && !geo) ||
+    (geo && source?.kind !== 'catalogue') ||
+    (value.sort === 'distance' && geo?.window.kind !== 'radius')
+  )
+    throw new Error('Invalid rule criteria');
+  const rule = {
+    ...(filter ? { filter } : {}),
+    ...(geo ? { geo } : {}),
+    sort: value.sort,
+    ...(source ? { source } : {}),
+  } satisfies Pick<RuleWrite, 'filter' | 'geo' | 'sort' | 'source'>;
   if (value.id !== undefined) {
     if (
       value.title !== undefined ||
@@ -56,9 +72,7 @@ export function validateRuleWrite(input: unknown): RuleWrite {
     return {
       id: value.id,
       revision: value.revision,
-      filter,
-      sort: 'id',
-      ...(source ? { source } : {}),
+      ...rule,
       idempotencyKey: value.idempotencyKey,
     };
   }
@@ -74,9 +88,7 @@ export function validateRuleWrite(input: unknown): RuleWrite {
   return {
     title: value.title,
     description: value.description,
-    filter,
-    sort: 'id',
-    ...(source ? { source } : {}),
+    ...rule,
     idempotencyKey: value.idempotencyKey,
   };
 }
@@ -106,13 +118,17 @@ export async function submitCollectionRule(
     const session = await writeSession(request, sessionEnv);
     if (!asSession(session)) return session;
     const headers = kernelHeaders(session.authorization, input.idempotencyKey);
+    const rule = {
+      ...(input.filter ? { filter: input.filter } : {}),
+      ...(input.geo ? { geo: input.geo } : {}),
+      sort: input.sort,
+      ...(input.source ? { source: input.source } : {}),
+    };
     const result = input.id
       ? await client.collections({ collectionId: input.id }).rule.put(
           {
             revision: input.revision!,
-            filter: input.filter,
-            sort: input.sort,
-            ...(input.source ? { source: input.source } : {}),
+            ...rule,
           },
           { headers },
         )
@@ -122,7 +138,7 @@ export async function submitCollectionRule(
             title: input.title!,
             description: input.description!,
             visibility: 'private',
-            rule: { filter: input.filter, sort: input.sort, ...(input.source ? { source: input.source } : {}) },
+            rule,
           },
           { headers },
         );

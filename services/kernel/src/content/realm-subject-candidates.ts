@@ -18,6 +18,7 @@ export type RealmSubjectCandidate = Readonly<{
   board: string;
   kind: 'discussion' | 'review';
   active: boolean;
+  publicConcept?: boolean;
 }>;
 export type RealmSubjectCoverage = Readonly<{
   generation: string;
@@ -190,7 +191,8 @@ export function createRealmSubjectCandidates(pool: Pool) {
           await client.query<
             RealmSubjectCandidate & { unresolved: boolean; live: boolean; epoch: number; position: string }
           >(
-            `SELECT ${columns},active AND terminal_id IS NULL AS unresolved,live,source_epoch AS epoch,source_position::text AS position
+            `SELECT ${columns},public_concept AS "publicConcept",active AND terminal_id IS NULL AS unresolved,
+              live,source_epoch AS epoch,source_position::text AS position
           FROM content.realm_subject_candidate WHERE route=$1 AND realm_id=$2 AND original_id=$3 AND thread_id=$4`,
             key,
           )
@@ -204,11 +206,11 @@ export function createRealmSubjectCandidates(pool: Pool) {
           return false;
         await client.query(
           `INSERT INTO content.realm_subject_candidate
-          (route,realm_id,original_id,thread_id,opening_id,revision_id,board_id,kind,terminal_id,identity_epoch,active,live,source_epoch,source_position)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+          (route,realm_id,original_id,thread_id,opening_id,revision_id,board_id,kind,terminal_id,identity_epoch,active,live,source_epoch,source_position,public_concept)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
           ON CONFLICT(route,realm_id,original_id,thread_id) DO UPDATE SET
           opening_id=$5,revision_id=$6,board_id=$7,kind=$8,terminal_id=$9,identity_epoch=$10,
-          active=$11,live=$12,source_epoch=$13,source_position=$14`,
+          active=$11,live=$12,source_epoch=$13,source_position=$14,public_concept=$15`,
           [
             ...key,
             candidate.opening,
@@ -221,6 +223,7 @@ export function createRealmSubjectCandidates(pool: Pool) {
             mode === 'live',
             version.epoch,
             version.position,
+            candidate.publicConcept === true,
           ],
         );
         await bump(
