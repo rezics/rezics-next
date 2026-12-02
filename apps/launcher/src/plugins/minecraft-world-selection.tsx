@@ -122,8 +122,8 @@ export function MinecraftWorldSelection({
   const id = useId();
   const { data, error, pending, reload } = worlds;
   return (
-    <fieldset className="grid min-w-0 gap-2 rounded-lg border p-3" disabled={disabled}>
-      <legend className="px-1 text-sm font-medium">
+    <fieldset className="grid min-w-0 gap-2" disabled={disabled}>
+      <legend className="mb-2 text-sm font-medium">
         Copy worlds from {instance.name}
         {required ? '' : ' (optional)'}
       </legend>
@@ -137,12 +137,12 @@ export function MinecraftWorldSelection({
               ? 'An older Minecraft version may damage a world saved by a newer version. Choose worlds that match the selected release.'
               : 'Minecraft determines which worlds the new version can open.'}
           </p>
-          <div className="grid max-h-52 gap-2 overflow-y-auto">
+          <div className="max-h-52 divide-y divide-border overflow-y-auto px-1">
             {data.map((world, index) => {
               const checked = selected.includes(world.id);
               const fieldId = `${id}-world-${index}`;
               return (
-                <Field key={world.id} orientation="horizontal">
+                <Field key={world.id} orientation="horizontal" className="py-2">
                   <Checkbox
                     id={fieldId}
                     checked={checked}

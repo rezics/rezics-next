@@ -337,7 +337,7 @@ export function EditorFind({
   return (
     <section
       aria-label={labels.find}
-      className="flex min-w-0 flex-col gap-2 rounded-lg border bg-popover p-2 text-popover-foreground"
+      className="flex min-w-0 flex-col gap-2 rounded-lg bg-popover p-2 text-popover-foreground"
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || editor.view.composing) return;
         if (event.key === 'Escape') {

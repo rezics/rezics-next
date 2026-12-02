@@ -35,7 +35,7 @@ function LinkMenuFixture({ children }: { children: ReactNode }) {
     <div
       role="group"
       aria-label={richTextEditorLabels.link}
-      className="flex w-full min-w-0 max-w-80 flex-col gap-4 rounded-lg bg-popover p-2.5 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+      className="flex w-full min-w-0 max-w-80 flex-col gap-4 rounded-lg bg-popover p-2.5 text-popover-foreground shadow-md"
     >
       {children}
     </div>

@@ -260,7 +260,7 @@ export function EditorOutline({
   return (
     <section
       aria-label={labels.outline}
-      className="flex min-w-0 flex-col gap-2 rounded-lg border bg-popover p-3 text-popover-foreground"
+      className="flex min-w-0 flex-col gap-2 rounded-lg bg-popover p-3 text-popover-foreground"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || !onClose) return;
         event.preventDefault();
