@@ -21,6 +21,8 @@ import { BoardOpeningChangedError, createBoardPageReader, type BoardOpeningPage 
 import { BoardPinLimitError, setBoardThreadPin } from './board-pin.ts';
 import { readSelectedBoardPinAdvice } from './board-pin-advice.ts';
 import { InvalidGlobalBoardDirectoryCursorError, listGlobalBoards } from './global-board-directory.ts';
+import { readRealmThreadTags } from './realm-thread-tags.ts';
+import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
 import { listSubjectThreads } from './subject-threads.ts';
 import { inspectReviewDestination, readReviewDestinationPage } from './review-destinations.ts';
 import { InvalidSitemapCursorError, listSitemapBoards, listSitemapThreads } from './sitemap.ts';
@@ -923,6 +925,35 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
             return { items: [...page.items], next: page.next };
           }),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/threadTags',
+      {
+        params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
+        query: RealmThreadTagsQuerySchema,
+        response: {
+          ...readFailures(),
+          200: RealmThreadTagsResponseSchema,
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'realm.thread_tags',
+          'x-exposure': 'gate:realm_thread_tags',
+          'x-action': 'realm:read',
+          'x-private-response': true,
+          'x-resource-types': ['community.realm'],
+          security: readSecurity,
+        },
+      },
+      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readRealmThreadTags(dependencies, realmId, { actor, deadline: job.deadline }, query),
+          ),
         );
       },
     )
