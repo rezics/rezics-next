@@ -89,6 +89,15 @@ import { buyerPaymentMethodRoutes, type BuyerPaymentMethodsRail } from '../comme
 import { economyRoutes } from '../economy/routes.ts';
 import { geoRoutes } from '../geo/routes.ts';
 import { composeGeoReader, type KernelGeoDependencies } from '../composition/geo.ts';
+import { composeGeoGazetteer } from '../composition/geo-gazetteer.ts';
+import { geoSubscriptionSources } from '../composition/geo-runtime.ts';
+import { composeNativeGeoSubscriptions } from '../composition/geo-subscription-native.ts';
+import { placeRoutes } from '../geo/gazetteer/http.ts';
+import type { GeoSpatialProjection } from '../geo/reader.ts';
+import { createSpatialAnnotations, type SpatialAnnotations } from '../geo/spatial-application.ts';
+import { spatialAnnotationRoutes } from '../geo/spatial-routes.ts';
+import { createSpatialSourceReader } from '../geo/spatial-sources.ts';
+import { geoSubscriptionRoutes } from '../library/geo-subscription-routes.ts';
 import { economySpotRoutes, type SpotAccessPort } from '../economy/spot-routes.ts';
 import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auction-routes.ts';
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
@@ -232,6 +241,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   achievementNode?: string;
   economy?: EconomyWalletPort;
   geo?: KernelGeoDependencies;
+  geoSpatial?: GeoSpatialProjection;
   economySpot?: SpotAccessPort;
   economyMarket?: EconomyMarketPort;
   economyAuction?: EconomyAuctionPort;
@@ -698,18 +708,47 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     ...(dependencies.buyerPaymentMethods === undefined ? {} : { rail: dependencies.buyerPaymentMethods }),
   });
-  geoRoutes(
-    app as unknown as ReturnType<typeof createApp>,
-    dependencies.geo &&
-      composeGeoReader({
-        ...dependencies.geo,
+  const geoAccess = {
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    cursorKeys: tokens,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  };
+  const spatial = dependencies.geoSpatial;
+  const gazetteer = spatial && composeGeoGazetteer({ ...geoAccess, projection: spatial });
+  const geo = dependencies.geo ?? gazetteer?.geo;
+  const subscriptions =
+    spatial &&
+    composeNativeGeoSubscriptions({
+      ...geoAccess,
+      ...geoSubscriptionSources({ ...geoAccess, spatial }),
+    });
+  geoRoutes(app as unknown as ReturnType<typeof createApp>, geo && composeGeoReader({ ...geoAccess, ...geo }));
+  placeRoutes(app as unknown as ReturnType<typeof createApp>, gazetteer?.places);
+  geoSubscriptionRoutes(app as unknown as Parameters<typeof geoSubscriptionRoutes>[0], () => {
+    if (!subscriptions) throw new ProblemError('dependency_unavailable');
+    return subscriptions.commands();
+  });
+  let spatialAnnotations: SpatialAnnotations | undefined;
+  spatialAnnotationRoutes(app as unknown as ReturnType<typeof createApp>, {
+    spatialAnnotations: () => {
+      const access = geoAccess.access();
+      return (spatialAnnotations ??= createSpatialAnnotations({
         pool: dependencies.pool,
-        routeKey: dependencies.routeKey,
+        access,
         cursorKeys: tokens,
+        readSource: createSpatialSourceReader({
+          pool: dependencies.pool,
+          access: realmAwareContentAccess(access),
+          tokens,
+          clock,
+          deadlineNow: communityAmbient.deadlineNow,
+        }),
         clock,
-        access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
-      }),
-  );
+      }));
+    },
+  });
   economyRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     ...(dependencies.economy === undefined ? {} : { economy: dependencies.economy }),
@@ -978,6 +1017,7 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
           return contentDependencies.access;
         },
         clock,
+        ...(subscriptions ? { geoNoticeDisclosure: subscriptions.disclose } : {}),
       },
       media: {
         pool: dependencies.pool,
@@ -1410,6 +1450,9 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof buyerPaymentMethodRoutes> &
   ReturnType<typeof economyRoutes> &
   ReturnType<typeof geoRoutes> &
+  ReturnType<typeof placeRoutes> &
+  ReturnType<typeof geoSubscriptionRoutes> &
+  ReturnType<typeof spatialAnnotationRoutes> &
   ReturnType<typeof economySpotRoutes> &
   ReturnType<typeof economyMarketRoutes> &
   ReturnType<typeof economyAuctionRoutes> &

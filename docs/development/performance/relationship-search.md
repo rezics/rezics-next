@@ -114,7 +114,11 @@ records owner-wide certification, the six Books' home checkpoints and generation
 it requires the HTTP reader to select and finish on that exact Book view and compares full hits across pages
 while the engine has moved its shared alias and the worker is still waiting for the reply. It then checks
 explicit cursor restart at Book cutover, readable Detail, normal Create-to-Search visibility, a newly eligible
-predecessor and withdrawal with delayed indexing.
+predecessor and withdrawal with delayed indexing. The fixture measures cold preparation separately using the
+longer native observation window. It still checks the same first-response latency ceiling after the journey's
+other assertions. After a signed Create appears through ordinary Search, replaying its idempotency key must
+return the same body, location and revision tag. The already enrolled editor and acceptor can renew credentials
+during the long fixture waits.
 [HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
 [Original C receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
 
