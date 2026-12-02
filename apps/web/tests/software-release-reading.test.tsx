@@ -124,6 +124,11 @@ test('the history adapter keeps native order, bound and sparse continuation with
   expect(html).toContain('realm=drift&amp;cursor=opaque%2B%2Fnext');
   expect(html).not.toContain(newer.subject.id);
   expect(projectSoftwareReleaseHistory(history, { ...input, limit: 1 })).toEqual({ state: 'unavailable' });
+  const withdrawn = { ...definitions, types: { ...definitions.types } };
+  delete withdrawn.types[newer.subject.type];
+  expect(projectSoftwareReleaseHistory(history, { ...input, definitions: withdrawn })).toEqual({
+    state: 'unsupported',
+  });
   expect(projectSoftwareReleaseHistory(history, { ...input, cursor: 'old', status: 400 })).toEqual({
     state: 'restart',
   });

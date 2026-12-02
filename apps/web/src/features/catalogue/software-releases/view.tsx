@@ -94,11 +94,13 @@ export function SoftwareApplicationFacts({
   locale,
   realm,
 }: Reading & { fields: SoftwareFacts; current?: SoftwareCurrent | undefined; historyHref?: string | undefined }) {
-  if (fields.kind !== 'application') return null;
+  const hasFacts = fields.licenses.length > 0 || current?.state === 'current' || current?.state === 'unavailable';
+  const hasHistory = historyHref && fields.labels.history.text;
+  if (fields.kind !== 'application' || (!hasFacts && !hasHistory)) return null;
   const o = { locale: locale as never };
   return (
     <div className={workReadingSectionClass} data-slot="software-application-facts">
-      {(fields.licenses.length > 0 || current?.state === 'current' || current?.state === 'unavailable') && (
+      {hasFacts && (
         <dl>
           {current?.state === 'current' && (
             <FactRow label={fields.labels.current}>
@@ -119,7 +121,7 @@ export function SoftwareApplicationFacts({
           <Licenses fields={fields} locale={locale} />
         </dl>
       )}
-      {historyHref && fields.labels.history.text && (
+      {hasHistory && (
         <a className={textLink} href={historyHref} lang={fields.labels.history.lang ?? undefined}>
           {fields.labels.history.text}
         </a>
