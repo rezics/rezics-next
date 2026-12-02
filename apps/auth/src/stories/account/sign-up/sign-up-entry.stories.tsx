@@ -15,7 +15,7 @@ import { installSignupFixture, syntheticSignup, type SignupObservation, type Sig
 
 const observations = new WeakMap<Element, SignupObservation>();
 
-function SignupEntry({ scenario }: { scenario: SignupScenario }) {
+function SignupEntry({ scenario, entry = '/signup' }: { scenario: SignupScenario; entry?: string }) {
   const frame = useRef<HTMLDivElement>(null);
   const [installed, setInstalled] = useState(false);
   const [router] = useState(() => {
@@ -28,7 +28,7 @@ function SignupEntry({ scenario }: { scenario: SignupScenario }) {
     });
     const signup = createRoute({ getParentRoute: () => root, path: '/signup', component: Route.options.component! });
     return createRouter({
-      history: createMemoryHistory({ initialEntries: ['/signup'] }),
+      history: createMemoryHistory({ initialEntries: [entry] }),
       routeTree: root.addChildren([signup]),
     });
   });
@@ -106,6 +106,35 @@ export const Ready = {
     const { adviceReads, registrations } = observed(canvasElement);
     if (adviceReads === 0 || registrations.length !== 0)
       throw new Error('The ready form must come from advice and leave registration unsent.');
+  },
+};
+
+const signedInQuery = '?client_id=showcase&scope=openid&return_to=%2Fwork%2Fseeded';
+
+export const AlreadySignedIn = {
+  render: () => <SignupEntry scenario="already-signed-in" entry={`/signup${signedInQuery}`} />,
+  play: async ({ canvasElement }: Interaction) => {
+    await waitFor(() =>
+      [...canvasElement.querySelectorAll('[role="status"]')].some(
+        (status) => status.textContent?.trim() === m.auth_signup_already_signed_in(),
+      ),
+    );
+    const links = [...canvasElement.querySelectorAll('a')];
+    const continuation = links.find((link) => link.textContent?.trim() === m.auth_signup_continue());
+    if (continuation?.getAttribute('href') !== '/authorize?client_id=showcase&scope=openid')
+      throw new Error('Continue must use the authorization request with its safe parameters.');
+    const switchAccount = links.find((link) => link.textContent?.trim() === m.auth_signup_sign_in());
+    if (switchAccount?.getAttribute('href') !== `/login${signedInQuery}`)
+      throw new Error('The account switch link must retain the original sign-in request.');
+    const { adviceReads, registrations, signIns, verificationReady } = observed(canvasElement);
+    if (
+      canvasElement.querySelector('form#signup-form, input[name="password"], #signup-turnstile') ||
+      adviceReads === 0 ||
+      registrations.length ||
+      signIns ||
+      verificationReady
+    )
+      throw new Error('An existing session must withhold registration and verification after reading current advice.');
   },
 };
 

@@ -2,7 +2,7 @@ import { prepareStoryServerRequests, requestForStory } from '../../../../../web/
 import { readTurnstileConfig } from '../../../turnstile.ts';
 import { requirements } from './fixtures';
 
-export type SignupScenario = 'ready' | 'pending' | 'verification-failure' | 'advice-retry';
+export type SignupScenario = 'ready' | 'pending' | 'verification-failure' | 'advice-retry' | 'already-signed-in';
 
 export const syntheticSignup = {
   handle: 'story_reader',
@@ -17,6 +17,14 @@ const registrationAdvice = {
   requirements,
   verification: { configured: true },
   actions: { register: true, continue: false },
+};
+
+const alreadySignedInAdvice = {
+  kind: 'already-signed-in',
+  viewer: { account_id: syntheticAccountId },
+  requirements,
+  verification: { configured: false },
+  actions: { register: false, continue: true },
 };
 
 export type SignupObservation = {
@@ -89,7 +97,7 @@ function installIssuer(scenario: SignupScenario, observation: SignupObservation)
       observation.adviceReads++;
       if (scenario === 'advice-retry' && observation.adviceReads === 1)
         return Response.json({ error: 'unavailable' }, { status: 503 });
-      return Response.json(registrationAdvice);
+      return Response.json(scenario === 'already-signed-in' ? alreadySignedInAdvice : registrationAdvice);
     }
     if (url.pathname === '/signup' && method === 'POST') {
       if (url.origin !== window.location.origin) return new Response(null, { status: 403 });

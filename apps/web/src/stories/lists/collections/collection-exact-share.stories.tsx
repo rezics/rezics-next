@@ -3,7 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { exactCollectionShare, exactCollectionShareFixture } from '../../../kernel/fake/collection-exact-share';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
+import { PageStory, type PageStoryContext } from '../../page';
 
 const meta = {
   title: 'Lists/Collections/Exact Member Share',
@@ -12,8 +12,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'The installed public member address reads one synthetic Collection occurrence and conceals unavailable addresses.',
+        component: 'Share an exact occurrence from the public Collection and read it at its installed address.',
       },
     },
   },
@@ -26,6 +25,98 @@ const memberPath = (collectionId: string, memberId: string) => `/collections/${c
 const publicPath = memberPath(collection.id, duplicate.id);
 const fragment = `#collection-member-${duplicate.id}`;
 const exact = exactCollectionShareFixture();
+const parent = exactCollectionShareFixture();
+const title = duplicate.subject.label.value;
+const pointRead = {
+  collectionId: collection.id,
+  memberId: duplicate.id,
+  credentials: 'omit',
+  hasAuthorization: false,
+  status: 200,
+};
+
+let parentHistory: PageStoryContext['router']['history'] | undefined;
+
+function captureParentVisit({ router }: PageStoryContext) {
+  parentHistory = router.history;
+  return () => {
+    if (parentHistory === router.history) parentHistory = undefined;
+  };
+}
+
+function inspect(occurrence: HTMLElement, label: string) {
+  return within(occurrence).getByRole('button', { name: `${m.collection_reading_inspect()}: ${label}`, exact: true });
+}
+
+async function copyShare(detail: HTMLElement, click: (button: HTMLElement) => Promise<void>) {
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const copied: string[] = [];
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (value: string) => void copied.push(value) },
+  });
+  try {
+    await click(within(detail).getByRole('button', { name: m.collection_reading_share_from_here(), exact: true }));
+    await expect(await within(detail).findByText(m.collection_reading_copy_done())).toBeVisible();
+    await expect(copied).toHaveLength(1);
+    return new URL(copied[0]!);
+  } finally {
+    if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+}
+
+export const ShareFromCollection: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`/collections/${collection.id}?layout=grid`}
+      prepareFixture={parent.prepare}
+      onReady={captureParentVisit}
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const region = await waitFor(() => {
+      const reading = canvasElement.querySelector<HTMLElement>('[data-slot="collection-reading-region"]');
+      expect(reading).toBeVisible();
+      return within(reading!);
+    });
+    const secondLabel = m.library_member_occurrence({ title, position: 2 });
+    const items = region.getAllByRole('listitem');
+    await expect(items).toHaveLength(2);
+    const [first, second] = items;
+    await expect(first).toHaveAttribute('id', `collection-member-${original.id}`);
+    await expect(second).toHaveAttribute('id', fragment.slice(1));
+    await expect(parent.reads).toHaveLength(0);
+
+    await userEvent.click(inspect(second!, secondLabel));
+    const detail = await within(second!).findByRole('region', { name: secondLabel, exact: true });
+    await expect(within(detail).getByText(duplicate.note, { exact: true })).toBeVisible();
+    const copied = await copyShare(detail, (button) => userEvent.click(button));
+    const href = `${copied.pathname}${copied.search}${copied.hash}`;
+    await expect(copied.origin).toBe(window.location.origin);
+    await expect(href).toBe(`/${getLocale()}${publicPath}?layout=grid${fragment}`);
+
+    await expect(parentHistory).toBeDefined();
+    parentHistory!.push(href);
+    const point = await waitFor(() => {
+      const surface = canvasElement.querySelector<HTMLElement>('[data-collection-shared-member]');
+      expect(surface).toBeVisible();
+      return surface!;
+    });
+    const reading = within(point);
+    const occurrence = reading.getByRole('listitem');
+    await expect(reading.getAllByRole('listitem')).toHaveLength(1);
+    await expect(occurrence).toHaveAttribute('id', fragment.slice(1));
+    await expect(occurrence.closest('[data-collection-members]')).toHaveAttribute('data-collection-layout', 'grid');
+    await userEvent.click(inspect(occurrence, title));
+    const pointDetail = within(await within(occurrence).findByRole('region', { name: title, exact: true }));
+    await expect(pointDetail.getByText(duplicate.note, { exact: true })).toBeVisible();
+    await expect(reading.queryByText(original.note!, { exact: true })).toBeNull();
+    await expect(parent.reads).toContainEqual(pointRead);
+    for (const read of parent.reads) await expect(read).toEqual(pointRead);
+  },
+};
 
 export const ReadExactOccurrence: Story = {
   render: () => (
@@ -50,51 +141,36 @@ export const ReadExactOccurrence: Story = {
     await expect(occurrence).toHaveAttribute('id', fragment.slice(1));
     await expect(occurrence.closest('[data-collection-members]')).toHaveAttribute('data-collection-layout', 'grid');
 
-    const subject = within(occurrence).getByRole('link', { name: duplicate.subject.label.value });
+    const subject = within(occurrence).getByRole('link', { name: title, exact: true });
     const subjectAddress = new URL(subject.getAttribute('href')!, window.location.origin);
     await expect(subjectAddress.pathname).toContain(`/subjects/${original.subjectId}/`);
     await expect(subjectAddress.searchParams.get('via')).toBe(returnHref);
 
-    await userEvent.click(within(occurrence).getByRole('button', { name: m.collection_reading_inspect() }));
-    const note = occurrence.querySelector('[data-slot="collection-member-note"]');
-    await expect(note).toHaveTextContent(duplicate.note);
-    await expect(main.queryByText(original.note!)).toBeNull();
+    await userEvent.click(inspect(occurrence, title));
+    const detail = await within(occurrence).findByRole('region', { name: title, exact: true });
+    await expect(within(detail).getByText(duplicate.note, { exact: true })).toBeVisible();
+    await expect(main.queryByText(original.note!, { exact: true })).toBeNull();
+    const copied = await copyShare(detail, (button) => userEvent.click(button));
+    await expect(copied.href).toBe(new URL(returnHref, window.location.origin).href);
 
-    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    const copied: string[] = [];
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: async (value: string) => void copied.push(value) },
-    });
-    try {
-      await userEvent.click(within(occurrence).getByRole('button', { name: m.collection_reading_share_from_here() }));
-      await expect(await within(occurrence).findByText(m.collection_reading_copy_done())).toBeVisible();
-      await expect(copied).toEqual([new URL(returnHref, window.location.origin).href]);
-    } finally {
-      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    }
-
-    const read = {
-      collectionId: collection.id,
-      memberId: duplicate.id,
-      credentials: 'omit',
-      hasAuthorization: false,
-      status: 200,
-    };
-    await expect(exact.reads).toContainEqual(read);
+    await expect(exact.reads).toContainEqual(pointRead);
     const readsBeforeReturn = exact.reads.length;
     await userEvent.click(subject);
-    const [back] = await canvas.findAllByRole('link', { name: m.recording_reader_return() });
-    await expect(back).toHaveAttribute('href', returnHref);
-    await userEvent.click(back!);
+    const back = await waitFor(() => {
+      const link = canvas
+        .getAllByRole('link', { name: m.recording_reader_return(), exact: true })
+        .find((candidate) => candidate.getAttribute('href') === returnHref);
+      expect(link).toBeDefined();
+      return link!;
+    });
+    await userEvent.click(back);
     const returned = within(await canvas.findByRole('region', { name: m.library_collection_members() })).getByRole(
       'listitem',
     );
     await expect(returned).toHaveAttribute('id', fragment.slice(1));
     await expect(returned.closest('[data-collection-members]')).toHaveAttribute('data-collection-layout', 'grid');
     await waitFor(() => expect(exact.reads.length).toBeGreaterThan(readsBeforeReturn));
-    for (const pointRead of exact.reads) await expect(pointRead).toEqual(read);
+    for (const read of exact.reads) await expect(read).toEqual(pointRead);
   },
 };
 

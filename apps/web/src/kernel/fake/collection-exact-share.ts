@@ -44,13 +44,29 @@ export function exactCollectionShareFixture() {
   };
 }
 
-const publicMembers = new Map([
-  [original.id, original],
-  [duplicate.id, duplicate],
-]);
+const publicMembers = [original, duplicate];
+const publicCollection = {
+  ...collectionRecording.collection,
+  membershipKind: 'curated',
+  memberCount: publicMembers.length,
+};
 const headers = { 'cache-control': 'private, no-store' };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/collections/${id}`,
+    story: () => {
+      if (active) return { status: 200, collection: publicCollection };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/collections/${id}/members`,
+    story: () => {
+      if (active) return { status: 200, members: publicMembers, next: null };
+    },
+  },
   {
     method: 'GET',
     path: new RegExp(`^/v1/collections/(${id}|${exactCollectionShare.restricted.id})/members/([^/]+)$`),
@@ -58,7 +74,8 @@ export const routes: FakeRoute[] = [
       const collectionId = match?.[1];
       const memberId = match?.[2];
       if (!active || !collectionId || !memberId) return;
-      const member = collectionId === id ? publicMembers.get(memberId) : undefined;
+      const member =
+        collectionId === id ? publicMembers.find(({ id: occurrenceId }) => occurrenceId === memberId) : undefined;
       active.push({
         collectionId,
         memberId,

@@ -193,7 +193,7 @@ function ExactCopyDetails({
   return (
     <>
       {saved ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
-      <CopyRow copy={copy} ratio={rowRatio([copy.subject])} showReadingContext={false} />
+      <CopyRow as="div" copy={copy} ratio={rowRatio([copy.subject])} showReadingContext={false} />
       {guard.headers('copy.update') || guard.headers('copy.delete') ? (
         <Button
           ref={editControl}
