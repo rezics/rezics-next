@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import canonicalize from 'canonicalize';
-import type { Pool, QueryResult, QueryResultRow } from 'pg';
+import type { Pool, QueryConfig, QueryResult, QueryResultRow } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
 import { createFacetDiscoveryStorage } from '../../src/search/facet-discovery-storage.ts';
 
@@ -25,17 +25,21 @@ test('facet preparation expires only indexed live heads across retired history',
   const native = createPool(process.env.DATABASE_URL!);
   const queries: { sql: string; values: unknown[] }[] = [];
   const track =
-    (execute: (sql: string, values: unknown[]) => Promise<QueryResult>) =>
-    async <R extends QueryResultRow = QueryResultRow>(sql: string, values: unknown[] = []) => {
-      queries.push({ sql, values });
-      return execute(sql, values) as Promise<QueryResult<R>>;
+    (execute: (query: QueryConfig<unknown[]>) => Promise<QueryResult>) =>
+    async <R extends QueryResultRow = QueryResultRow>(
+      query: string | QueryConfig<unknown[]>,
+      values: unknown[] = [],
+    ) => {
+      const config = typeof query === 'string' ? { text: query, values } : query;
+      queries.push({ sql: config.text, values: config.values ?? [] });
+      return execute(config) as Promise<QueryResult<R>>;
     };
   const pool = {
-    query: track((sql, values) => native.query(sql, values as any[])),
+    query: track((config) => native.query(config)),
     async connect() {
       const client = await native.connect();
       return {
-        query: track((sql, values) => client.query(sql, values as any[])),
+        query: track((config) => client.query(config)),
         release: client.release.bind(client),
       };
     },
