@@ -62,7 +62,8 @@
         { "label": "Engages in", "values": [{ "text": "Cooking", "href": "https://vndb.org/i86" }] },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
         { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c23",
@@ -137,7 +138,8 @@
             { "text": "Weak Memory", "href": "https://vndb.org/i1267" }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c32",
@@ -201,7 +203,8 @@
         { "label": "Engages in", "values": [{ "text": "Computering", "href": "https://vndb.org/i892" }] },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
         { "label": "Voiced by", "values": [{ "text": "Kasahara Hiroko", "href": "https://vndb.org/s566" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c30",
@@ -288,7 +291,8 @@
         },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
         { "label": "Voiced by", "values": [{ "text": "Asakawa Yuu", "href": "https://vndb.org/s81" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c31",
@@ -372,7 +376,8 @@
         },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
         { "label": "Voiced by", "values": [{ "text": "Ueda Kana", "href": "https://vndb.org/s17" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c28",
@@ -479,7 +484,8 @@
         },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
         { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c27",
@@ -579,7 +585,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Mochizuki Hisayo", "href": "https://vndb.org/s1588" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c103515",
@@ -619,7 +626,8 @@
           ]
         },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     }
   ],
   [
@@ -697,7 +705,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c23",
@@ -790,7 +799,8 @@
             { "text": "Weak Memory", "href": "https://vndb.org/i1267" }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c32",
@@ -870,7 +880,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Kasahara Hiroko", "href": "https://vndb.org/s566" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c30",
@@ -985,7 +996,8 @@
           "sexual": true
         },
         { "label": "Voiced by", "values": [{ "text": "Asakawa Yuu", "href": "https://vndb.org/s81" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c31",
@@ -1083,7 +1095,8 @@
         },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
         { "label": "Voiced by", "values": [{ "text": "Ueda Kana", "href": "https://vndb.org/s17" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c28",
@@ -1192,7 +1205,8 @@
         },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
         { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c27",
@@ -1300,7 +1314,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Mochizuki Hisayo", "href": "https://vndb.org/s1588" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c149389",
@@ -1335,7 +1350,8 @@
           ]
         },
         { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c103515",
@@ -1381,7 +1397,8 @@
             { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c103516",
@@ -1428,7 +1445,8 @@
         },
         { "label": "Engages in", "values": [{ "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }] },
         { "label": "Subject of", "values": [{ "text": "Disappearance", "href": "https://vndb.org/i1482" }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     }
   ],
   [
@@ -1502,7 +1520,8 @@
             { "text": "Time Loop", "href": "https://vndb.org/i697", "spoiler": true }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Sexless, Gender: Ambiguous"
     },
     {
       "id": "c25",
@@ -1632,7 +1651,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c26",
@@ -1734,7 +1754,8 @@
           "sexual": true
         },
         { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c24",
@@ -1835,7 +1856,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c23",
@@ -1938,7 +1960,8 @@
             { "text": "Weak Memory", "href": "https://vndb.org/i1267" }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c32",
@@ -2031,7 +2054,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Kasahara Hiroko", "href": "https://vndb.org/s566" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c30",
@@ -2181,7 +2205,8 @@
           "sexual": true
         },
         { "label": "Voiced by", "values": [{ "text": "Asakawa Yuu", "href": "https://vndb.org/s81" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c31",
@@ -2310,7 +2335,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Ueda Kana", "href": "https://vndb.org/s17" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c29",
@@ -2430,7 +2456,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c28",
@@ -2574,7 +2601,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c27",
@@ -2700,7 +2728,8 @@
           ]
         },
         { "label": "Voiced by", "values": [{ "text": "Mochizuki Hisayo", "href": "https://vndb.org/s1588" }] }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c149389",
@@ -2743,7 +2772,8 @@
             { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c103515",
@@ -2801,7 +2831,8 @@
             { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Female"
     },
     {
       "id": "c103516",
@@ -2868,7 +2899,8 @@
             { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }
           ]
         }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c149084",
@@ -2895,7 +2927,8 @@
         },
         { "label": "Engages in", "values": [{ "text": "Genetic Research", "href": "https://vndb.org/i967" }] },
         { "label": "Subject of", "values": [{ "text": "Grief", "href": "https://vndb.org/i1500", "spoiler": true }] }
-      ]
+      ],
+      "identity": "Sex: Male"
     },
     {
       "id": "c103518",
@@ -2914,7 +2947,8 @@
           "label": "Subject of",
           "values": [{ "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }]
         }
-      ]
+      ],
+      "identity": "Sex: Male"
     }
   ]
 ]
