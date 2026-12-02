@@ -17,6 +17,7 @@ import { bookDiscussionTitles, bookReviewTitles } from '../../../kernel/fake/boo
 import { standardRatingQuestion } from '../../../kernel/fake/ratings';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { BookStory, atView, bookReady, tabs } from '../../support/book-showcase-story';
@@ -425,7 +426,7 @@ export const NestedContentsReturnInteraction: Story = {
     const itemReturn = new URL(returnHref, window.location.origin);
     await expect(row).toHaveTextContent(bookStoryLabels.bookType!);
     await expect(row).toHaveAttribute('data-statement-id', statement.id);
-    await expect(itemReturn.pathname).toContain(`/subjects/${part.id}/contents`);
+    await expect(itemReturn.pathname).toBe(subjectViewHref({ id: part.id, label: partLabel }, getLocale(), 'contents'));
     await expect(itemReturn.searchParams.get('node')).toBe('parts');
     await expect(itemReturn.searchParams.get('streamProperty')).toBe('wdt:P361');
     await expect(itemReturn.searchParams.get('streamDirection')).toBe('inverse');
