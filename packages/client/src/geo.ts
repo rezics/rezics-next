@@ -147,18 +147,7 @@ export function geoPlaceProposeBoundary(
 }
 
 type SubjectSearchBody = Parameters<KernelClient['subjects']['$search']['post']>[0];
-export type GeoScopedSearchBody = Omit<
-  SubjectSearchBody,
-  | 'geo'
-  | 'geoClusters'
-  | 'cursor'
-  | 'kindCursor'
-  | 'representation'
-  | 'prepareShare'
-  | 'kindPage'
-  | 'collectionDirectory'
-  | 'sort'
-> & {
+export type GeoScopedSearchBody = Pick<SubjectSearchBody, 'filter' | 'text' | 'languages' | 'spoilerThreshold'> & {
   geo: GeoSearchCriteria;
   geoClusters: GeoScopedClusterRequest;
   sort?: SubjectSearchBody['sort'] | 'distance';
