@@ -93,16 +93,22 @@ export const LongDraftStaysLocal: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: conversationDiscussion.title! });
-    const key = canvasElement.querySelector<HTMLInputElement>('input[name="idempotency_key"]')!;
-    const initialKey = key.value;
+    await mountedReplyEditor(view);
+    const draftKey = () => canvasElement.querySelector<HTMLInputElement>('input[name="idempotency_key"]')?.value;
+    const initialKey = await waitFor(async () => {
+      const key = draftKey();
+      await expect(key).toBeTruthy();
+      return key;
+    });
     const response = 'A translation can preserve an event and still change the time we spend with it. '.repeat(12);
-    const { editor } = await typeReply(view, response);
+    await typeReply(view, response);
     const opening = canvasElement.querySelector<HTMLElement>('[data-conversation-row="0"]')!;
     await userEvent.click(within(opening).getByRole('button', { name: m.thread_branch_collapse({ count: 3 }) }));
-    await expect(editor).toHaveTextContent(response.trim());
+    await expect(await mountedReplyEditor(view)).toHaveTextContent(response.trim());
+    await expect(draftKey()).toBe(initialKey);
     await userEvent.click(within(opening).getByRole('button', { name: m.thread_branch_expand({ count: 3 }) }));
-    await expect(editor).toHaveTextContent(response.trim());
-    await expect(key.value).toBe(initialKey);
+    await expect(await mountedReplyEditor(view)).toHaveTextContent(response.trim());
+    await expect(draftKey()).toBe(initialKey);
     await expect(view.getByRole('button', { name: m.thread_write_send() })).toBeEnabled();
     await expect(canvasElement.querySelectorAll('[data-slot="post-reading-frame"]')).toHaveLength(6);
   },
