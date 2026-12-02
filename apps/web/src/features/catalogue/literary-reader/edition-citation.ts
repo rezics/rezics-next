@@ -30,7 +30,7 @@ function recordedEditionLanguages(statements: readonly Stmt[]) {
   return statements.flatMap((statement) => {
     const tag = text(valueOf(statement));
     const canonical = canonicalLanguageKey(tag);
-    if (!tag || !canonical || canonical === 'und') return [];
+    if (!tag || !canonical) return [];
     return [{ tag, canonical, statement: statement.id, rank: statement.rank }];
   });
 }

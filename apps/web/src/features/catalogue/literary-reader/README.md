@@ -32,8 +32,8 @@ facts and shared value/source rendering are independent of correction admission.
 
 Copy and download serialize the same CSL-JSON item for the exact admitted Edition. Citation titles and credits
 prefer the Edition's recorded language, then its original bibliographic language and the fixed site fallback.
-The source link uses the fixed site locale and retains the exact Subject, Context and Realm. The interface locale
-continues to control action labels and the readable language list.
+The source link uses the fixed site locale and the existing Subject ID route with its exact Context and Realm.
+The interface locale continues to control action labels and the readable language list.
 
 Only current disclosed `schema:inLanguage` assertions enter the Edition citation. A preferred language takes
 precedence over normal statements. If several distinct languages share the strongest rank, the CSL `language`
@@ -51,11 +51,14 @@ Select a cited `zh-Hant-TW` language assertion as preferred and a cited `en` ass
 locale, copy the citation and download the file through the existing controls. Parse all four outputs and compare
 the item fields, exact source URL and source metadata. `language` is `zh-TW` in each output. The language list and
 REZICS source metadata retain both full tags, and the metadata names the corresponding selected statements.
-Check the contributor order and a year-only issue date on the same Edition.
+Check the contributor order and a year-only issue date on the same Edition. Open the source URL and verify it
+resolves to that Edition's Overview even when a localized title matches the name of a Subject view.
 
 Reread after both language facts have the same rank. Repeat copy and download in both interface locales and
-verify identical outputs with the single CSL field omitted. Inspect any Zotero-imported fields independently of
-the local JSON and the readable language list. The source-first change leaves execution to the dev verifier.
+verify identical outputs with the single CSL field omitted. For a separately recorded `und` value, verify the
+exact tag remains readable and traceable without becoming a standard language code. Inspect any Zotero-imported
+fields independently of the local JSON and the readable language list. The source-first change leaves execution
+to the dev verifier.
 
 ## Cost
 

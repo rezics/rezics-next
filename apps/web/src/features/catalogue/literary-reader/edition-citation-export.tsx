@@ -29,15 +29,9 @@ export function EditionCitationExport({
   const showLanguages = languages.length > 0 && (languages.length > 1 || languages[0] !== citation.language);
 
   const serializeCitation = () => {
-    const href = literaryAddress({
-      id: subject.id,
-      label: isEdition ? (citation.title ?? '') : routeLabel,
-      locale: isEdition ? baseLocale : locale,
-      view: 'overview',
-      context,
-      realm,
-    });
+    const href = literaryAddress({ id: subject.id, label: routeLabel, locale, view: 'overview', context, realm });
     const url = new URL(href, browserPublicOrigin());
+    if (isEdition) url.pathname = `/${baseLocale}/subjects/${encodeURIComponent(subject.id)}`;
     url.hash = '';
     return JSON.stringify([{ ...citation, URL: url.href }], null, 2);
   };
