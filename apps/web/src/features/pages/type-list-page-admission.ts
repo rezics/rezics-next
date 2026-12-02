@@ -1,4 +1,5 @@
 import type { SubjectSummary } from '../../media/summary';
+import { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from '@rezics/composition';
 import { isRecord } from './shared';
 import { catalogueRowContext, type CatalogueRowContext } from './catalogue-list-context/model';
 
@@ -9,6 +10,7 @@ export type NativeTypeListPage = {
     labels: Record<string, string>;
     summary: SubjectSummary;
     catalogue: CatalogueRowContext;
+    geo?: TypeListGeoMatch;
   }[];
   next: string | null;
 };
@@ -113,15 +115,21 @@ function plannedSearch(read: unknown, configuration: Record<string, unknown>) {
     !types ||
     !selectedTypes ||
     !sameTypes(types, selectedTypes) ||
-    (sort !== 'name' && sort !== 'collections') ||
     (paged !== undefined && typeof paged !== 'boolean') ||
     !positiveInteger(limit) ||
     limit > 24
   )
     return;
+  try {
+    const requested = typeListSearchOptions(read.body.sort, read.body.geo);
+    const configured = typeListSearchOptions(sort, configuration.geo);
+    if (JSON.stringify(requested) !== JSON.stringify(configured)) return;
+  } catch {
+    return;
+  }
   const expectedLimit = paged === true ? Math.min(12, limit) : limit;
-  if (read.body.sort !== sort || read.body.limit !== expectedLimit) return;
-  return { limit: expectedLimit, types: new Set(types) };
+  if (read.body.limit !== expectedLimit) return;
+  return { limit: expectedLimit, types: new Set(types), geographic: configuration.geo !== undefined };
 }
 
 /** Admit a complete native Search page only when its descriptor and every row match this TypeList. */
@@ -155,6 +163,8 @@ export function nativeTypeListPage(
       !(row.summary === null || nativeSummary(row.summary, row.id, row.type))
     )
       return undefined;
+    const geo = plan.geographic ? typeListGeoMatch(row.geo) : undefined;
+    if (plan.geographic && !geo) return;
     const identity = row.id.toLowerCase();
     if (seen.has(identity)) continue;
     seen.add(identity);
@@ -163,6 +173,7 @@ export function nativeTypeListPage(
       type: row.type,
       labels: row.labels,
       summary: row.summary,
+      ...(geo ? { geo } : {}),
       catalogue: catalogueRowContext({
         id: row.id,
         facts: row.facts,

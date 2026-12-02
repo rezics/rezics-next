@@ -1,5 +1,6 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { FilterError, parseDiscoveryFilter, parseFilter } from '@rezics/filter';
+import { parseGeoSearchCriteria } from '@rezics/geo-contract';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
 import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
@@ -73,6 +74,14 @@ export function containsRealmPredicate(value: unknown): boolean {
 /** Parse and admit the caller's Search JSON once, before it reaches execution or cursor planning. */
 export function admitSearchRequest(request: SearchRequest): AdmittedSearchRequest {
   const text = request.text === undefined ? undefined : admitText(request.text);
+  let geo: AdmittedSearchRequest['geo'];
+  if (request.geo !== undefined) {
+    try {
+      geo = parseGeoSearchCriteria(request.geo);
+    } catch {
+      invalid('/geo', 'invalid_format');
+    }
+  }
 
   let filter: SearchFilterDocument | undefined;
   try {
@@ -90,9 +99,20 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
 
   const realmFilter = filter !== undefined && containsRealmPredicate(filter);
   const sort = request.sort === undefined ? (realmFilter ? 'name' : text ? 'relevance' : 'name') : request.sort;
-  if (sort !== 'relevance' && sort !== 'name' && sort !== 'id' && sort !== 'collections' && sort !== 'rating')
+  if (
+    sort !== 'relevance' &&
+    sort !== 'name' &&
+    sort !== 'id' &&
+    sort !== 'collections' &&
+    sort !== 'rating' &&
+    sort !== 'distance'
+  )
     invalid('/sort', 'invalid_format');
   if (sort === 'relevance' && !text) unsupported('/sort');
+  if (sort === 'distance' && geo?.window.kind !== 'radius') unsupported('/sort');
+  if (geo && sort === 'rating') unsupported('/sort');
+  if (geo && realmFilter) unsupported('/filter');
+  if (geo && request.kindCursor !== undefined) unsupported('/kindCursor');
   let spoilerThreshold: AdmittedSearchRequest['spoilerThreshold'];
   if (request.spoilerThreshold !== undefined) {
     const value = request.spoilerThreshold;
@@ -121,6 +141,7 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
   return {
     ...(text === undefined ? {} : { text }),
     ...(filter === undefined ? {} : { filter }),
+    ...(geo === undefined ? {} : { geo }),
     sort,
     ...(spoilerThreshold === undefined ? {} : { spoilerThreshold }),
     limit,
@@ -129,6 +150,7 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
     bindingRequest: {
       ...(request.text === undefined ? {} : { text: bindTextOperand(request.text) }),
       ...(filter ? { filter } : {}),
+      ...(geo === undefined ? {} : { geo }),
       sort,
       ...(spoilerThreshold !== undefined ? { spoilerThreshold } : {}),
       ...(request.population ? { population: request.population } : {}),

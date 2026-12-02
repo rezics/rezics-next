@@ -249,7 +249,7 @@ export function createCollectionPublicationFinalCommand(
       const rule =
         (await readSavedCollectionRule(client, route, collectionId)) ??
         (await readBuiltinPublicationRule(client, route, collectionId))?.rule;
-      if (!rule) throw unavailable();
+      if (!rule || rule.geo) throw unavailable();
       const config = { pool, access, clock: () => new Date(authoritativeTimeValue(attempt.time)) };
       const ownerAnchor = {
         resource: { route, id: ownerAccountId },

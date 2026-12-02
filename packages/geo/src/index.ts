@@ -50,3 +50,10 @@ export const GEO_INTERSECTION_VERTEX_LIMIT = 4096;
 export const GEO_MAX_ZOOM = 22;
 
 export type * from './place.ts';
+export {
+  GEO_SEARCH_CRITERIA_MAX_BYTES,
+  GeoSearchCriteriaError,
+  parseGeoSearchCriteria,
+  type GeoSearchCriteria,
+  type GeoSearchWindow,
+} from './search.ts';

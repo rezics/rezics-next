@@ -277,6 +277,7 @@
       "dependencies": {
         "@noble/hashes": "2.4.0",
         "@rezics/filter": "workspace:*",
+        "@rezics/geo-contract": "workspace:*",
         "canonicalize": "5.1.0",
         "typebox": "1.4.7",
       },
