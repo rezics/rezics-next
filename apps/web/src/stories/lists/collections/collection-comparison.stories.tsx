@@ -57,6 +57,27 @@ const members: CollectionMember[] = [
   },
   { id: id(7), addedAt: '2026-10-01T00:00:00Z', note: null, subject: null },
 ];
+const collectionIntroduction =
+  'Notes on fictional works that make a place out of careful observation. We began with the observatory notebooks, ' +
+  'then added the harbor inventory and a film about the last house on a tidal road. The first two entries record ' +
+  'different visits to the same book and keep their notes with those visits. Dates and names come from their supplied ' +
+  'records. The entries are ordered for a reading group that meets at the end of each month.';
+
+const populatedMembers: CollectionMember[] = [
+  {
+    ...members[0]!,
+    facts: {
+      ...facts,
+      'schema:author': [
+        { kind: 'item', id: id(10), labels: { en: 'Ines Ravel' } },
+        { kind: 'item', id: id(12), labels: { en: 'Kei Arata' } },
+      ],
+      'schema:editor': [{ kind: 'item', id: id(13), labels: { en: 'Sana Bell' } }],
+    },
+  },
+  ...members.slice(1),
+];
+
 const listPresentations = Object.fromEntries(
   ['schema:Book', 'rezics:AnimeRelease'].map((type) => [
     type,
@@ -101,12 +122,16 @@ function Example({
   ready = false,
   visitor = 'Signed Out',
   commandsUnavailable = false,
+  furnished = false,
+  sparse = false,
 }: {
   layout?: 'list' | 'grid';
   unavailable?: boolean;
   ready?: boolean;
   visitor?: 'Signed In' | 'Signed Out';
   commandsUnavailable?: boolean;
+  furnished?: boolean;
+  sparse?: boolean;
 }) {
   const [layoutChoice, setLayoutChoice] = useState<{ initial: 'list' | 'grid'; value: 'list' | 'grid' }>();
   const view = layoutChoice?.initial === layout ? layoutChoice.value : layout;
@@ -118,12 +143,12 @@ function Example({
   const page: EditableCollectionPage = {
     id: id(1),
     title: replaced ? 'Replacement Collection' : 'Compare this Collection',
-    description: null,
+    description: furnished ? collectionIntroduction : null,
     visibility: null,
     disclosedVisibility: 'public',
-    curator: null,
+    curator: furnished ? { displayName: 'Mira Solen', handle: 'mira-solen' } : null,
     revision: replaced ? 2 : 1,
-    memberCount: null,
+    memberCount: furnished ? 31 : null,
     firstPage: false,
     following: null,
     next: 'later-page',
@@ -134,7 +159,7 @@ function Example({
     updatedAt: '2026-10-01T00:00:00Z',
     members: replaced
       ? [{ ...members[0]!, id: id(91), facts: {}, note: 'A new occurrence in the replacement Collection.' }]
-      : members.map((member) => ({
+      : (sparse ? [] : furnished ? populatedMembers : members).map((member) => ({
           ...member,
           subject: member.subject
             ? {
@@ -445,7 +470,12 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
     await expect(warning).toBeVisible();
     await expect(warning.closest('details')).toBeNull();
   }
-  const summary = within(actions).getByText(m.collection_reading_bulk_actions());
+  const summary = actions.querySelector('summary')!;
+  const aboutSummary = details.querySelector('summary')!;
+  await expect(summary).toHaveTextContent(m.collection_reading_bulk_actions());
+  await expect(aboutSummary).toHaveTextContent(m.collection_reading_view_details());
+  await expect(summary).toHaveAttribute('data-slot', 'native-disclosure-summary');
+  await expect(aboutSummary).toHaveAttribute('data-slot', 'native-disclosure-summary');
   summary.focus();
   await userEvent.keyboard('{Enter}');
   await expect(summary).toHaveFocus();
@@ -462,14 +492,16 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
   await userEvent.click(summary);
   await expect(actions.open).toBe(false);
   await expect(summary).toHaveFocus();
-  await userEvent.click(within(details).getByText(m.collection_reading_view_details()));
+  aboutSummary.focus();
+  await userEvent.keyboard(' ');
+  await expect(aboutSummary).toHaveFocus();
   await expect(explanation).toBeVisible();
   await expect(actions.open).toBe(false);
   await userEvent.click(summary);
   await expect(within(actions).getByRole('textbox', { name: m.library_filtered_status_state() })).toBe(draft);
   await expect(draft).toHaveValue('completed');
   await userEvent.click(summary);
-  await userEvent.click(within(details).getByText(m.collection_reading_view_details()));
+  await userEvent.click(aboutSummary);
   await expect(details.open).toBe(false);
   await expect(members).toBeVisible();
   boundedWidth(canvasElement);
@@ -485,6 +517,41 @@ export const UnavailableActions: Story = {
   name: 'Unavailable actions preserve reading',
   args: { ready: true, visitor: 'Signed In', commandsUnavailable: true },
   play: async ({ canvasElement }) => readingEntrance(canvasElement, true),
+};
+
+export const CollectionReadingWithContributors: Story = {
+  name: 'Collection reading with linked contributors',
+  args: { ready: true, furnished: true },
+  play: async ({ canvasElement }) => {
+    await readingEntrance(canvasElement);
+    const canvas = within(canvasElement);
+    const curator = canvas.getByRole('link', { name: 'Mira Solen' });
+    await expect(curator).toHaveAttribute('href', `/${getLocale()}/@mira-solen`);
+    await expect(canvas.getByText(/Notes on fictional works/)).toBeVisible();
+    const inspection = await inspectOccurrence(canvasElement, occurrenceIds[0]!);
+    const detail = within(inspection.detail);
+    for (const [name, idNumber] of [
+      ['Ines Ravel', 10],
+      ['Kei Arata', 12],
+      ['Sana Bell', 13],
+    ] as const) {
+      const credit = (await detail.findAllByRole('link', { name }))[0]!;
+      await expect(new URL(credit.getAttribute('href')!, window.location.origin).pathname).toContain(id(idNumber));
+    }
+    await expect(detail.getByText(/Read this occurrence first/)).toBeVisible();
+  },
+};
+
+export const SparseSignedOutReading: Story = {
+  name: 'Sparse signed-out Collection page',
+  args: { ready: true, sparse: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: 'Compare this Collection' });
+    await expect(canvasElement.querySelector('[data-collection-detail-opener]')).toBeNull();
+    await expect(canvasElement.querySelector('a[href*="cursor=later-page"]')).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Mira Solen' })).toBeNull();
+  },
 };
 
 export const RecoveredComparison: Story = {

@@ -1,0 +1,105 @@
+import { fromPlainText, serializeDocument } from '@rezics/document';
+import {
+  illustrativeBookIds as ids,
+  type createIllustrativeHostedBook,
+} from '../../../books/reader/illustrative-source';
+import { readHostedBook } from '../../../books/reader/native-mapper';
+import type { HostedBookSource } from '../../../books/reader/source';
+
+export const storyReader = 'ac000000-0000-4000-8000-000000000011';
+
+export function translatedChapterSource(
+  book: ReturnType<typeof createIllustrativeHostedBook>,
+  failFirstList: boolean,
+): HostedBookSource {
+  const language = 'fr';
+  const title = 'Les volets de l’observatoire';
+  const translated = Promise.all([book.chapter(), book.ready]).then(async ([first, { api }]) => {
+    const text = 'Mireille a ouvert les volets de l’observatoire. Un trait de lumière a traversé le carnet.';
+    const bytes = new TextEncoder().encode(serializeDocument(fromPlainText(text)));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const exact = {
+      postId: 'ac000000-0000-4000-8000-000000000012',
+      revisionId: 'ac000000-0000-4000-8000-000000000013',
+      sha256: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+    };
+    const address = { ...first, selection: { ...first.selection, body: exact, bodyLanguage: language } };
+    return { api, first, address, bytes };
+  });
+  let fail = failFirstList;
+  return {
+    ...book.source,
+    async read(request, signal) {
+      if (request.address.kind !== 'chapter' || request.address.selection.bodyLanguage !== language)
+        return book.source.read(request, signal);
+      const observed = book.source.getSnapshot();
+      const { api, address, bytes } = await translated;
+      const translatedApi = {
+        ...api,
+        body: async (id: string, occurrence: string, query: Parameters<typeof api.resolve>[2]) => {
+          const original = await api.resolve(id, occurrence, query);
+          if (original.state !== 'ready') return original;
+          const selected = address.selection.body;
+          if (
+            occurrence !== address.selection.occurrenceId ||
+            query.targetPostId !== selected.postId ||
+            query.targetRevisionId !== selected.revisionId ||
+            query.targetSha256 !== selected.sha256 ||
+            original.value.occurrence.availability !== 'available' ||
+            original.value.occurrence.kind !== 'chapter'
+          )
+            return { state: 'not-found' as const };
+          return {
+            state: 'ready' as const,
+            value: {
+              ...original.value,
+              selectedLanguage: language,
+              occurrence: {
+                ...original.value.occurrence,
+                title,
+                selectedLanguage: language,
+                target: { ...selected, threadId: ids.thread },
+              },
+              document: {
+                encoding: 'base64' as const,
+                canonicalBytes: btoa(String.fromCharCode(...bytes)),
+                sha256: selected.sha256,
+                authorId: ids.author,
+                licence: 'CC-BY-4.0',
+              },
+            },
+          };
+        },
+      };
+      return readHostedBook(
+        translatedApi,
+        request,
+        'The keeper of the eastern sky',
+        signal,
+        () => observed === book.source.getSnapshot(),
+      );
+    },
+    languages: {
+      async list(chapter, _cursor, signal) {
+        const { first, address } = await translated;
+        signal.throwIfAborted();
+        if (fail) {
+          fail = false;
+          return { state: 'unavailable' };
+        }
+        const choices =
+          chapter.selection.occurrenceId === first.selection.occurrenceId
+            ? [{ language, title, selection: address.selection }]
+            : [];
+        return { state: 'ready', value: { choices, nextCursor: null } };
+      },
+      async select(chapter, preference, signal) {
+        const { first, address } = await translated;
+        signal.throwIfAborted();
+        if (chapter.selection.occurrenceId !== first.selection.occurrenceId) return { state: 'not-found' };
+        if (preference.language === language) return { state: 'ready', value: { address, language, title } };
+        return { state: 'ready', value: { address: first, language: null, title: 'Dawn / 黎明' } };
+      },
+    },
+  };
+}

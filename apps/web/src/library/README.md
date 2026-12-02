@@ -70,6 +70,17 @@ comparison stories exercise deliberate details with keyboard and pointer while p
 journey. Execution, original Books URL, phone/desktop/theme/locale/keyboard and original native acceptance belong
 to the separate verifier; source completion does not establish those results.
 
+The [Collection Comparison stories](../stories/lists/collections/collection-comparison.stories.tsx) use an
+original reading-group fixture. `CollectionReadingWithContributors` mounts Collection identity, curator link,
+description, member count, filters, both layouts, continuation, Bulk actions and About this Collection view. Its
+duplicate Book occurrences have distinct notes, including long and short text, and the first occurrence exposes
+separate contributor links. Roles come from `CollectionMember.facts['schema:author']` and
+`CollectionMember.facts['schema:editor']` in [reads.ts](reads.ts) and the installed property definitions.
+`CollectionPageData.curator` carries one account, so the example resolves multiple contributors on the appropriate
+member occurrence. `SparseSignedOutReading` covers an empty continuing window and omitted curator. `UnavailableActions`
+keeps failure copy and the readable window independent. `RecoveredComparison` recovers the member window and retains
+a withheld `CollectionMember.subject` slot as an unavailable item.
+
 ## Collection occurrence inspection
 
 Decision: inspection supplies one occurrence-local detail outlet, after the selected compact list row or inside
