@@ -1,0 +1,225 @@
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import * as v from 'valibot';
+import type { SessionEnv } from '../session/client';
+import type { StudioResult } from './contract';
+import { hostedId, hostedKey, hostedOwnerViewer, hostedRootAppendRequest } from './hosted-contract';
+import { hostedImportDraftBytes, type HostedImportAddress, type HostedImportTransport } from './hosted-import-write';
+import { hostedOccurrenceId } from './hosted-structure';
+import { studioAuthoringGrant } from './authoring-admission';
+import { createHostedBookNative, hostedFailure } from './hosted-native';
+
+const address = { catalogueId: hostedId, expectedViewer: hostedOwnerViewer };
+const writeIssue = 'The import result could not be confirmed. Retry the same operation.';
+const readIssue = 'The current private Book could not be read. Try again.';
+
+const requireImport = createServerOnlyFn(async (input: HostedImportAddress, mutation = false) => {
+  setResponseHeader('cache-control', 'private, no-store');
+  const request = getRequest();
+  const { env } = await import('cloudflare:workers');
+  const { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } = await import('../session/request');
+  const { kernelClient, hasKernelOrigin } = await import('../kernel/client');
+  await prepareSession(request, env as Partial<SessionEnv>);
+  const accountId = sessionSubject(request);
+  const credential = viewerCredential(request);
+  const csrf = requestCsrfToken(request);
+  if (
+    !credential ||
+    accountId !== input.expectedViewer.accountId ||
+    (mutation && (!csrf || csrf !== request.headers.get('x-csrf-token')))
+  )
+    return hostedFailure('denied', 'This import belongs to the original signed-in account.');
+  if (!hasKernelOrigin()) return hostedFailure('unavailable', readIssue);
+  const grant = await studioAuthoringGrant(credential, 'studio_book_import');
+  if (grant !== 'available')
+    return hostedFailure(grant, grant === 'denied' ? 'Your account cannot import chapters.' : readIssue);
+  const client = kernelClient(undefined, credential);
+  const native = createHostedBookNative(client);
+  const owner = await native.readOwn(accountId, input.catalogueId, request.signal, input.expectedViewer);
+  if (!owner.ok) return owner;
+  if (owner.value.item.postVisibility !== 'draft')
+    return hostedFailure('denied', 'Chapter import is available for private Book drafts.');
+  return { ok: true as const, value: { request, env, client, native, book: owner.value.item } };
+});
+
+const readDestination = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => v.parse(v.strictObject(address), input))
+  .handler(async ({ data }): Promise<Awaited<ReturnType<HostedImportTransport['destination']>>> => {
+    try {
+      const admitted = await requireImport(data);
+      if (!admitted.ok) return admitted;
+      const { client, book, request } = admitted.value;
+      const result = await client.posts({ id: book.catalogueId }).get({
+        fetch: { signal: request.signal, cache: 'no-store' },
+      });
+      const post = result.data?.post;
+      if (result.status === 401 || result.status === 403) return hostedFailure('denied', 'This Book is unavailable.');
+      if (
+        result.error ||
+        post?.availability !== 'available' ||
+        post.id !== book.catalogueId ||
+        post.authorId !== data.expectedViewer.accountId ||
+        post.threadId !== book.threadId ||
+        post.parentId !== null ||
+        post.visibility !== 'draft' ||
+        post.revisionId !== book.postRevisionId
+      )
+        return hostedFailure('unavailable', readIssue);
+      return {
+        ok: true,
+        value: {
+          headRevisionId: book.headRevisionId,
+          boardId: post.boardId,
+          licence: post.licence,
+          subjectIds: post.subjectIds,
+        },
+      };
+    } catch {
+      return hostedFailure('unavailable', readIssue);
+    }
+  });
+
+const createChapter = createServerFn({ method: 'POST' })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...address,
+        boardId: hostedId,
+        title: v.pipe(v.string(), v.maxLength(512)),
+        document: v.custom<DocumentSnapshot>(checkDocument),
+        licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
+        subjectIds: v.pipe(v.array(hostedId), v.maxLength(128)),
+        createKey: hostedKey,
+      }),
+      input,
+    ),
+  )
+  .handler(async ({ data }): Promise<Awaited<ReturnType<HostedImportTransport['create']>>> => {
+    try {
+      const draft = { title: data.title, document: data.document };
+      if (hostedImportDraftBytes(draft) === null) return hostedFailure('invalid', 'This chapter document is invalid.');
+      const admitted = await requireImport(data, true);
+      if (!admitted.ok) return admitted;
+      const { request, env, client } = admitted.value;
+      const { startThreadRequest, threadWriteRefusal } = await import('../threads/studio-document');
+      const { editionDocumentDigest } = await import('../content-editions/edition-model');
+      const result = await startThreadRequest(
+        {
+          boardId: data.boardId,
+          title: data.title,
+          body: draft.document,
+          licence: data.licence,
+          subjectIds: data.subjectIds,
+          idempotencyKey: data.createKey,
+          visibility: 'draft',
+        },
+        request,
+        env as Partial<SessionEnv>,
+        client,
+        threadWriteRefusal,
+      );
+      if (!result.ok) {
+        if (result.reason === 'forbidden' || result.reason === 'closed')
+          return hostedFailure('denied', 'The destination refuses this chapter draft.');
+        if (result.reason === 'invalid' || result.reason === 'conflict')
+          return hostedFailure('invalid', 'The destination rejected this chapter draft.');
+        return hostedFailure('uncertain', writeIssue);
+      }
+      const { thread } = result;
+      const post = thread.firstPost;
+      if (
+        thread.kind !== 'discussion' ||
+        thread.visibility !== 'draft' ||
+        thread.authorId !== data.expectedViewer.accountId ||
+        thread.boardId !== data.boardId ||
+        thread.licence !== data.licence ||
+        thread.title !== data.title ||
+        thread.subjectIds.length !== data.subjectIds.length ||
+        thread.subjectIds.some((id, index) => id !== data.subjectIds[index]) ||
+        post.availability !== 'available' ||
+        post.threadId !== thread.id ||
+        post.visibility !== 'draft' ||
+        post.authorId !== data.expectedViewer.accountId ||
+        post.mediaIds.length ||
+        post.sha256 !== (await editionDocumentDigest(draft.document)) ||
+        serializeDocument(post.body) !== serializeDocument(draft.document)
+      )
+        return hostedFailure('uncertain', writeIssue);
+      return {
+        ok: true,
+        value: { threadId: thread.id, postId: post.id, revisionId: post.revisionId, sha256: post.sha256 },
+      };
+    } catch {
+      return hostedFailure('uncertain', writeIssue);
+    }
+  });
+
+const placeChapter = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => v.parse(hostedRootAppendRequest, input))
+  .handler(async ({ data }): Promise<Awaited<ReturnType<HostedImportTransport['place']>>> => {
+    try {
+      const admitted = await requireImport(data, true);
+      if (!admitted.ok) return admitted;
+      const { client, native, request } = admitted.value;
+      const { target, occurrenceId } = data.body;
+      if ((await hostedOccurrenceId(data.catalogueId, data.idempotencyKey)) !== occurrenceId)
+        return hostedFailure('invalid', 'The placement address is invalid.');
+      const exact = await client
+        .posts({ id: target.postId })
+        .revisions({ revisionId: target.revisionId })
+        .get({ fetch: { signal: request.signal, cache: 'no-store' } });
+      if (exact.status === 401 || exact.status === 403)
+        return hostedFailure('denied', 'This imported chapter is no longer available.');
+      const post = exact.data?.post;
+      if (
+        exact.error ||
+        post?.availability !== 'available' ||
+        post.id !== target.postId ||
+        post.threadId !== target.threadId ||
+        post.revisionId !== target.revisionId ||
+        post.sha256 !== target.sha256 ||
+        post.authorId !== data.expectedViewer.accountId ||
+        post.parentId !== null ||
+        post.visibility !== 'draft'
+      )
+        return hostedFailure('unavailable', 'The exact imported chapter could not be confirmed.');
+      return await native.appendRootChapter(data, request.signal);
+    } catch {
+      return hostedFailure('uncertain', writeIssue);
+    }
+  });
+
+function csrfHeader(csrf: string) {
+  return { 'X-CSRF-Token': csrf };
+}
+
+async function importRequest<Result>(
+  request: () => Promise<StudioResult<Result>>,
+  operation: 'read' | 'write',
+): Promise<StudioResult<Result>> {
+  try {
+    return await request();
+  } catch {
+    return operation === 'write' ? hostedFailure('uncertain', writeIssue) : hostedFailure('unavailable', readIssue);
+  }
+}
+
+export const hostedImportTransport: HostedImportTransport = {
+  destination: (data, signal) => importRequest(() => readDestination({ data, signal }), 'read'),
+  create: (input, signal, csrf) =>
+    importRequest(
+      () => createChapter({ data: { ...input, subjectIds: [...input.subjectIds] }, signal, headers: csrfHeader(csrf) }),
+      'write',
+    ),
+  place: ({ catalogueId, expectedViewer, idempotencyKey, ...body }, signal, csrf) =>
+    importRequest(
+      () =>
+        placeChapter({
+          data: { catalogueId, expectedViewer, idempotencyKey, body },
+          signal,
+          headers: csrfHeader(csrf),
+        }),
+      'write',
+    ),
+};

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Client, Pool } from 'pg';
-import { exportJWK, generateKeyPair } from 'jose';
+import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { createAuthHost, type AuthService } from '@rezics/auth';
 import { createAuthDatabase } from '../../support/auth-database.ts';
 
@@ -35,6 +35,11 @@ const { createPool, withConnection } = await import('../../../src/database/pool.
 const { createKernel } = await import('../../../src/http/kernel.ts');
 const { actionCatalogue } = await import('../../../src/http/request.ts');
 const { accessCheck } = await import('../../../src/request/access.ts');
+const { createDeviceAuthorizationAdmission } =
+  await import('../../../src/access/gates/device-authorization-admission.ts');
+const { DEVICE_AUTHORIZATION_GATE_ACTION, DEVICE_AUTHORIZATION_GATE, readExposure } =
+  await import('../../../src/access/gates/catalogue.ts');
+const { createProtocolSessionInvalidation } = await import('../../../src/access/auth-barriers.ts');
 
 const root = new URL('../../../../../', import.meta.url).pathname;
 const script = 'services/kernel/scripts/bootstrap-governance.ts';
@@ -325,4 +330,57 @@ test('platform gates are granted and revoked through the ordinary grant routes',
     [PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, recipient.accountId, group, ended.at],
   );
   expect(still.rows[0].n).toBe(0);
+}, 60_000);
+
+test('device authorization requires a direct Global grant and revokes a verified device source at the account floor', async () => {
+  const admit = createDeviceAuthorizationAdmission(pool);
+  const request = (person: Person, epoch = decodeJwt(person.bearer).authn_epoch as number) => ({
+    accountId: person.accountId,
+    authnEpoch: epoch,
+    deadline: Date.now() + 10_000,
+  });
+  expect((await readExposure(pool, DEVICE_AUTHORIZATION_GATE, new Date(), Date.now() + 10_000)).open).toBe(false);
+  expect(await admit(request(staff))).toBe(false);
+  expect(await admit(request(recipient))).toBe(false);
+  expect(
+    await call(staff.bearer, '/v1/grants', {
+      ...grantBody(recipient.accountId, [DEVICE_AUTHORIZATION_GATE_ACTION]),
+      subject: { kind: 'active_accounts' },
+    }),
+  ).toMatchObject({ status: 403 });
+  await expectGranted(staff.bearer, recipient.accountId, [DEVICE_AUTHORIZATION_GATE_ACTION]);
+  expect(await admit(request(recipient))).toBe(true);
+  expect(await admit(request(recipient, request(recipient).authnEpoch + 1))).toBe(false);
+  expect(await admit(request(staff))).toBe(false);
+
+  expect(
+    await call(staff.bearer, '/v1/grants:revoke', grantBody(recipient.accountId, [DEVICE_AUTHORIZATION_GATE_ACTION])),
+  ).toMatchObject({ status: 200 });
+  expect(await admit(request(recipient))).toBe(false);
+  await expectGranted(staff.bearer, recipient.accountId, [DEVICE_AUTHORIZATION_GATE_ACTION]);
+  expect(await admit(request(recipient))).toBe(true);
+
+  const deviceProof = Object.freeze({
+    accountId: recipient.accountId,
+    previousEpoch: request(recipient).authnEpoch,
+    reason: 'session-revocation' as const,
+    deviceSessionId: 'test-launcher-session',
+  });
+  const createInvalidator = (protocol: 'website' | 'device') =>
+    createProtocolSessionInvalidation({ pool, access, protocol, verify: (input) => input === deviceProof });
+  const invalidate = createInvalidator('device');
+  const boundary = () => ({ pool, deadline: Date.now() + 10_000 });
+  await expect(createInvalidator('website')(deviceProof)).rejects.toThrow('Auth binding denied');
+  await expect(invalidate({ ...deviceProof, accountId: staff.accountId })).rejects.toThrow('Auth binding denied');
+  expect(await access.authenticate(recipient.bearer, boundary())).toMatchObject({ accountId: recipient.accountId });
+  const revoked = await invalidate(deviceProof);
+  expect(revoked).toMatchObject({
+    accountId: recipient.accountId,
+    minimumAuthnEpoch: deviceProof.previousEpoch + 1,
+  });
+  expect(await invalidate(deviceProof)).toEqual(revoked);
+  await expect(access.authenticate(recipient.bearer, boundary())).rejects.toMatchObject({ status: 401 });
+  expect(await access.authenticate(staff.bearer, boundary())).toMatchObject({ accountId: staff.accountId });
+  expect(await admit(request(recipient))).toBe(false);
+  expect(await admit(request(recipient, revoked.minimumAuthnEpoch))).toBe(true);
 }, 60_000);

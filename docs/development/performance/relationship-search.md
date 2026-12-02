@@ -178,6 +178,20 @@ The ordinary Book journey still needs a post-change test.
 [Ordinary HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-after-seed-recovery.log#L77)
 · [Consumer identity control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-native-consumer-identity-control.log)
 
+If a valid candidate's searchable shard checkpoint changes before Book cutover, publication waits on the
+original receiver and keeps any serving predecessor. After the publication transaction releases its locks,
+the preparation scheduler retains the exact replayable job returned by the checkpoint check. Native repair
+reopens that bootstrap and execution. The next publication attempt still checks the current release, physical
+copy and receiver evidence before selecting the view. An unavailable shard observation leaves publication waiting.
+Recovery across this boundary still needs native verification.
+
+Settling the exact background Book capture now persists a publication step on its existing Work revision.
+The delivery can try publication in the same turn, and a temporary refusal leaves a delayed successor through
+the ordinary supervisor interval. If publication asks for the same original checkpoint repair again, the step
+returns the existing Work record to that repair. A different original job is retained under its own key first.
+The native publication checks remain the authority for selecting the view. This handoff has source review and a
+regression case. Its real cold start and replacement outcomes remain unmeasured.
+
 An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
 Book on its relation overflow marker even when its title and word count match and the requested tag is absent.
 The ranked Book traversal now consumes that raw ordinal if the current owner proves the predicate false.

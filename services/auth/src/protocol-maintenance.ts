@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
  * reference. A family expires with its newest token, and the provider refuses
  * any token whose family is missing, so removing a family never revives one. */
 const expiring = [
+  { table: 'auth_device_authorization', expiry: 'expires_at', order: 'expires_at, device_hash' },
   { table: '"oauthAccessToken"', expiry: '"expiresAt"', order: '"expiresAt", id' },
   { table: '"oauthRefreshToken"', expiry: '"expiresAt"', order: '"expiresAt", id' },
   { table: '"oauthRefreshFamily"', expiry: '"expiresAt"', order: '"expiresAt"' },

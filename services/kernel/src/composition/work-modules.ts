@@ -5,6 +5,7 @@ import { contributionErasureWorkModule } from '../incentive/contribution-erasure
 import { checkInErasureWorkModule } from '../incentive/check-in-erasure.ts';
 import { createInitiatorRestorer } from '../access/durable-initiator.ts';
 import { erasureWorkModule } from '../access/erasure.ts';
+import { messagingRetentionWorkModule } from './messaging.ts';
 import { achievementErasureWorkModule } from '../achievement/erasure-work.ts';
 import { sharedHistoryWorkModule } from '../history/application/index.ts';
 import { createAccountsWorkModule } from '../access/membership-work.ts';
@@ -19,7 +20,8 @@ import {
 } from '../community/declaration.ts';
 import { contentDeclaration, type ContentWorkAmbient } from '../content/register.ts';
 import type { WorkModule } from '../work/registry.ts';
-import { commerceWorkModule } from '../commerce/work-module.ts';
+import { commerceWorkModule, createCommerceWorkModule } from '../commerce/work-module.ts';
+import type { TestStripePaymentProfilesConfig } from '../commerce/config.ts';
 import { economyOwnerWorkModule } from './economy-owner-work.ts';
 import { economyTestFundingWorkModule } from './economy-test-funding-work.ts';
 import { removeMembershipFollow } from '../library/follows.ts';
@@ -119,6 +121,7 @@ export function createKernelWorkModules(
   suppliedSearchNativePorts?: SearchNativePortsComposer,
   sessionRevocation?: CommittedSessionRevocationWorkflow,
   realmConsent?: CurrentConsentReader,
+  buyerPaymentMethods?: TestStripePaymentProfilesConfig,
 ): readonly WorkModule[] {
   composeRatingDependencies();
   installIdentityRatingRepairProducer();
@@ -142,11 +145,12 @@ export function createKernelWorkModules(
     accountsWorkModule(community, sessionRevocation, realmConsent),
     erasureWorkModule,
     achievementErasureWorkModule,
+    messagingRetentionWorkModule,
     contributionErasureWorkModule,
     checkInErasureWorkModule,
     sharedHistoryWorkModule,
     ratingNativeWorkModule,
-    commerceWorkModule,
+    buyerPaymentMethods === undefined ? commerceWorkModule : createCommerceWorkModule(buyerPaymentMethods),
     economyOwnerWorkModule,
     economyTestFundingWorkModule,
     libraryWorkModule,

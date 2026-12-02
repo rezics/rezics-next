@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { AuthButton as Button } from './button';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { m } from './paraglide/messages.js';
+import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
 import { formatSecurityDate, securityDevice, type SecuritySession, type SecurityPasskey } from './security';
 import type { SecurityTarget } from './security-reconciliation';
 
@@ -97,9 +98,11 @@ export function SecurityTargetReview({
           <p>
             {!isSession
               ? m.auth_security_passkey_remove_confirmation()
-              : selected.row.current
-                ? m.auth_security_current_consequence()
-                : m.auth_security_session_consequence()}
+              : selected.row.client_id === DEVICE_AUTHORIZATION_CLIENT_ID
+                ? m.auth_security_launcher_session_consequence()
+                : selected.row.current
+                  ? m.auth_security_current_consequence()
+                  : m.auth_security_session_consequence()}
           </p>
           {!isSession ? <p>{m.auth_security_passkey_removal_rule()}</p> : null}
           {retry ? <p>{m.auth_security_retry_explanation()}</p> : null}

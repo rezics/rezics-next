@@ -1,0 +1,448 @@
+import type { AccessClient, Actor } from '../request/access.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
+import {
+  noEffect,
+  principalCommandIdentity,
+  runCommand,
+  type CommandOutcome,
+  type CommandTransaction,
+} from '../command/command.ts';
+import { declareCommandHistory } from '../history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
+import { ProblemError } from '../http/problem-error.ts';
+import { readPartition } from '../partition/partition.ts';
+import { newId, routeOf } from '../route/route.ts';
+import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
+import { lockErasureFence } from './erasure-fence.ts';
+import {
+  authorizeFavoriteChange,
+  authorizeFavoriteList,
+  FAVORITE_CHANGED_EVENT,
+  FAVORITE_COMMAND,
+  favoriteOwner,
+  favoriteReceipt,
+  type FavoriteDependencies,
+  type FavoriteOwner,
+} from './favorite-authority.ts';
+import {
+  ContentNotFoundError,
+  readPostMetadata,
+  readThreadOpeningMetadata,
+  type NativePostMetadata,
+  type RetainContentRead,
+} from './reads.ts';
+import { watchReadOptions } from './watch-authority.ts';
+
+export const FAVORITES_PATH = '/v1/contentFavorites';
+export const FAVORITE_PAGE_LIMIT = 20;
+export const FAVORITE_POST_STATE_LIMIT = 40;
+export const FAVORITE_NOTE_LIMIT = 1000;
+
+export type FavoriteSort = 'manual' | 'newest' | 'oldest';
+type FavoriteTarget = { threadId: string; postId: string | null };
+type FavoriteReference = FavoriteTarget & { id: string };
+type FavoriteRow = FavoriteReference & { note: string | null; createdAt: string; updatedAt: string; sortKey: string };
+type FavoritePresentation = FavoriteTarget & { title: string | null };
+type FavoriteUpdate = { note?: string | null; moveToFirst?: true };
+type RetainedMetadata = Parameters<RetainContentRead<NativePostMetadata>>[0];
+
+function validTarget({ threadId, postId }: FavoriteTarget): boolean {
+  const route = routeOf(threadId);
+  return route !== null && (postId === null || routeOf(postId) === route);
+}
+
+function canSave(metadata: NativePostMetadata | null): metadata is NativePostMetadata {
+  return (
+    metadata?.kind === 'discussion' && (metadata.visibility === 'published' || metadata.visibility === 'protected')
+  );
+}
+
+async function observeOpening(deps: FavoriteDependencies, actor: Actor, deadline: number, threadId: string) {
+  let retained: RetainedMetadata | undefined;
+  try {
+    const current = await readThreadOpeningMetadata(deps, threadId, { actor, deadline }, (finish) => {
+      retained = finish;
+    });
+    if (!canSave(current) || !retained) return null;
+    return retained;
+  } catch (error) {
+    if (error instanceof ContentNotFoundError) return null;
+    throw error;
+  }
+}
+
+async function observePost(deps: FavoriteDependencies, actor: Actor, deadline: number, target: FavoriteTarget) {
+  if (target.postId === null) return null;
+  let retained: RetainedMetadata | undefined;
+  try {
+    const current = await readPostMetadata(
+      deps,
+      target.threadId,
+      target.postId,
+      { actor, deadline },
+      undefined,
+      (finish) => {
+        retained = finish;
+      },
+    );
+    if (!canSave(current.value) || !retained) return null;
+    return retained;
+  } catch (error) {
+    if (error instanceof ContentNotFoundError) return null;
+    throw error;
+  }
+}
+
+/** Keep the native source observations until other targets have been prepared. Titles come from
+ * the current opening metadata. Content independently checks a reply's exact ancestry and Access. */
+async function discloseFavoriteTargets(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  deadline: number,
+  targets: readonly FavoriteTarget[],
+): Promise<(FavoritePresentation | null)[]> {
+  const openings = new Map<string, Promise<RetainedMetadata | null>>();
+  const retainedPosts: (RetainedMetadata | null)[] = [];
+  const window = 4;
+  for (let start = 0; start < targets.length; start += window) {
+    const selections = await Promise.all(
+      targets.slice(start, start + window).map(async (target) => {
+        if (!validTarget(target)) return null;
+        let opener = openings.get(target.threadId);
+        if (!opener) {
+          opener = observeOpening(deps, actor, deadline, target.threadId);
+          openings.set(target.threadId, opener);
+        }
+        if (!(await opener)) return null;
+        return observePost(deps, actor, deadline, target);
+      }),
+    );
+    retainedPosts.push(...selections);
+  }
+
+  const currentPosts: boolean[] = [];
+  for (let start = 0; start < targets.length; start += window) {
+    currentPosts.push(
+      ...(await Promise.all(
+        targets.slice(start, start + window).map(async (target, offset) => {
+          if (target.postId === null) return true;
+          const post = retainedPosts[start + offset];
+          return !!post && canSave((await post()).value);
+        }),
+      )),
+    );
+  }
+
+  // Refresh each common opening after the final reply checks. A lost opening
+  // withholds the title and destination for its entire group.
+  const currentOpenings = new Map<string, NativePostMetadata>();
+  const threadIds = [...new Set(targets.flatMap((target, index) => (currentPosts[index] ? [target.threadId] : [])))];
+  for (let start = 0; start < threadIds.length; start += window) {
+    await Promise.all(
+      threadIds.slice(start, start + window).map(async (threadId) => {
+        const opening = await openings.get(threadId);
+        if (!opening) return;
+        const current = await opening();
+        if (canSave(current.value)) currentOpenings.set(threadId, current.value);
+      }),
+    );
+  }
+  return targets.map((target, index) => {
+    const metadata = currentOpenings.get(target.threadId);
+    return metadata && currentPosts[index]
+      ? { threadId: target.threadId, postId: target.postId, title: metadata.title }
+      : null;
+  });
+}
+
+async function ownerPartitionEpoch(client: AccessClient, owner: FavoriteOwner): Promise<number> {
+  const state = await readPartition(client, owner.partition);
+  if (!state || state.writeState === 'moved') throw new ProblemError('partition_unavailable');
+  return state.epoch;
+}
+
+export async function listFavorites(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  input: { sort?: FavoriteSort; limit?: number; cursor?: string },
+  deadline: number,
+) {
+  const owner = favoriteOwner(actor);
+  await authorizeFavoriteList(deps, owner, deadline);
+  const limit = input.limit ?? FAVORITE_PAGE_LIMIT;
+  const sort = input.sort ?? 'manual';
+  const sortColumn = sort === 'manual' ? 'ranked_at' : 'created_at';
+  const direction = sort === 'oldest' ? 'ASC' : 'DESC';
+  const cursorOperator = sort === 'oldest' ? '>' : '<';
+  if (!Number.isInteger(limit) || limit < 1 || limit > FAVORITE_PAGE_LIMIT) throw new ProblemError('invalid_request');
+  const binding = {
+    route: `GET ${FAVORITES_PATH}`,
+    viewer: owner.id,
+    query: { sort, limit, clientId: owner.actor.clientId, authnEpoch: owner.actor.authnEpoch },
+  };
+  const now = deps.clock();
+  const { rows, epoch } = await withBoundedReadConnection(
+    deps.pool,
+    deadline,
+    async (client) => {
+      const epoch = await ownerPartitionEpoch(client, owner);
+      const parameters: (number | string)[] = [owner.route, owner.id, limit + 1];
+      let seek = '';
+      if (input.cursor !== undefined) {
+        const cursor = await decodeListCursor(deps.tokens, binding, input.cursor, now);
+        if (
+          !cursor.ok ||
+          cursor.epoch !== epoch ||
+          cursor.after.length !== 2 ||
+          typeof cursor.after[0] !== 'string' ||
+          !Number.isFinite(Date.parse(cursor.after[0])) ||
+          typeof cursor.after[1] !== 'string' ||
+          routeOf(cursor.after[1]) !== owner.route
+        )
+          throw new ProblemError('invalid_cursor');
+        seek = `AND (${sortColumn},favorite_id) ${cursorOperator} ($4::timestamptz,$5::uuid)`;
+        parameters.push(cursor.after[0], cursor.after[1]);
+      }
+      const { rows } = await client.query<FavoriteRow>(
+        `SELECT favorite_id AS id,thread_id AS "threadId",post_id AS "postId",note,
+                created_at::text AS "createdAt",updated_at::text AS "updatedAt",${sortColumn}::text AS "sortKey"
+         FROM content.favorite WHERE route=$1 AND account_id=$2 ${seek}
+         ORDER BY ${sortColumn} ${direction}, favorite_id ${direction} LIMIT $3`,
+        parameters,
+      );
+      return { rows, epoch };
+    },
+    watchReadOptions,
+  );
+
+  const page = rows.slice(0, limit);
+  const targets = await discloseFavoriteTargets(deps, actor, deadline, page);
+  const last = page.at(-1);
+  const nextCursor =
+    last && rows.length > limit
+      ? await encodeListCursor(deps.tokens, binding, { epoch, after: [last.sortKey, last.id] }, now)
+      : null;
+  if (page.length) {
+    await authorizeFavoriteList(deps, owner, deadline);
+    const currentEpoch = await withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      (client) => ownerPartitionEpoch(client, owner),
+      watchReadOptions,
+    );
+    if (currentEpoch !== epoch) throw new ProblemError('partition_unavailable');
+  }
+  return {
+    entries: page.map((row, index) => ({
+      id: row.id,
+      note: row.note,
+      createdAt: new Date(row.createdAt).toISOString(),
+      updatedAt: new Date(row.updatedAt).toISOString(),
+      target: targets[index]!,
+    })),
+    nextCursor,
+  };
+}
+
+export async function readFavoriteStates(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  input: { threadId?: string; postIds?: string },
+  deadline: number,
+) {
+  const owner = favoriteOwner(actor);
+  await authorizeFavoriteList(deps, owner, deadline);
+  const empty = { available: true, threadId: null, threadFavoriteId: null, posts: [] };
+  const postIds = input.postIds?.split(',') ?? [];
+  if (postIds.length > FAVORITE_POST_STATE_LIMIT || new Set(postIds).size !== postIds.length)
+    throw new ProblemError('invalid_request');
+  if (!input.threadId) {
+    if (postIds.length) throw new ProblemError('invalid_request');
+    return empty;
+  }
+  const threadId = input.threadId;
+  if (!validTarget({ threadId, postId: null })) return empty;
+  if (postIds.some((postId) => !validTarget({ threadId, postId }))) throw new ProblemError('invalid_request');
+  const rows = await withBoundedReadConnection(
+    deps.pool,
+    deadline,
+    async (client) => {
+      await ownerPartitionEpoch(client, owner);
+      const { rows } = await client.query<FavoriteReference>(
+        `(SELECT favorite_id AS id,thread_id AS "threadId",post_id AS "postId"
+           FROM content.favorite WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND post_id IS NULL LIMIT 1)
+         UNION ALL
+         SELECT f.id,$3::uuid AS "threadId",requested.post_id AS "postId"
+         FROM unnest($4::uuid[]) AS requested(post_id)
+         CROSS JOIN LATERAL (
+           SELECT favorite_id AS id FROM content.favorite
+           WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND post_id=requested.post_id LIMIT 1
+         ) AS f`,
+        [owner.route, owner.id, threadId, postIds],
+      );
+      return rows;
+    },
+    watchReadOptions,
+  );
+  const threadEntry = rows.find((row) => row.postId === null);
+  const postEntries = rows.filter((row) => row.postId !== null);
+  const [thread, ...positions] = await discloseFavoriteTargets(deps, actor, deadline, [
+    { threadId, postId: null },
+    ...postEntries,
+  ]);
+  await authorizeFavoriteList(deps, owner, deadline);
+  if (!thread) return empty;
+  return {
+    available: true,
+    threadId,
+    threadFavoriteId: threadEntry?.id ?? null,
+    posts: postEntries.flatMap((row, index) => (positions[index] ? [{ postId: row.postId!, favoriteId: row.id }] : [])),
+  };
+}
+
+type FavoriteWriteContext = { idempotencyKey: string; deadline: number };
+type FavoriteChange =
+  | { kind: 'save'; target: FavoriteTarget }
+  | { kind: 'update'; id: string; changes: FavoriteUpdate }
+  | { kind: 'remove'; id: string };
+
+async function latestRank(tx: CommandTransaction, owner: FavoriteOwner) {
+  const { rows } = await tx.query<{ id: string; rank: string }>(
+    `SELECT favorite_id AS id,ranked_at::text AS rank FROM content.favorite
+     WHERE route=$1 AND account_id=$2 ORDER BY ranked_at DESC,favorite_id DESC LIMIT 1`,
+    [owner.route, owner.id],
+  );
+  return rows[0] ?? null;
+}
+
+async function declareFavoriteHistory(tx: CommandTransaction, owner: FavoriteOwner, changed: boolean) {
+  const accounts = [{ accountId: owner.id, accountRoute: owner.route, roles: ACCOUNT_ROLE_BITS.owner }];
+  await declareCommandHistory(tx, FAVORITE_COMMAND, {
+    response: { artifactType: 'command-receipt/v1', accounts },
+    events: changed ? [{ artifactType: 'outbox-event/v1', accounts }] : [],
+  });
+}
+
+async function applyFavoriteSave(tx: CommandTransaction, owner: FavoriteOwner, target: FavoriteTarget) {
+  const wherePost = target.postId === null ? 'post_id IS NULL' : 'post_id=$4';
+  const values = [owner.route, owner.id, target.threadId];
+  if (target.postId !== null) values.push(target.postId);
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT favorite_id AS id FROM content.favorite
+     WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND ${wherePost}`,
+    values,
+  );
+  const previous = rows[0];
+  await declareFavoriteHistory(tx, owner, !previous);
+  if (previous) return noEffect(previous);
+  const rank = await latestRank(tx, owner);
+  const id = newId(owner.route);
+  const inserted = await tx.query(
+    `WITH written_at AS MATERIALIZED (SELECT clock_timestamp() AS at)
+     INSERT INTO content.favorite(route,account_id,favorite_id,thread_id,post_id,created_at,updated_at,ranked_at)
+     SELECT $1::integer,$2::uuid,$3::uuid,$4::uuid,$5::uuid,at,at,
+            GREATEST(at,$6::timestamptz + interval '1 microsecond') FROM written_at WHERE true
+     ON CONFLICT (route,account_id,thread_id,post_id) DO NOTHING RETURNING favorite_id`,
+    [owner.route, owner.id, id, target.threadId, target.postId, rank?.rank ?? null],
+  );
+  if (inserted.rowCount !== 1) throw new ProblemError('transaction_retry_exhausted');
+  return favoriteChanged(owner, { id });
+}
+
+function favoriteChanged<T>(owner: FavoriteOwner, value: T) {
+  return { value, events: [{ type: FAVORITE_CHANGED_EVENT, subject: owner.id, data: {} }] };
+}
+
+async function applyFavoriteUpdate(tx: CommandTransaction, owner: FavoriteOwner, id: string, changes: FavoriteUpdate) {
+  const { rows } = await tx.query<{ note: string | null }>(
+    `SELECT note FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`,
+    [owner.route, owner.id, id],
+  );
+  const current = rows[0];
+  if (!current) throw new ProblemError('not_found');
+  const note = changes.note === undefined ? current.note : changes.note;
+  const first = changes.moveToFirst ? await latestRank(tx, owner) : null;
+  const rank = first && first.id !== id ? first.rank : null;
+  const changed = current.note !== note || rank !== null;
+  await declareFavoriteHistory(tx, owner, changed);
+  if (!changed) return noEffect({ id });
+  await tx.query(
+    `WITH written_at AS MATERIALIZED (SELECT clock_timestamp() AS at)
+     UPDATE content.favorite f
+     SET note=$4, updated_at=GREATEST(f.updated_at,t.at),
+         ranked_at=CASE WHEN $5::timestamptz IS NULL THEN f.ranked_at
+                       ELSE GREATEST(t.at,$5::timestamptz + interval '1 microsecond') END
+     FROM written_at t WHERE f.route=$1 AND f.account_id=$2 AND f.favorite_id=$3`,
+    [owner.route, owner.id, id, note, rank],
+  );
+  return favoriteChanged(owner, { id });
+}
+
+async function applyFavoriteRemove(tx: CommandTransaction, owner: FavoriteOwner, id: string) {
+  const { rows } = await tx.query(
+    `SELECT 1 FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`,
+    [owner.route, owner.id, id],
+  );
+  const changed = rows.length > 0;
+  await declareFavoriteHistory(tx, owner, changed);
+  if (!changed) return noEffect({});
+  await tx.query(`DELETE FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`, [
+    owner.route,
+    owner.id,
+    id,
+  ]);
+  return favoriteChanged(owner, {});
+}
+
+export function changeFavorite(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  input: Exclude<FavoriteChange, { kind: 'remove' }>,
+  context: FavoriteWriteContext,
+): Promise<CommandOutcome<{ id: string }>>;
+export function changeFavorite(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  input: Extract<FavoriteChange, { kind: 'remove' }>,
+  context: FavoriteWriteContext,
+): Promise<CommandOutcome<Record<string, never>>>;
+export function changeFavorite(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  input: FavoriteChange,
+  context: FavoriteWriteContext,
+) {
+  const owner = favoriteOwner(actor);
+  if (
+    input.kind === 'update' &&
+    ((input.changes.note === undefined && !input.changes.moveToFirst) ||
+      (typeof input.changes.note === 'string' &&
+        (input.changes.note.includes('\0') || !input.changes.note.isWellFormed())))
+  )
+    throw new ProblemError('invalid_request');
+  const validateTarget =
+    input.kind === 'save'
+      ? async () => {
+          const [target] = await discloseFavoriteTargets(deps, actor, context.deadline, [input.target]);
+          if (!target) throw new ProblemError('not_found');
+        }
+      : undefined;
+  return runCommand<{ id: string } | Record<string, never>>(
+    deps.pool,
+    {
+      ...principalCommandIdentity(actor),
+      partition: owner.partition,
+      deadline: context.deadline,
+      clock: deps.clock,
+      authorization: authorizeFavoriteChange(deps, owner, context.deadline, validateTarget),
+      receipt: favoriteReceipt(deps, owner, context.idempotencyKey, input),
+    },
+    async (tx) => {
+      // This owner-local fence also serializes every mutation and the rank computation.
+      if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
+      if (input.kind === 'save') return applyFavoriteSave(tx, owner, input.target);
+      if (input.kind === 'update') return applyFavoriteUpdate(tx, owner, input.id, input.changes);
+      return applyFavoriteRemove(tx, owner, input.id);
+    },
+  );
+}

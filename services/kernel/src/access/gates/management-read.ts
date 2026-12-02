@@ -10,7 +10,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../.
 import type { KeyRing } from '../../tokens/seal.ts';
 import { deadlineClient, within } from '../deadline.ts';
 import { CommandUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../unavailable.ts';
-import { GLOBAL_CONTEXT, readExposureGroups } from './catalogue.ts';
+import { GLOBAL_CONTEXT, readExposureGroups, studioFeatureGates } from './catalogue.ts';
 import { mountedExposureCatalogue } from './visibility.ts';
 
 export type ExposureManagementDependencies = {
@@ -67,11 +67,12 @@ function catalogueOf(routes: readonly MountedRoute[]): Catalogue {
     open: isInstalledCommand(routes, 'open'),
     close: isInstalledCommand(routes, 'close'),
   });
+  const groups = [...new Set([...exposureCatalogue.groups, ...studioFeatureGates.keys()])].sort();
   catalogue = Object.freeze({
-    groups: exposureCatalogue.groups,
+    groups,
     actions,
     digest: createHash('sha256')
-      .update(JSON.stringify([exposureCatalogue.digestEntries, actions]))
+      .update(JSON.stringify([exposureCatalogue.digestEntries, groups, actions]))
       .digest('hex'),
   });
   catalogues.set(routes, catalogue);

@@ -5,7 +5,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { Pool } from 'pg';
 import { exportJWK, generateKeyPair, type JWK } from 'jose';
-import { securityScopeLimit } from '@rezics/auth-contract';
+import { DEVICE_AUTHORIZATION_CLIENT_ID, DEVICE_AUTHORIZATION_SCOPES, securityScopeLimit } from '@rezics/auth-contract';
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
 import { migrate } from './database.ts';
 import { mountedWebsiteConfiguration } from './website-composition.ts';
@@ -300,6 +300,10 @@ export function catalogueWalkNeedsWeb(command: readonly string[], env = process.
 
 function ordinaryAuthWalk(): boolean {
   return process.env.REZICS_WALK_AUTH_FIXTURE === '1';
+}
+
+function deviceAuthorizationWalk(): boolean {
+  return process.env.REZICS_WALK_DEVICE_AUTHORIZATION === '1';
 }
 
 export function firstPublicWebWalk(env = process.env): boolean {
@@ -861,6 +865,14 @@ export async function assemble(options?: {
           postLogoutRedirectUris: [`${origins.web}/`],
           scopes: website.scopes,
         });
+        if (deviceAuthorizationWalk())
+          await service.internal.registerClient({
+            clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
+            displayName: 'REZICS Launcher',
+            firstParty: true,
+            scopes: [...DEVICE_AUTHORIZATION_SCOPES],
+            mode: 'create-or-match',
+          });
         if (!ordinaryAuthWalk()) {
           await service.internal.registerClient({
             clientId: personaClient,
@@ -1306,10 +1318,10 @@ function loopbackServe(
 async function serveHost() {
   const ordinaryAuthFixture = ordinaryAuthWalk();
   if (
-    (ordinaryAuthFixture || firstPublicWebWalk()) &&
+    (ordinaryAuthFixture || firstPublicWebWalk() || deviceAuthorizationWalk()) &&
     (!walkAcceptanceId(process.env, 'native') || !walkStackAdmitted(process.env, root))
   )
-    throw new Error('This first-public fixture requires an admitted native walk');
+    throw new Error('This Auth fixture requires an admitted native walk');
   const composition = await assemble();
   let native: ReturnType<typeof loopbackServe> | undefined;
   let kernel: ReturnType<typeof loopbackServe> | undefined;
@@ -1971,6 +1983,8 @@ export async function runWalk(
   if (!task) throw new Error('walk stacks are for a worker whose brief lists acceptance.requires native or browser');
   if (ordinaryAuthWalk() && !walkAcceptanceId(process.env, 'native'))
     throw new Error('An ordinary Auth fixture requires native acceptance');
+  if (deviceAuthorizationWalk() && !walkAcceptanceId(process.env, 'native'))
+    throw new Error('The device authorization fixture requires native acceptance');
   if (firstPublicWebWalk() && (!walkAcceptanceId(process.env, 'native') || !walkAcceptanceId(process.env, 'browser')))
     throw new Error('The first-public Web fixture requires native and browser acceptance');
   if ([ordinaryAuthWalk(), importCatalogueWalk(), firstPublicWebWalk()].filter(Boolean).length > 1)

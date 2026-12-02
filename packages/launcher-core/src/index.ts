@@ -11,6 +11,8 @@ import {
   type CatalogInstallReview,
   type DestinationId,
   type LauncherApi,
+  type LauncherReleaseActivation,
+  type LauncherReleaseActivationResult,
   type InstalledOverlayExtension,
   type MinecraftInPlaceUpgradeBlocker,
   type MinecraftPreparation,
@@ -20,6 +22,7 @@ import {
   type OpenSourceReleaseReview,
   type Instance,
   type OverlayPanel,
+  type PackageInstallControl,
   type Session,
   type SaveSelection,
   type Snapshot,
@@ -115,6 +118,12 @@ export type Launcher = LauncherApi & {
   previewCatalogInstall(ref: ReleaseRef, instanceId?: string, signal?: AbortSignal): Promise<CatalogInstallPreview>;
   installReviewedCatalogPackage(ref: ReleaseRef, review: CatalogInstallReview, instanceId?: string): Promise<void>;
   reviewOpenSourceRelease(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview>;
+  resolveReleaseActivation(activation: LauncherReleaseActivation): Promise<LauncherReleaseActivationResult>;
+  installReleaseActivation(
+    activation: LauncherReleaseActivation,
+    revision: string,
+    control?: PackageInstallControl,
+  ): Promise<Instance>;
   repairOpenSourceGame(instanceId: string, signal?: AbortSignal): Promise<Instance>;
   listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
   repairOverlayExtension(id: string, revision: string, signal?: AbortSignal): Promise<void>;
@@ -1546,6 +1555,13 @@ export function createLauncher(options: LauncherOptions): Launcher {
     listReleases: (id, cursor) => packages.catalog.releases(id, cursor),
     readInstalledOpenSourceRelease: (id, cursor) => openSource.readInstalledRelease(id, cursor),
     reviewOpenSourceRelease: (ref, signal?: AbortSignal) => openSource.review(ref, signal),
+    resolveReleaseActivation: (activation) => openSource.resolveActivation(activation),
+    installReleaseActivation: (activation, revision, control) =>
+      openSource.install(
+        { packageId: activation.packageId, releaseId: activation.releaseId, revision },
+        control,
+        activation,
+      ),
     async openOpenSourceCommit(ref) {
       const { release } = await openSource.confirm(ref);
       const { repository, commit } = release.provenance;

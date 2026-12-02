@@ -20,7 +20,13 @@ import { createKernel } from './http/kernel.ts';
 import { createSteamPlaytimeLookup } from './footprint/steam.ts';
 import { startKernelTelemetry } from './telemetry.ts';
 import type { KeyRing } from './tokens/seal.ts';
-import { ConfigError, readCommerceConfig, type CommerceConfig } from './commerce/config.ts';
+import {
+  ConfigError,
+  readCommerceConfig,
+  validateTestPaymentProfilesConfig,
+  type CommerceConfig,
+  type TestStripePaymentProfilesConfig,
+} from './commerce/config.ts';
 import { createStripePort } from './commerce/stripe.ts';
 import { createCommerceWork } from './commerce/enqueue.ts';
 import { createWorkClient } from './work/client.ts';
@@ -87,6 +93,11 @@ export type ServerConfig = {
   observeDiscoveryServing?(observation: DiscoveryServingObservation): void;
   receiptKeys?: KeyRing;
   commerce: CommerceConfig | null;
+  /** Explicit isolated-rail wiring for a test host. Environment config never sets this. */
+  buyerPaymentMethods?: Readonly<{
+    stripe: TestStripePaymentProfilesConfig;
+    publishableKey: string;
+  }>;
   economyBookId?: string;
   economyNode?: string;
   economyMarket?: NonNullable<ReturnType<typeof readEconomyMarketConfig>>;
@@ -201,6 +212,12 @@ async function fillPool(pool: Pool): Promise<void> {
 }
 
 export function startServer(config: ServerConfig): Promise<RunningServer> & RunningServer {
+  const paymentMethods = config.buyerPaymentMethods;
+  if (paymentMethods) {
+    validateTestPaymentProfilesConfig(paymentMethods.stripe);
+    if (!/^pk_test_[A-Za-z0-9_]+$/.test(paymentMethods.publishableKey))
+      throw new ConfigError('buyer payment methods test publishable key');
+  }
   const httpPermits = readHttpLimit(config.httpPermits, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
   const httpPoolSize = readHttpLimit(config.httpPoolSize, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
   composeRatingDependencies();
@@ -456,6 +473,19 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
               return discovery.feed(principal, request, context);
             },
             search,
+          }),
+      ...(paymentMethods === undefined
+        ? {}
+        : {
+            buyerPaymentMethods: {
+              provider: createStripePort({
+                ...paymentMethods.stripe,
+                clock: defaults.clock,
+                enableTestPaymentProfiles: true,
+              }),
+              providerNamespace: paymentMethods.stripe.accountNamespace,
+              publishableKey: paymentMethods.publishableKey,
+            },
           }),
       ...(commerce === null
         ? {}
