@@ -13,6 +13,7 @@ import {
   overlayPreferencesChannel,
   overlayStatusChannel,
   packageInstallProgressChannel,
+  releaseActivationChannel,
   rpcChannel,
   saveHistoryChangedChannel,
   sessionChannel,
@@ -75,6 +76,22 @@ const api: DesktopApi = {
     const receive = (_event: Electron.IpcRendererEvent, instanceId: string) => listener(instanceId);
     ipcRenderer.on(launchReportChangedChannel, receive);
     return () => ipcRenderer.removeListener(launchReportChangedChannel, receive);
+  },
+  onReleaseActivation(listener) {
+    let received = 0;
+    const receive = (
+      _event: Electron.IpcRendererEvent,
+      sequence: number,
+      activation: Parameters<typeof listener>[0],
+    ) => {
+      if (sequence <= received) return;
+      listener(activation);
+      received = sequence;
+      ipcRenderer.send(releaseActivationChannel, sequence);
+    };
+    ipcRenderer.on(releaseActivationChannel, receive);
+    ipcRenderer.send(releaseActivationChannel);
+    return () => ipcRenderer.removeListener(releaseActivationChannel, receive);
   },
   onInstalledChanged(listener) {
     const receive = (_event: Electron.IpcRendererEvent, archivedInstanceIds?: readonly string[]) =>
