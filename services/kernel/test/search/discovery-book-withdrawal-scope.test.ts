@@ -6,10 +6,14 @@ import { newId } from '../../src/route/route.ts';
 import { decode, encode } from '../../src/search/public-filter-codec.ts';
 import { singlePageControls } from '../../src/search/book-page-controls.ts';
 import {
+  withBookRankFinalCuts,
   withPublicFilterCoverageStart,
   withPublicFilterRoleClient,
 } from '../../src/search/public-filter-coverage-page.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
+import { readDiscoveryBookRankDelta } from '../../src/search/discovery-book-rank-delta.ts';
+import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from '../../src/search/discovery.ts';
+import type { PublicFilterProjectionMeaning } from '../../src/semantic/index.ts';
 import {
   readHandedOffDiscoveryStart,
   readPublicFilterPopulation,
@@ -633,6 +637,26 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         withPublicFilterRoleClient(context, pool, client, () =>
           readPublicFilterPopulation(pool, routeKey, { ...request, start: shared.start, execution }, search, access),
         );
+      const rankDelta = () =>
+        readDiscoveryBookRankDelta({
+          queried,
+          target,
+          registry: { entries: [] } as unknown as DiscoveryRegistry,
+          capture: decode<DiscoveryConsumerCaptureInput>(capture),
+          meaning: definition.meaning as PublicFilterProjectionMeaning,
+          read: (statement, values) => q(statement.text, ...values),
+          remainingInputs: 50,
+          reserve: () => {},
+          search: {
+            async request() {
+              assert.fail('A lane move with no changed Book needs no engine read');
+            },
+            async bulk() {
+              assert.fail('Ranking never writes to the index');
+            },
+          },
+        });
+      assert.deepEqual(await rankDelta(), { status: 'stable' });
       await q('SAVEPOINT stable_book_rank');
       assert.equal((await readFinal()).status, 'observed');
       await q('ROLLBACK TO stable_book_rank');
@@ -640,6 +664,27 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       // that finishes the page, even when all existing Source evidence still holds.
       await q('SELECT search.advance_public_filter_repair_authority($1,1)', physicalTarget);
       assert.equal((await readFinal()).status, 'unready');
+      assert.equal(
+        (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
+        'sealed',
+      );
+      const delta = await rankDelta();
+      assert.equal(delta.status, 'disjoint');
+      assert.equal(
+        (await withBookRankFinalCuts(context, queried, 'another-execution', delta.cuts, readFinal)).status,
+        'unready',
+      );
+      const anotherPit = { ...queried, snapshot: { ...queried.snapshot, pit: 'another-pit' } };
+      assert.equal(
+        (await withBookRankFinalCuts(context, anotherPit, execution, delta.cuts, readFinal)).status,
+        'unready',
+      );
+      const finishDisjoint = () => withBookRankFinalCuts(context, queried, execution, delta.cuts, readFinal);
+      await q('SAVEPOINT disjoint_book_rank');
+      assert.equal((await finishDisjoint()).status, 'observed');
+      await q('ROLLBACK TO disjoint_book_rank');
+      await q('SELECT search.advance_public_filter_repair_authority($1,1)', physicalTarget);
+      assert.equal((await finishDisjoint()).status, 'unready');
       assert.equal(
         (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
         'sealed',

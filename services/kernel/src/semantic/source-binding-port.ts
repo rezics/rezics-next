@@ -34,6 +34,12 @@ export type PublicFilterQueriedObservation = Readonly<{
     | Readonly<{ kind: 'pit'; observation: string; pit: string }>
     | Readonly<{ kind: 'prepared'; observation: string; build: string; generation: bigint }>;
 }>;
+export type BookRankCopyCuts = Readonly<{
+  original: Readonly<Record<string, unknown>>;
+  current: Readonly<Record<string, unknown>>;
+}>;
+/** Bounds one call to Search's native managed Book cut reader. */
+export const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;
 export type PublicFilterConsumerUnavailable = Readonly<{
   status: 'unready' | 'unavailable';
   reason:
@@ -171,6 +177,11 @@ export type PublicFilterSearchBindingPort = Readonly<{
     isolation?: 'REPEATABLE READ',
   ): PoolClient | undefined;
   coverageStart(context: PublicFilterConsumerContext): string | null;
+  bookRankFinalCuts?(
+    context: PublicFilterConsumerContext,
+    queried: PublicFilterQueriedObservation,
+    execution: string,
+  ): BookRankCopyCuts | undefined;
   readConsumerCustody(
     pool: Pool,
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,

@@ -566,11 +566,32 @@ overflow copy as a possible match and gave both true negative cases an explicit 
 marker. Requiring the exact indexed tag again misclassified the overflow copy as disjoint.
 Use the original compiled predicate for any changed-copy comparison and require an exact
 marked verdict for each requested copy version. Only admit such a comparison if its live
-cut still holds inside FINAL. That path is still needed to keep disjoint moves available
-before opting the ordinary journey into the bracket. The managed cut also needs separate
-evidence for same-index writes outside the managed publisher.
+cut still holds inside FINAL.
 [Atomic FINAL control](../../../.temp/book-rank-final-atomic/native.log) ·
 [OpenSearch predicate control](../../../.temp/book-rank-engine-control/engine.log)
+
+The opted-in reader now loads a bounded changed-copy interval and uses that exact compiled
+predicate for its keyed engine read. Each live copy must return its expected indexed version
+and one explicit verdict. A possible match withholds the old page and requests a restart
+on continuation. A version mismatch or an incomplete interval withholds proof. When all
+changes are disjoint, Search binds the original and compared cuts to the exact retained PIT
+and execution. The existing Source FINAL checks both cuts inside the finishing statement
+along with current authority and the raw window.
+
+The PostgreSQL control accepted a disjoint move and refused the same verdict for another PIT,
+another execution and a subsequent lane advance. The production predicate reader classified
+a title mismatch and a short book as disjoint on OpenSearch 3.9, classified an exact match and
+an overflow-only match as possible, and withheld a mismatched indexed version. The native
+delta uses a separate query and charges 15 fixed inputs, plus the scanned copies and any
+engine keys. FINAL charges its existing nine inputs. Including the 18-key PIT bracket, the
+earlier 945-key closure ledger would be 987 for a stable interval and 989 for one live changed
+copy. The combined installed path still needs verification. Ordinary capture still omits the
+bracket. The current bracket withholds its cut for any unsettled copy in the physical
+generation, including non-Book intents. Prove which of those intents can affect the Book
+membership interval before enabling the bracket under concurrent ordinary publication.
+Same-index writes outside the managed publisher also need independent physical evidence.
+[PostgreSQL witness controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
+[Keyed predicate reader](../../../services/kernel/src/search/discovery-book-rank-delta.ts)
 
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
 enclosing Source statement. START and FINAL also reuse the exact completed parent preparation

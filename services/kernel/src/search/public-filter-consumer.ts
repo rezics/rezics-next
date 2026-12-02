@@ -3,6 +3,8 @@ import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
+import { readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
@@ -40,6 +42,7 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 import {
   installPublicFilterCoveragePage,
+  withBookRankFinalCuts,
   withPublicFilterCoverageStart,
   withPublicFilterRoleClient,
   type PublicFilterCaptureWitness,
@@ -894,6 +897,17 @@ function rankedBookCapture(plan: PublicCanonicalCaptureInput): boolean {
   );
 }
 
+function isPublishedBookDiscovery(plan: DiscoveryConsumerCaptureInput): boolean {
+  return isBookViewRequest({
+    representation: plan.representation,
+    sort: plan.sort,
+    ...(plan.filterDocument === undefined ? {} : { filter: plan.filterDocument }),
+    ...(plan.text === undefined ? {} : { text: plan.text }),
+    ...(plan.textField === undefined ? {} : { textField: plan.textField }),
+    ...(plan.creditQualifiers === undefined ? {} : { creditQualifiers: plan.creditQualifiers }),
+  });
+}
+
 type ConsumerWork = {
   independentPit?: true;
   registration: CustodyRegistration;
@@ -1432,6 +1446,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     ownsCapture: boolean;
     predecessor?: PublicFilterConsumer;
     bookBinding?: boolean;
+    bookRankTracked?: true;
+    bookRankPlan?: DiscoveryConsumerCaptureInput;
+    bookRankContinuation?: true;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'> & {
       queried: PublicFilterQueriedObservation;
       adoptedWork?: string;
@@ -2042,9 +2059,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // A cursor restores its cut without running capture. The native START
     // supplies that page's preparation inputs before any engine candidates.
     const charge = restoredCursor ? m.takePreparation : m.take;
-    const pageObservation = page?.id
-      ? bookPageObservation(config.source, page.bookPopulation, page.id, request, charge)
-      : undefined;
+    const pageObservation =
+      page?.id && (start === null || !page.bookRankPlan)
+        ? bookPageObservation(config.source, page.bookPopulation, page.id, request, charge)
+        : undefined;
     const read = () => config.source.readPrivacyReductionHeads(request);
     const observed = pageObservation
       ? await pageObservation
@@ -2559,7 +2577,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       m.cost.engineIteratorSteps += body._shards.total * values.length;
       if (status !== 200 || !record(body.hits) || !Array.isArray(body.hits.hits) || body.hits.hits.length !== 0)
         throw new ConsumerFailure('source_pending');
-      if (page.ownsCapture) page.use = acquired.use;
+      if (page.ownsCapture) {
+        page.use = acquired.use;
+        if (acquired.bookRankTracked) page.bookRankTracked = true;
+      }
       return q;
     } finally {
       if (acquired.status === 'acquired' && page.use !== acquired.use) await releaseUse(acquired.use, context, m);
@@ -3911,6 +3932,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (acquired.status !== 'acquired') return m.unavailable('observation_lost');
         use = acquired.use;
         enrolledWork = acquired.consumerWork;
+        if (page && acquired.bookRankTracked) page.bookRankTracked = true;
       }
       const bookCut = page?.bookCut;
       if (bookCut && !isDeepStrictEqual(q, page?.queried)) return m.unavailable('observation_lost');
@@ -3955,6 +3977,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const { work } = loaded;
       if (!work.adopted || !isDeepStrictEqual(work.bootstrap.covered, cut.covered))
         return m.unavailable('observation_lost');
+      if (
+        page?.bookRankTracked &&
+        config.discoveryBookView &&
+        !config.discoveryPreparation &&
+        work.bootstrap.coveragePublication !== undefined &&
+        'representation' in plan &&
+        isPublishedBookDiscovery(plan)
+      ) {
+        page.bookRankPlan = plan;
+        if (restoringMixed) page.bookRankContinuation = true;
+      }
       let previous: RetainedWindow | undefined;
       let previousEncoded: string | null = null;
       const pageSize = 'purpose' in plan ? plan.size : (plan.pageSize ?? plan.size);
@@ -4084,14 +4117,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               config.discoveryBookView &&
               config.source.readPublicFilterSubjectIdentities &&
               work.bootstrap.coveragePublication !== undefined &&
-              isBookViewRequest({
-                representation: plan.representation,
-                filter: plan.filterDocument,
-                sort: plan.sort,
-                text: plan.text,
-                ...(plan.textField === undefined ? {} : { textField: plan.textField }),
-                ...(plan.creditQualifiers === undefined ? {} : { creditQualifiers: plan.creditQualifiers }),
-              })
+              isPublishedBookDiscovery(plan)
             ) {
               // The published population owns completeness. The serving reader still
               // proves the current predicate, hydrates and rechecks the whole window.
@@ -5255,6 +5281,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             config.discoveryBookView && !config.discoveryPreparation && page.queried.snapshot.kind === 'pit'
               ? config.discoveryTarget
               : undefined;
+          const rank =
+            page.bookRankPlan && bookScope && config.registry
+              ? await readDiscoveryBookRankDelta({
+                  queried: page.queried,
+                  target: bookScope,
+                  registry: config.registry,
+                  capture: page.bookRankPlan,
+                  meaning,
+                  remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
+                  reserve: (keys) => reservePageWork(page, { points: keys, keys, writes: 0 }),
+                  read: (statement, values) => page.m.sql(statement, values, true),
+                  search: page.m.native,
+                })
+              : undefined;
+          if (rank?.status === 'changed' && page.bookRankContinuation)
+            throw new ProblemError('search_restart_required');
+          if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
           await physical(page.queried, page.m, context, bookScope ? 'seal' : 'current');
           await commitPopulationRole(page, async () => {
             // The former qualification read also charged its allocation row.
@@ -5278,7 +5321,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ],
             );
             if (bookScope && sealed.book_bound !== true) throw new ConsumerFailure('incarnation_changed');
-            const final = await observe(page.queried!, page.start, page.tail!, page.m, context, page);
+            const readFinal = () => observe(page.queried!, page.start, page.tail!, page.m, context, page);
+            const final =
+              rank?.status === 'disjoint'
+                ? await withBookRankFinalCuts(context, page.queried!, page.tail!, rank.cuts, readFinal)
+                : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
           });

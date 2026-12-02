@@ -1,0 +1,175 @@
+import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+import { routeOf } from '../route/route.ts';
+import { DISCOVERY_BOOK_RANK_CUT_KEYS, type BookRankCopyCuts } from '../semantic/source-binding-port.ts';
+import type { PublicFilterProjectionMeaning } from '../semantic/index.ts';
+import type { DiscoveryTarget } from './account-discovery.ts';
+import { assertCompleteSearch } from './complete-search.ts';
+import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
+import { discoveryDocumentId } from './discovery-documents.ts';
+import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
+import { discoveryIndexName } from './indices.ts';
+import type { OpenSearch } from './opensearch.ts';
+import { encode } from './public-filter-codec.ts';
+import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
+
+const statement = {
+  name: 'search_discovery_book_rank_delta_v1',
+  text: readFileSync(new URL('./discovery-book-rank-delta.sql', import.meta.url), 'utf8'),
+};
+const maximumChangedBooks = 24;
+const discoveryDeltaKeys = 15;
+const possible = 'book_rank_possible';
+const disjoint = 'book_rank_disjoint';
+
+export type BookRankDelta =
+  | Readonly<{ status: 'stable' | 'changed' | 'unproven' }>
+  | Readonly<{ status: 'disjoint'; cuts: BookRankCopyCuts }>;
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** The exact ranked predicate already broadens relation overflow. Each requested
+ * current version must report either that predicate or its explicit complement. */
+export async function readDiscoveryBookRankDelta(
+  input: Readonly<{
+    queried: PublicFilterQueriedObservation;
+    target: DiscoveryTarget;
+    registry: DiscoveryRegistry;
+    capture: DiscoveryConsumerCaptureInput;
+    meaning: PublicFilterProjectionMeaning;
+    remainingInputs: number;
+    reserve(keys: number): void;
+    read(
+      statement: Readonly<{ name: string; text: string }>,
+      values: unknown[],
+    ): Promise<{ rows: Record<string, unknown>[] }>;
+    search: OpenSearch;
+  }>,
+): Promise<BookRankDelta> {
+  const { queried, target, reserve } = input;
+  const index = discoveryIndexName(target.prefix, target.generation);
+  if (
+    queried.snapshot.kind !== 'pit' ||
+    queried.consumer.incarnation !== target.uuid ||
+    queried.consumer.physicalTarget !== index
+  )
+    return { status: 'unproven' };
+  const limit = Math.min(
+    maximumChangedBooks,
+    input.remainingInputs - discoveryDeltaKeys - DISCOVERY_BOOK_RANK_CUT_KEYS - 1,
+  );
+  if (limit < 0) return { status: 'unproven' };
+  reserve(discoveryDeltaKeys);
+  const {
+    rows: [delta],
+  } = await input.read(statement, [
+    queried.snapshot.observation,
+    encode(queried),
+    target.prefix,
+    index,
+    target.uuid,
+    target.generation,
+    limit,
+  ]);
+  if (
+    !delta ||
+    typeof delta.examined !== 'number' ||
+    !Number.isInteger(delta.examined) ||
+    delta.examined < 0 ||
+    delta.examined > limit + 1
+  )
+    return { status: 'unproven' };
+  reserve(delta.examined);
+  if (
+    delta.status !== 'complete' ||
+    !record(delta.original_cut) ||
+    !record(delta.copy_cut) ||
+    !Array.isArray(delta.live) ||
+    delta.live.length > delta.examined
+  )
+    return { status: 'unproven' };
+  if (isDeepStrictEqual(delta.original_cut, delta.copy_cut))
+    return { status: delta.examined === 0 ? 'stable' : 'unproven' };
+  const cuts = { original: delta.original_cut, current: delta.copy_cut };
+  if (!delta.live.length) return { status: 'disjoint', cuts };
+
+  const versions = new Map<string, string>();
+  for (const row of delta.live) {
+    if (
+      !record(row) ||
+      typeof row.id !== 'string' ||
+      typeof row.route !== 'number' ||
+      routeOf(row.id) !== row.route ||
+      typeof row.version !== 'string' ||
+      !/^[1-9][0-9]{0,18}$/.test(row.version)
+    )
+      return { status: 'unproven' };
+    const id = discoveryDocumentId(input.registry, {
+      owner: 'semantic',
+      kind: 'schema:Book',
+      id: row.id,
+      route: row.route,
+    });
+    if (versions.has(id)) return { status: 'unproven' };
+    versions.set(id, row.version);
+  }
+  if (discoveryDeltaKeys + delta.examined + versions.size + DISCOVERY_BOOK_RANK_CUT_KEYS > input.remainingInputs)
+    return { status: 'unproven' };
+  reserve(versions.size);
+  const { query } = compileDiscoveryConsumerCapture(input.capture, input.meaning, input.registry);
+  const answer = await input.search.request<unknown>(
+    'POST',
+    `/${index}/_search`,
+    {
+      query: {
+        bool: {
+          filter: [
+            { ids: { values: [...versions.keys()] } },
+            {
+              bool: {
+                minimum_should_match: 1,
+                should: [
+                  { bool: { _name: possible, filter: [query] } },
+                  { bool: { _name: disjoint, must_not: [query] } },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      size: versions.size,
+      version: true,
+      track_total_hits: false,
+      _source: false,
+    },
+    { query: { allow_partial_search_results: false } },
+  );
+  assertCompleteSearch(answer.body);
+  if (
+    answer.status !== 200 ||
+    !record(answer.body) ||
+    !record(answer.body.hits) ||
+    !Array.isArray(answer.body.hits.hits) ||
+    answer.body.hits.hits.length !== versions.size
+  )
+    return { status: 'unproven' };
+  let changed = false;
+  for (const hit of answer.body.hits.hits) {
+    if (
+      !record(hit) ||
+      hit._index !== index ||
+      typeof hit._id !== 'string' ||
+      (typeof hit._version !== 'string' && !Number.isSafeInteger(hit._version)) ||
+      versions.get(hit._id) !== String(hit._version) ||
+      !Array.isArray(hit.matched_queries)
+    )
+      return { status: 'unproven' };
+    const matches = hit.matched_queries.includes(possible);
+    if (matches === hit.matched_queries.includes(disjoint)) return { status: 'unproven' };
+    versions.delete(hit._id);
+    changed ||= matches;
+  }
+  return changed ? { status: 'changed' } : { status: 'disjoint', cuts };
+}

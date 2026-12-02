@@ -23,6 +23,7 @@ import type {
   SourceBindingCustodyExecution as CustodyExecution,
   SourceBindingRetainedDefinition as CustodyRetainedDefinition,
 } from './source-binding-port.ts';
+import { DISCOVERY_BOOK_RANK_CUT_KEYS } from './source-binding-port.ts';
 
 import { readBookRole } from './public-filter-book-role.ts';
 import {
@@ -112,10 +113,17 @@ const discoveryRoles = populationRoles(discoveryStatement);
 // that authorizes disclosure and finishes the page.
 export const discoveryPopulationFinal = discoveryRoles.final
   .replace(
+    'terminal_step uuid,terminal_root text)',
+    'terminal_step uuid,terminal_root text,rank_original jsonb,rank_current jsonb)',
+  )
+  .replace(
     'pending_scope.keys AS pending_keys,',
     `pending_scope.keys AS pending_keys,
     (o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
-    CASE WHEN o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL
+    CASE WHEN i.rank_original IS NOT NULL OR i.rank_current IS NOT NULL
+      THEN (o.book_rank_copy_cut=i.rank_original
+        AND search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation)=i.rank_current) IS TRUE
+      WHEN o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL
       THEN (search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
   )
@@ -123,7 +131,6 @@ export const discoveryPopulationFinal = discoveryRoles.final
     "AND b.admitted AND b.execution_id IS NOT NULL AND pg.state='sealed'",
     "AND b.admitted AND b.book_rank_verified AND b.execution_id IS NOT NULL AND pg.state='sealed'",
   );
-const bookRankCopyCutKeys = 9;
 const handedOffDiscoveryStart = discoveryRoles.start
   .replace(
     `(${discoveryWithdrawalProof}) proof WHERE`,
@@ -499,9 +506,9 @@ function populationResult(
   const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
   const headsRead = row.slot === 0 ? row.heads.length : 0;
   if (row.book_rank_checked) {
-    cost.inputKeys += bookRankCopyCutKeys;
-    cost.dependencyPoints += bookRankCopyCutKeys;
-    cost.rows += bookRankCopyCutKeys;
+    cost.inputKeys += DISCOVERY_BOOK_RANK_CUT_KEYS;
+    cost.dependencyPoints += DISCOVERY_BOOK_RANK_CUT_KEYS;
+    cost.rows += DISCOVERY_BOOK_RANK_CUT_KEYS;
   }
   if (row.withdrawal_verified) {
     // Reuse the attached preparation and the same active partition-zero owner.
@@ -640,6 +647,10 @@ async function readPopulations(
           ? nativePopulationStartId(request.start!.observation)
           : (pageId ?? randomUUID());
       if (pageId !== null || final) costs[slot]!.resultWrites++;
+      const rank =
+        final && !publication && !bookPage && request.execution !== undefined
+          ? search.bookRankFinalCuts?.(requests[slot]!.context, q, request.execution)
+          : undefined;
       return {
         slot,
         observation: q.snapshot.observation,
@@ -655,6 +666,8 @@ async function readPopulations(
         publication_bootstrap: publication?.bootstrap,
         terminal_step: publication?.terminal.step,
         terminal_root: publication?.terminal.root,
+        rank_original: rank?.original,
+        rank_current: rank?.current,
       };
     });
     if (
@@ -727,7 +740,7 @@ async function readPopulations(
             ? 'semantic_privacy_publication_final_v3'
             : 'semantic_privacy_published_page_final_v2'
           : discovery
-            ? `semantic_privacy_discovery_${role}_v${final ? 11 : 10}`
+            ? `semantic_privacy_discovery_${role}_v${final ? 12 : 10}`
             : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,

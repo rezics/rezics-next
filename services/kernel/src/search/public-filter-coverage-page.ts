@@ -1,4 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
+import type { BookRankCopyCuts } from '../semantic/source-binding-port.ts';
+import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type {
@@ -120,6 +122,41 @@ export function withPublicFilterCoverageStart<T>(
 
 export function publicFilterCoverageStart(context: PublicFilterConsumerContext): string | null {
   return starts.get(context) ?? null;
+}
+
+const rankFinalCuts = new WeakMap<
+  PublicFilterConsumerContext,
+  {
+    queried: string;
+    execution: string;
+    cuts: BookRankCopyCuts;
+  }
+>();
+
+/** Search installs the verdict only for the original observation and sealed execution. */
+export async function withBookRankFinalCuts<T>(
+  context: PublicFilterConsumerContext,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+  cuts: BookRankCopyCuts,
+  run: () => Promise<T>,
+): Promise<T> {
+  if (rankFinalCuts.has(context)) throw new TypeError('Concurrent Book rank final roles');
+  rankFinalCuts.set(context, { queried: encode(queried), execution, cuts });
+  try {
+    return await run();
+  } finally {
+    rankFinalCuts.delete(context);
+  }
+}
+
+export function bookRankFinalCuts(
+  context: PublicFilterConsumerContext,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+): BookRankCopyCuts | undefined {
+  const proof = rankFinalCuts.get(context);
+  return proof?.execution === execution && proof.queried === encode(queried) ? proof.cuts : undefined;
 }
 
 const roleClients = new WeakMap<

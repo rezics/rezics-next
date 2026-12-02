@@ -279,7 +279,14 @@ export interface PublicFilterCustody {
     context: PublicFilterConsumerContext,
     readConsumerWork?: boolean,
   ): Promise<
-    Readonly<{ status: 'acquired'; use: CustodyUse; consumerWork?: string | null; cost: CustodyCost }> | CustodyFailure
+    | Readonly<{
+        status: 'acquired';
+        use: CustodyUse;
+        consumerWork?: string | null;
+        bookRankTracked?: true;
+        cost: CustodyCost;
+      }>
+    | CustodyFailure
   >;
   appendExecution(
     request: Readonly<{ use: CustodyUse; execution: CustodyExecution }>,
