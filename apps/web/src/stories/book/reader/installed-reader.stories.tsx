@@ -1,0 +1,76 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { hostedBookSubjectHref } from '../../../books/reader/address';
+import {
+  prepareStressCheckpoint,
+  stressCheckpointChapter,
+  stressCheckpointReader,
+} from '../../../kernel/fake/book-catalogue-stress';
+import {
+  catalogueStressChapterTitle,
+  catalogueStressPartLabel,
+  catalogueStressVolume,
+  novelCatalogueStress,
+} from '../../../kernel/fixtures/book-catalogue-stress';
+import { m } from '../../../paraglide/messages.js';
+import { PageStory } from '../../page';
+import { expand } from '../../support/book-catalogue-story';
+
+const meta = {
+  title: 'Book/Reader/Installed Reader',
+  id: 'pages-book-installed-reader',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component: 'The installed hosted reader using a synthetic publication and an optional private checkpoint.',
+      },
+    },
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const entry = hostedBookSubjectHref(novelCatalogueStress.id, 'en').slice('/en'.length);
+const chapterTitle = (chapter: number) => catalogueStressChapterTitle(novelCatalogueStress, chapter);
+const chapterText = (chapter: number) =>
+  `This is generated chapter ${chapter} of ${novelCatalogueStress.label}, a catalogue stress-test fixture.`;
+
+export const PublicationSelection: Story = {
+  render: () => <PageStory visitor="Signed Out" path={entry} />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: m.book_reader_catalogues_heading() }),
+    ).toBeVisible();
+    await userEvent.click(await canvas.findByRole('link', { name: novelCatalogueStress.label }));
+    await expand(canvas, catalogueStressVolume(1));
+    await expand(canvas, catalogueStressPartLabel(1));
+    await userEvent.click(await canvas.findByRole('link', { name: chapterTitle(1) }));
+    await expect(await canvas.findByText(chapterText(1))).toBeVisible();
+
+    const next = await canvas.findAllByRole('link', { name: (name) => name.startsWith(m.book_reader_next()) });
+    await userEvent.click(next[0]!);
+    await expect(await canvas.findByText(chapterText(2))).toBeVisible();
+  },
+};
+
+export const ContinueReading: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={stressCheckpointReader}
+      credentialMode="session"
+      path={entry}
+      prepareFixture={prepareStressCheckpoint}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('link', { name: novelCatalogueStress.label }));
+    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    const target = new URL(resume.getAttribute('href')!, window.location.origin);
+    await expect(target.searchParams.get('view')).toBe('chapter');
+    await expect(target.searchParams.get('bodySha256')).toMatch(/^[0-9a-f]{64}$/);
+    await userEvent.click(resume);
+    await expect(await canvas.findByText(chapterText(stressCheckpointChapter))).toBeVisible();
+  },
+};

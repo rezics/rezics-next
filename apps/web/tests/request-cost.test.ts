@@ -418,9 +418,10 @@ function harness(
       counts.create++;
       record = value;
     },
-    async takeLogin() {
+    async takeLogin(state: string, origin: string) {
       counts.takeLogin++;
-      const v = record?.kind === 'login' ? record : undefined;
+      if (record?.kind !== 'login' || record.state !== state || record.origin !== origin) return undefined;
+      const v = record;
       record = undefined;
       return v;
     },
@@ -521,6 +522,7 @@ test('callback stays within its bound as s grows', async () => {
   for (const s of [1, 8, 64]) {
     const { counts, env } = harness({
       kind: 'login',
+      origin: 'https://site.test',
       state: 'expected',
       nonce: 'nonce',
       verifier: 'verifier',
@@ -528,7 +530,7 @@ test('callback stays within its bound as s grows', async () => {
       expiresAt: Date.now() + 60_000,
     });
     const res = await authRequest(
-      new Request('https://site.test/auth/callback?state=wrong', {
+      new Request('https://site.test/auth/callback?state=wrong&code=code', {
         headers: { cookie: `__Host-rezics_login=${cookieId}` },
       }),
       env,

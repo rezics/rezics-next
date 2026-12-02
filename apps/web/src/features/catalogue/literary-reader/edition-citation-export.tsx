@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
+import { baseLocale } from '../../../paraglide/runtime.js';
 import { browserPublicOrigin } from '../../../shell/origin';
+import { languageName } from '../../../subject/language';
 import { editionCitation, type EditionCitationInput } from './edition-citation';
 import { literaryGrain } from './model';
 import { literaryAddress } from './navigation';
@@ -23,10 +25,13 @@ export function EditionCitationExport({
   const citation = editionCitation(reading);
   if (!citation) return null;
   const isEdition = literaryGrain(subject.type, reading.definitions) === 'edition';
+  const languages = [...new Set(citation.custom.rezics.languageEvidence?.map(({ tag }) => tag))].sort();
+  const showLanguages = languages.length > 0 && (languages.length > 1 || languages[0] !== citation.language);
 
   const serializeCitation = () => {
     const href = literaryAddress({ id: subject.id, label: routeLabel, locale, view: 'overview', context, realm });
     const url = new URL(href, browserPublicOrigin());
+    if (isEdition) url.pathname = `/${baseLocale}/subjects/${encodeURIComponent(subject.id)}`;
     url.hash = '';
     return JSON.stringify([{ ...citation, URL: url.href }], null, 2);
   };
@@ -74,6 +79,19 @@ export function EditionCitationExport({
           {m.literary_reader_citation_download({}, options)}
         </Button>
       </div>
+      {showLanguages && (
+        <dl className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+          <dt>{m.subject_book_language({}, options)}</dt>
+          <dd>
+            {new Intl.ListFormat(locale).format(
+              languages.map((tag) => {
+                const name = languageName(tag, locale);
+                return name ? `${name} (${tag})` : tag;
+              }),
+            )}
+          </dd>
+        </dl>
+      )}
       <div role="status" className="text-sm text-muted-foreground">
         {status === 'copied' && m.literary_reader_citation_copied_zotero({}, options)}
         {status === 'copy-failed' && m.literary_reader_citation_copy_failed({}, options)}
