@@ -488,8 +488,8 @@ and removal use the notebook lock and are checked before edit receipt replay. Ex
 subsequent request. The pilot uses the existing bounded editor and revision contract.
 
 The test-only pilot has open release evidence and an erasure dependency. Notebook-owner erasure closes notebook
-access and removes its grants. A collaborator's revision command holds the writing account against terminal erasure
-through the commit or receipt decision. Content can locate that account's native authored revisions in bounded
+access and removes its grants. A revision command holds the writing account and notebook owner against terminal
+erasure through the commit or receipt decision. Content can locate the author's native revisions in bounded
 source-partition pages. New revisions record the exact CAS predecessor or native private copy source. A fresh
 document from user-supplied content or a public representation has no private basis. Earlier snapshots with no
 recorded basis cannot prove private ancestry by timestamp or by the identity of their latest author.
