@@ -8,6 +8,7 @@ import {
   withComposedCommunity,
   withSubjectCommunity,
 } from '../src/features/pages/subject-community';
+import { loadViewPages } from '../src/features/pages/subject-frame-model';
 import { loadSubjectPage, pageContext } from '../src/features/pages/subject';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import {
@@ -313,4 +314,44 @@ test('a filtered Subject Reviews region requires the native acknowledgement and 
   expect(Object.fromEntries(restart.searchParams)).toEqual(reviewQuery);
   expect(subjectVisitReturn(links.next, 'en')).toBe(links.next);
   expect(subjectVisitReturn(links.next.replace('/reviews?', '/discussion?'), 'en')).toBeUndefined();
+});
+
+test('the Web Reviews page keeps filters off its Overview framing request', async () => {
+  const reviewQuery = { q: '1984' };
+  const continuation = { node: 'reviews', cursor: 'native-window' };
+  const document: CompositionDocument = {
+    root: { props: {} },
+    content: [{ type: 'ReviewList', props: { id: continuation.node, paged: true } }],
+  };
+  const subject = communitySubject.id;
+  const posted: unknown[] = [];
+  const client = createKernelClient('https://kernel.invalid', {
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const envelope = (await request.json()) as { target: { view?: string }; continuation?: unknown };
+      posted.push(envelope);
+      const requested = envelope.target.view === 'reviews';
+      return Response.json({
+        subject,
+        template: { scope: 'base', key: null },
+        profile: 'test',
+        document,
+        reads: { r0: { status: 200, body: { ...page([]), ...(requested ? { reviewQuery } : {}) } } },
+        ...(requested ? { continuation } : {}),
+      });
+    }) as typeof fetch,
+  });
+  const loaded = await loadViewPages(client, subject, 'reviews', 'en', continuation.cursor, {
+    node: continuation.node,
+    reviewQuery,
+  });
+  expect(loaded.kind).toBe('page');
+  if (loaded.kind !== 'page') throw new Error('Expected the exact Reviews page');
+  expect(posted).toEqual([
+    expect.objectContaining({ target: { subject, view: 'reviews', reviewQuery }, continuation }),
+    expect.objectContaining({ target: { subject } }),
+  ]);
+  const descriptor = planReads(platformRegistry, document, pageContext(loaded.page)).reads.r0;
+  expect(descriptor).toMatchObject({ kind: 'subjectThreads', reviewQuery, cursor: continuation.cursor });
+  expect(loaded.overview.reviewQuery).toBeUndefined();
 });
