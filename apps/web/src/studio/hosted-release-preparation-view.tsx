@@ -27,7 +27,12 @@ export function HostedReleasePreparationView({
   const selectionCopy = releaseSelectionCopy[locale];
   const phase = state.kind === 'active' ? state.phase : 'ended';
   useEffect(() => {
-    if (visit.isCurrent() && state.kind === 'active' && !state.busy && !state.running) feedback.current?.focus();
+    if (!visit.isCurrent() || state.kind !== 'active' || state.busy || state.running) return;
+    const heading = feedback.current;
+    if (!heading) return;
+    const doc = heading.ownerDocument;
+    // A completed action may remove its focused button. Preserve any focus the author moved while waiting.
+    if (doc.hasFocus() && doc.activeElement === doc.body) heading.focus();
   }, [visit, phase]);
   if (state.kind === 'ended') return <p role="alert">{state.reason === 'denied' ? copy.denied : copy.ended}</p>;
   const { progress, review, owner } = state;
@@ -164,14 +169,15 @@ export function HostedReleasePreparationView({
               {selectionCopy.start}
             </Button>
           ) : null}
-          {state.running ? (
-            <Button className={control} variant="outline" onClick={visit.pause}>
-              {copy.pause}
-            </Button>
-          ) : null}
-          {!state.running && state.phase === 'paused' && progress ? (
-            <Button className={control} disabled={state.busy} onClick={() => void visit.resume()}>
-              {copy.resume}
+          {state.phase === 'paused' && progress ? (
+            <Button
+              className={control}
+              variant={state.running ? 'outline' : 'default'}
+              disabled={!state.running && state.busy}
+              focusableWhenDisabled
+              onClick={state.running ? visit.pause : visit.resume}
+            >
+              {state.running ? copy.pause : copy.resume}
             </Button>
           ) : null}
           {state.phase === 'unknown' ? (
