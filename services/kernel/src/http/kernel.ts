@@ -84,6 +84,8 @@ import { systemClock } from '../clock.ts';
 import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
+import { geoRoutes } from '../geo/routes.ts';
+import { composeGeoReader, type KernelGeoDependencies } from '../composition/geo.ts';
 import { economySpotRoutes, type SpotAccessPort } from '../economy/spot-routes.ts';
 import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auction-routes.ts';
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
@@ -224,6 +226,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   commerce?: CommerceDependencies;
   achievementNode?: string;
   economy?: EconomyWalletPort;
+  geo?: KernelGeoDependencies;
   economySpot?: SpotAccessPort;
   economyMarket?: EconomyMarketPort;
   economyAuction?: EconomyAuctionPort;
@@ -684,6 +687,18 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     ...(dependencies.content?.readConsent === undefined ? {} : { readConsent: dependencies.content.readConsent }),
     ...(dependencies.commerce === undefined ? {} : { commerce: dependencies.commerce }),
   });
+  geoRoutes(
+    app as unknown as ReturnType<typeof createApp>,
+    dependencies.geo &&
+      composeGeoReader({
+        ...dependencies.geo,
+        pool: dependencies.pool,
+        routeKey: dependencies.routeKey,
+        cursorKeys: tokens,
+        clock,
+        access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+      }),
+  );
   economyRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     ...(dependencies.economy === undefined ? {} : { economy: dependencies.economy }),
@@ -1369,6 +1384,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof payoutRoutes> &
   ReturnType<typeof commerceRoutes> &
   ReturnType<typeof economyRoutes> &
+  ReturnType<typeof geoRoutes> &
   ReturnType<typeof economySpotRoutes> &
   ReturnType<typeof economyMarketRoutes> &
   ReturnType<typeof economyAuctionRoutes> &
