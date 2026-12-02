@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light dark;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  margin: auto;
+  max-width: 64rem;
+  padding: 1rem;
+}
+
+main > section,
+main > form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+main > form {
+  max-width: 25rem;
+}
