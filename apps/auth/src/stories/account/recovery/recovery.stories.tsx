@@ -8,9 +8,11 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { AuthShell } from '../../../frame';
-import { Route } from '../../../routes/recovery';
+import { RecoverySignInNavigation, Route } from '../../../routes/recovery';
+import { RECOVERY_COMPLETE_NOTICE_KEY } from '../../../api';
 import { m } from '../../../paraglide/messages.js';
 import { authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
+import { createWebsiteFixture, storyWebsiteOrigin } from './website-fixture';
 import '../../../styles.css';
 
 export default {
@@ -20,6 +22,7 @@ export default {
   decorators: [authLocale],
 };
 
+type WebsiteMode = 'website-return' | 'website-new-browser' | 'website-retry';
 type Mode =
   | 'start-acknowledged'
   | 'start-unknown'
@@ -27,10 +30,25 @@ type Mode =
   | 'unavailable'
   | 'pending'
   | 'fresh-pending'
-  | 'retry-pending';
+  | 'retry-pending'
+  | WebsiteMode;
+const syntheticMailFragment = '#account_id=story&token=story-token';
+
 // Real route with bounded presentation fixtures. These are not native acceptance results.
 function Page({ mode }: { mode: Mode }) {
   const [installed, setInstalled] = useState(false);
+  const [destination, setDestination] = useState<string>();
+  const [failure, setFailure] = useState<unknown>();
+  const website = useMemo(() => (mode.startsWith('website-') ? createWebsiteFixture() : undefined), [mode]);
+  const navigation = useMemo(
+    () => ({
+      websiteOrigin: storyWebsiteOrigin,
+      assign(href: string) {
+        void website?.resume(href, mode !== 'website-new-browser').then(setDestination, setFailure);
+      },
+    }),
+    [mode, website],
+  );
   const router = useMemo(() => {
     const root = createRootRoute({
       component: () => (
@@ -52,13 +70,24 @@ function Page({ mode }: { mode: Mode }) {
   useLayoutEffect(() => {
     const originalFetch = globalThis.fetch;
     const originalUrl = window.location.href;
-    if (mode !== 'start-acknowledged' && mode !== 'start-unknown')
+    const originalNotice = website ? window.sessionStorage.getItem(RECOVERY_COMPLETE_NOTICE_KEY) : null;
+    let active = true;
+    const openRecovery = () => {
+      if (!active) return;
+      if (mode === 'start-acknowledged' || mode === 'start-unknown') {
+        setInstalled(true);
+        return;
+      }
+      // Use the exact query from a synthetic Website recovery email.
       window.history.replaceState(
         window.history.state,
         '',
-        `${window.location.pathname}${window.location.search}#account_id=story&token=story-token`,
+        `${window.location.pathname}${website ? '?continue=website' : window.location.search}${syntheticMailFragment}`,
       );
+      setInstalled(true);
+    };
     let reads = 0;
+    let originalSubmission: string | undefined;
     globalThis.fetch = (async (input, init) => {
       if (input === '/recovery/page') {
         reads++;
@@ -77,20 +106,51 @@ function Page({ mode }: { mode: Mode }) {
         });
       }
       if (input === '/recovery/start' && mode === 'start-acknowledged') return Response.json({ success: true });
+      if (input === '/recovery/complete' && website) {
+        if (mode === 'website-retry') {
+          const submission = String(init?.body);
+          if (originalSubmission === undefined) {
+            originalSubmission = submission;
+            return Response.json({ error: 'authentication_denied' }, { status: 503 });
+          }
+          if (submission !== originalSubmission) {
+            setFailure(new Error('The recovery retry changed the original completion request'));
+            return Response.json({ error: 'authentication_denied' }, { status: 400 });
+          }
+        }
+        return Response.json({ success: true });
+      }
       if (input === '/recovery/start' || input === '/recovery/complete')
         throw new TypeError('Story: acknowledgement unavailable');
-      return originalFetch(input, init);
+      return website?.discover(input) ?? originalFetch(input, init);
     }) as typeof fetch;
     const restore = () => router.history.replace('/recovery');
     window.addEventListener('recovery-story-return', restore);
-    setInstalled(true);
+    if (website) void website.start().then(openRecovery, setFailure);
+    else openRecovery();
     return () => {
+      active = false;
       globalThis.fetch = originalFetch;
       window.removeEventListener('recovery-story-return', restore);
       window.history.replaceState(window.history.state, '', originalUrl);
+      if (website) {
+        if (originalNotice === null) window.sessionStorage.removeItem(RECOVERY_COMPLETE_NOTICE_KEY);
+        else window.sessionStorage.setItem(RECOVERY_COMPLETE_NOTICE_KEY, originalNotice);
+      }
     };
-  }, [mode, router]);
-  return installed ? <RouterProvider router={router} /> : null;
+  }, [mode, router, website]);
+  if (failure) throw failure;
+  if (destination)
+    return (
+      <output data-website-return={destination}>
+        {mode === 'website-retry' ? 'Recovery retry acknowledged. ' : ''}
+        New Website sign-in started. Continue to {destination === '/' ? 'the Website home page' : destination} after
+        sign-in.
+      </output>
+    );
+  if (!installed) return null;
+  const route = <RouterProvider router={router} />;
+  return website ? <RecoverySignInNavigation value={navigation}>{route}</RecoverySignInNavigation> : route;
 }
 const returned = async (canvas: HTMLElement) => {
   const input = await waitFor(() => canvas.querySelector<HTMLInputElement>('input'));
@@ -134,3 +194,35 @@ const keyboardPending = (mode: 'fresh-pending' | 'retry-pending') => ({
 });
 export const KeyboardFreshPending = keyboardPending('fresh-pending');
 export const KeyboardRetryPending = keyboardPending('retry-pending');
+
+const websiteStory = (mode: WebsiteMode) => ({
+  render: () => <Page mode={mode} />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const password = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('input[name="new_password"]'));
+    if (window.location.hash || window.location.search !== '?continue=website')
+      throw new Error('Recovery should scrub the synthetic proof and retain only the Website marker');
+    const submit = await waitFor(() => {
+      const control = button(canvasElement, m.auth_recovery_complete_submit());
+      return control && !control.disabled ? control : null;
+    });
+    fill(password, 'story private password');
+    await waitFor(() => password.value.length > 0);
+    submit.click();
+
+    if (mode === 'website-retry') {
+      await waitFor(() => canvasElement.textContent?.includes(m.auth_recovery_unknown()));
+      if (!password.readOnly || canvasElement.querySelector('[data-website-return]'))
+        throw new Error('An unacknowledged recovery must retain the exact retry before returning to Website');
+      button(canvasElement, m.auth_recovery_retry_exact())!.click();
+    }
+
+    const outcome = await waitFor(() => canvasElement.querySelector('[data-website-return]'));
+    const expected = mode === 'website-new-browser' ? '/' : '/en/settings';
+    if (outcome.getAttribute('data-website-return') !== expected)
+      throw new Error(`Expected the fresh Website login to return to ${expected}`);
+  },
+});
+
+export const WebsiteReturn = websiteStory('website-return');
+export const WebsiteReturnNewBrowser = websiteStory('website-new-browser');
+export const WebsiteReturnRetry = websiteStory('website-retry');
