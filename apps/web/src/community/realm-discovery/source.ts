@@ -8,6 +8,7 @@ const id = v.pipe(v.string(), v.uuid());
 const dimension = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
 const coordinate = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
+const invalidCursor = v.object({ code: v.literal('invalid_cursor') });
 const image = v.strictObject({
   id,
   containerId: id,
@@ -87,8 +88,11 @@ export async function loadRealmDiscovery(
     signal?.throwIfAborted();
     if (result.error) {
       if (isPlatformClosedProblem(result.status, result.error.value)) return { kind: 'closed' };
-      // A generation/identity change is not a retry of the same cursor; reduce treats this as Restart.
-      if (result.status === 409) return { kind: 'restart' };
+      if (
+        result.status === 409 ||
+        (cursor !== undefined && result.status === 400 && v.is(invalidCursor, result.error.value))
+      )
+        return { kind: 'restart' };
       return { kind: 'unavailable' };
     }
     const parsed = v.safeParse(page, result.data);

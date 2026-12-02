@@ -3580,27 +3580,25 @@ Cost: create, publish, review and uncertain retry
 
 ## Public Realm discovery
 
-`community/realm-discovery/index.ts` exports the sole `RealmDiscoverySection`, `loadRealmDiscovery` and the adopted
-`RealmDiscoverySort`, `RealmDiscoveryEntry`, `RealmDiscoveryState` and `RealmDiscoverySectionProps` types. Search and
-the public Realm directory use this module.
-The section consumes only public state, locale and optional continue/retry callbacks. It never fetches.
+Search and the public directory share `RealmDiscoverySection`, its state, sort, entry and props types, and
+`loadRealmDiscovery` from `community/realm-discovery/index.ts`. The section renders public state with optional
+Continue and Retry callbacks. For each valid page, the adapter calls `client.realms.discovery.get` once and
+validates the closed `{ realms, next }` response. An avatar is null or a same-Realm image with up to twelve
+published derivatives. Rows use guarded `MediaImage` or initials, preserve empty descriptions and link to
+localized `/realms/{realmId}`. Native image metadata supplies the available presentation without per-row reads.
 
-`loadRealmDiscovery(client, { sort, cursor?, limit? })` calls the installed generated
-`client.realms.discovery.get` once for each valid page request. Its strict closed response is `realms` plus `next`.
-It validates each entry and the selected image summary from `threads/board-community-source`, including
-the exact Realm/container binding and at most twelve published derivatives. The installed native response supplies
-the selected same-Realm image summary or `null`; both are accepted without extra lookups. Rows use the existing
-guarded `MediaImage` and derivative site route, or initials. No account avatar, external image, count, score or
-identity tracking is introduced. Empty authored descriptions stay empty; links use localized `/realms/{realmId}`.
+The [native Community contract](../../services/kernel/src/community/README.md#public-realm-discovery) owns
+qualification, ranking, expiry and anonymous disclosure. Popular covers the previous 30 complete UTC days,
+Trending the previous complete UTC day. A sparse page retains its native continuation. One page request can
+be pending. The client supplies the sort and opaque cursor. A failed continuation keeps the last admitted
+window and offers Retry. A rejected cursor offers Restart from the first page. Platform closure clears the rows.
 
-The [native Community contract](../../services/kernel/src/community/README.md#public-realm-discovery) owns original
-qualification, complete UTC windows, ranking, expiry and current/final anonymous disclosure. Popular covers the
-previous 30 complete UTC days; Trending covers the previous complete UTC day. The client supplies no timestamp,
-Explore fallback, permission or popularity estimate. Native failures become unavailable, and `platform_closed`
-becomes closed; neither becomes an empty success. Empty pages keep their continuation. Callers replace outdated
-state and deduplicate Realm IDs if accumulating multiple pages. Both installed callers retain accumulated public
-rows and the exact cursor on a failed continuation, retry that page manually and allow only one pending page;
-`platform_closed` still clears prior rows. Sparse pages advance only through their returned continuation.
+On the direct or configured Zone directory, same-tab row activation records the directory history entry,
+current owner, requested cursor and Realm ID for one return. Back rereads that window and focuses the exact
+link if still disclosed. A missing row lands on the named results region, a failed read on Retry or Restart,
+and closure on the region. A reader who moves focus during the read keeps it. Modified link gestures use
+the native anchor. Reloads and new tabs start from the sort in the address.
+[Ranked directory return study](../../docs/research/realm-directory-return-astra.md)
 
 The [Realm discovery results stories](src/stories/patterns/realm-discovery/realm-discovery.mdx) cover the section's
 returned rows, continuation, empty, loading, unavailable and closed outcomes with source-contract fixtures.

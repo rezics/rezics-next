@@ -27,9 +27,9 @@ Reference batches should compare products in the same domain:
 | Software Zone | [Flathub](https://flathub.org/en), [Snap Store](https://snapcraft.io/store)                                                                      | Task categories, app, publisher, package or version. Do not invent verification or install actions.                  |
 | Realm         | [Reddit Explore](https://www.reddit.com/explore/), [Discourse](https://discourse.org/features)                                                   | Discovery, community home, boards, threads, rules and participation. Follow, member and moderator are not one state. |
 
-For Realm, the existing directory Story exercises sparse ranked pages and entering a community. It does not
-prove restoration of the selected ranked window and focus on return. Put that journey on the coverage map,
-but review the broader Realm hierarchy before choosing any structural change.
+The [Realm directory return study](../research/realm-directory-return-astra.md) traces a second-window result
+through its canonical community and Back. The direct and configured Zone stories specify desktop and phone
+keyboard journeys. Mounted tests check current disclosure, expired cursors and keyboard focus.
 
 This is a practical application of [feature design](feature-design.md), not a replacement for a broad survey
 when the decision requires one.

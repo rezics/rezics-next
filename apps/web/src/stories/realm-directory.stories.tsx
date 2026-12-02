@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
 import { littlePrinceRealm, littlePrinceSpace } from '../kernel/fake/little-prince-readers';
 import { interfaceRealmHome } from '../kernel/fake/realm-home-interface';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { PageStory, pageReady } from './page';
+import { PageStory, pageReady, type PageStoryContext } from './page';
 
 const meta = {
   title: 'Realms/Directory/Direct Route',
@@ -121,7 +121,7 @@ const prepareLarge = prepareDirectory(
   },
 );
 
-const prepareBrowse = prepareDirectory((query) => {
+function browseResponse(query: URLSearchParams) {
   if (query.get('sort') === 'all' && !query.has('cursor'))
     return Response.json({ realms: [quietRealm, activeRealm], next: null });
   if (query.get('sort') === 'trending') return Response.json({ realms: [], next: null });
@@ -130,7 +130,19 @@ const prepareBrowse = prepareDirectory((query) => {
     if (query.get('cursor') === cursor) return Response.json({ realms: [activeRealm], next: null });
   }
   return Response.json({ code: 'invalid_cursor' }, { status: 400 });
-});
+}
+
+const prepareBrowse = prepareDirectory(browseResponse);
+const browseRead = fn(browseResponse);
+const prepareBrowseReturn = prepareDirectory(browseRead);
+let browsePage: PageStoryContext | undefined;
+
+function captureBrowsePage(context: PageStoryContext) {
+  browsePage = context;
+  return () => {
+    if (browsePage === context) browsePage = undefined;
+  };
+}
 
 export const Home: Story = {
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
@@ -154,10 +166,14 @@ export const SparseDirectory: Story = {
 
 export const BrowseAndEnter: Story = {
   tags: ['!dev', 'interaction'],
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
+  globals: { viewport: { value: 'desktop1440' } },
+  render: () => (
+    <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowseReturn} onReady={captureBrowsePage} />
+  ),
   play: async (context) => {
     await pageReady(context);
-    const view = within(await within(context.canvasElement).findByRole('main'));
+    const canvas = within(context.canvasElement);
+    const view = within(await canvas.findByRole('main'));
     await expect(await view.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
     await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
     const sort = within(view.getByRole('group', { name: m.realm_directory_heading() }));
@@ -167,7 +183,7 @@ export const BrowseAndEnter: Story = {
     await expect(view.getByText(m.realm_directory_ranked())).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
 
-    await userEvent.click(sort.getByRole('button', { name: m.realm_discovery_popular() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_popular() }));
     await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
     await userEvent.click(await view.findByRole('button', { name: m.realm_discovery_continue() }));
     const rankedLink = await view.findByRole('link', { name: activeRealm.name });
@@ -175,9 +191,31 @@ export const BrowseAndEnter: Story = {
     await expect(view.queryByRole('link', { name: quietRealm.name })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
 
-    await userEvent.click(rankedLink);
-    const destination = within(await within(context.canvasElement).findByRole('main'));
-    await expect(await destination.findByRole('heading', { level: 1, name: littlePrinceSpace.title })).toBeVisible();
+    if (!browsePage) throw new Error('The Realm directory router did not mount.');
+    const { router } = browsePage;
+    const origin = `/${getLocale()}${path}?sort=popular`;
+    await expect(router.state.location.publicHref).toBe(origin);
+    for (let step = 0; step < 48 && rankedLink.ownerDocument.activeElement !== rankedLink; step++)
+      await userEvent.tab();
+    await expect(rankedLink).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceSpace.title })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/spaces/${littlePrinceSpace.address}`);
+
+    const readsBeforeBack = browseRead.mock.calls.length;
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+    const restored = await canvas.findByRole('link', { name: activeRealm.name });
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(restored).toHaveAttribute('href', `/${getLocale()}/realms/${activeRealm.realmId}`);
+    await expect(canvas.getByRole('button', { name: m.realm_discovery_popular() })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(
+      browseRead.mock.calls.slice(readsBeforeBack).map(([query]) => [query.get('sort'), query.get('cursor')]),
+    ).toEqual([['popular', cursor]]);
   },
 };
 

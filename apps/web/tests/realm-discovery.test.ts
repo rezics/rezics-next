@@ -85,8 +85,11 @@ test('the assigned real current-authorized journey binds its native source while
     expect(image).not.toContain('https://kernel.test');
     const closed = await loadRealmDiscovery(client, { sort, limit: 2 });
     expect(closed).toEqual({ kind: 'closed' });
-    expect(render(closed)).not.toContain(card.name);
-    expect(render(closed)).not.toContain('<button');
+    const closedMarkup = render(closed, sort);
+    expect(closedMarkup).not.toContain(card.name);
+    expect(closedMarkup).not.toContain('data-realm-page-action');
+    expect(closedMarkup.match(/<button\b/gu)).toHaveLength(1);
+    expect(closedMarkup).toContain(`aria-label="${m.board_feed_order_help()}"`);
     expect(await loadRealmDiscovery(client, { sort, limit: 2 })).toEqual({ kind: 'unavailable' });
     expect(calls).toHaveLength(6);
     for (const [index, request] of calls.entries()) {
@@ -98,6 +101,20 @@ test('the assigned real current-authorized journey binds its native source while
       expect(url.searchParams.get('cursor')).toBe(index === 1 ? cursor : null);
     }
   }
+});
+
+test('a ranked cursor rejected by the native directory can restart without treating other request failures as expiry', async () => {
+  const read = (code: string, status: number, cursor?: string) => {
+    const client = createKernelClient('https://kernel.test', {
+      fetch: async () => Response.json({ code }, { status }),
+    });
+    return loadRealmDiscovery(client, { sort: 'popular', ...(cursor === undefined ? {} : { cursor }) });
+  };
+  expect(await read('invalid_cursor', 400, 'old')).toEqual({ kind: 'restart' });
+  expect(await read('stale_cursor', 409, 'old')).toEqual({ kind: 'restart' });
+  expect(await read('invalid_cursor', 400)).toEqual({ kind: 'unavailable' });
+  expect(await read('invalid_request', 400, 'old')).toEqual({ kind: 'unavailable' });
+  expect(await read('dependency_unavailable', 503, 'old')).toEqual({ kind: 'unavailable' });
 });
 
 test('the closed discovery boundary accepts only native cards and same-Realm selected derivatives within the examined page bound', async () => {

@@ -87,6 +87,74 @@ test('More replaces the visible page, preserves it while pending or failed, and 
   page.dispose();
 });
 
+test('a return rereads its own page and preserves the accepted cursor until a replacement succeeds', async () => {
+  const calls: Array<string | undefined> = [];
+  const resumed = deferred<Page>();
+  const continued = deferred<Page>();
+  const restarted = deferred<Page>();
+  const results = [
+    resumed.promise,
+    continued.promise,
+    ready('Third', 'fourth'),
+    { kind: 'restart' },
+    restarted.promise,
+  ];
+  const page = createRealmPageProgress({
+    initial: ready('Obsolete first page', cursor),
+    startCursor: cursor,
+    read: async ({ cursor }) => {
+      calls.push(cursor);
+      return results.shift();
+    },
+    publish: () => {},
+  });
+  const loading = page.start();
+  await page.start();
+  expect(calls).toEqual([cursor]);
+  expect(page.snapshot().state.kind).toBe('loading');
+  expect(page.currentCursor()).toBeUndefined();
+  resumed.resolve(ready('Second', 'third'));
+  await loading;
+  expect(page.currentCursor()).toBe(cursor);
+
+  const pending = page.next();
+  expect(page.currentCursor()).toBe(cursor);
+  continued.resolve({ kind: 'unavailable' });
+  await pending;
+  expect(page.snapshot()).toMatchObject({ state: ready('Second', 'third'), retry: true, restart: false });
+  expect(page.currentCursor()).toBe(cursor);
+  await page.retry();
+  expect(page.currentCursor()).toBe('third');
+  await page.next();
+  expect(page.snapshot()).toMatchObject({ state: ready('Third', 'fourth'), retry: true, restart: true });
+  const restart = page.retry();
+  expect(page.currentCursor()).toBe('third');
+  restarted.resolve(ready('Current first page', null));
+  await restart;
+  expect(page.currentCursor()).toBeUndefined();
+  expect(calls).toEqual([cursor, 'third', 'third', 'fourth', undefined]);
+  page.dispose();
+});
+
+test('a repeated return cursor offers a first-page restart without disclosing its invalid window', async () => {
+  const calls: Array<string | undefined> = [];
+  const page = createRealmPageProgress({
+    startCursor: cursor,
+    read: async ({ cursor: requested }) => {
+      calls.push(requested);
+      return requested ? ready('Repeated cursor', requested) : ready('Restarted', null);
+    },
+    publish: () => {},
+  });
+  await page.start();
+  expect(page.snapshot()).toEqual({ state: { kind: 'unavailable' }, pending: false, retry: true, restart: true });
+  expect(page.currentCursor()).toBeUndefined();
+  await page.retry();
+  expect(calls).toEqual([cursor, undefined]);
+  expect(page.snapshot().state).toEqual(ready('Restarted', null));
+  page.dispose();
+});
+
 test('a stalled Realm read releases the continuation for an exact retry', async () => {
   const schedule = globalThis.setTimeout;
   const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((run, delay, ...args) =>

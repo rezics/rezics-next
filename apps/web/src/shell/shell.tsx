@@ -36,6 +36,7 @@ import { PageHeading } from './page-heading';
 import { RouteState } from './route-state';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
 import { HeaderSearchPresetProvider } from '../search/header-search/preset';
+import { isRealmDirectoryReturnEntry } from '../search/realm-directory-return';
 import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shell';
 import { hasArrivedInboxReturn } from '../inbox/inbox-return';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
@@ -547,16 +548,29 @@ function ShellContent({
   }, []);
   useEffect(() => {
     let previous = router.state.location.pathname;
-    const unsub = router.subscribe('onResolved', () => {
+    let directoryReturnKey: string | undefined;
+    const before = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+      directoryReturnKey = isRealmDirectoryReturnEntry(router, toLocation) ? toLocation.state.__TSR_key : undefined;
+    });
+    const resolved = router.subscribe('onResolved', () => {
       const current = router.state.location;
       // Query and fragment changes keep the initiating control's focus.
       if (current.pathname !== previous && !current.hash && !hasArrivedInboxReturn(router)) {
         const main = document.getElementById('main-content');
-        if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
+        const active = document.activeElement;
+        const keepHeaderFocus =
+          directoryReturnKey !== undefined &&
+          directoryReturnKey === current.state.__TSR_key &&
+          active?.closest('[data-shell-header]');
+        if (main && !main.contains(active) && !keepHeaderFocus) main.focus({ preventScroll: true });
       }
+      directoryReturnKey = undefined;
       previous = current.pathname;
     });
-    return unsub;
+    return () => {
+      before();
+      resolved();
+    };
   }, [router]);
   const setCollapsed = (value: boolean) => {
     if (value && document.getElementById('shell-navigation')?.contains(document.activeElement)) {

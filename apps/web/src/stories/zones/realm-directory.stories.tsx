@@ -12,6 +12,7 @@ import { prepareDirectoryZoneBindings } from './directory-bindings';
 import { discoveryHomePlay, ZonePreview } from './preview';
 
 const path = `/zones/${directoryZoneFixtureIds.realms}`;
+const popularCursor = 'zone-realm-directory-next';
 const { realm } = interfaceRealmHome(false);
 const entries = [realm, littlePrinceRealm].map(({ realmId, spaceId, title, summary }) => ({
   realmId,
@@ -39,6 +40,12 @@ function prepareDirectory() {
     if (request.method !== 'GET' || request.headers.has('authorization') || url.searchParams.get('limit') !== '20')
       return Response.json({ code: 'invalid_request' }, { status: 400 });
     const sort = url.searchParams.get('sort');
+    if (sort === 'popular') {
+      const cursor = url.searchParams.get('cursor');
+      if (cursor === null) return Response.json({ realms: [], next: popularCursor });
+      if (cursor === popularCursor) return Response.json({ realms: entries, next: null });
+      return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+    }
     const realms = sort === 'trending' ? [] : entries;
     return Response.json({ realms, next: null });
   }) as typeof fetch;
@@ -122,14 +129,38 @@ export const Catalogue: Story = {
 
 export const SortAndEnter: Story = {
   tags: ['!dev', 'interaction'],
+  globals: { viewport: { value: 'phone390' } },
   render: trendingDirectory,
   play: async (context) => {
     const { canvas, sort } = await trending(context);
     await userEvent.click(sort.getByRole('button', { name: m.realm_directory_all() }));
-    const link = await canvas.findByRole('link', { name: littlePrinceRealm.title });
+    await expect(await canvas.findByRole('link', { name: littlePrinceRealm.title })).toBeVisible();
     await waitFor(() => expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}`));
-    await userEvent.click(link);
-    await canvas.findByRole('heading', { level: 1, name: littlePrinceSpace.title });
+    const popular = { name: m.realm_discovery_popular() };
+    await userEvent.click(canvas.getByRole('button', popular));
+    await expect(await canvas.findByText(m.realm_discovery_page_empty())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_continue() }));
+    const link = await canvas.findByRole('link', { name: littlePrinceRealm.title });
+    const href = `/${getLocale()}/realms/${littlePrinceRealm.realmId}`;
+    await expect(link).toHaveAttribute('href', href);
+    if (!current) throw new Error('The configured Realm directory router did not mount.');
+    const { router } = current;
+    const origin = `/${getLocale()}${path}?sort=popular`;
+    await expect(router.state.location.publicHref).toBe(origin);
+    for (let step = 0; step < 48 && link.ownerDocument.activeElement !== link; step++) await userEvent.tab();
+    await expect(link).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceSpace.title })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/spaces/${littlePrinceSpace.address}`);
+
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+    const restored = await canvas.findByRole('link', { name: littlePrinceRealm.title });
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(restored).toHaveAttribute('href', href);
+    await expect(canvas.getByRole('button', popular)).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('link', { name: realm.title })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
   },
 };
 

@@ -1,4 +1,5 @@
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
+import { useRouter } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { SearchRealmDiscovery } from '../../search/realm-discovery';
@@ -19,6 +20,7 @@ export function RealmDirectory({
   heading?: string;
 }) {
   const options = { locale };
+  const router = useRouter();
   const title = heading ?? m.realm_directory_heading({}, options);
   return (
     <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6">
@@ -37,7 +39,7 @@ export function RealmDirectory({
         <ToggleGroupItem value="trending">{m.realm_discovery_trending({}, options)}</ToggleGroupItem>
       </ToggleGroup>
       {sort !== 'all' ? <p className="text-sm text-muted-foreground">{m.realm_directory_ranked({}, options)}</p> : null}
-      <SearchRealmDiscovery initial={loading} locale={locale} sort={sort} />
+      <SearchRealmDiscovery initial={loading} locale={locale} sort={sort} directoryRouter={router} />
     </div>
   );
 }

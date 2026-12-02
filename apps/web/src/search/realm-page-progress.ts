@@ -62,14 +62,19 @@ export type RealmPageReader = (input: Readonly<{ cursor?: string; signal: AbortS
 /** Shared explicit-page controller for Search and header Realm browsing. */
 export function createRealmPageProgress(input: {
   initial?: RealmDiscoveryPage;
+  startCursor?: string;
   read: RealmPageReader;
   publish: (window: RealmDiscoveryWindow) => void;
 }) {
-  let window = input.initial
-    ? createRealmDiscoveryWindow(input.initial)
-    : createRealmDiscoveryWindow({ kind: 'loading' });
+  const initial = input.startCursor === undefined ? input.initial : undefined;
+  let window = createRealmDiscoveryWindow(initial ?? { kind: 'loading' });
   let progress = initialRealmPageProgress();
-  if (input.initial?.kind === 'ready' && window.state.kind === 'ready') {
+  let acceptedCursor: string | undefined;
+  if (input.startCursor !== undefined) {
+    const next = advanceRealmPageProgress(progress, undefined, input.startCursor);
+    if (next) progress = next;
+    else window = createRealmDiscoveryWindow({ kind: 'restart' });
+  } else if (window.state.kind === 'ready') {
     const next = advanceRealmPageProgress(progress, undefined, window.state.next);
     if (next) progress = next;
     else window = requireRealmDiscoveryRestart(window);
@@ -102,11 +107,11 @@ export function createRealmPageProgress(input: {
       if (isAdmittedRealmDiscoveryState(page) && page.kind === 'ready') {
         const next = advanceRealmPageProgress(progress, cursor, page.next);
         if (!next) {
-          window = requireRealmDiscoveryRestart(window);
-          input.publish(window);
+          update({ kind: 'restart' });
           return;
         }
         progress = next;
+        acceptedCursor = cursor;
       }
       update(page);
     } catch (error) {
@@ -119,10 +124,11 @@ export function createRealmPageProgress(input: {
 
   return {
     snapshot: () => window,
+    currentCursor: () => (window.state.kind === 'ready' ? acceptedCursor : undefined),
     start() {
       if (started || disposed) return;
       started = true;
-      if (!input.initial) return request();
+      if (!initial && !window.restart) return request();
     },
     next() {
       if (
