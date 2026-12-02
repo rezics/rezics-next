@@ -10,9 +10,38 @@ type ReadBefore = (
   signal: AbortSignal,
 ) => Promise<Result<Page<Message>>>;
 
+export type MessagingHistoryPoint = Readonly<{
+  conversationId: string;
+  membershipId: string;
+  messageId: string;
+  pages: number;
+}>;
+
 const historyPageSize = 50;
 const recoveryLimit = 512;
 const recoveryPageLimit = Math.ceil(recoveryLimit / historyPageSize);
+
+function historyPoint(key: QueryKey, window: HistoryWindow | undefined): MessagingHistoryPoint | undefined {
+  const conversationId = key.at(-2);
+  const membershipId = key.at(-1);
+  const first = window?.pages[0];
+  if (
+    !window ||
+    typeof conversationId !== 'string' ||
+    typeof membershipId !== 'string' ||
+    first?.result.kind !== 'ready'
+  )
+    return;
+  const messageId = first.result.data.items[0]?.id;
+  if (messageId) return { conversationId, membershipId, messageId, pages: window.pages.length };
+}
+
+export function activeMessagingHistoryPoint(cache: QueryClient, key: QueryKey): MessagingHistoryPoint | undefined {
+  for (const [historyKey, window] of cache.getQueriesData<HistoryWindow>({ queryKey: key, type: 'active' })) {
+    const point = historyPoint(historyKey, window);
+    if (point) return point;
+  }
+}
 
 /** Size the current native window from the original reconnect anchor, even if a background read already moved its head. */
 export async function recoverActiveMessagingHistory(
@@ -22,29 +51,23 @@ export async function recoverActiveMessagingHistory(
   readAfter: ReadAfter,
   readBefore: ReadBefore,
   signal: AbortSignal,
+  applied?: MessagingHistoryPoint,
 ): Promise<Set<string>> {
   const reconciled = new Set<string>();
   const active = cache.getQueriesData<HistoryWindow>({ queryKey: key, type: 'active' });
   for (const [historyKey, snapshot] of active) {
-    const conversationId = historyKey.at(-2);
-    const first = snapshot?.pages[0];
-    if (
-      typeof conversationId !== 'string' ||
-      !shouldRecover(conversationId) ||
-      !snapshot ||
-      first?.result.kind !== 'ready'
-    )
-      continue;
-    const anchor = first.result.data.items[0]?.id;
-    if (!anchor) continue;
-
-    const missed = await countMissingMessages(conversationId, anchor, readAfter, signal);
+    const visible = historyPoint(historyKey, snapshot);
+    if (!visible || !shouldRecover(visible.conversationId)) continue;
+    const { conversationId, membershipId } = visible;
+    const anchor =
+      applied?.conversationId === conversationId && applied.membershipId === membershipId ? applied : visible;
+    const missed = await countMissingMessages(conversationId, anchor.messageId, readAfter, signal);
     if (!missed || signal.aborted) continue;
     const activeQuery = cache.getQueryCache().find({ queryKey: historyKey, exact: true });
     const current = cache.getQueryData<HistoryWindow>(historyKey);
     if (!current || current.pages[0]?.result.kind !== 'ready' || !activeQuery?.isActive()) continue;
 
-    const pages = Math.max(current.pages.length, snapshot.pages.length + Math.ceil(missed / historyPageSize));
+    const pages = Math.max(current.pages.length, anchor.pages + Math.ceil(missed / historyPageSize));
     await cache.cancelQueries({ queryKey: historyKey, exact: true }, { revert: false });
     if (signal.aborted) return reconciled;
     await cache.fetchInfiniteQuery({

@@ -6,7 +6,7 @@ import {
   type MessagingDeliveryChange,
   type MessagingDeliveryPage,
 } from '../src/messaging/realtime';
-import { recoverActiveMessagingHistory } from '../src/messaging/recover-history';
+import { activeMessagingHistoryPoint, recoverActiveMessagingHistory } from '../src/messaging/recover-history';
 
 type Driver = Parameters<typeof followMessagingDelivery>[0];
 
@@ -116,6 +116,15 @@ test('recovers the full history window when a backward refresh races forward cat
   cache.setQueryData(key, original);
   const mounted = new QueryObserver(cache, { queryKey: key, staleTime: Infinity });
   const unmount = mounted.subscribe(() => {});
+  const applied = activeMessagingHistoryPoint(cache, prefix);
+  // A focus refresh can complete even before the driver gets its first replay page.
+  cache.setQueryData<typeof original>(key, {
+    pages: [
+      { cursor: null, result: history(messages(81, 130).reverse(), '81') },
+      { cursor: '81', result: history(messages(31, 80).reverse(), '31') },
+    ],
+    pageParams: [null, '81'],
+  });
   const signal = new AbortController().signal;
   const readAfter = vi
     .fn<Parameters<typeof recoverActiveMessagingHistory>[3]>()
@@ -151,6 +160,7 @@ test('recovers the full history window when a backward refresh races forward cat
       readAfter,
       readBefore,
       signal,
+      applied,
     );
 
     const recovered = cache.getQueryData<typeof original>(key);

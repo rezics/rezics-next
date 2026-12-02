@@ -1,6 +1,6 @@
 import { Link, createLink, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, MessageCircle, Plus, Users } from 'lucide-react';
 import { ListRowLink } from '@rezics/ui/list-row';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -18,7 +18,11 @@ import { distinctById, useMessagingWindow } from './window';
 import type { MessagingCommand, MessagingPort, MessagingSearch } from './model';
 import type { MessagingDeliveryUpdate } from './realtime';
 import type { browserMessagingDeliveryPort } from './realtime-port';
-import { recoverActiveMessagingHistory } from './recover-history';
+import {
+  activeMessagingHistoryPoint,
+  recoverActiveMessagingHistory,
+  type MessagingHistoryPoint,
+} from './recover-history';
 import { useMessagingDelivery } from './use-delivery';
 
 const ConversationLink = createLink(ListRowLink);
@@ -53,6 +57,18 @@ export function MessagingWorkspace({
     refetchInterval: 10_000,
   });
   const cache = useQueryClient();
+  const appliedHistory = useRef<MessagingHistoryPoint | undefined>(undefined);
+  useEffect(() => {
+    if (!deliveryPort) return;
+    appliedHistory.current = activeMessagingHistoryPoint(cache, [...scope, 'history']);
+    return cache.getQueryCache().subscribe(({ query }) => {
+      const [area, visit, resource, conversation, membership] = query.queryKey;
+      if (area !== scope[0] || visit !== scope[1] || resource !== 'history' || !query.isActive()) return;
+      const current = appliedHistory.current;
+      if (current?.conversationId === conversation && current?.membershipId === membership) return;
+      appliedHistory.current = activeMessagingHistoryPoint(cache, [...scope, 'history']);
+    });
+  }, [cache, deliveryPort, scope]);
   const applyDelivery = useCallback(
     async ({ page, refresh, recovering }: MessagingDeliveryUpdate, signal: AbortSignal) => {
       if (signal.aborted) return false;
@@ -71,6 +87,7 @@ export function MessagingWorkspace({
           deliveryPort.recoverHistory,
           port.history,
           signal,
+          appliedHistory.current,
         );
         if (signal.aborted) return false;
       }
@@ -89,6 +106,10 @@ export function MessagingWorkspace({
         },
         { cancelRefetch: false, throwOnError: true },
       );
+      if (!signal.aborted) {
+        const point = activeMessagingHistoryPoint(cache, [...scope, 'history']);
+        if (point && historyChanged(point.conversationId)) appliedHistory.current = point;
+      }
       return !signal.aborted;
     },
     [cache, deliveryPort, port.history, scope],
