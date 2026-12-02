@@ -28,6 +28,12 @@ import {
 import { useRecoveryPage } from '../recovery-page';
 import { hasRecoveryHistory, unresolvedRecoveryHistory } from '../recovery-return';
 import { RecoveryHistory, RecoveryReturnView } from '../recovery-return-view';
+import {
+  recoveryContinuation,
+  recoveryRestartHref,
+  recoverySignInHref,
+  type RecoveryContinuation,
+} from '../recovery-navigation';
 
 const emailId = 'recovery-email';
 const emailErrorId = 'recovery-email-error';
@@ -119,6 +125,7 @@ function RecoveryPage() {
 function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   const router = useRouter();
   const [hasFragment, setHasFragment] = useState<boolean | null>(null);
+  const [continuation, setContinuation] = useState<RecoveryContinuation>();
   const [fresh, setFresh] = useState(false);
   const historical = !hasFragment && hasRecoveryHistory(attempt.returned);
   const advice = useRecoveryPage(
@@ -254,6 +261,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   useLayoutEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
+    setContinuation(recoveryContinuation(window.location.search));
     const fragment = window.location.hash;
     if (fragment) {
       const parameters = new URLSearchParams(fragment.slice(1));
@@ -303,7 +311,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     setPending(true);
     setNotice('');
     setMessage('');
-    const result = await startRecovery({ email: email.trim() });
+    const result = await startRecovery({ email: email.trim(), ...(continuation ? { continuation } : {}) });
     if (!finish()) return;
     settle(result);
     // An unavailable acknowledgement may still have sent mail. A later refusal
@@ -367,7 +375,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
       } catch {
         // The optional notice must not prevent navigation after native completion.
       }
-      window.location.assign('/login');
+      window.location.assign(recoverySignInHref(continuation, import.meta.env.PUBLIC_ORIGIN));
       return;
     }
     // A later refusal cannot resolve an earlier unknown effect. Keep the exact
@@ -425,7 +433,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
         </ErrorAlert>
         {readAdvice}
         <a
-          href="/recovery"
+          href={recoveryRestartHref(continuation)}
           aria-disabled={reading}
           aria-busy={reading}
           onClick={(event) => {
@@ -501,7 +509,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
             </ErrorAlert>
           ) : null}
           {unknown || message === failureMessage(401, 'invalid_recovery', null) ? (
-            <a href="/recovery">{m.auth_recovery_new_link()}</a>
+            <a href={recoveryRestartHref(continuation)}>{m.auth_recovery_new_link()}</a>
           ) : null}
           <Button
             type="submit"
