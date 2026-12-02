@@ -17,6 +17,7 @@ type Reset = {
   accountId: string;
   epoch: number;
   email?: string;
+  continuation?: 'website';
   live: boolean;
   captured: boolean;
   sent: boolean;
@@ -71,7 +72,7 @@ export function recoveryDelivery(
   return {
     hooks,
     async run<T>(
-      selected: { accountId: string; epoch: number; email?: string },
+      selected: Pick<Reset, 'accountId' | 'epoch' | 'email' | 'continuation'>,
       action: () => Promise<T>,
       outcome?: { failed: boolean },
     ): Promise<T> {
@@ -159,7 +160,7 @@ export function recoveryDelivery(
               email: user.email,
               token,
               expiresAt: new Date(locator.expiresAt),
-              url: `${issuer}/recovery#account_id=${encodeURIComponent(user.id)}&token=${encodeURIComponent(token)}`,
+              url: `${issuer}/recovery${reset.continuation === 'website' ? '?continue=website' : ''}#account_id=${encodeURIComponent(user.id)}&token=${encodeURIComponent(token)}`,
             }),
           ),
           new Promise<never>((_, reject) => {
