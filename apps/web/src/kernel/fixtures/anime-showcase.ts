@@ -11,6 +11,7 @@ export const animeWriter = { id: animeId(11), label: 'Ren Asakura' };
 export const animeComposer = { id: animeId(12), label: 'Mika Sen' };
 export const animeStudio = { id: animeId(13), label: 'Studio Blue Hour' };
 export const animeVoice = { id: animeId(14), label: 'Hana Mori' };
+export const animeCoDirector = { id: animeId(15), label: 'Yui Kagawa' };
 export const animeCharacter = { id: animeId(20), label: 'Nagi' };
 export const animeFriend = { id: animeId(21), label: 'Toma' };
 export const animeSpecial = { id: animeId(30), label: 'A Letter to the Morning Star' };
@@ -82,6 +83,7 @@ const appearances = () => [
 ];
 const series = subject(anime.id, 'schema:TVSeries', anime.label, [
   ...productionCredits(),
+  animeStatement('schema:director', animeCoDirector.id, position('2')),
   ...appearances(),
   animeStatement('schema:datePublished', date('2023-00-00', 9)),
   animeStatement('schema:startDate', date('2023-04-00', 10)),
@@ -194,14 +196,23 @@ export const animeEpisodes = episodeTitles.map((title, index) => {
 const special = subject(animeSpecial.id, 'schema:Movie', animeSpecial.label, [
   animeStatement('rezics:sideStoryOf', anime.id),
   animeStatement('schema:datePublished', date('2024-08-00', 10)),
+  animeStatement('schema:duration', { amount: '+4560', unit: 'http://www.wikidata.org/entity/Q11574' }),
   animeStatement('schema:inLanguage', 'ja'),
+  animeStatement('schema:genre', animeId(22)),
+  animeStatement('schema:url', 'https://blue-hour.example/observatory/letter'),
   ...productionCredits(),
+  animeStatement('schema:character', animeCharacter.id),
 ]);
 special.descriptions = {
-  en: 'A companion film following the night bus driver during the observatory’s summer closure.',
+  en: 'During the observatory’s summer closure, the night bus driver finds an unstamped letter on the last seat and spends a single shift looking for its owner.',
 };
+special.aliases = { en: ['The Last Seat'] };
+special.sourceRecords = [
+  { name: 'Blue Hour film programme', url: 'https://blue-hour.example/observatory/letter', licence: { id: 'CC0-1.0' } },
+];
 const people = [
   subject(animeDirector.id, 'schema:Person', animeDirector.label),
+  subject(animeCoDirector.id, 'schema:Person', animeCoDirector.label),
   subject(animeWriter.id, 'schema:Person', animeWriter.label),
   subject(animeComposer.id, 'schema:Person', animeComposer.label),
   subject(animeVoice.id, 'schema:Person', animeVoice.label),

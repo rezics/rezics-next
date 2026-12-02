@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { AccessDeparture, useAccessDraft } from './departure';
 import { PendingAccessIntent } from './pending-intent';
@@ -513,7 +514,9 @@ function GrantForm({
                     ) : null}
                     {roles.some((item) => item.id !== role) ? (
                       <details className="max-h-64 overflow-y-auto rounded-lg border p-3">
-                        <summary className="cursor-pointer font-medium">{m.access_review_expansion()}</summary>
+                        <NativeDisclosureSummary className="cursor-pointer font-medium">
+                          {m.access_review_expansion()}
+                        </NativeDisclosureSummary>
                         <ul className="mt-3 grid gap-4">
                           {roles
                             .filter((item) => item.id !== role)
@@ -1176,7 +1179,7 @@ function ResourceAccessEditor({
                     })}
                   </p>
                   <details className="text-sm">
-                    <summary>{m.access_identity_valid()}</summary>
+                    <NativeDisclosureSummary>{m.access_identity_valid()}</NativeDisclosureSummary>
                     <code className="break-all">{removalReview.valid}</code>
                   </details>
                 </div>

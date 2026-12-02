@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -133,7 +134,9 @@ export function SourceUpdateReports({ locale, read, write }: SourceUpdateReports
       )}
       {write && reading.kind === 'ready' && reading.reportAvailability === 'allowed' && (
         <details ref={form} className="space-y-3">
-          <summary className="w-fit cursor-pointer font-medium">{m.sources_updates_report({}, options)}</summary>
+          <NativeDisclosureSummary className="w-fit cursor-pointer font-medium">
+            {m.sources_updates_report({}, options)}
+          </NativeDisclosureSummary>
           <form onSubmit={submit} className="max-w-xl space-y-3">
             <label className="block space-y-1 text-sm font-medium">
               <span>{m.sources_updates_url({}, options)}</span>

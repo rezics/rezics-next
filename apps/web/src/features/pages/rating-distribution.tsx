@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { displayRating, GLOBAL, QUESTION, hasPublicMean, type Figure, type Ratings } from './subject-ratings';
 
@@ -42,9 +43,9 @@ export function RatingDistribution({
   const maximum = histogram.reduce((max, count) => Math.max(max, count), 0) || 1;
   return (
     <details data-slot="rating-distribution">
-      <summary className="list-item list-inside min-h-11 max-w-full cursor-pointer py-2.5 text-start text-sm font-medium whitespace-normal wrap-anywhere sm:min-h-8 sm:py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <DisclosureSummary className="hitbox-y-[8px] min-h-7 max-w-full py-1 text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.subject_ratings_distribution({}, options)}
-      </summary>
+      </DisclosureSummary>
       <ol
         aria-label={m.subject_ratings_distribution({}, options)}
         data-slot="histogram"

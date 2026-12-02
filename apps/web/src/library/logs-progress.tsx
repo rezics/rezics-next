@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
@@ -133,11 +134,11 @@ function PublishLog({
 
   return (
     <details className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5">
-      <summary className="cursor-pointer content-center rounded-md">
+      <LibraryDisclosureSummary className="rounded-md">
         <h2 id="publish-log-heading" className="inline text-lg font-semibold">
           {m.library_logs_publish_heading()}
         </h2>
-      </summary>
+      </LibraryDisclosureSummary>
       <p className="max-w-prose text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
       <p className="max-w-prose text-sm text-muted-foreground">{m.library_logs_description()}</p>
       {lifetime.publishedId ? (

@@ -1486,10 +1486,16 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
       ),
     );
     await waitForChapter('The keeper opened the eastern shutters.');
-    const summaries = [...host.querySelectorAll('[data-slot="reading-position"] summary')].map(
-      (summary) => summary.textContent,
-    );
-    expect(summaries).toEqual([m.book_reader_bookmarks(), m.book_reader_bookmarks_device_only()]);
+    const summaries = [...host.querySelectorAll('[data-slot="reading-position"] details > summary')];
+    expect(summaries.map((summary) => summary.textContent)).toEqual([
+      m.book_reader_bookmarks(),
+      m.book_reader_bookmarks_device_only(),
+    ]);
+    for (const summary of summaries) {
+      expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
+      expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
+      expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
     expect(host.textContent).not.toContain(m.book_reader_checkpoint_save());
   } finally {
     mock.module('../src/books/reader/native-read', () => actualRead);

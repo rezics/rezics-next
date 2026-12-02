@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Cover } from '@rezics/ui/cover';
 import type { PublicCollectionSummary } from '../discovery';
 import { coverSrc } from '../../media/cover-src';
@@ -101,9 +102,9 @@ export function CollectionDiscoveryCard({ card, locale }: { card: PublicCollecti
         </p>
       )}
       <details className="min-w-0 border-t border-border/60">
-        <summary className="min-h-10 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {m.library_collection_details({}, options)}
-        </summary>
+        </NativeDisclosureSummary>
         <CollectionPresentationSummary kind={kind} dynamic={card.membershipKind === 'dynamic'} locale={locale} />
       </details>
     </article>

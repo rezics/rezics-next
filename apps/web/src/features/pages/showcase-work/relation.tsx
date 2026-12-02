@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
@@ -162,9 +163,9 @@ export function WorkRelation({
           explanation.current.querySelector('summary')?.focus();
         }}
       >
-        <summary ref={evidence} data-work-action="evidence" className={`${action} cursor-pointer`}>
+        <DisclosureSummary ref={evidence} data-work-action="evidence" className={`${action} cursor-pointer`}>
           {m.value_why({}, o)}
-        </summary>
+        </DisclosureSummary>
         <h4 id={heading} className="font-semibold">
           {label}
         </h4>
@@ -212,7 +213,7 @@ export function WorkRelation({
           <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
         </section>
         <details>
-          <summary className={action}>{m.catalogue_technical_details({}, o)}</summary>
+          <DisclosureSummary className={action}>{m.catalogue_technical_details({}, o)}</DisclosureSummary>
           <p>
             <code>{relation.property}</code> · <code>{relation.statement.id}</code>
           </p>

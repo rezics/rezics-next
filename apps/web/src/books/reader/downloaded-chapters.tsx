@@ -1,5 +1,6 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
@@ -98,7 +99,7 @@ export function DownloadedBookChapters({
   return (
     <details
       data-slot="downloaded-chapters"
-      className="group/downloads mx-auto min-w-0 max-w-3xl border-b px-4 sm:px-5"
+      className="mx-auto min-w-0 max-w-3xl border-b px-4 sm:px-5"
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
         const open = event.currentTarget.open;
@@ -106,14 +107,13 @@ export function DownloadedBookChapters({
         if (open) refresh();
       }}
     >
-      <summary
+      <NativeDisclosureSummary
         ref={summary}
         className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Download aria-hidden="true" className="size-4 shrink-0" />
         {m.book_reader_offline_downloads({}, options)}
-        <ChevronDown aria-hidden="true" className="ms-auto size-4 shrink-0 group-open/downloads:rotate-180" />
-      </summary>
+      </NativeDisclosureSummary>
       <div aria-busy={!observation || removing !== undefined} className="grid min-w-0 gap-2 pb-3">
         {!observation ? (
           <p role="status" className="text-sm text-muted-foreground">{m.candidate_loading({}, options)}</p>

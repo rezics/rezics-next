@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -210,14 +211,14 @@ function ProfileIntro({ read, locale, returnHref }: { read: Current; locale: str
               className="min-w-0 max-w-full text-sm"
               aria-label={`${m.people_profile_credit({}, o)} · ${m.profile_work_reference_details({}, o)}`}
             >
-              <summary
+              <NativeDisclosureSummary
                 className={
                   peopleActionTarget +
                   ' cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
                 }
               >
                 {m.profile_work_reference_details({}, o)}
-              </summary>
+              </NativeDisclosureSummary>
               <dl className="grid min-w-0 gap-2 py-2">
                 <div className="min-w-0">
                   <dt className="text-muted-foreground">{m.profile_work_reference_subject({}, o)}</dt>

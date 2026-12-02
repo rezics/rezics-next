@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { progressDecimalIssue } from './progress-decimal-input';
 import { ProgressDecimalInput } from './progress-decimal-input-field';
@@ -1242,9 +1243,9 @@ function ProgressIndexPageContent({
             </div>
           </div>
           <details open={filterKind !== 'none' || undefined} className="group border-t border-border pt-3">
-            <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <LibraryDisclosureSummary className="text-sm">
               {m.library_progress_discovery_filter_by()}
-            </summary>
+            </LibraryDisclosureSummary>
             <div className="grid gap-4 pt-3 sm:grid-cols-2">
               <ProgressChoice
                 label={m.library_progress_discovery_filter_by()}
@@ -1912,9 +1913,7 @@ function SessionRow({
           {meaning ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
           {
             <details className="text-sm text-muted-foreground">
-              <summary className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                {m.library_progress_details()}
-              </summary>
+              <LibraryDisclosureSummary>{m.library_progress_details()}</LibraryDisclosureSummary>
               <div className="mt-2 flex flex-col gap-2">
                 {!session.unitLabel ? <p>{m.library_progress_unit_unspecified()}</p> : null}
                 <dl>
@@ -1932,9 +1931,7 @@ function SessionRow({
           }
           {actionStates ? (
             <details className="text-sm text-muted-foreground">
-              <summary className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                {m.library_progress_discovery_actions()}
-              </summary>
+              <LibraryDisclosureSummary>{m.library_progress_discovery_actions()}</LibraryDisclosureSummary>
               <ul className="mt-2 space-y-1">
                 {actionStates.map(([label, action]) => (
                   <li key={label}>

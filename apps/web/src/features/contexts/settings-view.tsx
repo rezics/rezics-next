@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useId, useState } from 'react';
 import { pickText } from '@rezics/composition';
@@ -317,7 +318,9 @@ export function SettingsDefaultsList({
                 <p className="text-sm text-muted-foreground">{m.ctxw_property_unlabelled({}, o)}</p>
               ) : null}
               <details className="min-w-0 text-sm">
-                <summary className={summaryClassName}>{m.ctx_reader_rule_reference({ number: index + 1 }, o)}</summary>
+                <NativeDisclosureSummary className={summaryClassName}>
+                  {m.ctx_reader_rule_reference({ number: index + 1 }, o)}
+                </NativeDisclosureSummary>
                 <dl className="space-y-1 pb-2">
                   <dt className="text-muted-foreground">{m.ctx_reader_property_key({}, o)}</dt>
                   <dd className="select-text font-mono [overflow-wrap:anywhere]" dir="auto">
@@ -420,7 +423,9 @@ export function CapturedSettings({
           {labelsState === 'denied' ? <p role="status">{m.ctxw_policy_denied({}, o)}</p> : null}
           {labelsState === 'unavailable' ? <p role="status">{m.ctxw_captured_unavailable({}, o)}</p> : null}
           <details className="min-w-0 rounded-lg border border-border px-3 text-sm">
-            <summary className={summaryClassName}>{m.ctx_reader_settings_details({}, o)}</summary>
+            <NativeDisclosureSummary className={summaryClassName}>
+              {m.ctx_reader_settings_details({}, o)}
+            </NativeDisclosureSummary>
             <dl className="space-y-3 pb-3">
               <div>
                 <dt className="text-muted-foreground">{m.ctxw_setting({}, o)}</dt>

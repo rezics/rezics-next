@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { useId, useState } from 'react';
@@ -88,9 +89,7 @@ function GuidePreview({ entries, locale }: { entries: readonly GuideEntry[]; loc
 
   return (
     <details className="min-w-0 border-t border-border pt-4" data-reading-guide-preview>
-      <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {copy.heading}
-      </summary>
+      <LibraryDisclosureSummary>{copy.heading}</LibraryDisclosureSummary>
       <div className="min-w-0 space-y-4 pt-3">
         <p className="text-sm text-muted-foreground">{copy.help}</p>
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">

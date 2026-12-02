@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import {
   useContext,
@@ -698,9 +699,9 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
           {open && selected && preparation ? (
             <div className="min-w-0 max-w-xl space-y-2">
               <details className="min-w-0 rounded-md border border-border px-3">
-                <summary className="flex cursor-pointer items-center font-medium">
+                <NativeDisclosureSummary className="flex cursor-pointer items-center font-medium">
                   {m.realm_publication_original_subject()}
-                </summary>
+                </NativeDisclosureSummary>
                 <section className="min-w-0 space-y-2 pb-3" data-publication-presentation="original">
                   {originalPresentation?.label.state === 'available' ? (
                     <p className="break-words">
@@ -723,9 +724,9 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
               </details>
               {preparation.subject.currentId !== preparation.subject.originalId ? (
                 <details className="min-w-0 rounded-md border border-border px-3">
-                  <summary className="flex cursor-pointer items-center font-medium">
+                  <NativeDisclosureSummary className="flex cursor-pointer items-center font-medium">
                     {m.realm_publication_terminal_subject()}
-                  </summary>
+                  </NativeDisclosureSummary>
                   <section
                     className="min-w-0 space-y-2 pb-3"
                     data-publication-subject="terminal"

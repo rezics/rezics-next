@@ -1,8 +1,68 @@
-import { ChevronDown } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../utils';
 
 type NativeDisclosureProps = ComponentProps<'details'> & { label: ReactNode };
+
+type DisclosureLabelsProps = { moreLabel: string; lessLabel: string };
+
+/** The text for a native summary or a button that supplies aria-expanded. */
+export function DisclosureLabels({ moreLabel, lessLabel }: DisclosureLabelsProps) {
+  return (
+    <>
+      <span data-disclosure-state="closed">{moreLabel}</span>
+      <span data-disclosure-state="open">{lessLabel}</span>
+    </>
+  );
+}
+
+type NativeDisclosureSummaryProps = Omit<ComponentProps<'summary'>, 'children'> &
+  ({ children: ReactNode; moreLabel?: never; lessLabel?: never } | ({ children?: never } & DisclosureLabelsProps));
+
+/** Text control for a native details element. The browser owns focus and the open state. */
+export function NativeDisclosureSummary({ children, moreLabel, lessLabel, ...props }: NativeDisclosureSummaryProps) {
+  return (
+    <summary {...props} data-slot="native-disclosure-summary">
+      {moreLabel === undefined ? children : <DisclosureLabels moreLabel={moreLabel} lessLabel={lessLabel} />}
+    </summary>
+  );
+}
+
+type NativeTextDisclosureProps = ComponentProps<'div'> &
+  DisclosureLabelsProps & {
+    preview?: ReactNode;
+    open?: boolean | undefined;
+    onOpenChange?: ((open: boolean) => void) | undefined;
+  };
+
+/** Holds the admitted preview and full text around a stable native text control. */
+export function NativeTextDisclosure({
+  preview,
+  moreLabel,
+  lessLabel,
+  children,
+  className,
+  open,
+  onOpenChange,
+  ...props
+}: NativeTextDisclosureProps) {
+  return (
+    <div data-slot="native-text-disclosure" {...props} className={cn('min-w-0', className)}>
+      {preview == null ? null : <div data-disclosure-preview>{preview}</div>}
+      <details
+        className="mt-1"
+        open={open}
+        onToggle={onOpenChange ? (event) => onOpenChange(event.currentTarget.open) : undefined}
+      >
+        <NativeDisclosureSummary
+          className="text-sm font-medium text-primary"
+          moreLabel={moreLabel}
+          lessLabel={lessLabel}
+        />
+        <div className="mt-2 min-w-0">{children}</div>
+      </details>
+    </div>
+  );
+}
 
 /** Inline disclosure that can be opened by the browser before the page hydrates. */
 export function NativeDisclosure({ label, children, className, ...props }: NativeDisclosureProps) {
@@ -12,13 +72,9 @@ export function NativeDisclosure({ label, children, className, ...props }: Nativ
       data-slot="native-disclosure"
       className={cn('group/disclosure min-w-0 rounded-lg border bg-card text-sm', className)}
     >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">{label}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground group-open/disclosure:rotate-180 motion-safe:transition-transform"
-        />
-      </summary>
+      <NativeDisclosureSummary className="min-h-11 content-center rounded-lg px-3 py-2 font-medium [overflow-wrap:anywhere] sm:min-h-9">
+        {label}
+      </NativeDisclosureSummary>
       <div className="min-w-0 border-t px-3 py-3 [overflow-wrap:anywhere] motion-safe:group-open/disclosure:animate-in motion-safe:group-open/disclosure:fade-in">
         {children}
       </div>

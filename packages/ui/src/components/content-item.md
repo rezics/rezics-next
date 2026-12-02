@@ -40,6 +40,8 @@ outline. A form label is raised with its input so its text remains a usable targ
 primary hit area; do not wrap an entire preview in `ListRowControl` just to raise a disclosure or form field.
 
 ```tsx
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+
 <ContentItem
   href="/works/stars"
   title="A journey through the city of stars"
@@ -60,7 +62,7 @@ primary hit area; do not wrap an entire preview in `ListRowControl` just to rais
     <>
       <p>A short summary of the work.</p>
       <details>
-        <summary>Read the complete note</summary>
+        <NativeDisclosureSummary moreLabel="Read more" lessLabel="Show less" />
         <p>The rest of the supplied note appears here.</p>
         <label>
           <input type="checkbox" name="keep-private" /> Keep this note private
@@ -75,7 +77,7 @@ primary hit area; do not wrap an entire preview in `ListRowControl` just to rais
   }
   metadata={<a href="/people/editor">Editor</a>}
   actions={<button type="button">Save</button>}
-/>
+/>;
 ```
 
 The row raises each supported control and label individually; it does not raise the whole preview slot. The existing

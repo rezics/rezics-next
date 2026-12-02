@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
 import { SubjectStreamDirectory } from './subject-streams';
@@ -295,14 +296,14 @@ export function SubjectFrame({
         )}
       </header>
       <details className="group/explore min-w-0 border-y border-border/70">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="no-underline flex min-h-10 cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
           <Compass aria-hidden="true" className="size-4 text-muted-foreground" />
           {m.literary_reader_explore({}, { locale: locale as never })}
           <ChevronDown
             aria-hidden="true"
             className="ms-auto size-4 text-muted-foreground group-open/explore:rotate-180"
           />
-        </summary>
+        </NativeDisclosureSummary>
         <div className="grid min-w-0 gap-4 border-t border-border/60 py-4">
           <OrganizationHistorySlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
           <SubjectKnowledgeSlot
@@ -334,10 +335,10 @@ export function SubjectFrame({
       </details>
       {book && libraryActions ? (
         <details className="group/library min-w-0">
-          <summary className="flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="no-underline flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
             {m.library_subject_heading({}, { locale: locale as never })}
             <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-open/library:rotate-180" />
-          </summary>
+          </NativeDisclosureSummary>
           <div className="pt-3">{libraryActions}</div>
         </details>
       ) : (

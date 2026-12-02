@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CoverGrid } from '@rezics/ui/cover-card';
 import { MemberReadingDetail, MemberReadingItem } from '@rezics/ui/list-presentation';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -31,18 +32,12 @@ import { libraryTitleValue } from './title';
 export function CollectionReadingTools({ actions, details }: { actions: ReactNode; details: ReactNode }) {
   return (
     <div className="min-w-0 space-y-2 border-t border-border pt-3" data-collection-reading-tools>
-      <details className="min-w-0" data-collection-reading-disclosure="actions">
-        <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.collection_reading_bulk_actions()}
-        </summary>
-        <div className="min-w-0 space-y-4 pb-3 pt-2">{actions}</div>
-      </details>
-      <details className="min-w-0" data-collection-reading-disclosure="details">
-        <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.collection_reading_view_details()}
-        </summary>
-        <div className="min-w-0 pb-3 pt-2">{details}</div>
-      </details>
+      <NativeDisclosure label={m.collection_reading_bulk_actions()} data-collection-reading-disclosure="actions">
+        <div className="min-w-0 space-y-4">{actions}</div>
+      </NativeDisclosure>
+      <NativeDisclosure label={m.collection_reading_view_details()} data-collection-reading-disclosure="details">
+        {details}
+      </NativeDisclosure>
     </div>
   );
 }

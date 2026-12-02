@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -526,9 +527,9 @@ function Address({ address, locale, failed = false }: { address: ArcAddress; loc
   const o = { locale: locale as never };
   return (
     <details className="min-w-0 text-sm [overflow-wrap:anywhere]">
-      <summary className={`${action} cursor-pointer`}>
+      <NativeDisclosureSummary className={`${action} cursor-pointer`}>
         {failed ? m.arc_reader_failed_address({}, o) : m.arc_reader_page_address({}, o)}
-      </summary>
+      </NativeDisclosureSummary>
       <dl className="space-y-1">
         <dt>{m.work_parts_holder({}, o)}</dt>
         <dd>{address.id}</dd>
@@ -601,7 +602,9 @@ function ArcEvidence({ row, page, locale, link }: { row: PartRow; page: Ready; l
     <>
       {snaks(row.statement?.qualifiers ?? [])}
       <details className="min-w-0 rounded-lg border border-border p-3">
-        <summary className={`${action} cursor-pointer`}>{m.sources_citations({}, o)}</summary>
+        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+          {m.sources_citations({}, o)}
+        </NativeDisclosureSummary>
         {row.statement?.references.length ? (
           row.statement.references.map((reference, index) => (
             <div key={index} className="mt-3">
@@ -613,7 +616,9 @@ function ArcEvidence({ row, page, locale, link }: { row: PartRow; page: Ready; l
         )}
       </details>
       <details className="min-w-0 rounded-lg border border-border p-3 text-sm">
-        <summary className={`${action} cursor-pointer`}>{m.catalogue_technical_details({}, o)}</summary>
+        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+          {m.catalogue_technical_details({}, o)}
+        </NativeDisclosureSummary>
         <dl className="space-y-2">
           <dt>{m.work_parts_holder({}, o)}</dt>
           <dd>{row.holder}</dd>

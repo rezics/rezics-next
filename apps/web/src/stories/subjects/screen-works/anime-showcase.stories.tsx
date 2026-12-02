@@ -8,10 +8,14 @@ import { m } from '../../../paraglide/messages.js';
 import accounts from '../../../kernel/recorded/accounts.json';
 import {
   anime,
+  animeCharacter,
+  animeCoDirector,
+  animeDirector,
   animeEpisodes,
   animeId,
   animeRealm,
   animeSeasons,
+  animeSpecial,
   animeSummary,
 } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
@@ -21,7 +25,7 @@ import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 
-type Entry = 'series' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
+type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 
 /** Direct entries use the same membership ids and one-hop return addresses as a manual visit. */
 function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
@@ -64,7 +68,7 @@ function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
   if (entry === 'progress') {
     return `/${locale}/library/progress/${animeId(500)}`;
   }
-  return subjectViewHref(identity(anime.id), locale, view, query);
+  return subjectViewHref(identity(entry === 'film' ? animeSpecial.id : anime.id), locale, view, query);
 }
 
 function AnimeStory({
@@ -131,7 +135,115 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Series: Story = { name: 'Anime · series', render: () => <AnimeStory /> };
+export const Series: Story = {
+  name: 'Anime · series',
+  render: () => <AnimeStory />,
+  async play({ canvasElement }) {
+    const locale = getLocale();
+    const slot = (name: string) => canvasElement.querySelector(`[data-slot="${name}"]`);
+    await waitFor(() => expect(slot('screen-credit-highlights')).toBeVisible());
+    const highlights = slot('screen-credit-highlights') as HTMLElement;
+    const directors = highlights.querySelector('[data-screen-field="schema:director"] dd') as HTMLElement;
+    await expect(
+      within(directors)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([subjectHref(animeDirector, locale).href, subjectHref(animeCoDirector, locale).href]);
+
+    const cast = slot('profile-group-cast') as HTMLElement;
+    await expect(cast).toBeVisible();
+    await expect(within(cast).getByRole('link', { name: animeCharacter.label })).toHaveAttribute(
+      'href',
+      subjectHref(animeCharacter, locale).href,
+    );
+    const synopsis = within(slot('summary-disclosure') as HTMLElement);
+    const thirdParagraph = /The first season follows a year of departures and reunions/;
+    await expect(synopsis.getByText(thirdParagraph)).not.toBeVisible();
+    await userEvent.click(synopsis.getByText(m.subject_summary_expand()));
+    await expect(synopsis.getByText(thirdParagraph)).toBeVisible();
+    await userEvent.click(synopsis.getByText(m.subject_summary_collapse()));
+    await expect(synopsis.getByText(thirdParagraph)).not.toBeVisible();
+
+    const episodes = canvasElement.querySelector('[data-screen-episode-list]')!;
+    const metadata = slot('screen-metadata')!;
+    await expect(episodes.compareDocumentPosition(metadata) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(metadata.querySelector('[data-screen-field="schema:datePublished"] time')).toHaveAttribute(
+      'datetime',
+      '2023',
+    );
+
+    const activeTab = (view: View) => slot('view-tabs')?.querySelector<HTMLAnchorElement>(`[data-view="${view}"]`);
+    await expect(activeTab('overview')).toHaveAttribute('aria-current', 'page');
+    const credits = activeTab('credits')!;
+    await expect(credits).toHaveAttribute('href', subjectViewHref(anime, locale, 'credits'));
+    credits.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(activeTab('credits')).toHaveAttribute('aria-current', 'page'));
+    const overview = activeTab('overview')!;
+    overview.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(activeTab('overview')).toHaveAttribute('aria-current', 'page'));
+  },
+};
+export const Film: Story = {
+  name: 'Film · companion story',
+  render: () => <AnimeStory entry="film" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await expect(await page.findByText(/the night bus driver finds an unstamped letter/)).toBeVisible();
+    await expect(canvasElement.querySelector('[data-slot="summary-disclosure"]')).toBeNull();
+    await expect(await page.findByText('A city caught between stops')).toBeVisible();
+    const showCover = await page.findByRole('button', { name: m.subject_cover_open({ title: animeSpecial.label }) });
+    await userEvent.click(showCover);
+    const coverViewer = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: animeSpecial.label,
+    });
+    await expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible();
+    await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
+    await waitFor(() => expect(showCover).toHaveFocus());
+    const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;
+    await expect(facts.querySelector('[data-screen-field="schema:duration"]')).toBeVisible();
+    const official = within(facts as HTMLElement).getByRole('link', {
+      name: 'https://blue-hour.example/observatory/letter',
+    });
+    await expect(official).toHaveAttribute('href', 'https://blue-hour.example/observatory/letter');
+    await expect(canvasElement.querySelector('[data-screen-episode-list]')).toBeNull();
+
+    const details = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="view-tabs"] [data-view="details"]')!;
+    await expect(details).toHaveAttribute('href', subjectViewHref(animeSpecial, getLocale(), 'details'));
+    await userEvent.click(details);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="view-tabs"] [data-view="details"]')).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+    await userEvent.click(
+      canvasElement.querySelector<HTMLAnchorElement>('[data-slot="view-tabs"] [data-view="overview"]')!,
+    );
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="view-tabs"] [data-view="overview"]')).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+  },
+};
+
+export const FilmDetails: Story = { render: () => <AnimeStory entry="film" view="details" /> };
+export const FilmCredits: Story = { render: () => <AnimeStory entry="film" view="credits" /> };
+export const CoverWithheld: Story = {
+  render: () => <AnimeStory entry="film" member={false} scenario="withheld-cover" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const revealControls = await page.findAllByRole('button', { name: m.subject_cover_reveal() });
+    await expect(revealControls[0]).toBeVisible();
+    const labels = page.getAllByText(m.subject_cover_withheld());
+    await expect(labels.some((label) => label.closest('[data-slot="cover"][data-state="withheld"]'))).toBe(true);
+    await expect(page.queryByRole('button', { name: m.subject_cover_open({ title: animeSpecial.label }) })).toBeNull();
+  },
+};
+
 export const RatingSources: Story = {
   render: () => <AnimeStory />,
   async play({ canvasElement }) {
@@ -184,6 +296,45 @@ export const Details: Story = { render: () => <AnimeStory view="details" /> };
 export const Season: Story = { render: () => <AnimeStory entry="season" /> };
 export const Episode: Story = { render: () => <AnimeStory entry="episode" /> };
 export const LaterEpisodeWindow: Story = { render: () => <AnimeStory entry="later-window" /> };
-export const SparseSeason: Story = { render: () => <AnimeStory entry="sparse-season" /> };
+export const SparseSeason: Story = {
+  render: () => <AnimeStory entry="sparse-season" />,
+  async play({ canvasElement }) {
+    const episodes = await within(canvasElement).findByRole('region', {
+      name: m.screen_episode_reader_episodes_title(),
+    });
+    await expect(await within(episodes).findByText(m.screen_reader_empty())).toBeVisible();
+    for (const slot of ['screen-credit-highlights', 'profile-group-cast', 'profile-group-credits', 'screen-metadata']) {
+      await expect(canvasElement.querySelector(`[data-slot="${slot}"]`)).toBeNull();
+    }
+  },
+};
+export const FailedEpisodeRetry: Story = {
+  render: () => <AnimeStory scenario="failed-episodes" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const region = { name: m.screen_episode_reader_title() };
+    const episodes = within(await page.findByRole('region', region));
+    await expect(await episodes.findByRole('alert')).toHaveTextContent(m.screen_reader_unavailable());
+    await userEvent.click(episodes.getByRole('button', { name: m.status_retry() }));
+    const firstSeason = animeSummary(animeSeasons[0]!.id, getLocale()).label.value;
+    await waitFor(() =>
+      expect(within(page.getByRole('region', region)).getByRole('link', { name: firstSeason })).toBeVisible(),
+    );
+  },
+};
+export const EpisodesWithheld: Story = {
+  render: () => <AnimeStory member={false} scenario="withheld-episodes" />,
+  async play({ canvasElement }) {
+    const region = await within(canvasElement).findByRole('region', { name: m.screen_episode_reader_title() });
+    const episodes = within(region);
+    await expect(await episodes.findByText(m.screen_episode_reader_withheld())).toBeVisible();
+    await expect(
+      episodes.getByRole('link', { name: animeSummary(animeSeasons[0]!.id, getLocale()).label.value }),
+    ).toBeVisible();
+    await expect(
+      episodes.queryByRole('link', { name: animeSummary(animeSeasons[1]!.id, getLocale()).label.value }),
+    ).toBeNull();
+  },
+};
 export const FailedPageRetry: Story = { render: () => <AnimeStory scenario="failure" /> };
 export const MemberProgress: Story = { render: () => <AnimeStory entry="progress" /> };

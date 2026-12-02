@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 
@@ -18,7 +19,9 @@ export function LiteraryAssertionInspection({
   const o = { locale: locale as never };
   return (
     <details className="text-sm" data-slot="literary-assertion-inspection">
-      <summary className="cursor-pointer py-2">{m.literary_visit_inspect({}, o)}</summary>
+      <NativeDisclosureSummary className="cursor-pointer py-2">
+        {m.literary_visit_inspect({}, o)}
+      </NativeDisclosureSummary>
       <dl className="grid min-w-0 gap-x-3 gap-y-2 sm:grid-cols-[max-content_minmax(0,1fr)]">
         <dt className="font-medium">{m.literary_visit_holder({}, o)}</dt>
         <dd className="min-w-0 [overflow-wrap:anywhere]">{holder}</dd>

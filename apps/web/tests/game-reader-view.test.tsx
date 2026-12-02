@@ -14,6 +14,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 const { GameReader } = await import('../src/features/catalogue/game-reader/view');
+const { GameLeadFacts } = await import('../src/features/catalogue/game-reader/reading/presentation');
 const { isolatedWorkReading } = await import('../src/features/catalogue/work-reading-port');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -91,6 +92,65 @@ function readingText(node: Node): string {
     return node.querySelector('summary')?.textContent ?? '';
   return node.childNodes.length ? Array.from(node.childNodes).map(readingText).join(' ') : (node.textContent ?? '');
 }
+
+test('the mounted lead lists independently linked companies and leaves hidden or absent facts out of the summary', async () => {
+  const mounted = await ui();
+  try {
+    const fixture = gameExample();
+    const developers = fixture.publicRead.subject.statements['wdt:P178']!;
+    const second = '00000000-0000-4000-8000-00000000c306';
+    const hidden = '00000000-0000-4000-8000-00000000c307';
+    fixture.publicRead.related[second] = { labels: { en: 'Second studio' }, type: 'schema:Organization' };
+    fixture.publicRead.related[hidden] = { labels: { en: 'Undisclosed studio' }, type: 'schema:Organization' };
+    developers.push(
+      { ...developers[0]!, id: second, value: { type: 'value', content: second }, qualifiers: [] },
+      {
+        ...developers[0]!,
+        id: hidden,
+        value: { type: 'value', content: hidden },
+        qualifiers: [
+          {
+            property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+            value: { type: 'value', content: { amount: '+2', unit: '1' } },
+          },
+        ],
+      },
+    );
+    const editions = '/en/subjects/game/harbour-game/editions?realm=games';
+    const lead = (
+      <header>
+        <h1>Harbour game</h1>
+        <GameLeadFacts />
+      </header>
+    );
+    const about = <div data-test-game-about="">Longer About reading</div>;
+    const props = { compact: true, lead, about, locale: 'en', reader: null, destinations: { editions } };
+    const initial = await fixture.read();
+    await mounted.render({ ...fixture.address, ...props, source: fixture, transport: fixture.read, initial });
+    const facts = mounted.host.querySelector('[data-slot="game-lead-facts"]')!;
+    const companies = Array.from(facts.querySelectorAll<HTMLAnchorElement>('[data-property="wdt:P178"] a'));
+    expect(companies.map((link) => link.textContent)).toEqual(['Harbour Studio Ltd', 'Second studio']);
+    expect(companies[1]!.getAttribute('href')).toContain(second);
+    expect(companies.every((link) => link.target === '_blank')).toBe(true);
+    expect(mounted.host.textContent).not.toContain('Undisclosed studio');
+    expect(facts.querySelector('time')?.dateTime).toBe('2024-05');
+    const options = mounted.host.querySelector('[data-slot="game-release-options"]')!;
+    expect(options.querySelector('a')?.getAttribute('href')).toBe(editions);
+    expect(options.nextElementSibling?.hasAttribute('data-test-game-about')).toBe(true);
+    expect(fixture.calls).toHaveLength(2);
+    const sparse = gameExample('empty');
+    await mounted.render({
+      ...sparse.address,
+      ...props,
+      source: sparse,
+      transport: sparse.read,
+      initial: await sparse.read(),
+    });
+    expect(mounted.host.querySelector('[data-slot="game-lead-facts"]')).toBeNull();
+  } finally {
+    await mounted.close();
+  }
+});
 
 test('initial preparation keeps facts and deliberate inspection; later account or equal credential replacement retires both', async () => {
   const mounted = await ui();

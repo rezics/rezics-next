@@ -98,7 +98,16 @@ export function createServerFn() {
             (('labels' in value && 'operations' in value) || ('label' in value && 'entries' in value))
           )
             return value;
-          if (context && value && typeof value === 'object' && 'state' in value && 'csrfToken' in value) {
+          if (
+            context &&
+            value &&
+            typeof value === 'object' &&
+            'subject' in value &&
+            (value.subject === null || typeof value.subject === 'string') &&
+            'state' in value &&
+            (value.state === 'signed-in' || value.state === 'signed-out' || value.state === 'unavailable') &&
+            'csrfToken' in value
+          ) {
             return {
               ...value,
               state: context.visitor === 'Signed In' ? 'signed-in' : 'signed-out',

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -176,9 +177,9 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
           {m.revision_history_loaded_help()}
         </p>
         <details className="min-w-0 text-sm text-muted-foreground">
-          <summary className="inline-flex max-w-full cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="inline-flex max-w-full cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.revision_history_about()}
-          </summary>
+          </NativeDisclosureSummary>
           <div className="space-y-2 pt-2">
             <p>{m.revision_history_privacy_help()}</p>
             <p>{m.revision_history_provenance_help()}</p>

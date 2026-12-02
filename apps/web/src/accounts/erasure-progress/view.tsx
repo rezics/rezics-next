@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -179,9 +180,9 @@ export function ErasureProgressView({
                 </div>
               </dl>
               <details aria-live="off" className="rounded-lg border p-4">
-                <summary className="cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+                <NativeDisclosureSummary className="cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
                   {m.erasure_details()}
-                </summary>
+                </NativeDisclosureSummary>
                 <dl className="mt-4 grid gap-2">
                   <div className="grid gap-1">
                     <dt className="font-medium">{m.erasure_account()}</dt>

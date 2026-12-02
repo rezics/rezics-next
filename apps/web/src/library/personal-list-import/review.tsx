@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
 import { ImportReviewHeader } from './page-navigation';
 import { ImportEmpty } from './presentation';
@@ -86,7 +87,7 @@ export function VndbReviewPage({
       </div>
       {snap.sourceVisible && snap.sourceXML !== null ? (
         <details id={sourcePanelId} open className="min-w-0 rounded-md border p-3" data-vndb-source-xml>
-          <summary className="cursor-pointer py-2 font-medium">{m.library_vndb_source_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_vndb_source_summary()}</LibraryDisclosureSummary>
           <p className="text-sm text-muted-foreground">{m.library_vndb_source_private()}</p>
           <pre className="h-auto max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{snap.sourceXML}</pre>
         </details>

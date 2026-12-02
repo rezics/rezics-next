@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import type { CollectionMember } from '../reads';
 import { loadedCoverAvailability } from './model';
@@ -6,9 +7,12 @@ import { loadedCoverAvailability } from './model';
 export function CoverAvailability({ members }: { members: readonly CollectionMember[] }) {
   const availability = loadedCoverAvailability(members);
   return (
-    <details className="min-w-0 rounded-lg border border-border p-3" data-cover-availability>
-      <summary className="cursor-pointer font-medium">{m.collection_choice_cover_availability_heading()}</summary>
-      <div className="space-y-4 pt-2">
+    <NativeDisclosure
+      label={m.collection_choice_cover_availability_heading()}
+      className="bg-transparent"
+      data-cover-availability
+    >
+      <div className="space-y-4">
         <p className="text-sm text-muted-foreground">{m.collection_choice_cover_availability_scope()}</p>
         <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
           <div className="min-w-0 space-y-1 rounded-lg bg-muted/40 p-3">
@@ -45,6 +49,6 @@ export function CoverAvailability({ members }: { members: readonly CollectionMem
         <p className="text-sm text-muted-foreground">{m.collection_choice_failed_cover_help()}</p>
         <p className="text-sm text-muted-foreground">{m.collection_choice_cover_selection_survives()}</p>
       </div>
-    </details>
+    </NativeDisclosure>
   );
 }

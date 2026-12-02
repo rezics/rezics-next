@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -322,7 +323,9 @@ export function KnowledgeReferenceAuthoring({
                     className="min-w-0 space-y-2 rounded-lg border border-border p-3"
                   >
                     <details className="min-w-0">
-                      <summary className={`${referenceControl} cursor-pointer`}>{copy.inspect}</summary>
+                      <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
+                        {copy.inspect}
+                      </NativeDisclosureSummary>
                       <p className="break-all pt-2 text-sm text-muted-foreground">{issue.id}</p>
                     </details>
                     <Button
@@ -345,7 +348,9 @@ export function KnowledgeReferenceAuthoring({
                 {copy.edit}
               </legend>
               <details className="min-w-0">
-                <summary className={`${referenceControl} cursor-pointer`}>{copy.inspect}</summary>
+                <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
+                  {copy.inspect}
+                </NativeDisclosureSummary>
                 <p className="break-all pt-2 text-sm text-muted-foreground">{editing.id}</p>
               </details>
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -424,7 +429,9 @@ export function KnowledgeReferenceAuthoring({
                         {targetName}
                       </p>
                       <details className="min-w-0">
-                        <summary className={`${referenceControl} cursor-pointer`}>{copy.inspect}</summary>
+                        <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
+                          {copy.inspect}
+                        </NativeDisclosureSummary>
                         <div className="min-w-0 pt-3">
                           <ReferenceIdentity reference={reference} locale={locale} />
                         </div>

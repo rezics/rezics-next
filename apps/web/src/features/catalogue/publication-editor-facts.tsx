@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
@@ -392,7 +393,9 @@ export function PublicationFacts({
                 <>
                   <FieldError>{m.publication_choice_review({}, o)}</FieldError>
                   <details>
-                    <summary className={linkClassName}>{m.publication_staged_value({}, o)}</summary>
+                    <NativeDisclosureSummary className={linkClassName}>
+                      {m.publication_staged_value({}, o)}
+                    </NativeDisclosureSummary>
                     <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                       {JSON.stringify(row.statement, null, 2)}
                     </pre>

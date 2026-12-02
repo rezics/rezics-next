@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { MouseEventHandler } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { EXPORT_SECTIONS, EXPORT_TTL_MINUTES, EXPORT_VERSION } from './contract';
@@ -44,7 +45,9 @@ export function ExportCoverage({
         </div>
       </section>
       <details className="rounded-lg border">
-        <summary className={`${actionClass} cursor-pointer font-medium`}>{m.library_export_sections_heading()}</summary>
+        <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
+          {m.library_export_sections_heading()}
+        </LibraryDisclosureSummary>
         <div className="space-y-4 px-4 pb-4">
           <ul className="list-disc space-y-2 pl-5 text-sm">
             {EXPORT_SECTIONS.map((section) => (

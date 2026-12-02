@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -38,7 +39,7 @@ function Coverage({ value }: { value: { initializedSessions: string | null; reta
 function Snapshot({ value }: { value: { revision: string; source?: string; retainedSourceRevision?: string } }) {
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer py-3">{m.library_insights_exact_details()}</summary>
+      <LibraryDisclosureSummary className="py-3">{m.library_insights_exact_details()}</LibraryDisclosureSummary>
       <Facts
         values={[
           [m.library_insights_snapshot(), value.revision],
@@ -95,7 +96,7 @@ export function InsightsPanel<T>({
           <div role="status">
             <p>{m.library_insights_failed()}</p>
             <details className="text-sm">
-              <summary className="cursor-pointer py-3">{m.library_insights_exact_details()}</summary>
+              <LibraryDisclosureSummary className="py-3">{m.library_insights_exact_details()}</LibraryDisclosureSummary>
               <code>{value.reason}</code>
             </details>
           </div>
@@ -224,7 +225,7 @@ export function YearPanel({
       <p className="text-sm text-muted-foreground">{m.library_insights_native_only()}</p>
       <Coverage value={value.coverage} />
       <details>
-        <summary className="cursor-pointer py-3">{m.library_insights_precision()}</summary>
+        <LibraryDisclosureSummary className="py-3">{m.library_insights_precision()}</LibraryDisclosureSummary>
         <div
           className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           role="region"
@@ -330,7 +331,9 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
                   {row.label}
                   {row.profile ? (
                     <details className="mt-2 font-normal">
-                      <summary className="cursor-pointer py-2">{m.library_insights_exact_details()}</summary>
+                      <LibraryDisclosureSummary className="py-2">
+                        {m.library_insights_exact_details()}
+                      </LibraryDisclosureSummary>
                       <ProfilePin value={row.profile} />
                     </details>
                   ) : null}
@@ -393,7 +396,9 @@ function ProgressScope({ value, title }: { value: Progress['active']; title: str
               ) : null}
               <GroupCounts value={group} />
               <details className="text-sm">
-                <summary className="cursor-pointer py-3">{m.library_insights_exact_details()}</summary>
+                <LibraryDisclosureSummary className="py-3">
+                  {m.library_insights_exact_details()}
+                </LibraryDisclosureSummary>
                 <div className="space-y-4">
                   <ProfilePin value={meaning.profilePin} />
                   <Facts

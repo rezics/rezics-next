@@ -1,4 +1,5 @@
-import { Bookmark, ChevronDown, Trash2 } from 'lucide-react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Bookmark, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -16,6 +17,25 @@ import { passageBookmarkNameLimit, type PassageBookmarkChapter, type PassageBook
 type Ready = Extract<PassageBookmarkRead, { state: 'ready' }>;
 type Intent = { command: PassageBookmarkCommand; key: string; csrfToken: string };
 
+type PassageBookmarkRequest = {
+  data: { chapter: PassageBookmarkChapter; viewer: string; locale: Locale };
+  signal: AbortSignal;
+};
+
+export type PassageBookmarkTransport = {
+  read: (request: PassageBookmarkRequest) => Promise<PassageBookmarkRead>;
+  write: (request: {
+    data: PassageBookmarkRequest['data'] & { command: PassageBookmarkCommand; key: string };
+    headers: { 'X-CSRF-Token': string };
+    signal: AbortSignal;
+  }) => ReturnType<typeof writeAccountPassageBookmark>;
+};
+
+const nativePassageBookmarks: PassageBookmarkTransport = {
+  read: readAccountPassageBookmarks,
+  write: writeAccountPassageBookmark,
+};
+
 /** The account list is deliberately opened, authorized and mutated independently of device storage. */
 export function AccountPassageBookmarks({
   chapter,
@@ -23,12 +43,14 @@ export function AccountPassageBookmarks({
   locale,
   isCurrent,
   position,
+  transport = nativePassageBookmarks,
 }: {
   chapter: PassageBookmarkChapter;
   viewer: string;
   locale: Locale;
   isCurrent: () => boolean;
   position: CheckpointPosition;
+  transport?: PassageBookmarkTransport;
 }) {
   const [observation, setObservation] = useState<Ready | null>(null);
   const [name, setName] = useState('');
@@ -52,7 +74,7 @@ export function AccountPassageBookmarks({
       running.current?.abort();
       running.current = null;
     };
-  }, [isCurrent, viewer, locale]);
+  }, [isCurrent, viewer, locale, transport]);
 
   async function request(intent?: Intent) {
     if (!active.current || !isCurrent() || running.current) return;
@@ -72,13 +94,13 @@ export function AccountPassageBookmarks({
     try {
       if (!intent) {
         setObservation(null);
-        const result = await readAccountPassageBookmarks({ data, signal });
+        const result = await transport.read({ data, signal });
         if (!ownsRequest()) return;
         setObservation(result.state === 'ready' ? result : null);
         if (result.state !== 'ready') setFeedback('unavailable');
         return;
       }
-      const result = await writeAccountPassageBookmark({
+      const result = await transport.write({
         data: { ...data, command: intent.command, key: intent.key },
         headers: { 'X-CSRF-Token': intent.csrfToken },
         signal,
@@ -140,19 +162,20 @@ export function AccountPassageBookmarks({
           : null;
 
   return (
-    <details
+    <NativeDisclosure
       ref={controls}
-      className="group/account min-w-0 rounded-md border bg-background px-3 py-1"
+      className="rounded-md bg-background"
       onToggle={(event) => {
         if (event.currentTarget.open && !retryIntent) void request();
       }}
+      label={
+        <span className="flex min-w-0 items-center gap-2">
+          <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0">{m.book_reader_bookmarks({}, options)}</span>
+        </span>
+      }
     >
-      <summary className="flex min-h-8 w-fit cursor-pointer items-center gap-2 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-        <Bookmark className="size-4 shrink-0" aria-hidden="true" />
-        {m.book_reader_bookmarks({}, options)}
-        <ChevronDown className="size-4 shrink-0 group-open/account:rotate-180" aria-hidden="true" />
-      </summary>
-      <div aria-busy={busy} className="grid max-h-48 min-w-0 gap-2 overflow-y-auto py-2">
+      <div aria-busy={busy} className="grid max-h-48 min-w-0 gap-2 overflow-y-auto">
         {observation ? (
           <>
             <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
@@ -223,6 +246,6 @@ export function AccountPassageBookmarks({
           </Button>
         ) : null}
       </div>
-    </details>
+    </NativeDisclosure>
   );
 }

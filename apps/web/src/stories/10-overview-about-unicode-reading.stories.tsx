@@ -102,9 +102,10 @@ type Story = StoryObj<typeof meta>;
 
 async function readComplete(canvasElement: HTMLElement, paragraphs = false) {
   const canvas = within(canvasElement);
-  const disclosure = canvasElement.querySelector<HTMLDetailsElement>('details[data-slot="summary-disclosure"]')!;
+  const passage = canvasElement.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
+  const disclosure = passage.querySelector('details')!;
   const summary = disclosure.querySelector('summary')!;
-  const excerpt = summary.querySelector('span')!;
+  const excerpt = passage.querySelector('[data-disclosure-preview] p')!;
   const full = disclosure.querySelector<HTMLElement>('[data-slot="document-body"]')!;
   await expect(disclosure).not.toHaveAttribute('open');
   await expect(excerpt).toHaveTextContent(paragraphs ? '第一段 é 👩🏽‍🚀 第二段 שלום…' : `${prefix}…`, {
@@ -115,6 +116,8 @@ async function readComplete(canvasElement: HTMLElement, paragraphs = false) {
   if (getLocale() === 'ja') await expect(full.parentElement).not.toHaveAttribute('lang');
   else await expect(full.parentElement).toHaveAttribute('lang', 'ja');
   await expect(summary).not.toHaveTextContent('a concealed ending');
+  await userEvent.click(excerpt);
+  await expect(disclosure).not.toHaveAttribute('open');
   summary.focus();
   await userEvent.keyboard('{Enter}');
   await expect(disclosure).toHaveAttribute('open');

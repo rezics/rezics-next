@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
 import type { ContentEditionTerms } from '../benefit';
@@ -164,12 +165,12 @@ export function CapturedOfferReferences({
   const terms = offer.contentEdition;
   return (
     <details className="min-w-0 rounded-lg border px-4">
-      <summary
+      <NativeDisclosureSummary
         id={summaryId}
         className="cursor-pointer content-center font-medium underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {m.creator_inspect_references_heading({}, { locale })}
-      </summary>
+      </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 pb-4">
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
           {m.creator_inspect_references_intro({}, { locale })}
