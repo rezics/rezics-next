@@ -30,6 +30,8 @@ import {
   registerKnowledgeLifecycleRestoreWork,
 } from './knowledge-lifecycle-work.ts';
 import { createConversationActivityEffect } from './conversation-activity.ts';
+import { createPublicationFrequencyEffect } from './publication-frequency.ts';
+import { registerPublicationFrequencyRetention } from './publication-frequency-retention.ts';
 import { FEED_OPERATION_DECLARATIONS } from './feed-operation-declarations.ts';
 import { contentViewerActionResources } from './viewer-actions.ts';
 import type { ContentPool, RealmSubjectIdentityMapping } from './contract/index.ts';
@@ -212,13 +214,14 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       }
       const { access, readConsent } = context.getAuthorization();
       const now = ambient.now ?? tryContentApplication()?.ambient.now;
+      const routeKey = readMembershipRouteKey(context.env);
       if (!now) throw new Error('Content worker now is not supplied');
       await createContentWork({
         storage: dependencies.storage,
         access,
         readConsent,
         readIdentityMappings: ambient.readIdentityMappings,
-        routeKey: readMembershipRouteKey(context.env),
+        routeKey,
         fetchConfig: dependencies.fetchConfig,
         now,
         ...(collectionPartitions === undefined ? {} : { collectionPartitions }),
@@ -226,7 +229,9 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       registerKnowledgeLifecycleRestoreWork(context, access);
       registerReportLocatorWork(context);
       registerModerationDirectoryWork(context);
+      await registerPublicationFrequencyRetention(context);
       context.addEffects([
+        createPublicationFrequencyEffect(context.pool, routeKey),
         ...contentDeclaredEffects(
           context.pool,
           context.client,

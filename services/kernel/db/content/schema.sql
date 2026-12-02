@@ -4993,6 +4993,42 @@ CREATE TABLE content.protected_work_release_source_consent (
 
 
 --
+-- Name: publication_frequency_signal; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_frequency_signal (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    signal_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    detected_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    assessment jsonb,
+    CONSTRAINT publication_frequency_signal_assessment_check CHECK (((assessment IS NULL) OR (octet_length((assessment)::text) <= 2048))),
+    CONSTRAINT publication_frequency_signal_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))))
+);
+
+
+--
+-- Name: publication_frequency_window; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_frequency_window (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    actor_key bytea NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    post_ids uuid[] NOT NULL,
+    CONSTRAINT publication_frequency_window_actor_key_check CHECK ((octet_length(actor_key) = 32)),
+    CONSTRAINT publication_frequency_window_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
+    CONSTRAINT publication_frequency_window_post_ids_check CHECK (((cardinality(post_ids) >= 1) AND (cardinality(post_ids) <= 6)))
+);
+
+
+--
 -- Name: reaction; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -7181,6 +7217,22 @@ ALTER TABLE ONLY content.protected_work_release_source_consent
 
 
 --
+-- Name: publication_frequency_signal publication_frequency_signal_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_frequency_signal
+    ADD CONSTRAINT publication_frequency_signal_pkey PRIMARY KEY (route, board_id, signal_id);
+
+
+--
+-- Name: publication_frequency_window publication_frequency_window_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_frequency_window
+    ADD CONSTRAINT publication_frequency_window_pkey PRIMARY KEY (route, board_id, actor_key, starts_at);
+
+
+--
 -- Name: reaction_contribution reaction_contribution_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8367,6 +8419,41 @@ CREATE INDEX post_thread_author_page_idx ON content.post USING btree (route, thr
 --
 
 CREATE INDEX post_thread_page_idx ON content.post USING btree (route, thread_id, created_at, post_id);
+
+
+--
+-- Name: publication_frequency_signal_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_signal_expiry_idx ON content.publication_frequency_signal USING btree (expires_at, route, board_id, signal_id);
+
+
+--
+-- Name: publication_frequency_signal_page_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_signal_page_idx ON content.publication_frequency_signal USING btree (route, board_id, detected_at DESC, signal_id DESC);
+
+
+--
+-- Name: publication_frequency_signal_route_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_signal_route_expiry_idx ON content.publication_frequency_signal USING btree (route, expires_at);
+
+
+--
+-- Name: publication_frequency_window_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_window_expiry_idx ON content.publication_frequency_window USING btree (expires_at, route, board_id, actor_key, starts_at);
+
+
+--
+-- Name: publication_frequency_window_route_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_window_route_expiry_idx ON content.publication_frequency_window USING btree (route, expires_at);
 
 
 --
