@@ -43,8 +43,11 @@ test('canonical delivery recovery yields after 32 native homes even with a retai
   try {
     const pool = f.db.openPool({ max: 5 });
     const blank = { after: null, limit: CANONICAL_GENERATION_PAGE_SIZE };
+    const unannounced = { ...blank, unannouncedOnly: true } as const;
     expect((await readCanonicalGenerationDeliveryPage(pool, blank, readContext())).homes).toEqual([]);
+    expect((await readCanonicalGenerationDeliveryPage(pool, unannounced, readContext())).homes).toEqual([]);
     await resumeCanonicalGenerationDelivery(pool, blank);
+    await resumeCanonicalGenerationDelivery(pool, unannounced);
     const blankState = await pool.query(
       `SELECT count(*)::int AS untouched,
               (SELECT count(*)::int FROM rating.realm_rank_canonical_state) AS coverage,
