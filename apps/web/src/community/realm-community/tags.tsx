@@ -28,6 +28,7 @@ export type RealmCommunityTag = Readonly<{
   name: string;
   href?: string;
   topicCount?: number;
+  minimumTopicCount?: number;
 }>;
 
 type TagDirectoryState = { kind: 'unavailable' } | { kind: 'ready'; tags: readonly RealmCommunityTag[] };
@@ -94,7 +95,9 @@ export function RealmCommunityTagsDirectory({
       {sorted.length ? (
         <ul role="list" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-x-6 gap-y-1 py-3">
           {sorted.map((tag) => {
-            const count = tag.topicCount === undefined ? undefined : numberFormat.format(tag.topicCount);
+            const topicCount = tag.topicCount ?? tag.minimumTopicCount;
+            const count = topicCount === undefined ? undefined : numberFormat.format(topicCount);
+            const minimum = tag.topicCount === undefined;
             return (
               <li key={tag.id} className="flex min-w-0 items-center gap-2 py-1">
                 <Tag aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
@@ -112,8 +115,12 @@ export function RealmCommunityTagsDirectory({
                 )}
                 {count !== undefined ? (
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    <span aria-hidden="true">{count}</span>
-                    <span className="sr-only">{m.realm_tags_topic_count({ count }, options)}</span>
+                    <span aria-hidden="true">{minimum ? `≥${count}` : count}</span>
+                    <span className="sr-only">
+                      {minimum
+                        ? m.realm_tags_minimum_topic_count({ count }, options)
+                        : m.realm_tags_topic_count({ count }, options)}
+                    </span>
                   </span>
                 ) : null}
               </li>
@@ -163,7 +170,7 @@ function RealmTagPage({
   address,
   current = standaloneCurrent,
 }: {
-  page: RealmThreadTagPage;
+  page: Omit<RealmThreadTagPage, 'tags'> & { tags: readonly RealmCommunityTag[] };
   path: string;
   address: RealmTagAddress;
   current?: () => boolean;

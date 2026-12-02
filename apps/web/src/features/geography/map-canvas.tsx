@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { GeoJSONSource, MapOptions, RequestTransformFunction, StyleSpecification } from 'maplibre-gl';
+import type { GeoJSONSource, MapOptions, RequestTransformFunction } from 'maplibre-gl';
 import type { GeoMap } from './map-engine.ts';
 
 export interface GeoMapCamera {
@@ -31,7 +31,7 @@ export interface GeoMapFeature {
 }
 
 export interface MapCanvasProps {
-  style: StyleSpecification | string;
+  style: NonNullable<MapOptions['style']>;
   camera: GeoMapCamera;
   features: readonly GeoMapFeature[];
   selectedId?: string | null | undefined;
@@ -59,15 +59,16 @@ export default function MapCanvas(props: MapCanvasProps) {
     const map = activeMap.current;
     if (!map) return;
 
+    if (previous.features !== props.features || previous.selectedId !== props.selectedId) {
+      map.setFeatures(props.features, props.selectedId);
+    }
+
     if (
       previous.camera.longitude !== props.camera.longitude ||
       previous.camera.latitude !== props.camera.latitude ||
       previous.camera.zoom !== props.camera.zoom
     ) {
       map.setCamera(props.camera);
-    }
-    if (previous.features !== props.features || previous.selectedId !== props.selectedId) {
-      map.setFeatures(props.features, props.selectedId);
     }
     if (previous.label !== props.label) map.setLabel(props.label);
   }, [props]);

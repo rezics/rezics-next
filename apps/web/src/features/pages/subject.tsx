@@ -108,6 +108,7 @@ import { linkClass, linkColor, pageText, PlainLink, spoilerLevel, type PageLink 
 import { ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { ReadingCommunity } from './reading-community';
 import { SubjectPurchaseSlot } from './subject-slots';
+import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
@@ -515,6 +516,7 @@ export function SubjectPage({
   heading,
   invitation,
   base,
+  geographyZone,
   operator,
   curation,
   connections,
@@ -588,6 +590,8 @@ export function SubjectPage({
   invitation?: string;
   /** The address of the overview when it is not the subject's own: an agent's `/@handle`. */
   base?: string;
+  /** Zone identity from the admitted Zone page, when this Subject is read inside one. */
+  geographyZone?: string | undefined;
   operator?: { id: string; handle: string | null; displayName: string | null };
   curation?: ReactNode;
 }) {
@@ -1702,6 +1706,9 @@ export function SubjectPage({
                     overviewHeader
                   )}
                   {bookTop && bar}
+                  {overview && !page.account && read && (
+                    <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
+                  )}
                   {overview && recipeReturnInput.kind !== 'absent' && (
                     <RecipeCurrentVisitReturn
                       locale={locale}
