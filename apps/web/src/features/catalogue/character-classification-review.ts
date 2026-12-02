@@ -1,5 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import type { CandidateTransport } from '../../subject/candidate-review';
+import { relationHasTargetSlot, validRelationSlot } from '../../subject/relation-candidates';
 import { pageText } from '../pages/shared';
 import { previewReuse, type ReusePreview, type ReuseRefusal } from './reference-reuse';
 import type { StatementInput } from './statement-editor';
@@ -16,6 +17,18 @@ import {
   type FactOutcomeKind,
   type FactsCurrent,
 } from './subject-facts';
+
+export function classificationCandidateSlot(statement: StatementInput, release: Release) {
+  const property = statement.property.id;
+  if (
+    relationHasTargetSlot(property, release.properties[property]?.relation) &&
+    statement.value.type === 'value' &&
+    typeof statement.value.content === 'string'
+  ) {
+    const target = statement.value.content;
+    if (validRelationSlot({ property, target })) return { target };
+  }
+}
 
 export type ClassificationReuseReason = ReuseRefusal | 'retired' | 'succeeded' | 'uncertain';
 export type RemovedHolderDiagnostic = {

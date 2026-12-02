@@ -58,10 +58,10 @@ function CharacterProfileSessionLive({
       })}
       review={(id, _property, initialSession) => {
         return {
-          read: async (property, cursor, session = initialSession, work) => {
+          read: async (property, cursor, session = initialSession, work, slot) => {
             if (!work?.live()) return { ok: false, reason: 'denied' };
             const result = await readSubjectCandidates({
-              data: { expectedReader: work.reader, id, property, cursor, session },
+              data: { expectedReader: work.reader, id, property, cursor, session, slot },
               headers: csrfHeaders(),
             });
             return result;
