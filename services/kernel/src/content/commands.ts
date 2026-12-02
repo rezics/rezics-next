@@ -1313,7 +1313,7 @@ async function writePostRevision(
         throw new InvalidDocumentError('Board mismatch');
       const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
-      const previousSubjectIds = isFirstPost ? storedSubjectIds(previous.subject_ids) : null;
+      const previousSubjectIds = storedSubjectIds(previous.subject_ids);
       if (revision.title !== undefined) {
         if (!isFirstPost) throw new InvalidDocumentError('Only an opening revision may change the thread title');
         if (
@@ -1369,7 +1369,6 @@ async function writePostRevision(
       );
       if (
         revision.subjectIds !== undefined &&
-        previousSubjectIds &&
         (revisedSubjectIds.length !== previousSubjectIds.length ||
           revisedSubjectIds.some((id, index) => id !== previousSubjectIds[index]))
       ) {
@@ -1377,7 +1376,8 @@ async function writePostRevision(
         const catalogue = await hostedCatalogue(tx, value.itemId, true);
         if (
           catalogue &&
-          (catalogue.thread_id !== value.threadId ||
+          (!isFirstPost ||
+            catalogue.thread_id !== value.threadId ||
             catalogue.publication_id !== null ||
             expectedRevisionId === null ||
             previous.visibility !== 'draft' ||
@@ -1451,7 +1451,7 @@ async function writePostRevision(
           kind: container.current.thread.kind,
           subjectIds: indexSubjectIds,
           activityAt: eventActivityAt(command.time),
-          ...(previousSubjectIds ? { previousSubjectIds } : {}),
+          ...(isFirstPost ? { previousSubjectIds } : {}),
         },
         firstPublication,
       );

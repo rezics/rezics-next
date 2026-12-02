@@ -55,6 +55,15 @@ test('Hosted opening Subjects use an exact draft revision and freeze at either p
     const retainedPointer = await native.revise(privateOpening, input);
     expect(retainedPointer.status, JSON.stringify(retainedPointer.value)).toBe(412);
     expect((await native.state(privateOpening.id)).head_revision_id).toBe(privateOpening.revisionId);
+
+    const reply = await native.reply(thread.id, 'published');
+    await native.command('/v1/hostedCatalogues', { postId: reply.id, threadId: thread.id, placements: [] });
+    const replyChange = await native.revise(reply, {
+      body,
+      subjectIds: reply.subjectIds.length ? [] : [subject.id],
+    });
+    expect(replyChange.status, JSON.stringify(replyChange.value)).toBe(412);
+    expect((await native.state(reply.id)).head_revision_id).toBe(reply.revisionId);
   } finally {
     await fixture.close();
   }

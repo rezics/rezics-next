@@ -225,8 +225,13 @@ export async function openHostedStudio(
   const reapplyDraftBlock = documents.reapplyDraftBlock?.bind(documents);
   const port: StudioPort = {
     isCurrent: current,
+    // Native owner metadata only gives the Thread title to its opening Post.
     canEditBookCatalogueSubjects: (postId) =>
-      current() && postId === options.catalogueId && selected.postVisibility === 'draft' && publicationId === null,
+      current() &&
+      postId === options.catalogueId &&
+      selected.title !== undefined &&
+      selected.postVisibility === 'draft' &&
+      publicationId === null,
     draftDeviceAccount: () => (current() ? viewer.accountId : null),
     documents: (request, requestSignal) =>
       documentOperation(request.projectId, requestSignal, () => documents.documents(request, requestSignal)),

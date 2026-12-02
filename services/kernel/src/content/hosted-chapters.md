@@ -918,11 +918,12 @@ are sealed before the single pointer transaction; private fact and abandoned-can
 Subject discovery examines at most 21 indexed `subject_thread`/same-route catalogue-Post candidates and discloses
 at most 20, with initial/final target disclosure and catalogue disclosure repeated at completion.
 
-A change to an existing Book opening's Subject references uses the ordinary Post revision with exact `If-Match`.
-The Post and Thread must both be drafts, the write must stay a draft, and the catalogue publication pointer must
-be null under the same transaction. The revision insert takes the authority-home lock before locking the catalogue
-pointer. A publication, including an empty withdrawal, closes this edit boundary. Exact committed retry retains its
-original receipt. Subject discovery still requires a published opening and a nonempty release.
+A change to an existing Book anchor's Subject references uses the ordinary Post revision with exact `If-Match`.
+The anchor must be the Thread opening, the Post and Thread must both be drafts, the write must stay a draft,
+and the catalogue publication pointer must be null under the same transaction. The revision insert takes the
+authority-home lock before locking the catalogue pointer. A publication, including an empty withdrawal, closes
+this edit boundary. Exact committed retry retains its original receipt. Subject discovery still requires a
+published opening and a nonempty release.
 
 Subject cursors bind the Subject epoch; each catalogue uses its own routed home epoch across initial observation,
 exact release selection and final authority. Changed catalogues are suppressed while raw progress continues;
