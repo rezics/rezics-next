@@ -767,6 +767,7 @@ import {
   type DiscoveryConsumerCaptureInput,
   type DiscoveryConsumerQuery,
   type DiscoveryEngineHit,
+  type DiscoveryEngineResult,
   type DiscoveryReadContext,
 } from './discovery.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
@@ -2208,7 +2209,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       proveMetadataRows(hits, m, context),
       readAccounts(),
       nativeIdentities && subjects.length
-        ? nativeIdentities({ subjects, meaning, inputLimit: anchorAllowance, context })
+        ? nativeIdentities({
+            subjects,
+            meaning,
+            inputLimit: anchorAllowance,
+            context,
+            ...(mode === 'published-book' && { bookTerms: true }),
+          })
         : null,
     ]);
     const anchors = anchorRead.status === 'fulfilled' && anchorRead.value ? m.take(anchorRead.value) : null;
@@ -2284,7 +2291,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
     m.cost.rows += hits.length;
     m.cost.bytes += treeByteLength(hits, 'value');
-    return { rows, accepted, finish: metadata.finish };
+    return { rows, accepted, finish: metadata.finish, bookTerms: anchors?.bookTerms };
   }
   async function nativeBatch(
     q: PublicFilterQueriedObservation,
@@ -3900,6 +3907,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       let rows: readonly { original: string; terminal: string }[];
       let positions: number[];
       let publishedBookWindow = false;
+      let bookTerms: DiscoveryEngineResult['bookTerms'];
       if (mixed) {
         if (raw.some((hit) => !('key' in hit))) return m.unavailable('observation_lost');
         let checked: Awaited<ReturnType<typeof ownMixedRows>>;
@@ -3939,6 +3947,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (checked.finish && page) page.ownerFinals.push(checked.finish);
         rows = checked.rows;
         positions = checked.accepted;
+        if (publishedBookWindow) bookTerms = checked.bookTerms;
       } else {
         if (raw.some((hit) => 'key' in hit)) return m.unavailable('observation_lost');
         // Serving type lists and ranked Books check the predicate independently after
@@ -4059,6 +4068,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           result: {
             ...(plan.generation === undefined ? {} : { generation: plan.generation }),
             hits: positions.map((position) => raw[position] as DiscoveryEngineHit),
+            ...(bookTerms === undefined ? {} : { bookTerms }),
           },
           window: retainedWindow,
           cost: m.cost,

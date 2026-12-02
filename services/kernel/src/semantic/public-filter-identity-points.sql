@@ -2,10 +2,11 @@
 SELECT s.route, s.subject_id::text AS id, s.type, s.visibility, s.security_revision::text AS "securityRevision",
        s.current_release AS "currentRelease", redirect.target::text AS redirect,
        COALESCE(state.ready, false) AS selection_ready, revision.revision AS current_revision,
-       home.epoch, privacy.position::text AS privacy_position
+       home.epoch, privacy.position::text AS privacy_position,home.position::text AS source_position,
+       CASE WHEN :book_terms::boolean THEN semantic.search_agent_erased(s.route,s.subject_id) ELSE false END AS erased
 FROM unnest(:routes::integer[], :ids::uuid[]) AS wanted(route, id)
 CROSS JOIN LATERAL (
-  SELECT epoch FROM core.partition WHERE partition_no = wanted.route / 16 AND write_state = 'active' LIMIT 1
+  SELECT epoch,position FROM core.partition WHERE partition_no = wanted.route / 16 AND write_state = 'active' LIMIT 1
 ) home
 CROSS JOIN LATERAL (
   SELECT position FROM semantic.public_filter_privacy_head WHERE partition_no = wanted.route / 16 LIMIT 1

@@ -161,6 +161,8 @@ export type DiscoveryEngineHit = Readonly<{
 export type DiscoveryEngineResult = Readonly<{
     generation?: number;
     hits: readonly DiscoveryEngineHit[];
+    /** First current Book predicate only. Never persisted in a native window or cursor. */
+    bookTerms?: ReadonlyMap<number, SubjectSnapshot> | null;
 }>;
 export type DiscoveryConsumerQuery = (Omit<Extract<PublicFilterConsumerQuery, {
     status: 'queried';

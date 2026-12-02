@@ -1,12 +1,17 @@
 import { relationFacetProperty } from '@rezics/filter';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { SUBJECT_CANDIDATE_BATCH, type IndexedSubject, type SubjectSource } from '../search/source.ts';
+import {
+  SUBJECT_CANDIDATE_BATCH,
+  type IndexedSubject,
+  type SubjectSnapshot,
+  type SubjectSource,
+} from '../search/source.ts';
 import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
@@ -23,6 +28,136 @@ const textProperties = ['schema:name', 'schema:alternateName', 'schema:inLanguag
 const bookFilterProperties = [...textProperties, 'schema:wordCount'];
 const termLimit = 257;
 const statementLimit = 65;
+
+type CandidateHeader = {
+  route: number;
+  id: string;
+  type: string;
+  visibility: string;
+  redirect: string | null;
+  securityRevision: string;
+};
+
+function candidateSubject(row: CandidateHeader): IndexedSubject {
+  return {
+    id: row.id,
+    type: row.type,
+    visibility: row.redirect ? 'hidden' : (row.visibility as IndexedSubject['visibility']),
+    redirect: row.redirect,
+    securityRevision: Number(row.securityRevision),
+    labels: [],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  };
+}
+
+async function readCandidateContent(
+  client: PoolClient,
+  headers: readonly Pick<CandidateHeader, 'route' | 'id'>[],
+  subjects: ReadonlyMap<string, IndexedSubject>,
+  properties: readonly string[],
+  routeKey: Uint8Array | undefined,
+  one?: { route: number; id: string },
+): Promise<boolean> {
+  const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
+  const packet = one
+    ? await nativeSourceQuery(client, oneContent, {
+        route: one.route,
+        id: one.id,
+        term_limit: termLimit,
+        properties: [...properties],
+        property_limit: statementLimit,
+      })
+    : undefined;
+  const termRows = packet
+    ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
+        if (stream !== 0) return [];
+        if (kind === null || operation === null) throw new Error('Incomplete Subject candidate term');
+        return [{ id, kind, language, operation, body }];
+      })
+    : await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit });
+  const facts = Map.groupBy(termRows, (row) => row.id);
+  if ([...facts.values()].some((rows) => rows.length === termLimit)) return false;
+  for (const [id, rows] of facts) {
+    const subject = id === null ? undefined : subjects.get(id);
+    if (!subject) throw new Error('Unexpected Subject candidate terms');
+    Object.assign(subject, currentTerms(rows));
+  }
+
+  const selected = (
+    packet
+      ? packet.filter(({ stream }) => stream === 1)
+      : await nativeSourceQuery(client, statements, {
+          ...keys,
+          properties: [...properties],
+          property_limit: statementLimit,
+        })
+  ).map((row) => {
+    const { route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count } = row;
+    if (
+      route === null ||
+      subject_id === null ||
+      slot_id === null ||
+      candidate_id === null ||
+      property === null ||
+      ordinal === null ||
+      release === null ||
+      candidate_count === null
+    )
+      throw new Error('Incomplete Subject candidate statement');
+    return { ...row, route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count };
+  });
+  if (selected.some((row) => Number(row.candidate_count) >= statementLimit)) return false;
+  const visible: typeof selected = [];
+  for (let offset = 0; offset < selected.length; offset += 256) {
+    const batch = selected.slice(offset, offset + 256);
+    visible.push(...(routeKey ? await withoutFencedEntries(client, routeKey, batch) : batch));
+  }
+  const digests = [...new Set(visible.map(({ release }) => release))];
+  const releases = await readBaseReleases(client, digests);
+  for (const digest of digests) if (!releases.has(digest)) releases.set(digest, await readRelease(client, digest));
+  const normalized = visible.flatMap((row) => {
+    const release = releases.get(row.release);
+    if (!release) throw new Error(`Statement definition release ${row.release} is missing`);
+    const rank = selectedRank(row.rank) ?? selectedRank((row.body as { rank?: unknown } | null)?.rank);
+    const statement = rank && indexedStatement({ ...row, rank }, release);
+    return statement ? [{ row, release, statement }] : [];
+  });
+  for (const { row, statement } of await withoutErasedStatementAgents(client, normalized))
+    subjects.get(row.subject_id)!.statements.push(statement);
+  return true;
+}
+
+/** Read the first Book predicate on the already admitted identity and Access snapshot. */
+export async function readBookFilterTermsOnIdentitySnapshot(
+  client: PoolClient,
+  headers: readonly (CandidateHeader & { sourcePosition: string })[],
+  meaning: string,
+  routeKey: Uint8Array,
+): Promise<ReadonlyMap<number, SubjectSnapshot> | null> {
+  const release = await activeRelease(client);
+  if (
+    release?.digest !== meaning ||
+    !relationFacetProperty(release.release, 'schema:keywords') ||
+    bookFilterProperties.some((property) => relationFacetProperty(release.release, property))
+  )
+    return null;
+  const subjects = new Map<string, IndexedSubject>();
+  const snapshots = new Map<number, SubjectSnapshot>();
+  for (const row of headers) {
+    const partition = partitionOf(row.route);
+    const position = BigInt(row.sourcePosition);
+    const prior = snapshots.get(partition);
+    if (prior && prior.position !== position) return null;
+    const snapshot = prior ?? { partition, position, subjects: [] };
+    const subject = candidateSubject(row);
+    snapshot.subjects.push(subject);
+    snapshots.set(partition, snapshot);
+    subjects.set(subject.id, subject);
+  }
+  return (await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey)) ? snapshots : null;
+}
 
 export function searchCandidatePage(
   pool: Pool,
@@ -50,7 +185,10 @@ export function searchCandidatePage(
         // Keep all window statements on exact key seeks, including a narrow but
         // very dense home. An inherited snapshot keeps the owner's planner settings.
         if (!inherited) await client.query('SET LOCAL enable_seqscan = off');
-        const one = properties === textProperties && ids.length === 1 ? { route: routes[0]!, id: ids[0]!, home: homes[0]! } : undefined;
+        const one =
+          properties === textProperties && ids.length === 1
+            ? { route: routes[0]!, id: ids[0]!, home: homes[0]! }
+            : undefined;
         const header = one ? await nativeSourceQuery(client, oneHeader, one) : undefined;
         if (one && !header) throw new CommandUnavailableError('fenced', one.home);
         const partitions =
@@ -82,17 +220,7 @@ export function searchCandidatePage(
 
         const subjects = new Map<string, IndexedSubject>();
         for (const row of headers) {
-          const subject: IndexedSubject = {
-            id: row.id,
-            type: row.type,
-            visibility: row.redirect ? 'hidden' : (row.visibility as IndexedSubject['visibility']),
-            redirect: row.redirect,
-            securityRevision: Number(row.securityRevision),
-            labels: [],
-            aliases: [],
-            descriptions: [],
-            statements: [],
-          };
+          const subject = candidateSubject(row);
           snapshots.get(partitionOf(row.route))!.subjects.push(subject);
           subjects.set(subject.id, subject);
         }
@@ -106,73 +234,7 @@ export function searchCandidatePage(
           (!runtime || !relationFacetProperty(runtime.release, 'schema:keywords'))
         )
           return null;
-        const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
-        const packet = one
-          ? await nativeSourceQuery(client, oneContent, {
-              route: one.route,
-              id: one.id,
-              term_limit: termLimit,
-              properties: textProperties,
-              property_limit: statementLimit,
-            })
-          : undefined;
-        const termRows = packet
-          ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
-              if (stream !== 0) return [];
-              if (kind === null || operation === null) throw new Error('Incomplete Subject candidate term');
-              return [{ id, kind, language, operation, body }];
-            })
-          : await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit });
-        const facts = Map.groupBy(termRows, (row) => row.id);
-        if ([...facts.values()].some((rows) => rows.length === termLimit)) return null;
-        for (const [id, rows] of facts) {
-          const subject = id === null ? undefined : subjects.get(id);
-          if (!subject) throw new Error('Unexpected Subject candidate terms');
-          Object.assign(subject, currentTerms(rows));
-        }
-
-        const selected = (
-          packet
-            ? packet.filter(({ stream }) => stream === 1)
-            : await nativeSourceQuery(client, statements, {
-                ...keys,
-                properties: [...properties],
-                property_limit: statementLimit,
-              })
-        ).map((row) => {
-          const { route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count } = row;
-          if (
-            route === null ||
-            subject_id === null ||
-            slot_id === null ||
-            candidate_id === null ||
-            property === null ||
-            ordinal === null ||
-            release === null ||
-            candidate_count === null
-          )
-            throw new Error('Incomplete Subject candidate statement');
-          return { ...row, route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count };
-        });
-        if (selected.some((row) => Number(row.candidate_count) >= statementLimit)) return null;
-        const visible: typeof selected = [];
-        for (let offset = 0; offset < selected.length; offset += 256) {
-          const batch = selected.slice(offset, offset + 256);
-          visible.push(...(routeKey ? await withoutFencedEntries(client, routeKey, batch) : batch));
-        }
-        const digests = [...new Set(visible.map(({ release }) => release))];
-        const releases = await readBaseReleases(client, digests);
-        for (const digest of digests)
-          if (!releases.has(digest)) releases.set(digest, await readRelease(client, digest));
-        const normalized = visible.flatMap((row) => {
-          const release = releases.get(row.release);
-          if (!release) throw new Error(`Statement definition release ${row.release} is missing`);
-          const rank = selectedRank(row.rank) ?? selectedRank((row.body as { rank?: unknown } | null)?.rank);
-          const statement = rank && indexedStatement({ ...row, rank }, release);
-          return statement ? [{ row, release, statement }] : [];
-        });
-        for (const { row, statement } of await withoutErasedStatementAgents(client, normalized))
-          subjects.get(row.subject_id)!.statements.push(statement);
+        if (!(await readCandidateContent(client, headers, subjects, properties, routeKey, one))) return null;
         return { snapshots } as const;
       },
       deadline,

@@ -409,10 +409,14 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
       context.deadline,
     ),
   ).toBeUndefined();
-  const read = (allowDefiniteRelationNonmatches?: true) =>
+  const read = (
+    allowDefiniteRelationNonmatches?: true,
+    initialBookTerms?: Parameters<typeof currentDiscoveryCandidates>[4]['initialBookTerms'],
+  ) =>
     currentDiscoveryCandidates(mounted, candidates, filter, bundledRelease, {
       ...context,
       ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches }),
+      ...(initialBookTerms === undefined ? {} : { initialBookTerms }),
       textQuery: parseText('海風'),
       currentTextProjection: 'terms',
       currentTextMatches: async (subject) => subject.labels.some(({ value }) => value.includes('海風')),
@@ -423,24 +427,23 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   wide = 0;
   let pages = 0;
   let anchorPages = 0;
+  const terms = new Map(
+    rows.map((row) => {
+      const partition = subjectPartition(row.id);
+      return [
+        partition,
+        {
+          partition,
+          position: 3n,
+          subjects: [{ ...row, statements: row.statements.filter(({ property }) => property === 'schema:wordCount') }],
+        },
+      ] as const;
+    }),
+  );
   source.readBookFilterCandidates = async (keys) => {
     expect(keys).toEqual(rows.map(({ id }) => id));
     pages++;
-    return new Map(
-      rows.map((row) => {
-        const partition = subjectPartition(row.id);
-        return [
-          partition,
-          {
-            partition,
-            position: 3n,
-            subjects: [
-              { ...row, statements: row.statements.filter(({ property }) => property === 'schema:wordCount') },
-            ],
-          },
-        ];
-      }),
-    );
+    return terms;
   };
   source.readAnchors = async (keys) => {
     const requested = rows.filter(({ id }) => keys.includes(id));
@@ -455,9 +458,14 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   };
   expect(await read()).toEqual(reference);
   expect({ pages, anchorPages, wide }).toEqual({ pages: 1, anchorPages: 2, wide: 0 });
+  expect(await read(undefined, terms)).toEqual(reference);
+  expect({ pages, anchorPages, wide }).toEqual({ pages: 1, anchorPages: 4, wide: 0 });
+  const incomplete = new Map(terms);
+  incomplete.delete(subjectPartition(rows[0]!.id));
+  await expect(read(undefined, incomplete)).rejects.toThrow();
   nonmatch = rows[0]!.id;
   await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
-  const disclosed = await read(true);
+  const disclosed = await read(true, terms);
   expect([...disclosed.keys()]).toEqual(candidates.slice(1));
   const page = selectCurrentPredicatePage(candidates, disclosed, { limit: 1, exhausted: true });
   expect(page.hits.map(({ key }) => key.id)).toEqual([rows[1]!.id]);
@@ -466,8 +474,8 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   await expect(read(true)).rejects.toMatchObject({ code: 'index_not_ready' });
   relationKnown = true;
   nonmatch = undefined;
-  source.readBookFilterCandidates = async () => null;
-  expect(await read()).toEqual(reference);
+  source.readBookFilterCandidates = unused;
+  expect(await read(undefined, null)).toEqual(reference);
   expect(wide).toBeGreaterThan(0);
 });
 

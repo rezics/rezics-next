@@ -218,7 +218,12 @@ export type DiscoveryEngineHit = Readonly<{
   creditEvidence?: readonly import('./credit-search.ts').CreditSearchWitness[];
   sort: readonly (string | number | null)[];
 }>;
-export type DiscoveryEngineResult = Readonly<{ generation?: number; hits: readonly DiscoveryEngineHit[] }>;
+export type DiscoveryEngineResult = Readonly<{
+  generation?: number;
+  hits: readonly DiscoveryEngineHit[];
+  /** First current Book predicate only. Never persisted in a native window or cursor. */
+  bookTerms?: ReadonlyMap<number, SubjectSnapshot> | null;
+}>;
 export type DiscoveryConsumerQuery =
   | (Omit<Extract<PublicFilterConsumerQuery, { status: 'queried' }>, 'result'> &
       Readonly<{ result: DiscoveryEngineResult }>)

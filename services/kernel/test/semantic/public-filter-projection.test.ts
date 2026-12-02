@@ -3,6 +3,10 @@ import { releaseDigest } from '@rezics/definitions';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
+import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
+import bookTerms from '../../src/semantic/search-candidate-terms.sql';
+import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
+import bookStatements from '../../src/semantic/search-candidate-statements.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
 import { withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
@@ -110,6 +114,65 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(calls.filter((sql) => sql === identityFloors.sql)).toHaveLength(1);
     expect(calls.filter((sql) => sql === anonymousPermissionRead['~standard'].query.text)).toHaveLength(1);
     const original = subjects[0]!;
+    const termsRead: string[] = [];
+    const termsContext = readContext();
+    const withTerms = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          termsRead.push(sql);
+          return dispatch();
+        },
+      },
+      () =>
+        source.readPublicFilterSubjectIdentities!({
+          subjects: [original],
+          context: termsContext,
+          meaning: { digest, release: retained },
+          inputLimit: 1,
+          bookTerms: true,
+        }),
+    );
+    expect(withTerms.status).toBe('observed');
+    if (withTerms.status !== 'observed') throw new Error('Book identity terms were unavailable');
+    expect(withTerms.rows).toEqual(expected.slice(0, 1));
+    expect([...withTerms.bookTerms!.values()].flatMap(({ subjects }) => subjects)).toMatchObject([
+      {
+        id: original,
+        type: 'schema:Book',
+        statements: [{ property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100001, unit: '1' } }],
+      },
+    ]);
+    expect(termsRead.filter((sql) => sql === identityPoints.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === bookTerms.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === bookStatements.sql)).toHaveLength(1);
+    const identityRead = termsRead.indexOf(identityPoints.sql);
+    const statementRead = termsRead.indexOf(bookStatements.sql);
+    expect(identityRead).toBeLessThan(statementRead);
+    expect(termsRead.slice(identityRead, statementRead).some((sql) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/.test(sql))).toBe(
+      false,
+    );
+    expect(withTerms.cost.inputKeys).toBe(1);
+    const separateReads: string[] = [];
+    const separate = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          separateReads.push(sql);
+          return dispatch();
+        },
+      },
+      async () => {
+        const identity = await read([original], { digest, release: retained });
+        expect(identity.status === 'observed' && identity.rows).toEqual(withTerms.rows);
+        return searchCandidatePage(f.db.pool, f.config.routeKey, async () => {
+          throw new Error('The control must use a ready selection');
+        }).readBookFilterCandidates([original], termsContext.deadline);
+      },
+    );
+    expect(withTerms.bookTerms).toEqual(separate);
+    expect(separateReads.filter((sql) => sql === candidateAnchors.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === candidateAnchors.sql)).toHaveLength(0);
     let prepared = 0;
     const changed = publicFilterSource({
       ...f.config,

@@ -1,3 +1,4 @@
+import type { SubjectSnapshot } from '../search/source.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import type { KindCataloguePin, Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
@@ -128,10 +129,13 @@ export type PublicFilterSubjectIdentityRequest = Readonly<{
     meaning: PublicFilterProjectionMeaning;
     inputLimit: number;
     context: PublicFilterReadContext;
+    bookTerms?: true;
 }>;
 export type PublicFilterSubjectIdentities = Readonly<{
     status: 'observed';
     rows: readonly Pick<PublicFilterProjectionObservation, 'subject' | 'terminal' | 'partition' | 'securityRevision' | 'currentRelease'>[];
+    /** Request-local first predicate data. Null requests full Source hydration. */
+    bookTerms?: ReadonlyMap<number, SubjectSnapshot> | null;
     cost: PublicFilterCost;
 }> | Unready | Unavailable;
 type Unready = Readonly<{

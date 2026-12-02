@@ -45,6 +45,7 @@ import type {
   DiscoveryUnionHit,
   DiscoveryConsumerQuery,
   DiscoveryEngineHit,
+  DiscoveryEngineResult,
   DiscoveryKey,
 } from './discovery.ts';
 import type { DiscoverySearch } from './discovery-api.ts';
@@ -578,7 +579,7 @@ function executeDiscoverySearch(
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
       const bookView = isBookViewRequest(request);
-      const currentRows = (candidates: readonly DiscoveryEngineHit[]) =>
+      const currentRows = (candidates: readonly DiscoveryEngineHit[], bookTerms?: DiscoveryEngineResult['bookTerms']) =>
         currentDiscoveryCandidates(
           registry,
           candidates,
@@ -588,12 +589,20 @@ function executeDiscoverySearch(
             ...currentContext,
             ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
             ...(bookView && { allowDefiniteRelationNonmatches: true }),
+            ...(bookTerms !== undefined &&
+              currentContext.currentTextProjection === 'terms' && {
+                initialBookTerms: bookTerms,
+              }),
             ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
           },
           config.disclosure,
         );
-      const selectRows = async (candidates: readonly DiscoveryEngineHit[], observedExhausted: boolean) => {
-        const current = await currentRows(candidates);
+      const selectRows = async (
+        candidates: readonly DiscoveryEngineHit[],
+        observedExhausted: boolean,
+        bookTerms?: DiscoveryEngineResult['bookTerms'],
+      ) => {
+        const current = await currentRows(candidates, bookTerms);
         const selected = selectCurrentPredicatePage(candidates, current, {
           limit: admitted.limit - hits.length,
           exhausted: observedExhausted,
@@ -751,7 +760,11 @@ function executeDiscoverySearch(
                   inSpace.has(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`),
                 )
               : result.hits;
-            const { selected } = await selectRows(selectedCandidates, window.exhausted);
+            const { selected } = await selectRows(
+              selectedCandidates,
+              window.exhausted,
+              selectedCandidates === result.hits ? result.bookTerms : undefined,
+            );
             consumed =
               selected.consumed === 0 || selected.consumed === result.hits.length
                 ? window.examined

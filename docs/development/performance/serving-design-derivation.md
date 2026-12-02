@@ -430,15 +430,30 @@ epoch, even one followed by a return to the same numeric epoch, changes the rang
 
 The stable two-window FINAL role now takes 320 input keys for 102 originals in 50 or 102 homes.
 That is six inputs for the shared comparison plus the unchanged per-original privacy and prefix
-proofs. The conditional whole-request subtotal is 1,084 before PIT rotation and close. The next
-candidate is to reuse the Book identity already read for current predicate disclosure, including
-ineligible originals, rather than fetch it again in a separate native query. Require authority
-for both windows and the untouched selected-card recheck through response and continuation.
-A single-column index over the same physical privacy lookup might reduce metered coordinates.
-It cannot by itself eliminate the duplicated owner reads on the user path.
+proofs. The conditional whole-request subtotal is 1,084 before PIT rotation and close.
+A single-column index over the same physical privacy lookup might reduce metered coordinates
+while preserving the same number of owner seeks on the user path.
 [Same-snapshot publication qualification](../../../services/kernel/src/search/discovery-candidate-coverage.sql) ·
 [Live range comparison](../../../services/kernel/src/semantic/public-filter-coverage-population.sql) ·
 [Wide correctness control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-live-privacy-pg19/stages-102-spread-homes.log)
+
+The ordinary published Book reader can now supply its initial text and scalar predicate snapshot
+while the existing native original-identity and Access check is still open. It reads the Book
+terms from the same original rows, partition positions and release, with the Search erasure overlay
+and existing selected-value fences. Discovery consumes this request-local snapshot only for the
+first predicate check of that execution. The native reader still accounts for all raw identities,
+including unselected and reused positions. Every refill obtains its own snapshot. Redirected
+roots follow their existing identity path, unavailable bounded terms use the full Source read,
+and live relation, post-hydration and native FINAL checks remain independent.
+
+The paired PostgreSQL control returned the same identity and predicate values as the two-read
+path, with the second candidate-anchor statement removed. The complete page work bound still
+charges the original identity reads. This removes work from the separate predicate phase and
+does not eliminate the 84-key deficit in the stable wide request ledger. Measure remaining
+coverage savings alongside the independent relation work before changing the page limit.
+[Shared Semantic snapshot](../../../services/kernel/src/semantic/public-filter-projection.ts) ·
+[Disclosure controls](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts) ·
+[Native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-shared-terms-pg19/identity.log)
 
 #### Route measurement
 
