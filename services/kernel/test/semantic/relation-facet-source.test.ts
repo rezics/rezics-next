@@ -49,6 +49,7 @@ const actions = [
   'moderation:takedown',
   'subject:batch_write',
   'source_fence:takedown',
+  'gate:definition_publication',
   'definitions:publish',
   'definitions:activate',
 ];
