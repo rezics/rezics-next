@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
 import { boardPublicationSignalsHref, decodePublicationSignalsPage } from '../src/moderation/publication-signals/model';
 import {
   preparePublicationSignalsRead,
@@ -17,7 +18,7 @@ const row = {
   detectedAt: '2026-11-24T14:35:05.000Z',
   kind: 'rapid_publication' as const,
   windowSeconds: 60,
-  threshold: 5,
+  threshold: 6,
 };
 
 test('a native page keeps sparse continuation and cannot disclose mixed or duplicate rows', () => {
@@ -70,14 +71,13 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
     });
   };
   const result = await readNativePublicationSignals(
-    'https://kernel.invalid',
+    createKernelClient('https://kernel.invalid', { fetch: fetcher }),
     'Bearer review-fixture',
     {
       boardId,
       cursor,
     },
     new AbortController().signal,
-    fetcher,
   );
   expect(result).toEqual({
     state: 'ready',
@@ -103,11 +103,12 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
 
 test('a denied native response does not publish response evidence', async () => {
   const result = await readNativePublicationSignals(
-    'https://kernel.invalid',
+    createKernelClient('https://kernel.invalid', {
+      fetch: async () => Response.json({ items: [row], nextCursor: 'opaque' }, { status: 404 }),
+    }),
     'Bearer review-fixture',
     { boardId },
     new AbortController().signal,
-    async () => Response.json({ items: [row], nextCursor: 'opaque' }, { status: 404 }),
   );
   expect(result).toEqual({ state: 'denied' });
 });
