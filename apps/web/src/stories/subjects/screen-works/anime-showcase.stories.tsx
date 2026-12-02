@@ -17,6 +17,9 @@ import {
   animeSeasons,
   animeSpecial,
   animeSummary,
+  filmCastSize,
+  filmClips,
+  filmStills,
 } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
 import { screenEpisodeSubjectHref } from '../../../features/catalogue/screen-episode-reader/navigation';
@@ -187,6 +190,12 @@ export const Series: Story = {
 };
 export const Film: Story = {
   name: 'Film · companion story',
+  render: () => <AnimeStory entry="film" member={false} />,
+};
+
+export const FilmMember: Story = { render: () => <AnimeStory entry="film" /> };
+
+export const FilmInteractions: Story = {
   render: () => <AnimeStory entry="film" />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
@@ -202,7 +211,37 @@ export const Film: Story = {
     await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
     await waitFor(() => expect(showCover).toHaveFocus());
     const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;
-    await expect(facts.querySelector('[data-screen-field="schema:duration"]')).toBeVisible();
+    const rows = facts.querySelectorAll('[data-slot="fact-row"]');
+    await expect(rows).toHaveLength(8);
+    const list = facts.querySelector('[data-slot="screen-metadata-facts"]')!;
+    const frame = getComputedStyle(list);
+    await expect([
+      frame.borderTopWidth,
+      frame.borderInlineEndWidth,
+      frame.borderBottomWidth,
+      frame.borderInlineStartWidth,
+    ]).toEqual(['0px', '0px', '0px', '0px']);
+    const duration = facts.querySelector('[data-screen-field="schema:duration"]')!;
+    await expect(duration).toBeVisible();
+    await expect(
+      Math.abs(
+        duration.querySelector('dt')!.getBoundingClientRect().y -
+          duration.querySelector('dd')!.getBoundingClientRect().y,
+      ),
+    ).toBeLessThan(3);
+    const company = facts.querySelector('[data-screen-field="schema:productionCompany"]')!;
+    await expect(company.querySelector('[data-slot="fact-row-link"]')).toHaveAttribute(
+      'href',
+      subjectViewHref(animeSpecial, getLocale(), 'credits'),
+    );
+    await expect(company.querySelector('[data-slot="fact-row-chevron"]')).toBeVisible();
+    await expect(within(company.querySelector('dd')!).getByRole('link', { name: 'Studio Blue Hour' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/studio-blue-hour'),
+    );
+    const cast = canvasElement.querySelector('[data-slot="profile-group-cast"]')!;
+    await expect(cast.querySelector('[data-slot="count"]')).toHaveTextContent(String(filmCastSize));
+    await expect(cast.querySelectorAll('[data-slot="screen-cast-facts"] > li')).toHaveLength(12);
     const official = within(facts as HTMLElement).getByRole('link', {
       name: 'https://blue-hour.example/observatory/letter',
     });
@@ -227,9 +266,29 @@ export const Film: Story = {
         'page',
       ),
     );
+
+    const gallery = canvasElement.querySelector<HTMLElement>('[data-slot="screen-gallery-preview"]')!;
+    await expect(gallery.querySelectorAll('[data-screen-media-kind="image"] li')).toHaveLength(filmStills.length);
+    await expect(gallery.querySelectorAll('[data-screen-media-kind="video"] li')).toHaveLength(filmClips.length);
+    const visitGallery = within(gallery).getByRole('link', {
+      name: m.subject_view_all({ label: m.subject_gallery() }),
+    });
+    await expect(visitGallery).toHaveAttribute('href', subjectViewHref(animeSpecial, getLocale(), 'gallery'));
+    await userEvent.click(visitGallery);
+    const selection = await page.findByRole('combobox', { name: m.subject_gallery_choose() });
+    await expect(within(selection).getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
+    await userEvent.selectOptions(selection, filmStills[0]!.title);
+    const artwork = page.getByRole('button', { name: m.subject_artwork_reveal() });
+    await userEvent.click(artwork);
+    await expect(await page.findByRole('img', { name: new RegExp(filmStills[0]!.title, 'i') })).toBeVisible();
+    await userEvent.selectOptions(selection, filmClips[0]!.title);
+    await expect(
+      page.getByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
+    ).toHaveAttribute('href', filmClips[0]!.href);
   },
 };
 
+export const FilmGallery: Story = { render: () => <AnimeStory entry="film" view="gallery" /> };
 export const FilmDetails: Story = { render: () => <AnimeStory entry="film" view="details" /> };
 export const FilmCredits: Story = { render: () => <AnimeStory entry="film" view="credits" /> };
 export const CoverWithheld: Story = {
