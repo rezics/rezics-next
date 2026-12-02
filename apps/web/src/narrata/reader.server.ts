@@ -7,7 +7,7 @@ import { isLocale } from '../paraglide/runtime';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { narrataArtifact, narrataDigest, narrataEditions, type NarrataBookBinding, type NarrataEdition } from './book';
-import { narrataApiPrefix, narrataContentRequest, narrataMapRequest, narrataOpen } from './contract';
+import { graphDescription, narrataApiPrefix, narrataContentRequest, narrataMapRequest, narrataOpen } from './contract';
 import { nativeNarrataContent } from './native-content.server';
 
 const maxBatchBytes = 8 * 1024 * 1024;
@@ -109,7 +109,9 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
   if (request.method !== endpoints.get(action)) return refused(405);
   const editions = narrataEditions(env.NARRATA_BOOKS);
   const base = editions.find((edition) => edition.catalogueId === catalogueId && edition.release === release);
-  if (!base || !hasKernelOrigin() || !env.NARRATA_READER_ORIGIN || !env.NARRATA_READER_TOKEN) return refused(404);
+  const origin = env.NARRATA_READER_ORIGIN;
+  const serviceToken = env.NARRATA_READER_TOKEN;
+  if (!base || !hasKernelOrigin() || !origin || !serviceToken) return refused(404);
 
   if (await prepareSession(request, env)) return refused(401);
   const account = sessionSubject(request);
@@ -120,6 +122,7 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
     const read = await api.catalogue(edition.catalogueId, { kind: 'publication', revisionId: edition.release });
     return read.state === 'ready' &&
       read.value.kind === 'publication' &&
+      read.value.sourceRevisionId !== null &&
       read.value.catalogueId === edition.catalogueId &&
       read.value.revisionId === edition.release
       ? read.value
@@ -127,19 +130,20 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
   }
   const admitted = await admit(base);
   if (!admitted) return refused(404);
-  function editionFor(id: string | null) {
-    if (!id || id === base!.artifactId) return base;
+  const editionFor = (id: string | null) => {
+    if (!id || id === base.artifactId) return base;
     return editions.find(
-      (edition) => edition.catalogueId === catalogueId && edition.workId === base!.workId && edition.artifactId === id,
+      (edition) => edition.catalogueId === catalogueId && edition.workId === base.workId && edition.artifactId === id,
     );
-  }
+  };
 
   const media = request.headers.get('content-type')?.split(';')[0];
   if ((action === 'content' || action === 'map') && media !== 'application/json') return refused(415);
   if ((action === 'load' || action === 'persist') && media !== 'application/cbor') return refused(415);
   let bytes: Uint8Array<ArrayBuffer> | undefined;
   try {
-    if (action === 'content' || action === 'map') bytes = await boundedBytes(request, 48 * 1024);
+    if (action === 'content') bytes = await boundedBytes(request, 96 * 1024);
+    if (action === 'map') bytes = await boundedBytes(request, 1024);
     if (action === 'load' || action === 'persist') bytes = await boundedBytes(request, maxBatchBytes);
   } catch (error) {
     return refused(error instanceof RangeError ? 413 : 400);
@@ -177,12 +181,12 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
       type?: string,
     ) => {
       const prefix = '/narrata-reader/v1/' + [target.workId, target.publicationId].map(encodeURIComponent).join('/');
-      return fetch(new URL(`${prefix}/${operation}`, upstreamOrigin(env.NARRATA_READER_ORIGIN!)), {
+      return fetch(new URL(`${prefix}/${operation}`, upstreamOrigin(origin)), {
         method: action === 'program' ? 'GET' : 'POST',
         signal: request.signal,
         redirect: 'error',
         headers: {
-          authorization: `Bearer ${env.NARRATA_READER_TOKEN}`,
+          authorization: `Bearer ${serviceToken}`,
           'x-narrata-account': account,
           ...(type ? { 'content-type': type } : {}),
         },
@@ -215,7 +219,12 @@ export async function narrataReaderResponse(request: Request, env: NarrataBookBi
     if (action === 'graph') {
       const resolver = nativeNarrataContent(api, edition, native.sourceRevisionId, locale, 'en');
       if (!edition.fullGraph || !(await resolver.allChaptersAvailable())) return refused(404);
-      return await readGraph(objectId ? ['author', objectId] : ['author']);
+      const response = await readGraph(objectId ? ['author', objectId] : ['author']);
+      if (!response.ok || objectId) return response;
+      const description = v.parse(graphDescription, rawJson(await boundedBytes(response, 2 * 1024 * 1024)));
+      return description.artifact_id === edition.artifactId
+        ? json({ ...description, choicesByNode: edition.choicesByNode })
+        : refused(503);
     }
     if (map && map.success) {
       const resolver = nativeNarrataContent(api, edition, native.sourceRevisionId, locale, 'en');

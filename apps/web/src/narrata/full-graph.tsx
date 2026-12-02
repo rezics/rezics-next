@@ -1,9 +1,8 @@
 import { createGraphController, type GraphScreen } from '@rezics/narrata/graph';
-import type { GraphAnalysis } from '@rezics/narrata/reader';
 import { useEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
 import type { NarrataLanguage } from './book';
-import { graphDescription } from './contract';
+import { graphDescription, narrataProvider } from './contract';
 import NarrataMap, { type NarrataMapNode } from './map/narrata-map';
 import type { NarrataMapChoice } from './map/map-model';
 import type { NarrataReaderClient } from './reader-client';
@@ -14,6 +13,7 @@ type View = {
   controller: Controller;
   screen: GraphScreen;
   links: ReadonlyMap<string, string>;
+  choiceRefs: v.InferOutput<typeof graphDescription>['choicesByNode'];
 };
 
 export default function NarrataFullGraph({
@@ -21,13 +21,11 @@ export default function NarrataFullGraph({
   artifact,
   language,
   copy,
-  analysis,
 }: {
   api: NarrataReaderClient;
   artifact: string;
   language: NarrataLanguage;
   copy: NarrataReaderCopy;
-  analysis?: readonly GraphAnalysis[];
 }) {
   const [view, setView] = useState<View>();
   const [issue, setIssue] = useState<'error' | 'limit'>();
@@ -66,7 +64,7 @@ export default function NarrataFullGraph({
         if (!live) return;
         const state = controller.getSnapshot();
         if (state.phase === 'ready' && state.screen)
-          setView({ controller, screen: state.screen, links: new Map(links) });
+          setView({ controller, screen: state.screen, links: new Map(links), choiceRefs: files.choicesByNode });
         setIssue(state.limited ? 'limit' : state.error || state.phase === 'error' ? 'error' : undefined);
       });
       dispose = () => {
@@ -85,21 +83,18 @@ export default function NarrataFullGraph({
   }, [api, artifact, language]);
 
   const frame = view?.screen;
+  const choiceRefs = view?.choiceRefs;
   useEffect(() => {
-    if (frame?.level !== 'node' || !analysis) return;
-    let live = true;
-    const displayed = new Set(frame.nodes.map(({ id }) => id));
-    const refs = analysis.flatMap((graph) =>
-      graph.nodes.flatMap((node) => {
-        const id = node.id.slice(5);
-        if (!displayed.has(id)) return [];
-        return node.edges.flatMap((edge, index) =>
-          edge.kind === 'choice' && edge.label
-            ? [{ node: id, id: `${id}/${index}`, content: edge.label, target: edge.target.node.slice(5) }]
-            : [],
-        );
-      }),
+    if (frame?.level !== 'node' || !choiceRefs) return;
+    const refs = frame.nodes.flatMap(({ id }) =>
+      (choiceRefs[`node:${id}`] ?? []).map(({ optionId, labelKey }) => ({
+        node: id,
+        id: optionId,
+        content: { provider: narrataProvider, key: labelKey },
+      })),
     );
+    if (!refs.length) return;
+    let live = true;
     void api
       .content(
         artifact,
@@ -113,7 +108,7 @@ export default function NarrataFullGraph({
           const result = results[index];
           if (result?.status !== 'ok') continue;
           const related = byNode.get(ref.node) ?? [];
-          related.push({ id: ref.id, label: result.payload.text, target: ref.target });
+          related.push({ id: ref.id, label: result.payload.text });
           byNode.set(ref.node, related);
         }
         setChoices({ frame, byNode });
@@ -122,7 +117,7 @@ export default function NarrataFullGraph({
     return () => {
       live = false;
     };
-  }, [analysis, api, artifact, frame, language]);
+  }, [api, artifact, choiceRefs, frame, language]);
 
   if (!view || view.controller !== active.current)
     return (

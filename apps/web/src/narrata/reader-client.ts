@@ -149,8 +149,14 @@ export async function openNarrataReader(api: NarrataReaderClient, initialLanguag
     currentArtifact: async () => opened.artifactId,
     async loadArtifact(value) {
       const artifact = v.parse(narrataArtifact, value);
+      const namesId = artifact === opened.artifactId ? opened.namesId : null;
+      const [manifest, names] = await Promise.all([
+        api.program(artifact, artifact),
+        namesId ? api.program(artifact, namesId) : undefined,
+      ]);
       return {
-        manifest: await api.program(artifact, artifact),
+        manifest,
+        ...(names ? { names } : {}),
         fetchChunk: (id) => api.program(artifact, id),
       };
     },

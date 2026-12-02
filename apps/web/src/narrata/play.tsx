@@ -221,7 +221,6 @@ function NarrataStory({
             artifact={view.artifact_id}
             language={language}
             copy={copy}
-            {...(snapshot.screen ? { analysis: snapshot.screen.book.graphs } : {})}
           />
         ) : null}
       </Suspense>

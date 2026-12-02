@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import type { HostedCatalogueApi, HostedMetadata } from '../books/reader/native-api';
-import type { NarrataEdition } from './book';
+import { narrataEditions, type NarrataEdition } from './book';
 import { nativeNarrataContent } from './native-content.server';
 
 const id = (suffix: number) => `00000000-0000-7000-8000-${String(suffix).padStart(12, '0')}`;
@@ -106,4 +106,11 @@ test('Narrata refuses withheld or changed native chapter coordinates', async () 
   expect(await chapter.read.item('body', 'quay')).toEqual({ status: 'unavailable' });
   expect(await chapter.read.item('label', 'chapter.unlisted')).toEqual({ status: 'unavailable' });
   expect(chapter.bodyChecks()).toBe(0);
+});
+
+test('one saved artifact always resolves to one exact native publication in its work', () => {
+  const update = { ...edition, release: id(9), artifactId: 'artifact:' + 'c'.repeat(64) };
+  expect(narrataEditions(JSON.stringify([edition, update]))).toEqual([edition, update]);
+  expect(narrataEditions(JSON.stringify([edition, { ...update, artifactId: edition.artifactId }]))).toEqual([]);
+  expect(narrataEditions(JSON.stringify([edition, { ...update, catalogueId: id(10) }]))).toEqual([]);
 });

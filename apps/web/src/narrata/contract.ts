@@ -1,5 +1,12 @@
 import * as v from 'valibot';
-import { narrataArtifact, narrataDigest, narrataExecution, narrataKey, narrataLanguage } from './book';
+import {
+  narrataArtifact,
+  narrataChoiceRefs,
+  narrataDigest,
+  narrataExecution,
+  narrataKey,
+  narrataLanguage,
+} from './book';
 
 export const narrataApiPrefix = '/api/narrata/';
 export const narrataCursor = v.pipe(v.string(), v.regex(/^commit:[0-9a-f]{64}$/));
@@ -30,6 +37,7 @@ export const graphDescription = v.object({
   artifact_id: narrataArtifact,
   format_version: v.literal(1),
   index_object_id: narrataDigest,
+  choicesByNode: v.optional(narrataChoiceRefs),
   labels: v.pipe(
     v.array(
       v.object({

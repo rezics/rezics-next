@@ -10,6 +10,21 @@ export const narrataLanguage = v.picklist(['en', 'zh-Hans']);
 export type NarrataLanguage = v.InferOutput<typeof narrataLanguage>;
 
 const text = v.pipe(v.string(), v.minLength(1), v.maxLength(512));
+export const narrataChoiceRefs = v.pipe(
+  v.record(
+    v.pipe(v.string(), v.regex(/^node:[0-9a-f]{32}$/)),
+    v.pipe(
+      v.array(
+        v.strictObject({
+          optionId: v.pipe(v.string(), v.regex(/^option:[0-9a-f]{32}$/)),
+          labelKey: narrataKey,
+        }),
+      ),
+      v.maxLength(64),
+    ),
+  ),
+  v.check((nodes) => Object.values(nodes).reduce((count, options) => count + options.length, 0) <= 256),
+);
 const edition = v.strictObject({
   catalogueId: hostedId,
   release: hostedId,
@@ -17,6 +32,7 @@ const edition = v.strictObject({
   publicationId: narrataDigest,
   artifactId: narrataArtifact,
   fullGraph: v.boolean(),
+  choicesByNode: v.optional(narrataChoiceRefs),
   chapters: v.pipe(
     v.record(narrataKey, hostedId),
     v.check((rows) => Object.keys(rows).length <= 20),
@@ -31,6 +47,11 @@ const editions = v.pipe(
   v.array(edition),
   v.maxLength(16),
   v.check((rows) => new Set(rows.map(({ catalogueId, release }) => `${catalogueId}/${release}`)).size === rows.length),
+  v.check((rows) => new Set(rows.map(({ workId, artifactId }) => `${workId}/${artifactId}`)).size === rows.length),
+  v.check((rows) => {
+    const catalogues = new Map(rows.map(({ workId, catalogueId }) => [workId, catalogueId]));
+    return rows.every(({ workId, catalogueId }) => catalogues.get(workId) === catalogueId);
+  }),
 );
 
 export type NarrataBookBinding = {

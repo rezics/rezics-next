@@ -28,9 +28,11 @@ Use the hosts, grants and configuration from the [Narrata service](https://githu
 Set `NARRATA_BOOKS` to an array of immutable release bindings. Each entry includes the native `catalogueId` and
 `release`, the Narrata `workId`, `publicationId` and `artifactId`, a `chapters` map from Narrata content keys to
 native occurrence IDs, a `labels` map from a Narrata label key to `{ en, "zh-Hans" }`, and `fullGraph` if the
-publisher gives signed-in readers access to the full map. Supply the option aliases from `host.json` under
+publisher gives signed-in readers access to the full map. Include the export's `choicesByNode` to label related
+choices in the full map's section view. Supply the option aliases from `host.json` under
 `option-id.<option ID>` for visited edges. Chapter label and link requests resolve the current native disclosure.
-Keep readable historical bindings while saves reference them.
+Keep readable historical bindings while saves reference them. Each work keeps one native catalogue, and each
+artifact in that work identifies one exact native release. Retain those associations when publishing an update.
 
 Configure `NARRATA_READER_ORIGIN` and `NARRATA_READER_TOKEN` for the trusted reader service. Configure
 `NARRATA_GRAPH_ORIGIN`, `NARRATA_GRAPH_ISSUER`, `NARRATA_GRAPH_AUDIENCE` and the PKCS#8 ES256 secret

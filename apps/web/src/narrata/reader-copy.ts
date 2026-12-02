@@ -23,7 +23,6 @@ export function narrataReaderCopy(locale: Locale) {
       next: t('Next step', '下一步', '下一步'),
       finished: t('Ending reached', '已达成结局', '已達成結局'),
     },
-    entrance: t('Interactive reading', '互动阅读', '互動閱讀'),
     contents: t('Book contents', '目录', '目錄'),
     route: t('My route', '我的路线', '我的路線'),
     full: t('Full story map', '完整剧情地图', '完整劇情地圖'),
@@ -42,7 +41,6 @@ export function narrataReaderCopy(locale: Locale) {
     group: t('Group', '分组', '分組'),
     section: t('Section', '分区', '分區'),
     language: t('Reading language', '阅读语言', '閱讀語言'),
-    close: t('Close map', '关闭地图', '關閉地圖'),
   };
 }
 
