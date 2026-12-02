@@ -47,8 +47,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   try {
     await fixture.setup.openFeatures(['search', 'search_advanced']);
     const native = fixture.search!;
-    const observations: DiscoveryServingObservation[] = [];
-    const origin = await native.startDefaultSearchServer((observation) => observations.push(observation));
+    const observations: { observation: DiscoveryServingObservation; observedAt: number }[] = [];
+    const origin = await native.startDefaultSearchServer((observation) =>
+      observations.push({ observation, observedAt: performance.now() }),
+    );
     const tag = await fixture.createSubject('skos:Concept', 'Sea stories');
     const other = await fixture.createSubject('skos:Concept', 'Mountain stories');
     const title = '海風航誌';
@@ -212,8 +214,13 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       });
       const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string } = await response.json();
       const ms = performance.now() - start;
-      const serving = observations.slice(before);
-      const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: body.code, serving });
+      const timing = observations.slice(before);
+      const serving = timing.map(({ observation }) => observation);
+      const stages = timing.map(({ observation, observedAt }) => ({
+        stage: observation.stage,
+        elapsedMs: observedAt - start,
+      }));
+      const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: body.code, serving, stages });
       console.info('Published Book filter request', detail);
       return { response, body, serving, ms, detail };
     }
@@ -390,11 +397,25 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await until('Normally created Book never reached the selected physical view', 30_000, async () =>
       (await visibleOn(selected.index, [newBook.id])) === 1 ? true : undefined,
     );
-    async function afterPublication(label: string, expected: string[], previous?: string[]) {
+    async function afterPublication(
+      label: string,
+      expected: string[],
+      options: { previous?: string[]; restartOnObservationChange?: true } = {},
+    ) {
+      const { previous } = options;
+      let restartAvailable = options.restartOnObservationChange === true;
       return until(label, 30_000, async () => {
         const result = await send(10);
         if (result.response.status === 503) {
           expect(result.body.code, result.detail).toBe('index_not_ready');
+          return undefined;
+        }
+        if (result.response.status === 409 && restartAvailable) {
+          // The withdrawal can invalidate an observation in flight. Discard it and open a fresh first page.
+          expect(result.body.code, result.detail).toBe('search_restart_required');
+          expect(result.body.hits).toBeUndefined();
+          expect(result.body.next).toBeUndefined();
+          restartAvailable = false;
           return undefined;
         }
         const current = page(result, selected.generation);
@@ -409,7 +430,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       });
     }
     const withNewBook = [...ordered, newBook.id].sort();
-    await afterPublication('Fresh rank never included the normally created Book', withNewBook, ordered);
+    await afterPublication('Fresh rank never included the normally created Book', withNewBook, { previous: ordered });
     console.info(
       'New Book acknowledgement to exact ranked page',
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
@@ -423,7 +444,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await fixture.adopt(missingCount, discoveryStatement('schema:wordCount', { amount: '+100002', unit: '1' }));
     const expanded = [missingCount.id, ...withNewBook].sort();
     expect(expanded[0]).toBe(missingCount.id);
-    await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, withNewBook);
+    await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, {
+      previous: withNewBook,
+    });
 
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
     await native.indexing('paused');
@@ -454,6 +477,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await afterPublication(
       'Normal publication never restored the complete current page',
       expanded.filter((id) => id !== edge.id),
+      { restartOnObservationChange: true },
     );
     console.info(
       'Book journey checks passed before response-time grading',
