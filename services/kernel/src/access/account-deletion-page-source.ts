@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import {
   AUTH_PAGE_OPERATION_CLIENT_ID,
   AUTH_PAGE_OPERATION_SCOPES,
+  isInteractiveAuthenticationMethods,
   type AuthSessionPort,
   type SessionProof,
 } from '@rezics/auth-contract';
@@ -43,8 +44,7 @@ export function createAccountDeletionPageAccess(deps: {
           route === null ||
           human.client_id !== profile.client_id ||
           JSON.stringify(human.scope) !== JSON.stringify(profile.scope) ||
-          human.amr.length !== 1 ||
-          !['pwd', 'pop'].includes(human.amr[0]!)
+          !isInteractiveAuthenticationMethods(human.amr)
         )
           throw new AuthBindingDeniedError();
         const context = { pool: deps.pool, deadline };

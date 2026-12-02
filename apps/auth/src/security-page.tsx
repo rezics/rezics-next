@@ -40,6 +40,8 @@ import {
 import { SecurityTargetReturnView } from './security-target-return-view';
 import { SecurityEmailChangeView, type EmailChangeLease } from './security-email-change-view';
 import type { EmailChangeTarget, EmailChangeTransport } from './security-email-change';
+import { SecurityAuthenticatorView, type AuthenticatorLease } from './security-authenticator-view';
+import type { AuthenticatorTarget, AuthenticatorTransport } from './security-authenticator';
 import {
   SecurityActionReview,
   SecurityTargetReview,
@@ -99,6 +101,7 @@ type SecurityOperation =
   | { kind: 'consent' }
   | { kind: 'passkey-rename' }
   | { kind: 'email-change' }
+  | { kind: 'authenticator' }
   | OtherSessionsOperation
   | {
       kind: 'registration-review';
@@ -134,6 +137,7 @@ type SecurityPageSource = Omit<SecuritySource, 'load'> & {
   revokeOthers?: (target: OtherSessionsTarget, signal: AbortSignal) => Promise<OtherSessionsResult>;
   readOtherSessions?: typeof loadSecurityPage;
   emailChange?: EmailChangeTransport;
+  authenticator?: AuthenticatorTransport;
 };
 type SecurityPageProps = {
   initial?: SecurityLoadResult;
@@ -586,7 +590,10 @@ function SecurityPageView({
     };
   }
 
-  function beginEmailChange(target: EmailChangeTarget): EmailChangeLease | null {
+  function beginPrivateSecurityAction(
+    target: EmailChangeTarget | AuthenticatorTarget,
+    kind: 'email-change' | 'authenticator',
+  ): EmailChangeLease | AuthenticatorLease | null {
     if (
       activeOperation.current ||
       activeAccount.current !== target.accountId ||
@@ -595,7 +602,7 @@ function SecurityPageView({
     ) {
       return null;
     }
-    const held: SecurityOperation = { kind: 'email-change' };
+    const held: SecurityOperation = { kind };
     const generation = authorityGeneration.current;
     updateOperation(held);
     const isCurrent = () => authorityGeneration.current === generation && activeOperation.current === held;
@@ -1451,7 +1458,10 @@ function SecurityPageView({
             loadState === 'loading' ||
             (otherSessions
               ? otherSessions.phase === 'dispatch' || (otherSessions.phase === 'readback' && otherSessions.reading)
-              : operationBlocked && operation?.kind !== 'review' && operation?.kind !== 'email-change')
+              : operationBlocked &&
+                operation?.kind !== 'review' &&
+                operation?.kind !== 'email-change' &&
+                operation?.kind !== 'authenticator')
           }
         >
           {passwordReturnView}
@@ -1507,7 +1517,7 @@ function SecurityPageView({
                   key={`${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
                   target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
                   disabled={operationBlocked}
-                  begin={beginEmailChange}
+                  begin={(target) => beginPrivateSecurityAction(target, 'email-change')}
                   stepUp={() => {
                     if (departure) departure.current.allow = true;
                     window.location.assign(STEP_UP_URL);
@@ -1537,6 +1547,21 @@ function SecurityPageView({
                   onConfirm={confirmPasswordChange}
                   onRetry={retryPasswordChange}
                   onDismissError={() => setPasswordError('')}
+                />
+              ) : null}
+
+              {page && (!initial || securitySource?.authenticator) ? (
+                <SecurityAuthenticatorView
+                  key={`${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
+                  target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
+                  disabled={operationBlocked}
+                  begin={(target) => beginPrivateSecurityAction(target, 'authenticator')}
+                  {...(securitySource?.authenticator ? { source: securitySource.authenticator } : {})}
+                  stepUp={() => {
+                    if (departure) departure.current.allow = true;
+                    window.location.assign(STEP_UP_URL);
+                  }}
+                  sessionEnded={(notice) => clearPrivateData('signed-out', notice)}
                 />
               ) : null}
 
