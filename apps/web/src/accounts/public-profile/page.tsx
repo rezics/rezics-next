@@ -1,6 +1,8 @@
 import { ProfileAchievementBadges } from '../../features/achievement-live/projections';
 import { AccountPageApplication } from '../../features/pages/account-page-application';
+import { pageProfile } from '../../features/pages/account-profile-reading';
 import type { AccountProfilePort } from '../../features/pages/account-profile-port';
+import { useOperationAdmission } from '../../kernel/exposure';
 import { accountProfilePageBinding } from './page-binding';
 import type { QueryKey } from '@tanstack/react-query';
 import type { ComponentProps } from 'react';
@@ -32,6 +34,15 @@ export function PublicProfilePage({
 }) {
   const isContributionView = props.view === 'posts' || props.view === 'reviews' || props.view === 'discussion';
   const handle = props.page.account?.handle;
+  const searchAdmission = useOperationAdmission('search.profile_contributions');
+  const publicProfile = searchAdmission === 'available' ? pageProfile(props.page) : undefined;
+  // The anonymous preview can fit on the overview while the admitted reader still needs its Search entry.
+  const searchTabs =
+    publicProfile?.publicViews.posts && props.page.account?.id === publicProfile.id && publicProfile.handle === handle
+      ? (['posts', 'discussion'] as const)
+          .filter((view) => props.page.views?.includes(view) && !props.tabs?.some((tab) => tab.view === view))
+          .map((view) => ({ view }))
+      : [];
   const windowRoute = isContributionView
     ? (contributionWindowRoute ?? {
         pathname:
@@ -56,6 +67,7 @@ export function PublicProfilePage({
           <ProfileReadingResponse value={reading?.response ?? 'public'}>
             <SubjectPage
               {...props}
+              {...(searchTabs.length ? { tabs: [...(props.tabs ?? []), ...searchTabs] } : {})}
               {...(reading ? { reader: reading.reader } : {})}
               curation={
                 <>
