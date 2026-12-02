@@ -436,8 +436,11 @@ test.serial(
       const read = await call('GET', `/v1/posts/${published.posts[2]}`, { bearer: member.bearer });
       expect(read.response.status).toBe(200);
       expect(read.value?.post).toHaveProperty('viewerReaction', 'downvote');
-      if (method === 'PUT')
-        expect((await call(method, path, { ...command, body: { kind: 'downvote' } })).response.status).toBe(409);
+      if (method === 'PUT') {
+        const conflict = await call(method, path, { ...command, body: { kind: 'downvote' } });
+        expect(conflict.response.status).toBe(422);
+        expect(conflict.value).toMatchObject({ code: 'idempotency_conflict', effect_status: 'not_applied' });
+      }
     }
     expect((await call('DELETE', path, { bearer: member.bearer, key: crypto.randomUUID() })).response.status).toBe(204);
   },

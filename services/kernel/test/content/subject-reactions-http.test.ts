@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
@@ -48,14 +50,24 @@ afterAll(async () => {
 
 async function subject(label: string, grantReaction = true): Promise<string> {
   const id = newId(fixture.targetRoute);
+  const actor = await fixture.verified(fixture.managerId);
   await createSubject(fixture.db.pool, {
-    actor: await fixture.verified(fixture.managerId),
+    actor,
     target: { route: fixture.targetRoute, id },
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(id).digest(),
     item: { type: 'schema:Book', labels: { en: label } },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
+    async authorize(tx) {
+      bindCommandHistoryEvidence(tx, [
+        {
+          accountId: actor.accountId,
+          accountRoute: routeOf(actor.accountId)!,
+          roles: ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS['acting-human'],
+        },
+      ]);
+      return true;
+    },
   });
   if (grantReaction) await fixture.grant(id, ['reaction:set']);
   return id;
