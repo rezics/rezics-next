@@ -8,6 +8,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { withNoticeInboxReadConnection } from './notice-inbox-read-connection.ts';
 import {
   discloseNoticeCandidates,
+  type GeoNoticeDisclosure,
   type NoticeActor,
   type NoticeCandidate,
   type NoticeOpenAction,
@@ -23,6 +24,7 @@ export type InboxDependencies = Readonly<{
   routeKey: Uint8Array;
   deadline?: number;
   now: () => Date;
+  geoNoticeDisclosure?: GeoNoticeDisclosure;
 }>;
 
 export const INBOX_SELECTIONS = ['all', 'unread'] as const;
@@ -145,6 +147,7 @@ function dependenciesForDisclosure(dependencies: InboxReadVisit) {
     clock: dependencies.now,
     actor: dependencies.actor,
     deadline: dependencies.deadline,
+    ...(dependencies.geoNoticeDisclosure ? { geoNoticeDisclosure: dependencies.geoNoticeDisclosure } : {}),
   };
 }
 
@@ -252,7 +255,7 @@ export async function listNoticeInbox(
     values.push(candidateLimit);
     const result = await client.query(
       `SELECT n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
-              n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id,
+              n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id, n.geo_context,
               ${unreadSql()} AS unread
        FROM content.notice AS n
        LEFT JOIN content.notice_seen AS s ON s.route=n.route AND s.account_id=n.recipient_id
@@ -312,7 +315,7 @@ export async function readNoticeInboxItem(
   const rows = await withNoticeInboxReadConnection(visit.pool, visit.deadline, async (client) => {
     const result = await client.query(
       `SELECT n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
-              n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id,
+              n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id, n.geo_context,
               ${unreadSql()} AS unread
        FROM content.notice AS n
        LEFT JOIN content.notice_seen AS s ON s.route=n.route AND s.account_id=n.recipient_id
@@ -335,7 +338,7 @@ export async function readNoticeInboxItem(
 // The two branches are exclusive. An existing frontier becomes an index seek with its exact PostgreSQL timestamp.
 const unreadCandidatesAfter = (condition: string) => `
     SELECT n.notice_id,n.kind,n.created_at,n.created_at::text AS created_at_key,
-           n.source_id,n.actor_id,n.thread_id,n.post_id,n.decision_id,n.report_id,true AS unread
+           n.source_id,n.actor_id,n.thread_id,n.post_id,n.decision_id,n.report_id,n.geo_context,true AS unread
     FROM content.notice n WHERE n.route=$1 AND n.recipient_id=$2 AND ${condition} AND ${unacknowledgedSql()}
     ORDER BY n.created_at,n.notice_id LIMIT $3`;
 
@@ -364,7 +367,7 @@ export async function countUnreadNotices(
       // this snapshot already witnesses the complete disclosure.
       await checkViewer(client);
       const result = await client.query({
-        name: 'content_unread_frontier_v1',
+        name: 'content_unread_frontier_v2',
         text: unreadFrontierSql,
         values: [accountRoute, accountId, SUMMARY_CANDIDATE_LIMIT + 1],
       });

@@ -25,7 +25,13 @@ export type NoticeActor =
       avatar: null;
       avatarUrl: null;
     }>
-  | Readonly<{ state: 'system'; displayName: 'Moderation team'; handle: null; avatar: null; avatarUrl: null }>;
+  | Readonly<{
+      state: 'system';
+      displayName: 'Moderation team' | 'Geographic subscriptions';
+      handle: null;
+      avatar: null;
+      avatarUrl: null;
+    }>;
 
 export function unavailableNoticeActor(): NoticeActor {
   return {
