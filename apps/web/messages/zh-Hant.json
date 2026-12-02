@@ -10576,6 +10576,7 @@
   "realm_status_details_reference": "參考資訊",
   "realm_tags_empty": "目前沒有標籤。",
   "realm_tags_sort_count": "使用次數",
+  "realm_tags_minimum_topic_count": "至少 {count} 個主題",
   "realm_tags_topic_count": "{count} 個主題",
   "realm_tags_unavailable": "目前無法取得這個領域的標籤。",
   "realm_view_about": "關於",

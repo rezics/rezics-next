@@ -1,6 +1,7 @@
 import { t } from 'elysia';
 
 export const REALM_THREAD_TAG_LIMIT = 6;
+export const REALM_THREAD_TAG_COUNT_WITNESS_LIMIT = 7;
 export const REALM_TAGGED_THREAD_LIMIT = 12;
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
@@ -16,9 +17,13 @@ export const RealmThreadTagsQuerySchema = t.Object(
 export const RealmThreadTagsResponseSchema = t.Object(
   {
     realmId: id,
-    tags: t.Array(t.Object({ ...tagIdentity, topicCount: t.Optional(t.Integer({ minimum: 1 })) }, closed), {
-      maxItems: REALM_THREAD_TAG_LIMIT,
-    }),
+    tags: t.Array(
+      t.Object(
+        { ...tagIdentity, minimumTopicCount: t.Integer({ minimum: 1, maximum: REALM_THREAD_TAG_COUNT_WITNESS_LIMIT }) },
+        closed,
+      ),
+      { maxItems: REALM_THREAD_TAG_LIMIT },
+    ),
     nextTagCursor: next,
     selection: t.Union([
       t.Object(

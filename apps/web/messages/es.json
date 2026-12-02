@@ -10553,6 +10553,7 @@
   "realm_status_details_reference": "Detalles de la referencia",
   "realm_tags_empty": "Todavía no hay etiquetas.",
   "realm_tags_sort_count": "Cantidad",
+  "realm_tags_minimum_topic_count": "Al menos {count} temas",
   "realm_tags_topic_count": "{count} temas",
   "realm_tags_unavailable": "Las etiquetas de este Reino no están disponibles.",
   "realm_view_about": "Acerca de",

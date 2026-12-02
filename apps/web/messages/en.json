@@ -10849,6 +10849,7 @@
   "realm_status_details_reference": "Reference details",
   "realm_tags_empty": "No tags yet.",
   "realm_tags_sort_count": "Count",
+  "realm_tags_minimum_topic_count": "At least {count} topics",
   "realm_tags_topic_count": "{count} topics",
   "realm_tags_unavailable": "Tags are unavailable for this Realm.",
   "realm_view_about": "About",

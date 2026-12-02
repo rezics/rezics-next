@@ -10553,6 +10553,7 @@
   "realm_status_details_reference": "Referenzdetails",
   "realm_tags_empty": "Noch keine Tags.",
   "realm_tags_sort_count": "Anzahl",
+  "realm_tags_minimum_topic_count": "Mindestens {count} Themen",
   "realm_tags_topic_count": "{count} Themen",
   "realm_tags_unavailable": "Für dieses Realm sind keine Tags verfügbar.",
   "realm_view_about": "Überblick",

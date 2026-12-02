@@ -10553,6 +10553,7 @@
   "realm_status_details_reference": "Détails de la référence",
   "realm_tags_empty": "Aucune étiquette pour le moment.",
   "realm_tags_sort_count": "Nombre",
+  "realm_tags_minimum_topic_count": "Au moins {count} sujets",
   "realm_tags_topic_count": "{count} sujets",
   "realm_tags_unavailable": "Les étiquettes de ce Royaume sont indisponibles.",
   "realm_view_about": "À propos",
