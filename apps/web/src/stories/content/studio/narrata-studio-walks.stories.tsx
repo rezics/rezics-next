@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { DocumentNode } from '@rezics/document';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -29,6 +30,12 @@ export const EditsAndPlacesChoice: Story = {
     const languageSelect = await canvas.findByRole('combobox', {
       name: language === 'en' ? 'Chapter language' : '章节语言',
     });
+    const authoredBlocks = () => {
+      const editor = canvasElement.querySelector('.tiptap') as
+        | (HTMLElement & { editor?: { getJSON(): DocumentNode } })
+        | null;
+      return editor?.editor?.getJSON().content ?? [];
+    };
 
     async function choices() {
       const trigger = await canvas.findByRole('button', { name: copy.title });
@@ -62,18 +69,36 @@ export const EditsAndPlacesChoice: Story = {
     dialog = await choices();
     await waitFor(() => expect(dialog.getByText(new RegExp(editedLabel))).toBeVisible());
     await userEvent.click(dialog.getByRole('button', { name: copy.addChoice }));
-    await userEvent.type(dialog.getByRole('textbox', { name: copy.optionLabel }), newLabel);
-    await userEvent.selectOptions(dialog.getByRole('combobox', { name: copy.destination }), 'storm-1-1-13');
-    await userEvent.selectOptions(dialog.getByRole('combobox', { name: copy.position }), 'passage-1');
+    const newLabelField = await dialog.findByRole('textbox', { name: copy.optionLabel });
+    await waitFor(() => expect(newLabelField).toBeVisible());
+    newLabelField.focus();
+    await waitFor(() => expect(newLabelField).toHaveFocus());
+    await userEvent.keyboard(newLabel);
+    await waitFor(() => expect(newLabelField).toHaveValue(newLabel));
+    const destination = dialog.getByRole('combobox', { name: copy.destination });
+    await userEvent.selectOptions(destination, 'storm-1-1-13');
+    await waitFor(() => expect(destination).toHaveValue('storm-1-1-13'));
+    const position = dialog.getByRole('combobox', { name: copy.position });
+    await userEvent.selectOptions(position, 'passage-1');
+    await waitFor(() => expect(position).toHaveValue('passage-1'));
     await userEvent.click(dialog.getByRole('button', { name: copy.save }));
     await dialogClosed();
 
-    const paragraph = () => canvasElement.querySelector('.tiptap [data-block-id="passage-1"]');
     await waitFor(() => {
-      expect(paragraph()?.nextElementSibling).toHaveTextContent(narrataChoiceCopy(language).fallback);
-      expect(paragraph()?.nextElementSibling?.nextElementSibling).toHaveAttribute('data-block-id', 'choice-marker-1');
+      expect(authoredBlocks().slice(0, 3)).toMatchObject([
+        { type: 'paragraph', attrs: { id: 'passage-1' } },
+        {
+          type: 'extensionBlock',
+          attrs: {
+            id: expect.any(String),
+            definition: 'narrata-choice',
+            fallback: narrataChoiceCopy(language).fallback,
+          },
+        },
+        { type: 'extensionBlock', attrs: { id: 'choice-marker-1' } },
+      ]);
     });
-    const newMarkerId = paragraph()?.nextElementSibling?.getAttribute('data-block-id');
+    const newMarkerId = authoredBlocks()[1]!.attrs!.id;
     const saveChapter = canvas.getByRole('button', { name: m.studio_workspace_save() });
     await waitFor(() => expect(saveChapter).toBeEnabled());
     await userEvent.click(saveChapter);
@@ -90,7 +115,7 @@ export const EditsAndPlacesChoice: Story = {
 
     await userEvent.selectOptions(languageSelect, language);
     await canvas.findByRole('heading', { name: stormLedgerChapter(1, language) });
-    await waitFor(() => expect(paragraph()?.nextElementSibling).toHaveAttribute('data-block-id', newMarkerId));
+    await waitFor(() => expect(authoredBlocks()[1]?.attrs?.id).toBe(newMarkerId));
 
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: language === 'en' ? 'District' : '地区' }), '7');
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: language === 'en' ? 'Section' : '分区' }), '4');
