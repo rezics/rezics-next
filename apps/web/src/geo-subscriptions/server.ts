@@ -29,7 +29,7 @@ type GeoSubscriptionDetail =
 
 export type GeoSubscriptionWrite =
   | { kind: 'saved'; observation: GeoSubscriptionRead }
-  | { kind: 'denied' | 'conflict' | 'invalid' | 'uncertain' };
+  | { kind: 'denied' | 'gone' | 'area_unavailable' | 'conflict' | 'invalid' | 'uncertain' };
 
 type Credential = { accountId: string; csrfToken: string; authorization: string };
 
@@ -79,6 +79,10 @@ function kernelFetch(
 }
 
 const denied = (status: number) => status === 401 || status === 403 || status === 404;
+const areaProblem = v.object({
+  code: v.literal('not_found'),
+  errors: v.array(v.object({ pointer: v.string(), code: v.string() })),
+});
 
 async function readList(
   request: Request,
@@ -164,6 +168,15 @@ export const writeGeoSubscription = createServerFn({ method: 'POST' })
         headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(key) },
         body: JSON.stringify(body),
       });
+      if (response.status === 404) {
+        const problem = v.safeParse(areaProblem, await response.json().catch(() => null));
+        const unavailable =
+          problem.success &&
+          problem.output.errors.some(
+            ({ pointer, code }) => pointer === '/condition/areaSubjectId' && code === 'unsupported',
+          );
+        return { kind: unavailable ? 'area_unavailable' : 'gone' };
+      }
       if (denied(response.status)) return { kind: 'denied' };
       if (response.status === 409) return { kind: 'conflict' };
       if (response.status === 400 || response.status === 422) return { kind: 'invalid' };
