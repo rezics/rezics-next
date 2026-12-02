@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { CreatorOffer } from '../creator-offers';
@@ -113,9 +114,9 @@ export function RetainedOfferObservation({
       <p className="text-muted-foreground">{m.creator_inspect_row_review()}</p>
       {received && (
         <details className="min-w-0">
-          <summary className="cursor-pointer content-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="cursor-pointer content-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.creator_inspect_row_current_summary()}
-          </summary>
+          </NativeDisclosureSummary>
           <div className="min-w-0 space-y-3 py-3">
             <OfferObservationSummary offer={received} locale={locale} />
             <p className="text-muted-foreground">{m.creator_inspect_row_current_notice()}</p>
@@ -176,9 +177,9 @@ export function ChangedOfferReview({
         ))}
       </ul>
       <details className="min-w-0">
-        <summary className="cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.creator_inspect_compare_heading()}
-        </summary>
+        </NativeDisclosureSummary>
         <div className="grid min-w-0 gap-6 py-4 sm:grid-cols-2">
           <section className="min-w-0 space-y-3" aria-label={m.creator_inspect_observed_heading()}>
             <h4 className="font-semibold">{m.creator_inspect_observed_heading()}</h4>

@@ -1,4 +1,5 @@
 import { Star } from 'lucide-react';
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../../document-body';
 import { NativeDocumentImage } from '../../threads/document-media-image';
 import { m } from '../../paraglide/messages.js';
@@ -20,53 +21,50 @@ export function SubjectReviewBody({ thread, href, locale }: { thread: CommunityT
 
   const previewClass = 'max-w-prose break-words text-sm leading-6 text-muted-foreground sm:text-base';
   const content = (
-    <div lang={native?.presentation?.language ?? undefined} className="group/review-preview min-w-0">
-      {thread.summary && (
-        <p
-          data-content-item-slot="preview"
-          className={`${previewClass} line-clamp-2 group-has-[details[open]]/review-preview:hidden`}
-        >
-          {thread.summary}
-        </p>
-      )}
-      <details className="group/review-body mt-1">
-        <summary className={disclosureClass}>
-          <span className="group-open/review-body:hidden">{m.subject_summary_expand({}, options)}</span>
-          <span className="hidden group-open/review-body:inline">{m.subject_summary_collapse({}, options)}</span>
-        </summary>
-        <div className="mt-3 space-y-3">
-          {body ? (
-            <DocumentBody
-              document={body}
-              locale={locale}
-              className="mx-0! min-w-0 max-w-prose overflow-x-auto wrap-anywhere"
-              renderImage={({ mediaId, alt, decorative }) => {
-                const photo = media?.find(({ image }) => image.id === mediaId);
-                return photo ? (
-                  <NativeDocumentImage
-                    image={photo.image}
-                    alt={decorative ? '' : alt}
-                    locale={locale}
-                    feedHref={href}
-                    inspectable={false}
-                  />
-                ) : null;
-              }}
-            />
-          ) : (
-            <>
-              {thread.summary && <p className={previewClass}>{thread.summary}</p>}
-              {media?.length ? <PostImageGallery images={media} href={href} locale={locale} /> : null}
-            </>
-          )}
-          {thread.reviewBodyTruncated && (
-            <a className={disclosureClass} href={href}>
-              {m.home_card_open({ title: thread.title ?? m.threads_untitled({}, options) }, options)}
-            </a>
-          )}
-        </div>
-      </details>
-    </div>
+    <NativeTextDisclosure
+      lang={native?.presentation?.language ?? undefined}
+      moreLabel={m.subject_summary_expand({}, options)}
+      lessLabel={m.subject_summary_collapse({}, options)}
+      preview={
+        thread.summary ? (
+          <p data-content-item-slot="preview" className={`${previewClass} line-clamp-2`}>
+            {thread.summary}
+          </p>
+        ) : null
+      }
+    >
+      <div className="space-y-3">
+        {body ? (
+          <DocumentBody
+            document={body}
+            locale={locale}
+            className="mx-0! min-w-0 max-w-prose overflow-x-auto wrap-anywhere"
+            renderImage={({ mediaId, alt, decorative }) => {
+              const photo = media?.find(({ image }) => image.id === mediaId);
+              return photo ? (
+                <NativeDocumentImage
+                  image={photo.image}
+                  alt={decorative ? '' : alt}
+                  locale={locale}
+                  feedHref={href}
+                  inspectable={false}
+                />
+              ) : null;
+            }}
+          />
+        ) : (
+          <>
+            {thread.summary && <p className={previewClass}>{thread.summary}</p>}
+            {media?.length ? <PostImageGallery images={media} href={href} locale={locale} /> : null}
+          </>
+        )}
+        {thread.reviewBodyTruncated && (
+          <a className={disclosureClass} href={href}>
+            {m.home_card_open({ title: thread.title ?? m.threads_untitled({}, options) }, options)}
+          </a>
+        )}
+      </div>
+    </NativeTextDisclosure>
   );
 
   return native?.presentation?.spoiler ? (

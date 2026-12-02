@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -196,9 +197,9 @@ function CollectionAddMembersForm({
       ) : null}
       {selected.length ? (
         <details className="min-w-0" open={textSubmitted && !!collectionTextIssue('note', note) ? true : undefined}>
-          <summary className="cursor-pointer rounded-sm text-sm text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <LibraryDisclosureSummary className="text-sm text-primary">
             {m.library_member_note()}
-          </summary>
+          </LibraryDisclosureSummary>
           <Field className="min-w-0">
             <FieldLabel htmlFor={noteId} className="min-w-0 whitespace-normal">
               {m.library_member_note()}

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { SubjectRead } from '@rezics/client';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -118,7 +119,7 @@ function Evidence({ statement, reading }: { statement: PersonStatement; reading:
       )}
       {!!statement.references.length && (
         <details className="min-w-0">
-          <summary className={control}>{m.correction_references({}, o)}</summary>
+          <NativeDisclosureSummary className={control}>{m.correction_references({}, o)}</NativeDisclosureSummary>
           <ol className="mt-2 min-w-0 space-y-3 border-l-2 border-border pl-5 text-sm leading-6 [overflow-wrap:anywhere]">
             {statement.references.map((reference, index) => (
               <li key={index}>

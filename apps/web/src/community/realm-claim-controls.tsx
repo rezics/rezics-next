@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -407,9 +408,9 @@ function RealmClaimControlsContent({
               ) : null}
             </dl>
             <details className="min-w-0">
-              <summary className="cursor-pointer font-medium underline underline-offset-4">
+              <NativeDisclosureSummary className="cursor-pointer font-medium underline underline-offset-4">
                 {m.community_management_details_claim_summary()}
-              </summary>
+              </NativeDisclosureSummary>
               <div className="space-y-3 pt-2">
                 <dl className="space-y-1 text-sm">
                   <div>

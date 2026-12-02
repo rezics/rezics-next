@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { pageLanguageName } from './locale-presentation';
@@ -234,7 +235,7 @@ function Inspection({
         returnTo={returnTo}
       />
       <details>
-        <summary className={linkClass}>{m.catalogue_technical_details({}, o)}</summary>
+        <DisclosureSummary className={linkClass}>{m.catalogue_technical_details({}, o)}</DisclosureSummary>
         <dl className="break-all">
           <dt>{m.concept_visit_holder({}, o)}</dt>
           <dd>{assertion.holder}</dd>

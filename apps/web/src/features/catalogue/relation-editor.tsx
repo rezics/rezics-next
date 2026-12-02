@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime, useCurrentReadingVisible } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -1970,7 +1971,7 @@ function RelationEditorLive({
                             </p>
                             {item.source && 'source' in item.source && (
                               <details>
-                                <summary>{m.candidate_provenance({}, options)}</summary>
+                                <NativeDisclosureSummary>{m.candidate_provenance({}, options)}</NativeDisclosureSummary>
                                 <p>
                                   {item.source.source} · {item.source.external_id}
                                 </p>

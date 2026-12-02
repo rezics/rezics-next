@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportComparison, ImportComparisonSide } from '../../features/import-review/comparison';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -21,7 +22,7 @@ export function EvidenceDetails({
 }) {
   return (
     <details className="min-w-0">
-      <summary className={`${actionClass} cursor-pointer`}>{title}</summary>
+      <LibraryDisclosureSummary className={`${actionClass} cursor-pointer`}>{title}</LibraryDisclosureSummary>
       <Evidence value={value} />
     </details>
   );

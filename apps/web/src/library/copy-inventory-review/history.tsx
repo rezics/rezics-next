@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { CopyItem } from '../copies-read';
 import { m } from '../../paraglide/messages.js';
 
@@ -10,9 +11,9 @@ export function CopyInventoryHistory({ copy }: { copy: CopyItem }) {
   return (
     <div className="mt-2">
       <details className="text-sm">
-        <summary className="cursor-pointer content-center rounded-md py-2 text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <LibraryDisclosureSummary className="rounded-md py-2 text-primary underline underline-offset-4">
           {m.library_copy_history_details()}
-        </summary>
+        </LibraryDisclosureSummary>
         <div className="space-y-2 pt-2 text-muted-foreground">
           <p>{copy.meaning === 'unknown' ? m.library_copy_meaning_unknown() : m.library_history_unavailable()}</p>
           <dl className="space-y-2">

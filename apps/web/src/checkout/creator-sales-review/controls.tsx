@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,7 +30,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
   return (
     <section aria-label={m.creator_review_heading()} className="min-w-0">
       <details className="rounded-lg border bg-card">
-        <summary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold marker:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.creator_review_filters()}
           <span
             className="ms-3 inline-block text-xs font-normal text-muted-foreground"
@@ -39,7 +40,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
           >
             {m.creator_review_count({ visible, received: review.sales.length })}
           </span>
-        </summary>
+        </NativeDisclosureSummary>
         <div className="min-w-0 space-y-4 border-t p-4 sm:p-5">
           <p id="creator-sales-review-scope" className="max-w-prose text-sm text-muted-foreground">
             {m.creator_review_scope()}
@@ -214,7 +215,9 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
 export function CreatorSalesPageObservations({ review }: { review: ReceivedPageReview }) {
   return (
     <details className="min-w-0 rounded-xl border p-4 sm:p-5">
-      <summary className="cursor-pointer font-medium">{m.creator_review_observations()}</summary>
+      <NativeDisclosureSummary className="cursor-pointer font-medium">
+        {m.creator_review_observations()}
+      </NativeDisclosureSummary>
       <div className="min-w-0 space-y-5 pt-4">
         <p className="max-w-prose text-sm text-muted-foreground">{m.creator_review_observations_hint()}</p>
         <section className="space-y-3" aria-labelledby="creator-review-status-counts">

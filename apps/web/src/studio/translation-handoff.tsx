@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, useState } from 'react';
 import { canonicalLanguageKey, MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -30,7 +31,7 @@ export function TranslationHandoff(props: Props) {
   const [open, setOpen] = useState(false);
   return (
     <details className="studio-technical" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{translationHandoffCopy[props.locale].heading}</summary>
+      <NativeDisclosureSummary>{translationHandoffCopy[props.locale].heading}</NativeDisclosureSummary>
       {open ? <Comparison {...props} /> : null}
     </details>
   );
@@ -87,7 +88,13 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
           event.preventDefault();
           if (valid && sourceLanguage && targetLanguage)
             void load({
-              accountId, catalogueId, draftRevisionId, handoffRevisionId, sourceLanguage, targetLanguage, cursor: null,
+              accountId,
+              catalogueId,
+              draftRevisionId,
+              handoffRevisionId,
+              sourceLanguage,
+              targetLanguage,
+              cursor: null,
             });
         }}
       >
@@ -161,7 +168,7 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
                     {m.studio_book_pinned_version({ revision: item.source.revisionId }, options)}
                   </p>
                   <details>
-                    <summary>{m.studio_book_structure_version({}, options)}</summary>
+                    <NativeDisclosureSummary>{m.studio_book_structure_version({}, options)}</NativeDisclosureSummary>
                     <p>{copy.currentSource}</p>
                     <ExactVersionDetails exact={item.source} />
                     {item.previousSource ? (

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -162,7 +163,9 @@ function CharacterWorkAppearance({
       </nav>
       {row.original && (
         <details className="min-w-0 space-y-2">
-          <summary className={`${action} cursor-pointer`}>{m.sources_citations({}, o)}</summary>
+          <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+            {m.sources_citations({}, o)}
+          </NativeDisclosureSummary>
           {row.original.references.length ? (
             <ul className="space-y-3">
               {row.original.references.map((reference, index) => (

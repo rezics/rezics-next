@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useMemo } from 'react';
 import { conditionPresetCatalogue } from '../condition-preset-model';
 import { ConditionPresetName, ConditionPresetInspection } from '../condition-preset';
@@ -143,9 +144,9 @@ export function SearchCoverage({
             : m.search_context_unavailable({}, options)}
       </p>
       <details>
-        <summary className="cursor-pointer rounded-sm underline underline-offset-4 focus-visible:ring-2">
+        <NativeDisclosureSummary className="cursor-pointer rounded-sm underline underline-offset-4 focus-visible:ring-2">
           {m.search_context_about({}, options)}
-        </summary>
+        </NativeDisclosureSummary>
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
           <p>{m.search_context_query({ query: state.query }, options)}</p>
           <p>{m.search_context_scope({ scope: scopeText }, options)}</p>
@@ -216,9 +217,9 @@ export function SearchCoverage({
           <p>{m.search_context_limits({}, options)}</p>
           <p>{m.search_context_refresh_help({}, options)}</p>
           <details className="min-w-0 pt-1">
-            <summary className="cursor-pointer rounded-sm underline underline-offset-4 focus-visible:ring-2">
+            <NativeDisclosureSummary className="cursor-pointer rounded-sm underline underline-offset-4 focus-visible:ring-2">
               {m.search_context_technical_details({}, options)}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
               <p>
                 <code className="break-all">{state.query}</code>

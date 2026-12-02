@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { LauncherImport } from './launcher-import';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -261,7 +262,9 @@ function ProviderForm({
   }
   return (
     <details className="space-y-3">
-      <summary className="cursor-pointer font-medium">{m.footprint_add_provider()}</summary>
+      <NativeDisclosureSummary className="cursor-pointer font-medium">
+        {m.footprint_add_provider()}
+      </NativeDisclosureSummary>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1">
           {m.footprint_platform()}
@@ -340,7 +343,9 @@ function SteamLookup({
   }
   return (
     <details className="space-y-3">
-      <summary className="cursor-pointer font-medium">{m.footprint_lookup_steam()}</summary>
+      <NativeDisclosureSummary className="cursor-pointer font-medium">
+        {m.footprint_lookup_steam()}
+      </NativeDisclosureSummary>
       <form
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(event) => void lookup(event)}
@@ -494,7 +499,7 @@ export function FootprintPage({
         </div>
       )}
       <details className="space-y-3 border-b border-border pb-2">
-        <summary className="min-h-11 cursor-pointer content-center rounded-sm text-sm font-medium marker:text-muted-foreground">
+        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm text-sm font-medium">
           {m.footprint_filters()}
           {subjectRoles.flatMap((role) => {
             const id = address[role];
@@ -506,7 +511,7 @@ export function FootprintPage({
                 ]
               : [];
           })}
-        </summary>
+        </NativeDisclosureSummary>
         <form className="space-y-4" onSubmit={search}>
           <RolePickers value={filters} change={setFilters} disabled={busy} />
           <div className="grid gap-3 sm:grid-cols-2">

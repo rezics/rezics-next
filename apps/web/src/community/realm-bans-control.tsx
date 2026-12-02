@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useCallback,
   useEffect,
@@ -1222,12 +1223,12 @@ function RealmBansVisit({
             ) : null}
           </section>
           <details className="min-w-0 rounded-xl border px-4 py-3">
-            <summary
+            <NativeDisclosureSummary
               id={`${id}-authoring-context`}
               className="cursor-pointer content-center whitespace-normal wrap-anywhere font-semibold"
             >
               {m.realm_bans_ban()}
-            </summary>
+            </NativeDisclosureSummary>
             <section aria-labelledby={`${id}-authoring-context`} className="min-w-0 space-y-4 pt-3">
               <p className="max-w-prose text-sm text-muted-foreground">{m.realm_bans_help()}</p>
               <form
@@ -1403,9 +1404,9 @@ function RealmBansVisit({
             </section>
           </details>
           <details className="min-w-0 rounded-xl border px-4 py-3">
-            <summary className="cursor-pointer content-center whitespace-normal wrap-anywhere font-semibold">
+            <NativeDisclosureSummary className="cursor-pointer content-center whitespace-normal wrap-anywhere font-semibold">
               {m.realm_bans_inspect_heading()}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="min-w-0 pt-3">
               <RealmBanCurrentControl
                 key={renderGeneration}

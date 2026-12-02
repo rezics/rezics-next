@@ -1,24 +1,39 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor } from 'storybook/test';
 import accounts from '../../../kernel/recorded/accounts.json';
-import { game, gameSparse, gameReleases, gameSummary } from '../../../kernel/fixtures/game-showcase';
+import { game, gameSparse, gameRelated, gameReleases, gameSummary } from '../../../kernel/fixtures/game-showcase';
 import { selectGameShowcase, type GameShowcaseState } from '../../../kernel/fake/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 
-function GameShowcase({ state = 'rich', entry = 'work' }: { state?: GameShowcaseState; entry?: 'work' | 'release' }) {
+function GameShowcase({
+  state = 'rich',
+  entry = 'work',
+}: {
+  state?: GameShowcaseState;
+  entry?: 'work' | 'release' | 'short';
+}) {
   const locale = getLocale();
   useMemo(() => selectGameShowcase(state), [state, entry, locale]);
-  const id = entry === 'release' ? gameReleases[1]!.id : state === 'sparse' ? gameSparse.id : game.id;
+  const id =
+    entry === 'release'
+      ? gameReleases[1]!.id
+      : entry === 'short'
+        ? gameRelated[0]!.id
+        : state === 'sparse'
+          ? gameSparse.id
+          : game.id;
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
+  const signedIn = state !== 'sparse';
   return (
     <PageStory
       key={`${state}:${entry}:${locale}`}
-      visitor="Signed In"
-      accountId={accounts.accounts[0]!.id}
-      credentialMode="session"
+      visitor={signedIn ? 'Signed In' : 'Signed Out'}
+      {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
+      credentialMode={signedIn ? 'session' : 'anonymous'}
       previewNewTabs
       path={entry === 'release' ? subjectUrlForView(address, 'release') : address.href}
       ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
@@ -43,7 +58,42 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Main: Story = { name: 'Work Overview' };
+export const Main: Story = {
+  name: 'Work Overview',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Browse the cover, rating, linked companies, short description and long About document. Open Editions to inspect a specific release, or use the subject tabs for the complete Editions, Credits, Relations and Reviews views.',
+      },
+    },
+  },
+};
+export const SubjectTabJourney: Story = {
+  parameters: {
+    docs: { description: { story: 'Follow the mounted subject tabs through Credits, Editions and Reviews.' } },
+  },
+  play: async ({ canvasElement }) => {
+    const tab = (view: string) =>
+      waitFor(
+        () => {
+          const link = canvasElement.querySelector<HTMLAnchorElement>(`[data-slot="view-tabs"] [data-view="${view}"]`);
+          if (!link) throw new Error(`Missing subject view ${view}`);
+          return link;
+        },
+        { timeout: 15000 },
+      );
+    await expect(await tab('overview')).toHaveAttribute('aria-current', 'page');
+    for (const view of ['credits', 'editions', 'reviews', 'overview'] as const) {
+      const link = await tab(view);
+      const address = subjectHref({ id: game.id, label: gameSummary(game.id, getLocale()).label.value }, getLocale());
+      await expect(link).toHaveAttribute('href', subjectUrlForView(address, view));
+      link.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(async () => expect(await tab(view)).toHaveAttribute('aria-current', 'page'), { timeout: 15000 });
+    }
+  },
+};
 export const ExactReleaseReturn: Story = {
   args: { entry: 'release' },
   parameters: {
@@ -61,7 +111,28 @@ export const Sparse: Story = {
     docs: {
       description: {
         story:
-          'A newly catalogued work with a title and no admitted cover, synopsis, facts, releases or community activity. Missing data stays missing.',
+          'A signed-out visit to a newly catalogued work with a title and no admitted cover, synopsis, facts, releases or community activity.',
+      },
+    },
+  },
+};
+export const ShortAbout: Story = {
+  args: { entry: 'short' },
+  parameters: {
+    docs: {
+      description: {
+        story: 'A related work with a short description, one credited studio and an empty release window.',
+      },
+    },
+  },
+};
+export const WithheldReleaseEvidence: Story = {
+  args: { state: 'release-withheld' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Editions, then Release comparison on the macOS release. Its date is to be announced, its publisher is withheld, and its other company credits have no current value.',
       },
     },
   },

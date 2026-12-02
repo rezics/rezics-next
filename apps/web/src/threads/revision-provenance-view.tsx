@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
@@ -163,9 +164,9 @@ export function RevisionProvenance({
       ) : null}
       {hasExactSourceDetails ? (
         <details className="min-w-0 [overflow-wrap:anywhere]">
-          <summary className="inline-flex cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="inline-flex cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.discussion_provenance_details_heading()}
-          </summary>
+          </NativeDisclosureSummary>
           <dl className="mt-2 space-y-2 [overflow-wrap:anywhere]">
             {unresolvedSubjectIds.map((id) => (
               <div key={id}>

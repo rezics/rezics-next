@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { metaText } from '@rezics/ui/meta-line';
 import { useId } from 'react';
 import type { CopiesPageData } from './copies-read';
@@ -37,9 +38,9 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
       ) : null}
       {page.profile?.kinds.length ? (
         <details className="space-y-4">
-          <summary className="max-w-full cursor-pointer whitespace-normal break-words rounded-lg focus-visible:ring-2 focus-visible:ring-ring/30">
+          <LibraryDisclosureSummary className="whitespace-normal break-words rounded-lg focus-visible:ring-2 focus-visible:ring-ring/30">
             {m.library_copy_add()}
-          </summary>
+          </LibraryDisclosureSummary>
           {page.profile.kinds.map((kind, index) => {
             const kindId = `${formId}-kind-${index}`;
             const statusId = `${formId}-status-${index}`;

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useEffect, useState, type SyntheticEvent } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -131,7 +132,7 @@ export function PeopleBiographyAssertion({
   if (!visible) return null;
   return (
     <details className="min-w-0 space-y-2" open={open} onToggle={toggle}>
-      <summary className={control}>{m.value_why({}, o)}</summary>
+      <NativeDisclosureSummary className={control}>{m.value_why({}, o)}</NativeDisclosureSummary>
       <dl className="grid min-w-0 gap-2">
         <div>
           <dt lang={propertyLabel.lang ?? undefined} className="text-sm text-muted-foreground">

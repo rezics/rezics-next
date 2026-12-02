@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { diagnoseText } from '../../../../packages/search-text/src/index.ts';
 import { QueryTextRecovery } from './query-text-recovery';
 import { useState } from 'react';
@@ -180,7 +181,7 @@ export function SearchInputRecovery(
                     </h2>
                     <p className="text-sm text-muted-foreground">{reasonText(issue, field, options)}</p>
                     <details className="text-sm">
-                      <summary>{m.search_input_submitted_value({}, options)}</summary>
+                      <NativeDisclosureSummary>{m.search_input_submitted_value({}, options)}</NativeDisclosureSummary>
                       <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all">{issue.value}</pre>
                     </details>
                     {issue.key === 'q' ? (

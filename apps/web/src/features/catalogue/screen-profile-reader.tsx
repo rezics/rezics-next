@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { useId, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { SubjectRead } from '@rezics/client';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { PlainLink, spoilerLevel, type PageLink, type Stmt } from '../pages/shared';
+import { bestRank, PlainLink, spoilerLevel, type PageLink, type Stmt } from '../pages/shared';
+import { OverviewSection } from '../pages/overview-section';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { catalogueEntries } from './catalogue-entry';
 import { isScreenType, screenReaderVisit, type ScreenReaderVisit } from './screen-profile';
@@ -27,7 +28,7 @@ import { ScreenEpisodeList } from './screen-episode-reader/view';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
 import { ProfileBoundNotes, ProfileLibraryNote, ProfileSourceList } from './music-reader-view';
-import type { ProfileBound, ProfileReaderState } from './music-reader';
+import type { ProfileBound, ProfileField, ProfileReaderState } from './music-reader';
 import {
   screenCurrentEntryId,
   screenCurrentInspectionId,
@@ -38,6 +39,22 @@ import {
   type ScreenCurrentReturn,
   type ScreenCurrentVisit,
 } from './screen-current-visit';
+
+import { ScreenDetailDestination, ScreenFactRows } from './screen-overview-presentation';
+
+const leadCreditProperties = ['schema:director', 'wdt:P58', 'schema:author', 'schema:actor', 'wdt:P725'] as const;
+const leadCreditLimit = 3;
+const castProperties = new Set(['schema:actor', 'wdt:P725']);
+const productionProperty = 'schema:productionCompany';
+const creditRoleProperties = new Set(['wdt:P1932', 'wdt:P3831', 'wdt:P453']);
+
+type ScreenOverviewDestinations = {
+  creditsHref?: string | undefined;
+  charactersHref?: string | undefined;
+  detailsHref?: string | undefined;
+  sourcesHref?: string | undefined;
+  afterEpisodes?: ReactNode;
+};
 
 const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
@@ -70,7 +87,17 @@ function statementOf(read: SubjectRead, occurrence: ScreenCurrentOccurrence): St
     : undefined;
 }
 
-function ScreenPart({ part, read, locale }: { part: ScreenPageValueProps['snak']; read: SubjectRead; locale: string }) {
+function ScreenPart({
+  part,
+  read,
+  locale,
+  link,
+}: {
+  part: ScreenPageValueProps['snak'];
+  read: SubjectRead;
+  locale: string;
+  link?: PageLink | undefined;
+}) {
   const { PageValue } = useScreenReadingApplication();
   return (
     <PageValue
@@ -79,6 +106,7 @@ function ScreenPart({ part, read, locale }: { part: ScreenPageValueProps['snak']
       subject={read.subject.id}
       documents={'documents' in read ? read.documents : undefined}
       locale={locale}
+      {...(link ? { link } : {})}
     />
   );
 }
@@ -93,6 +121,8 @@ function ScreenOccurrence({
   visit,
   inspect,
   detailed = false,
+  inline = false,
+  link,
   targetId,
   identity,
 }: {
@@ -105,31 +135,49 @@ function ScreenOccurrence({
   visit?: ScreenCurrentVisit;
   inspect?: boolean;
   detailed?: boolean;
+  inline?: boolean;
+  link?: PageLink | undefined;
   targetId?: string | undefined;
   identity: string;
 }) {
-  const { PageValue, SpoilerGate } = useScreenReadingApplication();
+  const { SpoilerGate } = useScreenReadingApplication();
   const o = options(locale);
   const propertyLabel = pickText(release.properties[property]?.labels ?? {}, locale);
+  const roles = inline
+    ? statement.qualifiers.filter(
+        (part) =>
+          creditRoleProperties.has(part.property.id) &&
+          release.properties[property]?.qualifiers?.includes(part.property.id) &&
+          (part.property.data_type !== 'wikibase-item' ||
+            (typeof part.value.content === 'string' && Object.hasOwn(read.related, part.value.content))),
+      )
+    : [];
   const content = (
     <div
       id={targetId}
       data-screen-current-evidence={inspect ? 'selected' : undefined}
       tabIndex={targetId ? -1 : undefined}
-      className="min-w-0 space-y-2 rounded-lg border border-border p-4 [overflow-wrap:anywhere]"
+      className={
+        inline
+          ? 'min-w-0 space-y-1 wrap-anywhere'
+          : 'min-w-0 space-y-2 rounded-lg border border-border p-4 [overflow-wrap:anywhere]'
+      }
     >
-      {propertyLabel.text ? (
+      {!inline && propertyLabel.text ? (
         <h4 lang={propertyLabel.lang ?? undefined} className="font-medium">
           {propertyLabel.text}
         </h4>
       ) : null}
-      <PageValue
-        snak={statement}
-        related={read.related}
-        subject={read.subject.id}
-        documents={'documents' in read ? read.documents : undefined}
-        locale={locale}
-      />
+      <ScreenPart part={statement} read={read} locale={locale} link={link} />
+      {roles.length ? (
+        <ul className="space-y-1 text-muted-foreground">
+          {roles.map((part, index) => (
+            <li key={index}>
+              <ScreenPart part={part} read={read} locale={locale} link={link} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {detailed ? (
         <p className="text-sm text-muted-foreground">
           {m.candidate_rank({}, o)}:{' '}
@@ -191,6 +239,7 @@ function ScreenOccurrence({
           label={pickText(read.subject.labels, locale).text}
           locale={locale}
           inspect
+          quiet={inline}
           visit={{ ...visit, occurrence: { holder: read.subject.id, property, statement: statement.id } }}
         />
       ) : null}
@@ -254,10 +303,84 @@ function ScreenCurrentEvidence({
   );
 }
 
+type ScreenFieldReading = { field: ProfileField; statements: Stmt[] };
+
+function screenFieldReading(publicRead: SubjectRead, field: ProfileField): ScreenFieldReading {
+  return {
+    field,
+    statements: field.values.flatMap((value) => {
+      const statement = statementOf(publicRead, {
+        holder: publicRead.subject.id,
+        property: field.property,
+        statement: value.id,
+      });
+      return statement ? [statement] : [];
+    }),
+  };
+}
+
+function ScreenCreditHighlights({
+  credits,
+  publicRead,
+  release,
+  locale,
+  spoiler,
+  link,
+  href,
+}: {
+  credits: ScreenFieldReading[];
+  publicRead: SubjectRead;
+  release: Release;
+  locale: string;
+  spoiler: number;
+  link: PageLink;
+  href?: string | undefined;
+}) {
+  const { PageValue } = useScreenReadingApplication();
+  const fields = leadCreditProperties.flatMap((property) => {
+    const reading = credits.find(({ field }) => field.property === property);
+    if (!reading) return [];
+    const visible = bestRank(reading.statements.filter((statement) => spoilerLevel(statement) <= spoiler));
+    const preview = visible
+      .filter((statement) => {
+        const id = statement.value.content;
+        return (
+          statement.value.type === 'value' &&
+          typeof id === 'string' &&
+          Object.hasOwn(publicRead.related, id) &&
+          !!pickText(publicRead.related[id]?.labels ?? {}, locale).text
+        );
+      })
+      .slice(0, leadCreditLimit);
+    if (!preview.length) return [];
+    return [
+      {
+        field: reading.field,
+        href: release.properties[property]?.relation?.group === 'credit' ? href : undefined,
+        value: (
+          <ul role="list" className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
+            {preview.map((statement) => (
+              <li key={statement.id} className="min-w-0 max-w-full">
+                <PageValue snak={statement} related={publicRead.related} locale={locale} link={link} />
+              </li>
+            ))}
+          </ul>
+        ),
+      },
+    ];
+  });
+  return <ScreenFactRows fields={fields} slot="screen-credit-highlights" locale={locale} />;
+}
+
 export function ScreenProfileReader({
   locale,
   compact = false,
   contentsHref,
+  creditsHref,
+  charactersHref,
+  detailsHref,
+  sourcesHref,
+  afterEpisodes,
   release,
   public: publicRead,
   bounds,
@@ -306,7 +429,7 @@ export function ScreenProfileReader({
   returnHref?: string | undefined;
   visitIdentity?: string;
   returnNotice?: boolean;
-}) {
+} & ScreenOverviewDestinations) {
   const Link = link;
   const visit: ScreenReaderVisit = screenReaderVisit({
     locale,
@@ -319,8 +442,88 @@ export function ScreenProfileReader({
   });
   const o = options(locale);
   if (publicRead && !isScreenType(publicRead.subject.type) && visit.state === 'invalid') return null;
+  const groups = publicRead
+    ? visit.groups.map(({ id, fields }) => ({
+        id,
+        fields: fields.map((field) => screenFieldReading(publicRead, field)),
+      }))
+    : [];
+  const credits = groups.find(({ id }) => id === 'credits')?.fields ?? [];
+  const cast = credits.filter(({ field }) => castProperties.has(field.property));
+  const crew = credits.filter(
+    ({ field }) => !castProperties.has(field.property) && field.property !== productionProperty,
+  );
+  const metadata = [
+    ...groups
+      .filter(({ id }) => id !== 'credits' && id !== 'parts' && id !== 'authored')
+      .flatMap(({ fields }) => fields),
+    ...credits.filter(({ field }) => field.property === productionProperty),
+  ];
+  const secondary = groups.filter(({ id }) => id === 'parts' || id === 'authored');
+
+  function occurrence(field: ProfileField, statement: Stmt, inline = false) {
+    if (!publicRead || !release) return null;
+    return (
+      <ScreenOccurrence
+        key={statement.id}
+        statement={statement}
+        property={field.property}
+        read={publicRead}
+        release={release}
+        locale={locale}
+        readerSpoilerLevel={readerSpoilerLevel}
+        {...(currentVisit ? { visit: currentVisit } : {})}
+        {...(inspection?.holder === publicRead.subject.id &&
+        inspection.property === field.property &&
+        inspection.statement === statement.id
+          ? { targetId: screenCurrentInspectionId(statement.id) }
+          : {})}
+        identity={visitIdentity}
+        inline={inline}
+        link={link}
+      />
+    );
+  }
+
+  function factRows(fields: ScreenFieldReading[], creditRows = false) {
+    return fields.map(({ field, statements }) => ({
+      field,
+      href:
+        field.property === productionProperty
+          ? creditsHref
+          : creditRows && release?.properties[field.property]?.relation?.group === 'appearance'
+            ? charactersHref
+            : undefined,
+      value: (
+        <ul role="list" className={creditRows ? 'flex min-w-0 flex-wrap gap-x-6 gap-y-2' : 'grid min-w-0 gap-2'}>
+          {statements.map((statement) => (
+            <li key={statement.id}>{occurrence(field, statement, true)}</li>
+          ))}
+        </ul>
+      ),
+    }));
+  }
+
+  function fullGroup(group: (typeof groups)[number]) {
+    return (
+      <section key={group.id} data-slot={`profile-group-${group.id}`} className="min-w-0 space-y-3">
+        <ContentItemHeading level={3} className="text-lg font-semibold">
+          {titles(group.id, locale)}
+        </ContentItemHeading>
+        {group.fields.map(({ field, statements }) => (
+          <div key={field.property} className="min-w-0 space-y-3">
+            {statements.map((statement) => occurrence(field, statement))}
+          </div>
+        ))}
+      </section>
+    );
+  }
+
   return (
-    <article data-slot="screen-profile-reader" className="min-w-0 space-y-6">
+    <article
+      data-slot="screen-profile-reader"
+      className={compact ? 'min-w-0 space-y-8 sm:space-y-10' : 'min-w-0 space-y-6'}
+    >
       <header className="min-w-0 space-y-2">
         {visit.grain.text ? (
           <ContentItemHeading
@@ -376,61 +579,41 @@ export function ScreenProfileReader({
       ) : null}
       {publicRead && release && visit.state === 'ready' ? (
         <>
-          {visit.groups.map((group) => {
-            const content = (
-              <section key={group.id} data-slot={`profile-group-${group.id}`} className="min-w-0 space-y-3">
-                <ContentItemHeading level={3} className="text-lg font-semibold">
-                  {titles(group.id, locale)}
-                </ContentItemHeading>
-                {group.fields.map((field) => (
-                  <div key={field.property} className="min-w-0 space-y-3">
-                    {field.values.map((value) => {
-                      const occurrence = {
-                        holder: publicRead.subject.id,
-                        property: field.property,
-                        statement: value.id,
-                      };
-                      const statement = statementOf(publicRead, occurrence);
-                      return statement ? (
-                        <ScreenOccurrence
-                          key={statement.id}
-                          statement={statement}
-                          property={field.property}
-                          read={publicRead}
-                          release={release}
-                          locale={locale}
-                          readerSpoilerLevel={readerSpoilerLevel}
-                          {...(currentVisit ? { visit: currentVisit } : {})}
-                          {...(inspection?.statement === statement.id
-                            ? { targetId: screenCurrentInspectionId(statement.id) }
-                            : {})}
-                          identity={visitIdentity}
-                        />
-                      ) : null;
-                    })}
-                  </div>
-                ))}
-              </section>
-            );
-            return compact && (group.id === 'credits' || group.id === 'parts' || group.id === 'authored') ? (
-              <details
-                key={group.id}
-                className="min-w-0 border-t border-border pt-3"
-                open={
-                  (!!inspection &&
-                    group.fields.some((field) => field.values.some((value) => value.id === inspection.statement))) ||
-                  undefined
-                }
-              >
-                <summary className={`${actionClass} cursor-pointer font-medium text-primary`}>
-                  {titles(group.id, locale)}
-                </summary>
-                <div className="pt-3">{content}</div>
-              </details>
-            ) : (
-              content
-            );
-          })}
+          {compact ? (
+            <>
+              <ScreenCreditHighlights
+                credits={credits}
+                publicRead={publicRead}
+                release={release}
+                locale={locale}
+                spoiler={readerSpoilerLevel}
+                link={link}
+                href={creditsHref}
+              />
+              {[
+                { id: 'cast', fields: cast, title: m.subject_cast({}, o) },
+                { id: 'credits', fields: crew, title: m.subject_credits({}, o) },
+              ].map(({ id, fields, title }) =>
+                fields.length ? (
+                  <OverviewSection
+                    key={id}
+                    data-slot={`profile-group-${id}`}
+                    headingId={`screen-${id}-title`}
+                    title={title}
+                    action={
+                      creditsHref ? (
+                        <ScreenDetailDestination href={creditsHref} label={title} locale={locale} link={link} />
+                      ) : null
+                    }
+                  >
+                    <ScreenFactRows fields={factRows(fields, true)} locale={locale} slot={`screen-${id}-facts`} />
+                  </OverviewSection>
+                ) : null,
+              )}
+            </>
+          ) : (
+            groups.map(fullGroup)
+          )}
           {inspection ? (
             <ScreenCurrentEvidence
               publicRead={publicRead}
@@ -463,12 +646,59 @@ export function ScreenProfileReader({
           link={link}
         />
       ) : null}
+      {compact ? afterEpisodes : null}
+      {compact && metadata.length ? (
+        <OverviewSection
+          data-slot="screen-metadata"
+          headingId="screen-metadata-title"
+          title={m.subject_details({}, o)}
+          action={
+            detailsHref ? (
+              <ScreenDetailDestination
+                href={detailsHref}
+                label={m.subject_details({}, o)}
+                locale={locale}
+                link={link}
+              />
+            ) : null
+          }
+        >
+          <ScreenFactRows fields={factRows(metadata)} locale={locale} slot="screen-metadata-facts" />
+        </OverviewSection>
+      ) : null}
+      {compact
+        ? secondary.map((group) => (
+            <details
+              key={group.id}
+              className="min-w-0 border-t border-border pt-3"
+              open={
+                (!!inspection &&
+                  group.fields.some(({ statements }) =>
+                    statements.some((statement) => statement.id === inspection.statement),
+                  )) ||
+                undefined
+              }
+            >
+              <summary
+                className={`${actionClass} cursor-pointer list-none font-medium text-primary marker:content-none`}
+              >
+                {titles(group.id, locale)}
+              </summary>
+              <div className="pt-3">{fullGroup(group)}</div>
+            </details>
+          ))
+        : null}
       <details data-slot="screen-reading-details" className="min-w-0 border-t border-border pt-3">
-        <summary className={`${actionClass} cursor-pointer text-primary`}>{m.subject_sources({}, o)}</summary>
+        <summary className={`${actionClass} cursor-pointer list-none text-primary marker:content-none`}>
+          {m.subject_sources({}, o)}
+        </summary>
         <div className="space-y-4 pt-3">
           {compact && <ProfileLibraryNote library={visit.library} locale={locale} kind="screen" />}
           <ProfileBoundNotes bounds={visit.bounds} locale={locale} />
           <ProfileSourceList sources={visit.sources} locale={locale} />
+          {compact && sourcesHref ? (
+            <ScreenDetailDestination href={sourcesHref} label={m.subject_sources({}, o)} locale={locale} link={link} />
+          ) : null}
         </div>
       </details>
       {unsupportedCorrection ? (
@@ -502,6 +732,11 @@ export function ScreenProfileOverview({
   locale,
   compact = false,
   contentsHref,
+  creditsHref,
+  charactersHref,
+  detailsHref,
+  sourcesHref,
+  afterEpisodes,
   public: publicRead,
   bounds,
   link = PlainLink,
@@ -522,7 +757,7 @@ export function ScreenProfileOverview({
   viewerKey?: string | null;
   readerSpoilerLevel?: number;
   suitability?: 'blur' | 'show';
-}) {
+} & ScreenOverviewDestinations) {
   const location = useLocation();
   const { visitReturn } = useScreenReadingApplication();
   const queryClient = useQueryClient();
@@ -767,6 +1002,11 @@ export function ScreenProfileOverview({
     <ScreenProfileReader
       compact={compact}
       contentsHref={contentsHref}
+      creditsHref={creditsHref}
+      charactersHref={charactersHref}
+      detailsHref={detailsHref}
+      sourcesHref={sourcesHref}
+      afterEpisodes={afterEpisodes}
       locale={locale}
       public={currentPublic ?? (profile?.ok ? publicRead : null)}
       {...(release ? { release } : {})}

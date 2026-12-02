@@ -1,0 +1,99 @@
+{
+  "body": {
+    "version": "rezics-document-v1",
+    "profile": "text",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "86ca8a6c-f7d3-4229-85d6-d598cc7473c5",
+            "lang": null,
+            "dir": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Iona returns to North Quay to take over its lighthouse. The lamp has gone dark and the night ferry has stopped calling. Her first evening is spent in the lamp room with a borrowed wrench, an old chart and a logbook in which the last keeper never wrote a goodbye."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "a1b9ecf9-d5d7-4ac9-ace6-c7807404584a",
+            "lang": null,
+            "dir": null
+          }
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "ebc98c47-e108-4635-af6a-4b08c3cc803c",
+            "lang": null,
+            "dir": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Days follow the tide. Low water exposes footpaths between the islands, while high water gives Iona time to repair the lamp or spend an evening with a neighbour. The harbour remembers where you have been, and a conversation you miss on one tide can be found on another."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "5df0fb6a-aa6e-4ddb-8a02-c9802711b182",
+            "lang": null,
+            "dir": null
+          }
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "98bc831a-8f5a-4dea-bdaf-b85f5d6b98a8",
+            "lang": null,
+            "dir": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Conversations, hand-drawn maps and small environmental puzzles carry the story. The evenings have no countdown. The sound of piano, strings and ship bells changes with the weather, letting a familiar crossing feel different when you make it again."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "866f469f-07d4-44ed-ab07-d1112e980118",
+            "lang": null,
+            "dir": null
+          }
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "96b0c933-3d68-4e65-8eb9-9d6350e9d4c8",
+            "lang": null,
+            "dir": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The Last Ferry follows a different keeper along the winter route. It is a separate add-on. Open an edition to see the platforms and languages recorded for that specific release."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "digest": "305981a9c9facff06affa526bbccd30a93b458752f6b8b6b5ec11faceeb6209d"
+}

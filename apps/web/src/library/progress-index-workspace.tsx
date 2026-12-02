@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import type { MouseEventHandler, ReactNode, RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
@@ -62,12 +63,9 @@ export function ProgressIndexWorkspace({
             open={startOpen || undefined}
             className="rounded-xl border border-border p-4 sm:p-5"
           >
-            <summary
-              id="start-progress-heading"
-              className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
+            <LibraryDisclosureSummary id="start-progress-heading" className="font-semibold">
               {m.library_progress_start_heading()}
-            </summary>
+            </LibraryDisclosureSummary>
             <div className="space-y-5 pt-4">{startContent}</div>
           </details>
         </section>

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -67,9 +68,9 @@ export function ClassificationInspection({
       {row.state === 'available' ? (
         <>
           <details>
-            <summary className={`${classificationControl} cursor-pointer underline`}>
+            <NativeDisclosureSummary className={`${classificationControl} cursor-pointer underline`}>
               {m.own_classifications_technical({}, options)}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="min-w-0 space-y-3 pt-3">
               <h3>{m.subject_classification_assessment_provenance({}, options)}</h3>
               <dl className="space-y-2 break-all text-sm">

@@ -16,6 +16,7 @@ export function ScreenProfileEntry({
   locale,
   visit,
   inspect = false,
+  quiet = false,
   targetId,
   context,
   realm,
@@ -28,6 +29,7 @@ export function ScreenProfileEntry({
   locale: string;
   visit?: ScreenCurrentVisit;
   inspect?: boolean;
+  quiet?: boolean;
   targetId?: string;
   context?: string;
   realm?: string;
@@ -70,7 +72,9 @@ export function ScreenProfileEntry({
     <a
       id={targetId}
       className={cn(
-        buttonVariants({ variant: 'outline', size: 'sm' }),
+        quiet
+          ? 'inline-block text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+          : buttonVariants({ variant: 'outline', size: 'sm' }),
         'h-auto min-h-6 max-w-full shrink whitespace-normal text-center [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}
       href={href}

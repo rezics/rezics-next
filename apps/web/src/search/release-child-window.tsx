@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { addressLease, readLease } from '../session';
@@ -180,9 +181,9 @@ export function ReleaseChildWindow({
             focus.current = null;
         }}
       >
-        <summary className="cursor-pointer text-sm font-medium">
+        <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
           {m.release_search_related_releases({}, options)}
-        </summary>
+        </NativeDisclosureSummary>
         <p role="status" aria-live="polite" className="py-2 text-sm text-muted-foreground">
           {view.children === null
             ? m.release_search_child_preview({}, options)

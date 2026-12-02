@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -659,7 +660,9 @@ function ReleaseFidelityLive({
                 label={m.release_fidelity_related({}, o)}
                 streams={priorPage?.read.streams ?? read?.streams ?? []}
                 selected={
-                  reader.kind === 'loading-page' ? reader.intent.stream : (read?.stream?.key ?? priorPage?.read.stream?.key)
+                  reader.kind === 'loading-page'
+                    ? reader.intent.stream
+                    : (read?.stream?.key ?? priorPage?.read.stream?.key)
                 }
                 disabled={!!draft}
                 onSelect={(stream) => {
@@ -802,7 +805,9 @@ function ReleaseFidelityLive({
                 )}
                 {dateStatement && (
                   <details className="space-y-2">
-                    <summary className={summaryClass}>{m.release_fidelity_date_evidence({}, o)}</summary>
+                    <NativeDisclosureSummary className={summaryClass}>
+                      {m.release_fidelity_date_evidence({}, o)}
+                    </NativeDisclosureSummary>
                     <PartValue part={dateStatement} read={read} locale={locale} />
                     {dateStatement.qualifiers.map((part, index) => (
                       <div key={index}>
@@ -977,7 +982,9 @@ function ReleaseFidelityLive({
                             ) : null}
                             {row.statement && target?.kind === 'file' && (
                               <details className="min-w-0 space-y-3" data-slot="release-occurrence-evidence">
-                                <summary className={summaryClass}>{m.release_fidelity_select_detail({}, o)}</summary>
+                                <NativeDisclosureSummary className={summaryClass}>
+                                  {m.release_fidelity_select_detail({}, o)}
+                                </NativeDisclosureSummary>
                                 <ReleaseStatementEvidence
                                   statement={row.statement}
                                   read={{ release: read.release, public: { related: row.related } }}
@@ -1111,7 +1118,9 @@ function ReleaseFidelityLive({
               />
               {read.public.subject.context === candidateContext ? (
                 <details className="space-y-3">
-                  <summary className={summaryClass}>{m.release_fidelity_current_edit({}, o)}</summary>
+                  <NativeDisclosureSummary className={summaryClass}>
+                    {m.release_fidelity_current_edit({}, o)}
+                  </NativeDisclosureSummary>
                   <p>{m.release_fidelity_correction_review({}, o)}</p>
                   <SubjectFacts
                     initial={{ ok: true, public: read.public, release: read.release, source: null }}

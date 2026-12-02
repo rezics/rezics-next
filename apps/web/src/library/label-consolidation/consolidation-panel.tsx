@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -148,7 +149,9 @@ export function ConsolidationPanel({
             <span aria-hidden="true">→</span>
             <span className="font-medium">{targetName}</span>
             <details className="basis-full text-xs text-muted-foreground sm:basis-auto">
-              <summary className="min-h-8 cursor-pointer py-1">{m.library_selection_heading()}</summary>
+              <LibraryDisclosureSummary className="min-h-8 py-1">
+                {m.library_selection_heading()}
+              </LibraryDisclosureSummary>
               <code className="block break-all">
                 {sourceId}
                 {sourceRevision !== undefined ? ` · ${sourceRevision}` : ''}
@@ -272,9 +275,9 @@ export function ConsolidationPanel({
               {!confirmation ? (
                 <>
                   <details className="rounded-md border px-3">
-                    <summary className="cursor-pointer py-3">
+                    <LibraryDisclosureSummary className="py-3">
                       {m.library_selection_heading()} · {m.library_selection_count({ count: picked.length })}
-                    </summary>
+                    </LibraryDisclosureSummary>
                     <SelectedAssignments picked={picked} compact />
                   </details>
                   <ConsolidationImpactPreview
@@ -526,7 +529,7 @@ function ResultAssignment({
       ) : null}
       {item.targetUnchanged ? <p className="mt-2 text-sm">{m.library_consolidation_target_unchanged()}</p> : null}
       <details className="mt-2 text-sm">
-        <summary className="min-h-10 cursor-pointer py-2">{m.library_selection_heading()}</summary>
+        <LibraryDisclosureSummary className="min-h-10 py-2">{m.library_selection_heading()}</LibraryDisclosureSummary>
         <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
           {item.selected ? (
             <EvidenceValue label={sourceName}>

@@ -11,6 +11,8 @@ import {
   gameSubjectMap,
   gameSubjectRead,
   gameSummary,
+  gameSynopsisDocument,
+  gameSynopsisId,
 } from '../src/kernel/fixtures/game-showcase';
 import { gameEntryState, gameShowcasePage, selectGameShowcase } from '../src/kernel/fake/game-showcase';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
@@ -104,6 +106,26 @@ test('each disclosed release has an exact destination, comparison, native date a
   expect(gameDatePresentation(dates[4]!, gameDigest, 'en').kind).toBe('tba');
   const initial = gameOverviewInitial(gameShowcasePage(), { ...reading, editions: [], editionsAdmitted: false });
   expect(initial?.ok && initial.editions).toEqual(reading.editions);
+});
+
+test('the mounted game embeds the original synopsis and a withheld comparison leaves other release facts available', async () => {
+  const document = gameSynopsisDocument();
+  const subjectRead = leaf(gameShowcasePage(), 'summary').body as ReturnType<typeof gameSubjectRead> & {
+    documents: Record<string, typeof document>;
+  };
+  expect(subjectRead.subject.statements['schema:abstract']![0]!.value).toEqual({
+    type: 'value',
+    content: { language: 'en', document: gameSynopsisId, digest: document.digest },
+  });
+  expect(subjectRead.documents[document.candidateId]).toEqual(document);
+  expect((await kernel().documents({ id: gameSynopsisId }).get()).data?.document).toEqual(document);
+  selectGameShowcase('release-withheld');
+  const reading = await ready();
+  if (reading.workReleaseCards?.state !== 'available') throw new Error('Expected disclosed release comparison');
+  const card = reading.workReleaseCards.cards.find(({ subject }) => subject === gameReleases[4]!.id)!;
+  expect(card.fields['schema:publisher']).toEqual({ state: 'withheld' });
+  expect(card.fields['wdt:P178']).toEqual({ state: 'missing' });
+  expect(card.fields['schema:datePublished'].state).toBe('available');
 });
 
 test('every internal assertion destination and local cover variant belongs to the coherent fixture family', async () => {

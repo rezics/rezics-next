@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { Exposure } from '../kernel/exposure';
 import { RelativeTime } from './logs-relative-time';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -485,7 +486,7 @@ export function PublishedLogPageView({
         ) : null}
       </section>
       <details className="rounded-lg border px-4">
-        <summary className="cursor-pointer content-center text-sm font-medium">{m.library_logs_dates()}</summary>
+        <LibraryDisclosureSummary className="text-sm">{m.library_logs_dates()}</LibraryDisclosureSummary>
         <section aria-label={m.library_logs_dates()} className="space-y-2 border-t py-4 text-sm">
           <SnapshotTime label={m.library_logs_started()} value={log.startedAt} />
           {log.completedAt ? <SnapshotTime label={m.library_logs_completed()} value={log.completedAt} /> : null}

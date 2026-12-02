@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -93,9 +94,9 @@ function EntitlementSupportingReferences({
           {m.order_receipt()}
         </a>
         <details className="min-w-0 text-sm sm:flex-1 sm:max-w-3xl">
-          <summary className="cursor-pointer content-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.entitlements_technical_details()}
-          </summary>
+          </NativeDisclosureSummary>
           <dl className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
             <div>
               <dt className="text-muted-foreground">{m.order_reference()}</dt>

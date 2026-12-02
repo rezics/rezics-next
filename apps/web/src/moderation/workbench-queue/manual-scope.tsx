@@ -1,7 +1,7 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
@@ -28,11 +28,10 @@ export function ManualModerationScope({
   };
   const control = 'h-auto min-h-7 w-full max-w-full whitespace-normal break-words';
   return (
-    <details className="group min-w-0">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-sm text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+    <details className="min-w-0">
+      <NativeDisclosureSummary className="min-h-11 w-fit content-center text-base font-semibold">
         {m.moderation_manual_heading()}
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
-      </summary>
+      </NativeDisclosureSummary>
       <div className="space-y-4 pt-2">
         <p id={`${id}-hint`} className="text-sm leading-relaxed text-muted-foreground">
           {m.moderation_manual_hint()}

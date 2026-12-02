@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef } from 'react';
 import type { AccountIdentitySource, AccountIdentityState } from './account-identity';
 import { useAccountHomeIdentity } from './account-home';
@@ -63,7 +64,9 @@ export function AccountHomeView({
                 </div>
               </dl>
               <details>
-                <summary className="auth-disclosure">{m.auth_home_account_id()}</summary>
+                <NativeDisclosureSummary className="auth-disclosure">
+                  {m.auth_home_account_id()}
+                </NativeDisclosureSummary>
                 <p>
                   <code dir="ltr">{state.accountId}</code>
                 </p>

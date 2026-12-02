@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useContext, useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -130,7 +131,9 @@ export function HomeFeedQuestionControl({
       <p className="text-sm text-muted-foreground">{m.home_question_help({}, options)}</p>
       {selected ? (
         <details className="text-sm text-muted-foreground">
-          <summary className="cursor-pointer">{m.home_presentation_question_information({}, options)}</summary>
+          <DisclosureSummary className="cursor-pointer">
+            {m.home_presentation_question_information({}, options)}
+          </DisclosureSummary>
           <p className="pb-2">
             {m.home_question_metadata(
               {

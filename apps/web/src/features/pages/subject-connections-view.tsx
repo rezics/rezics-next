@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   useContext,
@@ -707,7 +708,9 @@ function NativeNeighbourhood({
   const nodes = new Map(graph?.ok ? graph.body.nodes.map((node) => [node.id, node]) : []);
   return (
     <details className="min-w-0 space-y-4 rounded-lg border border-border p-4">
-      <summary className={`${actionClass} cursor-pointer font-medium`}>{m.subject_connections_explore({}, o)}</summary>
+      <DisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
+        {m.subject_connections_explore({}, o)}
+      </DisclosureSummary>
       {unavailable ? (
         <p>{m.subject_connections_global({}, o)}</p>
       ) : (

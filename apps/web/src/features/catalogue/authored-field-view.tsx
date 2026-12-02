@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { useCandidateWork, type CandidateWork } from '../../subject/candidate-lifetime';
 import {
@@ -897,7 +898,9 @@ function AuthoredFieldLive({
     <>
       <Body body={current.body} locale={locale} includeProvenance={false} />
       <details>
-        <summary className={summaryClassName}>{m.authored_current_citations({}, o)}</summary>
+        <NativeDisclosureSummary className={summaryClassName}>
+          {m.authored_current_citations({}, o)}
+        </NativeDisclosureSummary>
         <div className="min-w-0 py-2 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
           {current.selected.references.length ? (
             <StatementReferenceGroups

@@ -1,5 +1,5 @@
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -96,12 +96,15 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
         <PageHeading>{m.board_directory_heading()}</PageHeading>
         {subjectContext &&
           (subjectContext.length > 120 ? (
-            <details key={subjectContext} className="group max-w-prose border-s-2 border-border ps-3">
-              <summary className="flex min-h-11 cursor-pointer list-none items-start gap-2 rounded-sm py-1 text-sm leading-relaxed text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-                <span className="line-clamp-2 group-open:line-clamp-none">{subjectContext}</span>
-                <ChevronDown aria-hidden="true" className="mt-1 size-4 shrink-0 group-open:rotate-180" />
-              </summary>
-            </details>
+            <NativeTextDisclosure
+              key={subjectContext}
+              className="max-w-prose border-s-2 border-border ps-3 text-sm leading-relaxed text-muted-foreground"
+              moreLabel={m.literary_reader_read_more()}
+              lessLabel={m.literary_reader_show_less()}
+              preview={<p className="line-clamp-2">{subjectContext}</p>}
+            >
+              <p>{subjectContext}</p>
+            </NativeTextDisclosure>
           ) : (
             <p className="text-sm leading-relaxed text-muted-foreground">{subjectContext}</p>
           ))}

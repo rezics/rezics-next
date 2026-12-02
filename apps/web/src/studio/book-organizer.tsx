@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useMemo, useState } from 'react';
 import { ChevronRight, FileText, MoreHorizontal, Plus } from 'lucide-react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -84,18 +85,20 @@ export function BookOrganizer({
           draftRevisionId={structure.revision}
           isCurrent={() => {
             const live = controller.snapshot();
-            return controller.current() &&
+            return (
+              controller.current() &&
               history.isCurrent() &&
               controller.canBindChapterLanguage() &&
               live.structure?.catalogueId === structure.catalogueId &&
               live.structure.revision === structure.revision &&
-              live.issue?.kind !== 'stale';
+              live.issue?.kind !== 'stale'
+            );
           }}
           locale={locale}
         />
       ) : null}
       <details className="studio-technical">
-        <summary>{m.studio_book_structure_version({}, { locale })}</summary>
+        <NativeDisclosureSummary>{m.studio_book_structure_version({}, { locale })}</NativeDisclosureSummary>
         <p className="studio-help">
           {m.studio_book_outline_capacity(
             { count: outline.rows.length, limit: structure.limits.maxPlacements },

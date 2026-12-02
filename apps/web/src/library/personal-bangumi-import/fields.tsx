@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { m } from '../../paraglide/messages.js';
 import type { BangumiEvidence, BangumiRetainedField, BangumiRow } from './contract';
 import {
@@ -100,19 +101,19 @@ export function BangumiEvidencePanel({ row }: { row: BangumiRow }) {
       <p>{m.library_bangumi_not_public()}</p>
       {note ? (
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer py-2 font-medium">{m.library_bangumi_notes_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_bangumi_notes_summary()}</LibraryDisclosureSummary>
           <p className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{bangumiFieldValue(note)}</p>
           <p className="mt-2 text-sm text-muted-foreground">{note.reason}</p>
           <p className="mt-2 text-sm text-muted-foreground">{m.library_bangumi_not_review()}</p>
         </details>
       ) : null}
       <details className="rounded-md border p-3">
-        <summary className="cursor-pointer py-2 font-medium">{m.library_bangumi_retained_summary()}</summary>
+        <LibraryDisclosureSummary className="py-2">{m.library_bangumi_retained_summary()}</LibraryDisclosureSummary>
         <FieldList fields={known} medium={evidence.medium} />
       </details>
       {unknown.length ? (
         <details className="rounded-md border p-3" data-bangumi-unknown-fields>
-          <summary className="cursor-pointer py-2 font-medium">{m.library_bangumi_unknown_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_bangumi_unknown_summary()}</LibraryDisclosureSummary>
           <FieldList fields={unknown} medium={evidence.medium} />
         </details>
       ) : null}

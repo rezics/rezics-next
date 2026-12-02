@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import type { CollectionFilterParams } from './collection-filter-params';
 import { collectionFilterAddress } from './collection-filter-params';
@@ -71,7 +72,7 @@ export function CollectionFilterAddressState({
         </div>
       ) : null}
       <details>
-        <summary>{m.collection_filter_address_inspect()}</summary>
+        <LibraryDisclosureSummary>{m.collection_filter_address_inspect()}</LibraryDisclosureSummary>
         <a className={buttonVariants({ variant: 'link', size: 'sm' })} href={original}>
           {m.collection_filter_address_original()}
         </a>

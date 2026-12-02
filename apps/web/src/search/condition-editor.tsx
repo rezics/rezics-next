@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   FILTER_LIMITS,
@@ -387,9 +388,9 @@ export function ConditionEditor({
       </p>
       {!embedded && (
         <details className="text-sm">
-          <summary className="cursor-pointer content-center rounded-sm px-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             {m.search_reader_condition_limits_title({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           <p className="mt-1 text-muted-foreground">{m.search_reader_condition_limits({}, options)}</p>
         </details>
       )}

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ComponentProps, MouseEvent } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -113,12 +114,14 @@ export function MusicReleaseFacts({
                           <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                         ) : null}
                         <details className="min-w-0 rounded-lg border border-border p-3">
-                          <summary className={`${action} cursor-pointer`}>
+                          <NativeDisclosureSummary className={`${action} cursor-pointer`}>
                             {m.music_release_inspect_statement({}, o)}
-                          </summary>
+                          </NativeDisclosureSummary>
                           <div className="min-w-0 space-y-2 pt-3">
                             <details className="rounded-lg border border-border p-3">
-                              <summary className={`${action} cursor-pointer`}>{m.sources_citations({}, o)}</summary>
+                              <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+                                {m.sources_citations({}, o)}
+                              </NativeDisclosureSummary>
                               {[statement.qualifiers, ...statement.references.map((reference) => reference.parts)].map(
                                 (parts, group) => (
                                   <dl key={group} className="my-3 space-y-2">
@@ -424,7 +427,9 @@ export function MusicReleaseOccurrenceFacts({
         <p role="status">{m.work_parts_assertion_unavailable({}, o)}</p>
       )}
       <details className="min-w-0 rounded-lg border border-border p-3">
-        <summary className={`${action} cursor-pointer`}>{m.catalogue_technical_details({}, o)}</summary>
+        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+          {m.catalogue_technical_details({}, o)}
+        </NativeDisclosureSummary>
         <dl className="mt-3 space-y-3 text-sm">
           <div>
             <dt className="text-muted-foreground">{m.music_release_edition({}, o)}</dt>

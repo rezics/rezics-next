@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { DiaryAddress } from './address';
@@ -28,23 +29,25 @@ function SummaryReading({
 
   return (
     <details className="min-w-0 border-t pt-2">
-      <summary className="h-auto cursor-pointer rounded px-1 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]">
-        <span className="h-auto mr-2 inline-block max-w-full [overflow-wrap:anywhere]">
-          {presentation.counts.completed.label}: {presentation.counts.completed.value}
+      <LibraryDisclosureSummary className="h-auto rounded px-1 py-2 text-sm">
+        <span className="min-w-0">
+          <span className="h-auto mr-2 inline-block max-w-full [overflow-wrap:anywhere]">
+            {presentation.counts.completed.label}: {presentation.counts.completed.value}
+          </span>
+          <span className="h-auto mr-2 inline-block max-w-full [overflow-wrap:anywhere]">
+            {presentation.counts.distinct.label}: {presentation.counts.distinct.value}
+          </span>
+          <span className="h-auto inline-block max-w-full [overflow-wrap:anywhere]">
+            {presentation.counts.repeats.label}: {presentation.counts.repeats.value}
+          </span>
+          <span className="h-auto mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {presentation.snapshot.label}:{' '}
+            <bdi dir="ltr" className="h-auto [overflow-wrap:anywhere]">
+              {presentation.snapshot.revision}
+            </bdi>
+          </span>
         </span>
-        <span className="h-auto mr-2 inline-block max-w-full [overflow-wrap:anywhere]">
-          {presentation.counts.distinct.label}: {presentation.counts.distinct.value}
-        </span>
-        <span className="h-auto inline-block max-w-full [overflow-wrap:anywhere]">
-          {presentation.counts.repeats.label}: {presentation.counts.repeats.value}
-        </span>
-        <span className="h-auto mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          {presentation.snapshot.label}:{' '}
-          <bdi dir="ltr" className="h-auto [overflow-wrap:anywhere]">
-            {presentation.snapshot.revision}
-          </bdi>
-        </span>
-      </summary>
+      </LibraryDisclosureSummary>
       <div className="min-w-0 space-y-2 pb-2 pt-1">{children(presentation)}</div>
     </details>
   );

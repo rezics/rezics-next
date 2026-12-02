@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ComponentProps } from 'react';
 import { CandidateValue } from '../../../pages/data';
 import { timePresentation } from '../../../../subject/time-presentation';
@@ -14,9 +15,9 @@ export function ReadingValue(props: Props) {
       <CandidateValue {...props} />
       {props.snak.value.type === 'value' ? (
         <details className="min-w-0 text-sm">
-          <summary className="cursor-pointer font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
             {m.music_location_time_evidence({}, { locale: props.locale as never })}
-          </summary>
+          </NativeDisclosureSummary>
           <pre className="max-w-full whitespace-pre-wrap font-mono [overflow-wrap:anywhere]">
             {JSON.stringify(props.snak.value.content, null, 2)}
           </pre>

@@ -1,5 +1,5 @@
 import type { TermsPageAuthority } from './semantic-render-port';
-import type { SelectedContext, PageContinuation } from '@rezics/composition';
+import type { SelectedContext, PageContinuation, View } from '@rezics/composition';
 import type { Release, ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { NativePageBody } from './page-read-failure';
 import type { SubjectStreams } from './subject-streams';
@@ -28,6 +28,8 @@ export type SubjectPageData = {
   profile: string;
   template: { scope: 'base' | 'generic' | 'route' | 'type'; key: string | null };
   document: PageDocument;
+  /** Named view requested from the native reader. The ordinary default is Overview. */
+  requestedView?: View;
   /** The views the subject's templates define; absent when the kernel did not say. */
   views?: string[];
   /** Bounded active file/group vocabulary carried by the native page response. */
