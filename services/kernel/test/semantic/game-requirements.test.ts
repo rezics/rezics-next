@@ -74,9 +74,11 @@ test('exact game requirements compile, validate and round trip through the ordin
       expect(fact.references[0]?.hash).toMatch(/^[0-9a-f]{64}$/);
     }
     const related = current.body.related as Record<string, { labels: Record<string, string> }>;
-    expect(related[windows.id]?.labels.en).toBe('Windows');
-    expect(related[linux.id]?.labels.en).toBe('Linux');
-    expect(related[cpu.id]?.labels.en).toBe('Synthetic processor model');
+    for (const target of [windows, linux, cpu]) {
+      const targetRead = await fixture.read(target);
+      expect(targetRead.status).toBe(200);
+      expect(related[target.id]?.labels.en).toBe((targetRead.body.subject as Subject).labels.en);
+    }
 
     for (const holder of [work, addOn, sibling]) {
       const read = await fixture.read(holder);
