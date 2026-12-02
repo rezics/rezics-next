@@ -30,7 +30,7 @@ export type SubjectThreadPageInput = {
   place: string;
   kind: SubjectThreadKind;
   boardId?: string;
-  reviewQuery?: SubjectReviewQuery;
+  reviewQuery?: SubjectReviewQuery | undefined;
   cursor?: string;
   limit?: number;
 };
