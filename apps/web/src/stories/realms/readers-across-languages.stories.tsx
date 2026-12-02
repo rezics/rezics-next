@@ -92,8 +92,8 @@ export const Categories: Story = {
     await expect(view.queryByRole('region', { name: m.realm_published_heading() })).toBeNull();
     await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${spacePath}?view=categories`)}`;
-    await expect(view.getByRole('button', { name: m.realm_sign_in_to_join() })).toHaveAttribute('href', signIn);
-    await expect(view.getByRole('button', { name: m.search_space_sign_in() })).toHaveAttribute('href', signIn);
+    await expect(await view.findByRole('button', { name: m.realm_sign_in_to_join() })).toHaveAttribute('href', signIn);
+    await expect(await view.findByRole('button', { name: m.search_space_sign_in() })).toHaveAttribute('href', signIn);
   },
 };
 
