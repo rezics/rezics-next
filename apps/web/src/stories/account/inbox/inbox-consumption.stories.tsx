@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { InboxPageView } from '../../../inbox/inbox-page';
 import { inboxContent } from '../../../inbox/adapters/presentation';
 import {
@@ -163,7 +163,13 @@ export const KeyboardReturn: Story = {
     const watchLink = { name: /^A new post on a thread you watch\./ };
     const { id, title, firstPost } = recordedThread.thread;
     const href = inboxContent.threadHref(getLocale(), { id, title, postId: firstPost.id });
-    await userEvent.click(await view.findByRole('button', { name: m.inbox_triage_filter_unread() }));
+    await view.findByRole('list', { name: m.inbox_heading() });
+    const unread = () => view.getByRole('button', { name: m.inbox_triage_filter_unread() });
+    await waitFor(() => expect(unread()).toHaveAttribute('aria-disabled', 'false'));
+    unread().focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(unread()).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(unread()).toHaveAttribute('aria-disabled', 'false'));
     const list = await view.findByRole('list', { name: m.inbox_heading() });
     const destination = within(list).getByRole('link', watchLink);
     destination.focus();
@@ -177,10 +183,7 @@ export const KeyboardReturn: Story = {
     await view.findByText(m.inbox_return_notice_restored());
     const returnedList = await view.findByRole('list', { name: m.inbox_heading() });
     const row = within(returnedList).getByRole('listitem');
-    await expect(view.getByRole('button', { name: m.inbox_triage_filter_unread() })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(unread()).toHaveAttribute('aria-pressed', 'true');
     await expect(within(row).getByRole('link', watchLink)).toHaveAttribute('href', href);
     await expect(within(row).getByRole('button', { name: m.inbox_notice_mark_seen() })).toHaveFocus();
   },
