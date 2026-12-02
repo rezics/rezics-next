@@ -36,6 +36,7 @@
     "@rezics/document": "workspace:*",
     "@rezics/editor": "workspace:*",
     "@rezics/filter": "workspace:*",
+    "@rezics/geo-contract": "workspace:*",
     "@rezics/operations": "workspace:*",
     "@rezics/money": "workspace:*",
     "aws4fetch": "1.0.20",

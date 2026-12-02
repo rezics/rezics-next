@@ -1,4 +1,12 @@
 import { carryRecoveryCut, recoveryCut, type RecoveryCut } from './recovery-cut.ts';
+import {
+  geoSearchAfter,
+  matchSearchGeo,
+  readGeoDistancePage,
+  readGeoSearchAfter,
+  searchGeoCohort,
+} from './geo-execution.ts';
+import type { SearchGeoMatch } from './geo-contract.ts';
 import { readRecoveryFreshness } from './recovery-freshness.ts';
 import { createBookCaptureReads, createBookRelevanceReads, type CompleteBookReads } from './book-relevance-reads.ts';
 import {
@@ -314,6 +322,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     disclosure: suppliedDisclosure,
     facetAccess,
     library,
+    geo: geoSource,
     // Definition releases store value.pattern on the property schema. Keep that object so pattern compilation stays cached.
     release: releaseOverride,
   } = config;
@@ -653,6 +662,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     if (submitted.sort !== undefined && submitted.sort !== 'name' && submitted.sort !== 'relevance')
       unsupported('/sort');
     if (submitted.filter === undefined) unsupported('/filter');
+    if (submitted.geo !== undefined) unsupported('/geo');
 
     const request = ownSubjectRequest({ ...submitted, sort: submitted.sort ?? 'name' });
     const { text, filter, sort, hitOptions, spoilerThreshold } = requestPlanner.admit(request);
@@ -960,7 +970,18 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const deadline = readContext?.deadline ?? deadlineFor(10_000);
       request = ownSubjectRequest(request);
       const admission = requestPlanner.admit(request);
-      const { text, filter, sort, limit, hitOptions, spoilerThreshold } = admission;
+      const { text, filter, geo: geoCriteria, limit, hitOptions, spoilerThreshold } = admission;
+      const distanceOrder = admission.sort === 'distance';
+      const sort = admission.sort === 'distance' ? 'id' : admission.sort;
+      const geoReader = readContext?.scope;
+      const geographicSource = geoCriteria ? geoSource?.() : undefined;
+      if (geoCriteria && (!geoReader || !geographicSource)) throw indexNotReady();
+      if (geoCriteria && (geoReader?.actor?.kind !== 'account' || principal !== `account:${geoReader.actor.accountId}`))
+        throw new ProblemError('platform_closed');
+      const geo =
+        geoCriteria && geoReader && geographicSource
+          ? await sourceRequest(() => geographicSource.observe(geoCriteria, geoReader))
+          : undefined;
       // One lookup serves filter admission and the requested properties.
       const native = active === undefined && !releaseOverride ? await readActiveRelease() : active;
       const current = native?.release ?? (releaseOverride ? await release() : undefined);
@@ -994,8 +1015,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const assertCurrentRelease = async () => {
         if (!current) return;
         if (releaseBinding) {
-          if (readContext?.savedCollection) {
-            // The saved rule's immutable release remains its meaning after activation changes.
+          if (readContext?.savedCollection || (geo && readContext?.geoConsumer)) {
+            // The owner rechecks its selected immutable release after completing the configured query.
             return;
           }
           const latest = await sourceRequest(readActiveRelease);
@@ -1011,9 +1032,18 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       };
       if ((filter || hitOptions.properties) && !current)
         throw new ProblemError('semantic_not_ready', { headers: { 'retry-after': '1' } });
+      const area = geoCriteria?.window.kind === 'administrativeArea' ? geoCriteria.window.subjectId : undefined;
+      const includedIn: FilterDocument | undefined =
+        area === undefined ? undefined : { statement: { property: 'schema:containedInPlace', in: [area] } };
+      const catalogueCriteria: SearchFilterDocument | undefined =
+        includedIn === undefined
+          ? filter
+          : filter === undefined
+            ? includedIn
+            : { and: 'and' in filter ? [...filter.and, includedIn] : [filter, includedIn] };
       const admitted = await admitQuery(
         text,
-        filter,
+        catalogueCriteria,
         current ?? undefined,
         request.population !== undefined,
         spoilerThreshold,
@@ -1081,6 +1111,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         return response;
       }
       const realmScopedRequest = admitted !== undefined && containsRealmPredicate(admitted);
+      if (geo && admitted && containsOwnerPredicate(admitted)) unsupported('/filter');
       const scopedRequest = admitted !== undefined && (containsOwnerPredicate(admitted) || realmScopedRequest);
       let scope: ReturnType<typeof createSearchScopeForService> | undefined;
       let preparedScope: Awaited<ReturnType<NonNullable<typeof scope>['prepare']>> | undefined;
@@ -1244,9 +1275,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         : bindingRequest;
       const binding = {
         operation: 'subjects.search',
-        request: readContext?.savedCollection
-          ? { query: cursorRequest, savedCollection: readContext.savedCollection, release: native!.digest }
-          : cursorRequest,
+        request: geo
+          ? {
+              query: cursorRequest,
+              release: releaseBinding ?? kinds?.digest ?? null,
+              consumer: readContext?.geoConsumer ?? null,
+              savedCollection: readContext?.savedCollection ?? null,
+            }
+          : readContext?.savedCollection
+            ? { query: cursorRequest, savedCollection: readContext.savedCollection, release: native!.digest }
+            : cursorRequest,
         principal,
       };
       // Preserve a known unsafe candidate total across continuations in the signed
@@ -1263,6 +1301,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (cursor.reason === 'expired') throw new ProblemError('search_restart_required');
         invalid('/cursor', 'invalid_format');
       }
+      if (cursor?.ok && geo) cursor = { ...cursor, after: readGeoSearchAfter(geo, cursor.after) };
+      const geographicCohort = geo && !distanceOrder ? await sourceRequest(() => searchGeoCohort(geo)) : undefined;
+      const directGeo = geo !== undefined && (distanceOrder || geographicCohort !== undefined);
 
       const cursorIndexUuid = cursor?.ok ? cursor.indexUuid : undefined;
       const retained = cursor?.ok ? retainedSearchContinuation(cursor.after) : null;
@@ -1270,6 +1311,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const requestedRankTypes =
         publicFilters &&
         native &&
+        !geo &&
         !readContext?.savedCollection &&
         !preparedScope &&
         !text &&
@@ -1282,7 +1324,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         requestedRankTypes.length > 0 && requestedRankTypes.length <= 2 ? requestedRankTypes : undefined;
       if (rankedCursor && (!rankTypes || rankedCursor.release !== native!.digest))
         throw new ProblemError('search_restart_required');
-      if (publicFilters && cursor && !retained && !rankedCursor) throw new ProblemError('search_restart_required');
+      if (publicFilters && cursor && !directGeo && !retained && !rankedCursor)
+        throw new ProblemError('search_restart_required');
+      if (directGeo && retained) throw new ProblemError('search_restart_required');
       if (!publicFilters && retained) throw new ProblemError('search_restart_required');
       // Authenticate the original operation/request/viewer before reading dynamic rating metadata.
       const rating = sort === 'rating' ? await ratingEpoch() : undefined;
@@ -1329,17 +1373,29 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         throw new ProblemError('search_restart_required');
       // Retained reads own a physical PIT or a generation build. A direct, name-addressed query must
       // independently bracket its engine observation and bind any continuation to that exact index.
-      const directIndexUuid = publicFilters
-        ? undefined
-        : await indexRequest(() => readSubjectIndexUuid(client, prefix, generation));
+      const readDirectIndex = async () => {
+        const uuid = await indexRequest(() => readSubjectIndexUuid(client, prefix, generation));
+        if (!publicFilters || !directGeo) return uuid;
+        const freshness = await sourceRequest(() =>
+          readRecoveryFreshness(
+            pool,
+            subjectConsumer(prefix, generation),
+            subjectIndexName(prefix, generation),
+            deadline,
+          ),
+        );
+        const indexed = recoveryCut(freshness);
+        if (!indexed) throw indexNotReady();
+        return createHash('sha256')
+          .update(JSON.stringify([uuid, indexed.digest]))
+          .digest('hex');
+      };
+      const directIndexUuid = publicFilters && !directGeo ? undefined : await readDirectIndex();
       if (cursor && directIndexUuid !== undefined && cursorIndexUuid !== directIndexUuid)
         throw new ProblemError('search_restart_required');
       const directCursor = directIndexUuid === undefined ? {} : { indexUuid: directIndexUuid };
       const assertDirectIndex = async () => {
-        if (
-          directIndexUuid !== undefined &&
-          (await indexRequest(() => readSubjectIndexUuid(client, prefix, generation))) !== directIndexUuid
-        )
+        if (directIndexUuid !== undefined && (await readDirectIndex()) !== directIndexUuid)
           throw new ProblemError('search_restart_required');
       };
       const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
@@ -1446,6 +1502,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       };
       let canonicalIds: Awaited<ReturnType<typeof resolveCanonicalKeyset<IndexedSubject>>> | undefined;
       const viewer = readContext?.bookViewer;
+      const geographicHits = new Map<string, NativeSearchHit>();
+      const geographicMatches = new Map<string, SearchGeoMatch>();
       async function checkBookViewer(checked: ReadonlyMap<NativeSearchHit, IndexedSubject>) {
         if (!viewer || !checked.size) return checked;
         const allowed = await sourceRequest(() =>
@@ -1508,6 +1566,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               : {}),
           }),
         );
+        if (geo && relationRejected) throw indexNotReady();
         inexact ||= relationRejected === true;
         const ratingAccepted = rating ? await ratingCandidates([...hits], rating, sourcePositions) : undefined;
         const subjects = new Map(passed.map(({ hit, subject }) => [hit, subject]));
@@ -1537,8 +1596,27 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           checked.set(hit, subject);
         }
         canonicalIds = canonical;
-        const readable = await checkBookViewer(checked);
-        for (const [hit, subject] of readable) evidenceById.set(subject.id, hit.engineEvidence);
+        let readable = await checkBookViewer(checked);
+        if (geo && readable.size) {
+          const matches = await sourceRequest(() =>
+            matchSearchGeo(
+              geo,
+              [...readable.values()].map(({ id }) => id),
+            ),
+          );
+          if (distanceOrder && [...readable.values()].some(({ id }) => matches.get(id)?.distanceMeters === undefined))
+            throw new ProblemError('search_restart_required');
+          for (const [id, match] of matches) {
+            const previous = geographicMatches.get(id);
+            if (previous && !isDeepStrictEqual(previous, match)) throw new ProblemError('search_restart_required');
+            geographicMatches.set(id, match);
+          }
+          readable = new Map([...readable].filter(([, { id }]) => matches.has(id)));
+        }
+        for (const [hit, subject] of readable) {
+          if (geo) geographicHits.set(subject.id, hit);
+          evidenceById.set(subject.id, hit.engineEvidence);
+        }
         return readable;
       };
       if (
@@ -1695,8 +1773,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         await assertCurrentRelease();
         return response;
       }
-      const runtime = publicFilters?.();
-      if (publicFilters && (!runtime || !readContext)) throw indexNotReady();
+      const runtime = directGeo ? undefined : publicFilters?.();
+      if (publicFilters && !directGeo && (!runtime || !readContext)) throw indexNotReady();
       const context = { deadline };
       const capturePlan = {
         ...plan,
@@ -1743,6 +1821,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const rankPage = rank?.state === 'ready' ? rank : undefined;
         const terminal =
           !rankPage &&
+          !geo &&
           !request.cursor &&
           !readContext?.savedCollection &&
           !preparedScope &&
@@ -1821,8 +1900,45 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const rankCandidates = rankPage ? await checkCandidates(rankPage.hits, rankIdentity?.open) : undefined;
         if (rankPage && rankCandidates?.size !== rankPage.hits.length)
           throw new ProblemError('search_restart_required');
-        const useful =
-          terminal && terminalCandidates
+        const readGeoHits = async (
+          ids: readonly string[],
+          after: readonly SearchSortValue[] | undefined,
+          size: number,
+        ) => {
+          if (ids.length === 0) return { hits: [] };
+          const filters = [{ ids: { values: ids } }, ...(plan.filter ? [plan.filter] : [])];
+          return indexRequest(() =>
+            searchSubjectHits(client, prefix, {
+              ...plan,
+              ...(matchEvidencePlan ? { query: matchEvidencePlan.query, matchEvidence: matchEvidencePlan } : {}),
+              filter: { bool: { filter: filters } },
+              generation,
+              size,
+              ...(after === undefined ? {} : { after }),
+            }),
+          );
+        };
+        const distance =
+          geo && distanceOrder
+            ? await readGeoDistancePage({
+                geo,
+                limit,
+                ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                async readCandidates(ids) {
+                  const page = await readGeoHits(ids, undefined, ids.length);
+                  overflow ||= 'overflow' in page && page.overflow === true;
+                  const checked = await checkCandidates(page.hits);
+                  return new Map([...checked].map(([hit, value]) => [hit.id, value]));
+                },
+              })
+            : undefined;
+        const useful = distance
+          ? {
+              status: distance.exhausted ? ('exhausted' as const) : ('filled' as const),
+              values: distance.values,
+              frontier: { after: distance.after, ratingPhase: undefined },
+            }
+          : terminal && terminalCandidates
             ? {
                 status: 'exhausted' as const,
                 values: terminal.hits.flatMap((hit) =>
@@ -1844,6 +1960,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     ...(ratingPhase === undefined ? {} : { ratingPhase }),
                   },
                   read: async ({ after, ratingPhase: phase, size }) => {
+                    if (geographicCohort !== undefined) {
+                      const page = await readGeoHits(geographicCohort, after, size);
+                      overflow ||= 'overflow' in page && page.overflow === true;
+                      return page;
+                    }
                     const page = await indexRequest(() =>
                       searchSubjectHits(client, prefix, {
                         ...plan,
@@ -1873,6 +1994,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const results = boundMatchEvidencePage(
           shown.map((subject) => ({
             ...projectHit(subject, hitOptions),
+            ...(geo ? { geo: geographicMatches.get(subject.id)! } : {}),
             matchEvidence: projectMatchEvidence(subject, evidenceById.get(subject.id), matchEvidencePlan),
           })),
         );
@@ -1900,7 +2022,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             throw new ProblemError('search_restart_required');
         }
         const cursorBinding = overflow || inexact ? lowerBoundBinding : binding;
-        const metadata = kinds?.page(
+        const metadata = (geo ? undefined : kinds)?.page(
           kindAfter,
           hitOptions.languages ?? [],
           publicCatalogueKindCounts(kindTypes, {
@@ -1943,7 +2065,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                   now,
                 )
               : retainedRead
-                ? await encodeRetainedSearchCursor(cursors, cursorBinding, generation!, retainedRead.continuation, now)
+                ? await encodeRetainedSearchCursor(
+                    cursors,
+                    cursorBinding,
+                    generation!,
+                    retainedRead.continuation,
+                    now,
+                    geo,
+                  )
                 : rating
                   ? await encodeRatingCursor(
                       cursors,
@@ -1955,7 +2084,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                   : await encodeSearchCursor(
                       cursors,
                       cursorBinding,
-                      { generation: generation!, ...directCursor, after: after! },
+                      { generation: generation!, ...directCursor, after: geo ? geoSearchAfter(geo, after!) : after! },
                       now,
                     ),
           ...observed,
@@ -2003,6 +2132,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           );
           if (shown.some(({ id }) => allowed.get(id) !== true)) throw new ProblemError('search_restart_required');
         }
+        if (geo && shown.length) {
+          const nativeHits = shown.map(({ id }) => geographicHits.get(id));
+          if (nativeHits.some((hit) => hit === undefined)) throw indexNotReady();
+          const finalHits = await checkCandidates(nativeHits as NativeSearchHit[]);
+          if (
+            finalHits.size !== shown.length ||
+            shown.some((subject, index) => !isDeepStrictEqual(finalHits.get(nativeHits[index]!), subject))
+          )
+            throw new ProblemError('search_restart_required');
+        }
         if (terminal && terminalCandidates) {
           const current = await checkCandidates(terminal.hits);
           if (
@@ -2025,6 +2164,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         await ((bookPage &&
           composedBookCurrent('releaseCurrent', bookPage, JSON.stringify(releaseBinding), assertCurrentRelease)) ??
           assertCurrentRelease());
+        if (geo && !(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
         if (terminal && !(await sourceRequest(terminal.finish))) throw indexNotReady();
         published = true;
         return response;
@@ -2244,9 +2384,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             },
           ),
         );
-        const projected = new Map(
-          current.map(({ subject }) => [subject.id, project(subject, options.languages)]),
-        );
+        const projected = new Map(current.map(({ subject }) => [subject.id, project(subject, options.languages)]));
         return (
           projected.size === expected.length &&
           expected.every((subject) => isDeepStrictEqual(projected.get(subject.id), subject))
@@ -2399,14 +2537,20 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           as_of: await suggestionAsOf(),
         };
         const response = await completePage(page, visibleHits);
-        if ((await indexRequest(freshAliasGeneration)) !== generation) throw new ProblemError('search_restart_required');
+        if ((await indexRequest(freshAliasGeneration)) !== generation)
+          throw new ProblemError('search_restart_required');
         return response;
       };
       if (publicFilters) {
         const context = { deadline: contextDeadline };
         const runtime = publicFilters();
         const plan = {
-          purpose: 'suggest' as const, prefix: q, size: 2 * limit, generation, filterDocument: undefined, text: undefined,
+          purpose: 'suggest' as const,
+          prefix: q,
+          size: 2 * limit,
+          generation,
+          filterDocument: undefined,
+          text: undefined,
         };
         const terminal = runtime.readTerminalSuggestion
           ? await indexRequest(() => runtime.readTerminalSuggestion!(plan, context))

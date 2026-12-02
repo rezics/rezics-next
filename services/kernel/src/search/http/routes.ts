@@ -254,6 +254,7 @@ export function searchRoutes<App>(
               ),
             ),
             filter: t.Optional(t.Any()),
+            geo: t.Optional(t.Any()),
             population: t.Optional(t.Object({ realm: t.String({ format: 'uuid' }) }, object)),
             spoilerThreshold: t.Optional(t.Integer({ minimum: 0, maximum: 2 })),
             sort: t.Optional(
@@ -263,6 +264,7 @@ export function searchRoutes<App>(
                 t.Literal('id'),
                 t.Literal('collections'),
                 t.Literal('rating'),
+                t.Literal('distance'),
               ]),
             ),
             limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
@@ -282,6 +284,7 @@ export function searchRoutes<App>(
           400: problemSchema('invalid_request'),
           401: unauthorized(),
           403: problemSchema('forbidden', 'platform_closed'),
+          404: problemSchema('not_found'),
           409: problemSchema('search_restart_required'),
           422: problemSchema('unsupported_query', { textDiagnostic: t.Optional(TextDiagnosticSchema()) }),
           503: problemSchema('semantic_not_ready', 'index_not_ready', 'overloaded', 'deadline_exceeded'),
@@ -296,6 +299,22 @@ export function searchRoutes<App>(
         },
       },
       async ({ body, authorize, admission, job, actor, set }) => {
+        if (body.geo !== undefined) {
+          set.headers['cache-control'] = 'private, no-store';
+          await admitGroup({
+            pool,
+            access: gateAccess ?? (() => routeAccess()!),
+            actor,
+            group: 'geo_read',
+            clientAction: 'geo:read',
+            deadline: job.deadline,
+            clock,
+          });
+          if (body.representation !== undefined || body.prepareShare || body.kindPage || body.collectionDirectory)
+            throw new ProblemError('unsupported_query', {
+              errors: [{ pointer: '/geo', code: 'unsupported' }],
+            });
+        }
         const publicBook = hasPublicBookSearchShape(body) && !requiresAdvancedSearch(body);
         noteKernelSearchMode(
           publicBook
@@ -531,7 +550,7 @@ export function searchRoutes<App>(
               authorize: (resource) => authorize(resource, permit),
               catalogue: catalogueResponses,
               context: {
-                emptyRecovery: true,
+                emptyRecovery: body.geo === undefined,
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),
                 ...(publicBook && scopeAccess?.prepareReadDecisions
@@ -542,18 +561,21 @@ export function searchRoutes<App>(
                 ...(realmAccess ? { realmAuthority: { access: realmAccess, actor } } : {}),
               },
             });
-            const emptyRecovery = await recoveryForPage(
-              permit,
-              {
-                count: completed.subjects.length,
-                next: completed.next,
-                as_of: completed.as_of,
-                cut: recoveryCut(completed),
-              },
-              scopeOptions,
-              active,
-            );
-            await trending.submitted(actor, nativeBody);
+            const emptyRecovery =
+              body.geo === undefined
+                ? await recoveryForPage(
+                    permit,
+                    {
+                      count: completed.subjects.length,
+                      next: completed.next,
+                      as_of: completed.as_of,
+                      cut: recoveryCut(completed),
+                    },
+                    scopeOptions,
+                    active,
+                  )
+                : undefined;
+            if (body.geo === undefined) await trending.submitted(actor, nativeBody);
             return emptyRecovery ? { ...completed, emptyRecovery } : completed;
           });
         }
