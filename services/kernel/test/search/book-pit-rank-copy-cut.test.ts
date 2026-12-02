@@ -130,7 +130,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
       deleted: false,
       repair: false,
     });
-  const settle = () =>
+  const settle = (kind = book.kind) =>
     q(
       `UPDATE search.discovery_copy SET settled=true WHERE
     (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,$5)`,
@@ -138,8 +138,25 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
       book.id,
       target.prefix,
       target.generation,
-      book.kind,
+      kind,
     );
+  const pendingWriter = async (physicalTarget: string) => {
+    const plan = crypto.randomUUID();
+    await q(
+      `WITH prepared AS (
+         INSERT INTO search.identity_receiving_native_plan
+           (partition_no,plan_id,job_id,job_epoch,original_id,document_id,physical_target,
+            effect_key,scope_digest,source,obligations,action_digest,transaction_id,initial_copy_count)
+         VALUES(1,$1,$1,1,$2,$2,$3,'fixture',$4,'{}','{}',$4,$1,0)
+         RETURNING partition_no,physical_target,plan_id
+       ) INSERT INTO search.identity_receiving_native_pending SELECT * FROM prepared`,
+      plan,
+      book.id,
+      physicalTarget,
+      'a'.repeat(64),
+    );
+    return () => q('DELETE FROM search.identity_receiving_native_pending WHERE partition_no=1 AND plan_id=$1', plan);
+  };
   const readCut = (observation: string) =>
     q(
       `SELECT book_rank_copy_cut AS cut FROM search.public_filter_observation
@@ -228,26 +245,30 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     );
     await q(
       `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
-      VALUES(0,$1,$2,$3,'fixture','active')`,
+      VALUES(0,$1,$2,$3,$4,'active')`,
       reg,
       physical,
       encode(consumer),
+      encode({}),
     );
     await q(
       `INSERT INTO semantic.public_filter_source(partition_no,source_id,configuration,route_digest,owner_epoch,family)
-      VALUES(0,$1,$2,'fixture',1,'global-subject-v1')`,
+      VALUES(0,$1,$2,$3,1,'global-subject-v1')`,
       source,
       crypto.randomUUID(),
+      createHash('sha256').update(source).digest('hex'),
     );
+    const capture = encode({});
     await q(
       `INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,
       release_digest,capture_digest,capture,dependency_keys,coverage_keys)
-      SELECT 0,$1,source_id,configuration,$2,$3,'fixture','[]',ARRAY['["type"]']
+      SELECT 0,$1,source_id,configuration,$2,$3,$5,'[]',ARRAY['["type"]']
       FROM semantic.public_filter_source WHERE (partition_no,source_id)=(0,$4)`,
       definition,
       meaning,
-      'a'.repeat(64),
+      createHash('sha256').update(capture).digest('hex'),
       source,
+      capture,
     );
     const ordinary = await open(false);
     assert.equal(ordinary.cut, null);
@@ -256,6 +277,28 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     assert.deepEqual(stable.cut.lanes, ['0', '0', '0', '0']);
     assert.equal(stable.result.cost.statements, ordinary.result.cost.statements);
     assert.equal(stable.result.cost.inputKeys - ordinary.result.cost.inputKeys, 18);
+    await retainDiscoveryCopyIntent(pool, { ...book, kind: 'account' }, target, {
+      position: 1n,
+      revision: 1n,
+      deleted: false,
+      repair: false,
+    });
+    assert.equal(
+      (await q('SELECT search.discovery_replacement_physical_pending($1,1,$2) AS pending', target.prefix, physical))
+        .rows[0]?.pending,
+      true,
+    );
+    const accountSettlesDuringOpen = await open(true, () => settle('account'));
+    assert.deepEqual(accountSettlesDuringOpen.cut, stable.cut);
+    assert.equal(
+      (
+        await q(
+          'SELECT revision::text FROM search.public_filter_repair_authority WHERE physical_target=$1 AND lane=1',
+          physical,
+        )
+      ).rows[0]?.revision,
+      '2',
+    );
     const moved = await open(true, async () => {
       await intent(1n);
       await settle();
@@ -265,7 +308,34 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     const pending = await open(true, settle);
     assert.equal(pending.cut, null);
     const current = await open(true);
-    assert.deepEqual(current.cut.lanes, ['0', '4', '0', '0']);
+    assert.deepEqual(current.cut.lanes, ['0', '6', '0', '0']);
+    const subjectPending = await pendingWriter(target.prefix + 'subjects-g1');
+    assert.deepEqual((await open(true)).cut, current.cut);
+    await subjectPending();
+    const opaqueRoundTrip = await open(true, async () => {
+      const release = await pendingWriter(physical);
+      assert.equal(
+        (await q('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', physical, target.uuid)).rows[0]?.cut,
+        null,
+      );
+      await release();
+    });
+    assert.equal(opaqueRoundTrip.cut, null);
+    const rankLane = async () =>
+      (
+        await q(
+          'SELECT book_rank_tip::text AS tip,book_rank_floor::text AS floor FROM search.public_filter_repair_authority WHERE physical_target=$1 AND lane=1',
+          physical,
+        )
+      ).rows[0];
+    assert.deepEqual(await rankLane(), { tip: '8', floor: '8' });
+    await q(
+      "DELETE FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book')",
+      book.route,
+      book.id,
+      target.prefix,
+    );
+    assert.deepEqual(await rankLane(), { tip: '9', floor: '9' });
     const lease = await custody.acquire(stable.result.queried, context());
     if (lease.status !== 'acquired') throw new Error(JSON.stringify(lease));
     const successor = await custody.retainPit(

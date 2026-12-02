@@ -57,6 +57,23 @@ END $$;
 
 
 --
+-- Name: advance_discovery_book_rank(text, integer, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.advance_discovery_book_rank(target text, home integer, loses_history boolean) RETURNS bigint
+    LANGUAGE sql
+    AS $_$
+  INSERT INTO search.public_filter_repair_authority AS a
+    (physical_target,lane,revision,book_rank_tip,book_rank_floor)
+  VALUES ($1,$2%4,1,1,CASE WHEN $3 THEN 1 ELSE 0 END)
+  ON CONFLICT (physical_target,lane) DO UPDATE SET
+    revision=a.revision+1,book_rank_tip=a.revision+1,
+    book_rank_floor=CASE WHEN $3 THEN a.revision+1 ELSE a.book_rank_floor END
+  RETURNING book_rank_tip
+$_$;
+
+
+--
 -- Name: advance_discovery_privacy_revision(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -789,7 +806,7 @@ CREATE FUNCTION search.discovery_book_rank_copy_cut(target text, index_uuid text
     'allocation',g.incarnation::text,
     'lineage',core.subject_retention_store_v1()||'/'||restore.restore_generation::text,
     'lanes',(
-      SELECT jsonb_agg(coalesce(a.revision,0)::text ORDER BY lane.number)
+      SELECT jsonb_agg(coalesce(a.book_rank_tip,0)::text ORDER BY lane.number)
       FROM generate_series(0,3) lane(number)
       LEFT JOIN search.public_filter_repair_authority a
         ON (a.physical_target,a.lane)=($1,lane.number)
@@ -800,7 +817,9 @@ CREATE FUNCTION search.discovery_book_rank_copy_cut(target text, index_uuid text
     (0,name.parts[1],CASE WHEN pg_input_is_valid(name.parts[2],'bigint') THEN name.parts[2]::bigint END,$2)
   JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton
   WHERE g.state IN ('ready','active','retiring')
-    AND NOT search.discovery_replacement_physical_pending(g.prefix,g.generation,$1)
+    AND NOT EXISTS (SELECT FROM search.discovery_copy c
+      WHERE (c.prefix,c.generation,c.kind)=(g.prefix,g.generation,'schema:Book') AND NOT c.settled)
+    AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$1)
 $_$;
 
 
@@ -1286,6 +1305,26 @@ $$;
 
 
 --
+-- Name: mark_discovery_book_rank_unknown_writer(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.mark_discovery_book_rank_unknown_writer() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+BEGIN
+  IF TG_OP<>'INSERT' AND OLD.physical_target ~ 'discovery-g[1-9][0-9]*$' THEN
+    PERFORM search.advance_discovery_book_rank(OLD.physical_target,OLD.partition_no,true);
+  END IF;
+  IF TG_OP<>'DELETE' AND NEW.physical_target ~ 'discovery-g[1-9][0-9]*$'
+    AND (TG_OP='INSERT' OR (OLD.physical_target,OLD.partition_no) IS DISTINCT FROM
+                          (NEW.physical_target,NEW.partition_no)) THEN
+    PERFORM search.advance_discovery_book_rank(NEW.physical_target,NEW.partition_no,true);
+  END IF;
+  RETURN NULL;
+END $_$;
+
+
+--
 -- Name: mark_freshness_position_change(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1330,14 +1369,14 @@ BEGIN
   IF TG_OP='DELETE' THEN
     IF OLD.kind='schema:Book' THEN
       -- Physical removal erases the keyed witness and invalidates older lane cuts.
-      INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision,book_rank_floor)
-      VALUES (OLD.prefix||'discovery-g'||OLD.generation, (OLD.route/16)%4, 1, 1)
-      ON CONFLICT (physical_target,lane) DO UPDATE SET revision=a.revision+1,book_rank_floor=a.revision+1;
+      PERFORM search.advance_discovery_book_rank(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16,true);
     ELSE
       PERFORM search.advance_public_filter_repair_authority(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16);
     END IF;
-  ELSIF NEW.kind<>'schema:Book' OR NOT NEW.settled THEN
+  ELSIF NEW.kind<>'schema:Book' THEN
     PERFORM search.advance_public_filter_repair_authority(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
+  ELSIF NOT NEW.settled THEN
+    PERFORM search.advance_discovery_book_rank(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
   END IF;
   RETURN NULL;
 END $$;
@@ -2522,10 +2561,8 @@ BEGIN
     NEW.book_rank_revision := NULL;
   END IF;
   IF NEW.settled THEN
-    INSERT INTO search.public_filter_repair_authority AS a(physical_target,lane,revision)
-    VALUES (NEW.prefix||'discovery-g'||NEW.generation, (NEW.route/16)%4, 1)
-    ON CONFLICT (physical_target,lane) DO UPDATE SET revision=a.revision+1
-    RETURNING revision INTO NEW.book_rank_revision;
+    NEW.book_rank_revision := search.advance_discovery_book_rank(
+      NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
   END IF;
   RETURN NEW;
 END $$;
@@ -4025,7 +4062,9 @@ CREATE TABLE search.public_filter_repair_authority (
     revision bigint DEFAULT 0 NOT NULL,
     subject_pages bytea,
     book_rank_floor bigint DEFAULT 0 NOT NULL,
+    book_rank_tip bigint DEFAULT 0 NOT NULL,
     CONSTRAINT public_filter_repair_authority_book_rank_floor_check CHECK (((book_rank_floor >= 0) AND (book_rank_floor <= revision))),
+    CONSTRAINT public_filter_repair_authority_book_rank_tip_check CHECK (((book_rank_tip >= book_rank_floor) AND (book_rank_tip <= revision))),
     CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane <= 3))),
     CONSTRAINT public_filter_repair_authority_revision_check CHECK ((revision >= 0)),
     CONSTRAINT subject_ack_page_clock CHECK (((subject_pages IS NULL) OR ((physical_target = '@source'::text) AND (octet_length(subject_pages) = 512))))
@@ -5371,7 +5410,7 @@ CREATE INDEX discovery_copy_generation ON search.discovery_copy USING btree (pre
 -- Name: discovery_copy_unsettled; Type: INDEX; Schema: search; Owner: -
 --
 
-CREATE INDEX discovery_copy_unsettled ON search.discovery_copy USING btree (prefix, generation) WHERE (NOT settled);
+CREATE INDEX discovery_copy_unsettled ON search.discovery_copy USING btree (prefix, generation, kind) WHERE (NOT settled);
 
 
 --
@@ -5890,6 +5929,13 @@ CREATE TRIGGER discovery_book_rank_copy_insert BEFORE INSERT ON search.discovery
 --
 
 CREATE TRIGGER discovery_book_rank_copy_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((old.kind = 'schema:Book'::text) OR (new.kind = 'schema:Book'::text))) EXECUTE FUNCTION search.stamp_discovery_book_rank_copy();
+
+
+--
+-- Name: identity_receiving_native_pending discovery_book_rank_unknown_writer; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_rank_unknown_writer AFTER INSERT OR DELETE OR UPDATE ON search.identity_receiving_native_pending FOR EACH ROW EXECUTE FUNCTION search.mark_discovery_book_rank_unknown_writer();
 
 
 --

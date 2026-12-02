@@ -658,11 +658,23 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         });
       assert.deepEqual(await rankDelta(), { status: 'stable' });
       await q('SAVEPOINT stable_book_rank');
+      assert.equal(
+        (
+          await retainDiscoveryCopyIntent(client, { id: withdrawn, route, kind: 'account' }, target, {
+            position: 1n,
+            revision: 1n,
+            deleted: false,
+            repair: false,
+          })
+        )?.retained,
+        true,
+      );
+      assert.deepEqual(await rankDelta(), { status: 'stable' });
       assert.equal((await readFinal()).status, 'observed');
       await q('ROLLBACK TO stable_book_rank');
       // Changes after the PIT's retained cut must be rejected by the exact statement
       // that finishes the page, even when all existing Source evidence still holds.
-      await q('SELECT search.advance_public_filter_repair_authority($1,1)', physicalTarget);
+      await q('SELECT search.advance_discovery_book_rank($1,1,false)', physicalTarget);
       assert.equal((await readFinal()).status, 'unready');
       assert.equal(
         (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
@@ -683,7 +695,8 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       await q('SAVEPOINT disjoint_book_rank');
       assert.equal((await finishDisjoint()).status, 'observed');
       await q('ROLLBACK TO disjoint_book_rank');
-      await q('SELECT search.advance_public_filter_repair_authority($1,1)', physicalTarget);
+      await q('SELECT search.advance_discovery_book_rank($1,1,true)', physicalTarget);
+      assert.deepEqual(await rankDelta(), { status: 'unproven' });
       assert.equal((await finishDisjoint()).status, 'unready');
       assert.equal(
         (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,

@@ -586,12 +586,32 @@ delta uses a separate query and charges 15 fixed inputs, plus the scanned copies
 engine keys. FINAL charges its existing nine inputs. Including the 18-key PIT bracket, the
 earlier 945-key closure ledger would be 987 for a stable interval and 989 for one live changed
 copy. The combined installed path still needs verification. Ordinary capture still omits the
-bracket. The current bracket withholds its cut for any unsettled copy in the physical
-generation, including non-Book intents. Prove which of those intents can affect the Book
-membership interval before enabling the bracket under concurrent ordinary publication.
-Same-index writes outside the managed publisher also need independent physical evidence.
+bracket.
 [PostgreSQL witness controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Keyed predicate reader](../../../services/kernel/src/search/discovery-book-rank-delta.ts)
+
+The rank bracket now waits for Book copy intents on its exact physical generation.
+The managed writer derives the intent from the same immutable kind-addressed document ID it
+dispatches. Even a non-Book copy with the same UUID cannot address the Book document. A kind
+transition that removes a Book has its own Book delete intent. The original PIT retains the
+mixed scoring snapshot. The Book lane watermark advances on the existing authority write for a
+Book intent, settlement or deletion. Non-Book effects still move the general repair authority.
+Existing cuts and Book copy stamps remain in that shared monotone revision coordinate.
+
+The PIT control retained the same Book cut while an Account with the same UUID settled across
+the open. The full-generation readiness check still saw that pending copy. A Book write across
+the open withheld the cut. An opaque same-target native intent withholds the cut while pending
+and advances a floor even if its complete lifetime fits between reads. A Subject-only intent
+targets a different physical index. Losing a Book copy also advances the floor. The existing
+unsettled index now includes kind, so the Book lookup stays bounded without adding an index
+write per intent.
+
+Before enabling ordinary capture, exercise concurrent Book edits for both ranked query forms.
+An unsettled Book still withholds the cut. Establish which overlapping Book writes can be
+excluded by the actual query and quantify the wait in a mixed Create and Search window.
+Same-index writes outside the managed publisher still need independent physical evidence.
+[Scoped Book watermark](../../../services/kernel/db/search/migrations/20261203050000_scope_discovery_book_rank_cuts.sql) ·
+[PIT and pending controls](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
 enclosing Source statement. START and FINAL also reuse the exact completed parent preparation
