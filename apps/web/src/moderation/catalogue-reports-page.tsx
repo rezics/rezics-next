@@ -28,7 +28,7 @@ export type CatalogueReportsViewProps = {
   page: CatalogueReportsPageState;
   onSelect: (reportId: string) => void;
   onReason: (reason: string) => void;
-  onAct: (action: 'dismiss' | 'hide' | 'restore') => void;
+  onAct: (action: 'dismiss' | 'hide' | 'restore', reportId: string) => void;
   onRetryAction: () => void;
   onRetryPage: () => void;
   onRetrySubject: () => void;
@@ -259,6 +259,17 @@ export function CatalogueReportsView({
                     {m.moderation_queue_refresh()}
                   </Button>
                 ) : null}
+                {selected.outcome === null ? (
+                  <Button
+                    className="mt-5"
+                    type="button"
+                    variant="outline"
+                    disabled={locked}
+                    onClick={() => onAct('dismiss', selected.id)}
+                  >
+                    {m.moderation_dismiss()}
+                  </Button>
+                ) : null}
                 {selected.outcome === null && page.subject.state === 'loaded' ? (
                   <fieldset className="mt-6 grid gap-3 border-t pt-5" disabled={locked}>
                     <label className="grid gap-2 text-sm font-medium">
@@ -269,12 +280,9 @@ export function CatalogueReportsView({
                         onChange={(event) => onReason(event.currentTarget.value)}
                       />
                     </label>
-                    <div className="flex flex-wrap gap-2">
-                      <Button variant="outline" onClick={() => onAct('dismiss')}>
-                        {m.moderation_dismiss()}
-                      </Button>
-                      <Button onClick={() => onAct('hide')}>{m.catalogue_reports_hide_subject()}</Button>
-                    </div>
+                    <Button className="justify-self-start" type="button" onClick={() => onAct('hide', selected.id)}>
+                      {m.catalogue_reports_hide_subject()}
+                    </Button>
                   </fieldset>
                 ) : null}
                 {canRestore && (selected.outcome === null || selected.outcome === 'actioned') ? (
@@ -287,7 +295,7 @@ export function CatalogueReportsView({
                         onChange={(event) => onReason(event.currentTarget.value)}
                       />
                     </label>
-                    <Button variant="outline" onClick={() => onAct('restore')}>
+                    <Button type="button" variant="outline" onClick={() => onAct('restore', selected.id)}>
                       {m.catalogue_reports_restore_subject()}
                     </Button>
                   </fieldset>
