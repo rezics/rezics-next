@@ -22,9 +22,10 @@ import { copyInventoryReturnHref } from './copy-reading-context/navigation';
 import { subjectHref } from '../subject/subject-href';
 import { withSubjectVisitReturn } from '../features/pages/subject-visit-navigation';
 import { Alert } from '@rezics/ui/shadcn/alert';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Menu } from '@rezics/ui/menu';
+import { cn } from '@rezics/ui/utils';
 import { EllipsisIcon } from 'lucide-react';
 
 import type { CopyProfile, CopySubjectResult } from './copies-profiles';
@@ -1321,21 +1322,15 @@ function LoadedCopiesPage({
         </PageHeading>
         <div className="flex flex-wrap items-center gap-3">
           <Exposure operation="copy.list">
-            <Button
-              variant="outline"
-              className={controlWrap}
-              nativeButton={false}
-              render={
-                <Link
-                  to="/library/loans"
-                  onClick={(event) => {
-                    if (!currentPage('copy.list')) event.preventDefault();
-                  }}
-                />
-              }
+            <Link
+              to="/library/loans"
+              className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
+              onClick={(event) => {
+                if (!currentPage('copy.list')) event.preventDefault();
+              }}
             >
               {m.library_copy_loans()}
-            </Button>
+            </Link>
           </Exposure>
           {page.inventoryState !== 'forbidden' && (!page.subjectId || page.profile?.kinds.length) ? (
             <Button

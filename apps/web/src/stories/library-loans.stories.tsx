@@ -117,6 +117,15 @@ export const ConflictRecovery: Story = {
 export const SelectedCopyCreation: Story = {
   name: 'Illustrative: record a loan for the selected copy',
   render: () => <LoansStory mode="copy" copy />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await main.findByRole('button', { name: m.library_copy_more_actions() });
+    await userEvent.click(await main.findByRole('link', { name: m.library_copy_loans() }));
+    await expect(await main.findByRole('heading', { level: 1, name: m.library_loans_heading() })).toBeVisible();
+    await userEvent.click(await main.findByRole('link', { name: m.library_loans_create() }));
+    await expect(await main.findByRole('heading', { level: 1, name: m.library_copy_heading() })).toBeVisible();
+    await expect(await main.findByRole('button', { name: m.library_copy_more_actions() })).toBeVisible();
+  },
   parameters: {
     docs: {
       description: {
