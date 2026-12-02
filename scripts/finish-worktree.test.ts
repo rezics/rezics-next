@@ -32,18 +32,21 @@ function git(cwd: string, ...args: string[]) {
   return result.stdout.trim();
 }
 
-function fixture() {
+function fixture(leaseWaitMs = 50) {
   mkdirSync(temporary, { recursive: true });
   const directory = mkdtempSync(join(temporary, 'finish-worktree-test-'));
   fixtures.push(directory);
   const origin = join(directory, 'origin.git');
   const root = join(directory, 'primary');
   const work = join(directory, 'task with spaces');
+  const stateDirectory = join(root, '.temp', 'goal');
+  const trainPath = join(stateDirectory, 'train.lease');
+  const taskPath = join(root, '.temp', 'finish-worktree', createHash('sha256').update(ref).digest('hex') + '.lease');
   const env = {
     ...process.env,
     GOAL_MAIN_CHECKOUT: root,
-    GOAL_STATE_DIRECTORY: join(root, '.temp', 'goal'),
-    GOAL_LOCAL_CONFIG: join(root, '.temp', 'goal', 'local.json'),
+    GOAL_STATE_DIRECTORY: stateDirectory,
+    GOAL_LOCAL_CONFIG: join(stateDirectory, 'local.json'),
     CLOSEOUT_TEST_PRIMARY: root,
   };
   git(directory, 'init', '--bare', origin);
@@ -59,6 +62,8 @@ function fixture() {
   git(root, 'remote', 'add', 'origin', origin);
   git(root, 'push', 'origin', 'dev');
   git(root, 'worktree', 'add', '-b', branch, work);
+  mkdirSync(stateDirectory, { recursive: true });
+  writeFileSync(env.GOAL_LOCAL_CONFIG, JSON.stringify({ policy: { leases: { waitMs: leaseWaitMs } } }));
   function commit(cwd: string, path: string, value: string) {
     writeFileSync(join(cwd, path), value + '\n');
     git(cwd, 'add', '--', path);
@@ -73,13 +78,15 @@ function fixture() {
     });
     return { status: result.status, message: result.stdout + result.stderr };
   }
+  const startFinish = () =>
+    Bun.spawn([process.execPath, '--no-env-file', script, branch], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' });
   const refs = () => ({
     local: git(root, 'for-each-ref', '--format=%(objectname)', ref),
     remote: git(origin, 'for-each-ref', '--format=%(objectname)', ref),
     live: git(origin, 'rev-parse', 'refs/heads/dev'),
     dev: git(root, 'rev-parse', 'refs/heads/dev'),
   });
-  return { origin, root, work, base, commit, finish, refs };
+  return { origin, root, work, base, trainPath, taskPath, commit, finish, startFinish, refs };
 }
 
 test('requires owner integration of divergent dev and publishes the exact reviewed source', () => {
@@ -163,12 +170,45 @@ test('the pre-push guard refuses a raw dev update before local integration', () 
   expect(f.refs()).toEqual({ dev: source, live: source, local: source, remote: '' });
 });
 
+test('waits for the writer and checks the new Origin dev before publishing', async () => {
+  const f = fixture(4_000);
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  const train = acquireDirectoryLease(f.trainPath);
+  const indexLock = join(f.root, '.git', 'index.lock');
+  writeFileSync(indexLock, '', { flag: 'wx' });
+  const finish = f.startFinish();
+  try {
+    const deadline = Date.now() + 2_000;
+    while (!existsSync(f.taskPath) && finish.exitCode === null && Date.now() < deadline) await Bun.sleep(10);
+    expect(existsSync(f.taskPath)).toBe(true);
+    expect(finish.exitCode).toBeNull();
+    expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: '' });
+
+    rmSync(indexLock);
+    const other = f.commit(f.root, 'other.txt', 'source from the active writer');
+    git(f.root, 'push', 'origin', 'dev');
+    train.release();
+
+    const message = await new Response(finish.stderr).text();
+    expect(await finish.exited, message).toBe(1);
+    expect(message).toContain('Integrate Origin dev ' + other);
+    expect(f.refs()).toEqual({ dev: other, live: other, local: source, remote: '' });
+    expect(existsSync(f.work)).toBe(true);
+    expect(existsSync(f.taskPath)).toBe(false);
+  } finally {
+    if (finish.exitCode === null) {
+      finish.kill();
+      await finish.exited;
+    }
+    train.release();
+  }
+});
+
 test('locally retires a published task while the train is held', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');
   const noUpdatePrimary = ['--no-update-primary'];
-  const trainPath = join(f.root, '.temp', 'goal', 'train.lease');
-  const train = acquireDirectoryLease(trainPath);
+  const train = acquireDirectoryLease(f.trainPath);
   try {
     expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('only retires tasks already published');
     expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: '' });
@@ -186,18 +226,19 @@ test('locally retires a published task while the train is held', () => {
     const published = f.commit(peer, 'later.txt', 'later dev source');
     git(peer, 'push', 'origin', 'dev');
     const tracking = git(f.root, 'rev-parse', 'refs/remotes/origin/dev');
-    expect(f.finish().message).toContain('Lease held: ' + trainPath);
+    const owner = readdirSync(f.trainPath);
+    const timeout = f.finish();
+    expect(timeout.status).toBe(1);
+    expect(timeout.message).toContain('Lease held after waiting 50ms: ' + f.trainPath);
+    expect(readdirSync(f.trainPath)).toEqual(owner);
+    expect(f.refs()).toEqual({ dev: f.base, live: published, local: source, remote: '' });
+    expect(existsSync(f.work)).toBe(true);
+    expect(existsSync(f.taskPath)).toBe(false);
 
-    const taskPath = join(
-      f.root,
-      '.temp',
-      'finish-worktree',
-      createHash('sha256').update(ref).digest('hex') + '.lease',
-    );
-    const task = acquireDirectoryLease(taskPath);
+    const task = acquireDirectoryLease(f.taskPath);
     try {
-      expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('Lease held: ' + taskPath);
-      expect(f.finish().message).toContain('Lease held: ' + taskPath);
+      expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('Lease held: ' + f.taskPath);
+      expect(f.finish().message).toContain('Lease held: ' + f.taskPath);
     } finally {
       task.release();
     }

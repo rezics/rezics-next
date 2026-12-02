@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { observeComposedReads, observeEngineRequest } from './composed-page-cost.ts';
 import type { Pool } from 'pg';
 import type { Access } from '../../../src/request/access.ts';
+import type { GeoServiceConfig } from '../../../src/composition/geo-transport.ts';
 import { createKernelCreditSearchSource } from '../../../src/composition/runtime-defaults.ts';
 import { startRelays } from '../../../src/events/relays.ts';
 import { subjectListingSource } from '../../../src/library/listing-counts.ts';
@@ -104,7 +105,7 @@ export interface ReleasedDiscoveryComposition {
   flushClock(): Promise<void>;
   onAccessReady(access: Access): void;
   service(installed: Parameters<typeof createKernel>[0], geo?: SearchGeoSource): ReturnType<typeof createSearchService>;
-  start(runtime: SemanticOutcomeDriver['fixtures']['runtime'], send: Request): Promise<void>;
+  start(runtime: SemanticOutcomeDriver['fixtures']['runtime'], send: Request, geo?: GeoServiceConfig): Promise<void>;
   close(deadline?: number): Promise<void>;
 }
 
@@ -442,7 +443,7 @@ export function releasedDiscoveryRuntime(
         },
       });
     },
-    start(runtime: SemanticOutcomeDriver['fixtures']['runtime'], send: Request): Promise<void> {
+    start(runtime: SemanticOutcomeDriver['fixtures']['runtime'], send: Request, geo?: GeoServiceConfig): Promise<void> {
       if (sealed || starting)
         return Promise.reject(new Error('Released discovery runtime start already attempted or closed'));
       const initialInstant = frozenInstant;
@@ -459,6 +460,7 @@ export function releasedDiscoveryRuntime(
           AUTH_JWKS_URL: runtime.authJwksUrl,
           OPENSEARCH_URL: proxy!.url,
           KERNEL_SEARCH_PREFIX: prefix,
+          ...(geo ? { KERNEL_GEO_SERVICE_URL: geo.baseUrl, KERNEL_GEO_SERVICE_TOKEN: geo.token } : {}),
           REZICS_MIXED_HOME_TIMING: process.env.REZICS_MIXED_HOME_TIMING,
           ...(subjectSubscriptionProtocol === 1 ? { KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL: '1' } : {}),
         });

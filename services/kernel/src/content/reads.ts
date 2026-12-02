@@ -55,6 +55,7 @@ import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource 
 import { prepareReadDecisions } from './access-port.ts';
 import { contentPostBenefitForPost, type ContentPostBenefit } from '../access/authenticated-benefit.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { withReadTransaction } from '../semantic/read.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { isErasedPlaceholder } from './model.ts';
@@ -483,28 +484,29 @@ async function batchSnapshot<T>(
   ids: readonly string[],
   context: Pick<ReadContext, 'deadline'>,
   work: (client: AccessClient, anchors: ReadonlyMap<number, Partition>) => Promise<T>,
+  snapshotClient?: AccessClient,
 ): Promise<{ value: T; anchors: ReadonlyMap<number, Partition> }> {
-  const poolGroups = new Map<Pool, Set<number>>([
-    [dependencies.pool, new Set(ids.map((id) => partitionOf(route(id))))],
-  ]);
+  const partitionNos = [...new Set(ids.map((id) => partitionOf(route(id))))];
+  async function readBound(client: AccessClient) {
+    const partitions = await readPartitions(client, partitionNos);
+    const anchors = new Map(partitions.map((partition) => [partition.partitionNo, partition]));
+    for (const partitionNo of partitionNos) {
+      const partition = anchors.get(partitionNo);
+      if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
+      if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
+    }
+    return { value: await work(client, anchors), anchors };
+  }
+  if (snapshotClient) return readBound(snapshotClient);
   return withReadConnection(dependencies.pool, context.deadline, async ({ client, uncertain, discard, retain }) => {
     let beginAttempted = false;
     try {
       beginAttempted = true;
       await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      const partitionNos = [...poolGroups.get(dependencies.pool)!];
-      const partitions = await readPartitions(client, partitionNos);
-      const anchors = new Map(partitions.map((partition) => [partition.partitionNo, partition]));
-      for (const partitionNo of partitionNos) {
-        const partition = anchors.get(partitionNo);
-        if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
-        if (partition.writeState === 'moved')
-          throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
-      }
-      const value = await work(client, anchors);
+      const result = await readBound(client);
       await client.query('COMMIT');
       beginAttempted = false;
-      return { value, anchors };
+      return result;
     } catch (error) {
       retain(error);
       if (beginAttempted) {
@@ -526,12 +528,14 @@ export async function prepareBoardPageDecisions(
   dependencies: ContentReadDependencies,
   context: ReadContext,
   includeReportInspection = false,
+  time?: AuthoritativeTime,
 ): Promise<ReadDecisions> {
   const actions = ['thread:read', 'post:read', 'board:read'];
   if (includeReportInspection) actions.push('moderation:read_reports');
   const input = {
     actor: context.actor,
     context: { pool: dependencies.pool, deadline: context.deadline },
+    ...(time === undefined ? {} : { time }),
   };
   try {
     // Realm ownership is discovered inside the candidate snapshot, so prepare
@@ -1041,21 +1045,28 @@ export async function readBoardPageCandidateSnapshot<T>(
   context: ReadContext,
   decisions: ReadDecisions,
   candidatePage: (client: AccessClient, partition: Partition) => Promise<T>,
+  snapshotClient?: AccessClient,
 ): Promise<Readonly<{ board: BoardView; anchor: Anchored<BoardView>; candidate: T }> | null> {
-  const observed = await batchSnapshot(dependencies, [boardId], context, async (client, anchors) => {
-    const partition = anchors.get(partitionOf(route(boardId)))!;
-    const boards = await batchRows(client, 'board', [batchKey(boardId)]);
-    const row = boards[0] ?? null;
-    const realms = row?.realm_id ? await batchRealms(client, [row.realm_id]) : [];
-    // Candidate identities are inert. Read the range before evaluating the two
-    // parent decisions, then discard it when either parent is hidden.
-    const candidate = await candidatePage(client, partition);
-    if (!row) return null;
-    const checked = await decideBoardAndRealms(client, decisions, context.actor, [row], realms);
-    const realmAllowed = !row.realm_id || checked.realms.get(row.realm_id) === true;
-    if (!checked.boards.get(row.id) || !realmAllowed) return null;
-    return { row, realm: realms[0] ?? null, candidate };
-  });
+  const observed = await batchSnapshot(
+    dependencies,
+    [boardId],
+    context,
+    async (client, anchors) => {
+      const partition = anchors.get(partitionOf(route(boardId)))!;
+      const boards = await batchRows(client, 'board', [batchKey(boardId)]);
+      const row = boards[0] ?? null;
+      const realms = row?.realm_id ? await batchRealms(client, [row.realm_id]) : [];
+      // Candidate identities are inert. Read the range before evaluating the two
+      // parent decisions, then discard it when either parent is hidden.
+      const candidate = await candidatePage(client, partition);
+      if (!row) return null;
+      const checked = await decideBoardAndRealms(client, decisions, context.actor, [row], realms);
+      const realmAllowed = !row.realm_id || checked.realms.get(row.realm_id) === true;
+      if (!checked.boards.get(row.id) || !realmAllowed) return null;
+      return { row, realm: realms[0] ?? null, candidate };
+    },
+    snapshotClient,
+  );
   if (!observed.value) return null;
   const partition = observed.anchors.get(partitionOf(route(boardId)))!;
   const anchor = { partition, epoch: partition.epoch, position: partition.position };
@@ -1204,6 +1215,7 @@ export async function discloseBoardPageThreads(
   decisions: ReadDecisions,
   query = '',
   inputSubjectScope?: { subjectId: string; placeId: string },
+  snapshotClient?: AccessClient,
 ): Promise<
   Readonly<{
     items: readonly Anchored<ThreadView | null>[];
@@ -1220,180 +1232,193 @@ export async function discloseBoardPageThreads(
   const ids = [boardId, ...threadIds];
   if (baseline.realmId) ids.push(baseline.realmId);
   if (subjectScope) for (const threadId of threadIds) await dependencies.disclosureBarrier?.({ threadId });
-  const result = await batchSnapshot(dependencies, ids, context, async (client, anchors) => {
-    const currentBoards = await batchRows(client, 'board', [batchKey(boardId)]);
-    const currentBoard = currentBoards[0];
-    if (!currentBoard || signature(currentBoard) !== signature(boardRowFromView(baseline)))
-      return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
-    if (subjectScope && (currentBoard.realm_id ?? GLOBAL_CONTEXT) !== subjectScope.placeId)
-      return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
-    const realms = currentBoard.realm_id ? await batchRealms(client, [currentBoard.realm_id]) : [];
-    const parentChecks = await decideBoardAndRealms(client, decisions, context.actor, [currentBoard], realms);
-    if (!parentChecks.boards.get(boardId) || (currentBoard.realm_id && !parentChecks.realms.get(currentBoard.realm_id)))
-      return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
+  const result = await batchSnapshot(
+    dependencies,
+    ids,
+    context,
+    async (client, anchors) => {
+      const currentBoards = await batchRows(client, 'board', [batchKey(boardId)]);
+      const currentBoard = currentBoards[0];
+      if (!currentBoard || signature(currentBoard) !== signature(boardRowFromView(baseline)))
+        return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
+      if (subjectScope && (currentBoard.realm_id ?? GLOBAL_CONTEXT) !== subjectScope.placeId)
+        return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
+      const realms = currentBoard.realm_id ? await batchRealms(client, [currentBoard.realm_id]) : [];
+      const parentChecks = await decideBoardAndRealms(client, decisions, context.actor, [currentBoard], realms);
+      if (
+        !parentChecks.boards.get(boardId) ||
+        (currentBoard.realm_id && !parentChecks.realms.get(currentBoard.realm_id))
+      )
+        return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
 
-    // Parent authorities pass in this same snapshot before any thread chain row is read.
-    const threads = await batchRows(
-      client,
-      'thread',
-      threadIds.map((id) => batchKey(id)),
-    );
-    const byThread = new Map(threads.map((row) => [row.id, row]));
-    const posts = await batchRows(
-      client,
-      'post',
-      threads.filter((row) => row.first_post_id).map((row) => batchKey(row.first_post_id!, row.id)),
-    );
-    const postByThread = new Map(posts.map((row) => [row.thread_id!, row]));
-    const revisions = await batchRows(
-      client,
-      'revision',
-      posts.filter((row) => row.head_id).map((row) => batchKey(row.head_id!, row.thread_id!)),
-    );
-    const revisionByPost = new Map(revisions.map((row) => [row.parent_id!, row]));
-    const threadTombstone = new Map<string, boolean>();
-    const postTombstone = new Map<string, boolean>();
-    const postPlaceholder = new Map<string, boolean>();
-    const postWithheld = new Map<string, boolean>();
-    for (const [id, post] of postByThread) {
-      const revision = revisionByPost.get(post.id);
-      const erased = post.availability === 'erased' || revision?.availability === 'erased';
-      const withheld = !erased && isCommittedWithheldReference(post);
-      threadTombstone.set(id, erased);
-      postTombstone.set(post.id, erased || withheld || post.availability === 'erased');
-      postPlaceholder.set(post.id, post.availability === 'erased' || withheld);
-      postWithheld.set(post.id, withheld);
-    }
-    const threadFloor = new Map(
-      threads.map((row) => [row.id, contentFloor(row, threadTombstone.get(row.id) ?? false, false)]),
-    );
-    const postFloor = new Map(
-      posts.map((row) => [
-        row.id,
-        contentFloor(
-          row,
-          postTombstone.get(row.id) ?? false,
-          postPlaceholder.get(row.id) ?? false,
-          postWithheld.get(row.id) ?? false,
-          revisionByPost.get(row.id)?.revision_restriction ?? null,
-        ),
-      ]),
-    );
-    const threadAccess = threads.length
-      ? await decisions.decide(client, {
-          action: 'thread:read',
-          resourceType: 'content.thread',
-          ids: threads.map((row) => row.id),
-          eligibility: async (_client, ids2) =>
-            Object.fromEntries(ids2.map((id) => [id, threadFloor.get(id) === true])),
-        })
-      : {};
-    const postAccess = posts.length
-      ? await decisions.decide(client, {
-          action: 'post:read',
-          resourceType: 'content.post',
-          ids: posts.map((row) => row.id),
-          eligibility: async (_client, ids2) => Object.fromEntries(ids2.map((id) => [id, postFloor.get(id) === true])),
-        })
-      : {};
-    const passed: string[] = [];
-    for (const id of threadIds) {
-      const thread = byThread.get(id);
-      const post = postByThread.get(id);
-      const revision = post ? revisionByPost.get(post.id) : undefined;
-      const erased = !!post && (post.availability === 'erased' || revision?.availability === 'erased');
-      const withheld = !!postWithheld.get(post?.id ?? '');
-      if (
-        !thread ||
-        !post ||
-        !revision ||
-        thread.board_id !== boardId ||
-        (subjectScope && !revision.subject_ids.includes(subjectScope.subjectId)) ||
-        !decisionAllowed(thread, threadAccess[id], context.actor, threadTombstone.get(id) ?? false) ||
-        !decisionAllowed(post, postAccess[post.id], context.actor, postTombstone.get(post.id) ?? false) ||
-        revision.revision_restriction === 'hard' ||
-        (erased && postAccess[post.id]?.explicit !== true && thread.visibility === 'taken_down')
-      )
-        continue;
-      if (
-        query &&
-        (expectedRevisions.get(id) !== revision.id ||
-          post.availability !== 'available' ||
-          revision.availability !== 'available')
-      )
-        continue;
-      if (withheld && !postPlaceholder.get(post.id)) continue;
-      passed.push(id);
-    }
-    let matched = new Set(passed);
-    if (query && passed.length) {
-      const matchKeys = passed.map((id) => {
+      // Parent authorities pass in this same snapshot before any thread chain row is read.
+      const threads = await batchRows(
+        client,
+        'thread',
+        threadIds.map((id) => batchKey(id)),
+      );
+      const byThread = new Map(threads.map((row) => [row.id, row]));
+      const posts = await batchRows(
+        client,
+        'post',
+        threads.filter((row) => row.first_post_id).map((row) => batchKey(row.first_post_id!, row.id)),
+      );
+      const postByThread = new Map(posts.map((row) => [row.thread_id!, row]));
+      const revisions = await batchRows(
+        client,
+        'revision',
+        posts.filter((row) => row.head_id).map((row) => batchKey(row.head_id!, row.thread_id!)),
+      );
+      const revisionByPost = new Map(revisions.map((row) => [row.parent_id!, row]));
+      const threadTombstone = new Map<string, boolean>();
+      const postTombstone = new Map<string, boolean>();
+      const postPlaceholder = new Map<string, boolean>();
+      const postWithheld = new Map<string, boolean>();
+      for (const [id, post] of postByThread) {
+        const revision = revisionByPost.get(post.id);
+        const erased = post.availability === 'erased' || revision?.availability === 'erased';
+        const withheld = !erased && isCommittedWithheldReference(post);
+        threadTombstone.set(id, erased);
+        postTombstone.set(post.id, erased || withheld || post.availability === 'erased');
+        postPlaceholder.set(post.id, post.availability === 'erased' || withheld);
+        postWithheld.set(post.id, withheld);
+      }
+      const threadFloor = new Map(
+        threads.map((row) => [row.id, contentFloor(row, threadTombstone.get(row.id) ?? false, false)]),
+      );
+      const postFloor = new Map(
+        posts.map((row) => [
+          row.id,
+          contentFloor(
+            row,
+            postTombstone.get(row.id) ?? false,
+            postPlaceholder.get(row.id) ?? false,
+            postWithheld.get(row.id) ?? false,
+            revisionByPost.get(row.id)?.revision_restriction ?? null,
+          ),
+        ]),
+      );
+      const threadAccess = threads.length
+        ? await decisions.decide(client, {
+            action: 'thread:read',
+            resourceType: 'content.thread',
+            ids: threads.map((row) => row.id),
+            eligibility: async (_client, ids2) =>
+              Object.fromEntries(ids2.map((id) => [id, threadFloor.get(id) === true])),
+          })
+        : {};
+      const postAccess = posts.length
+        ? await decisions.decide(client, {
+            action: 'post:read',
+            resourceType: 'content.post',
+            ids: posts.map((row) => row.id),
+            eligibility: async (_client, ids2) =>
+              Object.fromEntries(ids2.map((id) => [id, postFloor.get(id) === true])),
+          })
+        : {};
+      const passed: string[] = [];
+      for (const id of threadIds) {
+        const thread = byThread.get(id);
+        const post = postByThread.get(id);
+        const revision = post ? revisionByPost.get(post.id) : undefined;
+        const erased = !!post && (post.availability === 'erased' || revision?.availability === 'erased');
+        const withheld = !!postWithheld.get(post?.id ?? '');
+        if (
+          !thread ||
+          !post ||
+          !revision ||
+          thread.board_id !== boardId ||
+          (subjectScope && !revision.subject_ids.includes(subjectScope.subjectId)) ||
+          !decisionAllowed(thread, threadAccess[id], context.actor, threadTombstone.get(id) ?? false) ||
+          !decisionAllowed(post, postAccess[post.id], context.actor, postTombstone.get(post.id) ?? false) ||
+          revision.revision_restriction === 'hard' ||
+          (erased && postAccess[post.id]?.explicit !== true && thread.visibility === 'taken_down')
+        )
+          continue;
+        if (
+          query &&
+          (expectedRevisions.get(id) !== revision.id ||
+            post.availability !== 'available' ||
+            revision.availability !== 'available')
+        )
+          continue;
+        if (withheld && !postPlaceholder.get(post.id)) continue;
+        passed.push(id);
+      }
+      let matched = new Set(passed);
+      if (query && passed.length) {
+        const matchKeys = passed.map((id) => {
+          const post = postByThread.get(id)!;
+          const revision = revisionByPost.get(post.id)!;
+          return { route: route(post.id), thread_id: id, post_id: post.id, revision_id: revision.id };
+        });
+        const parameters = { keys: JSON.stringify(matchKeys), query };
+        const rows = await client.query<{ thread_id: string; matches: boolean }>(
+          matchThreadTextBatch.sql,
+          matchThreadTextBatch.params.map((name) => parameters[name as keyof typeof parameters]),
+        );
+        matched = new Set(rows.rows.filter((row) => row.matches).map((row) => row.thread_id));
+      }
+      const bodyIds = passed.filter((id) => {
+        if (!matched.has(id)) return false;
         const post = postByThread.get(id)!;
         const revision = revisionByPost.get(post.id)!;
-        return { route: route(post.id), thread_id: id, post_id: post.id, revision_id: revision.id };
+        return !postWithheld.get(post.id) && post.availability === 'available' && revision.availability === 'available';
       });
-      const parameters = { keys: JSON.stringify(matchKeys), query };
-      const rows = await client.query<{ thread_id: string; matches: boolean }>(
-        matchThreadTextBatch.sql,
-        matchThreadTextBatch.params.map((name) => parameters[name as keyof typeof parameters]),
+      const bodies = await batchRows(
+        client,
+        'revision',
+        bodyIds.map((id) => {
+          const post = postByThread.get(id)!;
+          return batchKey(revisionByPost.get(post.id)!.id, id);
+        }),
+        true,
       );
-      matched = new Set(rows.rows.filter((row) => row.matches).map((row) => row.thread_id));
-    }
-    const bodyIds = passed.filter((id) => {
-      if (!matched.has(id)) return false;
-      const post = postByThread.get(id)!;
-      const revision = revisionByPost.get(post.id)!;
-      return !postWithheld.get(post.id) && post.availability === 'available' && revision.availability === 'available';
-    });
-    const bodies = await batchRows(
-      client,
-      'revision',
-      bodyIds.map((id) => {
+      const bodyByPost = new Map(bodies.map((row) => [row.parent_id!, row]));
+      const output = new Map<string, ThreadView | null>();
+      for (const id of passed) {
+        const thread = byThread.get(id)!;
         const post = postByThread.get(id)!;
-        return batchKey(revisionByPost.get(post.id)!.id, id);
-      }),
-      true,
-    );
-    const bodyByPost = new Map(bodies.map((row) => [row.parent_id!, row]));
-    const output = new Map<string, ThreadView | null>();
-    for (const id of passed) {
-      const thread = byThread.get(id)!;
-      const post = postByThread.get(id)!;
-      const revision = bodyByPost.get(post.id) ?? revisionByPost.get(post.id);
-      if (!revision) continue;
-      const erased = post.availability === 'erased' || revision.availability === 'erased';
-      const withheld = !!postWithheld.get(post.id);
-      const explicit = postAccess[post.id]?.explicit === true;
-      let item: PostEntry | null =
-        erased && !explicit ? erasedPlaceholder(post) : itemView(post, revision, erased, withheld);
-      if (!item) continue;
-      if (context.actor.kind === 'account' && context.actor.accountId === post.author_id) {
-        const until = post.deleted_at ? post.deleted_at.getTime() + 30 * 86400000 : 0;
-        if (item.availability === 'erased' && post.restorable && until > dependencies.clock().getTime())
-          item = { ...item, restorableUntil: new Date(until).toISOString() };
-        if (item.availability === 'withheld' && post.decision_id) item = { ...item, decisionId: post.decision_id };
+        const revision = bodyByPost.get(post.id) ?? revisionByPost.get(post.id);
+        if (!revision) continue;
+        const erased = post.availability === 'erased' || revision.availability === 'erased';
+        const withheld = !!postWithheld.get(post.id);
+        const explicit = postAccess[post.id]?.explicit === true;
+        let item: PostEntry | null =
+          erased && !explicit ? erasedPlaceholder(post) : itemView(post, revision, erased, withheld);
+        if (!item) continue;
+        if (context.actor.kind === 'account' && context.actor.accountId === post.author_id) {
+          const until = post.deleted_at ? post.deleted_at.getTime() + 30 * 86400000 : 0;
+          if (item.availability === 'erased' && post.restorable && until > dependencies.clock().getTime())
+            item = { ...item, restorableUntil: new Date(until).toISOString() };
+          if (item.availability === 'withheld' && post.decision_id) item = { ...item, decisionId: post.decision_id };
+        }
+        output.set(id, {
+          id: thread.id,
+          route: route(thread.id),
+          authorId: thread.author_id!,
+          kind: thread.thread_kind!,
+          title: erased ? null : thread.title,
+          licence: revision.licence,
+          subjectIds: revision.subject_ids,
+          boardId: thread.board_id!,
+          visibility: thread.visibility,
+          securityRevision: thread.security_revision,
+          availability: thread.availability,
+          createdAt: thread.created_at.toISOString(),
+          firstPost: item,
+        });
+        contentSourceWitnesses.set(output.get(id)!, fingerprint({ thread, posts: [post], revision })!);
       }
-      output.set(id, {
-        id: thread.id,
-        route: route(thread.id),
-        authorId: thread.author_id!,
-        kind: thread.thread_kind!,
-        title: erased ? null : thread.title,
-        licence: revision.licence,
-        subjectIds: revision.subject_ids,
-        boardId: thread.board_id!,
-        visibility: thread.visibility,
-        securityRevision: thread.security_revision,
-        availability: thread.availability,
-        createdAt: thread.created_at.toISOString(),
-        firstPost: item,
-      });
-      contentSourceWitnesses.set(output.get(id)!, fingerprint({ thread, posts: [post], revision })!);
-    }
-    return { items: output, parentAllowed: true };
-  });
+      return { items: output, parentAllowed: true };
+    },
+    snapshotClient,
+  );
   for (const [id, thread] of result.value.items) {
-    if (thread) {
+    // A population count stays inside its bounded snapshot and consumes only the requested
+    // criterion, authorized separately by the outer Subject review request. Other citation
+    // metadata never leaves this scope or takes a foreign read connection here.
+    if (thread && !snapshotClient) {
       const current = await readableCitation(dependencies, context, thread);
       const witness = contentSourceWitness(thread);
       if (witness) {
@@ -2281,6 +2306,39 @@ export function readSubjectThreads(
 ): Promise<readonly Anchored<ThreadView | null>[]> {
   return discloseThreadBatch(dependencies, threadIds, context, { subjectId, placeId });
 }
+
+/** For a bounded total, read the candidate range and ordinary Content disclosure from a single physical cut. */
+export async function withSubjectThreadPopulation<T>(
+  dependencies: ContentReadDependencies,
+  context: ReadContext,
+  subjectId: string,
+  placeId: string,
+  read: (
+    client: AccessClient,
+    disclose: (ids: readonly ThreadId[]) => Promise<readonly Anchored<ThreadView | null>[]>,
+    time: AuthoritativeTime,
+  ) => Promise<T>,
+): Promise<T> {
+  // Prepare the actor once before pinning the Content checkout. Every batch checks the
+  // same database instant and uses the selected snapshot to verify the prepared evidence.
+  const time = await readNativeAccessTime({ pool: dependencies.pool, deadline: context.deadline }, dependencies.clock);
+  try {
+    const prepared = await prepareBoardPageDecisions(dependencies, context, false, time);
+    const decisions: ReadDecisions = { decide: (client, input) => prepared.decide(client, input, time) };
+    return await withReadTransaction(
+      dependencies.pool,
+      (client) =>
+        read(
+          client,
+          (ids) => discloseThreadBatch(dependencies, ids, context, { subjectId, placeId }, { client, decisions }),
+          time,
+        ),
+      context.deadline,
+    );
+  } finally {
+    releaseOperationalTime(time);
+  }
+}
 /** Internal exact-opening evidence. This shares the ordinary native resources,
  * board observation, ancestry, account fences and Access evaluator. It loads no
  * document bytes and cannot enumerate candidates or establish census coverage.
@@ -2999,6 +3057,7 @@ async function discloseThreadBatch(
   inputThreadIds: readonly ThreadId[],
   inputContext: ReadContext,
   inputSubjectScope?: { subjectId: string; placeId: string },
+  snapshot?: { client: AccessClient; decisions: ReadDecisions },
 ): Promise<readonly Anchored<ThreadView | null>[]> {
   if (inputThreadIds.length > 200) throw new RangeError('At most 200 disclosure candidates');
   const threadIds = [...inputThreadIds];
@@ -3006,7 +3065,7 @@ async function discloseThreadBatch(
   const hint = subjectScope ? undefined : boardDisclosureHint.getStore();
   if (threadIds.length === 0 && !hint) return [];
   const context: ReadContext = { ...inputContext };
-  const decisions = hint?.decisions ?? (await prepareBoardPageDecisions(dependencies, context));
+  const decisions = snapshot?.decisions ?? hint?.decisions ?? (await prepareBoardPageDecisions(dependencies, context));
   if (hint) {
     const disclosed = await discloseBoardPageThreads(
       dependencies,
@@ -3025,18 +3084,24 @@ async function discloseThreadBatch(
   // The compatibility caller may supply candidates from more than one board.
   // Discover only their current container keys in one batched snapshot, then
   // disclose each board's complete set in one final snapshot.
-  const discovery = await batchSnapshot(dependencies, threadIds, context, async (client) => {
-    const rows = await batchRows(
-      client,
-      'thread',
-      threadIds.map((id) => batchKey(id)),
-    );
-    const boardByThread = new Map<string, string>();
-    for (const row of rows) {
-      if (row.board_id) boardByThread.set(row.id, row.board_id);
-    }
-    return boardByThread;
-  });
+  const discovery = await batchSnapshot(
+    dependencies,
+    threadIds,
+    context,
+    async (client) => {
+      const rows = await batchRows(
+        client,
+        'thread',
+        threadIds.map((id) => batchKey(id)),
+      );
+      const boardByThread = new Map<string, string>();
+      for (const row of rows) {
+        if (row.board_id) boardByThread.set(row.id, row.board_id);
+      }
+      return boardByThread;
+    },
+    snapshot?.client,
+  );
   const groups = new Map<string, string[]>();
   for (const id of threadIds) {
     const boardId = discovery.value.get(id);
@@ -3047,7 +3112,14 @@ async function discloseThreadBatch(
   }
   const results = new Map<string, Anchored<ThreadView | null>>();
   for (const [boardId, ids] of groups) {
-    const parent = await readBoardPageCandidateSnapshot(dependencies, boardId, context, decisions, async () => null);
+    const parent = await readBoardPageCandidateSnapshot(
+      dependencies,
+      boardId,
+      context,
+      decisions,
+      async () => null,
+      snapshot?.client,
+    );
     const anchorFor = (id: string): AnchoredPosition => {
       const partition = discovery.anchors.get(partitionOf(route(id)))!;
       return { partition, epoch: partition.epoch, position: partition.position };
@@ -3066,6 +3138,7 @@ async function discloseThreadBatch(
       decisions,
       '',
       subjectScope,
+      snapshot?.client,
     );
     ids.forEach((id, index) => results.set(id, disclosed.items[index]!));
   }

@@ -390,7 +390,10 @@ export class HostedReleasePreparationVisit {
         pending: frozen,
         stageId: frozen.stageId,
       });
-      if (frozen.kind === 'start') this.options.locate?.(frozen.stageId);
+      if (frozen.kind === 'start') {
+        this.options.locate?.(frozen.stageId);
+        if (!this.current(request)) return;
+      }
       const result = await this.options.native.command(frozen, request.signal, this.options.csrfToken);
       if (!this.current(request)) return;
       const active = this.state as Extract<ReleaseState, { kind: 'active' }>;
@@ -474,7 +477,6 @@ export class HostedReleasePreparationVisit {
         this.update({ ...state, selection: null, busy: false, error: result.error });
         return;
       }
-      this.options.locate?.(null);
       this.update({
         ...state,
         owner: result.value,
@@ -488,6 +490,7 @@ export class HostedReleasePreparationVisit {
         busy: false,
         error: null,
       });
+      this.options.locate?.(null);
     } finally {
       if (this.request === request) this.request = null;
     }

@@ -66,6 +66,13 @@ thread on the current page. Each expandable group shows its loaded unread count.
 and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
 restoring focus. The account unread summary continues to use its own native observation.
 
+On the Unread list, a focused Mark as read or row retry button keeps keyboard focus while pending. When the
+confirmed notice leaves the refreshed page, focus moves to the first surviving Mark as read button that was
+visible after it in the list. If the original conversation group dissolves or no visible successor remains,
+focus returns to the Inbox heading. This handoff uses only the loaded rows and preserves disclosure state.
+Moving focus, using the pointer or leaving the current viewer or page cancels the handoff. Command and refresh
+failures keep their existing recovery controls. A second acknowledgement requires another activation.
+
 **Decision:** Native All/Unread and the optional Mention filter are part of the Inbox page identity. Duplicate notice IDs on one page keep native order
 and the latest details; a successful page replaces the retained window rather than accumulating earlier rows.
 
@@ -166,3 +173,12 @@ The actor, destination and adapter behavior remains covered by inbox-native-tria
 inbox-list-rows, inbox-read, inbox-watch, inbox-session-authority, pagination and recorded-response suites. Landing
 checks the Web workspace's two official TypeScript programs; native, browser and root acceptance remain with
 integration.
+
+## Completing an exact notice
+
+When a keyboard or assistive-technology activation starts on the focused Mark as read button, the button holds
+focus while the command is pending and suppresses repeat activation. On confirmation the detail moves focus to
+the admitted destination, or to Back to Inbox with the original filters and cursor when the notice has no
+destination. The handoff requires the same button to still hold focus in the current detail. Pointer activation
+and moving focus while waiting leave the reader in control. Following the link takes a separate activation.
+[Interaction research](../../../../docs/research/inbox-notice-continuation-astra.md)

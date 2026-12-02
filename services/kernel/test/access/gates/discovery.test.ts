@@ -62,6 +62,7 @@ const clientScopes = [
   'exposure:open',
   'exposure:close',
   'gate:any',
+  'geo:read',
   fixtureAction,
   siblingAction,
   ...libraryScopes,
@@ -484,6 +485,47 @@ test('Geo exposes only the exact group held directly by the actor and any delega
   } finally {
     await pool.query('DELETE FROM access.resource_grant WHERE transaction_id = $1', [transactionId]);
     clockTime = clock;
+  }
+}, 120_000);
+
+test('the mounted Geo query observes a direct grant and revocation with private responses', async () => {
+  const clock = clockTime;
+  clockTime = new Date(Date.now() - 1000);
+  const action = `gate:${GEO_READ_GATE}`;
+  const revoke = () =>
+    post('/v1/grants:revoke', staff.bearer, {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: ordinary.accountId },
+      actions: [action],
+      valid: '(,)',
+    });
+  let granted = false;
+  try {
+    const bearer = await issue(ordinary.email, ['geo:read']);
+    async function expectQuery(status: number, code: string) {
+      const result = await post('/v1/geo/query', bearer, { window: { kind: 'contains', point: [139.7, 35.6] } });
+      expect(result.response.status).toBe(status);
+      expect(result.response.headers.get('cache-control')).toBe('private, no-store');
+      expect(result.body).toMatchObject({ code });
+    }
+    await expectQuery(403, 'platform_closed');
+
+    await grant(staff.bearer, ordinary.accountId, action);
+    granted = true;
+    // This Kernel fixture omits the Geo producer, so reaching its reader yields dependency_unavailable.
+    await expectQuery(503, 'dependency_unavailable');
+
+    const revoked = await revoke();
+    expect(revoked.response.status).toBe(200);
+    granted = false;
+    clockTime = new Date();
+    await expectQuery(403, 'platform_closed');
+  } finally {
+    try {
+      if (granted) await revoke();
+    } finally {
+      clockTime = clock;
+    }
   }
 }, 120_000);
 

@@ -46,7 +46,9 @@ Collection detail URLs with an exact ID. Subject links can carry an exact `realm
 carry `layout=grid` or `layout=list`. Android forwards the accepted address to the existing Web Router. A warm
 reopen of the current address rereads it so the Web route applies current access. Android Back follows WebView
 history and skips the internal sign-in documents. Signed-out and revoked access use the shared Web route states.
-External Web navigation with a user gesture opens outside the WebView.
+External Web navigation with a user gesture opens outside the WebView. If Android delivers a supported Website's
+Subject or Collection link whose route details are outside the native profile, Android opens the original URL in an
+external HTTPS handler.
 
 ## System-browser sign-in
 

@@ -1,12 +1,15 @@
 import type { Preview } from '@storybook/react-vite';
 import { useEffect, type ReactNode } from 'react';
-import { configure } from 'storybook/test';
+import { configure, sb } from 'storybook/test';
 import { setLocale } from '../src/paraglide/runtime.js';
 import './preview.css';
 import { setFakeAdmitted } from '../src/kernel/fake';
 import { connectedStoryProviders } from '../src/stories/connected-story';
 import { pageRenderBinding } from '../src/features/catalogue/page-render-binding';
 import { installSemanticRenderPort } from '../src/features/pages/subject-page-application';
+
+// Signup replaces its widget configuration only while its synthetic fixture is active.
+sb.mock(import('../../auth/src/turnstile.ts'), { spy: true });
 
 configure({ asyncUtilTimeout: 15_000 });
 installSemanticRenderPort(pageRenderBinding);

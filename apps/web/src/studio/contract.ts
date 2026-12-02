@@ -219,6 +219,8 @@ export type StudioInput = Readonly<{
  */
 export interface StudioPort {
   isCurrent(): boolean;
+  /** Only the exact never-published Hosted Book opening admits catalogue Subject editing. */
+  canEditBookCatalogueSubjects?(postId: string): boolean;
   /** The account of the current native visit for device-local draft preferences. */
   draftDeviceAccount?(): string | null;
   documents(

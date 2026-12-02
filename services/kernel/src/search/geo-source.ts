@@ -15,7 +15,7 @@ type NativeCandidate = { location: GeoLocation; cursor: string };
 type GeoDisclosure = { admitted: ReadonlyMap<string, unknown>; verify(): Promise<void> };
 
 export interface SearchGeoProjection {
-  observe(deadline: number): Promise<Marker>;
+  observe(deadline: number): Promise<Marker & { validityBoundary: string | null }>;
   verify(marker: Marker, deadline: number): Promise<void>;
   candidates(
     input: GeoQuery,
@@ -34,6 +34,7 @@ export type SearchGeoDependencies = {
   pool: Pool;
   projection: SearchGeoProjection;
   admit(reader: LeafOptions): Promise<void>;
+  readerAuthority(reader: LeafOptions): Promise<{ basis: string } | null>;
   disclose(reader: LeafOptions, versions: readonly LocationVersion[]): Promise<GeoDisclosure>;
   discloseAdministrative(
     reader: LeafOptions,
@@ -63,7 +64,8 @@ async function project<T>(read: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof ProblemError) {
       if (error.code === 'stale_cursor') restart();
-      if (error.code === 'invalid_request' || error.code === 'deadline_exceeded') throw error;
+      if (error.code === 'invalid_request' || error.code === 'deadline_exceeded' || error.code === 'forbidden')
+        throw error;
     }
     if (error instanceof Error && error.name === 'GeoProjectionChangedError') restart();
     if (error instanceof Error && error.name === 'GeoInputError')
@@ -128,9 +130,17 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
       const { actor, deadline } = reader;
       if (actor?.kind !== 'account') throw new ProblemError('platform_closed');
       await deps.admit(reader);
+      const authority = await project(() => deps.readerAuthority(reader));
+      if (!authority) throw indexNotReady();
       const administrative = window.kind === 'administrativeArea';
       const verifyArea = administrative ? await withArea(deps, reader, actor, window.subjectId) : undefined;
-      const marker = await project(() => projection.observe(deadline));
+      const { generation, asOf, validityBoundary } = await project(() => projection.observe(deadline));
+      if (
+        validityBoundary !== null &&
+        (typeof validityBoundary !== 'string' || !/^-?\d{1,16}(?:\.\d{1,6})?$/.test(validityBoundary))
+      )
+        throw indexNotReady();
+      const marker = { generation, asOf };
       const checks: (() => Promise<void>)[] = [];
       const markers = new Map([[marker.asOf, marker]]);
       const disclose = async (locations: readonly GeoLocation[]) => {
@@ -185,11 +195,20 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
           if (candidates.length > 0) return { candidates, exhausted: false };
           cursor = page.next;
         }
-        throw indexNotReady();
+        if (!cursor) throw indexNotReady();
+        return { candidates, exhausted: false, frontier: JSON.stringify([position.marker.asOf, cursor]) };
       }
       const administrativeCandidates = deps.administrativeCandidates;
       const observation: SearchGeoObservation = {
-        basis: canonicalize([marker.generation, actor.accountId, actor.requestedBy, actor.clientId, actor.authnEpoch])!,
+        basis: canonicalize([
+          marker.generation,
+          validityBoundary,
+          actor.accountId,
+          actor.requestedBy,
+          actor.clientId,
+          actor.authnEpoch,
+          authority.basis,
+        ])!,
         ...(administrative ? {} : { prefix: (after: string | null, limit: number) => prefix(window, after, limit) }),
         async match(ids) {
           if (ids.length > GEO_SEARCH_PREFIX_LIMIT) throw indexNotReady();
@@ -220,6 +239,8 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
           for (const cut of markers.values()) await project(() => projection.verify(cut, deadline));
           if (verifyArea) await project(verifyArea);
           for (const check of checks) await project(check);
+          const latest = await project(() => deps.readerAuthority(reader));
+          if (latest?.basis !== authority.basis) return false;
           await deps.admit(reader);
           return true;
         },

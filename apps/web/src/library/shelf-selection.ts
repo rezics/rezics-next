@@ -26,7 +26,7 @@ export type ShelfLabelIntent = {
 export type ShelfLabelOutcome = {
   subjectId: string;
   title: string;
-  status: 'assigned' | 'removed' | 'unchanged' | 'conflicted' | 'failed' | 'unknown' | 'not-attempted';
+  status: 'assigned' | 'removed' | 'unchanged' | 'invalid' | 'conflicted' | 'failed' | 'unknown' | 'not-attempted';
   reason?: 'capacity' | 'closed' | 'signed-out' | 'unavailable';
 };
 

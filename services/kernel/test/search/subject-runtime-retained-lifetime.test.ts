@@ -433,6 +433,10 @@ test('the Book pointer is selected only for a positive title, tag and word-count
   };
   const request = { representation: 'discovery-v1' as const, text: 'Winter Tide', filter };
   expect(isBookViewRequest(request)).toBe(true);
+  expect(isBookViewRequest({ ...request, filter: { and: [filter] } })).toBe(true);
+  expect(isBookViewRequest({ ...request, filter: { and: [filter.and[0], { and: filter.and.slice(1) }] } })).toBe(true);
+  expect(isBookViewRequest({ ...request, filter: { and: [{ or: filter.and }] } })).toBe(false);
+  expect(isBookViewRequest({ ...request, filter: { and: [filter, { and: [] }] } })).toBe(false);
   expect(isBookViewRequest({ ...request, filter: { not: filter } })).toBe(false);
   expect(isBookViewRequest({ ...request, filter: { and: [...filter.and, { kind: { in: ['schema:Book'] } }] } })).toBe(
     false,

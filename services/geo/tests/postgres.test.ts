@@ -376,6 +376,45 @@ describe.skipIf(!databaseUrl)('Geo PostGIS integration (GEO_TEST_DATABASE_URL)',
     ]);
   });
 
+  test('resumes old observations until a selected validity boundary passes', async () => {
+    const query = { window: { kind: 'viewport', bbox: [40, -44, 41, -43] } } satisfies GeoQuery;
+    const observed = await geo.observeProjection();
+    const now = Date.parse(observed.asOf);
+    const previous = { generation: observed.generation, asOf: new Date(now - 5 * 60_000).toISOString() };
+    await geo.verifyProjection(previous);
+    expect((await geo.candidates(query, previous)).marker).toEqual(previous);
+    const expired = { ...previous, asOf: new Date(now - 16 * 60_000).toISOString() };
+    await expect(geo.verifyProjection(expired)).rejects.toThrow(GeoProjectionChangedError);
+
+    const validFrom = new Date(now - 4 * 60_000).toISOString();
+    const validUntil = new Date(now - 3 * 60_000).toISOString();
+    const starts = selection(point(40.25, -43.5), { validFrom });
+    const ends = selection(point(40.75, -43.5), { validUntil });
+    try {
+      await adopt(starts);
+      const afterStart = await geo.observeProjection();
+      expect(afterStart.validityBoundary).toBe((Date.parse(validFrom) / 1000).toFixed(6));
+      const beforeStart = { generation: afterStart.generation, asOf: previous.asOf };
+      const atStart = { ...beforeStart, asOf: validFrom };
+      await expect(geo.candidates(query, beforeStart)).rejects.toThrow(GeoProjectionChangedError);
+      await geo.verifyProjection(atStart);
+
+      await adopt(ends);
+      const afterEnd = await geo.observeProjection();
+      expect(afterEnd.validityBoundary).toBe((Date.parse(validUntil) / 1000).toFixed(6));
+      expect((await geo.observeProjection()).validityBoundary).toBe(afterEnd.validityBoundary);
+      const beforeEnd = { generation: afterEnd.generation, asOf: validFrom };
+      const atEnd = { ...beforeEnd, asOf: validUntil };
+      await expect(geo.verifyProjection(beforeEnd)).rejects.toThrow(GeoProjectionChangedError);
+      const resumed = await geo.candidates(query, atEnd);
+      expect(subjectIds(resumed)).toEqual([starts.subjectId]);
+      expect(resumed.marker).toEqual(atEnd);
+    } finally {
+      await geo.invalidate({ subjectId: starts.subjectId, revision: '2' });
+      await geo.invalidate({ subjectId: ends.subjectId, revision: '2' });
+    }
+  });
+
   test('retains exact authorised cell counts and stable cursors as point density grows', async () => {
     const west = selection(point(-12, -6));
     const east = selection(point(12, 6));

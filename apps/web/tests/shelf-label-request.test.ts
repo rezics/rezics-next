@@ -2,9 +2,11 @@ import { expect, test } from 'bun:test';
 import {
   captureShelfLabelEntry,
   executeShelfLabelRequest,
+  reviewShelfLabelTargets,
   type ShelfLabelRequest,
 } from '../src/library/shelf-label-request';
-import type { ShelfLabelIntent, ShelfLabelOutcome } from '../src/library/shelf-selection';
+import { createShelfLabelSelection, type ShelfLabelTarget } from '../src/library/shelf-label-selection';
+import { shelfSelectionLimit, type ShelfLabelIntent, type ShelfLabelOutcome } from '../src/library/shelf-selection';
 import type { PersonalLibraryEntry } from '../src/library/entries-read';
 
 const entry = (id: string): PersonalLibraryEntry => ({
@@ -23,6 +25,83 @@ const request = (kind: ShelfLabelRequest['kind'], rows: PersonalLibraryEntry[]):
   kind,
   label: { id: 'label', name: 'Revisit' },
   targets: rows.map((row) => ({ entry: captureShelfLabelEntry(row), title: row.subjectId })),
+});
+const target = (id: string, cursor: string | null): ShelfLabelTarget => ({
+  entry: captureShelfLabelEntry(entry(id)),
+  title: id,
+  cursor,
+});
+
+test('label review reads each selected window once and preserves first selection order', async () => {
+  const targets = [target('c', 'next'), target('a', null), target('b', 'next')];
+  const reads: (string | null)[] = [];
+  const reviewed = await reviewShelfLabelTargets(
+    targets,
+    () => true,
+    async (cursor) => {
+      reads.push(cursor);
+      return cursor === null ? [entry('a')] : [entry('b'), entry('c')];
+    },
+  );
+  expect(reads).toEqual(['next', null]);
+  expect(reviewed).toEqual(['c', 'a', 'b']);
+});
+
+test('label review excludes withdrawn, stale and recreated entries and never adds an unrelated row', async () => {
+  const targets = [
+    target('withdrawn', null),
+    target('moved', null),
+    target('stale', null),
+    target('recreated', null),
+    target('expired-window', 'expired'),
+    target('current', 'next'),
+  ];
+  const reviewed = await reviewShelfLabelTargets(
+    targets,
+    () => true,
+    async (cursor) => {
+      if (cursor === 'expired') return null;
+      if (cursor === 'next') return [entry('moved'), entry('current')];
+      return [
+        { ...entry('stale'), revision: 3 },
+        { ...entry('recreated'), incarnationId: 'new-incarnation' },
+        entry('unrelated'),
+      ];
+    },
+  );
+  expect(reviewed).toEqual(['current']);
+});
+
+test('label review discards an in-flight batch after currentness is lost and leaves later windows unread', async () => {
+  const targets = Array.from({ length: 5 }, (_, index) => target(`page-${index}`, `page-${index}`));
+  const reads: (string | null)[] = [];
+  let current = true;
+  const reviewed = await reviewShelfLabelTargets(
+    targets,
+    () => current,
+    async (cursor) => {
+      reads.push(cursor);
+      await Promise.resolve();
+      if (cursor === 'page-0') current = false;
+      return cursor === null ? [] : [entry(cursor)];
+    },
+  );
+  expect(reviewed).toBeUndefined();
+  expect(reads).toEqual(['page-0', 'page-1', 'page-2', 'page-3']);
+});
+
+test('label selection adds across windows up to the cap and keeps the first snapshot for a duplicate', () => {
+  const selection = createShelfLabelSelection(
+    { type: 'schema:Book', state: 'reading', orderBy: 'lastActivity', direction: 'desc', locale: 'en' },
+    () => true,
+  );
+  const first = target('first', null);
+  const duplicate = target('first', 'next');
+  duplicate.entry.revision++;
+  const later = Array.from({ length: shelfSelectionLimit }, (_, index) => target(`later-${index}`, 'next'));
+  expect(selection.add([first])).toBe(false);
+  expect(selection.add([duplicate, ...later])).toBe(true);
+  expect(selection.snapshot()).toEqual([first, ...later.slice(0, shelfSelectionLimit - 1)]);
 });
 
 test('a removal serializes captured assignment CAS, skips absent labels and leaves other personal facts alone', async () => {

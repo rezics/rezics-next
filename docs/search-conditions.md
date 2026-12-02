@@ -199,9 +199,20 @@ Search evaluates its other conditions and resource disclosure against each bound
 Continuations bind the normalized request, reader, native rank or source cut and the geographic projection.
 The native result rechecks Subject and Geo disclosure before exposure. Each Geo-qualified hit carries the admitted
 location version. A map can batch-read only those Subjects and display only the matching immutable versions.
-If the bounded read cannot prove a useful
-page or its end, it returns typed unavailability. Geo-bearing saved Collection rules remain private while Geo
+If a bounded geographic turn cannot prove a useful page or its end, it checkpoints the native raw position and
+already selected Subject locators in existing Scope preparation and returns readiness. A retry with the same
+request and current reader resumes that position. A configured Zone sends its existing private 202 continuation
+after a checkpoint commits. A successful page rehydrates the selected Subjects and
+rechecks the native Search and Geo cuts. Geo-bearing saved Collection rules remain private while Geo
 requires a direct platform grant. Configured Zone lists keep their pinned source predicate and Zone revalidation.
+
+Each preparation turn consumes at most three ranked or geographic windows. A geographic window seeks at most
+two raw prefixes of up to 100 points or geometries. A completed turn may rehydrate up to 100 retained Subject
+locators. Preparation expires after 15 minutes. A reader can hold up to 32 unfinished page records. Retried
+requests reobserve the covered physical Search cut, the effective Geo validity cut, and the reader's current
+Subject authorization. Current geometry disclosure and the explicit Geo grant still apply at output.
+The Geo basis includes the latest effective location validity boundary. Passage of time can change eligible
+locations without a projection write. Ranked cursors and retained checkpoints start a new cut after that change.
 
 ## Text and order
 

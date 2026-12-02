@@ -899,6 +899,7 @@ function ZoneSubjectPage({
                 tabs={tabs}
                 tabLabels={tabLabels}
                 base={base}
+                geographyZone={zone.id}
                 invitation={m.subject_empty()}
                 {...(personal?.library ? { actions } : {})}
                 {...(nonce !== undefined ? { nonce } : {})}
@@ -941,6 +942,7 @@ function ZoneSubjectPage({
                   tabLabels={tabLabels}
                   view={view}
                   base={base}
+                  geographyZone={zone.id}
                 />
               }
               {...(nonce !== undefined ? { nonce } : {})}

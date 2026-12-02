@@ -27,7 +27,7 @@ import {
   type KnowledgeNavigationOperations,
 } from './navigation-page';
 import type { KnowledgeNavigationAddress } from './navigation-read';
-import { knowledgeNavigationBinding } from './navigation-return';
+import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { useKnowledgeNavigationReturn } from './navigation-return-link';
 import { knowledgeLink } from './workspace';
 import { KnowledgeRestorePanel } from './restore-panel';
@@ -85,18 +85,10 @@ export function KnowledgeNavigationRoute({
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   let exposureRevision = 'closed';
   const exposureKey = exposure.state === 'signed-in' ? viewerExposureQuery(exposure.observation).queryKey : undefined;
-  const revision = () => {
-    const state = exposureKey ? client.getQueryState(exposureKey) : undefined;
-    return exposure.state === 'signed-in'
-      ? JSON.stringify([
-          exposure.observation.id,
-          state?.status,
-          state?.dataUpdateCount,
-          state?.dataUpdatedAt,
-          state?.isInvalidated,
-        ])
+  const revision = () =>
+    exposure.state === 'signed-in' && exposureKey
+      ? knowledgeOwnerExposureRevision(exposure.observation, client.getQueryState(exposureKey))
       : 'closed';
-  };
   if (exposure.state === 'signed-in' && exposure.observation.subject === viewer) exposureRevision = revision();
   let access: KnowledgeNavigationAccess = 'preparing';
   if (session.state === 'signed-out') access = 'signed-out';

@@ -262,26 +262,36 @@ export async function projectShowcaseTagTables(
   const gap = (table: string, record: Row, reason: string) => {
     gaps.push(safeTagRow(table, record, reason));
   };
-  const associations: Row[] = [];
   const incompleteTagWorks = new Set<string>();
   const sourceTagsByWork = new Map<string, Set<string>>();
   const needed = new Set<string>();
-  let associationCount = 0;
-  const admittedAssociations = new Set<string>();
+  const admittedAssociations = new Map<string, Row>();
   for await (const row of input.rows('vndb', 'tags_vn')) {
     const vid = typeof row.vid === 'string' ? row.vid : undefined;
     if (!vid || !selected.has(vid)) continue;
     const projected = tryProjectAssociation(row);
-    const validVote =
-      projected &&
-      !projected.ignore &&
-      !projected.lie &&
-      Number.isInteger(projected.vote) &&
-      projected.vote >= 1 &&
-      projected.vote <= 3;
-    // Count distinct possible associations before filtering to already reviewed Concepts.
-    // The 65th identity proves this Work cannot have a complete selected tag request.
-    if (projected && validVote && !incompleteTagWorks.has(vid)) {
+    if (!projected) {
+      if (!incompleteTagWorks.has(vid)) gap('tags_vn', row, 'Invalid VNDB tag association row');
+      incompleteTagWorks.add(vid);
+      continue;
+    }
+    if (
+      projected.ignore ||
+      projected.lie ||
+      !Number.isInteger(projected.vote) ||
+      projected.vote < 1 ||
+      projected.vote > 3
+    ) {
+      if (!admittedCodes && needed.size < vndbPublicTagLimits.dictionary) {
+        needed.add(projected.tag);
+        if (gaps.length < vndbPublicTagLimits.dictionary)
+          gap('tags_vn', row, 'Excluded false or confidence tag association');
+      }
+      continue;
+    }
+
+    // Bound distinct associations before narrowing to already reviewed Concepts.
+    if (!incompleteTagWorks.has(vid)) {
       const sourceTags = sourceTagsByWork.get(vid) ?? new Set<string>();
       sourceTags.add(projected.tag);
       if (sourceTags.size > vndbPublicTagLimits.perWork) {
@@ -289,25 +299,21 @@ export async function projectShowcaseTagTables(
         sourceTagsByWork.delete(vid);
       } else sourceTagsByWork.set(vid, sourceTags);
     }
-    let admittedKey: string | undefined;
-    if (admittedCodes) {
-      if (!projected || !validVote || !admittedCodes.has(projected.tag)) continue;
-      const key = `${vid}:${projected.tag}`;
-      if (admittedAssociations.has(key)) continue;
-      admittedKey = key;
-    }
-    if (associationCount >= vndbPublicTagLimits.associations) {
+    if (admittedCodes && !admittedCodes.has(projected.tag)) continue;
+    const key = `${vid}:${projected.tag}`;
+    // Repeated ballots occupy no additional association capacity. Only the
+    // independent Kana aggregate provides a public rating.
+    if (admittedAssociations.has(key)) continue;
+    if (admittedAssociations.size >= vndbPublicTagLimits.associations) {
       incompleteTagWorks.add(vid);
       if (!truncated.value) gap('tags_vn', row, 'Selected tag associations exceed the bounded import cap');
       truncated.value = true;
       continue;
     }
-    associationCount += 1;
-    if (admittedKey) admittedAssociations.add(admittedKey);
-    associations.push(row);
-    if (projected) needed.add(projected.tag);
-    else if (typeof row.tag === 'string' && tagId.test(row.tag)) needed.add(row.tag);
+    admittedAssociations.set(key, row);
+    needed.add(projected.tag);
   }
+  const associations = [...admittedAssociations.values()];
 
   const parentByChild = new Map<string, string[]>();
   const parentEvidence = new Map<string, ReturnType<typeof projectVndbPublicTagParent>>();
@@ -724,6 +730,7 @@ export type ShowcaseTagsResult = VndbPublicTagsResult & {
   associationRefreshes: string[];
   tagWeightObservations: readonly VndbTagRatingObservation[];
   tagWeightRefreshes: readonly string[];
+  tagWeightRefreshWithheld: readonly string[];
 };
 
 /** Prepare the selected tags for admission with the elected works' single reconciliation run. */
@@ -782,7 +789,12 @@ export async function prepareShowcaseTags(input: {
     associationRefreshes: associationRefreshes(withParentGaps, selectedVids),
     vocabularyAdmission: vndbPublicTagVocabularyAdmission(bindings, admitted, ratingAcquisition.snapshots),
     tagWeightObservations: ratingAcquisition.observations,
-    tagWeightRefreshes: [...new Set(selectedVids)],
+    tagWeightRefreshes: ratingAcquisition.observations
+      .filter(({ state }) => state !== 'partial')
+      .map(({ workId }) => workId),
+    tagWeightRefreshWithheld: ratingAcquisition.observations
+      .filter(({ state }) => state === 'partial')
+      .map(({ workId }) => workId),
     tagRefreshWithheld,
   };
 }
@@ -834,6 +846,9 @@ export async function importShowcaseTags(input: {
     admitted,
     tagRefreshWithheld,
     ratings: ratingAcquisition.snapshots,
+    tagWeightRefreshWithheld: ratingAcquisition.observations
+      .filter(({ state }) => state === 'partial')
+      .map(({ workId }) => workId),
     ...(input.destination ? { destination: input.destination } : {}),
   });
   const gaps = mergeGaps([...withParentGaps.gaps, ...imported.gaps]);
@@ -855,7 +870,12 @@ export async function importShowcaseTags(input: {
     tagAssociationWithdrawals: associationWithdrawals(selectedAssociations, parents.unavailableTagCodes),
     associationRefreshes: associationRefreshes(withImportGaps, selectedVids),
     tagWeightObservations: ratingAcquisition.observations,
-    tagWeightRefreshes: [...new Set(selectedVids)],
+    tagWeightRefreshes: ratingAcquisition.observations
+      .filter(({ state }) => state !== 'partial')
+      .map(({ workId }) => workId),
+    tagWeightRefreshWithheld: ratingAcquisition.observations
+      .filter(({ state }) => state === 'partial')
+      .map(({ workId }) => workId),
   };
 }
 
@@ -1569,6 +1589,7 @@ function chooseReviewedTagAdoptAction(
 function sealedReviewedTagAdoptBody(value: unknown): {
   context: string;
   property: string;
+  target?: string;
   mode: 'replace';
   expected_head: number | null;
   selection: { candidate: string; rank: ReviewedTagRank }[];
@@ -1582,7 +1603,16 @@ function sealedReviewedTagAdoptBody(value: unknown): {
     const rank = reviewedTagRank(entry.rank);
     return rank ? [{ candidate: entry.candidate, rank }] : [];
   });
-  return { context: value.context, property: value.property, mode: 'replace', expected_head, selection };
+  const target = value.target;
+  if (target !== undefined && (typeof target !== 'string' || !reviewedTagUuid.test(target))) return null;
+  return {
+    context: value.context,
+    property: value.property,
+    ...(typeof target === 'string' ? { target } : {}),
+    mode: 'replace',
+    expected_head,
+    selection,
+  };
 }
 
 function reviewedTagPermanentRefusal(code: string | null | undefined): boolean {
@@ -1604,9 +1634,10 @@ export type ReviewedTagCandidatePages = Readonly<{
   complete: boolean;
 }>;
 
-function candidateQuery(property: string, cursor?: string) {
+function candidateQuery(property: string, cursor?: string, target?: string) {
   return {
     property,
+    ...(target ? { target } : {}),
     context: GLOBAL_CONTEXT,
     limit: showcaseLimits.reviewPage,
     ...(cursor !== undefined ? { cursor } : {}),
@@ -1622,6 +1653,7 @@ export async function loadReviewedTagCandidatePages(
   review: Pick<ShowcaseReviewPort, 'reviewedCandidates'>,
   subjectId: string,
   property: string,
+  target?: string,
 ): Promise<ReviewedTagCandidatePages> {
   const maxPages = Math.max(1, Math.ceil(showcaseLimits.candidates / showcaseLimits.reviewPage));
   for (let attempt = 0; attempt < reviewedTagCandidateListingAttempts; attempt += 1) {
@@ -1634,7 +1666,9 @@ export async function loadReviewedTagCandidatePages(
     for (let index = 0; index < maxPages; index += 1) {
       let native: ReturnType<typeof safeCandidatePage>;
       try {
-        native = safeCandidatePage(await review.reviewedCandidates(subjectId, candidateQuery(property, cursor)));
+        native = safeCandidatePage(
+          await review.reviewedCandidates(subjectId, candidateQuery(property, cursor, target)),
+        );
       } catch (error) {
         // Native cursors are partition-epoch bound; recovery needs a new first page.
         if (
@@ -1694,8 +1728,9 @@ export async function loadReviewedTagCandidatePage(
   review: Pick<ShowcaseReviewPort, 'reviewedCandidates'>,
   subjectId: string,
   property: string,
+  target?: string,
 ): Promise<ReviewedTagCandidatePage> {
-  const loaded = await loadReviewedTagCandidatePages(review, subjectId, property);
+  const loaded = await loadReviewedTagCandidatePages(review, subjectId, property, target);
   return {
     candidates: loaded.candidates,
     next: loaded.complete ? null : (loaded.pages.at(-1)?.next ?? null),
@@ -1733,6 +1768,7 @@ export async function acceptPendingReviewedTagCandidates(
   subjectId: string,
   property: string,
   journal: ShowcaseJournal,
+  target?: string,
 ): Promise<ReviewedTagCandidatePages> {
   const accepted = new Set<string>();
   let staleCandidate: string | null = null;
@@ -1740,7 +1776,7 @@ export async function acceptPendingReviewedTagCandidates(
   const maxActions = 2 * showcaseLimits.candidates;
   let actions = 0;
   for (;;) {
-    const loaded = await loadReviewedTagCandidatePages(review, subjectId, property);
+    const loaded = await loadReviewedTagCandidatePages(review, subjectId, property, target);
     // A current verdict cannot settle an unknown delivery. Replay every prepared original
     // before deriving another acceptance or handing the current listing to adoption.
     const next =
@@ -1783,12 +1819,14 @@ function adoptSelectionBody(
   loaded: ReviewedTagCandidatePages,
   property: string,
   keepExternalIds: ReadonlySet<string> | undefined,
+  target?: string,
 ): {
   opened: ReturnType<typeof openReviewedTagCandidates>;
   retired: string[];
   body: {
     context: string;
     property: string;
+    target?: string;
     mode: 'replace';
     expected_head: number | null;
     selection: { candidate: string; rank: ReviewedTagRank }[];
@@ -1824,6 +1862,7 @@ function adoptSelectionBody(
     body: {
       context: GLOBAL_CONTEXT,
       property,
+      ...(target ? { target } : {}),
       mode: 'replace',
       expected_head: loaded.adoption?.head ?? null,
       selection: [...selections]
@@ -1838,19 +1877,20 @@ export async function adoptAcceptedReviewedTagSelection(
   subjectId: string,
   property: string,
   journal: ShowcaseJournal,
-  input: { keepExternalIds?: ReadonlySet<string>; intent: string } = { intent: 'current' },
+  input: { keepExternalIds?: ReadonlySet<string>; target?: string; intent: string } = { intent: 'current' },
 ): Promise<{ adoption: ReviewedTagAdoption | null; retiredCandidateIds: readonly string[]; complete: boolean }> {
   let staleOnce = false;
-  const identity = showcaseAdoptIdentity(subjectId, property, input.intent);
+  const intent = input.target ? showcaseDigest({ intent: input.intent, target: input.target }) : input.intent;
+  const identity = showcaseAdoptIdentity(subjectId, property, intent);
   for (let step = 0; step < showcaseAdoptInvocationBound; step += 1) {
-    const loaded = await loadReviewedTagCandidatePages(review, subjectId, property);
+    const loaded = await loadReviewedTagCandidatePages(review, subjectId, property, input.target);
     if (!loaded.complete) return { adoption: loaded.adoption, retiredCandidateIds: [], complete: false };
-    const planned = adoptSelectionBody(loaded, property, input.keepExternalIds);
+    const planned = adoptSelectionBody(loaded, property, input.keepExternalIds, input.target);
     const choice = chooseReviewedTagAdoptAction(
       journal,
       subjectId,
       property,
-      input.intent,
+      intent,
       planned.body,
       planned.opened.adoption,
     );
@@ -1872,6 +1912,7 @@ export async function adoptAcceptedReviewedTagSelection(
         sealedBody as {
           context: string;
           property: string;
+          target?: string;
           mode: 'replace';
           expected_head: number | null;
           selection: { candidate: string; rank: ReviewedTagRank }[];
@@ -1902,7 +1943,7 @@ export async function reviewReviewedTagProperty(
   journal: ShowcaseJournal,
   subjectId: string,
   property: string,
-  input: { keepExternalIds?: ReadonlySet<string>; intent?: string } = {},
+  input: { keepExternalIds?: ReadonlySet<string>; target?: string; intent?: string } = {},
 ): Promise<{
   page: ReviewedTagCandidatePage;
   accepted: readonly string[];
@@ -1911,7 +1952,7 @@ export async function reviewReviewedTagProperty(
   retiredCandidateIds: readonly string[];
   complete: boolean;
 }> {
-  const acceptedPages = await acceptPendingReviewedTagCandidates(review, subjectId, property, journal);
+  const acceptedPages = await acceptPendingReviewedTagCandidates(review, subjectId, property, journal, input.target);
   const opened = openReviewedTagCandidates({
     candidates: acceptedPages.candidates,
     next: acceptedPages.complete ? null : (acceptedPages.pages.at(-1)?.next ?? null),
@@ -1920,6 +1961,7 @@ export async function reviewReviewedTagProperty(
   const adopted = acceptedPages.complete
     ? await adoptAcceptedReviewedTagSelection(review, subjectId, property, journal, {
         intent: input.intent ?? 'current',
+        ...(input.target ? { target: input.target } : {}),
         ...(input.keepExternalIds ? { keepExternalIds: input.keepExternalIds } : {}),
       })
     : { adoption: acceptedPages.adoption, retiredCandidateIds: [], complete: false };

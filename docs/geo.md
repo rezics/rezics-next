@@ -33,7 +33,8 @@ axes, origin, dimension, units and transform semantics. Equal coordinates across
 positions. An unevidenced reset, restore or transform leaves the pinned anchor unresolved. Earth queries exclude
 non-Earth frames. Spatial annotation bindings pin the exact native content revision and anchor meaning. Map and
 text views navigate to the same content and discussions and apply their native Access. Device location is ephemeral
-and opt-in.
+and opt-in. The [spatial annotation contract](geo-spatial-annotations.md) owns native frame and binding
+operations.
 
 ## Earth API
 
@@ -80,6 +81,20 @@ state by identity and clear it after denial, identity change or grant revocation
 a cleared layer after such a change. Dynamic tiles, snapshots and subscription events inherit native source
 disclosure and the current gate. Licensed, version-addressed basemap assets independent of REZICS locations and
 users may use shared immutable caching. The basemap owner maintains its active manifest and attribution.
+
+The local Kernel HTTP and work processes share a private Geo service origin and credential through
+`KERNEL_GEO_SERVICE_URL` and `KERNEL_GEO_SERVICE_TOKEN`. Keep credentials in the local vault. The query
+service hosts its own [PostGIS projection](../services/geo/README.md). The Kernel worker replays the current
+Gazetteer head on every committed change and sends an idempotent versioned select or retirement. A missing
+transport rejects Geo reads and mutations. Durable projection work retains failed delivery for recovery.
+The [basemap tools](../tools/geo-basemap/README.md) own versioned regional archive delivery.
+
+Operators need their applicable native Global Context action in addition to the direct platform gate and
+matching client scope. Governance can delegate those native actions through the ordinary grant interface.
+
+Directory and geometry acceptance use separate cited claims. The [Gazetteer owner contract](../services/kernel/src/geo/gazetteer/README.md)
+covers Wikidata place points and licensed Japanese MLIT administrative boundaries. Search and area subscriptions
+resolve exact selected geometry and native parent claims through the same current selection reader.
 
 Geo is closed by default. [Public scope](scope.md) owns production exposure. The [Geo Goal](goals/geo.md)
 records cross-owner acceptance.

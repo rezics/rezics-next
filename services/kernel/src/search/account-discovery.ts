@@ -591,16 +591,25 @@ export function createDiscoveryProjection(options: {
   const accounts = registry.get('account');
   if (accounts.owner !== 'accounts') throw new TypeError('Account source is required');
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
+
+  function checkDocumentMapping() {
+    // A transient mapping error must leave this installed projection retryable.
+    return (documentMapping ??= requireDiscoveryIndexFormat(
+      search,
+      discoveryIndexName(target.prefix, target.generation),
+    ).catch((error) => {
+      documentMapping = undefined;
+      throw error;
+    }));
+  }
+
   async function prepareChunk(
     partition: number,
     owner: DiscoveryKey['owner'],
     chunk: readonly DiscoveryKey[],
     atLeast: bigint,
   ): Promise<DiscoveryIndexAction[]> {
-    await (documentMapping ??= requireDiscoveryIndexFormat(
-      search,
-      discoveryIndexName(target.prefix, target.generation),
-    ));
+    await checkDocumentMapping();
     const ids = [...new Set(chunk.map(({ id }) => id))];
     let actions: DiscoveryIndexAction[];
     if (owner === 'accounts') {
@@ -964,6 +973,9 @@ export function createDiscoveryProjection(options: {
         [target.prefix, target.generation, ['collection', 'review', 'space']],
       );
       return new Set(result.rows.map(({ owner }) => owner));
+    }).catch((error) => {
+      metadataPopulationOwners = undefined;
+      throw error;
     });
     return (await metadataPopulationOwners).has(kind);
   }
@@ -1051,7 +1063,7 @@ export function createDiscoveryProjection(options: {
    */
   async function readCreditDependents(query: CreditDependentQuery): Promise<DiscoveryKey[]> {
     const index = discoveryIndexName(target.prefix, target.generation);
-    await (documentMapping ??= requireDiscoveryIndexFormat(search, index));
+    await checkDocumentMapping();
     const found = new Map<string, DiscoveryKey>();
     for (const chunk of 'creators' in query ? chunksOf(query.creators, 256) : [[]]) {
       let after: unknown[] | undefined;
@@ -1103,7 +1115,7 @@ export function createDiscoveryProjection(options: {
     (creators) => readCreditDependents({ creators }),
     async (creators) => {
       const index = discoveryIndexName(target.prefix, target.generation);
-      await (documentMapping ??= requireDiscoveryIndexFormat(search, index));
+      await checkDocumentMapping();
       const result = await search.request<unknown>(
         'POST',
         `/${index}/_search`,

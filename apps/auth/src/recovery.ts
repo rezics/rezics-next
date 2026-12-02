@@ -7,11 +7,12 @@ import {
 import { failureMessage, type AuthPostResult } from './api';
 import { privateAuthRead } from './private-auth-read';
 import { readJsonBounded } from './private-auth-json';
+import type { RecoveryContinuation } from './recovery-navigation';
 
 // Only the mounted attempt owns this submission. Never store it or use it as
 // native success/cancellation evidence. The token and password bind one effect.
 export type RecoverySubmission = Readonly<{ account_id: string; token: string; new_password: string }>;
-export type RecoveryStartSubmission = Readonly<{ email: string }>;
+export type RecoveryStartSubmission = Readonly<{ email: string; continuation?: RecoveryContinuation }>;
 export type RecoveryCommandResult = AuthPostResult<RecoveryAcknowledgement>;
 
 const unavailable = (): RecoveryCommandResult => ({

@@ -209,7 +209,7 @@ test('auth and session responses do not broaden caller credentials', async () =>
   const callback = await authRequest(new Request(`${origin}/auth/callback`), sessions);
   expect(callback.status).toBe(400);
   expect(callback.headers.get('cache-control')).toBe('private, no-store');
-  expect(callback.headers.getSetCookie().join('\n').toLowerCase()).toContain('max-age=0');
+  expect(callback.headers.getSetCookie()).toEqual([]);
 
   const ended = await authRequest(new Request(`${origin}/auth/sign-out`, { method: 'POST' }), sessions);
   expect(ended.status).toBe(303);

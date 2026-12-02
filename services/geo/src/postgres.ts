@@ -8,6 +8,7 @@ import type {
   GeoPort,
   GeoProjectionChange,
   GeoProjectionMarker,
+  GeoProjectionObservation,
 } from './contract';
 import { clusterCursor, featureCursor } from './cursor';
 import {
@@ -27,7 +28,7 @@ const MAX_SCOPE = 10_000;
 const MAX_UNSCOPED_RADIUS = 5_000;
 const MAX_BATCH = 100;
 const FEATURE_PAGE_BYTES = 512 * 1_024;
-const MARKER_MAX_AGE_MS = 30_000;
+const MARKER_MAX_AGE_MS = 15 * 60 * 1_000;
 
 type Scope = ReturnType<typeof parseScope>;
 type LocationRow = { subject_id: string; version_id: string; geometry: GeoGeometry; accuracy_meters: number | null };
@@ -57,16 +58,53 @@ async function boundedRead<T>(db: SQL, read: (tx: SQL) => Promise<T>): Promise<T
 }
 
 async function currentMarker(tx: SQL, previous?: GeoProjectionMarker): Promise<GeoProjectionMarker> {
-  const [state] = await tx<{ generation: string; as_of: Date }[]>`
-    SELECT generation::text, transaction_timestamp() AS as_of FROM geo.projection_state WHERE singleton
+  const observedAt = tx`date_trunc('milliseconds', transaction_timestamp())`;
+  // A generation fences writes. These indexed ranges also fence time-driven changes.
+  const validityChanged =
+    previous === undefined
+      ? tx`FALSE`
+      : tx`EXISTS (
+        SELECT 1 FROM geo.location
+        WHERE valid_from > ${previous.asOf}::timestamptz AND valid_from <= ${observedAt}
+      ) OR EXISTS (
+        SELECT 1 FROM geo.location
+        WHERE valid_until > ${previous.asOf}::timestamptz AND valid_until <= ${observedAt}
+      )`;
+  const [state] = await tx<{ generation: string; as_of: Date; validity_changed: boolean }[]>`
+    SELECT generation::text, ${observedAt} AS as_of, (${validityChanged}) AS validity_changed
+    FROM geo.projection_state WHERE singleton
   `;
   if (!state) throw new Error('Geo projection state is missing.');
   if (!previous) return { generation: state.generation, asOf: state.as_of.toISOString() };
   const ageMs = state.as_of.getTime() - Date.parse(previous.asOf);
-  if (state.generation !== previous.generation || ageMs < 0 || ageMs > MARKER_MAX_AGE_MS) {
+  if (state.generation !== previous.generation || state.validity_changed || ageMs < 0 || ageMs >= MARKER_MAX_AGE_MS) {
     throw new GeoProjectionChangedError('Geo projection changed or its observation expired.');
   }
   return previous;
+}
+
+async function observeProjection(tx: SQL): Promise<GeoProjectionObservation> {
+  // Use the same cutoff as marker verification. The existing validity indexes
+  // provide one bounded backward seek each, and formatting in SQL preserves microseconds.
+  const observedAt = tx`date_trunc('milliseconds', transaction_timestamp())`;
+  const [state] = await tx<{ generation: string; as_of: Date; validity_boundary: string | null }[]>`
+    SELECT generation::text, ${observedAt} AS as_of,
+      EXTRACT(EPOCH FROM GREATEST(
+          (SELECT valid_from FROM geo.location
+           WHERE valid_from <= ${observedAt}
+           ORDER BY valid_from DESC LIMIT 1),
+          (SELECT valid_until FROM geo.location
+           WHERE valid_until <= ${observedAt}
+           ORDER BY valid_until DESC LIMIT 1)
+      ))::text AS validity_boundary
+    FROM geo.projection_state WHERE singleton
+  `;
+  if (!state) throw new Error('Geo projection state is missing.');
+  return {
+    generation: state.generation,
+    asOf: state.as_of.toISOString(),
+    validityBoundary: state.validity_boundary,
+  };
 }
 
 function active(tx: SQL, asOf: string) {
@@ -217,7 +255,7 @@ export function createPostgresGeoPort(db: SQL): GeoPort {
       });
     },
 
-    observeProjection: () => boundedRead(db, (tx) => currentMarker(tx)),
+    observeProjection: () => boundedRead(db, observeProjection),
 
     async verifyProjection(marker) {
       const expected = parseMarker(marker);

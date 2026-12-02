@@ -821,16 +821,19 @@ Hosts configure
 `recoveryDelivery.deliver({ deliveryId, accountId, email, token, expiresAt, url })` as a
 private delivery port. `url` is
 `${issuer}/recovery#account_id=<encoded account id>&token=<encoded token>`.
-Auth builds that URL and the mail adapter sends it verbatim. Only the native
-Better Auth reset facility generates and verifies tokens. Auth adds a SHA-256
-proof binding to the exact account and issuance epoch with a five-minute expiry.
+A Website recovery request sets `continuation` to `"website"`. The generated link
+adds `?continue=website` before the fragment so Auth can start a fresh Website
+sign-in after the reset. Auth builds the URL and the mail adapter sends it
+verbatim. The native Better Auth reset facility generates and verifies all
+tokens. Auth adds a SHA-256 proof binding to the exact account and issuance
+epoch with a five-minute expiry.
 The delivery port receives the proof; HTTP never returns it. `POST /recovery/start`
-validates `{ email }`, passes the attempt limit, and answers `{ success: true }`
-without waiting for the account lookup, Access or delivery. The detached work
-mails at most one link per account per 60 seconds, and only for a current active
-human. Unknown, automated and inactive addresses get the same HTTP answer and no
-message. Completion still denies automation and organizations, missing evidence,
-inactive accounts and Access outages.
+validates `{ email, continuation?: "website" }`, applies the attempt limit, and
+answers `{ success: true }` without waiting for the account lookup, Access or
+delivery. The detached work mails at most one link per account per 60 seconds,
+and only for a current active human. Unknown, automated and inactive addresses
+get the same HTTP answer and no message. Completion denies automation and
+organizations, missing evidence, inactive accounts and Access outages.
 
 Both commands project the exact acknowledgement `{"success":true}` (16 UTF-8
 bytes). Their native error projection is exactly `{"error":"authentication_denied"}`
@@ -986,7 +989,7 @@ Better Auth. Host consent UI must show the selected client and scopes explicitly
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /signin`                     | `{ email, password, client_id, scope: string[] }` or `{ account_id, password, client_id, scope: string[] }`; returns `SessionProof` and the Better Auth session cookie after password, Access and consent checks. A valid session cookie on this request is deleted in the same successful response                                                                                                                                                                                                                    |
 | `POST /signin/key`                 | `{ account_id, assertion, client_id, scope: string[] }`; verifies an owned `private_key_jwt` and returns a native session                                                                                                                                                                                                                                                                                                                                                                                              |
-| `POST /recovery/start`             | `{ email }`; `200` `{ success: true }` for every well-formed address, without waiting for lookup, Access or delivery. Detached delivery sends at most one link per account per 60 seconds, and only to a current active human                                                                                                                                                                                                                                                                                          |
+| `POST /recovery/start`             | `{ email, continuation?: "website" }`. Returns `200` `{ success: true }` for every well-formed request without waiting for lookup, Access or delivery. Detached delivery sends at most one link per account per 60 seconds, and only to a current active human                                                                                                                                                                                                                                                         |
 | `POST /recovery/complete`          | `{ account_id, token, new_password }`; consumes the epoch-bound proof and invalidates through Access before native reset                                                                                                                                                                                                                                                                                                                                                                                               |
 | `GET /session`                     | Cookie; returns only `SessionProof`, with a database session read and current Access/consent validation                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `GET /registration-page`           | Auth workflow host only; one current-session read plus native registration requirements and available actions, `no-store`; reports registration unavailable when Siteverify is not configured and returns 503 when the read dependency is unavailable. This is page advice, not permission to submit                                                                                                                                                                                                                   |

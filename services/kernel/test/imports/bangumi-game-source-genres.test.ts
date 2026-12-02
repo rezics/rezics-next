@@ -331,6 +331,7 @@ test('selected Game genre binding is reviewed and adopted separately, read publi
       {
         context: globalContext,
         property: 'schema:genre',
+        target: conceptId,
         mode: 'replace',
         expected_head: listing.adoption?.head ?? null,
         selection: [{ candidate: genreCandidate.id, rank: 'normal' }],

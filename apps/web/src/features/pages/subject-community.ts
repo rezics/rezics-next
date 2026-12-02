@@ -93,6 +93,7 @@ export type CommunityRegion = (
       next: string | null;
       context: CommunityDisplayContext;
       reactionsAsOf: CommunityReactionFreshness;
+      reviewTotal?: ReviewTotal;
       entry?: CommunityEntry;
     }
 ) & { request?: CommunityRequest };
@@ -114,8 +115,26 @@ export const COMMUNITY_CURSOR_LIMIT = 4096;
 const validCursor = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= COMMUNITY_CURSOR_LIMIT;
 
+type ReviewTotal = { state: 'exact'; value: number } | { state: 'incomplete' };
+
+function admittedReviewTotal(value: unknown, returned: number): ReviewTotal | undefined {
+  if (value === undefined) return;
+  if (
+    isRecord(value) &&
+    value.state === 'exact' &&
+    typeof value.value === 'number' &&
+    Number.isSafeInteger(value.value) &&
+    value.value >= returned
+  )
+    return { state: 'exact', value: value.value };
+  return { state: 'incomplete' };
+}
+
 /** A continued native range only establishes a lower bound on the permitted population. */
-export function communityWindowCount(size: number, next: unknown): Count | undefined {
+export function communityWindowCount(size: number, next: unknown, reviewTotal?: unknown): Count | undefined {
+  const total = admittedReviewTotal(reviewTotal, size);
+  if (total?.state === 'exact') return { value: total.value, relation: 'exact' };
+  if (total?.state === 'incomplete') return { value: size, relation: 'lower_bound' };
   if (next === null) return { value: size, relation: 'exact' };
   if (validCursor(next)) return { value: size, relation: 'lower_bound' };
 }
@@ -532,7 +551,17 @@ function decodeCommunityRegion(
       occurrences.set(thread.id, occurrence + 1);
       threads.push({ ...thread, rowKey: `${thread.id}:${occurrence}`, position: threads.length });
     }
-    return { state: 'ready', threads, next: read.body.next, context, reactionsAsOf, entry };
+    const reviewTotal =
+      expected.threadKind === 'review' ? admittedReviewTotal(read.body.reviewTotal, threads.length) : undefined;
+    return {
+      state: 'ready',
+      threads,
+      next: read.body.next,
+      context,
+      reactionsAsOf,
+      entry,
+      ...(reviewTotal === undefined ? {} : { reviewTotal }),
+    };
   } catch {
     return { state: 'unavailable' };
   }
