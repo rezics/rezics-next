@@ -14,7 +14,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { TypeListMap, type TypeListMapRow } from '../geography/type-list-map';
+import { TypeListMap, type TypeListMapRow, type ZoneTypeListClusterScope } from '../geography/type-list-map';
 import { useGeoAdmission, type GeoAdmission } from '../geography/admission';
 import { relationTargetHref } from './edition-work';
 
@@ -26,6 +26,9 @@ export const TypeListContext = createContext<{
   memberHref?: (subject: { id: string; label: string }) => string;
 }>({});
 
+/** An admitted configured Zone route can lend its native locator to its authored geographic TypeLists. */
+export const ZoneGeoClusterContext = createContext<Omit<ZoneTypeListClusterScope, 'node'> | undefined>(undefined);
+
 const controlClass = `${buttonVariants({ variant: 'link', size: 'sm' })} h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]`;
 
 /** Render the native window and its supplied public comparison context without hydrating its targets. */
@@ -35,6 +38,7 @@ export function TypeList({
 }: Record<string, unknown> & { focusRef?: Ref<HTMLElement> | undefined }) {
   const value = useContext(OverviewContext);
   const { target, full, cursor, listHref, memberHref } = useContext(TypeListContext);
+  const zoneGeoCluster = useContext(ZoneGeoClusterContext);
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
   const isFull = full === id;
@@ -113,8 +117,11 @@ export function TypeList({
           preview={!isFull}
           nextHref={next}
           mapSourceKey={
-            props.geo === undefined ? undefined : JSON.stringify([id, target, cursor, section?.ok && section.read])
+            props.geo === undefined
+              ? undefined
+              : JSON.stringify([id, target, cursor, section?.ok && section.read, zoneGeoCluster])
           }
+          clusterScope={props.geo !== undefined && zoneGeoCluster ? { ...zoneGeoCluster, node: id } : undefined}
           {...(memberHref || value.memberHref
             ? {
                 itemVisit: (item) => ({
@@ -255,15 +262,21 @@ type TypeListResultProps = Pick<ComponentProps<typeof CoverList>, 'items' | 'lab
 
 type GeographicReader = Extract<GeoAdmission, { state: 'ready' }>;
 
-function TypeListWindow({ mapSourceKey, ...props }: TypeListResultProps & { mapSourceKey: string | undefined }) {
+type GeographicWindowProps = TypeListResultProps & { clusterScope?: ZoneTypeListClusterScope | undefined };
+
+function TypeListWindow({
+  mapSourceKey,
+  clusterScope,
+  ...props
+}: GeographicWindowProps & { mapSourceKey: string | undefined }) {
   return mapSourceKey === undefined ? (
     <TypeListResults {...props} />
   ) : (
-    <GeographicTypeListWindow {...props} mapSourceKey={mapSourceKey} />
+    <GeographicTypeListWindow {...props} mapSourceKey={mapSourceKey} clusterScope={clusterScope} />
   );
 }
 
-function GeographicTypeListWindow({ mapSourceKey, ...props }: TypeListResultProps & { mapSourceKey: string }) {
+function GeographicTypeListWindow({ mapSourceKey, ...props }: GeographicWindowProps & { mapSourceKey: string }) {
   const { value } = props;
   const reader = useGeoAdmission();
   const options = { locale: value.locale as never };
@@ -285,7 +298,11 @@ function GeographicTypeListWindow({ mapSourceKey, ...props }: TypeListResultProp
   );
 }
 
-function CurrentGeographicTypeList({ reader, ...props }: TypeListResultProps & { reader: GeographicReader }) {
+function CurrentGeographicTypeList({
+  reader,
+  clusterScope,
+  ...props
+}: GeographicWindowProps & { reader: GeographicReader }) {
   const { page, value } = props;
   const [denied, setDenied] = useState(false);
   const onDenied = useCallback(() => setDenied(true), []);
@@ -312,6 +329,7 @@ function CurrentGeographicTypeList({ reader, ...props }: TypeListResultProps & {
             rows={rows}
             reader={reader}
             onDenied={onDenied}
+            clusterScope={clusterScope}
           />
         )
       }
