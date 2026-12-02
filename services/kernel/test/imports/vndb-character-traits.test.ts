@@ -134,9 +134,9 @@ test('production operator imports authored VNDB character traits and appearances
       });
       expect(result.results[0]?.status).toBe(201);
     }
-    async function acceptAdopt(subjectId: string, property: string) {
+    async function acceptAdopt(subjectId: string, property: string, target?: string) {
       const page = await editor.http(
-        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100' })}`,
+        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100', ...(target ? { target } : {}) })}`,
       );
       expect(page.status).toBe(200);
       const listing = page.body as { candidates: Candidate[]; adoption: { head: number } | null };
@@ -149,6 +149,7 @@ test('production operator imports authored VNDB character traits and appearances
       const adopted = await editor.http(`/v1/subjects/${subjectId}:adopt`, {
         context: globalContext,
         property,
+        ...(target ? { target } : {}),
         mode: 'replace',
         expected_head: listing.adoption?.head ?? null,
         selection: [{ candidate: candidate.id, rank: candidate.statement.rank ?? 'normal' }],
@@ -206,7 +207,7 @@ test('production operator imports authored VNDB character traits and appearances
     const workId = subjectId(first.readings.find((row) => row.externalId === 'v1'));
     expect(heroineId && sideId && versionId && workId).toBeTruthy();
     expect(new Set([heroineId, sideId, versionId, workId]).size).toBe(4);
-    await acceptAdopt(heroineId!, 'schema:keywords');
+    await acceptAdopt(heroineId!, 'schema:keywords', hairId);
     await acceptAdopt(workId!, 'schema:character');
     const read = async (id: string) => {
       const response = await editor.http(`/v1/subjects/${id}?context=${globalContext}`);
@@ -263,7 +264,7 @@ test('production operator imports authored VNDB character traits and appearances
       destination: { origin: 'https://kernel.import.test' },
     });
     const keywords = await editor.http(
-      `/v1/subjects/${heroineId}/candidates?${new URLSearchParams({ property: 'schema:keywords', context: globalContext, limit: '100' })}`,
+      `/v1/subjects/${heroineId}/candidates?${new URLSearchParams({ property: 'schema:keywords', target: hairId, context: globalContext, limit: '100' })}`,
     );
     const spoilerAmounts = (keywords.body as { candidates: Candidate[] }).candidates.flatMap((item) =>
       (item.statement.qualifiers ?? [])
@@ -295,7 +296,7 @@ test('production operator imports authored VNDB character traits and appearances
       destination: { origin: 'https://kernel.import.test' },
     });
     const afterRetract = await editor.http(
-      `/v1/subjects/${heroineId}/candidates?${new URLSearchParams({ property: 'schema:keywords', context: globalContext, limit: '100' })}`,
+      `/v1/subjects/${heroineId}/candidates?${new URLSearchParams({ property: 'schema:keywords', target: hairId, context: globalContext, limit: '100' })}`,
     );
     const live = (afterRetract.body as { candidates: Candidate[] }).candidates.filter((item) => !item.retracted);
     expect(live.filter((item) => item.statement.value.content === hairId).length).toBeLessThanOrEqual(beforeFence);
@@ -314,7 +315,7 @@ test('production operator imports authored VNDB character traits and appearances
       destination: { origin: 'https://kernel.import.test' },
     });
     const fenced = await editor.http(
-      `/v1/subjects/${heroineId}/candidates?${new URLSearchParams({ property: 'schema:keywords', context: globalContext, limit: '100' })}`,
+      `/v1/subjects/${heroineId}/candidates?${new URLSearchParams({ property: 'schema:keywords', target: hairId, context: globalContext, limit: '100' })}`,
     );
     const amounts = (fenced.body as { candidates: Candidate[] }).candidates.flatMap((item) =>
       (item.statement.qualifiers ?? [])
