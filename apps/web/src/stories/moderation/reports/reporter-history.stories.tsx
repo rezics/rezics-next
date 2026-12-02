@@ -9,7 +9,7 @@ import { ReporterHistoryPage } from '../../../moderation/reporter-history/view';
 import { reporterHistoryReturnHref } from '../../../moderation/reporter-history/navigation';
 import { ReporterStatusPage } from '../../../moderation/reporter-status-view';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
 
 const meta = {
@@ -213,13 +213,13 @@ export const ExpiredRestart: Story = {
 };
 
 function KeyboardSelection() {
-  const [selected, setSelected] = useState(false);
-  const [opened, setOpened] = useState(false);
-  if (opened)
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  if (openedId === row.id)
     return (
       <ReporterStatusPage
         report={{
-          id: reportId,
+          id: openedId,
           target: row.target,
           revisionId: row.revisionId,
           reason: 'spam',
@@ -230,16 +230,16 @@ function KeyboardSelection() {
           resolvedAt: '2026-10-28T08:00:00.000Z',
           targetAvailability: 'available',
         }}
-        returnHref={localizeHref(reporterHistoryReturnHref({ historyReportId: reportId }, reportId)!)}
-        onReturn={() => setOpened(false)}
+        returnHref={localizeHref(reporterHistoryReturnHref({ historyReportId: openedId }, openedId)!)}
+        onReturn={() => setOpenedId(null)}
       />
     );
   return (
     <ReporterHistoryPage
-      result={loaded(page('ready', [row], selected ? reportId : null))}
-      query={selected ? { reportId } : { cursor: 'phone-cursor' }}
-      onSelect={() => setSelected(true)}
-      onOpenStatus={async () => setOpened(true)}
+      result={loaded(page('ready', [row], selectedId))}
+      query={selectedId ? { reportId: selectedId } : { cursor: 'phone-cursor' }}
+      onSelect={setSelectedId}
+      onOpenStatus={async (id) => setOpenedId(id)}
     />
   );
 }
@@ -248,37 +248,41 @@ export const KeyboardHistory: Story = {
   tags: ['interaction'],
   name: 'Illustrative keyboard selection, status and return',
   render: () => (
-    <Frame>
+    <PatternStory visitor="Signed In" path="/moderation/reports">
       <KeyboardSelection />
-    </Frame>
+    </PatternStory>
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: m.reporter_status_view() })).toBeDisabled();
-    await expect(canvas.queryByRole('link', { name: m.reporter_status_view() })).toBeNull();
-    const select = canvas.getByRole('button', { name: m.reporter_history_select() });
+    const report = within(await canvas.findByRole('group', { name: 'Discussion title' }));
+    await expect(report.getByRole('button', { name: m.reporter_status_view() })).toBeDisabled();
+    await expect(report.queryByRole('link', { name: m.reporter_status_view() })).toBeNull();
+    const select = report.getByRole('button', { name: m.reporter_history_select() });
+    await expect(select).toHaveAttribute('data-report-id', reportId);
     select.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('button', { name: m.reporter_history_selected() })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    const status = canvas.getByRole('link', { name: m.reporter_status_view() });
+    const selected = await report.findByRole('button', { name: m.reporter_history_selected() });
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await expect(selected).toHaveAttribute('data-report-id', reportId);
+    const status = await report.findByRole('link', { name: m.reporter_status_view() });
     const href = new URL(status.getAttribute('href')!, 'https://site.test');
     await expect(status).toBeVisible();
-    await expect(href.pathname).toBe(`/${getLocale()}/moderation/reports/${reportId}`);
+    await expect(href.pathname).toBe(localizeHref(`/moderation/reports/${reportId}`));
     await expect(href.searchParams.get('historyCursor')).toBeNull();
     await expect(href.searchParams.get('historyReportId')).toBe(reportId);
     status.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('heading', { level: 1, name: m.reporter_status_heading() })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.reporter_status_heading() })).toBeVisible();
     await expect(canvas.getAllByText(m.moderation_dismissed(), { exact: true })).toHaveLength(1);
     const back = canvas.getByRole('link', { name: m.reporter_history_return() });
+    const returnHref = new URL(back.getAttribute('href')!, 'https://site.test');
+    await expect(returnHref.pathname).toBe(localizeHref('/moderation/reports'));
+    await expect(returnHref.searchParams.get('reportId')).toBe(reportId);
     back.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('button', { name: m.reporter_history_selected() })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const returnedReport = within(await canvas.findByRole('group', { name: 'Discussion title' }));
+    const returnedSelection = returnedReport.getByRole('button', { name: m.reporter_history_selected() });
+    await expect(returnedSelection).toHaveAttribute('aria-pressed', 'true');
+    await expect(returnedSelection).toHaveAttribute('data-report-id', reportId);
   },
 };
