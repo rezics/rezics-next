@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Cover, type CoverProps } from '@rezics/ui/cover';
+import { CircleHelp, Mars, Venus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../../../paraglide/messages.js';
@@ -20,6 +21,7 @@ export type VisualNovelCharacter = CharacterDetail & {
   name: string;
   lang?: string;
   role: 'protagonists' | 'main' | 'side' | 'appearance' | 'other';
+  identity?: string;
   href: string;
   portrait: CoverProps['cover'] | false;
   portraitRatio?: NonNullable<CoverProps['ratio']>;
@@ -101,6 +103,7 @@ function CharacterRow({
 }) {
   const o = { locale: locale as never };
   const facts = row.facts.filter((fact) => !fact.sexual || showSexual);
+  const SexIcon = row.identity === 'Sex: Male' ? Mars : row.identity === 'Sex: Female' ? Venus : CircleHelp;
   return (
     <li
       data-slot="visual-novel-character"
@@ -118,7 +121,7 @@ function CharacterRow({
             maxBlockSize={300}
             ratio={row.portraitRatio ?? '17:20'}
             decorative
-            frameClassName="max-w-full"
+            frameClassName="max-w-full [&_[data-slot=cover-placeholder-title]]:hidden"
             labels={{
               withheld: m.subject_cover_withheld({}, o),
               reveal: m.subject_cover_reveal({}, o),
@@ -136,6 +139,16 @@ function CharacterRow({
           {row.original && (
             <span lang={row.originalLanguage} className="text-sm font-normal text-muted-foreground">
               {row.original}
+            </span>
+          )}
+          {row.identity && (
+            <span
+              role="img"
+              aria-label={row.identity}
+              title={row.identity}
+              className="ms-auto self-center text-muted-foreground"
+            >
+              <SexIcon aria-hidden="true" className="size-4" />
             </span>
           )}
         </h3>
