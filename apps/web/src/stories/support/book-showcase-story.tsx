@@ -2,13 +2,15 @@ import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
 import { BookAudienceProvider } from '../../features/pages/book-audience';
-import { book, bookEditions, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
+import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import { PageStory, pageReady } from '../page';
 import { bookAudienceFixture } from './book-audience-fixture';
+import { atlasShowcaseReviewer } from '../../kernel/fake/book-review-fixtures';
+import { SubjectReviewProfileStory } from './subject-review-profile-story';
 
 type Context = { canvasElement: HTMLElement };
 
@@ -42,7 +44,7 @@ export function BookStory({
           recommendationHref: subjectViewHref(localized, locale, 'overview'),
         })
       : undefined;
-  return (
+  const page = (
     <BookAudienceProvider value={audience}>
       <PageStory
         previewNewTabs
@@ -54,6 +56,19 @@ export function BookStory({
         ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
       />
     </BookAudienceProvider>
+  );
+  return member && state === 'rich' && subject === 'book' && !realm ? (
+    <SubjectReviewProfileStory
+      threadId={bookId(1000)}
+      reviewer={atlasShowcaseReviewer}
+      reviewCount={61}
+      followerCount={214}
+      tags={['Illustrated fiction', 'Harbour stories']}
+    >
+      {page}
+    </SubjectReviewProfileStory>
+  ) : (
+    page
   );
 }
 

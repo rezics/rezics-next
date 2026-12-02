@@ -15,6 +15,7 @@ import {
 } from '../../../kernel/fixtures/book-showcase';
 import { bookDiscussionTitles, bookReviewTitles } from '../../../kernel/fake/book-showcase';
 import { standardRatingQuestion } from '../../../kernel/fake/ratings';
+import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -64,6 +65,7 @@ async function historyTo(context: Context, direction: 'back' | 'forward', view: 
 }
 
 export const Home: Story = {
+  parameters: { docs: { description: { story: 'Reviewer totals, tags and following are local Storybook samples.' } } },
   render: () => <BookStory />,
   play: async (context) => {
     await bookReady(context);
@@ -118,6 +120,12 @@ export const Home: Story = {
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
+    const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
+    await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
+    await expect(
+      within(profile).getByRole('button', { name: `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}` }),
+    ).toBeVisible();
+    await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
     const reviewMenu = await within(rows[0]!).findByRole('button', { name: m.report_more() });
     await expect(reviewMenu.closest('[data-slot="feed-action-bar"]')).toContainElement(reviewMenu);
     await expect(within(rows[1]!).queryByRole('button', { name: m.report_more() })).toBeNull();
@@ -165,6 +173,11 @@ export const CommunityReviewDisclosure: Story = {
     await userEvent.click(row.getByText(m.subject_summary_collapse(), { exact: true }));
     await expect(detail).not.toHaveAttribute('open');
     await expect(tail).not.toBeVisible();
+    const follow = `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}`;
+    const unfollow = `${m.library_follow_unfollow()}: ${atlasShowcaseReviewer.displayName}`;
+    await userEvent.click(row.getByRole('button', { name: follow }));
+    await userEvent.click(await row.findByRole('button', { name: unfollow }));
+    await expect(await row.findByRole('button', { name: follow })).toBeVisible();
   },
 };
 

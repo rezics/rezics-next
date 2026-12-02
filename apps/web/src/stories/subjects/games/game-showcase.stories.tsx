@@ -10,7 +10,12 @@ import {
   gameReleases,
   gameSummary,
 } from '../../../kernel/fixtures/game-showcase';
-import { gameReviewTitles, prepareGameShowcase, type GameShowcaseState } from '../../../kernel/fake/game-showcase';
+import {
+  gameReviewTitles,
+  harbourShowcaseReviewId,
+  prepareGameShowcase,
+  type GameShowcaseState,
+} from '../../../kernel/fake/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import type { View } from '@rezics/composition';
@@ -20,6 +25,8 @@ import {
   GameDemoBundlesContext,
   type GameDemoBundles,
 } from '../../../features/catalogue/game-reader/reading/demo-bundles';
+import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
+import { SubjectReviewProfileStory } from '../../support/subject-review-profile-story';
 
 function GameShowcase({
   state = 'rich',
@@ -75,7 +82,7 @@ function GameShowcase({
     };
   }, []);
 
-  return (
+  const page = (
     <GameDemoBundlesContext.Provider value={state === 'rich' ? demo : null}>
       <PageStory
         key={`${state}:${entry}:${view}:${locale}`}
@@ -93,6 +100,19 @@ function GameShowcase({
       />
     </GameDemoBundlesContext.Provider>
   );
+  return state === 'rich' && entry === 'work' ? (
+    <SubjectReviewProfileStory
+      threadId={harbourShowcaseReviewId}
+      reviewer={harbourShowcaseReviewer}
+      reviewCount={27}
+      followerCount={89}
+      tags={['Environmental puzzles', 'Sound design']}
+    >
+      {page}
+    </SubjectReviewProfileStory>
+  ) : (
+    page
+  );
 }
 
 const meta = {
@@ -104,7 +124,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Canonical Game product visit through PageStory’s generated application route tree, shell and providers. Harbour Lights, its catalogue, reviews and local cover illustrations are synthetic CC0 examples, not provider recordings or native acceptance. All installed tabs and linked release, creator, character, related-work, review and collection destinations use the ordinary loaders. Personal library and score changes read back for the mounted visit. New-tab destinations stay in this preview’s existing router so work/release return and browser history can be reviewed manually. These entries stay at their named state; theme, locale and viewport remain global controls. The original [Game work and exact release URL](?path=/story/pages-catalogue-game-reader--work-and-exact-release) shows the same work with public reads and a signed-in shell. Both start with Editions and evidence closed. Isolated reader example: [Game work facts](?path=/story/pages-catalogue-game-reader--reader-work-facts). Existing interaction examples: [Game recovery](?path=/story/pages-catalogue-game-reader-recovery--inspect-and-revisit) and [current assertion](?path=/story/pages-catalogue-game-current-assertion-visit--selected-current-evidence). Mounted, keyboard, responsive and deployed acceptance runs separately in the dev verifier.',
+          'Canonical Game product visit through PageStory’s generated application route tree, shell and providers. Harbour Lights, its catalogue, reviews and local cover illustrations are synthetic CC0 examples, not provider recordings or native acceptance. All installed tabs and linked release, creator, character, related-work, review and collection destinations use the ordinary loaders. Personal library and score changes read back for the mounted visit. New-tab destinations stay in this preview’s existing router so work/release return and browser history can be reviewed manually. These entries stay at their named state; theme, locale and viewport remain global controls. The original [Game work and exact release URL](?path=/story/pages-catalogue-game-reader--work-and-exact-release) shows the same work with public reads and a signed-in shell. Both start with Editions and evidence closed. Reviewer totals, tags and following are local Storybook samples. Isolated reader example: [Game work facts](?path=/story/pages-catalogue-game-reader--reader-work-facts). Existing interaction examples: [Game recovery](?path=/story/pages-catalogue-game-reader-recovery--inspect-and-revisit) and [current assertion](?path=/story/pages-catalogue-game-current-assertion-visit--selected-current-evidence). Mounted, keyboard, responsive and deployed acceptance runs separately in the dev verifier.',
       },
     },
   },
@@ -120,6 +140,12 @@ export const Main: Story = {
     const content = within(row);
     await expect(row.querySelector('details[open]')).toBeNull();
     await expect(content.getByText(m.subject_summary_expand(), { exact: true })).toBeVisible();
+    const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
+    await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
+    await expect(
+      within(profile).getByRole('button', { name: `${m.library_follow()}: ${harbourShowcaseReviewer.displayName}` }),
+    ).toBeVisible();
+    await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
     const menu = await content.findByRole('button', { name: m.report_more() });
     const bar = menu.closest('[data-slot="feed-action-bar"]');
     const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');

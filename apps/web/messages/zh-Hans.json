@@ -13064,6 +13064,8 @@
   "subject_relation_unavailable": "无法读取此关系。",
   "subject_relations": "关联",
   "subject_relations_more": "更多关联",
+  "subject_review_profile_followers": "{count} 位关注者",
+  "subject_review_profile_reviews": "{count} 条评论",
   "subject_reviews": "评论",
   "subject_reviews_empty": "暂无评论。",
   "subject_reviews_unavailable": "评论尚未开放。开放后，你可以写下第一条评论。",
