@@ -383,7 +383,7 @@ export async function reserveDiscoveryReplacement(
        (prefix,generation,index_uuid,incarnation,previous_generation,previous_uuid,previous_incarnation,
         registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation,privacy_revision,receiver_receipt)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
-       CASE WHEN $8 IS NOT NULL THEN (${discoveryPrivacyRevision})::numeric END,$16) RETURNING attempt`,
+       CASE WHEN $8::text IS NOT NULL THEN (${discoveryPrivacyRevision})::numeric END,$16) RETURNING attempt`,
     [
       target.prefix,
       target.generation,

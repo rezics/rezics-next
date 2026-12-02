@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
+import { lockDiscoveryReplacement, reserveDiscoveryReplacement } from '../../src/search/discovery-replacement.ts';
 
 test('retains the native Discovery intent and returns the original high water on refusal', async () => {
   const url = process.env.DATABASE_URL;
@@ -53,5 +54,30 @@ test('retains the native Discovery intent and returns the original high water on
     await client.query('ROLLBACK');
     client.release();
     await pool.end();
+  }
+});
+
+test('reserves a physically settled Discovery replacement without named coverage', async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+  const client = new pg.Client({ connectionString: url });
+  const prefix = `copy-reservation-${crypto.randomUUID().slice(0, 16)}-`;
+  const previous = { prefix, generation: 1, uuid: 'previous-index', incarnation: crypto.randomUUID() };
+  const target = { prefix, generation: 2, uuid: 'target-index', incarnation: crypto.randomUUID() };
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,kinds,state)
+       VALUES ($1,1,$2,$3,ARRAY[]::text[],'active'),($1,2,$4,$5,ARRAY[]::text[],'ready')`,
+      [prefix, previous.uuid, previous.incarnation, target.uuid, target.incarnation],
+    );
+    await lockDiscoveryReplacement(client, prefix);
+    const attempt = await reserveDiscoveryReplacement(client, target, previous, true, undefined);
+    expect(attempt).toEqual({ pending: false, token: expect.any(String), hasCoverage: false });
+    expect(await reserveDiscoveryReplacement(client, target, previous, true, undefined)).toEqual(attempt);
+  } finally {
+    await client.query('ROLLBACK');
+    await client.end();
   }
 });
