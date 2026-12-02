@@ -738,6 +738,24 @@ END $$;
 
 
 --
+-- Name: discovery_book_live_privacy(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_live_privacy() RETURNS TABLE(lineage text, ranges bytea)
+    LANGUAGE sql STABLE ROWS 1
+    AS $$
+  SELECT core.subject_retention_store_v1()||'/'||restore.restore_generation::text,stamp.ranges
+  FROM dbos.workflow_writer_fence_domain restore
+  CROSS JOIN (
+    SELECT string_agg(subject_pages,''::bytea ORDER BY lane) AS ranges
+    FROM search.public_filter_repair_authority WHERE physical_target='@source'
+    HAVING count(subject_pages)=4
+  ) stamp
+  WHERE restore.singleton
+$$;
+
+
+--
 -- Name: discovery_book_privacy_baseline(text, uuid, text); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2716,6 +2734,9 @@ CREATE TABLE search.discovery_book_view (
     privacy_baseline_continuity bigint,
     privacy_baseline_epochs integer[],
     privacy_baseline_positions bigint[],
+    privacy_head_lineage text,
+    privacy_head_ranges bytea,
+    CONSTRAINT discovery_book_view_live_privacy_check CHECK ((((privacy_head_lineage IS NULL) AND (privacy_head_ranges IS NULL)) OR ((privacy_baseline_root IS NOT NULL) AND (privacy_head_lineage IS NOT NULL) AND (privacy_head_ranges IS NOT NULL) AND (octet_length(privacy_head_ranges) = 2048)))),
     CONSTRAINT discovery_book_view_partition_no_check CHECK ((partition_no = 0)),
     CONSTRAINT discovery_book_view_privacy_baseline_check CHECK (((num_nonnulls(privacy_baseline_root, privacy_baseline_clock, privacy_baseline_continuity, privacy_baseline_epochs, privacy_baseline_positions) = 0) OR ((num_nonnulls(privacy_baseline_root, privacy_baseline_clock, privacy_baseline_continuity, privacy_baseline_epochs, privacy_baseline_positions) = 5) AND (NOT (array_dims(privacy_baseline_epochs) IS DISTINCT FROM '[1:4096]'::text)) AND (NOT (array_dims(privacy_baseline_positions) IS DISTINCT FROM '[1:4096]'::text)) AND (array_position(privacy_baseline_epochs, NULL::integer) IS NULL) AND (array_position(privacy_baseline_positions, NULL::bigint) IS NULL)))),
     CONSTRAINT discovery_book_view_release_head_check CHECK ((release_head > 0)),

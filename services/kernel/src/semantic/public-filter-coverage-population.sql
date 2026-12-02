@@ -258,7 +258,8 @@ binding AS MATERIALIZED (
     ), book_baseline AS MATERIALIZED (
       -- The named Book receipt replaces original baseline reads only. Its
       -- continuity clock preserves the original missing-row refusal.
-      SELECT v.privacy_baseline_epochs AS epochs,v.privacy_baseline_positions AS positions
+      SELECT v.privacy_baseline_epochs AS epochs,v.privacy_baseline_positions AS positions,
+        v.privacy_head_lineage,v.privacy_head_ranges
       FROM book_baseline_lookup b
       JOIN search.discovery_book_view v ON v.prefix=regexp_replace(b.physical_target,'discovery-g[1-9][0-9]*$','')
         AND (v.partition_no,v.prefix||'discovery-g'||v.generation::text,v.index_uuid,v.registration,v.bootstrap,
@@ -268,6 +269,22 @@ binding AS MATERIALIZED (
       JOIN search.public_filter_ack_home_clock clock ON (clock.bootstrap,clock.first_home,clock.width)=(v.bootstrap,0,4096)
         AND (clock.partition_no,clock.registration,clock.incarnation,clock.continuity)=
             (v.partition_no,v.registration,v.privacy_baseline_clock,v.privacy_baseline_continuity)
+    ), book_head_lookup AS MATERIALIZED (
+      SELECT privacy_head_lineage,privacy_head_ranges FROM book_baseline
+      WHERE privacy_head_ranges IS NOT NULL AND (SELECT count(*) FROM home_keys)>6
+    ), book_head_proof AS MATERIALIZED (
+      SELECT original.privacy_head_ranges AS published,current.ranges AS live
+      FROM book_head_lookup original
+      CROSS JOIN LATERAL (
+        SELECT proof.ranges FROM search.discovery_book_live_privacy() proof
+        WHERE proof.lineage=original.privacy_head_lineage OFFSET 0
+      ) current
+    ), home_keys_with_proof AS MATERIALIZED (
+      SELECT h.source_home,(
+        substring(proof.published FROM 1+16*(h.source_home/32) FOR 16)=
+        substring(proof.live FROM 1+16*(h.source_home/32) FOR 16)
+      ) IS TRUE AS unchanged
+      FROM home_keys h LEFT JOIN book_head_proof proof ON true
     ), budgeted AS MATERIALIZED (
       -- Reserve the actual distinct composite keys, including misses, before either
       -- native control relation is dispatched. No accepted prefix of an oversized
@@ -283,6 +300,8 @@ binding AS MATERIALIZED (
           +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'
             THEN 3+2*count(*) ELSE 12+3*count(*) END FROM home_keys)
           +2*(SELECT count(*) FROM book_baseline_lookup)
+          +6*(SELECT count(*) FROM book_head_lookup)
+          -(SELECT count(*) FROM home_keys_with_proof WHERE unchanged)
           -(SELECT count(*) FROM home_keys WHERE EXISTS (SELECT 1 FROM book_baseline))
           +(CASE WHEN book_withdrawals IS NULL THEN 2 ELSE 6 END)*(SELECT count(*) FROM own_keys WHERE NOT account)<=1000
     ), baselines(source_home,source_epoch,native_revision,native_claim_revision,source_position) AS MATERIALIZED (
@@ -304,13 +323,15 @@ binding AS MATERIALIZED (
         WHERE b.physical_target !~ 'discovery-g[1-9][0-9]*$'
       ) base
     ), home_control AS MATERIALIZED (
-      SELECT h.source_home,n.owner_epoch,n.population_fenced,base.source_epoch,
-        base.native_revision,base.native_claim_revision,base.source_position
-      FROM home_keys h CROSS JOIN budgeted b
+      SELECT h.source_home,
+        CASE WHEN h.unchanged THEN base.source_epoch ELSE n.owner_epoch END AS owner_epoch,
+        CASE WHEN h.unchanged THEN false ELSE n.population_fenced END AS population_fenced,
+        base.source_epoch,base.native_revision,base.native_claim_revision,base.source_position,h.unchanged
+      FROM home_keys_with_proof h CROSS JOIN budgeted b
       LEFT JOIN baselines base ON base.source_home=h.source_home
       LEFT JOIN LATERAL (
         SELECT owner_epoch,population_fenced FROM semantic.public_filter_privacy_head n
-        WHERE n.partition_no=h.source_home OFFSET 0
+        WHERE NOT h.unchanged AND n.partition_no=h.source_home OFFSET 0
       ) n ON true
     ), subject_control AS MATERIALIZED (
       SELECT k.id,k.source_home,v.route,v.position,v.owner_epoch AS subject_epoch,h.source_epoch,h.source_position,
@@ -345,6 +366,8 @@ binding AS MATERIALIZED (
       (SELECT count(*)::integer FROM home_control) AS own_homes,
       EXISTS (SELECT 1 FROM book_baseline_lookup) AS own_book_baseline_lookup,
       EXISTS (SELECT 1 FROM book_baseline) AS own_book_baseline_used,
+      EXISTS (SELECT 1 FROM book_head_lookup) AS own_book_head_lookup,
+      (SELECT count(*)::integer FROM home_control WHERE unchanged) AS own_book_heads_reused,
       (SELECT count(*)::integer FROM subject_control) AS own_subjects,
       (SELECT count(*)::integer FROM subject_control WHERE b.book_withdrawals IS NOT NULL AND position>source_position) AS own_births
   ) checks WHERE EXISTS (SELECT 1 FROM population)

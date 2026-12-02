@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -18,6 +19,14 @@ import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
+// Write the observed live range proof only alongside the same packed original.
+const bookViewPrivacySource = `FROM (SELECT 1) input
+  LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
+  LEFT JOIN LATERAL (
+    SELECT $14::text AS lineage,$15::bytea AS ranges
+    WHERE (cut.incarnation,cut.continuity)=($12::uuid,$13::bigint)
+      AND $14::text IS NOT NULL AND $15::bytea IS NOT NULL
+  ) live ON true`;
 type ReplacementAttempt = {
   attempt: string;
   generation: number;
@@ -166,9 +175,11 @@ export async function publishDiscoveryBookView(
     bootstrap: string;
     receiver_receipt: string;
     original: boolean;
+    privacy_head_lineage: string | null;
+    privacy_head_ranges: Buffer | null;
   }>(
     `SELECT b.generation::float8,b.index_uuid,b.incarnation::text,b.release_head,b.release_digest,
-       b.registration,b.definition::text,b.bootstrap::text,b.receiver_receipt,
+       b.registration,b.definition::text,b.bootstrap::text,b.receiver_receipt,b.privacy_head_lineage,b.privacy_head_ranges,
        EXISTS (SELECT FROM search.public_filter_coverage_home h
          JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(h.partition_no,h.acknowledged_observation)
          WHERE (h.partition_no,h.registration,h.source_home)=(0,b.registration,0)
@@ -226,7 +237,7 @@ export async function publishDiscoveryBookView(
     !(await lockDiscoveryPlacementSnapshot(client, target, named))
   )
     return false;
-  const proof = await readDiscoveryCandidateCoverage(client, target, named, 'book-view');
+  const proof = await readDiscoveryCandidateCoverage(client, target, named, 'publish-book-view');
   if (
     !proof ||
     proof.release_head !== release.head ||
@@ -235,13 +246,27 @@ export async function publishDiscoveryBookView(
     !check(proof, named)
   )
     return false;
+  const privacy = [
+    proof.privacy_baseline_clock ?? null,
+    proof.privacy_baseline_continuity ?? null,
+    proof.privacy_head_lineage ?? null,
+    proof.privacy_head_ranges ?? null,
+  ];
   if (renewal) {
-    if (previous?.receiver_receipt === proof.receiver_receipt) return true;
+    if (
+      previous?.receiver_receipt === proof.receiver_receipt &&
+      (previous.privacy_head_lineage ?? null) === privacy[2] &&
+      isDeepStrictEqual(previous.privacy_head_ranges ?? null, privacy[3])
+    )
+      return true;
     const renewed = await client.query(
-      `UPDATE search.discovery_book_view v SET receiver_receipt=$10,withdrawal_generation=NULL,settled_withdrawal=NULL,
-         (privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions)=
-         (cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions)
-       FROM (SELECT 1) input LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
+      `UPDATE search.discovery_book_view v SET receiver_receipt=$10,
+         withdrawal_generation=CASE WHEN v.receiver_receipt=$10 THEN v.withdrawal_generation END,
+         settled_withdrawal=CASE WHEN v.receiver_receipt=$10 THEN v.settled_withdrawal END,
+         (privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,
+          privacy_baseline_positions,privacy_head_lineage,privacy_head_ranges)=
+         (cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions,live.lineage,live.ranges)
+       ${bookViewPrivacySource}
        WHERE (v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation,v.release_head,v.release_digest,
          v.registration,v.definition,v.bootstrap)=(0,$1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid)`,
       [
@@ -256,6 +281,7 @@ export async function publishDiscoveryBookView(
         renewal.bootstrap,
         proof.receiver_receipt,
         proof.enrollment_root,
+        ...privacy,
       ],
     );
     return renewed.rowCount === 1;
@@ -270,16 +296,19 @@ export async function publishDiscoveryBookView(
   const stored = await client.query(
     `INSERT INTO search.discovery_book_view
        (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt,
-        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions)
-     SELECT $1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid,$10,cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions
-     FROM (SELECT 1) input LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
+        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,
+        privacy_baseline_positions,privacy_head_lineage,privacy_head_ranges)
+     SELECT $1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid,$10,cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions,
+       live.lineage,live.ranges
+     ${bookViewPrivacySource}
      ON CONFLICT (prefix) DO UPDATE SET
        (generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt,
-        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions)=
+        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions,
+        privacy_head_lineage,privacy_head_ranges)=
        (EXCLUDED.generation,EXCLUDED.index_uuid,EXCLUDED.incarnation,EXCLUDED.release_head,EXCLUDED.release_digest,
         EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt,EXCLUDED.privacy_baseline_root,
         EXCLUDED.privacy_baseline_clock,EXCLUDED.privacy_baseline_continuity,EXCLUDED.privacy_baseline_epochs,
-        EXCLUDED.privacy_baseline_positions),
+        EXCLUDED.privacy_baseline_positions,EXCLUDED.privacy_head_lineage,EXCLUDED.privacy_head_ranges),
        withdrawal_generation=NULL,settled_withdrawal=NULL
      WHERE search.discovery_book_view.generation <= EXCLUDED.generation
        AND search.discovery_book_view.release_head <= EXCLUDED.release_head`,
@@ -295,6 +324,7 @@ export async function publishDiscoveryBookView(
       proof.bootstrap,
       proof.receiver_receipt,
       proof.enrollment_root,
+      ...privacy,
     ],
   );
   return stored.rowCount === 1;

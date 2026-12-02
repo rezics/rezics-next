@@ -83,7 +83,7 @@ export async function readDiscoveryCandidateCoverage(
   client: Pick<PoolClient, 'query'>,
   target: CoverageTarget,
   locator: string | DiscoveryCandidateRegistration,
-  mode: 'candidate' | 'book-view' = 'candidate',
+  mode: 'candidate' | 'book-view' | 'publish-book-view' = 'candidate',
 ) {
   if (!target.uuid) return;
   const pin = typeof locator === 'string' ? undefined : locator;
@@ -99,6 +99,10 @@ export async function readDiscoveryCandidateCoverage(
     engine_checkpoint: string | null;
     can_replay: boolean;
     retention_current: boolean;
+    privacy_baseline_clock?: string | null;
+    privacy_baseline_continuity?: string | null;
+    privacy_head_lineage?: string | null;
+    privacy_head_ranges?: Buffer | null;
   }>(candidateCoverage.sql, [
     target.prefix,
     target.generation,
@@ -108,7 +112,8 @@ export async function readDiscoveryCandidateCoverage(
     pin?.registration ?? null,
     pin?.consumer ?? null,
     pin?.definition ?? null,
-    mode === 'book-view' && pin !== undefined,
+    mode !== 'candidate' && pin !== undefined,
+    mode === 'publish-book-view' && pin !== undefined,
   ]);
   return proof.rows[0];
 }

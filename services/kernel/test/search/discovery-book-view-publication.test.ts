@@ -12,6 +12,9 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   const identitiesLocked: string[] = [];
   let stored = { ...old, release_head: 10 };
   let storedReceipt = 'previous-receipt';
+  let storedLineage: string | null = null;
+  let storedRanges: Buffer | null = null;
+  let sourceRanges = Buffer.alloc(2048, 1);
   let sourceHead = 11;
   let sourceReceipt = 'book-receipt';
   let checkpoint = 'other-checkpoint';
@@ -21,12 +24,16 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
       if (sql.includes('UPDATE search.discovery_book_view v SET receiver_receipt')) {
         renewals.push(params);
         storedReceipt = String(params[9]);
+        storedLineage = String(params[13]);
+        storedRanges = params[14] as Buffer;
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes('INSERT INTO search.discovery_book_view')) {
         writes.push(params);
         stored = { ...next, release_head: Number(params[4]) };
         storedReceipt = String(params[9]);
+        storedLineage = String(params[13]);
+        storedRanges = params[14] as Buffer;
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes('FROM search.discovery_book_view b WHERE b.prefix'))
@@ -42,6 +49,8 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
               definition: named.definition,
               bootstrap: 'book-origin',
               receiver_receipt: storedReceipt,
+              privacy_head_lineage: storedLineage,
+              privacy_head_ranges: storedRanges,
               original: true,
             },
           ],
@@ -59,6 +68,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
           named.consumer,
           named.definition,
           true,
+          true,
         ]);
         return {
           rows: [
@@ -70,6 +80,10 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
               enrollment_root: 'original-root',
               engine_checkpoint: 'original-checkpoint',
               receiver_receipt: sourceReceipt,
+              privacy_baseline_clock: 'original-clock',
+              privacy_baseline_continuity: '0',
+              privacy_head_lineage: 'store/restore',
+              privacy_head_ranges: sourceRanges,
             },
           ],
         };
@@ -115,6 +129,10 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
       'book-origin',
       'book-receipt',
       'original-root',
+      'original-clock',
+      '0',
+      'store/restore',
+      sourceRanges,
     ],
   ]);
   expect(await publishDiscoveryBookView(client, old, named, open)).toBe(false);
@@ -131,8 +149,13 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
 
   checkpoint = 'original-checkpoint';
   expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
-  expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt', 'original-root']]);
+  expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt', ...writes[0]!.slice(10)]]);
   expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
   expect(renewals).toHaveLength(1);
+
+  sourceRanges = Buffer.alloc(2048, 2);
+  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
+  expect(renewals).toHaveLength(2);
+  expect(renewals[1]!.at(-1)).toEqual(sourceRanges);
   expect(writes).toHaveLength(1);
 });

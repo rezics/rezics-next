@@ -82,6 +82,7 @@ function database(views: readonly (typeof view | undefined)[], proof?: Record<st
               view.consumer,
               view.definition,
               true,
+              false,
             ]);
             return { rows: proof ? [proof] : [] };
           }

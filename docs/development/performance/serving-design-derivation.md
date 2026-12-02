@@ -414,15 +414,31 @@ renewed publication and charges 48 KiB of array contents in the FINAL that uses 
 
 The staged 102-original comparison reduced FINAL from 412 to 364 inputs across 50 homes and from
 516 to 416 across 102 homes. Each still accepted a disjoint tag change and refused a changed prefix,
-missing raw privacy or fenced home. The wider request subtotal is still 1,180 before unpriced PIT
-and close work. The next removal to test is the per-home current privacy head. The existing
-retention authority increments for privacy row loss, epoch changes, placement fences and position
-rewinds. A complete unchanged witness could prove current head continuity in one batch. A changed
-witness must fall back to the relevant home reads so unrelated work can proceed. Price this
-independently from the subject and whole-query checks.
+missing raw privacy or fenced home. The wider request subtotal was still 1,180 before unpriced PIT and close work.
 [Publication writer](../../../services/kernel/src/search/discovery-replacement.ts) ·
 [Baseline custody](../../../services/kernel/db/search/migrations/20261203023400_discovery_book_privacy_baseline.sql) ·
 [Wide native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-published-baseline-pg19/stages-102-homes.log)
+
+The same native query that qualifies all original and current privacy heads now witnesses the existing
+Source stamps for every 32-home range. The view binds those stamps to the original clock, database
+identity and restore generation. FINAL compares four packed Source rows and falls back to current
+head reads only in changed ranges. If a Source range is missing at publication, the view still
+publishes and serves with its original exact head checks. At FINAL an incomplete live clock or
+different restore lineage uses those exact reads across the whole page. The current position may
+advance monotonically without invalidating an earlier head proof. A change out of the recorded
+epoch, even one followed by a return to the same numeric epoch, changes the range stamp.
+
+The stable two-window FINAL role now takes 320 input keys for 102 originals in 50 or 102 homes.
+That is six inputs for the shared comparison plus the unchanged per-original privacy and prefix
+proofs. The conditional whole-request subtotal is 1,084 before PIT rotation and close. The next
+candidate is to reuse the Book identity already read for current predicate disclosure, including
+ineligible originals, rather than fetch it again in a separate native query. Require authority
+for both windows and the untouched selected-card recheck through response and continuation.
+A single-column index over the same physical privacy lookup might reduce metered coordinates.
+It cannot by itself eliminate the duplicated owner reads on the user path.
+[Same-snapshot publication qualification](../../../services/kernel/src/search/discovery-candidate-coverage.sql) ·
+[Live range comparison](../../../services/kernel/src/semantic/public-filter-coverage-population.sql) ·
+[Wide correctness control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-live-privacy-pg19/stages-102-spread-homes.log)
 
 #### Route measurement
 
