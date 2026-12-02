@@ -1,4 +1,5 @@
 import { ReadingDomainContext } from './reading-overview';
+import { FactRow, FactRows, FactValue } from './fact-rows';
 import { BookOverviewLead, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
 import { WorkRatingHeadline } from './work-rating-headline';
@@ -133,6 +134,7 @@ type Options = {
   frame: Frame;
   labels: ValueLabels;
   overview?: boolean;
+  detailsHref?: string | undefined;
   naturalDates?: boolean;
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
@@ -200,7 +202,6 @@ const PageContext = createContext<{
   sources: null,
   link: PlainLink,
 });
-const listClass = 'space-y-5 in-data-[density=compact]:space-y-3';
 
 export function usePageLocale(): string {
   return useContext(PageContext).locale;
@@ -809,13 +810,13 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       );
       const wholeStatement = (read.subject.type === 'schema:Recipe' || !!translator) && gated;
       return [
-        <dd
+        <FactValue
           key={statement.id}
           {...(read.subject.type === 'schema:Recipe' && !gated
             ? { 'data-recipe-current-statement': statement.id }
             : {})}
           tabIndex={read.subject.type === 'schema:Recipe' ? -1 : undefined}
-          className="min-w-0 space-y-2 [overflow-wrap:anywhere] sm:col-start-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-ring [&_a]:focus-visible:outline-offset-2"
+          className="space-y-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center"
         >
           {statement.value.type === 'value' && statement.property.data_type === 'media' ? (
             <>
@@ -876,27 +877,26 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
               {actions}
             </>
           )}
-        </dd>,
+        </FactValue>,
       ];
     });
     if (!values.length && !blocked) continue;
     groups.set(
       property,
-      <div
+      <FactRow
         key={property}
-        className="grid min-w-0 gap-y-2 border-b border-border/60 pb-5 last:border-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-x-6 in-data-[density=compact]:pb-3"
+        label={fieldLabel(label, options.locale).text || options.messages.unlabelled}
+        labelLang={label.lang}
+        href={options.overview && options.subject === read.subject.id && !blocked ? options.detailsHref : undefined}
       >
-        <dt lang={label.lang} className="min-w-0 font-semibold [overflow-wrap:anywhere]">
-          {fieldLabel(label, options.locale).text || options.messages.unlabelled}
-        </dt>
         {blocked ? (
-          <dd className="sm:col-start-2">
+          <FactValue>
             <LiteraryStatus state={blocked} locale={options.locale} />
-          </dd>
+          </FactValue>
         ) : (
           values
         )}
-      </div>,
+      </FactRow>,
     );
   }
   const keywords = TAG_PROPERTIES.flatMap((property) =>
@@ -1046,7 +1046,7 @@ export function PageData({
   bookLead,
   readingView,
   software,
-  softwareDetailsHref,
+  detailsHref,
   gameLead,
   contentLanguage,
   artworkSource,
@@ -1100,7 +1100,7 @@ export function PageData({
   readingView?: string;
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
-  softwareDetailsHref?: string | undefined;
+  detailsHref?: string | undefined;
   /** The authentic caller source retires non-cover image state even when metadata is identical. */
   artworkSource?: object;
   children?: ReactNode;
@@ -1151,6 +1151,7 @@ export function PageData({
     frame: { ...(typeLabel ? { typeLabel } : {}), ...(ratio ? { ratio } : {}) },
     labels,
     overview: readingView === 'overview',
+    detailsHref,
     naturalDates: readingDomain !== undefined,
     literaryOverview: readingDomain === 'book',
     software,
@@ -1358,7 +1359,7 @@ export function PageData({
                           summaryId: firstSummary.id,
                           related: overviewRelated,
                           reader,
-                          detailsHref: softwareDetailsHref,
+                          detailsHref,
                         },
                       }
                     : {}),
@@ -1428,11 +1429,7 @@ function statementList(read: PreparedRead | undefined, properties: unknown, slot
   const groups = named.flatMap((property) =>
     typeof property === 'string' && read?.groups?.has(property) ? [read.groups.get(property)] : [],
   );
-  return groups.length ? (
-    <dl data-slot={slot} className={listClass}>
-      {groups}
-    </dl>
-  ) : null;
+  return groups.length ? <FactRows data-slot={slot}>{groups}</FactRows> : null;
 }
 
 function Statements(props: Record<string, unknown>) {
@@ -1444,7 +1441,7 @@ function Statements(props: Record<string, unknown>) {
 
 function MoreStatements(props: Record<string, unknown>) {
   const groups = useNodeRead(props.id)?.more;
-  return groups?.length ? <dl className={listClass}>{groups}</dl> : null;
+  return groups?.length ? <FactRows>{groups}</FactRows> : null;
 }
 
 export const dataComponents = {

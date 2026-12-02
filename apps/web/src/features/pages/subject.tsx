@@ -1532,7 +1532,7 @@ export function SubjectPage({
                 locale={locale}
                 readingView={view}
                 software={software}
-                softwareDetailsHref={viewHref('details')}
+                detailsHref={viewHref('details')}
                 gameLead={
                   gameDescription && gameLeadText && gameLeadText.length <= 160
                     ? { ...gameDescription, text: gameLeadText }
