@@ -1,5 +1,6 @@
 import { editorPreferencesEqual, mergeEditorPreferences } from '@rezics/editor/preferences';
 import type { FakeRoute } from '../fake-modules';
+import { mergeStoryShelf } from './shelf-preference-patch';
 import recording from '../recorded/settings-preferences.json';
 import {
   parsePreferenceChange,
@@ -9,6 +10,13 @@ import {
   type SettingsPage,
 } from '../../settings/preferences';
 import { readingAdviceFor, type ReadingIO } from '../../settings/reading-preferences';
+
+function preferenceAdvice(values: ReadingPreferences) {
+  return {
+    ...readingAdviceFor(values),
+    ...(values.shelf === undefined ? {} : { shelfAdvice: shelfAdviceFor(values.shelf) }),
+  };
+}
 
 export type ReadingScenario = 'default' | 'delayed' | 'lost' | 'conflict' | 'unavailable' | 'closed' | 'denied';
 
@@ -22,8 +30,8 @@ export function readingFixture(
     spoilerLevel: 0,
     suitability: 'blur',
     version: 0,
-    advice: readingAdviceFor({ spoilerLevel: 0, suitability: 'blur' }),
   };
+  initial.advice = preferenceAdvice(initial);
   let current: ReadingPreferences = { ...initial };
   let notifications = { ...recording.notifications };
   const receipts = new Map<string, { input: string; preferences: ReadingPreferences }>();
@@ -51,8 +59,8 @@ export function readingFixture(
           spoilerLevel: 2,
           suitability: 'show',
           version: current.version + 1,
-          advice: readingAdviceFor({ spoilerLevel: 2, suitability: 'show' }),
         };
+        current.advice = preferenceAdvice(current);
         notifications = { ...recording.notifications, reply: false, mention: true };
       }
       if (scenario === 'delayed') await delay;
@@ -61,9 +69,11 @@ export function readingFixture(
       const editor =
         input.editor === undefined ? current.editor : mergeEditorPreferences(current.editor ?? {}, input.editor);
       if (editor === null) return { ok: false, reason: 'invalid', failure: { status: 422 } };
+      const shelf = input.shelf === undefined ? current.shelf : mergeStoryShelf(current.shelf ?? {}, input.shelf);
       const next: ReadingPreferences = {
         ...current,
         ...(editor === undefined ? {} : { editor }),
+        ...(shelf === undefined ? {} : { shelf }),
         spoilerLevel: input.spoilerLevel ?? current.spoilerLevel,
         suitability: input.suitability ?? current.suitability,
         version: current.version,
@@ -71,10 +81,11 @@ export function readingFixture(
       if (
         next.spoilerLevel !== current.spoilerLevel ||
         next.suitability !== current.suitability ||
-        !editorPreferencesEqual(next.editor ?? {}, current.editor ?? {})
+        !editorPreferencesEqual(next.editor ?? {}, current.editor ?? {}) ||
+        JSON.stringify(next.shelf ?? {}) !== JSON.stringify(current.shelf ?? {})
       )
         next.version++;
-      next.advice = readingAdviceFor(next);
+      next.advice = preferenceAdvice(next);
       current = next;
       receipts.set(input.idempotencyKey, { input: JSON.stringify(input), preferences: { ...current } });
       if ((scenario === 'lost' || scenario === 'unavailable') && calls.length === 1)
@@ -125,7 +136,7 @@ export function readingFixture(
     current: () => ({ ...current, notifications: { ...notifications } }),
     concurrent: (values: Partial<Pick<ReadingPreferences, 'spoilerLevel' | 'suitability' | 'editor'>> = {}) => {
       current = { ...current, ...values, version: current.version + 1 };
-      current.advice = readingAdviceFor(current);
+      current.advice = preferenceAdvice(current);
       notifications = { ...recording.notifications, reply: false, mention: true };
     },
   };
@@ -167,9 +178,9 @@ export const routes: FakeRoute[] = [
           status: 200,
           ...values,
           notifications: result.notifications,
-          shelf: {},
+          shelf: values.shelf ?? {},
           ...page,
-          shelfAdvice: page.shelfAdvice ?? shelfAdviceFor({}),
+          shelfAdvice: page.shelfAdvice ?? shelfAdviceFor(values.shelf),
         };
       }
       if (result.signedIn && 'failure' in result) {
@@ -208,9 +219,9 @@ export const routes: FakeRoute[] = [
         status: 200,
         ...values,
         notifications: fixture.current().notifications,
-        shelf: {},
+        shelf: values.shelf ?? {},
         ...page,
-        shelfAdvice: page.shelfAdvice ?? shelfAdviceFor({}),
+        shelfAdvice: page.shelfAdvice ?? shelfAdviceFor(values.shelf),
       };
     },
   },
