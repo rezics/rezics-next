@@ -173,7 +173,7 @@ function OfferPurchase({
             />
           </dl>
           {price !== offer.price && (
-            <NativeDisclosure label={m.subject_choice_money_references()} className="border-0 bg-transparent">
+            <NativeDisclosure label={m.subject_choice_money_references()}>
               <p className="text-muted-foreground">{offer.price}</p>
             </NativeDisclosure>
           )}

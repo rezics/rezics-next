@@ -295,7 +295,7 @@ function GrantForm({
   return (
     <form
       onSubmit={submit}
-      className="space-y-5 rounded-2xl border bg-muted/20 p-4 sm:p-6"
+      className="min-w-0 space-y-5 border-t border-border pt-4"
       aria-labelledby="access-form-heading"
       aria-busy={finding}
     >

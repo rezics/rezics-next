@@ -32,7 +32,7 @@ export function ProfileAvatarCrop({
   const controlsDisabled = disabled || state.phase === 'exporting';
 
   return (
-    <section aria-labelledby={`${horizontalId}-heading`} className="min-w-0 space-y-4 rounded-md border p-3">
+    <section aria-labelledby={`${horizontalId}-heading`} className="min-w-0 space-y-4 border-t border-border pt-3">
       <div className="space-y-1">
         <h3 id={`${horizontalId}-heading`} className="text-sm font-medium">
           {m.settings_profile_crop_heading()}

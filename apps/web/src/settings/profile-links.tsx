@@ -50,12 +50,8 @@ export function ProfileLinks({
           ? m.settings_profile_link_named_row({ number: index + 1, label: link.label })
           : m.settings_profile_link_row({ number: index + 1 });
         return (
-          <FieldSet
-            key={key}
-            aria-labelledby={heading}
-            className="min-w-0 gap-2 rounded-lg border bg-background px-3 pb-3"
-          >
-            <FieldLegend id={heading} variant="label" className="mb-0 max-w-full px-1 [overflow-wrap:anywhere]">
+          <FieldSet key={key} aria-labelledby={heading} className="min-w-0 gap-2 border-b border-border pb-3">
+            <FieldLegend id={heading} variant="label" className="mb-0 max-w-full [overflow-wrap:anywhere]">
               {name}
             </FieldLegend>
             <FormFields className="gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
