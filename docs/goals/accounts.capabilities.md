@@ -19,11 +19,16 @@ The [Accounts contract](../accounts.md#launcher-device-authorization) and
 - The native Access tests use ordinary Global grant and revoke and read the original bearer after a device
   floor advance. Run the Kernel check selectors `test/access/gates/granting.test.ts` and
   `test/access/grant-event-schemas.test.ts` through the shared placement.
-- Pending integrated acceptance uses the explicit
-  [development registration](../development/local-stack.md) and the real Launcher command with a separate Auth
-  browser. Use two independent humans, give each the ordinary Library permissions, and observe the original
-  Kernel bearer before and after explicit revocation. Capture supported result fields without copying codes or
-  credentials. The maintainer deferred new acceptance while source integration proceeds.
+- The [composed device walk](../../apps/web/scripts/device-authorization-walk.ts) uses the real Launcher command,
+  two independent browser contexts, native Auth and Kernel. It exercises cross-account refusal and reads with
+  the original Launcher bearers after Alice revokes her session. It reports outcomes without recording codes
+  or credentials. Integrated acceptance remains pending under the maintainer's verification deferral.
+  Run the walk with shared capacity and both native and browser admission.
+
+  ```sh
+  REZICS_WALK_DEVICE_AUTHORIZATION=1 bun services/auth/scripts/dev-stack.ts walk -- \
+    bun apps/web/scripts/device-authorization-walk.ts
+  ```
 
 ## First-public journeys
 
