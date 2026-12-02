@@ -763,7 +763,7 @@ test('a bounded witness probe suppresses hidden evidence and schedules finite re
 }, 300_000);
 const runnerConsumer = `facet_restart_${randomUUID().replaceAll('-', '')}`;
 
-test('active facet and qualifier retirement suppress historical selected credits until restored', async () => {
+test('selected credits keep their historical definitions and honor active facet and qualifier retirement', async () => {
   const [person, role] = await Promise.all([create(), create('skos:Concept')]);
   const book = await create('schema:Book', {
     'schema:author': [statement('schema:author', person.id, [snak('wdt:P3831', role.id)])],
@@ -779,14 +779,14 @@ test('active facet and qualifier retirement suppress historical selected credits
   const partition = subjectPartition(book.id);
   expect(await match(partition, [probe])).toEqual([true]);
   const original = (await activeRelease(pool))!;
-  for (const change of ['facet', 'qualifier']) {
+  for (const change of ['compatible', 'facet', 'qualifier']) {
     const replacement = structuredClone(original.release);
     replacement.catalogue.version += `-${change}`;
     if (change === 'facet') {
       replacement.types['schema:Book']!.facets = replacement.types['schema:Book']!.facets!.filter(
         (property) => property !== probe.property,
       );
-    } else {
+    } else if (change === 'qualifier') {
       const property = replacement.properties[probe.property]!;
       const qualifiers = typeof property.qualifiers === 'string' ? [property.qualifiers] : property.qualifiers;
       property.qualifiers = qualifiers.filter((property) => property !== 'wdt:P3831');
@@ -801,9 +801,11 @@ test('active facet and qualifier retirement suppress historical selected credits
       await post(`/v1/definitions/releases/${published.digest}:activate`, {
         expected_head: (await activeRelease(pool))!.head,
       });
-      expect(await match(partition, [probe])).toEqual(['not_proven']);
-      const current = await source.read(partition, [book.id]);
-      expect(values(current.subjects[0]!, probe.property)).toEqual([]);
+      expect(await match(partition, [probe])).toEqual([change === 'compatible' ? true : 'not_proven']);
+      if (change !== 'compatible') {
+        const current = await source.read(partition, [book.id]);
+        expect(values(current.subjects[0]!, probe.property)).toEqual([]);
+      }
     } finally {
       await post(`/v1/definitions/releases/${original.digest}:activate`, {
         expected_head: (await activeRelease(pool))!.head,

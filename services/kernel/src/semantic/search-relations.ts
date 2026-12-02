@@ -588,8 +588,6 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         subject_ids: unique.map((p) => p.subject),
       });
       const subjects = new Map(local.map((row) => [row.id, row]));
-      const digests = local.flatMap((row) => (row.currentRelease ? [row.currentRelease] : []));
-      const releases = await readBaseReleases(client, digests);
       for (const probe of unique) {
         const subject = subjects.get(probe.subject);
         if (!subject || subject.visibility !== 'visible' || subject.redirect) {
@@ -703,8 +701,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             input_limit: 1000,
           })) as SelectedStatement[])
         : [];
-      const missing = [...new Set(rows.map((row) => row.release).filter((digest) => !releases.has(digest)))];
-      for (const [digest, release] of await readBaseReleases(client, missing)) releases.set(digest, release);
+      // The active pointer already proves the immutable base in this snapshot.
+      const stored = rows.map(({ release }) => release).filter((digest) => digest !== runtime.digest);
+      const releases = await readBaseReleases(client, stored);
+      releases.set(runtime.digest, runtime.release);
       return {
         runtime,
         subjects,
