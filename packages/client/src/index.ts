@@ -45,6 +45,21 @@ export {
 } from './platform-closed.ts';
 
 export {
+  geoBatchGet,
+  geoQuery,
+  geoPlaceGet,
+  geoPlaceSearch,
+  geoPlaceReverse,
+  geoPlaceCandidate,
+  geoPlaceBoundaryCandidate,
+  geoPlaceProposeBoundary,
+  geoPlaceAdopt,
+  geoPlacePropose,
+  geoPlaceRetire,
+  type GeoCommandOptions,
+  type GeoReadOptions,
+} from './geo.ts';
+export {
   contentFavorites,
   type FavoriteEntry,
   type FavoritePage,
