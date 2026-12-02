@@ -92,6 +92,8 @@ import { readSubjectSummaryObservation } from '../semantic/summaries.ts';
 import { MAX_VIEWER_FACTS_ROWS } from './viewer-facts-schema.ts';
 import { specializeCollectionListPolicy } from './collection-list-policy.ts';
 import { withCollectionReadConnection, withCollectionReadSnapshot } from './collection-read-connection.ts';
+import { attachCollectionListFacts } from './collection-list-facts.ts';
+import { readMember } from './collection-store.ts';
 
 type CuratorPageOptions = {
   curatorAccountId: string | null;
@@ -370,6 +372,7 @@ export function createCollectionReads(
     listCollections,
     listAccountCollections,
     listMembers,
+    readSharedMember,
     listMemberApplications,
     listAppliedMembers,
     readMembers,
@@ -1610,6 +1613,43 @@ export function createCollectionReads(
       (position) => encodeCursor(tokens, binding, position),
       (cursor) => decodeCursor(tokens, binding, cursor),
     );
+  }
+
+  async function readSharedMember(
+    collectionId: string,
+    memberId: string,
+    languages: readonly string[],
+    deadline: number,
+  ) {
+    const route = routeOf(collectionId);
+    if (route === null || routeOf(memberId) !== route) throw notFound();
+    const routeKey = dependencies.routeKey;
+    if (!routeKey) throw new ProblemError('dependency_unavailable');
+
+    const capture = async () => {
+      const source = await withReadableCollection(ANONYMOUS, collectionId, deadline, async (client, collection) => {
+        if (!isPublicCuratedCopySource(collection)) return null;
+        const member = await readMember(client, route, collectionId, memberId);
+        return member
+          ? { collection: { id: collection.id, title: collection.title, revision: collection.revision }, member }
+          : null;
+      });
+      if (!source) throw notFound();
+      return source;
+    };
+    const original = await capture();
+    const [member] = await attachCollectionListFacts(
+      { pool, access, actor: ANONYMOUS, routeKey, deadline },
+      [memberView(original.member)],
+      {
+        languages,
+        async revalidate() {
+          if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
+        },
+      },
+    );
+    if (!member) throw notFound();
+    return { collection: original.collection, member };
   }
 
   async function listMemberApplications(viewer: Actor, collectionId: string, memberId: string, deadline: number) {

@@ -1617,6 +1617,37 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
       },
     )
     .get(
+      '/v1/collections/:collectionId/members/:memberId',
+      {
+        params: memberParams,
+        response: {
+          200: t.Object(
+            {
+              collection: t.Object({ id, title: t.String(), revision }, closed),
+              member: embedded(memberSchema, {
+                subject: SubjectSummarySchema,
+                facts: t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
+              }),
+            },
+            closed,
+          ),
+          ...failures(),
+        },
+        detail: detail('collection_member.shared_get', 'collection:read', true),
+      },
+      async ({ params, admission, job, request, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          read().readSharedMember(
+            params.collectionId,
+            params.memberId,
+            languageRanges(request.headers.get('accept-language')),
+            job.deadline,
+          ),
+        );
+      },
+    )
+    .get(
       '/v1/collections/:collectionId/members/:memberId/applications',
       {
         params: memberParams,
