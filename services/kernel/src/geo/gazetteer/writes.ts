@@ -1,6 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
-import { noEffect, runCommand, type CommandAuthorization, type CommandTransaction } from '../../command/command.ts';
+import {
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+  type CommandOutcome,
+  type CommandTransaction,
+} from '../../command/command.ts';
 import type { AccountActor } from '../../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../../route/route.ts';
 import {
@@ -29,6 +36,7 @@ export type PlaceCommand = {
   idempotencyKey: string;
   digest: Uint8Array;
   deadline?: number;
+  record?: (outcome: CommandOutcome<unknown>) => void;
 };
 
 export type PlaceSubject = { type: string; redirect: string | null };
@@ -124,6 +132,7 @@ export async function proposePlaceImport(
     );
     return { value: receipt, events: [{ type: PLACE_IMPORT_PROPOSED, subject: subjectId, data: receipt }] };
   });
+  command.record?.(result);
   return result.value;
 }
 
@@ -293,6 +302,7 @@ export async function adoptPlaceImport(
       return { value: { subjectId, versionId }, events: [selectionEvent(subjectId, before, versionId)] };
     },
   );
+  command.record?.(result);
   return result.value;
 }
 
@@ -344,5 +354,6 @@ export async function retirePlace(
       };
     },
   );
+  command.record?.(result);
   return result.value;
 }
