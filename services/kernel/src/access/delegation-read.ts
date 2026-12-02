@@ -7,6 +7,13 @@ import readStatement from './delegation-read.sql';
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const referencePattern = new RegExp(`^urn:rezics:request:(${uuid}):(${uuid})$`);
+
+/** Parse the reference only. Authorization must still resolve the native assignment. */
+export function parseDelegationReference(value: string): { principalId: string; requestId: string } | null {
+  const match = typeof value === 'string' ? referencePattern.exec(value) : null;
+  return match && match[0] === value ? { principalId: match[1]!, requestId: match[2]! } : null;
+}
+
 export type AssignmentEvidence =
   | { kind: 'none' }
   | { kind: 'unresolved' }
@@ -23,19 +30,19 @@ export async function readAssignment(
   work?: AccessWorkAccounting,
 ): Promise<AssignmentEvidence> {
   if (requestedBy === null) return { kind: 'none' };
-  const match = typeof requestedBy === 'string' ? referencePattern.exec(requestedBy) : null;
-  if (!match || match[0] !== requestedBy || routeOf(assignedActorId) === null) return { kind: 'unresolved' };
+  const reference = parseDelegationReference(requestedBy);
+  if (!reference || routeOf(assignedActorId) === null) return { kind: 'unresolved' };
   try {
     const input = {
-      route: routeOf(match[1]!)!,
-      principal_id: match[1]!,
-      request_id: match[2]!,
+      route: routeOf(reference.principalId)!,
+      principal_id: reference.principalId,
+      request_id: reference.requestId,
       actor_id: assignedActorId,
       at: clock().toISOString(),
     };
     const row = await accessNativeWork(work, 'assignment', input, {}, () => readStatement.run(client, input));
     if (!row) return { kind: 'unresolved' };
-    return { kind: 'resolved', principalId: match[1]!, assignedActorId, requestId: match[2]!, valid: row.valid };
+    return { kind: 'resolved', ...reference, assignedActorId, valid: row.valid };
   } catch (error) {
     throwAccessUnavailable(error);
     return { kind: 'unresolved' };

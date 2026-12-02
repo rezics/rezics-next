@@ -31,6 +31,8 @@ const { createRegistrationPorts } = await import('../../support/registration-por
 const { createRegistrationProofBindings } = await import('../../../src/access/registration-proof.ts');
 const accessModule = await import('../../../src/access/index.ts');
 const { createAccess, visibleOperations } = accessModule;
+const { GEO_READ_GATE, GEO_IMPORT_GATE, GEO_MANAGE_GATE, requiresExplicitExposureGrant } =
+  await import('../../../src/access/gates/catalogue.ts');
 const { createMembershipInverseCommands } = await import('../../../src/access/membership-inverse.ts');
 const { actionLabelOfMountedRoute } = await import('../../../src/http/request.ts');
 const { newId, routeOf } = await import('../../../src/route/route.ts');
@@ -69,6 +71,11 @@ const fixtures = [
   { method: 'GET', path: '/v1/gated-fixture', operationId: 'fixture.gated_read', exposure: `gate:${group}` },
   { method: 'GET', path: '/v1/gated-sibling', operationId: 'fixture.gated_inspect', exposure: `gate:${group}` },
 ] as const;
+const geoFixtures = [GEO_READ_GATE, GEO_IMPORT_GATE, GEO_MANAGE_GATE].map((group) => ({
+  group,
+  path: `/v1/${group}-gate-fixture`,
+  operationId: `fixture.${group}`,
+}));
 
 type Person = { accountId: string; email: string; bearer: string };
 type Contract = {
@@ -253,6 +260,19 @@ beforeAll(async () => {
     const siblingDetail = { ...gatedDetail, operationId: 'fixture.gated_inspect', 'x-action': siblingAction };
     app.get('/v1/gated-sibling', { detail: siblingDetail }, () => ({ value: 'sibling' }));
     app.get('/v1/public-fixture', { detail: publicDetail }, () => ({ value: 'public' }));
+    for (const fixture of geoFixtures)
+      app.get(
+        fixture.path,
+        {
+          detail: {
+            operationId: fixture.operationId,
+            'x-action': fixtureAction,
+            'x-exposure': `gate:${fixture.group}`,
+            security,
+          },
+        },
+        () => ({ value: fixture.group }),
+      );
     return app;
   });
 
@@ -384,17 +404,88 @@ test('a gated tester sees only in-scope operations of the gates it holds', async
   }
 });
 
-test('platform staff see public operations and every in-scope gated operation', async () => {
+test('platform staff see public operations and in-scope ordinary gates through gate:any', async () => {
   const { served, visible } = await discovered(staff.bearer);
   const ids = operationIds(served.document);
   const mounted = mountedOperations()
-    .filter((operation) => operation.exposure === 'public' || clientScopes.includes(operation.action))
+    .filter(
+      (operation) =>
+        operation.exposure === 'public' ||
+        (clientScopes.includes(operation.action) && !requiresExplicitExposureGrant(operation.exposure.slice(5))),
+    )
     .map((operation) => operation.operationId)
     .sort();
   expect(ids).toEqual(mounted);
   expect(ids).toEqual(visible.map((operation) => operation.operationId).sort());
   expect(served.response.headers.get('cache-control')).toBe('no-store');
 });
+
+test('Geo exposes only the exact group held directly by the actor and any delegated principal', async () => {
+  const clock = clockTime;
+  clockTime = new Date(Date.now() - 1000);
+  const transactionId = Bun.randomUUIDv7();
+  const readAction = `gate:${GEO_READ_GATE}`;
+  const broadGrant = {
+    resource: PLATFORM_RESOURCE,
+    subject: { kind: 'active_accounts' },
+    actions: [readAction],
+    valid: '(,)',
+  };
+  async function expectGeo(bearer: string | undefined, allowed: readonly string[]) {
+    const { served, visible } = await discovered(bearer);
+    expect(served.response.status).toBe(200);
+    expect(served.response.headers.get('cache-control')).toBe('no-store');
+    const ids = operationIds(served.document);
+    const exposure = await get('/v1/platform/exposure', bearer);
+    expect(exposure.response.status).toBe(200);
+    expect(exposure.response.headers.get('cache-control')).toBe('no-store');
+    for (const { group, path, operationId } of geoFixtures) {
+      const admitted = await get(path, bearer);
+      const allowedHere = allowed.includes(group);
+      expect(admitted.response.status, group).toBe(allowedHere ? 200 : 403);
+      expect(admitted.body).toEqual(
+        allowedHere ? { value: group } : expect.objectContaining({ code: 'platform_closed' }),
+      );
+      expect(ids.includes(operationId)).toBe(allowedHere);
+      expect(visible.some((operation) => operation.operationId === operationId)).toBe(allowedHere);
+      expect((exposure.body.admitted as string[]).includes(group)).toBe(allowedHere);
+    }
+  }
+  try {
+    for (const { group } of geoFixtures)
+      expect((await post(`/v1/platform/exposure/${group}:open`, staff.bearer)).response.status).toBe(403);
+    expect((await post('/v1/grants', staff.bearer, broadGrant)).response.status).toBe(403);
+    await expectGeo(undefined, []);
+    await expectGeo(staff.bearer, []);
+    await grant(staff.bearer, gated.accountId, readAction);
+    await expectGeo(gated.bearer, [GEO_READ_GATE]);
+    await expectGeo(await issue(gated.email, ['access:grant']), []);
+
+    // A broad row already in storage cannot satisfy a delegated principal's exact grant.
+    await pool.query(
+      `INSERT INTO access.resource_grant
+         (route, resource_id, subject_kind, subject_id, subject_role, action, valid, transaction_id)
+       VALUES (0, $1, 'active_accounts', '00000000-0000-0000-0000-000000000000', '', $2, '(,)', $3)`,
+      [PLATFORM_RESOURCE.id, readAction, transactionId],
+    );
+    const delegated = await delegatedBearer(gated, principal.accountId);
+    await expectGeo(delegated, []);
+    await grant(staff.bearer, principal.accountId, readAction);
+    await expectGeo(delegated, [GEO_READ_GATE]);
+
+    const revoked = await post('/v1/grants:revoke', staff.bearer, {
+      ...broadGrant,
+      subject: { kind: 'account', id: principal.accountId },
+    });
+    expect(revoked.response.status).toBe(200);
+    clockTime = new Date();
+    await expectGeo(delegated, []);
+    await expectGeo(gated.bearer, [GEO_READ_GATE]);
+  } finally {
+    await pool.query('DELETE FROM access.resource_grant WHERE transaction_id = $1', [transactionId]);
+    clockTime = clock;
+  }
+}, 120_000);
 
 test('an opened group appears for everyone from T and disappears again at close', async () => {
   // Command T must precede the evidence deadline, which sits a request budget past wall-clock now.
