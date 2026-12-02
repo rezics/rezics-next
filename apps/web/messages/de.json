@@ -766,6 +766,7 @@
   "book_reader_title": "Buchleser",
   "book_reader_unavailable": "Diese Leseansicht ist nicht verfügbar. Versuche es erneut.",
   "geo_subscription_area_id": "ID des Verwaltungsgebiets",
+  "geo_subscription_area_unavailable": "Für diesen Verwaltungsbezirk ist keine genehmigte Grenze verfügbar.",
   "geo_subscription_condition": "Bedingung",
   "geo_subscription_conflict": "Die Liste hat sich geändert. Lade sie neu und versuche es erneut.",
   "geo_subscription_delete_description": "Durch das Löschen enden die Updates und die gespeicherte Bedingung wird entfernt.",

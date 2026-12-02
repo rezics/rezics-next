@@ -766,6 +766,7 @@
   "book_reader_title": "書籍閱讀器",
   "book_reader_unavailable": "目前無法閱讀，請重試。",
   "geo_subscription_area_id": "行政區域 ID",
+  "geo_subscription_area_unavailable": "此行政區的已核准邊界目前無法使用。",
   "geo_subscription_condition": "條件",
   "geo_subscription_conflict": "訂閱清單已更新。請重新載入後再試。",
   "geo_subscription_delete_description": "刪除這項訂閱將停止更新，並移除已儲存的條件。",
