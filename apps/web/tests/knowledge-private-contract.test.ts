@@ -41,6 +41,7 @@ test('the owner notebook keeps its editing visit across unrelated exposure refre
   const editing = revision([read, revise]);
   expect(revision([revise, 'content_favorites', read])).toBe(editing);
   expect(revision([read])).not.toBe(editing);
+  expect(revision([read, revise, 'knowledge_portability'])).not.toBe(editing);
   expect(knowledgeOwnerExposureRevision(observation, { status: 'error', data: undefined })).not.toBe(editing);
 });
 

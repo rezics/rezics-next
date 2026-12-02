@@ -107,7 +107,12 @@ export function knowledgeOwnerExposureRevision(
   const admitted =
     state === 'ready' && proof
       ? proof.admitted
-          .filter((entry) => entry.startsWith('knowledge_notebook.') || entry.startsWith('knowledge_document.'))
+          .filter(
+            (entry) =>
+              entry === 'knowledge_portability' ||
+              entry.startsWith('knowledge_notebook.') ||
+              entry.startsWith('knowledge_document.'),
+          )
           .sort()
       : [];
   return JSON.stringify([observation.id, state, admitted]);
