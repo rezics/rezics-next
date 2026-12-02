@@ -7,7 +7,7 @@ import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
 import { AuthActions, AuthHelp, AuthTask, AuthTaskSection } from '../auth-task-view';
-import { failureMessage, RECOVERY_COMPLETE_NOTICE_KEY } from '../api';
+import { RECOVERY_COMPLETE_NOTICE_KEY } from '../api';
 import {
   passkeyAutofillSupported,
   passkeySignInFailure,
@@ -15,10 +15,19 @@ import {
   signInWithPasskey,
   type PasskeySignInResult,
 } from '../passkeys';
-import { signIn, signInTarget } from '../sign-in';
+import { completeSignInFactor, signIn, signInTarget, type SignInResult } from '../sign-in';
+import type { SignInChallenge } from '../sign-in-transport';
+import { AuthenticatorChallengeView } from '../authenticator-challenge-view';
+import type { AuthenticatorMethod } from '../authenticator-code-field';
 import { ErrorAlert } from '../alert';
 import { selectManagementOperationStepUp } from '../management-operation-step-up';
-import { confirmStepUp, confirmStepUpWithPasskey } from '../step-up';
+import {
+  completeStepUpFactor,
+  confirmStepUp,
+  confirmStepUpWithPasskey,
+  stepUpFailure,
+  type StepUpOutcome,
+} from '../step-up';
 import { LoginAttempt, useLoginJourney } from '../login-attempt';
 import { LoginReturnView } from '../login-return-view';
 import { type LoginPhase } from '../login-return';
@@ -147,6 +156,9 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   const currentChoice = useRef(choice);
   const [pageRetry, setPageRetry] = useState(0);
   const [pending, setPending] = useState(false);
+  const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
+  const challengeRef = useRef<SignInChallenge | null>(null);
+  const offeredChallenge = useRef(false);
   const [message, setMessage] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
@@ -163,7 +175,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     selectOrganizationDeleteStepUp(query).kind !== 'ordinary';
   const pageData = choice.kind === 'ready' ? choice.page : null;
   const showCredentials = loginShowsCredentials(choice) || (choice.kind === 'ready' && stepUp);
-  unfinished.current = !released.current && Boolean(email.trim() || password || pending);
+  unfinished.current = !released.current && Boolean(email.trim() || password || pending || challenge);
 
   function setChoice(next: LoginAccountChoice) {
     currentChoice.current = next;
@@ -177,6 +189,8 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   }
 
   function uncertain() {
+    challengeRef.current = null;
+    setChallenge(null);
     setChoice({ kind: 'uncertain', review: { ...loginReview(currentChoice.current), uncertain: true } });
     setPassword('');
     setPending(false);
@@ -188,6 +202,8 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     released.current = true;
     unfinished.current = false;
     attempt.retire();
+    challengeRef.current = null;
+    setChallenge(null);
     setEmail('');
     setPassword('');
     setPending(false);
@@ -226,7 +242,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
       focusCredentials.current = false;
       emailInput.current?.focus();
     }
-  }, [choice]);
+  }, [choice, challenge]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -270,6 +286,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   // The browser offers passkeys in the email field once its autocomplete token is on the page.
   useEffect(() => {
     if (
+      offeredChallenge.current ||
       !showCredentials ||
       choice.kind !== 'ready' ||
       choice.uncertain ||
@@ -285,6 +302,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   function startAutofill() {
     const selected = currentChoice.current;
     if (
+      offeredChallenge.current ||
       selected.kind !== 'ready' ||
       selected.uncertain ||
       selected.observation !== 'initial' ||
@@ -343,7 +361,10 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
 
   function credentialChoice() {
     const selected = currentChoice.current;
-    return selected === choice && selected.kind === 'ready' && (loginShowsCredentials(selected) || stepUp)
+    return !challengeRef.current &&
+      selected === choice &&
+      selected.kind === 'ready' &&
+      (loginShowsCredentials(selected) || stepUp)
       ? selected
       : null;
   }
@@ -355,6 +376,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     }
     setPending(false);
     setPasskeyPending(false);
+    if (result.reason === 'second-factor') return offerChallenge(result.challenge);
     if (result.reason === 'cancelled') {
       if (!autofill) setMessage(m.auth_login_prompt_cancelled());
       return;
@@ -380,21 +402,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     if (stepUp) {
       completion.observe('dispatched');
       const outcome = await confirmStepUpWithPasskey(query, window.location.origin, completion.isCurrent);
-      completion.observe(
-        outcome.ok ? 'acknowledged' : outcome.message === m.auth_failure_unavailable() ? 'unknown' : 'refused',
-      );
-      if (!completion.finish()) return;
-      if (outcome.ok) {
-        complete(outcome.target);
-        return;
-      }
-      setPending(false);
-      setPasskeyPending(false);
-      if (outcome.message === m.auth_failure_unavailable()) {
-        uncertain();
-        return;
-      }
-      setMessage(outcome.message ?? '');
+      finishStepUp(completion, outcome);
       return;
     }
     const result = await signInWithPasskey({
@@ -429,58 +437,118 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     setPasswordError('');
     if (stepUp) {
       const outcome = await confirmStepUp(email, password, query, window.location.origin, completion.isCurrent);
-      completion.observe(
-        outcome.ok ? 'acknowledged' : outcome.message === m.auth_failure_unavailable() ? 'unknown' : 'refused',
-      );
-      if (!completion.finish()) return;
-      setPassword('');
-      if (outcome.ok) {
-        complete(outcome.target);
-        return;
-      }
-      setPending(false);
-      if (outcome.message === m.auth_failure_unavailable()) {
-        uncertain();
-        return;
-      }
-      setMessage(outcome.message ?? '');
+      finishStepUp(completion, outcome);
       return;
     }
     const result = await signIn(email, password, completion.observe);
     if (!completion.finish()) return;
+    finishPasswordOrFactor(result);
+  }
+
+  function offerChallenge(next: SignInChallenge) {
+    offeredChallenge.current = true;
+    challengeRef.current = next;
+    setChallenge(next);
     setPassword('');
-    if (result.ok) {
-      complete(signInTarget(query, window.location.origin));
-      return;
-    }
+    clearFeedback();
+  }
+
+  function cancelChallenge() {
+    focusCredentials.current = true;
+    challengeRef.current = null;
+    setChallenge(null);
+    clearFeedback();
+  }
+
+  function finishPasswordOrFactor(result: SignInResult) {
+    setPassword('');
+    if (result.ok) return complete(signInTarget(query, window.location.origin));
     setPending(false);
-    if (result.reason === 'unavailable') {
-      uncertain();
+    if (result.reason === 'second-factor') return offerChallenge(result.challenge);
+    if (result.reason === 'unavailable') return uncertain();
+    if (result.reason === 'factor-expired') cancelChallenge();
+    setMessage(stepUpFailure(result));
+  }
+
+  function finishStepUp(
+    completion: { observe: (phase: LoginPhase) => void; finish: () => boolean },
+    outcome: StepUpOutcome,
+  ) {
+    completion.observe(
+      outcome.ok
+        ? 'acknowledged'
+        : outcome.challenge
+          ? 'second-factor'
+          : outcome.message === m.auth_failure_unavailable()
+            ? 'unknown'
+            : 'refused',
+    );
+    if (!completion.finish()) return;
+    setPassword('');
+    if (outcome.ok) return complete(outcome.target);
+    setPending(false);
+    setPasskeyPending(false);
+    if (outcome.challenge) return offerChallenge(outcome.challenge);
+    if (outcome.message === m.auth_failure_unavailable()) return uncertain();
+    if (outcome.restart) cancelChallenge();
+    setMessage(outcome.message ?? '');
+  }
+
+  async function submitFactor(method: AuthenticatorMethod, code: string) {
+    const challenge = challengeRef.current;
+    if (!challenge) return;
+    const completion = attempt.begin('authenticator');
+    if (!completion) return;
+    setPending(true);
+    setMessage('');
+    if (stepUp) {
+      const outcome = await completeStepUpFactor(
+        challenge,
+        method,
+        code,
+        query,
+        window.location.origin,
+        completion.isCurrent,
+      );
+      finishStepUp(completion, outcome);
       return;
     }
-    setMessage(
-      result.reason === 'credentials' || result.reason === 'suspended'
-        ? failureMessage(401, 'authentication_denied', null)
-        : result.reason === 'rate-limited'
-          ? failureMessage(429, 'rate_limited', result.retryAfter)
-          : failureMessage(503, 'unavailable', null),
-    );
+    const result = await completeSignInFactor(challenge, method, code, completion.observe);
+    if (completion.finish()) finishPasswordOrFactor(result);
   }
 
   return (
     <>
-      <LoginDeparture unfinished={unfinished} leave={leave} focus={() => emailInput.current?.focus()} />
+      <LoginDeparture
+        unfinished={unfinished}
+        leave={leave}
+        focus={() =>
+          (challenge
+            ? document.querySelector<HTMLInputElement>('[data-auth-factor-challenge] input')
+            : emailInput.current
+          )?.focus()
+        }
+      />
       <AuthTaskSection className="gap-6">
-        <LoginAccountChoiceView
-          choice={choice}
-          pending={pending}
-          passkeyPending={passkeyPending}
-          allowContinue={!stepUp}
-          onContinue={continueCurrentAccount}
-          onSwitch={switchAccount}
-          onReview={reviewSession}
-        />
-        {showCredentials && pageData ? (
+        {!challenge ? (
+          <LoginAccountChoiceView
+            choice={choice}
+            pending={pending}
+            passkeyPending={passkeyPending}
+            allowContinue={!stepUp}
+            onContinue={continueCurrentAccount}
+            onSwitch={switchAccount}
+            onReview={reviewSession}
+          />
+        ) : null}
+        {challenge ? (
+          <AuthenticatorChallengeView
+            pending={pending}
+            message={message}
+            onSubmit={(method, code) => void submitFactor(method, code)}
+            onCancel={cancelChallenge}
+          />
+        ) : showCredentials && pageData ? (
           <AuthTaskSection>
             <h2>{m.auth_login_heading()}</h2>
             <form className="grid min-w-0 gap-4" method="post" action="/signin" noValidate onSubmit={submit}>

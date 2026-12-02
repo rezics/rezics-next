@@ -1,4 +1,9 @@
-import { managementOperationProfile, type AccountOperation, type SessionProof } from '@rezics/auth-contract';
+import {
+  managementOperationProfile,
+  isInteractiveAuthenticationMethods,
+  type AccountOperation,
+  type SessionProof,
+} from '@rezics/auth-contract';
 
 /** Local typed alias until the shared management discriminator admits automated.
  * Transfer already installs exactly account:manage on this separate client. */
@@ -28,8 +33,7 @@ export function automatedCallerMatches(proof: SessionProof, accountId: unknown):
     proof.client_id === profile.client_id &&
     proof.scope.length === 1 &&
     proof.scope[0] === profile.scope[0] &&
-    proof.amr.length === 1 &&
-    (proof.amr[0] === 'pwd' || proof.amr[0] === 'pop')
+    isInteractiveAuthenticationMethods(proof.amr)
   );
 }
 

@@ -2,6 +2,7 @@ import {
   isOperatorPageId,
   isOperatorPageVersion,
   managementOperationProfile,
+  isInteractiveAuthenticationMethods,
   type SessionProof,
 } from '@rezics/auth-contract';
 import type { AuthService } from './index.ts';
@@ -63,8 +64,7 @@ export function operatorOpeningPageTransport(
         if (
           human.client_id !== profile.client_id ||
           JSON.stringify(human.scope) !== JSON.stringify(profile.scope) ||
-          human.amr.length !== 1 ||
-          !['pwd', 'pop'].includes(human.amr[0]!)
+          !isInteractiveAuthenticationMethods(human.amr)
         )
           throw new TransportDenied(403);
         const result = await access.readOperatorOpeningPage({
