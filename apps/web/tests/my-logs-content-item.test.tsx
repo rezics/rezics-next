@@ -10,7 +10,6 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 afterAll(() => mock.restore());
 
-// UNRUN: composed presentation assertions; native, browser and acceptance proof remain deferred.
 test('My Logs uses shared item anatomy with stable immutable snapshot identity dates full notes and admission controlled log actions', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -42,11 +41,12 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
 
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { MyLogsPageView } = await import('../src/library/my-logs-page');
   const { subjectOf } = await import('../src/library/reads');
-  const { sessionQuery, exposureQuery } = await import('../src/session/query');
+  const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
-  const { setLocale } = await import('../src/paraglide/runtime.js');
+  const { extractLocaleFromUrl, getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const { fullDateTime } = await import('../src/threads/byline');
   const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
@@ -56,8 +56,19 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
   const root = createRoot(host as unknown as HTMLElement);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'csrf' });
-  client.setQueryData(exposureQuery.queryKey, ['reading_progress']);
-  client.setQueryData(['exposure', 'anonymous'], []);
+  const lifetime = viewerExposureLifetime(client);
+  const releaseObservation = lifetime.subscribe(() => {});
+  const admit = (admitted: string[]) => {
+    const viewer = lifetime.getSnapshot();
+    if (viewer.state !== 'signed-in') throw new Error('Expected the signed-in viewer observation');
+    client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
+      subject: viewer.observation.subject,
+      admitted,
+    });
+  };
+  const imagePrototype = window.HTMLImageElement.prototype;
+  const complete = Object.getOwnPropertyDescriptor(imagePrototype, 'complete')!;
+  const previousGetLocale = getLocale;
 
   const recorded = recording.publishedLogs[0]!;
   const subject = {
@@ -87,7 +98,12 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
   const logHref = (log: PublishedLog, locale = 'en') => `/${locale}/logs/${encodeURIComponent(log.id)}`;
 
   try {
-    setLocale('en', { reload: false });
+    // Happy DOM does not request the cover and reports a completed image with zero natural width.
+    // Keep the image pending to test the rendered source and decorative alt text.
+    Object.defineProperty(imagePrototype, 'complete', { ...complete, get: () => false });
+    // The Bun preload can initialize the runtime before this test installs its browser URL.
+    overwriteGetLocale(() => extractLocaleFromUrl(window.location.href) ?? 'en');
+    admit(['reading_progress']);
     await show([first, second]);
     expect(host.querySelector('h1')?.textContent).toBe(m.library_my_logs_heading());
     expect(host.querySelector('ol')?.getAttribute('aria-label')).toBe(m.library_logs_heading());
@@ -158,14 +174,14 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     expect(rows()[0]!.querySelector('details > p')?.textContent).toBe(second.note);
 
     await act(async () => {
-      client.setQueryData(exposureQuery.queryKey, []);
+      admit([]);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(rows()).toHaveLength(2);
     expect(host.querySelectorAll('ol a')).toHaveLength(0);
     expect(rows()[0]!.querySelector('details')?.open).toBe(true);
     await act(async () => {
-      client.setQueryData(exposureQuery.queryKey, ['reading_progress']);
+      admit(['reading_progress']);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect([...host.querySelectorAll('ol a')].map((link) => link.getAttribute('href'))).toEqual([
@@ -174,7 +190,8 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     ]);
 
     const unknown: PublishedLog = { ...first, id: 'unknown-snapshot', subject: null, note: null };
-    setLocale('fr', { reload: false });
+    window.history.replaceState(null, '', '/fr/library/logs');
+    window.document.documentElement.lang = 'fr';
     await show([first, unknown]);
     expect(rows()[0]!.querySelector('h2')?.lang).toBe('ja');
     expect(rows()[0]!.querySelector('h2')?.textContent).toBe(subject.label.value);
@@ -196,8 +213,10 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     );
   } finally {
     await act(async () => root.unmount());
+    releaseObservation();
     client.clear();
-    setLocale('en', { reload: false });
+    overwriteGetLocale(previousGetLocale);
+    Object.defineProperty(imagePrototype, 'complete', complete);
     await window.happyDOM.close();
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

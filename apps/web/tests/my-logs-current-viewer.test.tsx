@@ -49,11 +49,50 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
 mock.module('cloudflare:workers', () => ({ env }));
-afterAll(() => mock.restore());
+// Load the installed client read policy with a browser, as the hydrated route does.
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: `${origin}/en/library/logs` });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Element: window.Element,
+  Node: window.Node,
+  NodeFilter: window.NodeFilter,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  Event: window.Event,
+  MouseEvent: window.MouseEvent,
+  PointerEvent: window.PointerEvent,
+  scrollTo: () => {},
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const server = await import('../src/library/logs-server');
 const kernel = await import('../src/kernel/client');
 const definitions = await import('../src/subject/definitions');
 const { prepareSession, sessionSubject } = await import('../src/session/request');
+
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [name, descriptor] of previous) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else Reflect.deleteProperty(globalThis, name);
+  }
+});
 
 test('actual My Logs viewer export refuses stale or missing preparation without owner data or fallback IO', async () => {
   current.status = 'active';
@@ -241,42 +280,13 @@ function history(subject: string, cursor: string | null = null, title = `${subje
 }
 
 test("My Logs immediately retires an old owner's history on observed viewer replacement and accepts only the actual prepared viewer and requested cursor", async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: `${origin}/en/library/logs` });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Event: window.Event,
-    MouseEvent: window.MouseEvent,
-    PointerEvent: window.PointerEvent,
-    scrollTo: () => {},
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
+  const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
   const { sessionQuery, useSession } = await import('../src/session/query');
+  const { LibraryApplicationBoundary } = await import('../src/session/library-application');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { Route } = await import('../src/routes/library/logs');
   const { requireSignedIn } = await import('../src/session/guard');
@@ -322,8 +332,19 @@ test("My Logs immediately retires an old owner's history on observed viewer repl
     });
     return <Page key={routeGeneration} />;
   }
-  const rootRoute = createRootRoute();
-  const logsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/library/logs', component: Mounted });
+  const rootRoute = createRootRoute({
+    component: () => (
+      <LibraryApplicationBoundary>
+        <Outlet />
+      </LibraryApplicationBoundary>
+    ),
+  });
+  const logsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/library/logs',
+    validateSearch: Route.options.validateSearch,
+    component: Mounted,
+  });
   const outsideRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/outside',
@@ -436,7 +457,8 @@ test("My Logs immediately retires an old owner's history on observed viewer repl
       await tick();
     });
     expect(host.textContent).toContain('A history');
-    const pendingA = reads.at(-1)!;
+    const pendingA = await refetch();
+    expect(pendingA).not.toBe(reads[0]);
     observe = true;
     await show(viewer('B'));
     retired();
@@ -591,10 +613,6 @@ test("My Logs immediately retires an old owner's history on observed viewer repl
     client.clear();
     transport.mockRestore();
     retainedLoader.mockRestore();
-    await window.happyDOM.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    host.remove();
   }
 });
