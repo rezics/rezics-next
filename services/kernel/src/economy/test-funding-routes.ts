@@ -19,11 +19,13 @@ type FundingIntentView = Readonly<{
   amount: string;
   phase: FundingPhase;
   reversedAmount: string;
+  transactionId: string | null;
 }>;
 
 export interface EconomyTestFundingPort {
+  readAsset(input: Request): Promise<{ id: string; scale: number }>;
   begin(
-    input: Request & { operationId: string; direction: FundingDirection; amount: string },
+    input: Request & { operationId: string; direction: FundingDirection; amount: string; assetId?: string },
   ): Promise<{ intentId: string }>;
   read(input: Request & { intentId: string }): Promise<FundingIntentView>;
 }
@@ -36,6 +38,7 @@ type FundingScope = {
 };
 
 const closed = { additionalProperties: false } as const;
+const assetId = t.String({ minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]*$' });
 const intentId = t.String({ minLength: 64, maxLength: 64, pattern: '^[0-9a-f]+$' });
 const direction = t.Union([t.Literal('deposit'), t.Literal('withdrawal')]);
 const positiveAmount = t.String({ maxLength: 19, pattern: '^[1-9][0-9]*$' });
@@ -56,7 +59,8 @@ const intentView = t.Object(
     amount: positiveAmount,
     phase,
     reversedAmount,
-    assetId: t.String({ minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]*$' }),
+    assetId,
+    transactionId: t.Union([t.String({ format: 'uuid' }), t.Null()]),
   },
   closed,
 );
@@ -110,11 +114,22 @@ export function economyTestFundingRoutes(
   }
 
   return app
+    .get(
+      '/v1/economy/test-funding/asset',
+      {
+        response: { 200: t.Object({ id: assetId, scale: t.Integer() }, closed), ...failures() },
+        detail: detail('wallet_test_funding.read_asset'),
+      },
+      async (ctx) => {
+        ctx.set.headers['cache-control'] = 'private, no-store';
+        return run(ctx, (port, request) => port.readAsset(request));
+      },
+    )
     .post(
       '/v1/economy/test-funding/intents',
       {
         headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }),
-        body: t.Object({ direction, amount: positiveAmount }, closed),
+        body: t.Object({ direction, amount: positiveAmount, assetId: t.Optional(assetId) }, closed),
         response: { 200: t.Object({ intentId }, closed), ...failures() },
         detail: detail('wallet_test_funding.begin'),
       },

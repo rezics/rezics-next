@@ -5,6 +5,7 @@ import {
   isPositiveUnits,
   isPredictionMarketId,
   isSpotId,
+  isWalletTransactionId,
 } from './address';
 
 type OrderSide = 'buy' | 'sell';
@@ -42,7 +43,22 @@ type PlacePrediction = {
 };
 export type SellerCommand = ListItem | CancelListing;
 export type AuctionCommand = ListAuction | BidAuction | CancelAuction;
-type RetainedCommand = PlaceOrder | BuyItem | SellerCommand | AuctionCommand;
+export type WalletTransferCommand = {
+  kind: 'transfer';
+  asset: string;
+  recipientId: string;
+  amount: string;
+  key: string;
+};
+export type FundingCommand = {
+  kind: 'test-funding';
+  assetId: string;
+  direction: 'deposit' | 'withdrawal';
+  amount: string;
+  key: string;
+};
+type WalletCommand = WalletTransferCommand | FundingCommand;
+type RetainedCommand = PlaceOrder | BuyItem | SellerCommand | AuctionCommand | WalletCommand;
 export type EconomyCommand = RetainedCommand | CancelOrder | PlacePrediction;
 export type CommandOutcome =
   | { kind: 'accepted'; id: string }
@@ -74,6 +90,26 @@ function readSellerCommand(value: object, kind: SellerCommand['kind']): SellerCo
     'amount' in value &&
     isPositiveUnits(value.amount)
     ? { kind, item, key, asset: value.asset, generation: value.generation, amount: value.amount }
+    : null;
+}
+
+function readWalletCommand(value: object, kind: WalletCommand['kind']): WalletCommand | null {
+  if (!('amount' in value) || !isPositiveUnits(value.amount) || !('key' in value) || !isCommandKey(value.key))
+    return null;
+  const { amount, key } = value;
+  if (kind === 'transfer') {
+    return 'asset' in value &&
+      isNativeEconomyId(value.asset) &&
+      'recipientId' in value &&
+      isWalletTransactionId(value.recipientId)
+      ? { kind, asset: value.asset, recipientId: value.recipientId, amount, key }
+      : null;
+  }
+  return 'assetId' in value &&
+    isNativeEconomyId(value.assetId) &&
+    'direction' in value &&
+    (value.direction === 'deposit' || value.direction === 'withdrawal')
+    ? { kind, assetId: value.assetId, direction: value.direction, amount, key }
     : null;
 }
 
@@ -109,6 +145,7 @@ function readAuctionCommand(value: object, kind: AuctionCommand['kind']): Auctio
 
 export function readCommand(value: unknown): EconomyCommand | null {
   if (!value || typeof value !== 'object' || !('kind' in value)) return null;
+  if (value.kind === 'transfer' || value.kind === 'test-funding') return readWalletCommand(value, value.kind);
   if (value.kind === 'list-item' || value.kind === 'cancel-listing') return readSellerCommand(value, value.kind);
   if (value.kind === 'list-auction' || value.kind === 'bid-auction' || value.kind === 'cancel-auction')
     return readAuctionCommand(value, value.kind);

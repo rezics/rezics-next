@@ -41,7 +41,7 @@ const statementExplanations: Partial<Record<WalletStatementEntry['kind'], () => 
   withdrawal_refusal: m.economy_withdrawal_refusal_explanation,
 };
 
-export const walletSectionIds = ['wallet-balances', 'wallet-statement'] as const;
+export const walletSectionIds = ['wallet-balances', 'wallet-statement', 'wallet-transfer', 'wallet-funding'] as const;
 const [balancesId, statementId] = walletSectionIds;
 
 function WalletSection({
@@ -78,12 +78,16 @@ export function WalletView({
   locale,
   refresh,
   readForExport,
+  transfer,
+  funding,
 }: {
   data: WalletViewData;
   search: WalletSearch;
   locale: string;
   refresh: () => void;
   readForExport: ReadStatementForExport;
+  transfer?: ReactNode;
+  funding?: ReactNode;
 }) {
   const { directory, balance, statement } = data;
   const { before, after, transaction, ...selection } = search;
@@ -97,6 +101,8 @@ export function WalletView({
           {m.economy_refresh()}
         </Button>
         {statement && <EconomyLink href={`#${statementId}`}>{statementTitle}</EconomyLink>}
+        {transfer && <EconomyLink href="#wallet-transfer">{m.economy_wallet_send()}</EconomyLink>}
+        {funding && <EconomyLink href="#wallet-funding">{m.economy_funding_heading()}</EconomyLink>}
       </div>
       <WalletSection
         id={balancesId}
@@ -153,6 +159,8 @@ export function WalletView({
           <p className="py-3 text-muted-foreground">{m.economy_no_balances()}</p>
         )}
       </WalletSection>
+      {transfer}
+      {funding}
       {balance && statement && (
         <WalletSection
           id={statementId}
@@ -210,6 +218,15 @@ export function WalletView({
                         <EconomyTime time={entry.recordedAt} locale={locale} />
                       </p>
                       {explain && <p className="mt-1 text-muted-foreground">{explain()}</p>}
+                      {!transaction && entry.transactionId && (
+                        <p className="mt-2">
+                          <EconomyLink
+                            href={walletStatementEntryHref(locale, balance.asset.id, entry.transactionId, after)}
+                          >
+                            {m.economy_wallet_view_receipt()}
+                          </EconomyLink>
+                        </p>
+                      )}
                     </div>
                     <EconomyFacts
                       entries={[

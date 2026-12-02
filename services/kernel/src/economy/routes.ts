@@ -2,6 +2,9 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { readNativeAccountStates } from '../access/account-authority.ts';
 import { readExplicitExposureGrant } from '../access/index.ts';
+import { HANDLE_LOOKUP_PATTERN } from '../access/handle-policy.ts';
+import { normalizeLookupHandle } from '../access/lifecycle.ts';
+import { readPublicAccountByHandle } from '../access/public-identity.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
@@ -40,6 +43,7 @@ const entry = t.Object(
   {
     position: positive,
     operationId,
+    transactionId: t.Optional(t.String({ format: 'uuid' })),
     relatedOperationId: t.Optional(t.String({ format: 'uuid' })),
     kind: t.Union([
       t.Literal('issue'),
@@ -187,6 +191,37 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
       },
     )
     .get(
+      '/v1/economy/transfer-recipient',
+      {
+        query: t.Object({ handle: t.String({ pattern: HANDLE_LOOKUP_PATTERN.source }) }, closed),
+        response: {
+          200: t.Object(
+            {
+              id: t.String({ format: 'uuid' }),
+              handle: t.String({ pattern: HANDLE_LOOKUP_PATTERN.source }),
+              displayName: t.Union([t.String(), t.Null()]),
+            },
+            closed,
+          ),
+          ...failures(),
+        },
+        detail: detail('wallet.read_transfer_recipient', 'wallet:transfer'),
+      },
+      async (ctx) => {
+        ctx.set.headers['cache-control'] = 'private, no-store';
+        const accountId = await requireWalletOwner(deps.pool, ctx);
+        const handle = normalizeLookupHandle(ctx.query.handle);
+        return ctx.admission.run('normal', ctx.job, async () => {
+          port();
+          const [recipient] = await readPublicAccountByHandle(deps.pool, handle);
+          if (!recipient || recipient.state !== 'active' || recipient.handle !== handle || recipient.id === accountId)
+            throw new ProblemError('not_found');
+          await requireActiveRecipient(deps.pool, ctx.job.deadline, recipient.id);
+          return { id: recipient.id, handle, displayName: recipient.displayName };
+        });
+      },
+    )
+    .get(
       '/v1/economy/wallets/:assetId',
       {
         params,
@@ -251,7 +286,10 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
         params,
         headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }),
         body: t.Object({ recipientId: t.String({ format: 'uuid' }), amount: positive }, closed),
-        response: { 200: t.Object({ operationId }, closed), ...failures() },
+        response: {
+          200: t.Object({ operationId, transactionId: t.String({ format: 'uuid' }) }, closed),
+          ...failures(),
+        },
         detail: detail('wallet.transfer', 'wallet:transfer'),
       },
       async (ctx) => {

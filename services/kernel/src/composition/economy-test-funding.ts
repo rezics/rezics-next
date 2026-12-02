@@ -126,8 +126,18 @@ export function createNativeEconomyTestFunding(pool: Pool, config: EconomyTestFu
   }
 
   const port: EconomyTestFundingPort = {
+    readAsset: (input) =>
+      request(input, async (_store, accountId, client) => {
+        const ledger = createEconomyLedger(
+          { transaction: (work) => work(client), read: (work) => work(client) },
+          bookId,
+        );
+        const { asset } = requireResult(await ledger.readBalance({ accountId, assetId }));
+        return { id: asset.id, scale: asset.scale };
+      }),
     begin: (input) =>
       request(input, async (store, accountId, client) => {
+        if (input.assetId !== undefined && input.assetId !== assetId) throw new ProblemError('conflict');
         const intentId = scopedId(['test-funding-intent', bookId, accountId, input.operationId]);
         const outcome = requireResult(
           await store.begin({
@@ -151,11 +161,33 @@ export function createNativeEconomyTestFunding(pool: Pool, config: EconomyTestFu
         return { intentId };
       }),
     read: (input) =>
-      request(input, async (store, accountId) => {
+      request(input, async (store, accountId, client) => {
         const state = requireResult(await store.read(input.intentId));
         if (!state || state.intent.walletId !== accountId || !admits(state.intent)) throw new ProblemError('not_found');
         const { intentId, direction, units } = state.intent;
-        return { intentId, assetId, direction, amount: units, phase: state.phase, reversedAmount: state.reversedUnits };
+        let transactionId: string | null = null;
+        if (state.confirmedMovementId !== null) {
+          const {
+            rows: [posting],
+          } = await client.query<{ transactionId: string }>(
+            `SELECT transaction_id AS "transactionId"
+             FROM economy.funding_posting
+             WHERE provider_namespace = $1 AND provider_mode = 'test' AND source_kind = 'movement'
+               AND source_id = $2 AND book_id = $3 AND asset_id = $4`,
+            [namespace, state.confirmedMovementId, bookId, assetId],
+          );
+          if (!posting) throw new ProblemError('dependency_unavailable');
+          transactionId = posting.transactionId;
+        }
+        return {
+          intentId,
+          assetId,
+          direction,
+          amount: units,
+          phase: state.phase,
+          reversedAmount: state.reversedUnits,
+          transactionId,
+        };
       }),
   };
 
