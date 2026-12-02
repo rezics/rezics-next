@@ -51,6 +51,7 @@ import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
 import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
+import { geoQueryBody } from '../../geo/http-schema.ts';
 
 type SearchServiceImplementation = ReturnType<typeof createSearchService>;
 export type SearchRouteTransport = ReturnType<typeof createApp>;
@@ -59,6 +60,15 @@ export type SearchService = Omit<SearchServiceImplementation, 'releaseGroups'> &
 };
 
 const object = { additionalProperties: false } as const;
+const searchGeoBody = t.Object(
+  {
+    window: t.Union([
+      ...geoQueryBody.properties.window.anyOf,
+      t.Object({ kind: t.Literal('administrativeArea'), subjectId: t.String({ format: 'uuid' }) }, object),
+    ]),
+  },
+  object,
+);
 // Validate recursive operands and the aggregate work limits in shared Search admission.
 const searchTextSchema = t.Union([
   t.String(),
@@ -254,7 +264,7 @@ export function searchRoutes<App>(
               ),
             ),
             filter: t.Optional(t.Any()),
-            geo: t.Optional(t.Any()),
+            geo: t.Optional(searchGeoBody),
             population: t.Optional(t.Object({ realm: t.String({ format: 'uuid' }) }, object)),
             spoilerThreshold: t.Optional(t.Integer({ minimum: 0, maximum: 2 })),
             sort: t.Optional(

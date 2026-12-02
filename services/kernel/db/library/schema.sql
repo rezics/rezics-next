@@ -1348,6 +1348,15 @@ $$;
 
 
 --
+-- Name: geo_subscription_cell(jsonb); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.geo_subscription_cell(condition jsonb) RETURNS integer
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    RETURN CASE WHEN ((condition ->> 'kind'::text) = 'radius'::text) THEN (((floor((((((condition -> 'center'::text) ->> 1))::double precision + (90)::double precision) / (5)::double precision)))::integer * 73) + (floor((((((condition -> 'center'::text) ->> 0))::double precision + (180)::double precision) / (5)::double precision)))::integer) ELSE NULL::integer END;
+
+
+--
 -- Name: guard_account_placed_identity_candidate(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -5169,6 +5178,34 @@ CREATE TABLE library.follow_count_total (
 
 
 --
+-- Name: geo_subscription; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.geo_subscription (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subscription_id uuid NOT NULL,
+    slot smallint NOT NULL,
+    condition jsonb NOT NULL,
+    state text NOT NULL,
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    enrolled_at timestamp with time zone,
+    CONSTRAINT geo_subscription_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT geo_subscription_check1 CHECK ((route = ((get_byte(uuid_send(subscription_id), 10) * 256) + get_byte(uuid_send(subscription_id), 11)))),
+    CONSTRAINT geo_subscription_check2 CHECK ((((state = 'active'::text) AND (enrolled_at IS NOT NULL) AND (enrolled_at = updated_at)) OR ((state = 'paused'::text) AND (enrolled_at IS NULL)))),
+    CONSTRAINT geo_subscription_condition_check CHECK (((jsonb_typeof(condition) = 'object'::text) AND (((condition ->> 'kind'::text) = ANY (ARRAY['area'::text, 'radius'::text])) IS TRUE) AND (octet_length((condition)::text) <= 2048))),
+    CONSTRAINT geo_subscription_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT geo_subscription_revision_check CHECK ((revision > 0)),
+    CONSTRAINT geo_subscription_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT geo_subscription_slot_check CHECK (((slot >= 1) AND (slot <= 20))),
+    CONSTRAINT geo_subscription_state_check CHECK ((state = ANY (ARRAY['active'::text, 'paused'::text]))),
+    CONSTRAINT geo_subscription_updated_at_check CHECK (isfinite(updated_at))
+);
+
+
+--
 -- Name: hosted_reading; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8865,6 +8902,30 @@ ALTER TABLE ONLY library.follow
 
 
 --
+-- Name: geo_subscription geo_subscription_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.geo_subscription
+    ADD CONSTRAINT geo_subscription_pkey PRIMARY KEY (route, account_id, subscription_id);
+
+
+--
+-- Name: geo_subscription geo_subscription_route_account_id_slot_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.geo_subscription
+    ADD CONSTRAINT geo_subscription_route_account_id_slot_key UNIQUE (route, account_id, slot);
+
+
+--
+-- Name: geo_subscription geo_subscription_route_subscription_id_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.geo_subscription
+    ADD CONSTRAINT geo_subscription_route_subscription_id_key UNIQUE (route, subscription_id);
+
+
+--
 -- Name: hosted_reading_fence hosted_reading_fence_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10840,6 +10901,20 @@ CREATE INDEX follow_count_source_pending ON library.follow_count_source USING bt
 --
 
 CREATE INDEX follow_count_terminal_source_pending ON library.follow_count_terminal_source USING btree (partition_no, oldest_pending_at, account_id) WHERE (NOT local_complete);
+
+
+--
+-- Name: geo_subscription_area_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX geo_subscription_area_seek ON library.geo_subscription USING btree (((condition ->> 'areaSubjectId'::text)), subscription_id) WHERE ((state = 'active'::text) AND ((condition ->> 'kind'::text) = 'area'::text));
+
+
+--
+-- Name: geo_subscription_radius_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX geo_subscription_radius_seek ON library.geo_subscription USING btree (library.geo_subscription_cell(condition), subscription_id) WHERE ((state = 'active'::text) AND ((condition ->> 'kind'::text) = 'radius'::text));
 
 
 --

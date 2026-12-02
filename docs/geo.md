@@ -49,12 +49,13 @@ antimeridian. Radius uses `{kind:"radius",center,radiusMeters}` with a radius fr
 Containment uses `{kind:"contains",point}`. Intersection uses `{kind:"intersects",geometry}` with a
 Polygon or MultiPolygon. Inputs have explicit coordinate and vertex limits. The default page limit is 50 and
 the maximum is 100. Features are ordered by Subject ID, or by distance and Subject ID for radius. A batch
-accepts up to 100 IDs and returns admitted locations once per Subject in request order. Missing, retired, stale and
+accepts up to 100 IDs and returns admitted locations once per Subject in request order. Viewport and cluster
+membership use the same projected representative point. Missing, retired, stale and
 hidden locations are omitted.
 
 A feature carries `{kind:"feature",location,distanceMeters?}`. Location carries `subjectId`, `versionId`,
-`space:"earth"`, `geometry`, and `accuracyMeters`. Native Subject cards supply labels, links and localized
-presentation. Provenance details use separate source disclosure. Cluster mode requires a viewport and zoom.
+`space:"earth"`, `geometry`, and `accuracyMeters`. Kernel derives `subject: {label,type}` from the native Subject summary when
+publishing location results. Existing Subject routes own links and full presentation. Provenance details use separate source disclosure. Cluster mode requires a viewport and zoom.
 Clusters carry `{kind:"cluster",cellId,center,count}`. Cell identity is specific to the clustering profile and
 zoom. Membership, clusters, counts, returned distances and pagination use only currently disclosed geometry.
 Results never include raw candidate positions or counts. A cursor pins the normalized query, viewer, projection

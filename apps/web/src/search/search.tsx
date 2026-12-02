@@ -1713,10 +1713,12 @@ export function SearchPage({
 export function RealmCatalogueSearch({
   realmId,
   locale,
+  enabled,
   isCurrent,
 }: {
   realmId: string;
   locale: string;
+  enabled: boolean;
   isCurrent: () => boolean;
 }) {
   const location = useLocation();
@@ -1777,6 +1779,7 @@ export function RealmCatalogueSearch({
       hrefForState={hrefForState}
       formAction={action}
       heading={heading}
+      enabled={enabled}
       isCurrent={isCurrent}
     />
   );
@@ -1791,6 +1794,7 @@ function LoadedRealmCatalogueSearch({
   hrefForState,
   formAction,
   heading,
+  enabled,
   isCurrent,
 }: {
   queryState: SearchLoaderDeps;
@@ -1801,12 +1805,9 @@ function LoadedRealmCatalogueSearch({
   hrefForState: (state: SearchLoaderDeps) => string;
   formAction: string;
   heading: ReactNode;
+  enabled: boolean;
   isCurrent: () => boolean;
 }) {
-  const [active, setActive] = useState(false);
-  useEffect(() => {
-    setActive(isCurrent());
-  }, [isCurrent]);
   const { data, readerOwner, retry } = useSearchQuery(
     locale,
     queryState,
@@ -1816,7 +1817,7 @@ function LoadedRealmCatalogueSearch({
       cursorParam: 'searchCursor',
       realmId: queryState.resourceScope!.id,
     },
-    active,
+    enabled,
   );
   const retained = useRef<{ owner: string; page: SearchPageData } | undefined>(undefined);
   if (retained.current?.owner !== readerOwner) retained.current = undefined;

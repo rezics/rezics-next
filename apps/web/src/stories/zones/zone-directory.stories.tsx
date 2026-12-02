@@ -5,11 +5,15 @@ import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../kernel/fake/directory-zone-identity';
 import { prepareZoneDirectoryStory } from '../../kernel/fake/zone-directory';
 import { editions } from '../../kernel/fake/zone-static-editions';
+import { zonesPreview } from '../../zones/previews/directories';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from '../page';
 import { prepareDirectoryZoneBindings } from './directory-bindings';
+import { EditorialZoneSettings } from './editorial-settings';
 import { discoveryHomePlay, ZonePreview } from './preview';
+import { installRoutedZoneFixture } from './settings/routed-fixture';
+import { enableFixtureWriting } from './settings/routed-settings';
 
 const path = `/zones/${directoryZoneFixtureIds.zones}`;
 const nextCursor = 'static-zone-sample-page-2';
@@ -151,4 +155,66 @@ export const Home: Story = {
   tags: ['!dev'],
   render: () => <ZonePreview kind="zones" />,
   play: discoveryHomePlay('Zones', 'The reading room', 'Find your next Zone'),
+};
+
+export const EditorialSettings: Story = {
+  name: 'Editorial Settings',
+  render: () => <EditorialZoneSettings zone={zonesPreview} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the sample’s existing home, navigation and curated pages. Save stores changes for this Storybook visit. Preview uses the same reader and fixture as the editorial home.',
+      },
+    },
+  },
+};
+
+function prepareDirectorySettings() {
+  const releaseDirectory = prepareDirectory();
+  const releaseSettings = installRoutedZoneFixture({ id: directoryZoneFixtureIds.zones });
+  return () => {
+    releaseSettings();
+    releaseDirectory();
+  };
+}
+
+export const Settings: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={`/my${path}/edit`}
+      onReady={enableFixtureWriting}
+      prepareFixture={prepareDirectorySettings}
+      previewNewTabs
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the configured directory identity and follow Open reader link to the same directory records as Home. Storybook supplies the owner and directory API responses for this visit.',
+      },
+    },
+  },
+};
+
+export const SettingsDirectoryJourney: Story = {
+  ...Settings,
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = await canvas.findByRole('textbox', { name: m.zone_name_primary() });
+    await expect(name).toHaveValue('Zones');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Explore Zones');
+    await userEvent.click(canvas.getByRole('button', { name: m.zone_editor_save() }));
+    await expect(await canvas.findByText(m.zone_editor_saved())).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('link', { name: m.zone_editor_open() }));
+    await expect(await canvas.findByRole('heading', { name: 'Explore Zones', level: 1 })).toBeVisible();
+    const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, getLocale()).text;
+    await expect(await canvas.findByRole('article', { name: book })).toBeVisible();
+  },
 };

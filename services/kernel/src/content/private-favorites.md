@@ -1,0 +1,48 @@
+# Private Content favorites
+
+A person can save an ordinary discussion or an exact post from its detail page, return to it through Favorites on
+another signed-in device, edit a personal note, move the entry to the top, switch date sort and remove it.
+The account menu opens the same private list on desktop and phone. Discussion links open the ordinary thread.
+Post links open the same thread with the exact post selected.
+
+## Authority and disclosure
+
+The mounted API and Web entries use the person's current account and the direct account grant
+`gate:content_favorites` on the Global Context. It remains grant-only during delivery on `dev`. Read and
+management actions require their respective current client scopes. An entry is private to its saving account.
+The supplied entry ID authorizes nothing. Lookups and changes constrain the full owner key before reading an
+entry. An unknown entry and another person's entry have the same outcomes.
+
+Creating a favorite requires current disclosure of the exact source through Content. The private record stores
+the target keys, note and ordering data in the account's home. Source titles and bodies are read in place. On
+each list the same Content policy decides whether to project the source identity and current title. A withheld,
+deleted or newly inaccessible source yields an unavailable entry with the owner's entry ID, note and dates.
+Its source keys, title and destination are omitted. The owner can still edit, reorder or remove it. Temporary
+unavailability of the authority service keeps the read retryable. Direct navigation follows ordinary Content
+disclosure again. Private reads use no-store responses.
+
+## Ownership and bounds
+
+Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read, `PUT /target` under the same
+resource and `PATCH` and `DELETE` over an entry ID. Each owner has one entry per discussion or exact post.
+Duplicate saves return the existing ID and preserve its note and rank. Removing an already absent entry has
+the same response as removing an existing one. Mutations use the native command receipt scoped to the account.
+Receipts and outbox events carry no source identity or note. Manual ordering starts with newest saves first.
+Moving one entry updates only its rank, while date sorts continue to follow its save time. Cursor scope includes
+the current owner and sort. Stable entry IDs break ties, and a page resolves only its bounded selected records.
+
+The owner index is the entry key `(route, account_id, favorite_id)`. Target uniqueness and the manual and date
+sorts use corresponding owner-prefixed indexes. A save or entry edit makes point index probes. Both date
+directions use the same date index. List work grows with the selected page and its Content disclosure probes.
+It skips scanning other accounts and never refills withheld slots. Account erasure closes the Content fence and
+deletes up to 50 favorites at a time using the same owner key. The purge and participant's positive finding
+commit together. Final proof rejects a remaining entry. The native history participant handles enrolled
+command records separately.
+
+## Acceptance
+
+Exercise save from a discussion and an exact post, same-account readback from a separate session, note and move
+including retries, cursor scope, current source revocation with a preserved note, and cross-account concealment.
+Then erase the saving account through its native lifecycle and verify that the other account's favorites remain.
+[Mounted API journey](../../test/content/favorites-http.test.ts) ·
+[Content account erasure](../../test/content/account-erasure.test.ts)

@@ -1,7 +1,7 @@
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
 import type { ZonePageTarget } from '../../zones/appearance';
-import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage } from '../../zones/candidates/book';
+import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage, readBookCandidateSubject } from '../../zones/candidates/book';
 
 type CandidateRead = ReturnType<typeof readBookCandidatePage>;
 
@@ -26,8 +26,8 @@ function recording(result: Exclude<CandidateRead, { kind: 'decline' }>): KernelR
     return {
       status: 200,
       headers: { 'content-type': 'application/json' },
-      body: result.response,
-    } as unknown as KernelRecording;
+      ...result.response,
+    };
   }
   return {
     status: result.status,
@@ -35,8 +35,9 @@ function recording(result: Exclude<CandidateRead, { kind: 'decline' }>): KernelR
       'content-type': 'application/json',
       ...(result.retryAfter ? { 'retry-after': result.retryAfter } : {}),
     },
-    body: { error: { code: result.code, message: result.message } },
-  } as unknown as KernelRecording;
+    code: result.code,
+    title: result.message,
+  };
 }
 
 async function answer(request: Request, zoneId: string): Promise<KernelRecording | undefined> {
@@ -64,9 +65,24 @@ async function answer(request: Request, zoneId: string): Promise<KernelRecording
   return result.kind === 'decline' ? undefined : recording(result);
 }
 
-export const routes: FakeRoute[] = Object.values(BOOK_CANDIDATE_ZONE_IDS).map((zoneId) => ({
-  method: 'POST',
-  path: `/v1/zones/${zoneId}:readPage`,
-  story: ({ request }) => answer(request, zoneId),
-  fixture: ({ request }) => answer(request, zoneId),
-}));
+async function subjectPage(request: Request): Promise<KernelRecording | undefined> {
+  const target = targetFrom(await request.json().catch(() => undefined));
+  if (!target || !('subject' in target)) return;
+  const page = readBookCandidateSubject(target.subject, target.view);
+  if (page) return { status: 200, ...page };
+}
+
+export const routes: FakeRoute[] = [
+  ...Object.values(BOOK_CANDIDATE_ZONE_IDS).map((zoneId): FakeRoute => ({
+    method: 'POST',
+    path: `/v1/zones/${zoneId}:readPage`,
+    story: ({ request }) => answer(request, zoneId),
+    fixture: ({ request }) => answer(request, zoneId),
+  })),
+  {
+    method: 'POST',
+    path: '/v1/pages:read',
+    story: ({ request }) => subjectPage(request),
+    fixture: ({ request }) => subjectPage(request),
+  },
+];

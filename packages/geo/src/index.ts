@@ -25,12 +25,15 @@ export type GeoQuery = {
   cursor?: string;
 };
 
+export type GeoSubjectDisplay = { label: string | null; type: string };
+
 export type GeoLocation = {
   subjectId: string;
   versionId: string;
   space: 'earth';
   geometry: EarthGeometry;
   accuracyMeters: number | null;
+  subject?: GeoSubjectDisplay;
 };
 
 export type GeoFeature = { kind: 'feature'; location: GeoLocation; distanceMeters?: number };
