@@ -32,7 +32,8 @@ import {
 } from '../fixtures/book-showcase';
 import type { FakeRoute } from '../fake-modules';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
-import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { communityThread, communityThreadPage } from './subject-community';
+import { atlasReviewExamples, bookReviewReaderAuthor, withBookReviewAuthor } from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { recordedBookState } from './library-entry-states';
@@ -95,17 +96,7 @@ function opaqueCursor(scope: string, node: string, offset: number): string {
   return cursor;
 }
 
-export const bookReviewTitles = [
-  'A city worth getting lost in',
-  'The maps tell a second story',
-  'On reading the translation beside the original',
-  'Patient, luminous, and occasionally difficult',
-  'An atlas of ordinary kindness',
-  'A reread after ten years',
-  'The interludes finally clicked for me',
-  'The revised edition gives the ending room',
-  'Every borrowed day has a cost',
-];
+export const bookReviewTitles = atlasReviewExamples.map(({ title }) => title);
 export const bookDiscussionTitles = [
   'Which map did you notice first?',
   'Reading order for The Tide Archive',
@@ -117,16 +108,12 @@ export const bookDiscussionTitles = [
   'Differences in the revised edition',
   'Our next group reread',
 ];
-const reviewBodies = [
-  'The quiet precision of the harbour scenes stayed with me long after the mystery resolved. Sora’s choices make the city feel lived in, and the illustrations reward returning to earlier chapters.',
-  'I kept a finger in the map pages throughout. The visual clues are subtle, never substitutes for the prose. A beautiful example of text and illustration sharing the storytelling.',
-  'Mara Chen keeps the deliberate repetitions without flattening the different voices. The afterword is especially useful after reading the last interlude.',
-];
 function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) {
   const subject = { id, label: bookSubjectMap.get(id)!.labels.en! };
   return (kind === 'review' ? bookReviewTitles : bookDiscussionTitles).map(
     (title, index): ReturnType<typeof communityThread> => {
-      const base = communityThread(kind, false, subject);
+      const base = withBookReviewAuthor(communityThread(kind, false, subject), kind === 'review' ? index : 0);
+      const example = kind === 'review' ? atlasReviewExamples[index] : undefined;
       const threadId = bookId((kind === 'review' ? 1000 : 1100) + index);
       return {
         ...base,
@@ -137,7 +124,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
           id: bookId((kind === 'review' ? 1200 : 1300) + index),
           threadId,
           route: 1,
-          authorId: communityAuthor.id,
+          authorId: base.authorId,
           boardId: base.boardId,
           parentId: null,
           licence: 'CC0-1.0',
@@ -149,14 +136,13 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
           mediaIds: [],
           revisionId: bookId((kind === 'review' ? 1400 : 1500) + index),
           body: fromPlainText(
-            kind === 'review'
-              ? reviewBodies[index % reviewBodies.length]!
-              : `${title} We are comparing passages from the original and the revised edition. Please identify your edition and mark spoilers for readers who have not reached the final festival.`,
+            example?.text ??
+              `${title} We are comparing passages from the original and the revised edition. Please identify your edition and mark spoilers for readers who have not reached the final festival.`,
             'blocks',
           ),
           sha256: 'a'.repeat(64),
           availability: 'available',
-          voteCitation: kind === 'review' ? { questionId: QUESTION, units: 14 + (index % 6), revision: 1 } : null,
+          voteCitation: example?.units != null ? { questionId: QUESTION, units: example.units, revision: 1 } : null,
         },
         reactions: { upvote: 4 + index * 3, like: 19 - index, insightful: index + 1 },
         viewerReaction: member ? 'like' : null,
@@ -557,18 +543,7 @@ export const routes: FakeRoute[] = [
       if (!thread) return;
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(
-        thread,
-        [],
-        [
-          {
-            id: communityAuthor.id,
-            displayName: communityAuthor.displayName,
-            handle: communityAuthor.handle,
-            avatar: null,
-          },
-        ],
-      );
+      const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
       if (member) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

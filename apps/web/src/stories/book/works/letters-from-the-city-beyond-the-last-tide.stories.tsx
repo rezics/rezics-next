@@ -54,9 +54,16 @@ export const Home: Story = {
           expect(rail.getBoundingClientRect().bottom).toBeLessThanOrEqual(lead.getBoundingClientRect().bottom + 1);
         });
       } else {
-        await expect(view.getComputedStyle(rail).position).toBe('static');
-        await expect(railBox.top).toBeGreaterThan(titleBox.bottom);
-        await expect(summary.getBoundingClientRect().top).toBeGreaterThan(railBox.bottom);
+        const cover = lead.querySelector('[data-slot="book-lead-cover"]')!.getBoundingClientRect();
+        const identity = lead.querySelector('[data-slot="subject-identity"]')!.getBoundingClientRect();
+        const actions = lead.querySelector('[data-slot="subject-primary-actions"]')!.getBoundingClientRect();
+        await expect(view.getComputedStyle(rail).display).toBe('contents');
+        await expect(cover.width).toBeGreaterThan(0);
+        await expect(cover.bottom).toBeLessThan(titleBox.top);
+        await expect(Math.abs(cover.left + cover.width / 2 - (leadBox.left + leadBox.width / 2))).toBeLessThan(2);
+        await expect(identity.bottom).toBeLessThan(actions.top);
+        await expect(Math.abs(actions.width - leadBox.width)).toBeLessThan(2);
+        await expect(summary.getBoundingClientRect().top).toBeGreaterThan(actions.bottom);
         await expect(canvasElement.ownerDocument.documentElement.scrollWidth).toBeLessThanOrEqual(view.innerWidth);
       }
     } finally {

@@ -1,15 +1,24 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { planReads, platformRegistry, type CompositionDocument, type View } from '@rezics/composition';
+import {
+  PAGE_GLOBAL_CONTEXT,
+  planReads,
+  platformRegistry,
+  type CompositionDocument,
+  type View,
+} from '@rezics/composition';
 import {
   book,
   bookContents,
   bookEditions,
   bookId,
+  bookParts,
   bookRealm,
   bookSeries,
   bookSubjectRead,
 } from '../src/kernel/fixtures/book-showcase';
+import { classicBook, classicFixtureId } from '../src/kernel/fixtures/classic-books';
+import { atlasReviewExamples, chamberReviewExamples } from '../src/kernel/fake/book-review-fixtures';
 import { bookShowcasePage, prepareBookShowcase, routes, selectBookShowcase } from '../src/kernel/fake/book-showcase';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { subjectTabs } from '../src/features/pages/views';
@@ -58,6 +67,45 @@ test('the rich Book offers every applicable released tab and each direct entry i
   });
 });
 
+test('both Book fixtures serve ten native reviews and a distinct continuation with stable identities', async () => {
+  const kernel = client();
+  const chamber = classicBook('dream-of-the-red-chamber');
+  for (const [id, firstId, firstTitle, examples] of [
+    [book.id, bookId(1000), atlasReviewExamples[0]!.title, atlasReviewExamples.slice(1)],
+    [chamber.id, classicFixtureId(chamber.id, 500), 'A family seen from inside its household', chamberReviewExamples],
+  ] as const) {
+    const titles = [firstTitle, ...examples.map(({ title }) => title)];
+    const threads = kernel.subjects({ id }).threads;
+    const query = { kind: 'review' as const, place: PAGE_GLOBAL_CONTEXT, limit: 10 };
+    const first = await threads.get({ query });
+    expect(first.status).toBe(200);
+    const start = first.data!;
+    expect(start.threads[0]!.id).toBe(firstId);
+    expect(start.threads.map(({ title }) => title)).toEqual(titles.slice(0, 10));
+    expect(start.next).toBeTruthy();
+
+    const next = await threads.get({ query: { ...query, cursor: start.next! } });
+    expect(next.status).toBe(200);
+    expect(next.data!.threads.map(({ title }) => title)).toEqual(titles.slice(10));
+    expect(next.data!.next).toBeNull();
+    const rows = [...start.threads, ...next.data!.threads];
+    expect(new Set(rows.map(({ id }) => id)).size).toBe(titles.length);
+    const authorIds = [...new Set(rows.map(({ authorId }) => authorId))];
+    expect(authorIds.length).toBeGreaterThan(2);
+    const authors = await kernel.accounts.get({ query: { ids: authorIds.join(',') } });
+    expect(new Set(authors.data?.accounts.map(({ id }) => id))).toEqual(new Set(authorIds));
+    expect(new Set(rows.flatMap(({ firstPost }) => firstPost?.voteCitation?.units ?? [])).size).toBeGreaterThan(2);
+
+    const later = next.data!.threads[1]!;
+    const reading = await kernel.threads({ id: later.id })['reading-page'].get();
+    expect(reading.status).toBe(200);
+    expect(reading.data).toMatchObject({
+      thread: { id: later.id, authorId: later.authorId, firstPost: { authorId: later.authorId }, subjectIds: [id] },
+      authors: { items: [{ id: later.authorId }] },
+    });
+  }
+});
+
 test('edition and series continuations retain statement identity, language and selected Realm', async () => {
   const initial = bookShowcasePage(book.id, 'editions', { locale: 'ja', realm: bookRealm });
   const first = leaf(initial, 'editions').body as { links: { subject: string; assertion: unknown }[]; next: string };
@@ -82,7 +130,8 @@ test('edition and series continuations retain statement identity, language and s
   };
   expect(volumes.links[0]!.subject).toBe(book.id);
   expect(volumes.links[0]!.assertion.qualifiers).toMatchObject([{ value: { content: '1' } }]);
-  expect(bookContents[0]!.statements['wdt:P361']![0]!.value).toMatchObject({ content: book.id });
+  expect(bookContents[0]!.statements['wdt:P361']![0]!.value).toMatchObject({ content: bookParts[0]!.id });
+  expect(bookParts[0]!.statements['wdt:P361']![0]!.value).toMatchObject({ content: book.id });
 });
 
 test('a failed editions leaf recovers through the ordinary route while reviews remain readable', async () => {
