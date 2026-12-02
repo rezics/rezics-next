@@ -449,6 +449,7 @@ export function SearchPage({
       : state;
     return hrefForState?.(fixed) ?? discoverySearchHref(locale, fixed);
   };
+  // Freshness is sampled for each read. The native cursor and admitted addresses own window continuity.
   const windowNavigation = useSearchWindow({
     cursor: committedState.cursor,
     href: (cursor) => hrefFor({ ...committedState, cursor }),
@@ -457,7 +458,6 @@ export function SearchPage({
     ready: data?.recovery?.status === 'ready',
     settled: data?.recovery?.status !== 'loading',
     recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
-    checkpoint: discovery?.status === 'ready' ? discovery.page.as_of : result?.as_of,
     enabled: !filtersOnly && isCurrent(),
     resultReturn: overlay && isBookCatalogueSearch(committedState),
   });

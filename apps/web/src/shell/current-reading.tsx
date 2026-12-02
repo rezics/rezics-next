@@ -18,7 +18,7 @@ export function ownsCurrentPublicReading(pathname: string): boolean {
     path === '/' ||
     /^\/(?:subjects|zones)(?:\/|$)/.test(path) ||
     /^\/@/.test(path) ||
-    (/^\/collections\/[^/]+\/?$/.test(path) && path !== '/collections/new') ||
+    (/^\/collections\/[^/]+(?:\/members\/[^/]+)?\/?$/.test(path) && path !== '/collections/new') ||
     path === '/search/list'
   );
 }

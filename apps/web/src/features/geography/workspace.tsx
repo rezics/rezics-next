@@ -1,3 +1,4 @@
+import type { GeoCluster } from '@rezics/geo-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Link } from '@tanstack/react-router';
@@ -22,6 +23,8 @@ import {
   type GeoReaderPort,
   type GeoSearch,
 } from './model';
+
+import { useScopedGeoClusters } from './use-scoped-geo-clusters';
 
 const MapCanvas = lazy(() => import('./map-canvas'));
 const radii = [1, 5, 25, 50] as const;
@@ -99,6 +102,32 @@ export function GeographyWorkspace({
   const cursorTrail = useRef<readonly string[]>([]);
   const activeGeolocation = useRef<object | undefined>(undefined);
   const localized = { locale };
+  const clusterQuery = useMemo(
+    () =>
+      !subject && !zone && (searchVisit || q || area || (layer && layer !== 'all'))
+        ? queryForSearch({ q, area, layer, bounds, ...(searchVisit ? { searchVisit } : {}) })
+        : undefined,
+    [area, bounds, layer, q, searchVisit, subject, zone],
+  );
+  const clusterPort = port.clusters;
+  const canShowClusters = !busy && page !== undefined && !visible?.nearby;
+  const loadClusters = useMemo(
+    () =>
+      canShowClusters && clusterQuery && clusterPort
+        ? (criteria: Parameters<typeof clusterPort>[1], signal: AbortSignal) =>
+            clusterPort(clusterQuery, criteria, signal)
+        : undefined,
+    [canShowClusters, clusterPort, clusterQuery],
+  );
+  const {
+    clusters,
+    onViewportChange: settleClusters,
+    onViewportMoving: retireClusters,
+  } = useScopedGeoClusters({
+    scopeKey: clusterQuery ? JSON.stringify(clusterQuery) : undefined,
+    load: loadClusters,
+    onDenied,
+  });
   const mapFeatures = useMemo(
     () => page?.items.map(({ id, geometry, label }) => ({ id, geometry, label })) ?? [],
     [page],
@@ -222,6 +251,7 @@ export function GeographyWorkspace({
   }
 
   function goToViewport(next: GeoMapViewport) {
+    settleClusters(next);
     setViewport((current) =>
       current && JSON.stringify(basemapViewport(current)) === JSON.stringify(basemapViewport(next)) ? current : next,
     );
@@ -237,6 +267,13 @@ export function GeographyWorkspace({
       }),
       true,
     );
+  }
+
+  function selectCluster(cluster: GeoCluster) {
+    const [lon, latitude] = cluster.center;
+    const lat = Math.max(-85, Math.min(85, latitude));
+    const z = Math.min(22, Math.floor(camera.zoom) + 2);
+    onSearch(geoSearch({ ...search, lon, lat, z }), true);
   }
 
   function selectPlacement(id: string) {
@@ -385,6 +422,10 @@ export function GeographyWorkspace({
                   style={basemap}
                   camera={camera}
                   features={mapFeatures}
+                  clusters={clusters}
+                  onClusterSelect={selectCluster}
+                  clusterLabel={(count) => m.geography_cluster_results({ count }, localized)}
+                  onViewportMoving={retireClusters}
                   selectedId={selected?.id}
                   onSelect={selectPlacement}
                   onViewportChange={goToViewport}
@@ -402,6 +443,9 @@ export function GeographyWorkspace({
               </p>
             )}
           </div>
+          {clusters?.length ? (
+            <p className="mt-2 text-sm text-muted-foreground">{m.geography_cluster_scope({}, localized)}</p>
+          ) : null}
           {basemapUnavailable && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
               <p>{m.geography_basemap_unavailable({}, localized)}</p>
