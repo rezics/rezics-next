@@ -45,7 +45,10 @@ async function nativeFixture() {
           return new Map(
             input
               .filter((id) => ids.includes(id))
-              .map((id) => [id, { versionId: id, ...(window.kind === 'radius' ? { distanceMeters: 4 } : {}) }]),
+              .map((id) => [
+                id,
+                { versionId: id, ...(window.kind === 'radius' ? { distanceMeters: ids.indexOf(id) < 2 ? 4 : 8 } : {}) },
+              ]),
           );
         },
         async current() {
