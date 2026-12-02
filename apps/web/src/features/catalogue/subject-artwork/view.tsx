@@ -194,6 +194,7 @@ export function SubjectArtwork({
   locale,
   suitability,
   preview = false,
+  stage = false,
 }: {
   subject: string;
   statement: Stmt;
@@ -203,6 +204,7 @@ export function SubjectArtwork({
   suitability: Reader['suitability'];
   /** A gallery may preview its one selected image after the reader admits artwork. */
   preview?: boolean;
+  stage?: boolean;
 }) {
   const { incarnation } = useContext(ArtworkContext);
   const identity = JSON.stringify([incarnation, subject, statement, title, propertyLabel, locale]);
@@ -216,6 +218,7 @@ export function SubjectArtwork({
       locale={locale}
       suitability={suitability}
       preview={preview}
+      stage={stage}
     />
   );
 }
@@ -228,6 +231,7 @@ function ArtworkFact({
   locale,
   suitability,
   preview,
+  stage,
 }: {
   identity: string;
   statement: Stmt;
@@ -236,6 +240,7 @@ function ArtworkFact({
   locale: string;
   suitability: Reader['suitability'];
   preview: boolean;
+  stage: boolean;
 }) {
   const { reading, select, retire, fallback, canRead } = useContext(ArtworkContext);
   const [disclosure, setDisclosure] = useState<'default' | 'revealed' | 'hidden'>('default');
@@ -271,7 +276,11 @@ function ArtworkFact({
     <div
       data-slot="subject-artwork"
       data-statement={statement.id}
-      className="min-w-0 space-y-2 [overflow-wrap:anywhere]"
+      className={
+        stage
+          ? 'relative flex h-full flex-col items-center justify-center gap-2 [overflow-wrap:anywhere]'
+          : 'min-w-0 space-y-2 [overflow-wrap:anywhere]'
+      }
     >
       {!revealed ? <p className="text-sm text-muted-foreground">{m.subject_artwork_withheld({}, options)}</p> : null}
       {revealed && result?.kind === 'loading' ? <p role="status">{m.candidate_loading({}, options)}</p> : null}
@@ -285,7 +294,7 @@ function ArtworkFact({
         </p>
       ) : null}
       {revealed && result?.kind === 'ready' ? (
-        <ArtworkImage image={result.image} alt={alt} locale={locale} fallback={fallback} />
+        <ArtworkImage image={result.image} alt={alt} locale={locale} fallback={fallback} stage={stage} />
       ) : (
         <Button
           type="button"
@@ -316,11 +325,13 @@ function ArtworkImage({
   alt,
   locale,
   fallback,
+  stage,
 }: {
   image: DocumentImagePresentation;
   alt: string;
   locale: string;
   fallback?: RefObject<HTMLDivElement | null> | undefined;
+  stage: boolean;
 }) {
   useLayoutEffect(
     () => () => {
@@ -335,5 +346,5 @@ function ArtworkImage({
     },
     [fallback, image.id],
   );
-  return <NativeDocumentImage image={image} alt={alt} locale={locale} />;
+  return <NativeDocumentImage image={image} alt={alt} locale={locale} stage={stage} />;
 }
