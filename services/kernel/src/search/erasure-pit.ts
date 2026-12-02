@@ -9,9 +9,26 @@ function record(value: unknown): value is Record<string, unknown> {
  * Its successful receipt also covers contexts that were already absent on replay.
  */
 export function assertRetainedPitDeletion(pit: string, response: unknown): void {
-  if (!record(response) || 'error' in response || !Array.isArray(response.pits) || response.pits.length !== 1)
+  assertRetainedPitDeletions([pit], response);
+}
+
+export function assertRetainedPitDeletions(pits: readonly string[], response: unknown): void {
+  const remaining = new Set(pits);
+  if (
+    remaining.size !== pits.length ||
+    !record(response) ||
+    'error' in response ||
+    !Array.isArray(response.pits) ||
+    response.pits.length !== pits.length
+  )
     throw new SearchUnavailableError('Retained Search PIT cleanup is unconfirmed');
-  const receipt: unknown = response.pits[0];
-  if (!record(receipt) || receipt.pit_id !== pit || receipt.successful !== true || 'error' in receipt)
-    throw new SearchUnavailableError('Retained Search PIT cleanup is unconfirmed');
+  for (const receipt of response.pits)
+    if (
+      !record(receipt) ||
+      typeof receipt.pit_id !== 'string' ||
+      !remaining.delete(receipt.pit_id) ||
+      receipt.successful !== true ||
+      'error' in receipt
+    )
+      throw new SearchUnavailableError('Retained Search PIT cleanup is unconfirmed');
 }

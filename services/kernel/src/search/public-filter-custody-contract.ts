@@ -302,7 +302,11 @@ export interface PublicFilterCustody {
     search: OpenSearch,
     context: PublicFilterConsumerContext,
     release?: CustodyUse,
-  ): Promise<Readonly<{ status: 'closed'; consumerWork: string | null; cost: CustodyCost }> | CustodyFailure>;
+    retireBookSource?: true,
+  ): Promise<
+    | Readonly<{ status: 'closed'; consumerWork: string | null; sourceRetired?: true; cost: CustodyCost }>
+    | CustodyFailure
+  >;
   retire(
     registration: CustodyRegistration,
     context: PublicFilterConsumerContext,

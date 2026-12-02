@@ -496,6 +496,33 @@ ordinary publication together before drawing a latency or throughput conclusion.
 [Transactional eligibility](../../../services/kernel/db/semantic/migrations/20261203034000_discovery_book_direct_tags.sql) ·
 [Two-window native control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-eligibility-pg19/two-window.log)
 
+Count all three possible PIT changes on this path. The withdrawal absence query precedes the two
+ranked queries. Its reference acquisition and release are included in the 956-key subtotal.
+A distinct returned PIT uses eight more keys before it can appear in a cursor. A ranked Book page
+can use its already owned PIT when OpenSearch echoes the same ID. FINAL still verifies the exact
+observation and unexpired page reference before disclosure.
+
+For an exhausted page, Search releases its page reference and submits one bounded deletion for the
+owned PIT IDs. A successful receipt for each exact ID is required before the original closed
+observation and its independently adopted Source bootstrap settle together. This uses the active
+owner epoch, original consumer and definition, and the completed transfer from the serving claim.
+An outstanding claim continues through owner retirement. The generic Source fallback still reports
+its actual work. The local PostgreSQL control retained three successors for 24 keys, protected all
+four locators from partial or duplicate receipts, then completed the joint close in three SQL
+statements and one engine transport call. A live continuation releases its reference and retains
+the observation for the next request.
+
+| Engine responses in the same two-window case | Prior request subtotal including closure | Updated subtotal including closure |
+| --- | ---: | ---: |
+| All three echo the current ID | 1,001 | 973 |
+| The two ranked responses rotate the ID | 1,003 | 991 |
+| All three rotate the ID | 1,012 | 1,000 |
+
+These totals use the recorded pre-close phases and an uncontended close. The local engine transport
+used scripted responses. Installed HTTP, OpenSearch closure, mixed-load latency and rollover across
+multiple requests still need their own verification. [Native close control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-pit-close-pg19/native.log) ·
+[OpenSearch exact PIT deletion](https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/)
+
 #### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page

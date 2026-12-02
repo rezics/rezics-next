@@ -1,6 +1,6 @@
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
-import { encode, decode, requireValue, treeByteLength } from './public-filter-codec.ts';
+import { encode, decode, requireValue, tree, treeByteLength } from './public-filter-codec.ts';
 import { encodeGenerationPublicationQueried } from './generation-publication-pin.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
@@ -50,7 +50,7 @@ import { compileText } from './text.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { INDEX_UUID_QUERY, createOpenSearch, OpenSearchError, type OpenSearch } from './opensearch.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
-import { assertRetainedPitDeletion } from './erasure-pit.ts';
+import { assertRetainedPitDeletions } from './erasure-pit.ts';
 import type { PublicFilterConsumer, PublicFilterDependencyKey } from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
@@ -2935,10 +2935,17 @@ export function createPublicFilterCustody(
         }
       });
     },
-    closeObservation(q, search, context, release) {
+    closeObservation(q, search, context, release, retireBookSource) {
       const input = decode<typeof q>(encode(q));
       queried(input);
       if (release) requireValue(release.observation === input.snapshot.observation);
+      const ownBookSource =
+        retireBookSource &&
+        release &&
+        input.snapshot.kind === 'pit' &&
+        typeof input.consumer.readDefinition === 'string' &&
+        /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget) &&
+        /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.snapshot.observation);
       return run(context, async (meter, context) => {
         const values = [partition(input.snapshot.observation), input.snapshot.observation];
         const gate = `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN 'closed' ELSE 'closing' END
@@ -3037,27 +3044,67 @@ export function createPublicFilterCustody(
             values,
           )
         ).rows as { id: string; locator: string }[];
-        for (const pit of owned) await deletePit(pit.locator, search, context, meter);
+        if (owned.length)
+          await deletePits(
+            owned.map(({ locator }) => locator),
+            search,
+            context,
+            meter,
+          );
         check(context);
         const ids = owned.map((row) => row.id);
         // The delete receipts and the terminal state commit together. Excluding those exact IDs
         // lets the sibling CTE see whether any other owned locator remains in the same snapshot.
+        // The first completed Book window takes custody from the serving claim.
+        // Its exact closed observation can retire the independent Source cut.
         const settled = await sql(
           pool,
           meter,
           `WITH released AS (
              UPDATE search.public_filter_pit SET state='released'
              WHERE (partition_no,observation)=($1,$2) AND state='owned' AND id=ANY($3::text[])
-           ) UPDATE search.public_filter_observation o SET state='closed'
-           WHERE (o.partition_no,o.observation)=($1,$2) AND o.state IN ('closing','closed')
-             AND NOT EXISTS (SELECT 1 FROM search.public_filter_pit p
-               WHERE (p.partition_no,p.observation)=($1,$2) AND p.state='owned' AND p.id<>ALL($3::text[]) LIMIT 1)
-           RETURNING o.consumer_work`,
-          [...values, ids],
-          { points: 2 * ids.length + 2, keys: ids.length + 6, writes: ids.length + 1 },
+           ), settled AS (
+             UPDATE search.public_filter_observation o SET state='closed'
+             WHERE (o.partition_no,o.observation)=($1,$2) AND o.state IN ('closing','closed')
+               AND NOT EXISTS (SELECT 1 FROM search.public_filter_pit p
+                 WHERE (p.partition_no,p.observation)=($1,$2) AND p.state='owned' AND p.id<>ALL($3::text[]) LIMIT 1)
+             RETURNING o.partition_no,o.observation,o.consumer_bootstrap,o.consumer_work
+           )${
+             ownBookSource
+               ? `, retired AS (
+             UPDATE semantic.public_filter_bootstrap b SET state='aborted' FROM settled o
+             JOIN core.partition p ON p.partition_no=o.partition_no AND p.write_state='active' AND p.moved_to IS NULL
+             WHERE (b.partition_no,b.bootstrap)=(o.partition_no,substring($2::text from 3)::uuid)
+               AND o.consumer_bootstrap=o.observation AND o.consumer_work IS NOT NULL
+               AND b.queried=o.observation AND b.consumer=$4 AND b.read_definition::text=$5 AND b.owner_epoch=p.epoch
+               AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL AND b.publication_job IS NULL
+               AND b.state IN ('adopted','aborting','aborted')
+               AND NOT EXISTS (
+                 SELECT FROM search.public_filter_pit_claim c
+                 WHERE (c.partition_no,c.bootstrap)=(b.partition_no,b.bootstrap))
+             RETURNING b.bootstrap
+           )`
+               : ''
+           }
+           SELECT settled.consumer_work${ownBookSource ? ', EXISTS (SELECT FROM retired) AS source_retired' : ''} FROM settled`,
+          [
+            ...values,
+            ids,
+            ...(ownBookSource ? [JSON.stringify(tree(input.consumer, 'value')), input.consumer.readDefinition] : []),
+          ],
+          {
+            points: 2 * ids.length + 2 + (ownBookSource ? 3 : 0),
+            keys: ids.length + 6 + (ownBookSource ? 4 : 0),
+            writes: ids.length + 1 + (ownBookSource ? 1 : 0),
+          },
         );
         if (!settled.rowCount) throw new Failure('deadline');
-        return { status: 'closed' as const, consumerWork: settled.rows[0].consumer_work as string | null, cost: meter };
+        return {
+          status: 'closed' as const,
+          consumerWork: settled.rows[0].consumer_work as string | null,
+          ...(settled.rows[0].source_retired === true ? { sourceRetired: true as const } : {}),
+          cost: meter,
+        };
       });
     },
     retire(value, context) {
@@ -3087,8 +3134,16 @@ function addCost(target: Meter, value: CustodyCost) {
   for (const key of Object.keys(target) as (keyof Meter)[]) target[key] += value[key];
 }
 async function deletePit(pit: string, search: OpenSearch, context: PublicFilterConsumerContext, meter: Meter) {
-  const receipt = await engine(search, meter, context, 'DELETE', '/_search/point_in_time', { pit_id: [pit] });
-  assertRetainedPitDeletion(pit, receipt);
+  return deletePits([pit], search, context, meter);
+}
+async function deletePits(
+  pits: readonly string[],
+  search: OpenSearch,
+  context: PublicFilterConsumerContext,
+  meter: Meter,
+) {
+  const receipt = await engine(search, meter, context, 'DELETE', '/_search/point_in_time', { pit_id: pits });
+  assertRetainedPitDeletions(pits, receipt);
 }
 
 /** Called only by the single positively admitted opener with a pre-dispatch or exact physical deletion receipt. */

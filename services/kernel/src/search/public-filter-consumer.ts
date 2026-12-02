@@ -1367,13 +1367,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     abortSource: boolean,
     release?: CustodyUse,
     m?: Meter,
+    retireBookSource?: true,
   ) {
-    const result = await custody.closeObservation(q, config.search, { deadline: context.deadline }, release);
+    const result = await custody.closeObservation(
+      q,
+      config.search,
+      { deadline: context.deadline },
+      release,
+      retireBookSource,
+    );
     m?.add(result.cost);
     if (result.status !== 'closed') throw new ConsumerFailure('observation_lost');
     owned.delete(q.snapshot.observation);
-    if (abortSource && bootstrapBinding(binding) && result.consumerWork)
-      await binding.abort({ bootstrap: decodeWork(result.consumerWork).bootstrap.id }, context);
+    if (abortSource && bootstrapBinding(binding) && result.consumerWork && !result.sourceRetired) {
+      const aborted = await binding.abort({ bootstrap: decodeWork(result.consumerWork).bootstrap.id }, context);
+      m?.add(aborted.cost);
+    }
   }
 
   const undelivered = new Map<string, { q: PublicFilterQueriedObservation; abortSource: boolean }>();
@@ -2337,7 +2346,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         { query: { allow_partial_search_results: false, search_type: 'dfs_query_then_fetch' } },
       );
       const body = response.body;
-      if (record(body) && typeof body.pit_id === 'string') await retain(body.pit_id);
+      // FINAL rechecks the exact Book observation and live page reference.
+      const retainsOwnedPit = servingPage && config.discoveryBookView && record(body) && body.pit_id === q.snapshot.pit;
+      if (!retainsOwnedPit && record(body) && typeof body.pit_id === 'string') await retain(body.pit_id);
       assertCompleteSearch(body);
       if (
         response.status !== 200 ||
@@ -5107,6 +5118,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
           });
+          if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
         }),
       closeExhausted() {
@@ -5119,7 +5131,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const use = page.use;
         page.use = null;
         return (exhaustion = disposal =
-          closeExact(q, context, true, use ?? undefined, page.m).catch(async (error) => {
+          closeExact(q, context, true, use ?? undefined, page.m, config.discoveryBookView).catch(async (error) => {
             if (use) await releaseUse(use, context, page.m);
             throw error;
           }));
