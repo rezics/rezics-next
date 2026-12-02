@@ -17,6 +17,7 @@ import { automationFrameLimit, sendAutomation } from '../src/main/automation-tra
 import { createLauncherHost, LauncherProfileBusyError, type LauncherHost } from '../src/main/host';
 import { optionalText, record, text } from '../src/main/rpc-values';
 import { readPackagedMinecraftClientId } from '../src/shared/minecraft-client';
+import { createRezicsDeviceClient } from './rezics-device-authorization';
 
 declare const REZICS_PACKAGED_LAUNCHER_HOST: boolean;
 const resources =
@@ -28,6 +29,10 @@ const locale = Intl.DateTimeFormat().resolvedOptions().locale;
 
 const localCommands = {
   'read-library': { input: 'json', description: 'Read a REZICS shelf using a credential from standard input.' },
+  'read-library-device': {
+    input: 'json',
+    description: 'Authorize this REZICS shelf read in a browser. Pass --revoke to revoke the session after the read.',
+  },
   run: { input: 'path', argument: 'module', description: 'Run a local JavaScript or TypeScript module.' },
   serve: { input: 'none', description: 'Keep the selected Launcher profile open to commands.' },
 } as const satisfies Record<string, HostCommandDeclaration>;
@@ -41,6 +46,7 @@ type CommandDescription = HostCommandDeclaration & { name: string; plugin?: stri
 function describeCommand(declaration: CommandDescription) {
   if (declaration.input === 'none') return declaration;
   const argument = declaration.argument ?? (declaration.input === 'text' ? 'value' : 'file');
+  if (declaration.name === 'read-library-device') return { ...declaration, argument };
   const stdin =
     declaration.name === 'read-library'
       ? 'credential'
@@ -63,11 +69,13 @@ function usage() {
     'host --data-dir <folder> <command> [argument]',
     'host --help | --commands',
     ...commands,
+    'read-library-device accepts --revoke after the query file.',
     'Use - for piped JSON in place of a JSON file. read-library reserves standard input for the credential.',
   ].join('\n');
 }
 
 const [flag, directory, command, input, ...extra] = process.argv.slice(2);
+const revokeDevice = command === 'read-library-device' && extra.length === 1 && extra[0] === '--revoke';
 const declaration = isAutomationCommand(command)
   ? automationDeclaration(command)
   : command && Object.hasOwn(localCommands, command)
@@ -83,23 +91,23 @@ if (flag === '--help') {
   !directory ||
   !command ||
   !declaration ||
-  extra.length ||
+  (extra.length > 0 && !revokeDevice) ||
   (declaration.input === 'none' ? !!input : !input)
 ) {
   console.error(usage());
   process.exitCode = 1;
 } else {
   try {
-    await invoke(resolve(directory), command, input ?? '');
+    await invoke(resolve(directory), command, input ?? '', revokeDevice);
   } catch (error) {
     console.error(automationError(error));
     process.exitCode = 1;
   }
 }
 
-async function invoke(dataDir: string, command: string, input: string) {
-  if (command === 'read-library') {
-    await readLibrary(dataDir, input);
+async function invoke(dataDir: string, command: string, input: string, revokeDevice: boolean) {
+  if (command === 'read-library' || command === 'read-library-device') {
+    await readLibrary(dataDir, input, command === 'read-library-device' ? { revoke: revokeDevice } : undefined);
     return;
   }
   if (isAutomationCommand(command)) {
@@ -193,9 +201,13 @@ function print(result: AutomationResult) {
   if (result.partial) process.exitCode = 2;
 }
 
-async function readLibrary(dataDir: string, input: string) {
+async function readLibrary(dataDir: string, input: string, device?: { revoke: boolean }) {
   if (input === '-')
-    throw new Error('Supply a Library query file. Standard input is reserved for the REZICS credential.');
+    throw new Error(
+      device
+        ? 'Supply a Library query file for device authorization.'
+        : 'Supply a Library query file. Standard input is reserved for the REZICS credential.',
+    );
   const fields = record(await readJson(resolve(input)));
   const { kind, installedOnly } = fields;
   if (kind !== 'visual-novels' && kind !== 'video-games') throw new Error('Choose a REZICS Library shelf.');
@@ -203,19 +215,44 @@ async function readLibrary(dataDir: string, input: string) {
     throw new Error('Use a boolean for the Installed filter.');
   }
   const cursor = optionalText(fields.cursor, 4096);
-  const read = createRezicsLibraryReader(
-    catalogUrl,
-    async (signal) => {
-      const { value } = await localAutomation(dataDir, { command: 'list-installed' }, signal);
-      if (!Array.isArray(value)) throw new Error('The Launcher host did not return an installation list.');
-      return value as Instance[];
-    },
-    readToken,
-    locale,
-  );
-  const result = await read({ kind, ...(cursor && { cursor }), ...(installedOnly && { installedOnly }) });
-  console.log(JSON.stringify(result));
-  if (result.status !== 'ready') process.exitCode = 2;
+  const query = { kind, ...(cursor && { cursor }), ...(installedOnly && { installedOnly }) } as const;
+
+  async function report(credential: typeof readToken, signal?: AbortSignal) {
+    const read = createRezicsLibraryReader(
+      catalogUrl,
+      async (signal) => {
+        const { value } = await localAutomation(dataDir, { command: 'list-installed' }, signal);
+        if (!Array.isArray(value)) throw new Error('The Launcher host did not return an installation list.');
+        return value as Instance[];
+      },
+      credential,
+      locale,
+    );
+    const result = await read(query, signal);
+    console.log(JSON.stringify(result));
+    if (result.status !== 'ready') process.exitCode = 2;
+  }
+
+  if (!device) return report(readToken);
+  const client = createRezicsDeviceClient(process.env.REZICS_AUTH_URL, catalogUrl);
+  const cancel = new AbortController();
+  const interrupt = () => cancel.abort(new Error('The Launcher command was interrupted.'));
+  process.on('SIGINT', interrupt);
+  process.on('SIGTERM', interrupt);
+  try {
+    const token = await client.authorize(
+      (code, url) => console.error(`On a device with a browser, open ${url} and enter code ${code}.`),
+      cancel.signal,
+    );
+    try {
+      await report(async () => token, cancel.signal);
+    } finally {
+      if (device.revoke) await client.revoke(token);
+    }
+  } finally {
+    process.off('SIGINT', interrupt);
+    process.off('SIGTERM', interrupt);
+  }
 }
 
 async function serveHost(dataDir: string) {

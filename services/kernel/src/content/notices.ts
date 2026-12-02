@@ -16,6 +16,7 @@ import deleteAccountThreadWatchPage from './delete-account-thread-watch-page.sql
 import deleteExpiredPage from './delete-expired-notices-page.sql';
 import noticePartitionState from './read-notice-partition-state.sql';
 import writeNoticeRows from './write-notices.sql';
+import { isGeoNoticeContext, type GeoNoticeContext } from './geo-notice-contract.ts';
 import watchNoticeIsActive from './watch-active-at-send.sql';
 import deleteWatchNoticeWorkPage from './delete-watch-notice-work-page.sql';
 import {
@@ -25,12 +26,25 @@ import {
   lockConversationMute,
 } from './conversation-mute-store.ts';
 
+export type { GeoNoticeContext } from './geo-notice-contract.ts';
+
 export const NOTICE_WRITE_LIMIT = 100;
 export const NOTICE_PAGE_SIZE = 1000;
 export const NOTICE_RETENTION_DAYS = 180;
 export const NOTICE_RETENTION_MS = NOTICE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
-export type NoticeKind = 'reply' | 'mention' | 'thread_watch' | 'board_activity' | 'moderation_decision';
+const NOTICE_KINDS = [
+  'reply',
+  'mention',
+  'thread_watch',
+  'board_activity',
+  'geo_subscription',
+  'moderation_decision',
+] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+type OptionalNoticeKind = Exclude<NoticeKind, 'moderation_decision'>;
+
+const noticeKinds: ReadonlySet<string> = new Set(NOTICE_KINDS);
 
 export type NoticeInput = Readonly<{
   recipientId: string;
@@ -43,6 +57,7 @@ export type NoticeInput = Readonly<{
   reportId: string | null;
   sourceId: string;
   createdAt: Date;
+  context?: GeoNoticeContext;
 }>;
 
 type QueryClient = Pick<Pool | PoolClient, 'query'>;
@@ -91,9 +106,23 @@ function validateNotice(notice: NoticeInput): number {
   const route = requiredRoute(notice.recipientId, 'notice recipient');
   if (requiredRoute(notice.noticeId, 'notice id') !== route)
     throw new TypeError('Notice id must use the recipient route');
-  if (!['reply', 'mention', 'thread_watch', 'board_activity', 'moderation_decision'].includes(notice.kind))
-    throw new TypeError('Invalid notice kind');
-  requiredRoute(notice.sourceId, 'notice source');
+  if (!noticeKinds.has(notice.kind)) throw new TypeError('Invalid notice kind');
+  const sourceRoute = requiredRoute(notice.sourceId, 'notice source');
+  if (notice.kind === 'geo_subscription') {
+    if (
+      sourceRoute !== route ||
+      !isGeoNoticeContext(notice.context) ||
+      routeOf(notice.context.subscriptionId) !== route ||
+      notice.actorId !== null ||
+      notice.threadId !== null ||
+      notice.postId !== null ||
+      notice.decisionId !== null ||
+      notice.reportId !== null
+    )
+      throw new TypeError('Invalid geographic notice context');
+  } else if (notice.context !== undefined) {
+    throw new TypeError('Unexpected geographic notice context');
+  }
   for (const [name, id] of [
     ['notice actor', notice.actorId],
     ['notice thread', notice.threadId],
@@ -128,6 +157,7 @@ export async function writeNotices(client: QueryClient, notices: readonly Notice
       report_id: notice.reportId,
       source_id: notice.sourceId,
       created_at: notice.createdAt.toISOString(),
+      geo_context: notice.context ?? null,
     });
     groups.set(partition, rows);
   }
@@ -144,6 +174,56 @@ export async function writeNotices(client: QueryClient, notices: readonly Notice
   return written;
 }
 
+type NoticeWatch = Readonly<
+  { watchId: string } & ({ threadId: string; publishedAt: Date } | { boardId: string; publishedAt: string })
+>;
+
+type RecipientNoticeGuard = (client: Pick<PoolClient, 'query'>) => Promise<boolean>;
+
+export function finalizeOptionalNotice(
+  pool: Pool,
+  notice: NoticeInput & { kind: Exclude<OptionalNoticeKind, 'geo_subscription'> },
+  readable: boolean,
+  deadline: number,
+  clock: KernelClock = systemClock,
+  watch?: NoticeWatch,
+): Promise<void> {
+  return finalizeRecipientNotice(pool, notice, readable, deadline, clock, watch);
+}
+
+/** Geo owns the immutable transition and checks its current enrollment at the recipient commit. */
+export function finalizeGeoNotice(
+  pool: Pool,
+  {
+    readable,
+    ...notice
+  }: Pick<NoticeInput, 'recipientId' | 'noticeId' | 'sourceId' | 'createdAt'> & {
+    readable: boolean;
+    context: GeoNoticeContext;
+  },
+  deadline: number,
+  guard: RecipientNoticeGuard,
+  clock: KernelClock = systemClock,
+): Promise<void> {
+  return finalizeRecipientNotice(
+    pool,
+    {
+      ...notice,
+      kind: 'geo_subscription',
+      actorId: null,
+      threadId: null,
+      postId: null,
+      decisionId: null,
+      reportId: null,
+    },
+    readable,
+    deadline,
+    clock,
+    undefined,
+    guard,
+  );
+}
+
 /** Finalize an optional send only after independently released resource Access.
  * Native recipient writers must update core.partition before committing. Its
  * shared lock prevents a preference or account writer from committing between
@@ -152,15 +232,14 @@ export async function writeNotices(client: QueryClient, notices: readonly Notice
  * A recipient/source decision commits atomically with the insert or refusal;
  * even a failed multi-recipient effect cannot reevaluate an earlier refusal.
  */
-export async function finalizeOptionalNotice(
+async function finalizeRecipientNotice(
   pool: Pool,
-  notice: NoticeInput & { kind: 'reply' | 'mention' | 'thread_watch' | 'board_activity' },
+  notice: NoticeInput & { kind: OptionalNoticeKind },
   readable: boolean,
   deadline: number,
-  clock: KernelClock = systemClock,
-  watch?: Readonly<
-    { watchId: string } & ({ threadId: string; publishedAt: Date } | { boardId: string; publishedAt: string })
-  >,
+  clock: KernelClock,
+  watch?: NoticeWatch,
+  guard?: RecipientNoticeGuard,
 ): Promise<void> {
   const route = validateNotice(notice);
   // A redrive older than the retained decision horizon cannot reopen a send.
@@ -222,6 +301,7 @@ export async function finalizeOptionalNotice(
                     )
                   ).rowCount === 1);
             const overlapping =
+              notice.kind !== 'geo_subscription' &&
               (
                 await client.query(
                   notice.kind === 'board_activity'
@@ -241,7 +321,8 @@ export async function finalizeOptionalNotice(
               allowed &&
               !muted &&
               watching &&
-              !overlapping;
+              !overlapping &&
+              (guard === undefined || (await guard(client)));
             const claimed = await recordFinalization.run(client, {
               ...key,
               sent,
@@ -422,7 +503,7 @@ function readNoticeErasureCursor(value: string | null, accountId: string): Notic
       Number.isFinite(Date.parse(after.createdAt)) &&
       'kind' in after &&
       typeof after.kind === 'string' &&
-      ['reply', 'mention', 'thread_watch', 'board_activity', 'moderation_decision'].includes(after.kind) &&
+      noticeKinds.has(after.kind) &&
       'sourceId' in after &&
       typeof after.sourceId === 'string' &&
       routeOf(after.sourceId) !== null);

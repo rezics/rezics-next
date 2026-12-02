@@ -12,10 +12,12 @@ import {
   type NoticePostReference,
 } from './reads.ts';
 import { readReporterNoticeOutcome } from './reports.ts';
+import type { NoticeKind } from './notices.ts';
+import { isGeoNoticeContext, type GeoNoticeContext } from './geo-notice-contract.ts';
 
 export type NoticeCandidate = Readonly<{
   notice_id: string;
-  kind: 'reply' | 'mention' | 'thread_watch' | 'board_activity' | 'moderation_decision';
+  kind: NoticeKind;
   created_at: Date | string;
   created_at_key: string;
   source_id: string | null;
@@ -24,6 +26,7 @@ export type NoticeCandidate = Readonly<{
   post_id: string | null;
   decision_id: string | null;
   report_id: string | null;
+  geo_context?: unknown;
   unread: boolean;
 }>;
 
@@ -37,11 +40,13 @@ export type NoticeTarget = Readonly<{
   boardId: string | null;
   threadTitle: string | null;
   boardTitle: string | null;
+  subjectId?: string;
 }>;
 
 export type NoticeOpenAction =
   | Readonly<{ kind: 'board'; boardId: string }>
   | Readonly<{ kind: 'thread'; threadId: string }>
+  | Readonly<{ kind: 'subject'; subjectId: string }>
   | Readonly<{ kind: 'thread_post'; threadId: string; postId: string }>
   | Readonly<{ kind: 'moderation_decision'; decisionId: string }>
   | Readonly<{ kind: 'report_outcome'; reportId: string }>
@@ -58,6 +63,16 @@ export type NoticeProjection = Readonly<{
   reportId: string | null;
 }>;
 
+export type GeoNoticeDisclosure = (
+  actor: Actor,
+  sourceId: string,
+  deadline: number,
+  context: GeoNoticeContext,
+) => Promise<Readonly<{
+  transition: 'entered' | 'left' | 'published';
+  target: Readonly<{ kind: 'subject' | 'thread'; id: string }>;
+}> | null>;
+
 export type NoticeDisclosureDependencies = Readonly<{
   pool: Pool;
   access: Access;
@@ -66,6 +81,7 @@ export type NoticeDisclosureDependencies = Readonly<{
   clock: () => Date;
   actor: Actor;
   deadline: number;
+  geoNoticeDisclosure?: GeoNoticeDisclosure;
 }>;
 
 const withheldTarget = (): NoticeTarget => ({
@@ -107,6 +123,53 @@ function projectionBoardTarget(context: NoticeBoardContext | undefined): NoticeT
     : withheldTarget();
 }
 
+const GEO_NOTICE_SUMMARIES = {
+  entered: 'a place entered a subscribed area',
+  left: 'a place left a subscribed area',
+  published: 'new public activity in a subscribed area',
+} as const;
+
+async function discloseGeoNotice(
+  dependencies: NoticeDisclosureDependencies,
+  candidate: NoticeCandidate,
+): Promise<NoticeProjection | null> {
+  const actor = dependencies.actor;
+  const route = actor.kind === 'account' ? routeOf(actor.accountId) : null;
+  if (
+    route === null ||
+    !dependencies.geoNoticeDisclosure ||
+    !candidate.source_id ||
+    routeOf(candidate.source_id) !== route ||
+    !isGeoNoticeContext(candidate.geo_context) ||
+    routeOf(candidate.geo_context.subscriptionId) !== route ||
+    candidate.actor_id !== null ||
+    candidate.thread_id !== null ||
+    candidate.post_id !== null ||
+    candidate.decision_id !== null ||
+    candidate.report_id !== null
+  )
+    return null;
+  const current = await dependencies.geoNoticeDisclosure(
+    dependencies.actor,
+    candidate.source_id,
+    dependencies.deadline,
+    candidate.geo_context,
+  );
+  if (!current || current.transition !== candidate.geo_context.transition || routeOf(current.target.id) === null)
+    return null;
+  const { kind, id } = current.target;
+  const target = { ...withheldTarget(), state: 'available' } as const;
+  return {
+    actor: { state: 'system', displayName: 'Geographic subscriptions', handle: null, avatar: null, avatarUrl: null },
+    actorId: null,
+    target: kind === 'subject' ? { ...target, subjectId: id } : { ...target, threadId: id },
+    summary: GEO_NOTICE_SUMMARIES[current.transition],
+    open: kind === 'subject' ? { kind, subjectId: id } : { kind, threadId: id },
+    decisionId: null,
+    reportId: null,
+  };
+}
+
 /** Applies the closed, current per-kind disclosure table to one bounded candidate range. */
 export async function discloseNoticeCandidates(
   dependencies: NoticeDisclosureDependencies,
@@ -143,6 +206,7 @@ export async function discloseNoticeCandidates(
   >();
 
   for (const candidate of candidates) {
+    if (candidate.kind === 'geo_subscription') continue;
     if (candidate.kind !== 'moderation_decision') {
       if (
         candidate.source_id !== candidate.post_id ||
@@ -437,6 +501,11 @@ export async function discloseNoticeCandidates(
       .map((candidate) => candidate.notice_id),
   );
   for (const candidate of candidates) {
+    if (candidate.kind === 'geo_subscription') {
+      const projection = await discloseGeoNotice(dependencies, candidate);
+      if (projection) result.set(candidate.notice_id, projection);
+      continue;
+    }
     if (!eligibleIds.has(candidate.notice_id)) continue;
     const disclosed = source.get(candidate.notice_id);
     if (!disclosed) continue;
