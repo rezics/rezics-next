@@ -1,6 +1,8 @@
 import type {
   CatalogRelease,
   InstalledOpenSourceRelease,
+  LauncherReleaseActivation,
+  LauncherReleaseActivationResult,
   OpenSourceArtifact,
   OpenSourceArtifactIdentity,
   OpenSourceReleaseReview,
@@ -25,18 +27,18 @@ const repairFolder = '.open-source-repair';
 const releasePageSize = 25;
 const replacementReadConcurrency = 5;
 
-function instanceId(ref: ReleaseRef, artifact: OpenSourceArtifact) {
+function instanceId(ref: ReleaseRef, artifact: OpenSourceArtifactIdentity) {
   const key = createHash('sha256')
     .update(JSON.stringify([ref.packageId, ref.releaseId, artifact.platform, artifact.arch]))
     .digest('hex');
   return `game-${key.slice(0, 8)}-${key.slice(8, 12)}-${key.slice(12, 16)}-${key.slice(16, 20)}-${key.slice(20, 32)}`;
 }
 
-function hostBuild(artifacts: OpenSourceArtifact[]) {
+function hostBuild<Artifact extends OpenSourceArtifactIdentity>(artifacts: Artifact[]) {
   return artifacts.find(({ platform, arch }) => platform === process.platform && arch === process.arch);
 }
 
-function buildForThisHost(artifacts: OpenSourceArtifact[]) {
+function buildForThisHost<Artifact extends OpenSourceArtifactIdentity>(artifacts: Artifact[]) {
   const match = hostBuild(artifacts);
   if (!match) throw new Error(`This release has no build for ${process.platform} ${process.arch}.`);
   if (match.size > maxArtifactSize) throw new Error('The game exceeds the supported download size.');
@@ -45,6 +47,31 @@ function buildForThisHost(artifacts: OpenSourceArtifact[]) {
 
 function artifactIdentity({ platform, arch, size, sha256 }: OpenSourceArtifact): OpenSourceArtifactIdentity {
   return { platform, arch, size, sha256 };
+}
+
+function matchesBuild(actual: OpenSourceArtifactIdentity, expected: OpenSourceArtifactIdentity) {
+  return (
+    actual.platform === expected.platform &&
+    actual.arch === expected.arch &&
+    actual.size === expected.size &&
+    actual.sha256 === expected.sha256
+  );
+}
+
+type ActivationBuild = { version: string; artifact: OpenSourceArtifactIdentity };
+
+function requireActivationReview(
+  activation: LauncherReleaseActivation,
+  reviewed: OpenSourceReleaseReview,
+  expected: ActivationBuild,
+) {
+  if (
+    reviewed.package.subjectId !== activation.subjectId ||
+    reviewed.release.version !== expected.version ||
+    !matchesBuild(reviewed.artifact, expected.artifact)
+  ) {
+    throw new Error('The catalogue no longer matches the exact release from the Web page.');
+  }
 }
 
 function catalogueNotFound(error: unknown): undefined {
@@ -155,10 +182,63 @@ export class OpenSourceGames {
     return review;
   }
 
-  async install(ref: ReleaseRef & { revision: string }, control?: PackageInstallControl) {
+  private async activationBuild(activation: LauncherReleaseActivation, signal?: AbortSignal): Promise<ActivationBuild> {
+    const { version, artifacts } = await this.catalog.releaseActivation(activation, signal);
+    return { version, artifact: buildForThisHost(artifacts) };
+  }
+
+  private async currentActivationReview(
+    ref: ReleaseRef,
+    signal?: AbortSignal,
+    revision?: string,
+  ): Promise<OpenSourceReleaseReview> {
+    try {
+      return await (revision === undefined ? this.review(ref, signal) : this.confirm({ ...ref, revision }, signal));
+    } catch (error) {
+      if (error instanceof CatalogRequestError && error.status === 404) {
+        throw new Error('This exact release is no longer published.');
+      }
+      throw error;
+    }
+  }
+
+  async resolveActivation(
+    activation: LauncherReleaseActivation,
+    signal?: AbortSignal,
+  ): Promise<LauncherReleaseActivationResult> {
+    const expected = await this.activationBuild(activation, signal);
+    const existing = await this.instances.findActiveInstallation(instanceId(activation, expected.artifact), signal);
+    if (existing) {
+      const pinned = existing.kind === 'local' ? existing.openSource : undefined;
+      if (
+        existing.subjectId !== activation.subjectId ||
+        pinned?.packageId !== activation.packageId ||
+        pinned.releaseId !== activation.releaseId ||
+        pinned.version !== expected.version ||
+        !matchesBuild(pinned.artifact, expected.artifact)
+      ) {
+        throw new Error('The installed game receipt differs from the exact release from the Web page.');
+      }
+      return { kind: 'installed', instance: instanceView(existing) };
+    }
+    const review = await this.currentActivationReview(activation, signal);
+    requireActivationReview(activation, review, expected);
+    return { kind: 'review', review };
+  }
+
+  async install(
+    ref: ReleaseRef & { revision: string },
+    control?: PackageInstallControl,
+    activation?: LauncherReleaseActivation,
+  ) {
     const signal = control?.signal;
     reportPackageInstall(control, { phase: 'checking' });
-    const { artifact, release, package: pkg } = await this.confirm(ref, signal);
+    const expected = activation ? await this.activationBuild(activation, signal) : undefined;
+    const review = activation
+      ? await this.currentActivationReview(ref, signal, ref.revision)
+      : await this.confirm(ref, signal);
+    if (activation && expected) requireActivationReview(activation, review, expected);
+    const { artifact, release, package: pkg } = review;
     const onTransfer = (phase: 'downloading' | 'verifying', bytes: number) =>
       reportPackageInstall(control, {
         phase,
@@ -181,6 +261,7 @@ export class OpenSourceGames {
         await this.stageExecutable(verified, file, artifact, signal);
       },
       control,
+      activation?.subjectId,
     );
   }
 

@@ -10,6 +10,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { createWorkerPersistence } from '../../scripts/worker-persistence.ts';
+import { geoBasemapProxy } from './scripts/geo-basemap-proxy.ts';
 import { devResponseCompression } from './scripts/dev-bundled-transport.ts';
 import { devDocumentStylesheet } from './scripts/dev-document-stylesheet.ts';
 import { bundledWebStartupPlugin, catalogueWebOutputEnv, releaseWebOutput } from './scripts/bundled-web-startup.ts';
@@ -400,6 +401,7 @@ export default defineConfig((context) => {
       optimizeDeps: { noDiscovery: true, include: [] },
     };
   }
+  const basemapProxy = geoBasemapProxy(process.env.REZICS_GEO_BASEMAP_PORT);
   const persistence = createWorkerPersistence('web', context, appRoot);
   const testRuntime = process.env.REZICS_TEST_RUNTIME === '1';
   const output = process.env.NATIVE_WEB_PREVIEW_ROOT;
@@ -427,7 +429,7 @@ export default defineConfig((context) => {
         allowedHosts: process.env.WEB_DEV_ALLOW_ANY_HOST === '1' ? true : [],
         ...(nativeWebTls ? { https: { cert: nativeWebCertificate!, key: nativeWebKey! } } : {}),
       },
-      plugins: [bundledWebStartupPlugin(), ...workerPlugin, persistence.cleanupPlugin],
+      plugins: [...basemapProxy, bundledWebStartupPlugin(), ...workerPlugin, persistence.cleanupPlugin],
     };
   }
   const testWorkerBindings = process.env[testWorkerBindingsEnvName] ?? '{}';
@@ -499,6 +501,7 @@ export default defineConfig((context) => {
       },
     },
     plugins: traceWebVitePlugins([
+      ...basemapProxy,
       ...(viteCacheDir
         ? [
             {
