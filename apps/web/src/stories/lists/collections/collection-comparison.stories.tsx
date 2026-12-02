@@ -527,7 +527,7 @@ export const CollectionReadingWithContributors: Story = {
   play: async ({ canvasElement }) => {
     await readingEntrance(canvasElement);
     const canvas = within(canvasElement);
-    const curator = canvas.getByRole('link', { name: 'Mira Solen' });
+    const curator = canvas.getByRole('link', { name: /Mira Solen/ });
     await expect(curator).toHaveAttribute('href', `/${getLocale()}/@mira-solen`);
     await expect(canvas.getByText(/Notes on fictional works/)).toBeVisible();
     const inspection = await inspectOccurrence(canvasElement, occurrenceIds[0]!);
@@ -555,7 +555,7 @@ export const SparseSignedOutReading: Story = {
     await canvas.findByRole('heading', { name: 'Compare this Collection' });
     await expect(canvasElement.querySelector('[data-collection-detail-opener]')).toBeNull();
     await expect(canvasElement.querySelector('a[href*="cursor=later-page"]')).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: 'Mira Solen' })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: /Mira Solen/ })).toBeNull();
   },
 };
 
