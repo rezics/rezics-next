@@ -68,3 +68,31 @@ Built-in ImageGen produced the [app icon](../../../../.storybook/media/0193e100-
 The prompts request an original fictional Fieldnotes app with a deep-teal notebook sidebar and ivory editorial
 canvas. The icon uses a cream botanical sprig. The screenshots show Weekend field log, Observation map and
 Notebook archive. The images contain original notebook text and scenery.
+
+## Reference layout
+
+The Software Overview follows the measured Flathub detail structure with REZICS controls and media. The content
+rail is 90% through 1535 px and 1024 px from 1536 px. The reference header has a 128 px desktop icon and a
+160 × 44 px joined acquisition group. At 390 px it stacks a centered 96 px icon, identity and full-rail action.
+The stats wrap into 80 px tiles with 8 px gaps and a 24 px gap before media. The screenshot stage spans the route,
+fits the source pixels inside a 16:9 stage capped at 500 px, and puts the 56 px selector band below it. On the
+reference this makes the media band 556 px high at 1280 px and about 275 px high at 390 px. REZICS keeps its
+own header, palettes, type, media attribution and canonical tabs.
+
+Independently implemented after checking upstream
+[Details](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/Details.tsx),
+[AppHeader](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/AppHeader.tsx),
+[SubHeader](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/sub-header/SubHeader.tsx),
+[CarouselStrip](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/CarouselStrip.tsx),
+[Releases](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/Releases.tsx)
+and [Links](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/Links.tsx)
+at Apache-2.0 revision `a644c819c2447fe995ce05b4c830a6025ae111c1`. The pinned source and live browser were
+both checked on 2026-12-02. The implementation reuses the existing REZICS Gallery and image inspector.
+The measured numbers and component order guided original code. Project artwork, logos, copy and code were
+independently supplied.
+
+The Rich story installs a subject-scoped presentation fixture. It makes six supported demonstration controls,
+five labelled external rows, and the publisher, tags and architecture sample available. Install and Manual
+install point to an inert text descriptor that the Storybook server really delivers. Those roles and metrics
+use the explicit fixture context. The production data projection still renders its own website, software facts,
+media and links. The dedicated Gallery owns external video consent.
