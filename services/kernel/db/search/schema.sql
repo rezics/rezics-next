@@ -738,6 +738,18 @@ END $$;
 
 
 --
+-- Name: discovery_book_view_bound(text, bigint, text, uuid); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_view_bound(prefix text, generation bigint, index_uuid text, incarnation uuid) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $_$
+  SELECT EXISTS (SELECT FROM search.discovery_book_view b
+    WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation)=($1,$2,$3,$4))
+$_$;
+
+
+--
 -- Name: discovery_replacement_physical_pending(text, bigint, text); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2646,6 +2658,27 @@ CREATE TABLE search.public_filter_coverage_home (
 
 
 --
+-- Name: discovery_book_view; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.discovery_book_view (
+    partition_no integer DEFAULT 0 NOT NULL,
+    prefix text NOT NULL COLLATE pg_catalog."C",
+    generation bigint NOT NULL,
+    index_uuid text NOT NULL COLLATE pg_catalog."C",
+    incarnation uuid NOT NULL,
+    release_head integer NOT NULL,
+    release_digest text NOT NULL,
+    registration text NOT NULL COLLATE pg_catalog."C",
+    definition uuid NOT NULL,
+    bootstrap uuid NOT NULL,
+    receiver_receipt text NOT NULL,
+    CONSTRAINT discovery_book_view_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT discovery_book_view_release_head_check CHECK ((release_head > 0))
+);
+
+
+--
 -- Name: discovery_copy; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -4441,6 +4474,14 @@ ALTER TABLE ONLY search.type_collection_rank_publication ALTER COLUMN revision S
 
 
 --
+-- Name: discovery_book_view discovery_book_view_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_book_view
+    ADD CONSTRAINT discovery_book_view_pkey PRIMARY KEY (prefix);
+
+
+--
 -- Name: discovery_copy discovery_copy_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -6114,6 +6155,14 @@ ALTER TABLE search.subject_receiver_page_v1 ENABLE ALWAYS TRIGGER subject_receiv
 --
 
 CREATE TRIGGER subject_receiver_protocol BEFORE UPDATE OF subscription_protocol ON search.public_filter_coverage_preparation FOR EACH ROW WHEN ((new.subscription_protocol <> old.subscription_protocol)) EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: discovery_book_view discovery_book_view_partition_no_prefix_generation_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_book_view
+    ADD CONSTRAINT discovery_book_view_partition_no_prefix_generation_fkey FOREIGN KEY (partition_no, prefix, generation) REFERENCES search.discovery_generation(partition_no, prefix, generation) ON DELETE CASCADE;
 
 
 --

@@ -6,7 +6,7 @@ import { discoveryAlias, discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { tryLockPublicationFence } from './publication-admission.ts';
 import { tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
-import type { CheckDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
+import type { CheckDiscoveryShardCheckpoint, OpenDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type ReplacementAttempt = {
@@ -134,6 +134,107 @@ async function lockCurrentDiscoveryPhysicalWriter(
 }
 
 const discoveryPrivacyRevision = '(SELECT coalesce(sum(revision),0)::text FROM search.discovery_privacy_revision)';
+
+/** Move only the Book pointer under the physical, release and receiver fences of the copy. */
+export async function publishDiscoveryBookView(
+  client: PoolClient,
+  target: ReplacementCopy,
+  named: DiscoveryCandidateRegistration,
+  openCheckpoint: OpenDiscoveryShardCheckpoint,
+): Promise<boolean> {
+  await lockDiscoveryReplacement(client, target.prefix);
+  const {
+    rows: [previous],
+  } = await client.query<{
+    generation: number;
+    index_uuid: string;
+    incarnation: string;
+    release_head: number;
+    definition: string;
+    original: boolean;
+  }>(
+    `SELECT b.generation::float8,b.index_uuid,b.incarnation::text,b.release_head,b.definition::text,
+       EXISTS (SELECT FROM search.public_filter_coverage_home h
+         JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(h.partition_no,h.acknowledged_observation)
+         WHERE (h.partition_no,h.registration,h.source_home)=(0,b.registration,0)
+           AND h.baseline_bootstrap=b.bootstrap AND h.acknowledged_baseline=b.bootstrap
+           AND o.state='open' AND o.registration=b.registration) AS original
+       FROM search.discovery_book_view b WHERE b.prefix=$1`,
+    [target.prefix],
+  );
+  if (!target.uuid || (previous && previous.generation > target.generation)) return false;
+  if (
+    previous?.generation === target.generation &&
+    (previous.index_uuid !== target.uuid || previous.incarnation !== target.incarnation)
+  )
+    return false;
+  const eligible = await client.query(
+    `SELECT 1 FROM search.discovery_generation g
+     WHERE (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=(0,$1,$2,$3,$4::uuid)
+       AND (g.state IN ('ready','active') OR (g.state='retiring' AND
+         search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation))) FOR SHARE`,
+    [target.prefix, target.generation, target.uuid, target.incarnation],
+  );
+  if (eligible.rowCount !== 1) return false;
+  const {
+    rows: [release],
+  } = await client.query<{ head: number; digest: string }>(
+    'SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1',
+  );
+  if (!release || (previous && previous.release_head > release.head)) return false;
+  if (
+    previous?.generation === target.generation &&
+    previous.release_head === release.head &&
+    previous.definition === named.definition &&
+    previous.original
+  )
+    return true;
+
+  const index = discoveryIndexName(target.prefix, target.generation);
+  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
+  const check = await openCheckpoint(target);
+  await lockDefinitionActivation(client, 'read');
+  if (
+    !(await lockDiscoveryPrivacySnapshot(client)) ||
+    !(await lockDiscoveryReceiverSnapshot(client, named.registration)) ||
+    !(await lockDiscoveryPlacementSnapshot(client, target, named))
+  )
+    return false;
+  const proof = await readDiscoveryCandidateCoverage(client, target, named, 'book-view');
+  if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
+    return false;
+  // The previous copy can receive updates during the candidate check.
+  if (
+    previous &&
+    previous.generation !== target.generation &&
+    !(await tryLockDiscoveryPhysicalWriter(client, discoveryIndexName(target.prefix, previous.generation)))
+  )
+    return false;
+  const stored = await client.query(
+    `INSERT INTO search.discovery_book_view
+       (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)
+     VALUES ($1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid,$10)
+     ON CONFLICT (prefix) DO UPDATE SET
+       (generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)=
+       (EXCLUDED.generation,EXCLUDED.index_uuid,EXCLUDED.incarnation,EXCLUDED.release_head,EXCLUDED.release_digest,
+        EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt)
+     WHERE search.discovery_book_view.generation <= EXCLUDED.generation
+       AND search.discovery_book_view.release_head <= EXCLUDED.release_head`,
+    [
+      target.prefix,
+      target.generation,
+      target.uuid,
+      target.incarnation,
+      proof.release_head,
+      proof.release_digest,
+      proof.registration,
+      proof.definition,
+      proof.bootstrap,
+      proof.receiver_receipt,
+    ],
+  );
+  return stored.rowCount === 1;
+}
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */
 export async function reserveDiscoveryReplacement(

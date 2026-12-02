@@ -61,7 +61,7 @@ export type ResolvedDiscoveryOwnerAdapters = Readonly<{
 }>;
 
 type DiscoveryScope = Omit<DiscoveryGeneration, 'kinds'> & { metadataKinds: DiscoveryMetadataKind[] };
-type ScopeSelection = number | 'preparation' | undefined;
+type ScopeSelection = number | 'preparation' | 'book-view' | undefined;
 
 const boundedScopeRead = {
   deadlineError: () => new ProblemError('deadline_exceeded'),
@@ -73,9 +73,14 @@ function readScopeRows(pool: Pool, prefix: string, deadline: number, generation:
   const selection =
     generation === 'preparation'
       ? "g.state IN ('active','ready','reconciling','populating','replaying')"
-      : generation === undefined
-        ? "g.state='active'"
-        : "g.generation=$2 AND g.state IN ('populating','replaying','reconciling','ready','active','retiring','retired')";
+      : generation === 'book-view'
+        ? `g.state IN ('ready','active','retiring') AND EXISTS (
+           SELECT FROM search.discovery_book_view b
+           WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation)=(g.prefix,g.generation,g.index_uuid,g.incarnation)
+             AND (b.release_head,b.release_digest)=(meaning.head,meaning.digest))`
+        : generation === undefined
+          ? "g.state='active'"
+          : "g.generation=$2 AND g.state IN ('populating','replaying','reconciling','ready','active','retiring','retired')";
   return withBoundedReadConnection(
     pool,
     deadline,
@@ -83,6 +88,8 @@ function readScopeRows(pool: Pool, prefix: string, deadline: number, generation:
       const result = await client.query<DiscoveryScope & { digest?: string | null; head?: number | null }>(
         `SELECT g.prefix,g.generation::float8 AS generation,g.index_uuid AS uuid,g.incarnation::text,
                 g.state,g.capability,${withRelease ? 'meaning.digest,meaning.head,' : ''}
+                CASE WHEN g.state='retiring' THEN search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation)
+                  ELSE false END AS "bookRetained",
                 ARRAY(SELECT p.owner FROM search.discovery_population p
                       WHERE (p.partition_no,p.prefix,p.generation)=(g.partition_no,g.prefix,g.generation)
                         AND p.owner IN ('collection','review','space') ORDER BY p.owner) AS "metadataKinds"
@@ -104,9 +111,20 @@ export function readDiscoveryScope(
   pool: Pool,
   prefix: string,
   deadline: number,
-  generation?: ScopeSelection,
+  generation?: Exclude<ScopeSelection, 'book-view'>,
 ): Promise<DiscoveryScope | undefined> {
   return readScopeRows(pool, prefix, deadline, generation, false);
+}
+
+export async function readBookDiscoveryScope(
+  pool: Pool,
+  prefix: string,
+  deadline: number,
+  release: { head: number; digest: string },
+): Promise<DiscoveryScope | undefined> {
+  const row = await readScopeRows(pool, prefix, deadline, 'book-view', true);
+  if (row?.head !== release.head || row?.digest !== release.digest) return;
+  return row;
 }
 
 /** The directory observes the active generation and release pointer in one statement. */

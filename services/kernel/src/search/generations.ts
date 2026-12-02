@@ -740,6 +740,7 @@ export type DiscoveryGeneration = DiscoveryTarget & {
   state: string;
   kinds: string[];
   capability: DiscoveryCapabilityBinding | null;
+  bookRetained?: boolean;
 };
 
 export function discoveryCapabilityMatches(
@@ -856,7 +857,10 @@ export const DISCOVERY_GENERATION_HIGH_WATER_SQL = `SELECT generation::text FROM
 
 /** Partial live index plus overflow LIMIT; a fourth live row is corrupt evidence. */
 export const DISCOVERY_LIVE_GENERATIONS_SQL = `SELECT prefix,generation::float8 AS generation,index_uuid AS uuid,
-    incarnation::text,state,kinds,capability FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND state <> 'retired' ORDER BY partition_no, prefix, generation LIMIT ${DISCOVERY_LIVE_LIMIT}`;
+    incarnation::text,state,kinds,capability,
+    CASE WHEN state='retiring' THEN search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)
+      ELSE false END AS "bookRetained"
+    FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND state <> 'retired' ORDER BY partition_no, prefix, generation LIMIT ${DISCOVERY_LIVE_LIMIT}`;
 
 function admitLiveDiscovery(rows: DiscoveryGeneration[]): DiscoveryGeneration[] {
   if (DISCOVERY_LIVE_LIMIT !== MAX_SUBJECT_GENERATIONS + 1)
@@ -2706,6 +2710,7 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
     deadline: number,
   ) => Promise<DiscoveryCandidateRegistration | undefined>;
   readBookCandidateCoverage?: (target: DiscoveryTarget, deadline: number) => Promise<BookCandidateCoverage | undefined>;
+  publishBookView?: (target: DiscoveryTarget, deadline: number) => Promise<boolean>;
 };
 
 function readActiveCoverage(pool: Pool, active: DiscoveryGeneration, requiredKinds: readonly string[]) {
@@ -2796,6 +2801,13 @@ async function advanceDiscoveryTurn(
       trace.report({ outcome: 'book-candidate-coverage', bookCoverage: 'unavailable' });
     }
   };
+  const retainBookPredecessor = async (previous: DiscoveryGeneration | undefined) => {
+    if (!previous || !options.publishBookView) return;
+    const deadline = Math.min(Date.now() + 3_000, (options.deadline ?? Infinity) - 1_000);
+    if (deadline <= Date.now()) return;
+    trace?.step('book-predecessor');
+    await options.publishBookView(previous, deadline);
+  };
   let shardReplay: PublicFilterConsumerJob | undefined;
   const enqueueShardRepair = options.enqueueShardRepair;
   const openShardCheckpoint: OpenDiscoveryShardCheckpoint | undefined = enqueueShardRepair
@@ -2830,6 +2842,7 @@ async function advanceDiscoveryTurn(
     trace?.start(ready.generation, 'recover-alias');
     if (await discoveryAliasMatches(search, ready, 'historical')) {
       if (trace) await observeBookCandidate(ready);
+      await retainBookPredecessor(active);
       // A lost alias reply retains the same physical pair, including while a new owner cut prepares.
       trace?.step('recover-active-cas');
       if (!(await completeDiscoveryActivation(pool, ready, active, undefined, openShardCheckpoint))) {
@@ -3200,6 +3213,7 @@ async function advanceDiscoveryTurn(
     if (ready.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
   });
   if (trace) await observeBookCandidate(target);
+  await retainBookPredecessor(previous);
   trace?.step('alias-read');
   let homeCoverage: 'reserved' | 'unproven' | undefined;
   let registration: DiscoveryCandidateRegistration | undefined;

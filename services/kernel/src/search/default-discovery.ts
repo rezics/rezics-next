@@ -25,7 +25,11 @@ import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { snapshotReadActor, type AccountActor } from '../request/access.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { nativeDiscoveryRegistry } from './account-discovery.ts';
-import { readDiscoveryScope, resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
+import {
+  readBookDiscoveryScope,
+  readDiscoveryScope,
+  resolveDiscoveryOwnerAdapters,
+} from './discovery-owner-registry.ts';
 import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import type {
   DiscoveryFeedSearch,
@@ -42,7 +46,7 @@ import {
   type RetainedDiscoverySearch,
 } from './discovery-service.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
-import { ownDiscoveryRequest } from './discovery-request.ts';
+import { isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntimeConfig } from './public-runtime.ts';
 import { createDiscoveryKindDirectory, type DiscoveryKindDirectoryRead } from './discovery-kind-directory.ts';
 import { createPublicPreparationStore } from './public-preparation-store.ts';
@@ -77,6 +81,7 @@ export type DiscoveryServingObservation = Readonly<{
   result:
     | 'no_active_generation'
     | 'active'
+    | 'book-view'
     | 'captured'
     | 'progress'
     | 'settled'
@@ -204,8 +209,7 @@ async function enrichDiscoveryPage(
     page,
     actor: context.actor,
     deadline: context.deadline,
-    read: (ids) =>
-      readSpaceDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.spaceEntryActions),
+    read: (ids) => readSpaceDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.spaceEntryActions),
     follow:
       config.spaceEntryFollow ??
       spaceEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
@@ -312,7 +316,10 @@ export function createDefaultDiscoverySearch(
       let operations: PublicDiscoveryConsumerOperations | undefined;
       const current = await activeRelease(config.pool);
       if (!current) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-      const activeGeneration = await readDiscoveryScope(config.pool, config.prefix, deadline, 'preparation');
+      const book = isBookViewRequest(request)
+        ? await readBookDiscoveryScope(config.pool, config.prefix, deadline, current)
+        : undefined;
+      const activeGeneration = book ?? (await readDiscoveryScope(config.pool, config.prefix, deadline, 'preparation'));
       if (!activeGeneration) {
         config.observeServing?.({ generation: null, stage: 'allocation', result: 'no_active_generation' });
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -329,14 +336,14 @@ export function createDefaultDiscoverySearch(
           result,
           ...(remainingAtStartMs === undefined ? {} : { remainingAtStartMs }),
         });
-      const enrollmentOnly = activeGeneration.state !== 'active';
-      observe('allocation', enrollmentOnly ? 'no_active_generation' : 'active');
+      const enrollmentOnly = !book && activeGeneration.state !== 'active';
+      observe('allocation', book ? 'book-view' : enrollmentOnly ? 'no_active_generation' : 'active');
       if (enrollmentOnly && (request.cursor || request.kindPage?.cursor))
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       const ownerAdapters = await resolveDiscoveryOwnerAdapters(
         producers,
         activeGeneration.metadataKinds,
-        enrollmentOnly ? 'population' : undefined,
+        enrollmentOnly || book ? 'population' : undefined,
       );
       const missingKinds = activeGeneration.metadataKinds.filter((kind) => !ownerAdapters.metadataProducers[kind]);
       if (missingKinds.length) {
@@ -361,7 +368,15 @@ export function createDefaultDiscoverySearch(
       const openOperations = (
         nativeContext: Parameters<typeof runtime.openDiscovery>[3],
         queried?: Parameters<typeof runtime.openDiscovery>[4],
-      ) => runtime.openDiscovery(registry, activeGeneration, current.digest, nativeContext, queried, enrollmentOnly);
+      ) =>
+        runtime.openDiscovery(
+          registry,
+          activeGeneration,
+          current.digest,
+          nativeContext,
+          queried,
+          book ? 'book-view' : enrollmentOnly ? 'enrollment' : 'shared',
+        );
       const confirmCapability = async () => {
         try {
           await assertDiscoveryCapabilityBinding(config.pool, activeGeneration, ownerAdapters.metadataProducers);
@@ -451,23 +466,23 @@ export function createDefaultDiscoverySearch(
         };
       });
       const readCurrentAsOf = async (physical: { physicalTarget: string; incarnation: string }) => {
-          if (
-            physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
-            physical.incarnation !== activeGeneration.uuid
-          )
-            throw new ProblemError('search_restart_required');
-          await confirmCapability();
-          let reader = freshness.get(generation);
-          if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
-          // Keep the live and retained generations coalesced while requests overlap an alias change.
-          freshness.delete(generation);
-          freshness.set(generation, reader);
-          if (freshness.size > 4) {
-            const oldest = freshness.keys().next();
-            if (!oldest.done) freshness.delete(oldest.value);
-          }
-          return searchObservation(await reader.current());
-        };
+        if (
+          physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
+          physical.incarnation !== activeGeneration.uuid
+        )
+          throw new ProblemError('search_restart_required');
+        await confirmCapability();
+        let reader = freshness.get(generation);
+        if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
+        // Keep the live and retained generations coalesced while requests overlap an alias change.
+        freshness.delete(generation);
+        freshness.set(generation, reader);
+        if (freshness.size > 4) {
+          const oldest = freshness.keys().next();
+          if (!oldest.done) freshness.delete(oldest.value);
+        }
+        return searchObservation(await reader.current());
+      };
       const read = await createRetainedDiscoverySearch({
         disclosure: disclosureApplication,
         consumer,
@@ -498,7 +513,7 @@ export function createDefaultDiscoverySearch(
         },
         asOf: (queried) => readCurrentAsOf(queried.consumer),
         terminalAsOf: readCurrentAsOf,
-        ...(runtime.readTerminalDiscovery && !enrollmentOnly
+        ...(runtime.readTerminalDiscovery && !enrollmentOnly && !book
           ? {
               readTerminal: (plan, pinnedBootstrap) =>
                 runtime.readTerminalDiscovery!(

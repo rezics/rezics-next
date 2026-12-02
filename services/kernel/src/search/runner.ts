@@ -555,6 +555,7 @@ export function startDiscoveryIndexing(options: {
           ? {
               resolveDefaultHomeRegistration: options.publicPreparation.resolveDefaultHomeCandidateRegistration,
               readBookCandidateCoverage: options.publicPreparation.readBookCandidateCoverage,
+              publishBookView: options.publicPreparation.publishBookView,
             }
           : {}),
         ...(options.discoveryShardCheckpoint && options.publicPreparation
@@ -583,7 +584,12 @@ export function startDiscoveryIndexing(options: {
 
     const relayTargets: (DiscoveryGeneration & { uuid: string })[] = [];
     for (const target of generations) {
-      if (!target.uuid || ['allocated', 'retired', 'quarantined', 'retiring'].includes(target.state)) continue;
+      if (
+        !target.uuid ||
+        ['allocated', 'retired', 'quarantined'].includes(target.state) ||
+        (target.state === 'retiring' && !target.bookRetained)
+      )
+        continue;
       if (await discoveryPhysicalTargetMatches(search, target)) relayTargets.push(target);
     }
     const bindings = new Map<number, string>(
@@ -675,12 +681,11 @@ export function startDiscoveryIndexing(options: {
     }
 
     // One finite current-review page per live target, sharing this supervisor's lifecycle and transport.
-    for (const target of generations) {
+    for (const target of relayTargets) {
       if (stopped || paused) return;
-      if (target.uuid && !['allocated', 'retiring', 'retired', 'quarantined'].includes(target.state))
-        await turn.call(async () => {
-          await installation?.receivers.get(target.generation)?.next();
-        });
+      await turn.call(async () => {
+        await installation?.receivers.get(target.generation)?.next();
+      });
     }
     if (stopped || paused) return;
     if (options.publicPreparation) {
@@ -689,14 +694,18 @@ export function startDiscoveryIndexing(options: {
             relayTargets.find(({ state }) => state === 'active'),
             relayTargets.find(({ state }) => state === 'reconciling' || state === 'ready'),
           ]
-        : [relayTargets.at(-1)];
-      const attempts = homes.flatMap((home) => {
-        if (!home) return [];
-        const allocation = `${home.generation}:${home.uuid}:${home.incarnation}:${home.state === 'active'}`;
-        return (['home', 'book-filters'] as const).map((population) => {
-          const key = `${allocation}:${population}`;
-          return { home, population, key, due: nextPopulationAttempt.get(key) ?? 0 };
-        });
+        : [relayTargets.findLast(({ state }) => state !== 'retiring')];
+      const populations = [
+        ...homes.flatMap((target) =>
+          target ? (['home', 'book-filters'] as const).map((population) => ({ target, population })) : [],
+        ),
+        ...relayTargets
+          .filter(({ state }) => state === 'retiring')
+          .map((target) => ({ target, population: 'book-filters' as const })),
+      ];
+      const attempts = populations.map(({ target, population }) => {
+        const key = `${target.generation}:${target.uuid}:${target.incarnation}:${target.state === 'active'}:${population}`;
+        return { target, population, key, due: nextPopulationAttempt.get(key) ?? 0 };
       });
       const live = new Set(attempts.map(({ key }) => key));
       for (const key of nextPopulationAttempt.keys()) {
@@ -704,13 +713,13 @@ export function startDiscoveryIndexing(options: {
       }
       // A turn can end after one attempt. Start untried families before retrying an older attempt.
       attempts.sort((a, b) => a.due - b.due);
-      for (const { home, population, key, due } of attempts) {
+      for (const { target, population, key, due } of attempts) {
         if (stopped || paused) return;
         const now = Date.now();
         if (due > now) break;
         turn.check();
         nextPopulationAttempt.set(key, now + 30_000);
-        await options.publicPreparation.prepareDefaultHome(home, turn.deadline, population);
+        await options.publicPreparation.prepareDefaultHome(target, turn.deadline, population);
       }
     }
     if (readiness) throw readiness;
@@ -718,7 +727,7 @@ export function startDiscoveryIndexing(options: {
   let retirementFirst = false;
   const retireOne = async (turn: SearchTurn) => {
     const generations = await discoveryGenerations(options.pool, options.prefix);
-    const retiring = generations.filter((row) => row.state === 'retiring');
+    const retiring = generations.filter((row) => row.state === 'retiring' && !row.bookRetained);
     const target = retiring.find((row) => row.generation > lastRetirement) ?? retiring[0];
     if (!target) return;
     lastRetirement = target.generation;
@@ -850,7 +859,8 @@ async function retireDiscovery(
                  AND a.generation=$3 AND a.state='active' AND a.activated_at < clock_timestamp()-interval '15 minutes'
              )) AS due FROM search.discovery_generation
              WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='retiring'
-               AND index_uuid=$4 AND incarnation=$5::uuid`,
+               AND index_uuid=$4 AND incarnation=$5::uuid
+               AND NOT search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)`,
             [target.prefix, target.generation, active?.generation ?? null, target.uuid, target.incarnation],
           )
         ).rows[0]?.due === true;
@@ -934,6 +944,7 @@ async function retireDiscovery(
             `UPDATE search.discovery_generation SET state='retired'
              WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='retiring'
                AND index_uuid=$3 AND incarnation=$4::uuid
+               AND NOT search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)
                AND NOT EXISTS (SELECT 1 FROM search.discovery_copy WHERE prefix=$1 AND generation=$2)
              RETURNING generation`,
             [target.prefix, target.generation, target.uuid, target.incarnation],
