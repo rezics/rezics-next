@@ -1,3 +1,5 @@
+import { BOOK_REVIEW_STAR_BANDS, bookReviewStarBand, type BookReviewStarBand } from '@rezics/composition';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import {
   GLOBAL,
@@ -47,7 +49,7 @@ export function workRatingBands(
     const units = min + index * displayStep;
     const score = question.id === QUESTION ? displayRating(units, question.scale) : units;
     const position = (5 * (units - min)) / (max - min);
-    const band = display === 'stars' ? Math.max(0, Math.ceil(position) - 1) : Math.min(4, Math.floor(position));
+    const band = display === 'stars' ? bookReviewStarBand(position) - 1 : Math.min(4, Math.floor(position));
     const group = groups[band] ?? { min: score, max: score, count: 0 };
     group.max = score;
     group.count += votes;
@@ -56,6 +58,18 @@ export function workRatingBands(
   return groups.filter(Boolean).reverse();
 }
 
+export function bookReviewBandLabel(stars: BookReviewStarBand, locale: string) {
+  const options = { locale: locale as never };
+  return stars === 1
+    ? m.subject_book_review_one_star({}, options)
+    : m.subject_book_review_star_band({ stars: new Intl.NumberFormat(locale).format(stars) }, options);
+}
+
+export type BookReviewStarFilter = {
+  selected?: BookReviewStarBand | undefined;
+  href: (stars: BookReviewStarBand) => string;
+};
+
 export function WorkRatingDistribution({
   question,
   figure,
@@ -63,6 +77,7 @@ export function WorkRatingDistribution({
   headline,
   locale,
   display = 'points',
+  starFilter,
 }: {
   question: RatingQuestion;
   figure: Figure;
@@ -70,12 +85,18 @@ export function WorkRatingDistribution({
   headline?: PublicFigure | undefined;
   locale: string;
   display?: 'points' | 'stars';
+  starFilter?: BookReviewStarFilter | undefined;
 }) {
   const bands = workRatingBands(question, figure, population, headline, display);
-  if (!bands) return null;
+  if (!bands || (display === 'stars' && bands.length !== BOOK_REVIEW_STAR_BANDS.length)) return null;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const percent = new Intl.NumberFormat(locale, { style: 'percent' });
-  const label = m.subject_ratings_distribution({}, { locale: locale as never });
+  const options = { locale: locale as never };
+  const label = m.subject_ratings_distribution({}, options);
+  const grid =
+    display === 'stars'
+      ? 'grid grid-cols-[4.25rem_minmax(0,1fr)_minmax(3rem,auto)] items-center gap-2 text-sm tabular-nums sm:gap-4'
+      : 'grid grid-cols-[4rem_minmax(0,1fr)_minmax(2rem,auto)] items-center gap-2 text-xs tabular-nums sm:gap-4';
   return (
     <figure
       key={population}
@@ -83,30 +104,51 @@ export function WorkRatingDistribution({
       className="m-0 min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
       <figcaption className={display === 'stars' ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</figcaption>
-      <ol className={display === 'stars' ? 'grid gap-3 sm:gap-4' : 'grid gap-1.5'} aria-label={label}>
-        {bands.map((band, index) => (
-          <li
-            key={band.min}
-            className="grid grid-cols-[4rem_minmax(0,1fr)_minmax(2rem,auto)] items-center gap-2 text-xs tabular-nums sm:gap-4"
-          >
-            <span className="font-medium">
-              {display === 'stars'
-                ? `${number.format(bands.length - index)} ★`
-                : `${number.format(band.min)}${band.max !== band.min ? `–${number.format(band.max)}` : ''}`}
-            </span>
-            <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
-              <span
-                className="block h-full rounded-full bg-brand motion-safe:transition-[width] motion-safe:duration-200"
-                style={{ width: `${(100 * band.count) / figure.count}%` }}
-              />
-            </span>
-            <span className="text-end text-muted-foreground">
-              <span className="sr-only">{m.subject_ratings_bucket_count({}, { locale: locale as never })} </span>
-              {number.format(band.count)}
-              {display === 'stars' && ` (${percent.format(band.count / figure.count)})`}
-            </span>
-          </li>
-        ))}
+      <ol className={display === 'stars' && starFilter ? 'grid gap-1' : 'grid gap-1.5'} aria-label={label}>
+        {bands.map((band, index) => {
+          const stars = display === 'stars' ? BOOK_REVIEW_STAR_BANDS[index] : undefined;
+          const active = stars !== undefined && starFilter?.selected === stars;
+          const row = (
+            <>
+              <span className="font-medium group-hover:underline group-hover:underline-offset-4">
+                {stars === undefined
+                  ? `${number.format(band.min)}${band.max !== band.min ? `–${number.format(band.max)}` : ''}`
+                  : bookReviewBandLabel(stars, locale)}
+              </span>
+              <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
+                <span
+                  className="block h-full rounded-full bg-brand motion-safe:transition-[width] motion-safe:duration-200"
+                  style={{ width: `${(100 * band.count) / figure.count}%` }}
+                />
+              </span>
+              <span className="text-end text-muted-foreground">
+                <span className="sr-only">{m.subject_ratings_bucket_count({}, options)} </span>
+                {number.format(band.count)}
+                {stars !== undefined && ` (${percent.format(band.count / figure.count)})`}
+              </span>
+            </>
+          );
+          return (
+            <li key={band.min}>
+              {stars !== undefined && starFilter ? (
+                <a
+                  href={starFilter.href(stars)}
+                  aria-current={active || undefined}
+                  data-star-band={stars}
+                  className={cn(
+                    grid,
+                    'group min-h-10 rounded-md px-2 underline-offset-4 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring',
+                    active && 'bg-muted',
+                  )}
+                >
+                  {row}
+                </a>
+              ) : (
+                <div className={grid}>{row}</div>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </figure>
   );

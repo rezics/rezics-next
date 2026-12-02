@@ -4,7 +4,14 @@ import { SlidersHorizontal } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { PAGE_GLOBAL_CONTEXT, SUBJECT_REVIEW_TITLE_LIMIT } from '@rezics/composition';
+import {
+  BOOK_REVIEW_QUESTION_ID,
+  BOOK_REVIEW_STAR_BANDS,
+  PAGE_GLOBAL_CONTEXT,
+  SUBJECT_REVIEW_TITLE_LIMIT,
+  type BookReviewStarBand,
+} from '@rezics/composition';
+import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -43,8 +50,10 @@ import {
   hasPublicMean,
   suppliedRatingSources,
   type RatingQuestion,
+  type RatingSources,
 } from './subject-ratings';
-import { WorkRatingDistribution } from './work-rating-distribution';
+import { bookReviewBandLabel, WorkRatingDistribution, type BookReviewStarFilter } from './work-rating-distribution';
+import { subjectRatingQuery } from './subject-queries';
 import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
 import { useBookAudience } from './book-audience';
 import { BookRatingMarks } from './book-rating-stars';
@@ -147,9 +156,18 @@ function useBookReviewRatingSources() {
   return data && ('figures' in data ? suppliedRatingSources(data) : data);
 }
 
-/** The Book Overview's public aggregate uses the same admitted reading as the work header. */
-function BookReviewOverviewRatings({ locale, reviewTotal }: { locale: string; reviewTotal?: number | undefined }) {
-  const sources = useBookReviewRatingSources();
+type BookReviewRatingsProps = {
+  locale: string;
+  reviewTotal: number | undefined;
+  starFilter: BookReviewStarFilter;
+};
+
+function BookReviewRatings({
+  locale,
+  reviewTotal,
+  starFilter,
+  sources,
+}: BookReviewRatingsProps & { sources: RatingSources | null | undefined }) {
   const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
   if (!headline || !hasPublicMean(headline)) return null;
   const question = sources?.question.kind === 'ready' ? sources.question.value : undefined;
@@ -185,10 +203,20 @@ function BookReviewOverviewRatings({ locale, reviewTotal }: { locale: string; re
           population={GLOBAL}
           locale={locale}
           display="stars"
+          starFilter={question.id === BOOK_REVIEW_QUESTION_ID ? starFilter : undefined}
         />
       )}
     </div>
   );
+}
+
+/** The dedicated Reviews route shares the public rating cache with the Overview. */
+function BookReviewPageRatings({ subjectId, ...props }: BookReviewRatingsProps & { subjectId: string }) {
+  const figure = useQuery(subjectRatingQuery(subjectId, props.locale, 'figure')).data?.figure;
+  const global = useQuery(subjectRatingQuery(subjectId, props.locale, 'global')).data?.global;
+  const question = useQuery(subjectRatingQuery(subjectId, props.locale, 'question')).data?.question;
+  if (!figure || !global || !question) return null;
+  return <BookReviewRatings {...props} sources={{ figure, global, question, statistics: { kind: 'idle' } }} />;
 }
 
 function BookReviewSearch({
@@ -197,13 +225,20 @@ function BookReviewSearch({
   request,
   question,
   locale,
+  paged,
+  reviewTotal,
+  sources,
 }: {
   href: string;
   currentHref: string | undefined;
   request: CommunityRegion['request'];
   question?: Pick<RatingQuestion, 'id' | 'label'> | undefined;
   locale: string;
+  paged: boolean;
+  reviewTotal: number | undefined;
+  sources: RatingSources | null | undefined;
 }) {
+  const queryClient = useContext(QueryClientContext);
   const base = new URL(href, 'https://rezics.invalid');
   const current = new URL(currentHref ?? href, base);
   const params = new URLSearchParams();
@@ -216,75 +251,129 @@ function BookReviewSearch({
   const queryHref = (query: URLSearchParams) => (query.size ? `${base.pathname}?${query}` : base.pathname);
   const withCriterion = new URLSearchParams(params);
   if (active?.ratingQuestionId) withCriterion.set('ratingQuestionId', active.ratingQuestionId);
+  if (active?.stars !== undefined) withCriterion.set('stars', String(active.stars));
   const unfiltered = new URLSearchParams(params);
   if (active?.q) unfiltered.set('q', active.q);
   const filtered = new URLSearchParams(unfiltered);
   if (question) filtered.set('ratingQuestionId', question.id);
+  const clearStars = new URLSearchParams(unfiltered);
+  if (active?.ratingQuestionId) clearStars.set('ratingQuestionId', active.ratingQuestionId);
+  const starFilter: BookReviewStarFilter = {
+    selected: active?.stars,
+    href: (stars: BookReviewStarBand) => {
+      const next = new URLSearchParams(unfiltered);
+      next.set('stars', String(stars));
+      return queryHref(next);
+    },
+  };
+  const ratingProps = {
+    locale,
+    reviewTotal: active ? undefined : reviewTotal,
+    starFilter,
+  };
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
   return (
-    <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-2">
-      <form
-        role="search"
-        aria-label={label}
-        method="get"
-        action={base.pathname}
-        className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
-      >
-        {[...withCriterion].map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
+    <>
+      {request?.place === PAGE_GLOBAL_CONTEXT &&
+        (paged && queryClient && sources === undefined ? (
+          <BookReviewPageRatings {...ratingProps} subjectId={request.id} />
+        ) : (
+          <BookReviewRatings {...ratingProps} sources={sources} />
         ))}
-        <Input
-          type="search"
+      <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-2">
+        <form
+          role="search"
           aria-label={label}
-          placeholder={label}
-          name="q"
-          required
-          pattern={String.raw`.*\S.*`}
-          maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
-          defaultValue={active?.q ?? ''}
-          className="min-w-0 flex-1"
-        />
-        <Button type="submit" variant="outline">
-          {m.search_submit({}, options)}
-        </Button>
-        {active?.q && (
-          <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)}>
-            {m.subject_book_review_search_clear({}, options)}
-          </a>
-        )}
-      </form>
-      {(question || active?.ratingQuestionId) && (
-        <details className="min-w-0 max-w-full">
-          <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer')}>
-            <SlidersHorizontal aria-hidden="true" />
-            {m.search_filters({}, options)}
-          </DisclosureSummary>
-          <ul className="mt-2 grid gap-2 pe-1 text-sm">
-            <li>
-              <a
-                className={actionClass}
-                href={queryHref(unfiltered)}
-                aria-current={!active?.ratingQuestionId || undefined}
-              >
-                {m.subject_book_review_any_criterion({}, options)}
-              </a>
-            </li>
-            {question && (
+          method="get"
+          action={base.pathname}
+          className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
+        >
+          {[...withCriterion].map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
+          <Input
+            type="search"
+            aria-label={label}
+            placeholder={label}
+            name="q"
+            required
+            pattern={String.raw`.*\S.*`}
+            maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
+            defaultValue={active?.q ?? ''}
+            className="min-w-0 flex-1"
+          />
+          <Button type="submit" variant="outline">
+            {m.search_submit({}, options)}
+          </Button>
+          {active?.q && (
+            <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)}>
+              {m.subject_book_review_search_clear({}, options)}
+            </a>
+          )}
+        </form>
+        {request && (
+          <details className="min-w-0 max-w-full">
+            <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer')}>
+              <SlidersHorizontal aria-hidden="true" />
+              {m.search_filters({}, options)}
+            </DisclosureSummary>
+            <ul className="mt-2 grid gap-2 pe-1 text-sm">
               <li>
                 <a
                   className={actionClass}
-                  href={queryHref(filtered)}
-                  aria-current={active?.ratingQuestionId === question.id || undefined}
+                  href={queryHref(clearStars)}
+                  aria-current={active?.stars === undefined || undefined}
                 >
-                  {question.label}
+                  {m.subject_book_review_all_stars({}, options)}
                 </a>
               </li>
-            )}
-          </ul>
-        </details>
-      )}
-    </div>
+              {BOOK_REVIEW_STAR_BANDS.map((stars) => (
+                <li key={stars}>
+                  <a
+                    className={actionClass}
+                    href={starFilter.href(stars)}
+                    aria-current={active?.stars === stars || undefined}
+                  >
+                    {bookReviewBandLabel(stars, locale)}
+                  </a>
+                </li>
+              ))}
+              {(question || active?.ratingQuestionId) && (
+                <li>
+                  <a
+                    className={actionClass}
+                    href={queryHref(unfiltered)}
+                    aria-current={(!active?.ratingQuestionId && active?.stars === undefined) || undefined}
+                  >
+                    {m.subject_book_review_any_criterion({}, options)}
+                  </a>
+                </li>
+              )}
+              {question && (
+                <li>
+                  <a
+                    className={actionClass}
+                    href={queryHref(filtered)}
+                    aria-current={active?.ratingQuestionId === question.id || undefined}
+                  >
+                    {question.label}
+                  </a>
+                </li>
+              )}
+            </ul>
+          </details>
+        )}
+        {active?.stars !== undefined && (
+          <p data-slot="book-review-active-stars" className="basis-full flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span>{bookReviewBandLabel(active.stars, locale)}</span>
+            <a className={actionClass} href={queryHref(clearStars)}>
+              {m.subject_book_review_all_stars({}, options)}
+            </a>
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -473,9 +562,6 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
-      {bookReviews && !paged && region.request?.place === PAGE_GLOBAL_CONTEXT && (
-        <BookReviewOverviewRatings locale={locale} reviewTotal={knownReviewTotal} />
-      )}
       {bookReviews && region.state === 'ready' && (
         <BookReviewSearch
           key={region.request?.reviewQuery?.q ?? ''}
@@ -484,6 +570,9 @@ export function SubjectCommunityRegion({
           request={region.request}
           question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
           locale={locale}
+          paged={paged}
+          reviewTotal={knownReviewTotal}
+          sources={ratingSources}
         />
       )}
       {bookReviews && count && (
@@ -583,7 +672,7 @@ export function SubjectCommunityRegion({
                 {...(preparedWatch ? { preparedWatch } : {})}
               />
             );
-            const reviewDetails = review && (
+            const reviewDetails = review && !bookReviews && (
               <details className="min-w-0 text-sm text-muted-foreground">
                 <DisclosureSummary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                   {m.subject_details({}, options)}
@@ -610,7 +699,6 @@ export function SubjectCommunityRegion({
                     details={reviewDetails}
                     actions={interactions}
                     book={bookReviews}
-                    bookQuestion={pageQuestion}
                     headingLevel={rowHeadingLevel}
                   />
                 ) : (

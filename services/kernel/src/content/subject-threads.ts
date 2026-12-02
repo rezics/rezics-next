@@ -1,4 +1,11 @@
-import { normalizeReviewTitle, parseSubjectReviewQuery, type SubjectReviewQuery } from '@rezics/composition';
+import {
+  BOOK_REVIEW_QUESTION_ID,
+  bookReviewStarBand,
+  normalizeReviewTitle,
+  parseSubjectReviewQuery,
+  standardBookReviewRating,
+  type SubjectReviewQuery,
+} from '@rezics/composition';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ProblemError } from '../http/problem-error.ts';
 import { revisionCitations } from './review-citations.ts';
@@ -220,8 +227,12 @@ function matchesReview(thread: ThreadView, query: SubjectReviewQuery): boolean {
     opening.visibility === 'published' &&
     (query.q === undefined || matchesReviewText(thread.title, opening.body, query.q)) &&
     // The exact Subject read has already removed citations the viewer cannot read.
-    (query.ratingQuestionId === undefined ||
-      revisionCitations(opening).some((citation) => citation.questionId === query.ratingQuestionId))
+    ((query.ratingQuestionId === undefined && query.stars === undefined) ||
+      revisionCitations(opening).some((citation) => {
+        if (query.stars === undefined) return citation.questionId === query.ratingQuestionId;
+        const rating = standardBookReviewRating(citation);
+        return rating !== undefined && bookReviewStarBand(rating) === query.stars;
+      }))
   );
 }
 
@@ -350,10 +361,9 @@ export async function listSubjectThreads(
   }
   const pageContext = await prepareSubjectThreadContext(dependencies, subjectId, input.place, input.kind, context);
   const entryPage = await prepareSubjectThreadEntry(dependencies, pageContext.initial, input.boardId, context);
+  const questionId = reviewQuery?.stars === undefined ? reviewQuery?.ratingQuestionId : BOOK_REVIEW_QUESTION_ID;
   const question =
-    reviewQuery?.ratingQuestionId === undefined
-      ? undefined
-      : await resolveRatingQuestionSelection(dependencies, reviewQuery.ratingQuestionId, context);
+    questionId === undefined ? undefined : await resolveRatingQuestionSelection(dependencies, questionId, context);
   const candidates = await pageCandidates(
     dependencies,
     subjectId,

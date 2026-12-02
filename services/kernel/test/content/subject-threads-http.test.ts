@@ -172,7 +172,7 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
   const operation = openApiDocument(app).paths['/v1/subjects/{id}/threads']?.get;
   expect(operation?.operationId).toBe('subject_threads.list');
   expect(operation?.['x-action']).toBe('subject:read');
-  for (const name of ['board', 'q', 'ratingQuestionId', 'reviewTotal'])
+  for (const name of ['board', 'q', 'ratingQuestionId', 'stars', 'reviewTotal'])
     expect(operation?.parameters).toContainEqual(expect.objectContaining({ name, in: 'query' }));
   expect(app.routes.filter((route) => route.path === '/v1/subjects/:id/threads')).toHaveLength(1);
 
@@ -209,6 +209,9 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
     { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '0' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', q: 'title' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', reviewTotal: '1' },
+    { place: GLOBAL_CONTEXT, kind: 'discussion', stars: '4' },
+    { place: GLOBAL_CONTEXT, kind: 'review', stars: '6' },
+    { place: GLOBAL_CONTEXT, kind: 'review', stars: '4.5' },
     { place: GLOBAL_CONTEXT, kind: 'review', reviewTotal: '0' },
     { place: GLOBAL_CONTEXT, kind: 'review', q: '   ' },
     { place: GLOBAL_CONTEXT, kind: 'review', ratingQuestionId: 'standard' },
@@ -454,6 +457,64 @@ test('review text and cited criteria retain the bounded Subject frontier and cur
   const oldCriterion = await get(path(subjectId, { ...query, cursor }));
   expect(oldCriterion.response.status).toBe(400);
   expect(oldCriterion.body.code).toBe('invalid_cursor');
+});
+
+test('star bands read only disclosed standard citations and bind continuation', async () => {
+  const subjectId = await subject();
+  const publicBoard = await board(subjectId, 'published', null, 'reviews');
+  const hiddenBoard = await board(subjectId, 'taken_down', null, 'reviews');
+  const custom = newId(0x2201);
+  await db.admin.query(
+    `INSERT INTO rating.question (id, revision, label, grain, minimum_units, maximum_units, step_units)
+     VALUES ($1, 1, 'Pacing', 'work', 0, 20, 1)`,
+    [custom],
+  );
+  const standard = (units: number) => ({ questionId: STANDARD_QUESTION_ID, units, revision: 7 });
+  const customOnly = { questionId: custom, units: 16, revision: 3 };
+  const add = (second: number, citations: ReviewVoteCitation[], boardId = publicBoard) =>
+    thread(subjectId, boardId, {
+      kind: 'review',
+      activityAt: `2026-10-27T02:30:0${second}.000Z`,
+      title: 'Lantern',
+      citations,
+    });
+
+  await add(8, [standard(16)], hiddenBoard);
+  const five = await add(7, [standard(17)]);
+  await add(6, [customOnly]);
+  await add(5, []);
+  const four = await add(4, [customOnly, standard(16)]);
+  const three = await add(3, [standard(12)]);
+  const zero = await add(2, [standard(0)]);
+
+  const query = { place: GLOBAL_CONTEXT, kind: 'review', stars: '4', limit: '1', q: 'lantern', reviewTotal: '1' };
+  const first = await get(path(subjectId, query));
+  expect(first.response.status).toBe(200);
+  expect(first.body).toMatchObject({
+    threads: [],
+    reviewQuery: { stars: 4, q: 'lantern' },
+    reviewTotal: { state: 'exact', value: 1 },
+    next: expect.any(String),
+  });
+  const cursor = first.body.next as string;
+  const next = await get(path(subjectId, { ...query, cursor }));
+  expect(next.response.status).toBe(200);
+  expect(next.body.threads.map((row: { id: string }) => row.id)).toEqual([four]);
+  const mismatched = await get(path(subjectId, { ...query, cursor, stars: '5' }));
+  expect(mismatched.response.status).toBe(400);
+  expect(mismatched.body.code).toBe('invalid_cursor');
+  for (const [stars, expected] of [
+    ['1', zero],
+    ['3', three],
+    ['5', five],
+  ] as const) {
+    const result = await get(path(subjectId, { ...query, limit: '20', stars }));
+    expect(result.response.status).toBe(200);
+    expect(result.body.threads.map((row: { id: string }) => row.id)).toEqual([expected]);
+  }
+  const conflict = await get(path(subjectId, { ...query, ratingQuestionId: custom }));
+  expect(conflict.response.status).toBe(400);
+  expect(conflict.body.code).toBe('invalid_request');
 });
 
 test('review total exhaustion never exposes raw candidate counts', async () => {

@@ -1344,6 +1344,7 @@ export const SubjectThreadsQuerySchema = t.Object(
     board: t.Optional(ContentIdSchema),
     q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
     ratingQuestionId: t.Optional(ContentIdSchema),
+    stars: t.Optional(t.Numeric({ minimum: 1, maximum: 5, multipleOf: 1 })),
     reviewTotal: t.Optional(t.Literal('1')),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
@@ -1554,6 +1555,7 @@ export function SubjectThreadsResponseSchema() {
             {
               q: SubjectThreadsQuerySchema.properties.q,
               ratingQuestionId: SubjectThreadsQuerySchema.properties.ratingQuestionId,
+              stars: t.Optional(t.Integer({ minimum: 1, maximum: 5 })),
             },
             closed,
           ),

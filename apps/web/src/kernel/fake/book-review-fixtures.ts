@@ -1,4 +1,10 @@
-import { normalizeReviewTitle, parseSubjectReviewQuery, type SubjectReviewQuery } from '@rezics/composition';
+import {
+  bookReviewStarBand,
+  normalizeReviewTitle,
+  parseSubjectReviewQuery,
+  standardBookReviewRating,
+  type SubjectReviewQuery,
+} from '@rezics/composition';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, type communityThread } from './subject-community';
@@ -11,6 +17,7 @@ export function bookFixtureReviewQuery(kind: string, search: URLSearchParams) {
     ? parseSubjectReviewQuery({
         q: search.get('q') ?? undefined,
         ratingQuestionId: search.get('ratingQuestionId') ?? undefined,
+        stars: search.get('stars') ?? undefined,
       })
     : undefined;
 }
@@ -20,6 +27,10 @@ export function matchingBookReviews<T extends Thread>(rows: T[], query?: Subject
   const text = query.q;
   return rows.filter(({ title, firstPost, card }) => {
     if (query.ratingQuestionId && firstPost.voteCitation?.questionId !== query.ratingQuestionId) return false;
+    if (query.stars !== undefined) {
+      const rating = standardBookReviewRating(firstPost.voteCitation);
+      if (rating === undefined || bookReviewStarBand(rating) !== query.stars) return false;
+    }
     if (text === undefined || normalizeReviewTitle(title ?? '').includes(text)) return true;
     // The fixture can conceal the entire opening without marking individual document spans.
     if (card?.state === 'current' && card.presentation.state === 'current' && card.presentation.spoiler) return false;
