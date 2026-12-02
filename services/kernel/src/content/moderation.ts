@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { CommandOutcome } from '../command/command.ts';
 import type { Access, Actor } from '../request/access.ts';
+import { routeOf } from '../route/route.ts';
 import {
   erasePostLogical,
   mutateContentPoint,
@@ -15,7 +16,7 @@ export type TakedownTarget =
   | Readonly<{ kind: 'board'; id: string }>
   | Readonly<{ kind: 'thread'; id: ThreadId }>
   | Readonly<{ kind: 'post'; id: PostId }>;
-export type TakedownInput = Readonly<{ target: TakedownTarget; reason: string }>;
+export type TakedownInput = Readonly<{ target: TakedownTarget; reason: string; expectedRevisionId?: string }>;
 export type EraseStandaloneMediaInput = Readonly<{ mediaId: MediaId; reason: string }>;
 export type ModerationValue = Readonly<{ targetId: string; securityRevision: string }>;
 
@@ -25,15 +26,20 @@ export function takedown(
   input: TakedownInput,
   context: RequestContext,
 ): Promise<CommandOutcome<ModerationValue>> {
-  if (!['board', 'thread', 'post'].includes(input.target.kind)) throw new RangeError('Invalid takedown target');
+  const { kind, id } = input.target;
+  const expectedRevisionId = input.expectedRevisionId;
+  if (!['board', 'thread', 'post'].includes(kind)) throw new RangeError('Invalid takedown target');
+  if (expectedRevisionId !== undefined && (kind === 'board' || routeOf(expectedRevisionId) === null))
+    throw new RangeError('Invalid takedown revision');
   return mutateContentPoint(
     dependencies,
     actor,
     {
       action: 'moderation:takedown',
-      kind: input.target.kind,
-      id: input.target.id,
+      kind,
+      id,
       reason: input.reason,
+      ...(expectedRevisionId === undefined ? {} : { expectedRevisionId }),
     },
     context,
   );

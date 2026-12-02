@@ -1584,6 +1584,14 @@ native report route, target kind, target ID and creation timestamp. A missing ca
 The response contains each case's ID, timestamps and independent native outcome, including `withdrawn`.
 The selected report is checked again before the result is returned. Each case is inspected and resolved independently.
 
+Post and Thread takedown accept an optional `expectedRevisionId` alongside the reason. A review action sends the
+displayed current Post revision or the Thread's displayed opening Post revision. A different current head, an erased
+target or an existing takedown returns 412 and requires fresh inspection. Current moderation authority still precedes
+receipt lookup. A matching committed receipt replays unchanged after authorized access; a fresh attempt locks the
+selected native Post and, for a Thread, the Thread itself before mutation. The same bounded point check runs before
+opening a Realm discovery fence, then again in the applying transaction to catch changes after preparation. No reports,
+replies or historical revision rows are scanned. Board and unconditioned takedown keep their existing contracts.
+
 ## Board moderation decision history
 
 `GET /v1/boards/{id}/moderation-history` returns `{ entries, nextCursor, viewer }`, newest first, with `limit` 1–100
