@@ -22,7 +22,7 @@
    let storyIndexGeneratorPromise = presets.apply("storyIndexGenerator");
    effects.push(writeIndexJson(join(options.outputDir, "index.json"), storyIndexGeneratorPromise)), core?.disableProjectJson || effects.push(
      extractStorybookMetadata(join(options.outputDir, "project.json"), options.configDir)
-@@ -5704,7 +5708,7 @@
+@@ -5700,8 +5704,8 @@
    });
    let adapter;
    try {
@@ -31,3 +31,4 @@
    } catch (err) {
      logger10.warn("Change detection: adapter initialisation failed"), logger10.debug(err instanceof Error ? err.stack ?? err.message : String(err));
    }
+   resolveChangeDetectionAdapter(adapter), changeDetectionService.start();
