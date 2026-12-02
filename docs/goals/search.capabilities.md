@@ -827,6 +827,23 @@ that throw index_not_ready do not bind the replacement. Reuse real-source compos
 | user-case native pass at named revision | None recorded for this capability.                                                                                                                                                                                                                                              |
 | promoted                                | No main closure evidence.                                                                                                                                                                                                                                                       |
 
+## Profile contribution search
+
+**User job.** On a canonical profile, find a post, comment, or discussion by its text. Open the original
+contribution and return to the same query, activity view, and result page.
+
+**Authority.** The entry uses the existing platform admission mechanism with an exact `gate:profile_search`
+grant. The request binds the exact Account ID and its current canonical handle. Access owns the public Posts
+preference for all three activity views. Content owns current contribution and Realm disclosure, including on
+continuation. Search owns query execution and cursor validation. Results expose only readable rows and carry no
+aggregate match counts or facets.
+
+**Acceptance.** [Native HTTP](../../services/kernel/test/search/profile-contribution-search-http.test.ts) covers a
+granted viewer, an ungranted viewer, same-name accounts, current and retired handles, different Realm audiences,
+continuation, spoiler text, and public activity withdrawal. Verify that Web submits and resumes a search, opens
+the exact source, and returns to the original filter on desktop and phone. Capture native and Web outcomes on
+the published development candidate. Platform admission in a test fixture grants no release exposure.
+
 ## composition-and-profile-governance
 
 **User job:** publish safe immutable profiles with explicit grants/CAS, resolve every released vertical, and read
