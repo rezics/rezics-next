@@ -187,6 +187,29 @@ HTTP admission and elapsed time awaiting the ordinary journey check.
 [Tag authority migration](../../../services/kernel/db/semantic/migrations/20261202162500_discovery_book_tag_cut.sql) ·
 [Withdrawal scope control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
+The remaining meter veto is present even on an exhausted first window of 50 direct, already
+published Books with 64 distinct tags. At the original candidate, the first four roles reserve
+661 keys. Add 30 for the ordinary attachment miss, 84 for definition, registration, grant and
+PIT custody, 70 for page transitions, 50 for the batched originals, 24 for the two coverage-key
+sets, and 26 for the post-window execution join. The final own check adds `103 + 2H` keys
+for `H` distinct homes. The sum through FINAL is at least `1048 + 2H` before refills, PIT
+renewal, or cleanup. Removing the redundant 26-key execution join leaves at least 1,122
+keys for 50 homes and 1,024 even for one home. This request still requires a smaller
+authority path before it can disclose a complete page under the existing limit.
+[Phase ledger](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/continuation.md#book-opening-and-exact-window-completion) ·
+[Final native key accounting](../../../services/kernel/src/semantic/public-filter-coverage-population.ts)
+
+The current tag predicate also produces up to 3,200 logical relation probes for 50 candidates and
+64 distinct values, before evaluating whether any value matches. Semantic batches them by owner
+and caps each batch. This is a separate currentness phase outside the coverage meter. A candidate
+successor can apply the word-count rejection first, then ask the owning relation reader for one
+tri-state any-of result per remaining candidate. Share the admitted literal set and current target
+identity evidence across those candidates. A disclosed selected match proves true. A complete
+current absence proof is required for false, including overflow and unresolved identity cases.
+Grade point work while requiring the same ranked prefix, source recheck and FINAL.
+[Current predicate dispatch](../../../services/kernel/src/search/disclosure/check.ts) ·
+[Selected relation evidence](../../../services/kernel/src/semantic/search-relations.ts)
+
 Separately compare the same complete warmed results through the physical engine, retained Kernel page
 and browser. Record non-overlapping intervals for admission and lease hold, PIT open, ranked query,
 candidate validation, detail composition and FINAL. A warm title trace made 109 PostgreSQL submissions
@@ -230,6 +253,20 @@ public figure. The change removes two statement submissions on eligible pages. C
 observations establish the work change. They leave complete-page latency and capacity open.
 [Ranked candidate binding](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [Global figure reads](../../../services/kernel/src/rating/public-figure-views.sql)
+
+Book allocation and consumer open each observe the active release and the exact named allocation
+in one native statement. Each still owns its current observation. Missing or mismatched Book
+publication refuses the appropriate continuation, and the active release remains available to
+the established first-page readiness path. A verified cached release body needs only that
+initial statement. A cold body is read by digest on the same checkout.
+
+Published mixed Book windows follow the same completion rule as the composed Subject Book page.
+The exact window and its own rows are stored before returning provisional candidates internally.
+FINAL binds the original registration, adopted cut, START, every retained child and the current
+owner checks before disclosure. This path omits the extra execution read between completion and
+FINAL. Resume still restores the original cut before reading candidates.
+[Book opening query](../../../services/kernel/src/search/discovery-owner-registry.ts) ·
+[Window completion and disclosure](../../../services/kernel/src/search/public-filter-consumer.ts)
 
 Consider two publication mechanisms against the same guest request and stock score view.
 

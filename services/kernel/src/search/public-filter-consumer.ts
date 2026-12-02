@@ -3890,6 +3890,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.charged -= size - raw.length;
       let rows: readonly { original: string; terminal: string }[];
       let positions: number[];
+      let publishedBookWindow = false;
       if (mixed) {
         if (raw.some((hit) => !('key' in hit))) return m.unavailable('observation_lost');
         let checked: Awaited<ReturnType<typeof ownMixedRows>>;
@@ -3899,6 +3900,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (
               page &&
               config.discoveryBookView &&
+              config.source.readPublicFilterSubjectIdentities &&
               work.bootstrap.coveragePublication !== undefined &&
               isBookViewRequest({
                 representation: plan.representation,
@@ -3920,6 +3922,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             }
           }
           checked = await ownMixedRows(raw as readonly DiscoveryEngineHit[], m, context, mode);
+          publishedBookWindow = mode === 'published-book';
         } catch (error) {
           if (error instanceof MixedOwnerPending) return preparing();
           throw error;
@@ -4005,9 +4008,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         );
       }
       if (!completedFirstWindow) await save(work, encoded, false, m, page, 'saveWindow');
-      // The native Book page's FINAL validates the retained children, input
-      // boundary, current coverage and own rows before publishing the result.
-      if (!page?.bookCut) {
+      // After exact completion, FINAL verifies the retained children, consumed
+      // boundary, current coverage and own rows before either Book path discloses.
+      if (!page?.bookCut && !publishedBookWindow) {
         const finalJoined = await join(
           q,
           execution,
