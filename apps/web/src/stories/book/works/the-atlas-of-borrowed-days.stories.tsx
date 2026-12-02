@@ -408,30 +408,54 @@ export const NestedContentsReturnInteraction: Story = {
     },
   },
   play: async (context) => {
-    const rootContents = window.location.href;
     await atView(context, 'contents');
     const canvas = within(context.canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: bookParts[0]!.labels.en! }));
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookParts[0]!.labels.en! })).toBeVisible();
+    const part = bookParts[0]!;
+    const partLabel = part.labels.en!;
+    const interludeLabel = bookContents[0]!.labels.en!;
+    await userEvent.click(await canvas.findByRole('link', { name: partLabel, exact: true }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: partLabel })).toBeVisible();
     await visit(context, 'contents');
-    const partContents = window.location.href;
-    const item = await canvas.findByRole('link', { name: bookContents[0]!.labels.en! });
-    await expect(item.closest('li')!).toHaveTextContent(bookStoryLabels.bookType!);
-    const itemReturn = new URL(
-      new URL(item.getAttribute('href')!, window.location.origin).searchParams.get('via')!,
-      window.location.origin,
-    );
-    await expect(itemReturn.pathname).toContain(`/subjects/${bookParts[0]!.id}/contents`);
+
+    const item = await canvas.findByRole('link', { name: interludeLabel, exact: true });
+    const statement = bookContents[0]!.statements['wdt:P361']![0]!;
+    const row = item.closest('li')!;
+    const itemHref = item.getAttribute('href')!;
+    const returnHref = new URL(itemHref, window.location.origin).searchParams.get('via')!;
+    const itemReturn = new URL(returnHref, window.location.origin);
+    await expect(row).toHaveTextContent(bookStoryLabels.bookType!);
+    await expect(row).toHaveAttribute('data-statement-id', statement.id);
+    await expect(itemReturn.pathname).toContain(`/subjects/${part.id}/contents`);
+    await expect(itemReturn.searchParams.get('node')).toBe('parts');
     await expect(itemReturn.searchParams.get('streamProperty')).toBe('wdt:P361');
     await expect(itemReturn.searchParams.get('streamDirection')).toBe('inverse');
+    await expect(itemReturn.searchParams.get('focus')).toBe(`parts:${statement.id}`);
     await expect(itemReturn.hash).toBe('#literary-reader');
+
     await userEvent.click(item);
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookContents[0]!.labels.en! })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: interludeLabel })).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.recording_reader_return() });
+    await expect(back).toHaveAttribute('href', returnHref);
+    await userEvent.click(back);
+    await atView(context, 'contents');
+    await expect(canvas.getByRole('heading', { level: 1, name: m.subject_contents(), exact: true })).toBeVisible();
+    const frame = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-frame"]')!;
+    await expect(within(frame).getByRole('link', { name: partLabel, exact: true })).toBeVisible();
+    const restored = await canvas.findByRole('link', { name: interludeLabel, exact: true });
+    await expect(restored).toHaveAttribute('href', itemHref);
+    await expect(restored.closest('li')!).toHaveAttribute('data-statement-id', statement.id);
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(
+      context.canvasElement.querySelectorAll('[data-slot="literary-window"][data-node="parts"] [data-statement-id]'),
+    ).toHaveLength(5);
+
+    await historyTo(context, 'back', 'overview');
+    await expect(await canvas.findByRole('heading', { level: 1, name: interludeLabel })).toBeVisible();
     await historyTo(context, 'back', 'contents');
-    await expect(window.location.href).toBe(partContents);
+    await expect(await canvas.findByRole('link', { name: interludeLabel, exact: true })).toBeVisible();
     await historyTo(context, 'back', 'overview');
     await historyTo(context, 'back', 'contents');
-    await expect(window.location.href).toBe(rootContents);
+    await expect(await canvas.findByRole('link', { name: partLabel, exact: true })).toBeVisible();
   },
 };
 export const ReviewReturnInteraction: Story = {
