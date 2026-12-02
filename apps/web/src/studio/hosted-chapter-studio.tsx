@@ -10,6 +10,7 @@ import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draf
 import { createPostDocumentPort } from './post-document-port';
 import { StudioWorkspace } from './workspace';
 import { workbenchCopy } from './workbench-copy';
+import type { NarrataChoiceBinding } from './narrata-choice';
 
 type ChapterRead =
   | { kind: 'loading' }
@@ -24,6 +25,7 @@ type HostedChapterStudioProps = {
   csrfToken: string;
   locale: Locale;
   onBack: () => void;
+  narrataChoices?: NarrataChoiceBinding | undefined;
 };
 
 /** One observed occurrence authorizes asking the existing private Post port for one chapter head. */
@@ -43,6 +45,7 @@ function HostedChapterStudioVisit({
   csrfToken,
   locale,
   onBack,
+  narrataChoices,
 }: HostedChapterStudioProps) {
   const [read, setRead] = useState<ChapterRead>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -148,6 +151,9 @@ function HostedChapterStudioVisit({
             canPublish: false,
           }}
           port={read.port}
+          narrataChoices={
+            narrataChoices?.chapterOccurrenceId === chapter.item.occurrenceId ? narrataChoices : undefined
+          }
         />
       ) : null}
     </div>

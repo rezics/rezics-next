@@ -14,6 +14,7 @@ import { createHostedCatalogueApi } from './native-api';
 import type { ChapterPrintBinding } from './chapter-print-offer';
 import { hostedEpubHref, hostedEpubOffer, type HostedEpubBinding } from './epub-offer';
 import { observeHostedBookVisit, type HostedBookVisit } from './visit';
+import { narrataEditions, narrataPlayHref, type NarrataBookBinding } from '../../narrata/book';
 
 /** Resolve public publication selections with the installed session, never a credential from a route operand. */
 export const readHostedBookVisit = createServerFn({ method: 'GET' })
@@ -39,15 +40,26 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       );
       return result.state === 'ready' ? { state: 'catalogues', page: result.value } : result;
     }
-    const visit = await observeHostedBookVisit(
+    let visit = await observeHostedBookVisit(
       createHostedCatalogueApi(client, authorization, request.signal),
       data,
       subject ? { kind: 'session', subject } : { kind: 'anonymous' },
       m.book_reader_title({}, { locale: data.locale }),
       (env as ChapterPrintBinding).HOSTED_BOOK_PRINT_OFFER,
     );
-    if (visit.state !== 'ready' || !subject) return visit;
+    if (visit.state !== 'ready') return visit;
     const release = visit.address.publication.releaseRevisionId;
+    const narrata = env as NarrataBookBinding;
+    if (
+      release &&
+      narrata.NARRATA_READER_ORIGIN &&
+      narrata.NARRATA_READER_TOKEN &&
+      narrataEditions(narrata.NARRATA_BOOKS).some(
+        (entry) => entry.catalogueId === data.catalogueId && entry.release === release,
+      )
+    )
+      visit = { ...visit, narrataPlayHref: narrataPlayHref(data.catalogueId, release, data.locale) };
+    if (!subject) return visit;
     if (!release || release !== visit.admission.currentReleaseRevisionId) return visit;
     const offer = hostedEpubOffer(env as HostedEpubBinding, { catalogueId: data.catalogueId, release });
     return offer?.authorId === subject ? { ...visit, epubExportHref: hostedEpubHref(offer, data.locale) } : visit;

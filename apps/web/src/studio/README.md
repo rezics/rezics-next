@@ -288,6 +288,24 @@ messages for the title and provider-level messages for navigation descriptions. 
 another provider would need the selected registration's pending or unsaved description. Standalone Studio
 supplies all three strings through its own boundary.
 
+## Interactive chapter choices
+
+An admitted interactive chapter can open Choices in the writing workbench. Studio edits localized option labels,
+destinations, conditions and effects through a Narrata authoring binding. The binding admits the work, chapter
+occurrence, exact native Post revision and selected content language on every request. A write also checks the
+expected author revision. Narrata allocates stable point and option IDs, validates the record and handles retries
+under the same command ID. The Choice Graph service provides access-controlled published graph reads.
+
+Studio inserts a version `1` `narrata-choice` extension block after a selected root block or at the chapter end.
+The editing transaction requires the reviewed draft snapshot and preserves native undo. The block keeps a stable
+ID, the Narrata choice-point ID in `payload.choicePointId` and a localized fallback. An author saves its position
+with the ordinary chapter draft. If the chapter changes while the authoring request is pending, the resulting
+record stays staged and the author can place its marker after reopening Choices.
+
+The production entry requires a durable Narrata authoring binding. Release preparation must check the saved
+markers and required anchors across the exact language variants against the Narrata records before activation.
+[Narrata integration contract](https://github.com/rezics/narrata/blob/main/docs/integrations/rezics.md)
+
 ## Working preview
 
 The native first-save preview and the acknowledged-draft preview use `StudioDraftPreview` for the region, title

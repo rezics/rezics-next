@@ -57,6 +57,8 @@ import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import type { HostedReleaseReaderBinding } from './hosted-release-reader-link';
 import { WorkbenchRegion, useAuthoringSelection, visibleWorkbenchTarget } from './workbench-region';
 import { StudioDraftPreview } from './draft-preview';
+import { choiceMarkerBlock, type NarrataChoice, type NarrataChoiceBinding } from './narrata-choice';
+import { NarrataChoiceEditor } from './narrata-choice-view';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
 import { workbenchCopy } from './workbench-copy';
 import './studio.css';
@@ -79,6 +81,8 @@ export type StudioWorkspaceProps = {
   hostedReleaseReader?: HostedReleaseReaderBinding;
   /** Only the account-draft route supplies this capability; other document workspaces cannot start Books. */
   bookStart?: HostedBookStartBinding;
+  /** An admitted interactive chapter in the active reading language. */
+  narrataChoices?: NarrataChoiceBinding | undefined;
   presentation?: StudioPresentation;
   /** Route-owned preparation links belong beside the deliberate publication controls. */
   publicationTools?: ReactNode;
@@ -134,6 +138,7 @@ function StudioWorkbenchVisit({
   draftPicker,
   hostedReleaseReader,
   bookStart,
+  narrataChoices,
   presentation = {},
   publicationTools,
 }: WorkbenchProps) {
@@ -161,6 +166,8 @@ function StudioWorkbenchVisit({
   const [draftFilter, setDraftFilter] = useState('');
   const writingCanvas = useRef<HTMLElement>(null);
   const appendOutlineBlocks = useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>(null);
+  const insertChoiceBlocks =
+    useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>('document');
   const [creationVisited, setCreationVisited] = useState(false);
@@ -192,6 +199,19 @@ function StudioWorkbenchVisit({
   const copy = workbenchCopy[locale];
   const conflictCopy = revisionConflictCopy[locale];
   const selected = state.selected;
+  const exact = selected?.source.revision.exact;
+  const choiceContext = useMemo(
+    () =>
+      narrataChoices && exact
+        ? {
+            projectId: input.projectId,
+            chapterOccurrenceId: narrataChoices.chapterOccurrenceId,
+            language: narrataChoices.language,
+            document: exact,
+          }
+        : null,
+    [exact, input.projectId, narrataChoices],
+  );
   const editorPresentation = selected ? presentation.editor?.(selected.source.revision.exact) : undefined;
   const editorLabels = useMemo(
     () => ({ ...workspaceEditorLabels(locale), ...editorPresentation?.labels }),
@@ -302,6 +322,41 @@ function StudioWorkbenchVisit({
     selected.body.profile === 'blocks' &&
     (selected.source.visibility === undefined || selected.source.visibility === 'draft'),
   );
+  const choicesDisabled =
+    canvas !== 'document' ||
+    view !== 'write' ||
+    historyOpen ||
+    blocked ||
+    nativeCreationPending ||
+    !selected?.source.permissions.edit ||
+    selected.conflicted ||
+    selected.snapshotPending ||
+    selected.invalid ||
+    selected.uploading;
+
+  function choiceCurrent(reviewed: DocumentSnapshot) {
+    const live = controller.snapshot();
+    const draft = live.selected;
+    return (
+      !choicesDisabled &&
+      editorCurrent() &&
+      !live.operation &&
+      !controller.hasUnresolvedCommand() &&
+      draft?.source.permissions.edit === true &&
+      !draft.conflicted &&
+      !draft.snapshotPending &&
+      !draft.invalid &&
+      !draft.uploading &&
+      draft.source.revision.exact === choiceContext?.document &&
+      draft.body === reviewed
+    );
+  }
+
+  function placeChoice(reviewed: DocumentSnapshot, choice: NarrataChoice, afterBlockId?: string, fallback = '') {
+    if (!choiceCurrent(reviewed)) return false;
+    const marker = choiceMarkerBlock(choice.markerId, choice.id, fallback);
+    return Boolean(marker && insertChoiceBlocks.current?.(reviewed, [marker], afterBlockId));
+  }
 
   function importOutline(reviewed: DocumentSnapshot, rows: readonly OutlineReviewRow[]) {
     const live = controller.snapshot();
@@ -797,7 +852,7 @@ function StudioWorkbenchVisit({
               {draftPicker ? (
                 <HostedDraftPickerView
                   picker={draftPicker}
-                  disabled={atRisk || Boolean(selected?.invalid)}
+                  disabled={departureRisk() || Boolean(selected?.invalid)}
                   onSelect={open}
                 />
               ) : null}
@@ -1079,6 +1134,22 @@ function StudioWorkbenchVisit({
                     apply={importOutline}
                   />
                 ) : null}
+                {input.profile.kind === 'book' &&
+                selected.body.profile === 'blocks' &&
+                selected.source.permissions.edit &&
+                choiceContext &&
+                narrataChoices ? (
+                  <NarrataChoiceEditor
+                    key={`${choiceContext.chapterOccurrenceId}:${choiceContext.language}:${postId}:${choiceContext.document.revisionId}:${editorGeneration}`}
+                    body={selected.body}
+                    context={choiceContext}
+                    disabled={choicesDisabled}
+                    locale={locale}
+                    port={narrataChoices.port}
+                    isCurrent={choiceCurrent}
+                    place={placeChoice}
+                  />
+                ) : null}
                 <RichTextEditor
                   {...editorPresentation}
                   {...(upload ? { upload } : {})}
@@ -1087,6 +1158,7 @@ function StudioWorkbenchVisit({
                   key={`${postId}:${selected.editorGeneration}`}
                   value={selected.body}
                   appendBlocksRef={appendOutlineBlocks}
+                  insertBlocksRef={insertChoiceBlocks}
                   label={
                     input.profile.kind === 'book'
                       ? m.studio_workspace_chapter_document({}, options)

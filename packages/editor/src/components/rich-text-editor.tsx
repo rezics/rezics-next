@@ -161,6 +161,10 @@ export interface RichTextEditorProps {
   editPositionRef?: Ref<EditorEditPositionRestorer>;
   /** Append blocks to the mounted editable document only while the reviewed snapshot is current. */
   appendBlocksRef?: Ref<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>;
+  /** Insert after a stable top-level block, or at the end when no anchor is supplied. */
+  insertBlocksRef?: Ref<
+    (reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => boolean
+  >;
   /** Caller actions follow the media control and can wrap onto their own row. */
   actions?: ReactNode;
   /** Opt-in batch import for the host's authorized blocks draft. */
@@ -341,6 +345,7 @@ export function RichTextEditor({
   editPositionRef,
   lookupMention,
   appendBlocksRef,
+  insertBlocksRef,
   actions,
   glossaryPaste,
   onBlur,
@@ -760,9 +765,8 @@ export function RichTextEditor({
     () => (position) => editor !== null && isCurrent() && revealEditPosition(editor, position),
     [editor, isCurrent],
   );
-  useImperativeHandle(
-    appendBlocksRef,
-    () => (reviewed, blocks) => {
+  const insertBlocks = useCallback(
+    (reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => {
       if (
         !editor ||
         !isCurrent() ||
@@ -778,9 +782,21 @@ export function RichTextEditor({
 
       const { doc, schema, tr } = editor.state;
       try {
+        let index = doc.childCount;
+        let position = doc.content.size;
+        if (afterBlockId !== undefined) {
+          index = 0;
+          doc.forEach((block, offset, blockIndex) => {
+            if (block.attrs.id === afterBlockId) {
+              index = blockIndex + 1;
+              position = offset + block.nodeSize;
+            }
+          });
+          if (index === 0) return false;
+        }
         const fragment = Fragment.fromArray(blocks.map((block) => schema.nodeFromJSON(block)));
-        if (!doc.canReplace(doc.childCount, doc.childCount, fragment)) return false;
-        const transaction = closeHistory(tr.insert(doc.content.size, fragment));
+        if (!doc.canReplace(index, index, fragment)) return false;
+        const transaction = closeHistory(tr.insert(position, fragment));
         editorSnapshot(transaction.doc, value.profile);
         editor.view.dispatch(transaction);
       } catch {
@@ -790,6 +806,8 @@ export function RichTextEditor({
     },
     [editor, isCurrent, value],
   );
+  useImperativeHandle(appendBlocksRef, () => insertBlocks, [insertBlocks]);
+  useImperativeHandle(insertBlocksRef, () => insertBlocks, [insertBlocks]);
   const ownsWorkbench = useCallback(
     () => ownsVisit(visit, value.profile, currentMentionGeneration, editor, !readOnly),
     [currentMentionGeneration, editor, ownsVisit, readOnly, value.profile, visit],
