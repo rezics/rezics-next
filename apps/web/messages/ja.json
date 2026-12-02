@@ -3866,6 +3866,8 @@
   "geography_basemap_unavailable": "この表示範囲のベースマップはありません。",
   "geography_check_access": "アクセス権を再確認",
   "geography_cities": "都市",
+  "geography_cluster_results": "条件に一致する場所 {count} 件",
+  "geography_cluster_scope": "グループはこの地図範囲で条件に一致するすべての場所をまとめています。",
   "geography_clear": "絞り込みを解除",
   "geography_copy_link": "地図へのリンクをコピー",
   "geography_details_failed": "位置情報の詳細を読み込めませんでした。",

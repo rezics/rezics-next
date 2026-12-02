@@ -1,6 +1,7 @@
 import {
   addProtocol,
   Map as MapLibreMap,
+  Marker,
   NavigationControl,
   setWorkerUrl,
   type GeoJSONSource,
@@ -11,6 +12,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { FetchSource, PMTiles, Protocol } from 'pmtiles';
+import { GEO_PAGE_LIMIT, type GeoCluster } from '@rezics/geo-contract';
 import type { GeoMapBounds, GeoMapCamera, GeoMapFeature, GeoMapViewport, MapCanvasProps } from './map-canvas.tsx';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './map-canvas.css';
@@ -113,6 +115,11 @@ type GeoMapOptions = Pick<
   'style' | 'camera' | 'features' | 'label' | 'onSelect' | 'onViewportChange'
 > & {
   selectedId: string | null | undefined;
+  clusters: readonly GeoCluster[] | undefined;
+  clusterLabel: (count: number) => string;
+  canSelectCluster: () => boolean;
+  onClusterSelect: (cluster: GeoCluster) => void;
+  onViewportMoving: () => void;
   locale: MapOptions['locale'];
   transformRequest: NonNullable<MapOptions['transformRequest']>;
   onReady: () => void;
@@ -130,6 +137,8 @@ export interface GeoMap {
   remove: () => void;
   setCamera: (camera: GeoMapCamera) => void;
   setFeatures: (features: readonly GeoMapFeature[], selectedId: string | null | undefined) => void;
+  setClusters: (clusters: readonly GeoCluster[] | undefined) => void;
+  updateClusterControls: () => void;
   setLabel: (label: string) => void;
 }
 
@@ -158,6 +167,9 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
 
   let features = options.features;
   let selectedId = options.selectedId;
+  let clusters = options.clusters;
+  const clusterMarkers = new Map<string, { marker: Marker; button: HTMLButtonElement; cluster: GeoCluster }>();
+  let viewportMoving = false;
   let overlay: Overlay | null = null;
   let overlayRevision = 0;
   let ready = false;
@@ -222,6 +234,53 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
       });
   }
 
+  function clearClusters(restoreFocus = true) {
+    const focused = container.ownerDocument.activeElement;
+    const retired = [...clusterMarkers.values()];
+    clusterMarkers.clear();
+    let focusedMarker = false;
+    for (const { marker, button } of retired) {
+      if (button === focused) focusedMarker = true;
+      marker.remove();
+    }
+    if (focusedMarker && restoreFocus) canvas.focus({ preventScroll: true });
+  }
+
+  function updateClusterControls() {
+    const disabled = !options.canSelectCluster();
+    for (const { button, cluster } of clusterMarkers.values()) {
+      button.setAttribute('aria-label', options.clusterLabel(cluster.count));
+      button.disabled = disabled;
+    }
+  }
+
+  function renderClusters() {
+    clearClusters();
+    if (!ready || failed || viewportMoving || !clusters) return;
+    for (const cluster of clusters.slice(0, GEO_PAGE_LIMIT)) {
+      if (clusterMarkers.has(cluster.cellId)) continue;
+      const button = container.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.className = 'rezics-geo-cluster';
+      button.dataset.geoCluster = '';
+      button.textContent = String(cluster.count);
+      // Keep a coincident exact pin visible and clickable beneath the aggregate.
+      const marker = new Marker({ element: button, anchor: 'bottom', offset: [0, -10] }).setLngLat(cluster.center);
+      clusterMarkers.set(cluster.cellId, { marker, button, cluster });
+      marker.addTo(map);
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (!failed && !viewportMoving && !button.disabled && clusterMarkers.get(cluster.cellId)?.marker === marker) {
+          options.onClusterSelect(cluster);
+        }
+      });
+      for (const type of ['mousedown', 'touchstart', 'dblclick']) {
+        button.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
+      }
+    }
+    updateClusterControls();
+  }
+
   function pick(point: Point): string | undefined {
     if (!overlay?.visible || failed) return;
     const { featureIds } = overlay;
@@ -240,6 +299,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
   function fail(accessDenied: boolean) {
     if (failed) return;
     failed = true;
+    clearClusters(false);
     options.onFailure(accessDenied);
   }
 
@@ -248,6 +308,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     ready = true;
     replaceOverlay();
     if (failed) return;
+    renderClusters();
     options.onReady();
     reportViewport('initial');
   });
@@ -257,7 +318,16 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     if (accessDenied || !ready || overlayFailed) fail(accessDenied);
   });
   map.on('webglcontextlost', () => fail(false));
+  map.on('movestart', () => {
+    if (!ready || failed) return;
+    viewportMoving = true;
+    // A cluster response owns its settled frame. Feature pins retain their independent result window.
+    clusters = undefined;
+    clearClusters();
+    options.onViewportMoving();
+  });
   map.on('moveend', (event: MapMovementEvent & { rezicsGeographyMove?: boolean }) => {
+    viewportMoving = false;
     if (ready) reportViewport(event.rezicsGeographyMove ? 'programmatic' : 'user');
   });
   map.on('mousemove', ({ point }) => {
@@ -268,8 +338,14 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     if (id !== undefined) options.onSelect(id);
   });
 
+  let width = container.clientWidth;
+  let height = container.clientHeight;
   const observer = new ResizeObserver(() => {
-    if (!failed && container.clientWidth && container.clientHeight) map.resize(programmaticMove);
+    const { clientWidth, clientHeight } = container;
+    if (failed || !clientWidth || !clientHeight || (width === clientWidth && height === clientHeight)) return;
+    width = clientWidth;
+    height = clientHeight;
+    map.resize(programmaticMove);
   });
   observer.observe(container);
 
@@ -277,6 +353,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     remove() {
       failed = true;
       overlay = null;
+      clearClusters(false);
       observer.disconnect();
       map.remove();
     },
@@ -303,6 +380,12 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
         updateSelection(overlay);
       }
     },
+    setClusters(nextClusters) {
+      if (failed || viewportMoving) return;
+      clusters = nextClusters;
+      if (ready) renderClusters();
+    },
+    updateClusterControls,
     setLabel(label) {
       canvas.setAttribute('aria-label', label);
     },
