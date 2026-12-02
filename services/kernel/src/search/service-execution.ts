@@ -135,6 +135,7 @@ import {
 } from './request.ts';
 import type {
   GroupedReleaseSearchRequest,
+  PublicSearchPage,
   PublicSearchReadContext,
   SearchFilterDocument,
   SearchRequest,
