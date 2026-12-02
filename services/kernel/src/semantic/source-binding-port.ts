@@ -110,6 +110,8 @@ export type SourceBindingGenerationResult =
   | Readonly<{
       /** Exact Search encoding compared during a grouped registration replay. */
       registeredDefinition?: string;
+      /** Placement hint for an existing settled Book withdrawal, without admission authority. */
+      bookWithdrawalReadyPlacement?: boolean;
       definition: SourceBindingRetainedDefinition;
       registration: Readonly<{ partition: number; id: string }>;
       queried: PublicFilterQueriedObservation | null;
@@ -181,7 +183,10 @@ export type PublicFilterSearchBindingPort = Readonly<{
     sourceHome: number | undefined,
     context: PublicFilterConsumerContext,
     observation?: string,
-    recovery?: 'registration' | Readonly<{ bootstrap: PrivacyReductionStart; snapshot: 'pit' | 'prepared' }>,
+    recovery?:
+      | 'registration'
+      | 'discovery-book-registration'
+      | Readonly<{ bootstrap: PrivacyReductionStart; snapshot: 'pit' | 'prepared' }>,
   ): Promise<SourceBindingGenerationResult>;
   readRepairSettlement(
     pool: Pool,

@@ -3545,6 +3545,9 @@ export function createNativePublicFilterSourceBinding(
       return fail('binding_mismatch');
     }
     if (snapshot !== 'pit' && snapshot !== 'prepared') return fail('binding_mismatch');
+    const discoveryBook =
+      'representation' in capture &&
+      (usePublishedCoverage === 'discovery-book-pit' || usePublishedCoverage === 'discovery-book-attach-only');
     const known = existing?.definition ?? definition;
     if (
       definition &&
@@ -3571,7 +3574,7 @@ export function createNativePublicFilterSourceBinding(
           0,
           { deadline },
           undefined,
-          'registration',
+          discoveryBook && !existing ? 'discovery-book-registration' : 'registration',
         ));
       addCost(cost, registration.cost);
       if (!('definition' in registration)) return { ...registration, cost };
@@ -3611,9 +3614,6 @@ export function createNativePublicFilterSourceBinding(
           if (covered.rowCount) throw new BindingError('owner_unavailable');
         }
         const bookList = !mixed && snapshot === 'pit' && 'bookTypeList' in capture && capture.bookTypeList === true;
-        const discoveryBook =
-          mixed &&
-          (usePublishedCoverage === 'discovery-book-pit' || usePublishedCoverage === 'discovery-book-attach-only');
         const independent =
           (usePublishedCoverage === 'independent-pit' || discoveryBook) &&
           snapshot === 'pit' &&
@@ -3935,6 +3935,48 @@ export function createNativePublicFilterSourceBinding(
           if (captured.bootstrap) return attachedCut(captured.bootstrap, captured.row);
           if (captured.awaiting) throw new BookWithdrawalRefused(captured.withdrawalGate ?? 'owner_unavailable');
         } else {
+          const bookFilter =
+            'representation' in resolved.definition.capture ? resolved.definition.capture.filterDocument : undefined;
+          const captureWithdrawal = async (ready: boolean, preferred = false) => {
+            const points = discoveryBookWithdrawalCaptureCost(bookFilter, ready);
+            if (inputLimit - cost.inputKeys < points + 2) {
+              if (preferred) return;
+              throw new BindingError('owner_unavailable');
+            }
+            const query = ready ? captureDiscoveryBookWithdrawalsOnReadyPlacement : captureDiscoveryBookWithdrawals;
+            const [delta] = (
+              await db.query<
+                CutWitness & {
+                  bootstrap: string | null;
+                  status: 'unclassified' | 'awaiting' | 'settled';
+                  withdrawn_ids: string[];
+                }
+              >({
+                name: `semantic_capture_discovery_book_withdrawals_v4_${ready ? 'ready' : 'direct'}_${points}`,
+                text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${query}`,
+                values: [
+                  consumer.physicalTarget,
+                  consumer.incarnation,
+                  resolved.definition.readDefinition,
+                  ports.search.encodeConsumer(consumer),
+                  newId,
+                  encode(consumer),
+                  resolved.definition.source.epoch,
+                  registration.registration.id,
+                  deadline,
+                ],
+              })
+            ).rows;
+            return { delta };
+          };
+          // A ready hint can make the ordinary clean attachment miss avoidable.
+          // The same capture statement verifies the copy, viewer scope and placement.
+          const preferred =
+            discoveryBook && registration.bookWithdrawalReadyPlacement === true
+              ? await captureWithdrawal(true, true)
+              : undefined;
+          if (preferred?.delta?.bootstrap)
+            return attachedCut(preferred.delta.bootstrap, preferred.delta, preferred.delta.withdrawn_ids);
           const statement = {
             name: independent
               ? mixed
@@ -4007,36 +4049,12 @@ export function createNativePublicFilterSourceBinding(
               >(statement)
             ).rows;
             if (row?.bootstrap) return attachedCut(row.bootstrap, row);
-            if (discoveryBook && 'representation' in resolved.definition.capture) {
+            if (discoveryBook) {
               // The hint chooses the reservation. The discounted statement
               // independently proves ready placement in its own snapshot.
               const ready = row != null && 'ready_placement' in row && row.ready_placement === true;
-              const points = discoveryBookWithdrawalCaptureCost(resolved.definition.capture.filterDocument, ready);
-              const query = ready ? captureDiscoveryBookWithdrawalsOnReadyPlacement : captureDiscoveryBookWithdrawals;
-              if (inputLimit - cost.inputKeys < points + 2) throw new BindingError('owner_unavailable');
-              const [delta] = (
-                await db.query<
-                  CutWitness & {
-                    bootstrap: string | null;
-                    status: 'unclassified' | 'awaiting' | 'settled';
-                    withdrawn_ids: string[];
-                  }
-                >({
-                  name: `semantic_capture_discovery_book_withdrawals_v4_${ready ? 'ready' : 'direct'}_${points}`,
-                  text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${query}`,
-                  values: [
-                    consumer.physicalTarget,
-                    consumer.incarnation,
-                    resolved.definition.readDefinition,
-                    ports.search.encodeConsumer(consumer),
-                    newId,
-                    encode(consumer),
-                    resolved.definition.source.epoch,
-                    registration.registration.id,
-                    deadline,
-                  ],
-                })
-              ).rows;
+              const captured = ready && preferred ? preferred : await captureWithdrawal(ready);
+              const delta = captured?.delta;
               if (delta?.bootstrap) return attachedCut(delta.bootstrap, delta, delta.withdrawn_ids);
               if (delta && delta.status !== 'unclassified')
                 throw new BookWithdrawalRefused('discovery_book_copy_pending');

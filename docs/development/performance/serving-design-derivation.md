@@ -301,10 +301,19 @@ The first change since the retained cut, raw window and current candidate contro
 In the disposable PostgreSQL comparison, a twelve-key child scope saved 16 keys per role.
 A page with 64 version-8 tags and 50 Books in 50 homes passed the staged START and FINAL
 operations. A relevant redirect, a changed ranked prefix, and either parent or extra child
-pending work all prevented completion. The whole-route source ledger for that shape now starts
-at 1,027 through FINAL. The remaining work includes the initial clean-attachment miss and
-room for refill, PIT renewal and cleanup. [Population checks](../../../services/kernel/src/semantic/public-filter-coverage-population.sql) ·
+pending work all prevented completion. This reduced the source ledger to 1,027 through FINAL
+before changing the capture order. [Population checks](../../../services/kernel/src/semantic/public-filter-coverage-population.sql) ·
 [All-version-8 staged comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-population-shared-pg19/stages.log)
+
+The existing Book registration read now advertises placement readiness for a settled
+withdrawal on the same physical index, release and named receiver. It is a three-key dispatch
+hint. Native capture still proves the full current scope and exact guest claim. On success
+it avoids the otherwise mandatory 31-key clean attachment miss. In the PostgreSQL control
+the all-version-8 fixture used one native capture statement, and a stale placement hint took
+the exact fallback. The conditional ledger now starts at 999 through FINAL for the all-version-8
+shape and 936 for the one-version-8 shape. Further work is required for refill, PIT renewal and
+cleanup at the full admitted width. [Registration custody](../../../services/kernel/src/search/public-filter-custody.ts) ·
+[Native capture order](../../../services/kernel/src/semantic/public-filter-source-binding.ts)
 
 #### Route measurement
 

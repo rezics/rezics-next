@@ -3800,6 +3800,7 @@ export async function readGenerationPublicationCustody(
   observation?: string,
   recovery?:
     | 'registration'
+    | 'discovery-book-registration'
     | 'population'
     | Readonly<{ bootstrap: { observation: string }; snapshot: 'pit' | 'prepared' }>,
 ): Promise<
@@ -3809,6 +3810,7 @@ export async function readGenerationPublicationCustody(
       queried: PublicFilterQueriedObservation | null;
       registrationWork: string | null;
       registeredDefinition?: string;
+      bookWithdrawalReadyPlacement?: boolean;
       cost: CustodyCost;
     }>
   | CustodyFailure
@@ -3835,10 +3837,30 @@ export async function readGenerationPublicationCustody(
                     AND p.state='active' AND p.rows=retained.prepared_rows)))`;
     // Only an unpinned population may resume its registered, unfinished materialization.
     const population = recovery === 'population' && observation === undefined;
+    const discoveryBook = recovery === 'discovery-book-registration';
+    const registrationOnly = discoveryBook || recovery === 'registration';
+    const bookPlacementHint = `CASE WHEN EXISTS (
+      SELECT 1 FROM search.discovery_book_view b
+      JOIN search.public_filter_registration parent ON (parent.partition_no,parent.id)=(0,b.registration)
+        AND parent.state='active' AND parent.physical_target=$2
+        AND parent.coverage_generation=b.withdrawal_generation
+      WHERE b.prefix=regexp_replace($2,'discovery-g[1-9][0-9]*$','')
+        AND b.prefix||'discovery-g'||b.generation::text=$2 AND b.index_uuid=$4
+        AND b.release_digest=(semantic.public_filter_native_json(($3::text)::jsonb)->>'meaningDigest')
+        AND b.settled_withdrawal IS NOT NULL
+    ) THEN (SELECT ready FROM core.partition_coverage WHERE singleton) END AS book_withdrawal_ready_placement`;
+    if (discoveryBook) {
+      // The bounded plan can visit the named view, its receiver and Core placement.
+      meter.inputKeys += 3;
+      meter.dependencyPoints += 3;
+      meter.rows += 3;
+    }
     const registered = await sql(
       pool,
       meter,
-      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${population ? ',r.consumer_work AS registration_work' : ''}
+      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${population ? ',r.consumer_work AS registration_work' : ''}${
+        discoveryBook ? ', ' + bookPlacementHint : ''
+      }
        FROM search.public_filter_registration r
        JOIN search.public_filter_target t USING(partition_no,physical_target)
        LEFT JOIN LATERAL (
@@ -3859,7 +3881,7 @@ export async function readGenerationPublicationCustody(
         observation ?? null,
         original ? encode(original.bootstrap) : null,
         build,
-        recovery === 'registration',
+        registrationOnly,
         ...(original
           ? [encode({ snapshot: build === null ? { kind: 'pit' } : { kind: 'prepared', build, generation: 1n } })]
           : []),
@@ -3881,7 +3903,10 @@ export async function readGenerationPublicationCustody(
         registration,
         queried: null,
         registrationWork,
-        ...(recovery === 'registration' ? { registeredDefinition: row.definition as string } : {}),
+        ...(registrationOnly ? { registeredDefinition: row.definition as string } : {}),
+        ...(discoveryBook && typeof row.book_withdrawal_ready_placement === 'boolean'
+          ? { bookWithdrawalReadyPlacement: row.book_withdrawal_ready_placement }
+          : {}),
         cost: meter,
       };
     }
