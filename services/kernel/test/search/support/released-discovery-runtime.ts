@@ -27,6 +27,7 @@ import {
 import { createOpenSearch, OpenSearchError, SearchUnavailableError } from '../../../src/search/opensearch.ts';
 import { SEARCH_TEMPLATE, HIT_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE } from '../../../src/search/query.ts';
 import { createSearchService } from '../../../src/search/service.ts';
+import type { SearchGeoSource } from '../../../src/search/geo-contract.ts';
 import { readFreshness } from '../../../src/search/freshness.ts';
 import { subjectConsumer } from '../../../src/search/runner.ts';
 import { createRatedSubjectSource } from '../../../src/search/rated-source.ts';
@@ -102,7 +103,7 @@ export interface ReleasedDiscoveryComposition {
   /** Acknowledge all earlier clock transitions before a dependent Kernel request. */
   flushClock(): Promise<void>;
   onAccessReady(access: Access): void;
-  service(installed: Parameters<typeof createKernel>[0]): ReturnType<typeof createSearchService>;
+  service(installed: Parameters<typeof createKernel>[0], geo?: SearchGeoSource): ReturnType<typeof createSearchService>;
   start(runtime: SemanticOutcomeDriver['fixtures']['runtime'], send: Request): Promise<void>;
   close(deadline?: number): Promise<void>;
 }
@@ -421,7 +422,7 @@ export function releasedDiscoveryRuntime(
         clock: config.clock ?? systemClock,
       });
     },
-    service(installed: Parameters<typeof createKernel>[0]) {
+    service(installed: Parameters<typeof createKernel>[0], geo?: SearchGeoSource) {
       if (sealed || config) throw new Error('Released discovery service composition already attempted or closed');
       config = installed;
       if (!config.tokens) throw new Error('Shared fixture must supply its actual session keys');
@@ -432,6 +433,7 @@ export function releasedDiscoveryRuntime(
         prefix,
         source,
         ratings,
+        ...(geo ? { geo: () => geo } : {}),
         cursors: config.tokens,
         clock: config.clock ?? systemClock,
         publicFilters: () => observeComposedReads(native()),

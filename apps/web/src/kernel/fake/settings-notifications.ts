@@ -7,6 +7,7 @@ const optionalDefaults = {
   mention: true,
   thread_watch: true,
   board_activity: true,
+  geo_subscription: true,
 } as const satisfies Record<Exclude<PreferencePage['kinds'][number]['kind'], 'moderation_decision'>, true>;
 
 /** Recorded Settings page matching the native catalogue projection. */

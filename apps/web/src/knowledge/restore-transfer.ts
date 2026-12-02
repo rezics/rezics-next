@@ -197,7 +197,7 @@ export async function restoreKnowledgeFile(
       : await client.knowledge.notebooks.$restoreFromBackup.post({ backup: parsed.value, sha256 }, options);
   if (!result.response || result.status >= 500) return { state: 'uncertain' };
   if (result.status === 412) return { state: 'conflict' };
-  if (result.error || (result.status !== 200 && result.status !== 201)) {
+  if (result.error || result.status !== 201) {
     const state = failure(result.status);
     return { state: state === 'unavailable' ? 'uncertain' : state };
   }

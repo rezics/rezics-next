@@ -439,7 +439,8 @@ The platform gate is closed by default and discovery lists exact admitted operat
 
 Access owns all grants and decisions. Notebook and document modules supply native resource facts and lifecycle
 operands. At launch there are two content audiences: the owning account's private working material, and deliberately
-published content readable under the public policy. Administrative actions retain the existing narrowly declared
+published content readable under the public policy. The collaboration pilot adds an explicitly granted private audience.
+Administrative actions retain the existing narrowly declared
 platform reach. No new universal administrator shortcut is introduced.
 
 The relevant decision is compositional: the requester must be allowed to read the source representation; each
@@ -459,6 +460,37 @@ are created only from explicit publication selection. Owner-local lookup and pub
 indexed populations even when one API composes their results. Avoid traversing every notebook or every account on a
 subject visit. Canonical identity aggregation consumes Semantic's admitted mapping/source capability; an unavailable
 mapping cannot be approximated by scanning all originals.
+
+### Private notebook collaboration pilot
+
+The notebook stays in its owner's account home. The owner can share the notebook with an existing account by exact
+handle, choose Reader or Editor, replace the role, and remove access. The owner can copy the existing private notebook
+link for the recipient. Each viewer needs the exact platform `gate:knowledge_collaboration` there and for the native
+collaboration API. An Access grant on one notebook never admits another notebook or opens the platform gate.
+The share link opens the ordinary Web notebook address.
+
+A Reader can load the current outline and active draft. An Editor can also submit a whole-document revision against
+the observed head and compare two saved revisions to recover from a collision. The editor keeps its local writing
+alongside the saved base and freshly read head. Choosing the latest save basis leaves local writing intact and
+requires a deliberate save against that revision. Editors can keep or remove images in the observed head. Image
+upload and private image delivery follow the owner's existing Media path. Private copy provenance is withheld from
+collaborators. Notebook organisation, history browsing, lifecycle transitions, backup, export and publication belong
+to their existing authorities. A draft save leaves the selected public revision readable under its current public policy.
+
+Notebook owners may also assign Reader or Editor to the current members of a Realm they can manage, through the
+native API. Access checks current membership and the notebook owner's standing. Removing membership stops
+Realm-derived authorization. A separate direct role can independently authorize a former member. Role replacement
+and removal use the notebook lock and are checked before edit receipt replay. Explicit access is required on each
+subsequent request. The pilot uses the existing bounded editor and revision contract.
+
+The test-only pilot has open release evidence and an erasure dependency. Notebook-owner erasure closes notebook
+access and removes its grants. The terminal account-erasure walk still needs to locate and dispose of revisions from
+an erased collaborator in another owner's notebook before the platform grants are used with member data. See the
+[collaboration acceptance evidence](knowledge-workspaces-acceptance.md#private-collaboration-pilot).
+Public discovery, the owned-notebook directory and the Realm ownership and routing contract keep their respective
+existing scopes.
+
+### Private lifecycle
 
 Trash, restoration, erasure, legal holds, moderation and account termination follow [Deletion](deletion.md).
 Decision: trash commits the selected root fence synchronously, so shared ancestor eligibility immediately conceals
@@ -755,7 +787,7 @@ currentness contract. Aggregates and dependent output updates pay for their inpu
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | First public release               | Private notebooks; nested/reordered documents; public Subject attachments; same-page public/private composition; exact/live references; text-based problem/definition/theorem reuse; one-document copy/export; explicit revision publication/update/withdrawal; subject public contribution discovery; history/conflict recovery; deletion/erasure/moderation; accessibility and growth evidence |
 | Next version: structured knowledge | Notebook-local schema definitions and records; typed fields; table/list/board views; indexed filters and grouping; safe inline/display math; mathematical profiles; owner full-text search; reference-place navigation and richer backlink views                                                                                                                                                 |
-| Following version: shared work     | Realm-backed notebook authority; explicit collaborators and role policies; incremental edits and realtime/offline collaboration; reusable synced content; multi-document publication manifests; import and bulk transfer                                                                                                                                                                         |
+| Following version: shared work     | Pilot acceptance for explicit collaborators and Realm-backed access; Realm-owned notebook routing; incremental edits and realtime/offline collaboration; reusable synced content; multi-document publication manifests; import and bulk transfer                                                                                                                                                 |
 | Later, evidence-driven             | Restricted formulas and rollups with bounded plans; dependency-driven recomputation; learner paths; formal proof adapters; semantic/AI-assisted linking; large-scale cross-workspace search                                                                                                                                                                                                      |
 
 First release may use source text or code blocks for mathematical expressions. They must survive round-trip and

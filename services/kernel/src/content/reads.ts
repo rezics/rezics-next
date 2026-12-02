@@ -218,6 +218,16 @@ export type NativePostMetadata = Readonly<{
   title: string | null;
   subjectIds: readonly string[];
 }>;
+export type NativeThreadSearchMetadata = Readonly<{
+  title: string | null;
+  kind: ThreadView['kind'];
+  authorId: string;
+  boardId: string;
+  openingId: string;
+  openingAuthorId: string;
+  openingRevisionId: string | null;
+}>;
+type NativeDisclosed = PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | NativeThreadSearchMetadata;
 export type { Actor };
 
 type Kind = 'board' | 'thread' | 'post' | 'revision';
@@ -1535,10 +1545,10 @@ async function disclose(
   subjectScope?: { subjectId: string; placeId: string },
   threadReference = threadDetail,
   beforeFinal?: () => Promise<void>,
-  metadataOnly: false | 'draft' | 'post' | 'opening' = false,
-  retain?: RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>,
+  metadataOnly: false | 'draft' | 'post' | 'opening' | 'thread-search' | 'published-opening' = false,
+  retain?: RetainContentRead<NativeDisclosed>,
   opening?: ScopedOpening,
-): Promise<Anchored<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null>> {
+): Promise<Anchored<NativeDisclosed | null>> {
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     if (threadDetail) {
       const thread = await point(client, 'thread', threadId);
@@ -1611,7 +1621,7 @@ async function disclose(
   const discloseCurrent = async (
     client: AccessClient,
     checks: readonly AccessCheck[],
-  ): Promise<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null> => {
+  ): Promise<NativeDisclosed | null> => {
     if (!initial || !board?.value || checks.length !== rows.length) return null;
     if (context.authorRealmId !== undefined && board.value.realmId !== context.authorRealmId) return null;
     const current = await chain(client, threadId, initial.posts[0]?.id, revisionId);
@@ -1647,6 +1657,27 @@ async function disclose(
         return null;
     }
     if (!current.revision || !current.posts[0]) return null;
+    if (metadataOnly === 'thread-search') {
+      const { thread, revision } = current;
+      const post = current.posts[0];
+      if (
+        thread.availability !== 'available' ||
+        !['published', 'protected'].includes(thread.visibility ?? '') ||
+        !['published', 'protected'].includes(post.visibility ?? '') ||
+        withheld ||
+        (!erased && revision.availability !== 'available')
+      )
+        return null;
+      return {
+        title: erased ? null : thread.title,
+        kind: thread.thread_kind!,
+        authorId: thread.author_id!,
+        boardId: thread.board_id!,
+        openingId: post.id,
+        openingAuthorId: post.author_id!,
+        openingRevisionId: erased ? null : revision.id,
+      };
+    }
     if (metadataOnly === 'draft') {
       const post = current.posts[0];
       const revision = current.revision;
@@ -1675,7 +1706,7 @@ async function disclose(
         board: { id: board.value!.id, title: board.value!.title?.slice(0, 512) ?? null, realmId: board.value!.realmId },
       };
     }
-    if (metadataOnly === 'post' || metadataOnly === 'opening') {
+    if (metadataOnly === 'post' || metadataOnly === 'opening' || metadataOnly === 'published-opening') {
       const post = current.posts[0];
       const revision = current.revision;
       if (erased || withheld || revision.availability !== 'available') return null;
@@ -1683,6 +1714,14 @@ async function disclose(
         metadataOnly === 'opening' &&
         (current.thread.availability !== 'available' ||
           (current.thread.visibility !== 'published' && current.thread.visibility !== 'protected'))
+      )
+        return null;
+      if (
+        metadataOnly === 'published-opening' &&
+        (current.thread.availability !== 'available' ||
+          current.thread.visibility !== 'published' ||
+          post.visibility !== 'published' ||
+          post.id !== current.thread.first_post_id)
       )
         return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
@@ -2133,10 +2172,34 @@ export async function readThread(
         true,
         threadReadAdmission.getStore(),
         false,
-        retain as unknown as
-          | RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>
-          | undefined,
+        retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
       )) as Anchored<ThreadView | null>,
+  );
+}
+
+/** Retain the same Thread, Board and opening disclosure for Search without projecting document bytes. */
+export function readThreadSearchMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  context: ReadContext & { authorRealmId?: string },
+  retain?: RetainContentRead<NativeThreadSearchMetadata>,
+): Promise<Anchored<NativeThreadSearchMetadata | null>> {
+  return withRealmDisclosureScope(
+    async () =>
+      (await disclose(
+        dependencies,
+        threadId,
+        context,
+        undefined,
+        undefined,
+        true,
+        undefined,
+        undefined,
+        true,
+        undefined,
+        'thread-search',
+        retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
+      )) as Anchored<NativeThreadSearchMetadata | null>,
   );
 }
 
@@ -2145,6 +2208,7 @@ export async function readThreadOpeningMetadata(
   dependencies: ContentReadDependencies,
   threadId: ThreadId,
   context: ReadContext,
+  retain?: RetainContentRead<NativePostMetadata>,
 ): Promise<NativePostMetadata | null> {
   const observed = await withRealmDisclosureScope(() =>
     disclose(
@@ -2159,10 +2223,36 @@ export async function readThreadOpeningMetadata(
       true,
       undefined,
       'opening',
+      retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
     ),
   );
   const value = observed.value;
   return value && 'documentKind' in value && 'sha256' in value ? value : null;
+}
+/** Retain the current published opening under ordinary viewer disclosure and its exact Realm. */
+export async function readPublishedThreadOpeningMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  context: ReadContext & { authorRealmId: string },
+  retain: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
+  return withRealmDisclosureScope(
+    async () =>
+      (await disclose(
+        dependencies,
+        threadId,
+        context,
+        undefined,
+        undefined,
+        true,
+        undefined,
+        undefined,
+        true,
+        undefined,
+        'published-opening',
+        retain as RetainContentRead<NativeDisclosed>,
+      )) as Anchored<NativePostMetadata | null>,
+  );
 }
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
@@ -2412,9 +2502,7 @@ export async function readBookScopedPostMetadata(
         false,
         undefined,
         'post',
-        retain as unknown as
-          | RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>
-          | undefined,
+        retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
         gate,
       )) as Anchored<NativePostMetadata | null>,
   );
@@ -2495,9 +2583,7 @@ export async function readPost(
         false,
         undefined,
         false,
-        retain as unknown as
-          | RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>
-          | undefined,
+        retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
       )) as Anchored<PostEntry | null>,
   );
 }
@@ -2527,9 +2613,7 @@ export async function readOwnDraftMetadata(
         false,
         undefined,
         'draft',
-        retain as unknown as
-          | RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>
-          | undefined,
+        retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
       )) as Anchored<NativeDraftMetadata | null>,
   );
 }
@@ -2583,9 +2667,7 @@ async function readNativePostMetadata(
         threadReference,
         undefined,
         'post',
-        retain as unknown as
-          | RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>
-          | undefined,
+        retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
       )) as Anchored<NativePostMetadata | null>,
   );
 }
@@ -2800,9 +2882,7 @@ async function list(
             true,
             undefined,
             false,
-            retainEntry as unknown as RetainContentRead<
-              PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata
-            >,
+            retainEntry as unknown as RetainContentRead<NativeDisclosed>,
           )) as Anchored<PostEntry | null>,
       );
       if (!result.value) continue;

@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import {
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_MANAGEMENT_SCOPES,
+  isInteractiveAuthenticationMethods,
   type AuthSessionPort,
   type SessionProof,
 } from '@rezics/auth-contract';
@@ -53,8 +54,7 @@ export function createAccountProfileAccess(deps: {
       accountId !== human.account_id ||
       human.client_id !== AUTH_MANAGEMENT_CLIENT_ID ||
       JSON.stringify(human.scope) !== JSON.stringify(AUTH_MANAGEMENT_SCOPES.rename) ||
-      human.amr.length !== 1 ||
-      (human.amr[0] !== 'pwd' && human.amr[0] !== 'pop')
+      !isInteractiveAuthenticationMethods(human.amr)
     )
       throw new AuthBindingDeniedError();
     const context = { pool: deps.pool, deadline };

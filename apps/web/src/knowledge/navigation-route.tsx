@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useOperationAdmission } from '../kernel/exposure';
@@ -37,7 +37,15 @@ import { KnowledgeNotebookRenamePanel } from './notebook-rename-panel';
 import { KnowledgeNotebookTrashPanel, type KnowledgeNotebookTrashOperations } from './notebook-trash-panel';
 
 /** Public SSR renders preparation only. Account-private operands start after browser session/exposure admission. */
-export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId?: string; subjectId?: string }) {
+export function KnowledgeNavigationRoute({
+  notebookId,
+  subjectId,
+  collaborationActions,
+}: {
+  notebookId?: string;
+  subjectId?: string;
+  collaborationActions?: ReactNode;
+}) {
   const client = useQueryClient();
   const returning = useKnowledgeNavigationReturn();
   const session = useSession();
@@ -217,9 +225,12 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
     canCreateChild &&
     (create === 'available' || outline === 'available');
   const notebookActions =
-    !attached && notebookId && access === 'available' && (renameCurrent || trashOperations) ? (
+    !attached &&
+    notebookId &&
+    (collaborationActions || (access === 'available' && (renameCurrent || trashOperations))) ? (
       <div className="min-w-0 space-y-3">
-        {renameCurrent ? (
+        {collaborationActions}
+        {access === 'available' && renameCurrent ? (
           <KnowledgeNotebookRenamePanel
             key={binding}
             notebookId={notebookId}
@@ -246,7 +257,7 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
             subscribeRetirement={operations.subscribeRetirement}
           />
         ) : null}
-        {trashOperations ? (
+        {access === 'available' && trashOperations ? (
           <KnowledgeNotebookTrashPanel
             binding={binding}
             notebookId={notebookId}

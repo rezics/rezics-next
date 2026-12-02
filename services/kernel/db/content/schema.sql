@@ -1834,6 +1834,32 @@ $$;
 
 
 --
+-- Name: refresh_community_poll_directory(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.refresh_community_poll_directory() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- A Thread and its opening are co-routed. Board publication remains a read-time parent check.
+  UPDATE content.community_poll p
+  SET directory_published = t.visibility = 'published' AND t.availability = 'available'
+    AND opening.visibility = 'published' AND opening.availability = 'available' AND NOT opening.author_erased
+  FROM content.thread t
+  JOIN content.post opening ON (opening.route, opening.thread_id, opening.post_id) =
+    (t.route, t.thread_id, t.first_post_id)
+  WHERE (p.route, p.thread_id) = (NEW.route, NEW.thread_id)
+    AND (p.route, p.thread_id) = (t.route, t.thread_id)
+    AND p.realm_id IS NOT NULL AND p.question IS NOT NULL
+    AND p.directory_published IS DISTINCT FROM
+      (t.visibility = 'published' AND t.availability = 'available' AND opening.visibility = 'published'
+        AND opening.availability = 'available' AND NOT opening.author_erased);
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: register_hosted_publication_retention_pending(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -1970,7 +1996,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0))
 );
@@ -2349,6 +2375,9 @@ CREATE TABLE content.community_poll (
     question text,
     closes_at timestamp with time zone,
     closed_at timestamp with time zone,
+    realm_id uuid,
+    directory_published boolean DEFAULT false NOT NULL,
+    directory_ends_at timestamp with time zone GENERATED ALWAYS AS (COALESCE(LEAST(closed_at, closes_at), 'infinity'::timestamp with time zone)) STORED,
     CONSTRAINT community_poll_question_check CHECK ((((char_length(question) >= 1) AND (char_length(question) <= 500)) AND (btrim(question) <> ''::text)))
 );
 
@@ -2610,6 +2639,28 @@ CREATE TABLE content.erasure_fence (
     closed_at timestamp with time zone,
     CONSTRAINT erasure_fence_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT erasure_fence_closed_at_check CHECK (((closed_at IS NULL) OR isfinite(closed_at)))
+);
+
+
+--
+-- Name: favorite; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.favorite (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    favorite_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid,
+    note text,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    ranked_at timestamp with time zone NOT NULL,
+    CONSTRAINT favorite_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT favorite_id_route_check CHECK ((route = ((get_byte(uuid_send(favorite_id), 10) * 256) + get_byte(uuid_send(favorite_id), 11)))),
+    CONSTRAINT favorite_note_check CHECK ((char_length(note) <= 1000)),
+    CONSTRAINT favorite_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
+    CONSTRAINT favorite_time_check CHECK ((isfinite(created_at) AND isfinite(updated_at) AND isfinite(ranked_at) AND (updated_at >= created_at) AND (ranked_at >= created_at)))
 );
 
 
@@ -4658,9 +4709,11 @@ CREATE TABLE content.notice (
     report_id uuid,
     source_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
+    geo_context jsonb,
     CONSTRAINT notice_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
     CONSTRAINT notice_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
-    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'moderation_decision'::text]))),
+    CONSTRAINT notice_geo_context_check CHECK ((((kind = 'geo_subscription'::text) AND (geo_context IS NOT NULL) AND (jsonb_typeof(geo_context) = 'object'::text)) OR ((kind <> 'geo_subscription'::text) AND (geo_context IS NULL)))),
+    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'geo_subscription'::text, 'moderation_decision'::text]))),
     CONSTRAINT notice_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -4692,7 +4745,7 @@ CREATE TABLE content.notice_finalization (
     sent boolean NOT NULL,
     created_at timestamp with time zone NOT NULL,
     CONSTRAINT notice_finalization_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
-    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text]))),
+    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'geo_subscription'::text]))),
     CONSTRAINT notice_finalization_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -5125,6 +5178,7 @@ CREATE TABLE content.realm_subject_candidate (
     live boolean NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
+    public_concept boolean DEFAULT false NOT NULL,
     CONSTRAINT realm_subject_candidate_check CHECK (((terminal_id IS NULL) = (identity_epoch IS NULL))),
     CONSTRAINT realm_subject_candidate_identity_epoch_check CHECK (((identity_epoch IS NULL) OR (identity_epoch >= 0))),
     CONSTRAINT realm_subject_candidate_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
@@ -6118,6 +6172,22 @@ ALTER TABLE ONLY content.edition_publication
 
 ALTER TABLE ONLY content.erasure_fence
     ADD CONSTRAINT erasure_fence_pkey PRIMARY KEY (route, account_id);
+
+
+--
+-- Name: favorite favorite_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.favorite
+    ADD CONSTRAINT favorite_pkey PRIMARY KEY (route, account_id, favorite_id);
+
+
+--
+-- Name: favorite favorite_route_account_id_thread_id_post_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.favorite
+    ADD CONSTRAINT favorite_route_account_id_thread_id_post_id_key UNIQUE NULLS NOT DISTINCT (route, account_id, thread_id, post_id);
 
 
 --
@@ -7670,6 +7740,13 @@ CREATE INDEX catalogue_report_candidate_page_idx ON content.catalogue_report_can
 
 
 --
+-- Name: community_poll_public_directory; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX community_poll_public_directory ON content.community_poll USING btree (realm_id, directory_ends_at DESC, thread_id DESC) WHERE ((realm_id IS NOT NULL) AND directory_published AND (question IS NOT NULL));
+
+
+--
 -- Name: conversation_activity_board_frontier_pending_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -7737,6 +7814,20 @@ CREATE INDEX conversation_notice_mute_due_idx ON content.conversation_notice_mut
 --
 
 CREATE INDEX conversation_notice_mute_expire_idx ON content.conversation_notice_mute USING btree (route, unmuted_at, account_id, thread_id) WHERE (unmuted_at IS NOT NULL);
+
+
+--
+-- Name: favorite_created_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, created_at, favorite_id);
+
+
+--
+-- Name: favorite_ranked_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, ranked_at, favorite_id);
 
 
 --
@@ -8312,6 +8403,13 @@ CREATE INDEX realm_subject_candidate_unresolved ON content.realm_subject_candida
 --
 
 CREATE INDEX realm_subject_identity_work_pending ON content.realm_subject_identity_work USING btree (route, source_partition, source_epoch, source_position, event_id) WHERE (NOT complete);
+
+
+--
+-- Name: realm_thread_tag_selection; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX realm_thread_tag_selection ON content.realm_subject_candidate USING btree (route, realm_id, terminal_id, thread_id) WHERE (active AND (kind = 'discussion'::text) AND public_concept AND (original_id = terminal_id));
 
 
 --
@@ -8952,6 +9050,13 @@ CREATE TRIGGER post_publication_authority AFTER INSERT OR DELETE OR UPDATE OF vi
 
 
 --
+-- Name: post post_refresh_community_poll_directory; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER post_refresh_community_poll_directory AFTER UPDATE OF visibility, availability, author_erased ON content.post FOR EACH ROW WHEN (((new.reply_to_post_id IS NULL) AND ((new.visibility IS DISTINCT FROM old.visibility) OR (new.availability IS DISTINCT FROM old.availability) OR (new.author_erased IS DISTINCT FROM old.author_erased)))) EXECUTE FUNCTION content.refresh_community_poll_directory();
+
+
+--
 -- Name: post post_restored_hosted_locator; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -9103,6 +9208,13 @@ CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXEC
 --
 
 CREATE TRIGGER thread_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, availability, board_id, first_post_id ON content.thread FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+
+--
+-- Name: thread thread_refresh_community_poll_directory; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER thread_refresh_community_poll_directory AFTER UPDATE OF visibility, availability ON content.thread FOR EACH ROW WHEN (((new.kind = 'discussion'::text) AND ((new.visibility IS DISTINCT FROM old.visibility) OR (new.availability IS DISTINCT FROM old.availability)))) EXECUTE FUNCTION content.refresh_community_poll_directory();
 
 
 --

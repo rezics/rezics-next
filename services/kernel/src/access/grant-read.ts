@@ -1,3 +1,4 @@
+import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { hasNativeRealmGrantCommands, type createGrantCommands } from './grant-commands.ts';
 import type { Pool } from 'pg';
 import { realmReadEligibility } from '../community/access-capabilities.ts';
@@ -11,6 +12,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { readPublicIdentities, type PublicIdentity } from './account-data.ts';
 import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import { mountedExposureCatalogue } from './gates/visibility.ts';
+import { DEVICE_AUTHORIZATION_GATE, studioFeatureGates } from './gates/catalogue.ts';
 import { createResourcePublicEligibility } from './eligibility.ts';
 import type { GrantSubject } from './grant-subject.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
@@ -108,8 +110,14 @@ export async function readResourceGrants(
         })
       : undefined;
     const roleIds = [...new Set([...(template.owner ? [template.owner] : []), ...template.standing])];
-    const gateActions =
-      global && deps.routes ? mountedExposureCatalogue(deps.routes).groups.map((group) => `gate:${group}`) : [];
+    const gateActions = global
+      ? [
+          ACCOUNT_AUTHENTICATOR_GATE,
+          DEVICE_AUTHORIZATION_GATE,
+          ...(deps.routes ? mountedExposureCatalogue(deps.routes).groups : []),
+          ...(deps.routes ? studioFeatureGates.keys() : []),
+        ].map((group) => `gate:${group}`)
+      : [];
     const actionIds = [
       ...new Set([
         ...roleIds.flatMap((id) => [...(catalogue.roles.get(id) ?? [])]),

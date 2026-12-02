@@ -3,6 +3,7 @@ import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { FilterDocument, OwnerLeaf } from '@rezics/filter';
+import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { parseFilter } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -291,6 +292,8 @@ type EditorProps = {
   resultsHref?: string | undefined;
   seed?: FilterDocument | undefined;
   seedSource?: SavedQuerySource | undefined;
+  seedGeo?: GeoSearchCriteria | undefined;
+  seedSort?: 'id' | 'distance' | undefined;
   locale?: string | undefined;
 };
 
@@ -486,6 +489,8 @@ function RuleForm({
   requireProvenance,
   seed,
   seedSource,
+  seedGeo,
+  seedSort,
   accepts,
   remember,
 }: Omit<EditorProps, 'page' | 'admitted'> & {
@@ -510,8 +515,10 @@ function RuleForm({
   const [description, setDescription] = useState('');
   const [textSubmitted, setTextSubmitted] = useState(false);
   const [filter, setFilter] = useState<FilterDocument | undefined>(
-    page.state === 'ready' ? page.rule.filter : (seed ?? { and: [presence] }),
+    page.state === 'ready' ? page.rule.filter : (seed ?? (seedGeo ? undefined : { and: [presence] })),
   );
+  const [geo] = useState(page.state === 'ready' ? page.rule.geo : seedGeo);
+  const [sort] = useState(page.state === 'ready' ? page.rule.sort : (seedSort ?? 'id'));
   const source: SavedQuerySource =
     page.state === 'ready' ? (page.rule.source ?? { kind: 'owner' }) : (seedSource ?? { kind: 'owner' });
   const [choices, setChoices] = useState(page.choices);
@@ -574,24 +581,25 @@ function RuleForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     const csrf = currentCsrf ? currentCsrf() : csrfToken;
-    if (!isCurrent() || !csrf || conflict || !filter || savedId) return;
+    if (!isCurrent() || !csrf || conflict || (!filter && !geo) || savedId) return;
     if (!captured.current && base.state === 'new') {
       setTextSubmitted(true);
       if (collectionTextIssue('title', title) || collectionTextIssue('description', description)) return;
     }
     const operation = start(isOwnerCurrent ?? isCurrent);
     if (!operation) return;
-    let parsed: FilterDocument;
+    let parsed: FilterDocument | undefined;
     try {
-      parsed = parseFilter(filter);
+      parsed = filter ? parseFilter(filter) : undefined;
     } catch {
       setFeedback(m.condition_invalid());
       operation.finish();
       return;
     }
     const draft = {
-      filter: parsed,
-      sort: 'id' as const,
+      ...(parsed ? { filter: parsed } : {}),
+      ...(geo ? { geo } : {}),
+      sort,
       ...(source.kind === 'catalogue' ? { source } : {}),
       ...(base.state === 'ready' ? { id: base.id, revision: base.rule.revision } : { title, description }),
     };
@@ -752,8 +760,10 @@ function RuleForm({
   );
   const currentMeaning = useMemo(() => ruleReviewReleaseFromChoices(choices), [choices]);
   const filterMatchesSaved =
-    base.state === 'ready' && ruleDraftSnapshot(filter) === ruleDraftSnapshot(base.rule.filter);
-  const reviewFilter = intent?.filter ?? filter ?? presence;
+    base.state === 'ready' &&
+    ruleDraftSnapshot({ filter, geo, sort }) ===
+      ruleDraftSnapshot({ filter: base.rule.filter, geo: base.rule.geo, sort: base.rule.sort });
+  const reviewFilter = intent ? intent.filter : filter;
   const reviewStage = intent ? 'submitted' : savedId ? 'confirmed' : filterMatchesSaved ? 'saved' : 'draft';
   const savedMeaning: RuleMeaning | undefined = useMemo(() => {
     if (base.state !== 'ready') return undefined;
@@ -998,7 +1008,7 @@ function RuleForm({
                 pending={pending}
                 conflict={conflict}
                 uncertain={!!intent}
-                hasFilter={!!filter && !!(currentCsrf ? currentCsrf() : csrfToken)}
+                hasFilter={!!(filter || geo) && !!(currentCsrf ? currentCsrf() : csrfToken)}
                 savedId={savedId}
                 collectionId={base.state === 'ready' ? base.id : null}
                 resultsHref={resultsHref}
@@ -1027,7 +1037,9 @@ function RuleForm({
                 </section>
               )}
               <DynamicRuleReview
-                filter={reviewFilter}
+                filter={reviewFilter ?? (geo ? undefined : presence)}
+                geo={intent ? intent.geo : geo}
+                sort={intent?.sort ?? sort}
                 stage={reviewStage}
                 current={currentMeaning}
                 accepted={
@@ -1073,6 +1085,8 @@ function RuleForm({
                     {reviewCurrentRule ? (
                       <DynamicRuleReview
                         filter={base.rule.filter}
+                        geo={base.rule.geo}
+                        sort={base.rule.sort}
                         stage="current"
                         current={currentMeaning}
                         accepted={savedMeaning}
@@ -1093,7 +1107,9 @@ function RuleForm({
           }
           references={
             <TechnicalDetails label={m.library_rule_details()}>
-              <p className="text-muted-foreground">{m.library_rule_sort()}</p>
+              <p className="text-muted-foreground">
+                {sort === 'distance' ? m.library_rule_sort_distance() : m.library_rule_sort()}
+              </p>
               {base.state === 'ready' && (
                 <>
                   <p className="text-muted-foreground">{m.library_rule_loaded_references()}</p>

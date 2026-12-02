@@ -166,6 +166,7 @@ export type KnowledgePrivatePageAccess =
       history?: KnowledgePrivateAdmission;
       compare?: KnowledgePrivateAdmission;
       backlinks?: KnowledgePrivateAdmission;
+      collaborationRole?: 'reader' | 'editor';
     };
 
 type Binding = Readonly<{ viewer: string; csrfToken: string; credential: string }>;
@@ -1082,6 +1083,10 @@ function PrivateKnowledgeEditor({
           retire(state);
           return;
         }
+        if (access.collaborationRole && state === 'not-found' && purpose !== 'initial') {
+          retire('denied');
+          return;
+        }
         if (purpose === 'initial' || state === 'not-found') setReadState(state);
         else if (purpose === 'conflict') setConflictReadFailure(state);
         else setReadbackState(state);
@@ -1502,6 +1507,10 @@ function PrivateKnowledgeEditor({
       } else {
         if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied') {
           retire(result.state);
+          return;
+        }
+        if (access.collaborationRole && result.state === 'not-found') {
+          retire('denied');
           return;
         }
         const unresolved = mayHaveCommitted(result.state);
@@ -1974,6 +1983,37 @@ function PrivateKnowledgeEditor({
     );
   }
 
+  const workspaceNavigation = (
+    <KnowledgeWorkspaceNavigation
+      address={{ notebookId: head.notebookId, documentId: head.documentId }}
+      title={head.title}
+      locale={locale}
+      binding={binding}
+      operations={operations}
+      admission={access.readOutline}
+      canCreateChild={access.createDocument === 'available'}
+      allowSubjectFilter={!access.collaborationRole}
+      current={() => active.current}
+      notebookReturn={notebookReturn}
+    />
+  );
+  if (access.collaborationRole === 'reader') {
+    return (
+      <PrivatePageFrame title={head.title} locale={locale} navigation={workspaceNavigation}>
+        <div className="min-w-0 space-y-4">
+          <p className="text-sm text-muted-foreground">{m.knowledge_collaboration_read_only({}, options)}</p>
+          <KnowledgeReferenceBody
+            inspectable={false}
+            document={head.body}
+            references={head.references}
+            locale={locale}
+            mediaSelection={knowledgePrivateMediaSelection(head)}
+          />
+        </div>
+      </PrivatePageFrame>
+    );
+  }
+
   const dirty = !sameDraft(draft, copyDraft(head));
   const revisionBusy = pending && revisionState === 'pending';
   const canSave =
@@ -2048,19 +2088,7 @@ function PrivateKnowledgeEditor({
                       : m.knowledge_private_current_head({}, options)}
         </p>
       }
-      navigation={
-        <KnowledgeWorkspaceNavigation
-          address={{ notebookId: head.notebookId, documentId: head.documentId }}
-          title={head.title}
-          locale={locale}
-          binding={binding}
-          operations={operations}
-          admission={access.readOutline}
-          canCreateChild={access.createDocument === 'available'}
-          current={() => active.current}
-          notebookReturn={notebookReturn}
-        />
-      }
+      navigation={workspaceNavigation}
     >
       <div className="min-w-0 space-y-8">
         <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
@@ -2090,7 +2118,7 @@ function PrivateKnowledgeEditor({
             inspect={operations.inspectReference ? (input) => operations.inspectReference!(input, binding) : undefined}
             mediaSelection={knowledgePrivateMediaSelection(head)}
             uploadBinding={
-              binding && access.revise === 'available'
+              binding && access.revise === 'available' && !access.collaborationRole
                 ? {
                     documentId: head.documentId,
                     viewer: binding.viewer,
@@ -2157,6 +2185,9 @@ function PrivateKnowledgeEditor({
                 </div>
                 <div className="min-w-0 space-y-2">
                   <h3 className="font-medium">{m.knowledge_private_your_draft({}, options)}</h3>
+                  {access.collaborationRole && (
+                    <ReviewMetadata draft={draft} subjectIds={draft.subjectIds} locale={locale} />
+                  )}
                   <KnowledgeReferenceBody
                     inspectable={false}
                     document={draft.body}
@@ -2197,98 +2228,110 @@ function PrivateKnowledgeEditor({
             </Button>
           </div>
         </form>
-        <nav
-          aria-label={m.knowledge_workspace_tools({}, options)}
-          className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3"
-        >
-          <a href="#knowledge-revisions" className={linkClass}>
-            {m.knowledge_history_heading({}, options)}
-          </a>
-          <a href="#knowledge-publication" className={linkClass}>
-            {m.knowledge_publication_heading({}, options)}
-          </a>
-        </nav>
-        <KnowledgeLifecyclePanel
-          controller={lifecycle}
-          blocked={lifecycleBlocked}
-          locale={locale}
-          operationAction={lifecycleOperationAction}
-          reviewTargetRef={lifecycleReviewTargetRef}
-          reviewOpenerRef={lifecycleReviewOpenerRef}
-          onReview={reviewLifecycle}
-          onSubmit={submitLifecycle}
-          onCancel={cancelLifecycle}
-        />
-        <KnowledgeHistoryPanel
-          address={{ notebookId: head.notebookId, documentId: head.documentId }}
-          binding={binding}
-          admission={access.history ?? 'unavailable'}
-          compareAdmission={access.compare ?? 'unavailable'}
-          {...(operations.backlinks
-            ? {
-                backlinks: {
-                  admission: access.backlinks ?? 'unavailable',
-                  ownedAdmission: access.listNotebooks,
-                  ...operations.backlinks,
-                },
-              }
-            : {})}
-          operations={operations.history}
-          conflictPair={
-            requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId
-              ? { leftRevisionId: head.revisionId, rightRevisionId: reviewHead.revisionId }
-              : null
-          }
-          draft={draft.body}
-          locale={locale}
-          isCurrent={() => active.current}
-          onRetire={retire}
-          onRestore={canRestoreVersion ? restoreVersion : undefined}
-          workingRevisionId={head.revisionId}
-        />
-        <KnowledgeTransferCaller
-          source={{
-            representation: 'authoring',
-            accountId: access.viewer,
-            notebookId: head.notebookId,
-            documentId: head.documentId,
-            revisionId: head.revisionId,
-          }}
-          title={head.title}
-          locale={locale}
-          binding={binding}
-          lifetime={access.owner}
-          blocked={
-            dirty ||
-            pending ||
-            !!revisionIntent ||
-            readBusy ||
-            requiresHeadReview ||
-            publicationBusy ||
-            lifecycle.locked
-          }
-        />
-        <KnowledgePublicationPanel
-          head={reviewHead ?? head}
-          binding={binding}
-          admission={access.publication}
-          {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
-          locale={locale}
-          blocked={pending || !!revisionIntent || readBusy || lifecycle.locked}
-          operations={operations}
-          onRetire={retire}
-          onBusyChange={setPublicationBusy}
-          onObservation={(observed, nextBinding) => {
-            setBinding(nextBinding);
-            if (observed.revisionId === head.revisionId) {
-              setHead(observed);
-              setReviewHead(null);
-            } else {
-              setReviewHead(observed);
-              setRequiresHeadReview(true);
+        {!access.collaborationRole && (
+          <>
+            <nav
+              aria-label={m.knowledge_workspace_tools({}, options)}
+              className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3"
+            >
+              <a href="#knowledge-revisions" className={linkClass}>
+                {m.knowledge_history_heading({}, options)}
+              </a>
+              <a href="#knowledge-publication" className={linkClass}>
+                {m.knowledge_publication_heading({}, options)}
+              </a>
+            </nav>
+            <KnowledgeLifecyclePanel
+              controller={lifecycle}
+              blocked={lifecycleBlocked}
+              locale={locale}
+              operationAction={lifecycleOperationAction}
+              reviewTargetRef={lifecycleReviewTargetRef}
+              reviewOpenerRef={lifecycleReviewOpenerRef}
+              onReview={reviewLifecycle}
+              onSubmit={submitLifecycle}
+              onCancel={cancelLifecycle}
+            />
+          </>
+        )}
+        {(!access.collaborationRole ||
+          (requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId)) && (
+          <KnowledgeHistoryPanel
+            address={{ notebookId: head.notebookId, documentId: head.documentId }}
+            binding={binding}
+            admission={access.history ?? 'unavailable'}
+            comparisonOnly={!!access.collaborationRole}
+            compareAdmission={access.compare ?? 'unavailable'}
+            {...(operations.backlinks
+              ? {
+                  backlinks: {
+                    admission: access.backlinks ?? 'unavailable',
+                    ownedAdmission: access.listNotebooks,
+                    ...operations.backlinks,
+                  },
+                }
+              : {})}
+            operations={operations.history}
+            conflictPair={
+              requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId
+                ? { leftRevisionId: head.revisionId, rightRevisionId: reviewHead.revisionId }
+                : null
             }
-          }}
-        />
+            draft={draft.body}
+            locale={locale}
+            isCurrent={() => active.current}
+            onRetire={retire}
+            onRestore={canRestoreVersion && !access.collaborationRole ? restoreVersion : undefined}
+            workingRevisionId={head.revisionId}
+          />
+        )}
+        {!access.collaborationRole && (
+          <>
+            <KnowledgeTransferCaller
+              source={{
+                representation: 'authoring',
+                accountId: access.viewer,
+                notebookId: head.notebookId,
+                documentId: head.documentId,
+                revisionId: head.revisionId,
+              }}
+              title={head.title}
+              locale={locale}
+              binding={binding}
+              lifetime={access.owner}
+              blocked={
+                dirty ||
+                pending ||
+                !!revisionIntent ||
+                readBusy ||
+                requiresHeadReview ||
+                publicationBusy ||
+                lifecycle.locked
+              }
+            />
+            <KnowledgePublicationPanel
+              head={reviewHead ?? head}
+              binding={binding}
+              admission={access.publication}
+              {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
+              locale={locale}
+              blocked={pending || !!revisionIntent || readBusy || lifecycle.locked}
+              operations={operations}
+              onRetire={retire}
+              onBusyChange={setPublicationBusy}
+              onObservation={(observed, nextBinding) => {
+                setBinding(nextBinding);
+                if (observed.revisionId === head.revisionId) {
+                  setHead(observed);
+                  setReviewHead(null);
+                } else {
+                  setReviewHead(observed);
+                  setRequiresHeadReview(true);
+                }
+              }}
+            />
+          </>
+        )}
       </div>
     </PrivatePageFrame>
   );
@@ -2648,11 +2691,13 @@ export function KnowledgePrivateAccessEntry({
   access,
   locale,
   operations = nativeOperations,
+  notebookReturn,
 }: {
   address: KnowledgePrivatePageAddress;
   access: KnowledgePrivatePageAccess;
   locale: string;
   operations?: KnowledgePrivateOperations;
+  notebookReturn?: React.ReactNode;
 }) {
   const returnPath =
     address.kind === 'create'
@@ -2673,6 +2718,7 @@ export function KnowledgePrivateAccessEntry({
         returnPath={returnPath}
         access={access}
         operations={operations}
+        notebookReturn={notebookReturn}
       />
     </KnowledgePrivateVisitBoundary>
   );

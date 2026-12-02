@@ -35,6 +35,10 @@ export const AUTH_PAGE_OPERATION_SCOPES = Object.freeze({
   delete: Object.freeze(['account:delete'] as const),
 });
 
+/** First-party Launcher client and its complete Device Authorization scope ceiling. */
+export const DEVICE_AUTHORIZATION_CLIENT_ID = 'rezics-launcher';
+export const DEVICE_AUTHORIZATION_SCOPES = Object.freeze(['library_entry:list', 'progress_session:list'] as const);
+
 export interface AccessAccount {
   accountId: string;
   kind: 'actor' | 'organization';
@@ -253,18 +257,34 @@ export type AuthErasureProofPorts = {
 };
 
 /** Internal application ports. Never construct these results from HTTP fields. */
+export const ACCOUNT_AUTHENTICATOR_GATE = 'account_authenticator';
+export type AuthenticatorFloorRequest = Readonly<{
+  proof: SessionProof;
+  operationId: string;
+  deadline: number;
+}>;
+
+export interface AuthenticatorAccess {
+  admit(accountId: string, epoch: number, deadline: number): Promise<boolean>;
+  manage(proof: SessionProof, deadline: number): Promise<boolean>;
+  advance(input: AuthenticatorFloorRequest): Promise<InvalidationReceipt>;
+}
+
 interface SharedAccessPorts
   extends
     AuthErasureProofPorts,
     Partial<AuthErasureObligationPorts>,
     Partial<AuthReceivingClosurePorts>,
     Partial<EmailChangeAccessPorts> {
+  authenticator?: AuthenticatorAccess;
   /** Private attribution only, resolved before creating a new private copy. */
   readNativeCreationContext?: ReadNativeCreationContext;
   /** Private mechanical consumer only; never current user disclosure or authority. */
   readOriginalLifecycleResult?: import('./native-lifecycle-results.ts').OriginalLifecycleResultPort['readOriginalLifecycleResult'];
   /** Sign-in may expose a suspended human's state privately for a refusal after credential verification. */
   readAccount(accountId: string, purpose?: 'signin'): Promise<AccessAccount | null>;
+  /** Native live admission for a verified human's device authorization. This grants no resource authority. */
+  canUseDeviceAuthorization?(input: { accountId: string; authnEpoch: number; deadline: number }): Promise<boolean>;
   /** Deleted and fenced accounts only. Ordinary reads stay empty for those rows. */
   readErasureAccount?(accountId: string): Promise<AccessAccount | null>;
   /** Private pending read bound to the exact verified native registration command. */
@@ -293,6 +313,8 @@ interface SharedAccessPorts
         openingReceiptId?: string;
         /** Exact source session of a validated native Website invalidation. */
         websiteSessionId?: string;
+        /** Exact source session of a validated Device Authorization invalidation. */
+        deviceSessionId?: string;
       }) => Promise<InvalidationReceipt>)
     | undefined;
   /** Recovery-only authoritative read may expose a fenced active human's current floor. */

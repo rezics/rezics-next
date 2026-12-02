@@ -43,6 +43,7 @@ import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { globalReadEligibility } from '../../semantic/eligibility.ts';
 import { admitGroup } from '../../access/gates/admission.ts';
+import { GEO_READ_GATE } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
 import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
 import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
@@ -51,6 +52,7 @@ import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
 import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
+import { geoQueryBody } from '../../geo/http-schema.ts';
 
 type SearchServiceImplementation = ReturnType<typeof createSearchService>;
 export type SearchRouteTransport = ReturnType<typeof createApp>;
@@ -59,6 +61,15 @@ export type SearchService = Omit<SearchServiceImplementation, 'releaseGroups'> &
 };
 
 const object = { additionalProperties: false } as const;
+const searchGeoBody = t.Object(
+  {
+    window: t.Union([
+      ...geoQueryBody.properties.window.anyOf,
+      t.Object({ kind: t.Literal('administrativeArea'), subjectId: t.String({ format: 'uuid' }) }, object),
+    ]),
+  },
+  object,
+);
 // Validate recursive operands and the aggregate work limits in shared Search admission.
 const searchTextSchema = t.Union([
   t.String(),
@@ -254,6 +265,7 @@ export function searchRoutes<App>(
               ),
             ),
             filter: t.Optional(t.Any()),
+            geo: t.Optional(searchGeoBody),
             population: t.Optional(t.Object({ realm: t.String({ format: 'uuid' }) }, object)),
             spoilerThreshold: t.Optional(t.Integer({ minimum: 0, maximum: 2 })),
             sort: t.Optional(
@@ -263,6 +275,7 @@ export function searchRoutes<App>(
                 t.Literal('id'),
                 t.Literal('collections'),
                 t.Literal('rating'),
+                t.Literal('distance'),
               ]),
             ),
             limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
@@ -282,6 +295,7 @@ export function searchRoutes<App>(
           400: problemSchema('invalid_request'),
           401: unauthorized(),
           403: problemSchema('forbidden', 'platform_closed'),
+          404: problemSchema('not_found'),
           409: problemSchema('search_restart_required'),
           422: problemSchema('unsupported_query', { textDiagnostic: t.Optional(TextDiagnosticSchema()) }),
           503: problemSchema('semantic_not_ready', 'index_not_ready', 'overloaded', 'deadline_exceeded'),
@@ -296,6 +310,22 @@ export function searchRoutes<App>(
         },
       },
       async ({ body, authorize, admission, job, actor, set }) => {
+        if (body.geo !== undefined) {
+          set.headers['cache-control'] = 'private, no-store';
+          await admitGroup({
+            pool,
+            access: gateAccess ?? (() => routeAccess()!),
+            actor,
+            group: GEO_READ_GATE,
+            clientAction: 'geo:read',
+            deadline: job.deadline,
+            clock,
+          });
+          if (body.representation !== undefined || body.prepareShare || body.kindPage || body.collectionDirectory)
+            throw new ProblemError('unsupported_query', {
+              errors: [{ pointer: '/geo', code: 'unsupported' }],
+            });
+        }
         const publicBook = hasPublicBookSearchShape(body) && !requiresAdvancedSearch(body);
         noteKernelSearchMode(
           publicBook
@@ -531,7 +561,7 @@ export function searchRoutes<App>(
               authorize: (resource) => authorize(resource, permit),
               catalogue: catalogueResponses,
               context: {
-                emptyRecovery: true,
+                emptyRecovery: body.geo === undefined,
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),
                 ...(publicBook && scopeAccess?.prepareReadDecisions
@@ -542,18 +572,21 @@ export function searchRoutes<App>(
                 ...(realmAccess ? { realmAuthority: { access: realmAccess, actor } } : {}),
               },
             });
-            const emptyRecovery = await recoveryForPage(
-              permit,
-              {
-                count: completed.subjects.length,
-                next: completed.next,
-                as_of: completed.as_of,
-                cut: recoveryCut(completed),
-              },
-              scopeOptions,
-              active,
-            );
-            await trending.submitted(actor, nativeBody);
+            const emptyRecovery =
+              body.geo === undefined
+                ? await recoveryForPage(
+                    permit,
+                    {
+                      count: completed.subjects.length,
+                      next: completed.next,
+                      as_of: completed.as_of,
+                      cut: recoveryCut(completed),
+                    },
+                    scopeOptions,
+                    active,
+                  )
+                : undefined;
+            if (body.geo === undefined) await trending.submitted(actor, nativeBody);
             return emptyRecovery ? { ...completed, emptyRecovery } : completed;
           });
         }

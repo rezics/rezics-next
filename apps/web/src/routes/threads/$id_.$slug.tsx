@@ -1,3 +1,4 @@
+import { FavoriteButton, ThreadFavoriteProvider } from '../../favorites/entry';
 import { CommunityRouteNotFound, readCommunityRoute } from '../../community/protected-route';
 import { RemovedPost } from '../../threads/post-removed';
 import { ReplyContext, type ReplyParents } from '../../threads/reply-context';
@@ -131,6 +132,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
             ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
           },
           deps.boardReturn,
+          deps.pollReturn,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -155,6 +157,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
             ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
           },
           deps.boardReturn,
+          deps.pollReturn,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -171,6 +174,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           mode === 'anonymous' &&
           deps.cursor === undefined &&
           deps.post === undefined &&
+          deps.pollReturn === undefined &&
           page.thread.availability === 'available' &&
           page.thread.firstPost.availability === 'available',
       };
@@ -264,7 +268,12 @@ export function ThreadReadingHeader({
             {watch}
           </div>
         ) : null}
-        <DiscussionPositionEntry thread={{ id: page.thread.id, title }} boardReturn={origin} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
+            <FavoriteButton />
+          ) : null}
+          <DiscussionPositionEntry thread={{ id: page.thread.id, title }} boardReturn={origin} />
+        </div>
       </div>
       <div data-slot="conversation-subject-context" className="min-w-0 space-y-3">
         <ThreadSubjects subjects={page.subjects} />
@@ -321,7 +330,7 @@ function ThreadPage() {
   const id = Route.useParams().id;
   const slug = Route.useParams().slug;
   const search = threadSearch(Route.useSearch());
-  const { cursor, post, boardReturn } = search;
+  const { cursor, post, boardReturn, pollReturn } = search;
   const locale = getLocale();
   const resume = threadLocation(
     locale,
@@ -333,6 +342,7 @@ function ThreadPage() {
       ...(search.historyRevision ? { revisionId: search.historyRevision } : {}),
     },
     boardReturn,
+    pollReturn,
   );
   const returnTo = location.hash.replace(/^#/, '') === 'reply' ? `${resume.split('#')[0]}#reply` : resume;
   const routeSearch = JSON.stringify(location.search);
@@ -634,6 +644,7 @@ function ThreadPage() {
         post,
         { token: search.historyReturn, revisionId: search.historyRevision },
         boardReturn,
+        pollReturn,
       );
       if (!current()) throw new Error('Thread reader changed');
       accepted = true;
@@ -689,10 +700,12 @@ function ThreadPage() {
           <Button onClick={() => void refreshThreadPage(true).catch(() => {})}>{m.thread_post_refresh()}</Button>
         </div>
       ) : null}
-      <DiscussionPositionProvider
+      <ThreadFavoriteProvider
+        pageOwner={callbackRevision}
         threadId={id}
-        viewerId={subject}
-        admitted={
+        postIds={[page.thread.firstPost.id, ...postIds]}
+        pageReady={
+          page.thread.kind === 'discussion' &&
           binding.current &&
           !currentPageUnavailable &&
           session === 'signed-in' &&
@@ -700,69 +713,83 @@ function ThreadPage() {
           caller.personalSessionReady() &&
           caller.isConnectedCurrent()
         }
-        visitKey={callbackRevision}
         isCurrent={isCallbackCurrent}
       >
-        <ThreadReading
-          key={id}
-          page={page}
-          readAuthority={readScope}
-          historyReadAuthority={historyReadAuthority}
-          preserveHistoryOnConnect={preserveHistoryOnConnect}
-          activityQueryKey={activeAdmission.queryKey}
-          readerSubject={subject}
-          Post={ThreadReadingPost}
-          signedOut={<SignInPrompt returnTo={returnTo} label={m.threads_sign_in_to_reply()} />}
-          personal={personal}
-          session={session}
-          pageCurrent={!currentPageUnavailable}
-          pageCallbackRevision={callbackRevision}
-          isPageCallbackCurrent={isCallbackCurrent}
-          returnTo={returnTo}
-          renderHeader={(title, visiblePage) => (
-            <ThreadReadingHeader
-              page={visiblePage}
-              title={title}
-              boardReturn={boardReturn}
-              boardReturnCurrent={!currentPageUnavailable}
-              watch={
-                <ThreadWatch
-                  key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
-                  threadId={visiblePage.thread.id}
-                  session={session}
-                  sessionKnown={session !== 'unknown'}
-                  viewerId={subject ?? undefined}
-                  sessionStamp={callbackRevision}
-                  readAuthority={readScope}
-                  admitted={
-                    binding.current &&
-                    !currentPageUnavailable &&
-                    (session !== 'signed-in' ||
-                      (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
-                  }
-                  {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
-                    ? {
-                        observation: visiblePage.composed,
-                        ...(visiblePage.composed.currentness.watch === 'current' &&
-                        visiblePage.composed.watch.state === 'current'
-                          ? { initialWatching: visiblePage.composed.watch.watching }
-                          : {}),
-                      }
-                    : {})}
-                  returnTo={returnTo}
-                  isCurrent={isCallbackCurrent}
-                  refreshAdvice={async () => {
-                    await refreshThreadPage();
-                  }}
-                />
-              }
-            />
-          )}
-          onMutation={refreshThreadQueries}
-          onPageRefresh={(reason) => refreshThreadPage(false, reason)}
-          onPostIdsChange={setPostIds}
-        />
-      </DiscussionPositionProvider>
+        <DiscussionPositionProvider
+          threadId={id}
+          viewerId={subject}
+          admitted={
+            binding.current &&
+            !currentPageUnavailable &&
+            session === 'signed-in' &&
+            !!caller &&
+            caller.personalSessionReady() &&
+            caller.isConnectedCurrent()
+          }
+          visitKey={callbackRevision}
+          isCurrent={isCallbackCurrent}
+        >
+          <ThreadReading
+            key={id}
+            page={page}
+            readAuthority={readScope}
+            historyReadAuthority={historyReadAuthority}
+            preserveHistoryOnConnect={preserveHistoryOnConnect}
+            activityQueryKey={activeAdmission.queryKey}
+            readerSubject={subject}
+            Post={ThreadReadingPost}
+            signedOut={<SignInPrompt returnTo={returnTo} label={m.threads_sign_in_to_reply()} />}
+            personal={personal}
+            session={session}
+            pageCurrent={!currentPageUnavailable}
+            pageCallbackRevision={callbackRevision}
+            isPageCallbackCurrent={isCallbackCurrent}
+            returnTo={returnTo}
+            renderHeader={(title, visiblePage) => (
+              <ThreadReadingHeader
+                page={visiblePage}
+                title={title}
+                boardReturn={boardReturn}
+                boardReturnCurrent={!currentPageUnavailable}
+                watch={
+                  <ThreadWatch
+                    key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
+                    threadId={visiblePage.thread.id}
+                    session={session}
+                    sessionKnown={session !== 'unknown'}
+                    viewerId={subject ?? undefined}
+                    sessionStamp={callbackRevision}
+                    readAuthority={readScope}
+                    admitted={
+                      binding.current &&
+                      !currentPageUnavailable &&
+                      (session !== 'signed-in' ||
+                        (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
+                    }
+                    {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
+                      ? {
+                          observation: visiblePage.composed,
+                          ...(visiblePage.composed.currentness.watch === 'current' &&
+                          visiblePage.composed.watch.state === 'current'
+                            ? { initialWatching: visiblePage.composed.watch.watching }
+                            : {}),
+                        }
+                      : {})}
+                    returnTo={returnTo}
+                    isCurrent={isCallbackCurrent}
+                    refreshAdvice={async () => {
+                      await refreshThreadPage();
+                    }}
+                  />
+                }
+              />
+            )}
+            onMutation={refreshThreadQueries}
+            onPageRefresh={(reason) => refreshThreadPage(false, reason)}
+            onPostIdsChange={setPostIds}
+          />
+        </DiscussionPositionProvider>
+      </ThreadFavoriteProvider>
     </AuthoringDepartureProvider>
   );
 }
@@ -1387,6 +1414,7 @@ export function ThreadReadingPost({
           }
         >
           {editing ? null : acceptedAnswerAction}
+          {editing ? null : <FavoriteButton postId={post.id} />}
           {editing ? null : <SaveDiscussionPosition postId={post.id} />}
           {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
         </FeedActionBar>

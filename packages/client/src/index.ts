@@ -1,5 +1,7 @@
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
+import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
+import type { RealmThreadTagRoutes } from './realm-thread-tags.ts';
 import type {
   ActivationReconciliation,
   EditorialHead,
@@ -17,8 +19,11 @@ import type { DecisionPageSchema } from './kernel/content/decision-page.ts';
 import type { hostedPublicationActivationRoutes } from './kernel/content/hosted-publication-preparation-routes.ts';
 import type { HostedPublicationActivationProgressSchema } from './kernel/content/hosted-publication-preparation-schemas.ts';
 import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
+import type { BuyerPaymentMethodRoutes } from './buyer-payment-methods.ts';
 import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/request.ts';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
+import type { KnowledgeCollaborationRoutes, KnowledgeCollaboratorRoutes } from './knowledge-collaboration.ts';
+import type { KnowledgePortabilityAccounts, KnowledgePortabilityRoutes } from './knowledge-portability.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
 import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
@@ -39,6 +44,14 @@ export {
   withPlatformClosedRecognition,
 } from './platform-closed.ts';
 
+export {
+  contentFavorites,
+  type FavoriteEntry,
+  type FavoritePage,
+  type FavoriteSort,
+  type FavoriteStates,
+} from './content-favorites.ts';
+export type { RealmThreadTagPage, RealmThreadTagQuery } from './realm-thread-tags.ts';
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
 export type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
@@ -142,6 +155,12 @@ export type {
 
 type NativePostHistoryPage = Routes['posts'][':id']['revisions']['get']['response'][200]['page'];
 type Routes = KernelType['~Routes']['v1'];
+type InstalledBuyerPaymentMethodRoutes = Routes extends { paymentMethods: infer Methods }
+  ? Methods
+  : BuyerPaymentMethodRoutes;
+export type BuyerPaymentMethodList = InstalledBuyerPaymentMethodRoutes['get']['response'][200];
+export type BuyerPaymentMethodSetup = InstalledBuyerPaymentMethodRoutes['setups']['post']['response'][200];
+export type BuyerPaymentMethodRemoval = InstalledBuyerPaymentMethodRoutes[':id']['delete']['response'][200];
 export type RealmClaimReviewOperation = Routes['realms'][':realmId']['claimRequests']['get'];
 export type RealmClaimReviewQuery = RealmClaimReviewOperation['query'];
 export type RatingQuestionDirectoryQuery = Routes['rating-questions']['get']['query'];
@@ -186,6 +205,10 @@ type SharedRoutes<Mounted, Original> = Original extends { body: unknown; respons
 
 // Many modules inherit subjectRoutes. Intersecting their repeated anonymous 422 unions grows exponentially.
 type SubjectRoutes = SharedRoutes<Routes['subjects'], ReturnType<typeof subjectRoutes>['~Routes']['v1']['subjects']>;
+type InstalledRealmRoutes = SharedRoutes<
+  Routes['realms'] & CommunityPollDirectoryRoutes & RealmThreadTagRoutes,
+  Routes['realms']
+>;
 type InstalledZoneRoutes = SharedRoutes<Routes['zones'] & ZoneSubjectListRoutes, Routes['zones']>;
 // Fill only missing hosted methods from the emitted owner factory; mounted declarations always take precedence.
 type HostedActivationRoutes = ReturnType<typeof hostedPublicationActivationRoutes>['~Routes']['v1']['hostedCatalogues'];
@@ -193,6 +216,54 @@ type InstalledHostedCatalogueRoutes = SharedRoutes<
   Routes['hostedCatalogues'] & HostedActivationRoutes,
   Routes['hostedCatalogues']
 >;
+type ProfileContributionSearchBinding = {
+  ':accountId': {
+    $searchContributions: {
+      post: {
+        body: {
+          handle: string;
+          view: 'posts' | 'comments' | 'discussion';
+          text?: string;
+          realmId?: string;
+          limit?: number;
+          cursor?: string;
+        };
+        params: { accountId: string };
+        query: unknown;
+        headers: unknown;
+        response: {
+          200: {
+            hits: {
+              id: string;
+              threadId: string;
+              postId: string;
+              revisionId: string;
+              kind: 'post' | 'comment' | 'discussion';
+              title: string | null;
+              createdAt: string;
+              placeId: string;
+            }[];
+            next: string | null;
+          };
+          400: unknown;
+          401: unknown;
+          403: unknown;
+          404: unknown;
+          409: unknown;
+          503: unknown;
+        };
+        error: never;
+      };
+    };
+  };
+};
+// Prefer the native declaration after the Kernel client producer publishes this operation.
+type InstalledAccountRoutes = '$searchContributions' extends keyof KnowledgeCollaboratorRoutes[':accountId']
+  ? KnowledgeCollaboratorRoutes
+  : KnowledgeCollaboratorRoutes & ProfileContributionSearchBinding;
+type ProfileContributionSearchCall = InstalledAccountRoutes[':accountId']['$searchContributions']['post'];
+export type ProfileContributionSearchPage = ProfileContributionSearchCall['response'][200];
+export type ProfileContributionSearchHit = ProfileContributionSearchPage['hits'][number];
 /** Producer `ImportedPreview` from kernel definition-import; SharedRoutes yields to generated emission. */
 export type ImportedPreview = {
   kind: PublicationDocumentKind;
@@ -241,12 +312,27 @@ type ClientApp = Elysia<
   DefaultMetadata,
   {
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
-      ? Omit<Routes, 'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues'> & {
+      ? Omit<
+          Routes,
+          | 'subjects'
+          | 'zones'
+          | 'definitions'
+          | 'feedItems'
+          | 'hostedCatalogues'
+          | 'knowledge'
+          | 'accounts'
+          | 'paymentMethods'
+          | 'realms'
+        > & {
           subjects: SubjectRoutes;
+          realms: InstalledRealmRoutes;
           zones: InstalledZoneRoutes;
           definitions: InstalledDefinitionRoutes;
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
+          knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
+          accounts: KnowledgePortabilityAccounts<InstalledAccountRoutes>;
+          paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];
   }

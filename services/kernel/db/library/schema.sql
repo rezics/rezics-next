@@ -1348,6 +1348,15 @@ $$;
 
 
 --
+-- Name: geo_subscription_cell(jsonb); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.geo_subscription_cell(condition jsonb) RETURNS integer
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    RETURN CASE WHEN ((condition ->> 'kind'::text) = 'radius'::text) THEN (((floor((((((condition -> 'center'::text) ->> 1))::double precision + (90)::double precision) / (5)::double precision)))::integer * 73) + (floor((((((condition -> 'center'::text) ->> 0))::double precision + (180)::double precision) / (5)::double precision)))::integer) ELSE NULL::integer END;
+
+
+--
 -- Name: guard_account_placed_identity_candidate(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -2088,6 +2097,7 @@ CREATE FUNCTION library.minimize_collection_rule() RETURNS trigger
 BEGIN
   IF NEW.curator_account_id IS NULL THEN
     NEW.rule_filter := NULL;
+    NEW.rule_geo := NULL;
     NEW.rule_sort := NULL;
     NEW.rule_source := NULL;
     NEW.rule_release_digest := NULL;
@@ -3580,6 +3590,7 @@ CREATE TABLE library.collection (
     partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
     rule_source text,
     copied_from_collection_id uuid,
+    rule_geo json,
     CONSTRAINT collection_active_deletion CHECK (((state <> 'active'::text) OR (deleted_at IS NULL))),
     CONSTRAINT collection_builtin_identity_check CHECK (
 CASE membership_kind
@@ -3606,8 +3617,21 @@ END),
     CONSTRAINT collection_order_epoch_check CHECK ((order_epoch >= 0)),
     CONSTRAINT collection_revision_check CHECK ((revision >= 1)),
     CONSTRAINT collection_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT collection_saved_rule CHECK ((((rule_filter IS NULL) AND (rule_sort IS NULL) AND (rule_release_digest IS NULL) AND (rule_revision = 0)) OR ((membership_kind = 'dynamic'::text) AND (builtin_kind IS NULL) AND (curator_account_id IS NOT NULL) AND (jsonb_typeof(rule_filter) = 'object'::text) AND (rule_sort = 'id'::text) AND ((rule_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'::text) AND (octet_length(rule_release_digest) = 71) AND (rule_revision > 0) AND (rule_filter IS NOT NULL) AND (rule_sort IS NOT NULL) AND (rule_release_digest IS NOT NULL)))),
-    CONSTRAINT collection_saved_rule_source CHECK ((((rule_filter IS NULL) AND (rule_source IS NULL)) OR ((rule_filter IS NOT NULL) AND (rule_source IS NOT NULL) AND (rule_source = ANY (ARRAY['owner'::text, 'catalogue'::text]))))),
+    CONSTRAINT collection_saved_rule CHECK (
+      (rule_filter IS NULL AND rule_geo IS NULL AND rule_sort IS NULL AND rule_release_digest IS NULL AND rule_revision = 0)
+      OR (membership_kind = 'dynamic' AND builtin_kind IS NULL AND curator_account_id IS NOT NULL
+        AND (rule_filter IS NOT NULL OR rule_geo IS NOT NULL)
+        AND (rule_filter IS NULL OR jsonb_typeof(rule_filter) = 'object')
+        AND (rule_geo IS NULL OR (json_typeof(rule_geo) = 'object' AND octet_length(rule_geo::text) <= 16384
+          AND visibility = 'private' AND rule_source = 'catalogue'))
+        AND rule_sort IS NOT NULL AND (rule_sort = 'id' OR (rule_sort = 'distance' AND rule_geo IS NOT NULL
+          AND rule_geo#>>'{window,kind}' IS NOT DISTINCT FROM 'radius'))
+        AND rule_release_digest IS NOT NULL AND (rule_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'
+        AND octet_length(rule_release_digest) = 71 AND rule_revision > 0)),
+    CONSTRAINT collection_saved_rule_source CHECK (
+      (rule_filter IS NULL AND rule_geo IS NULL AND rule_source IS NULL)
+      OR ((rule_filter IS NOT NULL OR rule_geo IS NOT NULL) AND rule_source IS NOT NULL
+        AND rule_source IN ('owner', 'catalogue'))),
     CONSTRAINT collection_source_generation_check CHECK ((source_generation >= 0)),
     CONSTRAINT collection_state_check CHECK ((state = ANY (ARRAY['active'::text, 'deleted'::text]))),
     CONSTRAINT collection_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200))),
@@ -5150,6 +5174,34 @@ CREATE TABLE library.follow_count_total (
     total bigint DEFAULT 0 NOT NULL,
     CONSTRAINT follow_count_total_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'space'::text, 'zone'::text]))),
     CONSTRAINT follow_count_total_total_check CHECK ((total >= 0))
+);
+
+
+--
+-- Name: geo_subscription; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.geo_subscription (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subscription_id uuid NOT NULL,
+    slot smallint NOT NULL,
+    condition jsonb NOT NULL,
+    state text NOT NULL,
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    enrolled_at timestamp with time zone,
+    CONSTRAINT geo_subscription_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT geo_subscription_check1 CHECK ((route = ((get_byte(uuid_send(subscription_id), 10) * 256) + get_byte(uuid_send(subscription_id), 11)))),
+    CONSTRAINT geo_subscription_check2 CHECK ((((state = 'active'::text) AND (enrolled_at IS NOT NULL) AND (enrolled_at = updated_at)) OR ((state = 'paused'::text) AND (enrolled_at IS NULL)))),
+    CONSTRAINT geo_subscription_condition_check CHECK (((jsonb_typeof(condition) = 'object'::text) AND (((condition ->> 'kind'::text) = ANY (ARRAY['area'::text, 'radius'::text])) IS TRUE) AND (octet_length((condition)::text) <= 2048))),
+    CONSTRAINT geo_subscription_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT geo_subscription_revision_check CHECK ((revision > 0)),
+    CONSTRAINT geo_subscription_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT geo_subscription_slot_check CHECK (((slot >= 1) AND (slot <= 20))),
+    CONSTRAINT geo_subscription_state_check CHECK ((state = ANY (ARRAY['active'::text, 'paused'::text]))),
+    CONSTRAINT geo_subscription_updated_at_check CHECK (isfinite(updated_at))
 );
 
 
@@ -8850,6 +8902,30 @@ ALTER TABLE ONLY library.follow
 
 
 --
+-- Name: geo_subscription geo_subscription_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.geo_subscription
+    ADD CONSTRAINT geo_subscription_pkey PRIMARY KEY (route, account_id, subscription_id);
+
+
+--
+-- Name: geo_subscription geo_subscription_route_account_id_slot_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.geo_subscription
+    ADD CONSTRAINT geo_subscription_route_account_id_slot_key UNIQUE (route, account_id, slot);
+
+
+--
+-- Name: geo_subscription geo_subscription_route_subscription_id_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.geo_subscription
+    ADD CONSTRAINT geo_subscription_route_subscription_id_key UNIQUE (route, subscription_id);
+
+
+--
 -- Name: hosted_reading_fence hosted_reading_fence_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10825,6 +10901,20 @@ CREATE INDEX follow_count_source_pending ON library.follow_count_source USING bt
 --
 
 CREATE INDEX follow_count_terminal_source_pending ON library.follow_count_terminal_source USING btree (partition_no, oldest_pending_at, account_id) WHERE (NOT local_complete);
+
+
+--
+-- Name: geo_subscription_area_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX geo_subscription_area_seek ON library.geo_subscription USING btree (((condition ->> 'areaSubjectId'::text)), subscription_id) WHERE ((state = 'active'::text) AND ((condition ->> 'kind'::text) = 'area'::text));
+
+
+--
+-- Name: geo_subscription_radius_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX geo_subscription_radius_seek ON library.geo_subscription USING btree (library.geo_subscription_cell(condition), subscription_id) WHERE ((state = 'active'::text) AND ((condition ->> 'kind'::text) = 'radius'::text));
 
 
 --

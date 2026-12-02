@@ -21,6 +21,21 @@ Existing files and unit tests establish implementation seams, not a passing end-
 specified, backend implemented, interface exposed, native tested, browser tested and promoted revision separately
 when work lands. No mock, screenshot, typecheck or successful enqueue alone advances all these states.
 
+## Private collaboration pilot
+
+The source case `services/kernel/test/content/knowledge-collaboration.test.ts` exercises current platform admission,
+two signed-in accounts, Reader and Editor policy, a stale draft write and intentional retry, current revocation before
+an old receipt, and the independently selected public revision. The Realm scenario uses an explicitly shared Realm,
+proves membership-derived read or edit, removes current membership, and checks access from the same credential.
+
+Acceptance remains pending for native execution, the served two-account editor journey, narrow-screen and keyboard
+interaction, and native bounds. The browser case should open the copied notebook link in the recipient session, prove
+the reader sees a read-only draft, collide independent edits, compare the saved versions beside the retained local
+draft and retry after explicitly adopting the latest head. Check denial after role removal without refreshing the
+credential. The terminal-erasure case must follow a collaborator-authored revision stored in another owner's notebook
+and prove prescribed disposal, including its private snapshot and any selected public copy. That cleanup requires
+an indexed collaborator-author locator and a bounded source-owner disposition before member-data activation.
+
 ## First-release scenarios
 
 Use ordinary API writes, generated clients and real Access identities. The personas are author A, unrelated signed-in

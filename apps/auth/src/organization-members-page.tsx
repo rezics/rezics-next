@@ -18,6 +18,10 @@ import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
 import { AuthNativeDepartureDialog } from './auth-native-departure-dialog';
 import { PasswordSignInFields } from './password-sign-in-fields';
+import { AuthenticatorChallengeView } from './authenticator-challenge-view';
+import { useInlineAuthenticator } from './inline-authenticator';
+import type { InlineAuthenticationProof } from './inline-reauthentication';
+import { ErrorAlert } from './alert';
 import { loadAccountSession } from './account-operations';
 import { MembershipRecoveryView } from './membership-recovery-view';
 import {
@@ -112,6 +116,7 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [reauth, setReauth] = useState(false);
+  const factor = useInlineAuthenticator(reauth);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [observed, setObserved] = useState(false);
@@ -164,8 +169,8 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
     if (recoveryVisible && !departing) recoveryHeading.current?.focus();
   }, [recoveryVisible, departing, recoveryStatus]);
   useLayoutEffect(() => {
-    if (reauth && recoveryVisible) emailInput.current?.focus();
-  }, [reauth, recoveryVisible]);
+    if (reauth && recoveryVisible && !factor.challenge) emailInput.current?.focus();
+  }, [reauth, recoveryVisible, factor.challenge]);
   useLayoutEffect(() => {
     if (revoked && !recoveryVisible && !history.length) document.getElementById('membership-current-heading')?.focus();
   }, [revoked, recoveryVisible, history.length]);
@@ -179,6 +184,7 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
 
   work.current = isUnresolvedMembership(command, observed) || (!revoked && !observed && (!!command || selecting));
   function renewActivity() {
+    factor.clear();
     pageRead.current.abort();
     pageRead.current = new AbortController();
     const version = ++lifetime.current;
@@ -217,6 +223,7 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
       setConfirmed(false);
       setEmail('');
       setPassword('');
+      factor.clear();
       setReauth(false);
       setNotice(wasUnresolved && !acknowledged ? 'unknown' : '');
       setBusy(false);
@@ -691,18 +698,27 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
       }
     }
   }
-  async function authenticate(event: FormEvent) {
+  function authenticate(event: FormEvent) {
     event.preventDefault();
+    if (email && password) void runAuthentication({ email, password });
+  }
+  async function runAuthentication(proof: InlineAuthenticationProof) {
     const isActive = activity.current;
     const readSignal = pageRead.current.signal;
-    if (!isActive() || lock.current || !accountId || !email || !password) return;
+    if (!reauth || !isActive() || lock.current || !accountId || !factor.admits(proof)) return;
     lock.current = true;
     setBusy(true);
+    setPassword('');
     try {
       const authenticated = await (command
-        ? reauthenticateMembership(command, email, password, isActive)
-        : reauthenticateMembershipSession(accountId, email, password, isActive));
+        ? reauthenticateMembership(command, proof, isActive)
+        : reauthenticateMembershipSession(accountId, proof, isActive));
       if (!isActive()) return;
+      if (typeof authenticated === 'object') {
+        factor.observe(authenticated);
+        return;
+      }
+      factor.clear();
       if (!authenticated) {
         if (command && isUnresolvedMembership(command, observed)) {
           setRecoveryStatus('unavailable');
@@ -882,8 +898,18 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
           />
         )}
 
-        {reauth ? (
-          <form onSubmit={(event) => void authenticate(event)} className="space-y-4">
+        {reauth && factor.challenge ? (
+          <AuthenticatorChallengeView
+            pending={busy}
+            message={factor.message}
+            onCancel={factor.clear}
+            onSubmit={(method, code) => {
+              if (factor.challenge) void runAuthentication({ challenge: factor.challenge, method, code });
+            }}
+          />
+        ) : reauth ? (
+          <form onSubmit={authenticate} className="space-y-4">
+            {factor.message ? <ErrorAlert>{factor.message}</ErrorAlert> : null}
             <PasswordSignInFields
               email={{
                 ref: emailInput,

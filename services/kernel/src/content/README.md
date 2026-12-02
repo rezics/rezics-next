@@ -1141,9 +1141,16 @@ revision-only, thread-only and reply decisions supply no opening-post correction
 
 ## Notifications
 
-Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `board_activity` and `moderation_decision`, using the names
+Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `board_activity`, `geo_subscription` and `moderation_decision`, using the names
 in Accounts' notification catalogue (`src/access/notification-kinds.ts`). Accounts owns the preferences and
 `notificationAllowed`. There is no email delivery in this scope.
+
+Geographic subscription notices use the existing optional send finalization and Inbox. Geo supplies a routed
+transition identity for deduplication and checks current subscription enrollment in the recipient transaction.
+The notice retains only subscription, revision, transition, target and version identifiers. Its current disclosure
+port must admit the target for the actual Inbox viewer. A denied or withdrawn target is absent from the list,
+unread count and exact read. A disclosed item links to its current catalogue Subject or discussion and carries
+a generic transition summary. The notice follows the existing retention and erasure lifecycle.
 
 An authenticated reader uses `GET` and `PUT /v1/threads/{threadId}/watch` to read their own state and watch a thread;
 `DELETE` clears only their own watch and remains available after thread access is lost. Watching requires current
@@ -1953,6 +1960,10 @@ History retains its 20-revision cursor page; label resolution adds no per-revisi
 Readers see citation units, question ID and vote revision. Only the authenticated author can receive a differing
 current vote through the existing own-vote GET. An absent, cleared or unavailable own-vote read adds no comparison.
 
+## Private favorites
+
+[Private Content favorites](private-favorites.md) owns private save and return for ordinary discussions and posts.
+
 ## Community polls
 
 A discussion author can publish one poll with a question and two to sixteen ordered choices. A choice has its
@@ -1976,6 +1987,23 @@ Account erasure pages through actor-home custody keys and removes each ballot an
 The private choice stays in the ballot row. History applies its native minimization rules to the ballot receipt
 and event. Permanent opening erasure clears the question and option targets. Restorable deletion preserves the
 poll for a later authorized restore.
+
+### Realm poll directory
+
+`GET /v1/realms/{realmId}/polls` lists open or closed polls whose discussion, opening, Board, Realm and Space
+are currently public. The caller must also retain Realm read authority and an exact `gate:community_poll_directory`
+platform grant. The response has no tally, choices, voter data or total. A sealed viewer-, Realm-, status- and
+limit-bound cursor resumes the directory when the bounded source window includes another visible result. The
+existing Thread remains the voting and closing destination.
+
+### Cost for the Realm poll directory
+
+- Touches: one Realm-scoped poll-index range, current opening and Board disclosure for the bounded candidate page,
+  and current Realm and platform authority.
+- Bound: one keyset page with at most 20 results and 41 raw keys. No tally, document body or earlier page is read.
+  Closed time and deadline use the poll's native opening rules.
+- Growth check: compare first, deep, denied and sparse pages while growing unrelated Realms and withdrawn
+  sources at three scales. Native growth evidence remains pending.
 
 ## Reviews
 
@@ -2734,8 +2762,9 @@ position.
 `content_author_item` effect handles thread creation, reply creation and ID-only post erasure and restoration with one
 guarded command in the author's partition per event. `actorId` supplies the author and the creation event's `activityAt`
 supplies its original creation time, including microseconds. Thread creation emits only `thread.created.v1`, whose
-`itemId` is the opening post; the index stores the thread identity instead, so the opening post is never a reply.
-Both discussion and review threads retain their kind, and replies retain their containing thread. Erasure and
+`itemId` is the opening post. The index records both the thread and opening post identities. Public reply
+lists exclude the opening post using the current thread. Both discussion and review threads retain
+their kind, and replies retain their containing thread. Erasure and
 restoration read the retained post's author by primary key in the thread's partition and release that connection before
 the author command. Missing posts and unchanged rows do nothing; receipts make committed replay inert and the source epoch
 and position guard rejects stale writes. No backfill is needed.
@@ -2763,7 +2792,9 @@ Each page reads at most four times its limit in candidates and returns a continu
 if filtering leaves the page empty. The signed keyset cursor binds account, list, thread kind, viewer and author
 partition epoch. Its keyset position is also encrypted so a skipped item's identity cannot be decoded from the
 continuation. Two disjoint index seeks handle timestamp ties and older rows within one combined scan budget;
-there is no offset. The thread index includes kind, while a separate partial reply index spans both thread kinds.
+there is no offset. The thread index includes kind, while a separate partial post index spans both thread kinds.
+[Profile contribution Search](../search/README.md#profile-contribution-search) consumes the same exact author
+keyset and tests at most 80 locators against their current Content heads before using ordinary Content disclosure.
 
 ## Sitemap feeds
 
@@ -4417,6 +4448,28 @@ released before another home or disclosure work. Generation/revision/native home
 and disclosure dependencies are rechecked after pages; changes refuse the page. Deadlines
 and exact LeafOptions reach both capabilities; bigint positions and epochs remain lossless.
 Production lifecycle registration belongs to live maintenance.
+
+### Realm discussion tags
+
+`GET /v1/realms/{realmId}/threadTags` requires current Realm read authority and the exact `gate:realm_thread_tags`
+platform grant. It projects explicit published discussion opening references to current public terminal `skos:Concept`
+Subjects. Replies, prose mentions, other Subject types, redirected references and private opening or container data
+supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
+The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
+Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
+The response may include a count for a fully examined tag group. Selection uses the exact tag and Realm, including
+when the tag is outside the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
+
+### Cost for Realm discussion tags
+
+- Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
+  exact Board and opening metadata, and current Realm and platform authority.
+- Bound: eight directory keys including lookahead, six count witnesses plus one lookahead per key, and twelve selected
+  discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
+  disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
+  never read.
+- Growth check: vary unrelated Realms, unrelated tags and hidden or withdrawn source rows while holding the requested
+  keyset fixed. Measure native index work for first, deep, sparse and denied reads at three scales. Evidence is pending.
 
 ## Realm Subject live lifecycle and ancestor observations
 

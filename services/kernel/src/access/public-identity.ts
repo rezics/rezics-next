@@ -93,14 +93,18 @@ async function boundAgentsForSubjects(client: Queryable, subjects: readonly stri
   return (await identitySemantic()?.accountAgentsForSubjects(client as AccessQueryClient, subjects)) ?? new Map();
 }
 
+function readPublicHandleClaim(client: Queryable, handle: string) {
+  const route = createHash('sha256').update(handle).digest().readUInt16BE(0);
+  return handleRead.run(client, { route, handle });
+}
+
 /** Resolve an active claim or live former-handle forward, then read the account on its own anchor. */
 export async function readPublicAccountByHandle(
   client: Pool,
   handle: string,
   at = new Date(),
 ): Promise<(PublicIdentity | PublicHandleIdentity | PublicAccountProfile)[]> {
-  const route = createHash('sha256').update(handle).digest().readUInt16BE(0);
-  const claim = await handleRead.run(client, { route, handle });
+  const claim = await readPublicHandleClaim(client, handle);
   if (!claim) return [];
   const forwards = claim.formerUntil !== null && Date.parse(claim.formerUntil) > at.getTime();
   if (claim.state !== 'active' && !forwards) return [];
@@ -195,6 +199,23 @@ export async function agentContributionAttribution(
   // A stale catalogue page cannot assign a live contribution to a different current binding.
   if (row.state !== 'deleted' && pointer && (!row.agentVerified || row.agentSubjectId !== subjectId)) return null;
   return contributionAttribution(row);
+}
+
+/**
+ * Observe the current handle and public contributions preference from one exact
+ * Account row, without resolving a display name, former-handle forward or biography.
+ */
+export async function readPublicAccountActivity(
+  client: Queryable,
+  route: number,
+  accountId: string,
+): Promise<{ handle: string; posts: boolean } | null> {
+  const row = await publicRead.run(client, { route, account_id: accountId });
+  if (!row || row.state !== 'active' || row.fenced || row.handle === null) return null;
+  const claim = await readPublicHandleClaim(client, row.handle);
+  if (claim?.state !== 'active' || claim.accountId !== accountId) return null;
+  const views = row.publicViews as Partial<PublicViews> | null;
+  return { handle: row.handle, posts: views?.posts === true };
 }
 
 /** Public allowlist; pending rows are hidden and deleted rows disclose only an identity tombstone. */

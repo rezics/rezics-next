@@ -300,11 +300,37 @@ credentials changes neither its kind nor its identity. [Better Auth configuratio
 [credential effects][credential-effects] and [Auth session hooks][auth-service] implement this boundary.
 
 The credential contract includes passwords, passkeys, TOTP with backup codes and account-owned keys used through
-`private_key_jwt`, available to either kind of actor. The base implements passwords and public keys for actors,
-but [passkeys.ts][passkeys] and [credential-effects.ts][credential-effects] currently restrict passkeys to a
-human's own account, and [better-auth.ts][better-auth] installs no TOTP/backup-code facility. Passkeys use
-`rp.id = rezics.com` with verified user presence/verification; operational details are in
-[Passkeys and credential freshness][auth-passkeys].
+`private_key_jwt`, available to either kind of actor. Passkeys currently require a human's own account and verified
+user presence and verification for `rp.id = rezics.com`. [Passkeys and credential freshness][auth-passkeys]
+
+### Phone authenticator and backup codes
+
+Auth keeps one verified authenticator and at most one pending setup per account. The service requires an exact direct
+`gate:account_authenticator` Global grant for setup, management and interactive factor verification. The account must
+also hold its ordinary `account:manage` authority through a consented client to manage the factor. Security shows the
+controls only for the currently signed-in and admitted owner. The Auth API accepts the interactive session of either
+actor kind. Operator openings and account-owned signing keys retain their independent credential paths.
+
+Setup shows a QR code and a manual key for a phone authenticator. The new six-digit code confirms the exact staged key
+for the reviewed account, session and factor generation. Replacement requires a code from the current authenticator
+before staging the new one. Confirmation displays ten backup codes once. Rotation accepts a current authenticator code
+and replaces the whole backup set. Disabling accepts a current authenticator code and removes the factor and backup set.
+Enable, replacement and removal advance the native Access authentication floor before the Auth transaction commits
+and retire all existing sessions. If the floor advances but Auth cannot commit, the previous factor state survives and
+the owner signs in against that state to make a new attempt.
+
+Better Auth verifies the primary password or passkey before Auth returns a five-minute opaque challenge. Auth keeps
+the original actor, client, scopes, factor generation, Access floor and presented session binding. A challenge cannot
+establish any session, refresh freshness or carry token authority by itself. The same completion boundary serves
+sign-in and step-up. Backup verification removes one keyed code digest in the same Auth transaction that consumes the
+challenge and establishes the session. TOTP verification accepts a one-step clock skew on either side and consumes the
+counter across the account, including setup confirmation and management. A previously accepted time step cannot be used
+again. Verification also shares the actor's five-attempt, five-minute budget across methods, sessions and peers. Native
+peer limiting uses the trusted transport address. Setup keys and backup codes go only in private no-store replies.
+Completed MFA records the verified primary followed by `otp` and `mfa` with the completion time in the native session.
+[Native authenticator evidence](goals/accounts.capabilities.md#phone-authenticator-and-backup-codes)
+
+### Credential freshness and recovery
 
 Passkey label rename binds the reviewed human account and exact credential ID, changes only the label, and preserves
 sessions and the authentication floor. Its bounded acknowledgement confirms only the submitted label; a deliberate
@@ -375,9 +401,9 @@ unchanged.
 
 Delegation never impersonates another account. `requested_by` is a verified assignment reference; `act` is
 reserved for RFC 8693 exchange, not attribution of the delegator. Own-key sign-in produces short-lived tokens,
-not personal access tokens. Device authorization and CIBA are the contract's cross-device approval mechanisms;
-the base currently exposes neither, and token exchange is unsupported and `act` rejected by
-[Auth][auth-service] and the [kernel verifier][authenticate]. See [Public HTTP contract][auth-http].
+not personal access tokens. Device authorization provides cross-device approval for the first-party Launcher.
+CIBA and token exchange remain unsupported. [Auth][auth-service] and the [kernel verifier][authenticate] reject
+`act`. See [Public HTTP contract][auth-http].
 
 Refresh rotation is linearized per family across processes: reuse permanently revokes that family, including a
 child racing with replay, and triggers Access invalidation. The approved provider patch uses an exact family
@@ -397,7 +423,29 @@ and container. See [Website client][auth-website], [session routes][web-session-
 Keep account, operator, credential, client and grant distinct. The website, importer, launcher and CLI are
 first-party clients with standing consent within their registered scope ceilings, visible as product sessions in
 Security. Third-party clients require explicit consent and can be revoked. A client or signed-in identity confers
-no resource grant. Device authorization for Launcher/CLI remains unimplemented.
+no resource grant.
+
+### Launcher device authorization
+
+The headless Launcher CLI can use [OAuth 2.0 Device Authorization Grant](https://www.rfc-editor.org/rfc/rfc8628.html)
+to read the selected human's Library. A trusted issuer operator registers `rezics-launcher` with the exact scopes
+`library_entry:list` and `progress_session:list`. The browser actor requires an explicit direct Global
+`gate:device_authorization` grant. The gate starts closed and the issuer checks it again during approval and
+redemption. Library visibility and the ordinary Library and Progress gates and grants still apply independently.
+
+The CLI displays the issuer's verification URL and a ten-minute user code. The user signs in to Auth in a browser,
+enters the code and reviews the registered Launcher name, selected account and scopes before choosing Allow or
+Deny. No code travels in a URL. The review is bound to the exact human browser session. Another account or a
+replacement session needs its own explicit review. Automated and operator-opened sessions cannot approve.
+
+The CLI polls using a separate high-entropy code, starting after five seconds and slowing down on early polls.
+Approval can establish one native Launcher session and one API bearer. The issuer copies the browser session's
+verified authentication time, methods and epoch, then signs with the existing API issuer and audience. The CLI holds
+the bearer in memory for the command. It has no refresh token, and the Launcher session appears in Security for
+the lifetime of the bearer, up to five minutes. An explicit revocation through Launcher or the selected Security
+session advances the existing Access account floor before cleaning up the Launcher session. Other sessions and
+tokens at that earlier epoch for the same account require sign-in again. Other accounts retain their sessions.
+See [issuer protocol](../services/auth/README.md#device-authorization).
 
 The platform-owned importer authenticates as its automated actor through the ordinary key/token endpoint.
 Its adopted authorities are `subject:create`, `subject:batch_write`, `source_fence:read` and

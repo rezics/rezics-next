@@ -5,6 +5,7 @@ export const authUiPagePaths = new Set([
   '/login',
   '/signup',
   '/consent',
+  '/device',
   '/recovery',
   '/security',
   '/step-up',
@@ -54,12 +55,14 @@ const nativePaths = new Set([
 ]);
 
 const nativePrefixes = [
+  '/device/',
   '/.well-known/',
   '/authorize/',
   '/logout/',
   '/signin/',
   '/sessions/',
   '/email-change/',
+  '/authenticator/',
   '/passkeys/',
   '/api/',
   '/oauth2/',

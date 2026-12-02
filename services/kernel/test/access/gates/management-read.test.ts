@@ -204,7 +204,11 @@ describe('Exact current direct Global exposure management authority reads bounde
         }),
       ),
     ].sort();
-    expect(page.exposureGroups.map((item: { group: string }) => item.group)).toEqual(installed);
+    const studioGroups = ['studio_book_import', 'studio_device_drafts'];
+    const configured = [...new Set([...installed, ...studioGroups])].sort();
+    expect(page.exposureGroups.map((item: { group: string }) => item.group)).toEqual(configured);
+    for (const group of studioGroups)
+      expect(page.exposureGroups).toContainEqual({ group, open: false, at: expect.any(String) });
     expect(page.next).toBeNull();
     for (const item of page.exposureGroups) {
       expect(Object.keys(item).sort()).toEqual(['at', 'group', 'open']);
@@ -221,7 +225,7 @@ describe('Exact current direct Global exposure management authority reads bounde
       }),
     );
     expect((await discovery.json()).admitted).toContain(groups[0]);
-    expect((await nativeRead(await identity(), {})).exposureGroups.length).toBe(Math.min(20, installed.length));
+    expect((await nativeRead(await identity(), {})).exposureGroups.length).toBe(Math.min(20, configured.length));
   });
 
   test('one temporal opening query covers a full authorized page of installed groups', async () => {

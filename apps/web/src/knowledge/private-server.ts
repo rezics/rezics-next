@@ -33,11 +33,15 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
+import { lookupIdentity } from '../accounts/resource-access/data';
+import { readPageAuthors } from '../identity/read';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { cookie, SESSION_COOKIE } from '../session/cookies';
 import { isSessionUnavailableError } from '../session/unavailable';
 import {
+  admitKnowledgeOutline,
+  KNOWLEDGE_NAVIGATION_PAGE_LIMIT,
   parseKnowledgeNavigationCursor,
   readKnowledgeOutline,
   readKnowledgeOwnedNotebooks,
@@ -45,6 +49,9 @@ import {
   type KnowledgeOwnedNotebooksRead,
 } from './navigation.ts';
 import {
+  admitKnowledgePrivateHead,
+  admitKnowledgeRevisionResult,
+  knowledgeRevisionBody,
   createKnowledgePrivateDocument,
   createKnowledgePrivateNotebook,
   isKnowledgeId,
@@ -83,6 +90,7 @@ import {
 } from './navigation-read';
 
 import {
+  admitKnowledgeHistoryComparison,
   parseKnowledgeHistoryCursor,
   parseKnowledgeHistoryPair,
   readKnowledgeHistory,
@@ -91,6 +99,20 @@ import {
   type KnowledgeHistoryCompareRead,
 } from './history';
 import { parseKnowledgeBacklinksRequest, readKnowledgeBacklinks, type KnowledgeBacklinksRead } from './backlinks-read';
+
+import {
+  admitKnowledgeCollaboration,
+  admitKnowledgeCollaborationIdentity,
+  admitKnowledgeCollaborators,
+  collaborationReadFailure,
+  isKnowledgeCollaboratorRole,
+  KNOWLEDGE_COLLABORATOR_PAGE_SIZE,
+  normalizeKnowledgeCollaboratorHandle,
+  type KnowledgeCollaborationRead,
+  type KnowledgeCollaboratorChangeResult,
+  type KnowledgeCollaboratorLookup,
+  type KnowledgeCollaboratorsRead,
+} from './notebook-collaboration';
 
 const domain = 'rezics:knowledge-private-visit:v1';
 const tokenPattern = /^[A-Za-z0-9_-]{1,8192}$/;
@@ -1135,4 +1157,250 @@ export const inspectKnowledgePrivateReferenceRequest = createServerFn({ method: 
       accountId: identity.viewer,
       authorization: identity.authorization,
     });
+  });
+
+function collaborationVisit(value: unknown) {
+  if (!record(value)) throw new Error('Invalid Knowledge collaboration visit');
+  return { notebookId: boundedId(value.notebookId, 'notebook'), expected: expectedSession(value.expected) };
+}
+
+export const readKnowledgeCollaborationVisit = createServerFn({ method: 'POST' })
+  .validator(collaborationVisit)
+  .handler(async ({ data }): Promise<KnowledgeCollaborationRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      const result = await kernelClient()
+        .knowledge.notebooks({ notebookId: data.notebookId })
+        .collaboration.get({ headers: { authorization: identity.authorization }, fetch: notebookFetch });
+      return result.status === 200 && !result.error
+        ? admitKnowledgeCollaboration(result.data, data.notebookId)
+        : collaborationReadFailure(result.status);
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const readKnowledgeCollaboratorsVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const visit = collaborationVisit(value);
+    if (!record(value)) throw new Error('Invalid Knowledge collaborators visit');
+    return { ...visit, cursor: navigationCursor(value.cursor) };
+  })
+  .handler(async ({ data }): Promise<KnowledgeCollaboratorsRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      const client = kernelClient(undefined, identity.authorization);
+      const result = await client
+        .accounts({ accountId: identity.viewer })
+        .knowledge.notebooks({ notebookId: data.notebookId })
+        .collaborators.get({
+          query: { limit: KNOWLEDGE_COLLABORATOR_PAGE_SIZE, ...(data.cursor === null ? {} : { cursor: data.cursor }) },
+          fetch: notebookFetch,
+        });
+      if (result.error || result.status !== 200) return collaborationReadFailure(result.status);
+      const page = admitKnowledgeCollaborators(result.data);
+      if (!page) return { state: 'unavailable' };
+      const authors = await readPageAuthors(
+        client,
+        page.collaborators.map((row) => row.accountId),
+        getRequest().signal,
+      );
+      return {
+        state: 'ready',
+        credential: await captureCredential(getRequest(), identity),
+        page: {
+          ...page,
+          collaborators: page.collaborators.map((row) => {
+            const account = admitKnowledgeCollaborationIdentity(authors?.[row.accountId]);
+            return account?.accountId === row.accountId ? { ...row, identity: account } : row;
+          }),
+        },
+      };
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const lookupKnowledgeCollaborator = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || typeof value.handle !== 'string') throw new Error('Invalid collaborator account lookup');
+    const handle = normalizeKnowledgeCollaboratorHandle(value.handle);
+    if (!handle) throw new Error('Invalid collaborator handle');
+    return { expected: expectedSession(value.expected), handle };
+  })
+  .handler(async ({ data }): Promise<KnowledgeCollaboratorLookup> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      const account = admitKnowledgeCollaborationIdentity(
+        await lookupIdentity(kernelClient(), identity.authorization, data.handle, getRequest().signal),
+      );
+      return account && account.accountId !== identity.viewer
+        ? { state: 'ready', identity: account }
+        : { state: 'missing' };
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const changeKnowledgeCollaborator = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || !(value.role === null || isKnowledgeCollaboratorRole(value.role)))
+      throw new Error('Invalid collaborator role change');
+    return {
+      notebookId: boundedId(value.notebookId, 'notebook'),
+      accountId: boundedId(value.accountId, 'collaborator'),
+      role: value.role,
+      binding: commandBinding(value),
+    };
+  })
+  .handler(async ({ data }): Promise<KnowledgeCollaboratorChangeResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = await commandIdentity(data.binding);
+    if ('state' in identity) return { state: identity.state };
+    const client = kernelClient();
+    const member = client
+      .accounts({ accountId: identity.viewer })
+      .knowledge.notebooks({ notebookId: data.notebookId })
+      .collaborators({ collaboratorId: data.accountId });
+    const options = {
+      headers: {
+        authorization: identity.authorization,
+        'idempotency-key': JSON.stringify(data.binding.idempotencyKey),
+      },
+      fetch: notebookFetch,
+    };
+    try {
+      const result =
+        data.role === null ? await member.delete(undefined, options) : await member.put({ role: data.role }, options);
+      if (!result.response || result.status >= 500 || result.status === 409) return { state: 'uncertain' };
+      if (result.status === 401 || result.status === 403 || result.status === 404)
+        return collaborationReadFailure(result.status);
+      if (result.status !== 200) return { state: 'rejected' };
+      if (result.error || result.data?.accountId !== data.accountId || result.data.role !== data.role)
+        return { state: 'uncertain' };
+      return { state: 'acknowledged' };
+    } catch (error) {
+      return isPlatformClosedError(error) ? { state: 'unavailable' } : { state: 'uncertain' };
+    }
+  });
+
+export const readKnowledgeCollaborativeOutline = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const visit = collaborationVisit(value);
+    if (!record(value)) throw new Error('Invalid collaborative outline request');
+    return {
+      ...visit,
+      cursor: navigationCursor(value.cursor),
+      parentPlacementId: parentPlacement(value.parentPlacementId),
+    };
+  })
+  .handler(async ({ data }): Promise<KnowledgeOutlineRead | ClosedIdentity> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return identity;
+    try {
+      const result = await kernelClient()
+        .knowledge.notebooks({ notebookId: data.notebookId })
+        .collaboration.outline.get({
+          query: {
+            limit: KNOWLEDGE_NAVIGATION_PAGE_LIMIT,
+            ...(data.cursor === null ? {} : { cursor: data.cursor }),
+            ...(data.parentPlacementId === null ? {} : { parentPlacementId: data.parentPlacementId }),
+          },
+          headers: { authorization: identity.authorization },
+          fetch: notebookFetch,
+        });
+      return admitKnowledgeOutline(result.status, result.error ? null : result.data, data);
+    } catch {
+      return { state: 'unavailable', status: 503 };
+    }
+  });
+
+export const readKnowledgeCollaborativeHead = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid collaborative Knowledge read');
+    return { address: address(value.address), expected: expectedSession(value.expected) };
+  })
+  .handler(async ({ data }): Promise<KnowledgePrivateVisitRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) {
+      return identity.state === 'unavailable' ? { state: 'unavailable', status: 503 } : { state: identity.state };
+    }
+    try {
+      const result = await kernelClient()
+        .knowledge.notebooks({ notebookId: data.address.notebookId })
+        .collaboration.documents({ documentId: data.address.documentId })
+        .get({ headers: { authorization: identity.authorization }, fetch: notebookFetch });
+      const head = await admitKnowledgePrivateHead(result.status, result.error ? null : result.data, {
+        ...data.address,
+        accountId: identity.viewer,
+      });
+      if (head.state !== 'ready') return head;
+      return {
+        ...head,
+        viewer: identity.viewer,
+        csrfToken: identity.csrfToken,
+        credential: await captureCredential(getRequest(), identity),
+      };
+    } catch {
+      return { state: 'unavailable', status: 503 };
+    }
+  });
+
+export const reviseKnowledgeCollaborativeHead = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid collaborative Knowledge revision');
+    return { ...reviseInput(value), notebookId: boundedId(value.notebookId, 'notebook') };
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = await commandIdentity(data);
+    if ('state' in identity) return identity;
+    try {
+      const result = await kernelClient()
+        .knowledge.notebooks({ notebookId: data.notebookId })
+        .collaboration.documents({ documentId: data.documentId })
+        .patch(knowledgeRevisionBody(data), {
+          headers: { authorization: identity.authorization, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
+          fetch: notebookFetch,
+        });
+      return admitKnowledgeRevisionResult(result);
+    } catch (error) {
+      return isPlatformClosedError(error)
+        ? { state: 'unavailable' as const, status: 503 }
+        : { state: 'uncertain' as const };
+    }
+  });
+
+export const readKnowledgeCollaborativeComparison = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid collaborative Knowledge comparison');
+    const pair = parseKnowledgeHistoryPair(value.pair);
+    if (!pair) throw new Error('Invalid Knowledge comparison pair');
+    return { address: address(value.address), expected: expectedSession(value.expected), pair };
+  })
+  .handler(async ({ data }): Promise<KnowledgeHistoryCompareRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return identity;
+    try {
+      const result = await kernelClient()
+        .knowledge.notebooks({ notebookId: data.address.notebookId })
+        .collaboration.documents({ documentId: data.address.documentId })
+        .compare.get({ query: data.pair, headers: { authorization: identity.authorization }, fetch: notebookFetch });
+      return await admitKnowledgeHistoryComparison(result.status, result.error ? null : result.data, {
+        ...data.address,
+        ...data.pair,
+        accountId: identity.viewer,
+      });
+    } catch {
+      return { state: 'unavailable', status: 503 };
+    }
   });

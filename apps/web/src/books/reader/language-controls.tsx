@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Check } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { bookPreferredLanguages, type BookLanguageSource } from './languages';
 import { createBookLanguageVisit } from './language-state';
@@ -28,6 +29,7 @@ export function BookLanguageControls({
   const state = useSyncExternalStore(visit.subscribe, visit.getSnapshot, visit.getSnapshot);
   useLayoutEffect(() => visit.connect(), [visit]);
   const options = { locale: locale as never };
+  const selectedLanguage = page.address.languagePreference?.language;
   const preferred = () =>
     page.address.languagePreference?.preferredLanguages ??
     bookPreferredLanguages(typeof navigator === 'undefined' ? [] : navigator.languages);
@@ -55,12 +57,14 @@ export function BookLanguageControls({
           type="button"
           variant="outline"
           className={control}
+          aria-pressed={selectedLanguage === null}
           disabled={state.state === 'selecting' || state.state === 'retired'}
           onClick={(event) =>
             void visit.choose({ language: null, preferredLanguages: preferred() }, event.detail === 0)
           }
         >
           {m.book_reader_language_automatic({}, options)}
+          {selectedLanguage === null && <Check aria-hidden="true" />}
         </Button>
         {state.state === 'loading' || state.state === 'selecting' ? (
           <p role="status">{m.book_reader_language_loading({}, options)}</p>
@@ -86,8 +90,8 @@ export function BookLanguageControls({
                 <Button
                   type="button"
                   variant="ghost"
-                  className={`${control} h-auto min-h-7 w-full justify-start gap-3`}
-                  aria-pressed={page.address.selection.bodyLanguage === choice.language}
+                  className={`${control} w-full justify-start gap-3`}
+                  aria-pressed={selectedLanguage === choice.language}
                   onClick={(event) =>
                     void visit.choose(
                       { language: choice.language, preferredLanguages: preferred() },
@@ -97,6 +101,7 @@ export function BookLanguageControls({
                 >
                   <bdi>{choice.language}</bdi>
                   <span lang={choice.language}>{choice.title}</span>
+                  {selectedLanguage === choice.language && <Check aria-hidden="true" />}
                 </Button>
               </li>
             ))}

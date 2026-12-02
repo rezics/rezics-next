@@ -1,5 +1,5 @@
 import type { Pool, QueryResultRow } from 'pg';
-import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
+import { readConceptSubjectIds, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import {
   createRealmSubjectCandidates,
   realmSubjectHome,
@@ -11,6 +11,7 @@ import {
 export type RealmSubjectCut = CandidateVersion & Readonly<{ route: number; generation: string; upper: string | null }>;
 type Pending = Omit<RealmSubjectCandidate, 'original' | 'terminal' | 'identityEpoch' | 'active'> & {
   subjects: string[];
+  publicOpening: boolean;
 };
 type Census = {
   generation: string;
@@ -121,7 +122,13 @@ export function createRealmSubjectCensus(pool: Pool) {
         }
         // Semantic alone determines terminals. An unavailable mapping remains a structural
         // original, with unresolved coverage; it is never silently treated as a self mapping.
-        const mapping = (await readIdentityMappings(pool, [original]))[0]!;
+        const [mappings, concepts] = await Promise.all([
+          readIdentityMappings(pool, [original]),
+          pending.publicOpening
+            ? readConceptSubjectIds(pool, [original], deadline)
+            : Promise.resolve(new Set<string>()),
+        ]);
+        const mapping = mappings[0]!;
         await candidates.write(
           {
             realm: pending.realm,
@@ -132,6 +139,7 @@ export function createRealmSubjectCensus(pool: Pool) {
             kind: pending.kind,
             original,
             active: true,
+            publicConcept: concepts.has(original),
             terminal: mapping.state === 'mapped' ? mapping.terminal : null,
             identityEpoch: mapping.state === 'mapped' ? mapping.epoch.toString() : null,
           },
@@ -149,14 +157,18 @@ export function createRealmSubjectCensus(pool: Pool) {
         board: string;
         kind: 'discussion' | 'review';
         subjects: string[];
+        public_opening: boolean | null;
       }>(
         route,
         deadline,
         `WITH next AS MATERIALIZED (
-          SELECT thread_id,first_post_id,board_id,kind FROM content.thread
+          SELECT thread_id,first_post_id,board_id,kind,visibility,availability FROM content.thread
           WHERE route=$1 AND thread_id>$2::uuid AND thread_id<=$3::uuid ORDER BY thread_id LIMIT 1
         ) SELECT n.thread_id AS thread,n.first_post_id AS opening,p.head_revision_id AS revision,
-          n.board_id AS board,n.kind,COALESCE(r.subject_ids,'{}'::uuid[]) AS subjects
+          n.board_id AS board,n.kind,COALESCE(r.subject_ids,'{}'::uuid[]) AS subjects,
+          n.kind='discussion' AND n.visibility='published' AND n.availability='available'
+            AND p.visibility='published' AND p.availability='available' AND p.deleted_at IS NULL
+            AND r.availability='available' AS public_opening
           FROM next n LEFT JOIN content.post p ON p.route=$1 AND p.thread_id=n.thread_id AND p.post_id=n.first_post_id
           LEFT JOIN content.revision r ON r.route=$1 AND r.thread_id=n.thread_id
             AND r.post_id=n.first_post_id AND r.revision_id=p.head_revision_id`,
@@ -170,10 +182,11 @@ export function createRealmSubjectCensus(pool: Pool) {
         // A not-yet-complete native opening cannot be certified by this census.
         return 'unknown';
       }
-      const board = await point<{ realm: string | null }>(
+      const board = await point<{ realm: string | null; public_discussion: boolean }>(
         realmSubjectRoute(next.board),
         deadline,
-        `SELECT realm_id AS realm FROM content.board WHERE route=$1 AND board_id=$2`,
+        `SELECT realm_id AS realm, visibility='published' AND purpose='discussion' AS public_discussion
+         FROM content.board WHERE route=$1 AND board_id=$2`,
         [realmSubjectRoute(next.board), next.board],
       );
       if (!board) return 'unknown';
@@ -184,7 +197,16 @@ export function createRealmSubjectCensus(pool: Pool) {
           route,
           state,
           deadline,
-          { ...next, opening: next.opening, revision: next.revision, realm: board.realm },
+          {
+            thread: next.thread,
+            opening: next.opening,
+            revision: next.revision,
+            board: next.board,
+            kind: next.kind,
+            subjects: next.subjects,
+            realm: board.realm,
+            publicOpening: next.public_opening === true && board.public_discussion,
+          },
           state.after_id,
           0,
         );

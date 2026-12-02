@@ -105,8 +105,8 @@ import {
   KnowledgeStructureHistorySchema,
 } from './knowledge-schemas.ts';
 
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
-const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+export const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
+export const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
 function idParams() {
   return memoizedValue(idParams, () => t.Object({ id: KnowledgeIdSchema }, { additionalProperties: false }));
 }
@@ -129,8 +129,8 @@ function notebookParams() {
   );
 }
 const readSecurity: Record<string, string[]>[] = [{}, { bearerAuth: [] }];
-const writeSecurity = [{ bearerAuth: [] }];
-const writeRate = () => defineRateLimit({ family: 'write', units: 1 });
+export const writeSecurity = [{ bearerAuth: [] }];
+export const writeRate = () => defineRateLimit({ family: 'write', units: 1 });
 const PORTABILITY_BODY_HEADROOM = 65_536;
 function portabilityDetail(operationId: string, write: boolean, byteLimit?: number) {
   return {
@@ -144,12 +144,12 @@ function portabilityDetail(operationId: string, write: boolean, byteLimit?: numb
     security: writeSecurity,
   };
 }
-const sessionComponent = (anchor: AnchoredPosition) => ({
+export const sessionComponent = (anchor: AnchoredPosition) => ({
   partition: anchor.partition.partitionNo,
   epoch: anchor.epoch,
   position: anchor.position,
 });
-function failures() {
+export function failures() {
   return memoizedValue(failures, () => ({
     400: problemSchema('invalid_request', 'invalid_cursor'),
     401: problemSchema('authentication_required', 'invalid_credentials'),
@@ -172,7 +172,7 @@ function failures() {
   }));
 }
 
-async function operation<T>(run: () => Promise<T>): Promise<T> {
+export async function operation<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -192,7 +192,7 @@ async function operation<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-function commandContext(request: Request, deadline: number) {
+export function commandContext(request: Request, deadline: number) {
   return {
     deadline,
     idempotencyKey: idempotencyKeyOf(request.headers.get(IDEMPOTENCY_HEADER)),
@@ -200,12 +200,12 @@ function commandContext(request: Request, deadline: number) {
   };
 }
 
-function requireAccount(actor: import('../request/access.ts').Actor) {
+export function requireAccount(actor: import('../request/access.ts').Actor) {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   return actor;
 }
 
-function knowledgePageInput(query: Readonly<{ limit?: string | number; cursor?: string }>) {
+export function knowledgePageInput(query: Readonly<{ limit?: string | number; cursor?: string }>) {
   return {
     ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
     ...(query.cursor === undefined ? {} : { cursor: query.cursor }),

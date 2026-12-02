@@ -2,6 +2,7 @@ const pageRoutes = [
   '/login',
   '/signup',
   '/consent',
+  '/device',
   '/recovery',
   '/security',
   '/step-up',

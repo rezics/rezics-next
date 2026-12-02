@@ -13,7 +13,27 @@ All eight locale, phone390/desktop1280 and light/dark globals apply. Native acce
 The illustrated Books Zone index is `apps/web/src/stories/zones/books.stories.tsx#Index`
 at `pages-books-catalogue--anonymous-browse`.
 
+## apps/web/src/routes/check-in.tsx
+
+The [installed Check-in contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
+owns attendance, XP grants and correction disclosure. The routed synthetic stories share the same IDs at
+`desktop1280` and `phone390`. Built-index and browser acceptance are pending.
+
+| State | Viewer | CSF export | Story ID |
+| --- | --- | --- | --- |
+| Eligible for attendance and a separate XP claim | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#Eligible | `pages-account-check-in--eligible` |
+| Already checked in and claimed | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#CheckedIn | `pages-account-check-in--checked-in` |
+| Award and both correction reasons | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#RecentXpActivity | `pages-account-check-in--recent-xp-activity` |
+| Independent Global and Space state | Member with both XP grants | apps/web/src/stories/account/check-in/check-in.stories.tsx#SiteAndSpace | `pages-account-check-in--site-and-space` |
+| Attendance and history denied | Signed-in viewer denied in both scopes | apps/web/src/stories/account/check-in/check-in.stories.tsx#Denied | `pages-account-check-in--denied` |
+| Space attendance available with its XP gate closed | Member with Global XP grant only | apps/web/src/stories/account/check-in/check-in.stories.tsx#SpaceXpNotGranted | `pages-account-check-in--space-xp-not-granted` |
+| Read and attendance request recovery | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#Retry | `pages-account-check-in--retry` |
+
 ## Content routes
+
+- `/favorites` uses the shared Favorites list in `apps/web/src/stories/community/favorites/private-favorites.stories.tsx#PrivateList`
+  and `#Empty`. The populated fixture covers private notes, manual order, date sort, removal, exact post links
+  and withheld sources at `interfaces-community-favorites--private-list`.
 
 - `/studio` mounts the actual signed-in entry with a constructed inventory response in `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Empty`, `apps/web/src/stories/content/studio/studio-entry.stories.tsx#NewDraft` and `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Unavailable`.
 - `/editions`, `/editions/new` and `/editions/$id` have the routed examples `apps/web/src/stories/content/editions/creator-editions.stories.tsx#Editions`, `apps/web/src/stories/content/editions/edition-publication.stories.tsx#Selection` and `apps/web/src/stories/content/editions/content-edition.stories.tsx#Published`.
