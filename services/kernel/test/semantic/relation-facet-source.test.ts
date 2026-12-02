@@ -7,7 +7,7 @@ import * as semanticSource from '../../src/semantic/search-source.ts';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
@@ -18,6 +18,7 @@ import {
   type RelationFacetProbe as SharedRelationFacetProbe,
 } from '../../src/search/source.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import readReleaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { capture, costOf, withoutCatalogStatements, openGrowthDatabase } from '../support/growth.ts';
 import { createRealAccess } from './real-access.ts';
@@ -777,7 +778,21 @@ test('selected credits keep their historical definitions and honor active facet 
   };
   const match = source.matchRelationFacets!;
   const partition = subjectPartition(book.id);
-  expect(await match(partition, [probe])).toEqual([true]);
+  const readProbe = async () => {
+    let releaseReads = 0;
+    const matches = await withQueryAccounting(
+      {
+        query(sql, _operands, dispatch) {
+          if (sql === readReleaseBodies.sql) releaseReads++;
+          return dispatch();
+        },
+        connection: (dispatch) => dispatch(),
+      },
+      () => match(partition, [probe]),
+    );
+    return { matches, releaseReads };
+  };
+  expect(await readProbe()).toEqual({ matches: [true], releaseReads: 0 });
   const original = (await activeRelease(pool))!;
   for (const change of ['compatible', 'facet', 'qualifier']) {
     const replacement = structuredClone(original.release);
@@ -801,8 +816,10 @@ test('selected credits keep their historical definitions and honor active facet 
       await post(`/v1/definitions/releases/${published.digest}:activate`, {
         expected_head: (await activeRelease(pool))!.head,
       });
-      expect(await match(partition, [probe])).toEqual([change === 'compatible' ? true : 'not_proven']);
-      if (change !== 'compatible') {
+      if (change === 'compatible') {
+        expect(await readProbe()).toEqual({ matches: [true], releaseReads: 1 });
+      } else {
+        expect(await match(partition, [probe])).toEqual(['not_proven']);
         const current = await source.read(partition, [book.id]);
         expect(values(current.subjects[0]!, probe.property)).toEqual([]);
       }
