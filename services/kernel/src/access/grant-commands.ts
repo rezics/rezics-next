@@ -3,6 +3,8 @@ import { authoritativeTimeValue, currentCommand, type CommandOutcome } from '../
 import type { Access, Resource } from '../request/access.ts';
 import { accessRoot } from './derived-access.ts';
 import { grantSubject, type PublicGrantSubject } from './grant-subject.ts';
+import { isPlatformResource } from './governance-reach.ts';
+import { DEVICE_AUTHORIZATION_GATE_ACTION } from './gates/catalogue.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
 import roleStatement from './role-grant-mutate.sql';
 import { grantCommand, validActions, validResource, type GrantCommandContext } from './grant-command.ts';
@@ -102,6 +104,12 @@ export function createGrantCommands(config: {
     const actions = [...new Set(input.actions)].sort();
     const oldActions = previous ? [...new Set(previous.actions)].sort() : [];
     if (new Set([...actions, ...oldActions]).size > 1000) throw new GrantDeniedError();
+    if (
+      operation !== 'revoke' &&
+      actions.includes(DEVICE_AUTHORIZATION_GATE_ACTION) &&
+      (!isPlatformResource(input.resource) || subject.kind !== 'identity' || subject.role !== '')
+    )
+      throw new GrantDeniedError();
     const selfRenunciation =
       operation === 'revoke' &&
       context.actor.kind === 'account' &&

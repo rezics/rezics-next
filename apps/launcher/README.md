@@ -17,6 +17,7 @@ the executable imports it. An MSVC build with a statically linked loader package
 | Setting                      | Purpose                                                                                                                                       |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `REZICS_CATALOG_URL`         | Kernel origin or API base URL. Defaults to `https://api.rezics.com`.                                                                          |
+| `REZICS_AUTH_URL`            | Issuer origin for headless device authorization. Defaults to `https://auth.rezics.com`.                                                       |
 | `REZICS_WEB_URL`             | Web origin for linked game pages. Defaults to `https://rezics.com`.                                                                           |
 | `REZICS_MINECRAFT_CLIENT_ID` | Approved Microsoft public application ID for Minecraft sign-in. Set it when starting development Launcher or when creating a Windows package. |
 | `REZICS_OVERLAY_PATH`        | Override the Overlay executable for development or packaging. Desktop checks can point Launcher at a protocol fixture with this setting.      |
@@ -41,13 +42,14 @@ Keep this folder private to your OS account. The host holds one write lock per d
 `search-vn`, `search-vn-batch`, `discover-vn`, `inspect-vn`, `import-vn`, `link-vn` and the [backup commands](#backups-without-a-window)
 connect to the running host when it owns that folder. `serve` runs the same automation service in a terminal
 while the desktop is closed.
-Local script execution with `run` uses an exclusive host. `read-library` can run with a desktop or terminal
-host already open for the same profile.
+Local script execution with `run` uses an exclusive host. `read-library` and `read-library-device` can run with
+a desktop or terminal host already open for the same profile.
 
 ```sh
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data list-installed
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data serve
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data read-library /absolute/library-query.json
+bun run --cwd apps/launcher host --data-dir /absolute/launcher-data read-library-device /absolute/library-query.json
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data discover-vn /absolute/galgames
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data inspect-vn /absolute/games.json
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data import-vn /absolute/selected-games.json
@@ -69,7 +71,7 @@ Run the host with `--commands` to read its versioned JSON command list. It inclu
 form, owning bundled plugin when applicable, and whether it requires a running host. Commands with
 `"stdin": "json"` accept `-` in place of the file path. Send one UTF-8 JSON value of up to 16 MiB.
 Relative paths in piped JSON resolve from the host command's working directory. For file input they resolve
-from the directory containing the JSON file. `read-library` uses a query file and advertises
+from the directory containing the JSON file. Both Library commands use a query file. `read-library` advertises
 `"stdin": "credential"`. `--help` prints the command names for terminal use. Both options work without a profile.
 
 ```sh
@@ -117,10 +119,18 @@ Use `search-vn-batch` with a JSON array of up to 100 strings, such as
 the query and its `matches` array, which can be empty. A row error includes a message and sets exit status
 `2`. Every result includes the input index. Use the IDs from reviewed matches in `link-vn`.
 
-The `read-library` query file takes `kind` as `visual-novels` or `video-games`, an optional `cursor`, and
-an optional `installedOnly` boolean. Supply a short-lived REZICS bearer credential with `library_entry:list` and
-`progress_session:list` through standard input. Kernel must expose Personal Library and Reading Progress for the
-caller. Embedders can provide `readRezicsLibraryToken` on the host options. The command reads
+The Library query file takes `kind` as `visual-novels` or `video-games`, an optional `cursor`, and
+an optional `installedOnly` boolean. Kernel must expose Personal Library and Reading Progress for the caller.
+`read-library-device` displays an issuer URL and a short code on standard error. Open that address in a browser,
+sign in, enter the code and verify the displayed account and permissions before deciding whether to approve.
+The account needs a platform grant for Launcher device authorization. The command keeps its short-lived credential
+in memory for the read and handles cancellation with Ctrl+C. When you need to revoke the session through Auth,
+append `--revoke` after the query file. Revocation advances the account's authentication floor and can invalidate
+other active API tokens for that account.
+For the development stack, set `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` to the issuer and Kernel loopback HTTP origins.
+
+For `read-library`, supply a short-lived bearer credential with `library_entry:list` and `progress_session:list`
+through standard input. Embedders can provide `readRezicsLibraryToken` on the host options. Each command reads
 one Kernel page in its own process. For a page with entries, it queries the running host for the local
 installation list or opens the profile if it is free. It joins by Subject and applies the Installed filter
 locally. Continue with `next` even when a filtered page is empty. An unavailable profile returns
@@ -129,8 +139,8 @@ page and sets `installationsUnavailable: true`. In that case, empty `installatio
 could not be read.
 When Kernel reports `semantic_not_ready` for the full shelf view, the command retries that page in the basic
 view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
-The command keeps credentials in its own process memory. [Launcher device authorization](../../docs/accounts.md#4-clients-consent-requests-and-permission)
-remains pending, so the desktop opens the Web Library for interactive sign-in.
+Both commands keep credentials in their own process memory.
+[REZICS account clients and consent](../../docs/accounts.md#4-clients-consent-requests-and-permission)
 
 ### Organize local installations without a window
 
@@ -182,7 +192,7 @@ the Overlay and work after game exit.
 | Command                   | Argument and result                                                                                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `start-game`              | Instance ID from `list-installed`. Returns the new session after the game process starts. A Minecraft instance needs the usual installation and account preparation. |
-| `quit-host`               | No argument. Schedules a terminal host started by `serve` to exit after its game, after-exit work and preparation. Returns `{"status":"quitting"}`.               |
+| `quit-host`               | No argument. Schedules a terminal host started by `serve` to exit after its game, after-exit work and preparation. Returns `{"status":"quitting"}`.                  |
 | `game-status`             | No argument. Returns the current `session` or `null`, host `work` state and `overlay` status.                                                                        |
 | `launch-report`           | Instance ID. Returns the last launch state, exit code, signal and optional issue kind and recovery action, or `null` before the first launch.                        |
 | `launch-log`              | Instance ID. Returns the same filtered text as **Copy diagnostics**, or `null` before the first launch.                                                              |

@@ -34,13 +34,16 @@ export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
+export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
 
-/** Private reward and contribution groups require the account's exact platform grant. */
+/** Grant-only groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
+    group === DEVICE_AUTHORIZATION_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_SPACE_XP_GATE
   );
