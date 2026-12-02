@@ -275,22 +275,21 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       const venues = await createZone(venueZone);
       const zone = (id: string) =>
         post(reader, `/v1/zones/${id}:readPage`, { target: { route: '' }, languages: ['en'] });
+      const readyZone = (id: string) =>
+        ready(
+          () => zone(id),
+          (reply) =>
+            reply.status !== 202 &&
+            !(
+              reply.status === 503 &&
+              ['index_not_ready', 'semantic_not_ready', 'dependency_unavailable'].includes(String(reply.body.code))
+            ),
+        );
       for (const [zoneId, location] of [
         [cities, cityLocation!],
         [venues, venueLocation!],
       ] as const) {
-        const page = privateStatus<ZoneVisit>(
-          await ready(
-            () => zone(zoneId),
-            (reply) =>
-              reply.status !== 202 &&
-              !(
-                reply.status === 503 &&
-                ['index_not_ready', 'semantic_not_ready', 'dependency_unavailable'].includes(String(reply.body.code))
-              ),
-          ),
-          200,
-        );
+        const page = privateStatus<ZoneVisit>(await readyZone(zoneId), 200);
         expect(page.reads.r0?.status).toBe(200);
         expect(page.reads.r0?.body.subjects.map(({ id, geo }) => ({ id, versionId: geo?.versionId }))).toEqual([
           { id: location.subjectId, versionId: location.versionId },
@@ -322,6 +321,13 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
         200,
       );
       expect(protectedBatch.locations.map(({ subjectId }) => subjectId)).toEqual([hachioji.id]);
+      const protectedClusters = privateStatus<GeoQueryPage>(
+        await query({ ...viewport, mode: 'clusters', zoom: 6 }),
+        200,
+      );
+      expect(protectedClusters.items.map((item) => (item.kind === 'cluster' ? item.count : 0))).toEqual([1]);
+      const protectedZone = privateStatus<ZoneVisit>(await readyZone(venues), 200);
+      expect(protectedZone.reads.r0?.body.subjects).toEqual([]);
 
       status(
         await post(fixtures.governor, '/v1/grants:revoke', {
@@ -347,9 +353,12 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       } finally {
         try {
           await transport?.stop(true);
-          await db.close({ timeout: 2 });
         } finally {
-          await database.close();
+          try {
+            await db.close({ timeout: 2 });
+          } finally {
+            await database.close();
+          }
         }
       }
     }
