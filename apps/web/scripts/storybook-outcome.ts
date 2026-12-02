@@ -8,11 +8,27 @@ export type StoryOutcome = {
 };
 export type StoryPreview = {
   __STORYBOOK_PREVIEW__?: {
-    currentRender?: { id: string; renderId: number; phase?: string; abortController: { signal: AbortSignal } };
+    currentRender?: {
+      id: string;
+      renderId: number;
+      phase?: string;
+      abortController: { signal: AbortSignal };
+      storyContext?: () => { globals?: { viewport?: { value?: string } } };
+    };
   };
   __STORYBOOK_ADDONS_CHANNEL__?: { on: <T>(event: string, listener: (data: T) => void) => void };
   __REZICS_STORY_OUTCOME__?: { read: () => StoryOutcome | undefined };
 };
+
+// Serializable by Playwright: this runs in the story iframe.
+export function measureStoryViewport(): { width: number; height: number; global: string | null } {
+  const preview = globalThis as StoryPreview;
+  return {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    global: preview.__STORYBOOK_PREVIEW__?.currentRender?.storyContext?.().globals?.viewport?.value ?? null,
+  };
+}
 
 /** Installed before preview code: Storybook's channel slot is assigned before it emits render events. */
 export function observeStorybook(): void {

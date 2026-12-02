@@ -3,15 +3,28 @@ import { useEffect, useState } from 'react';
 type Metadata = { commit: string; builtAt: string };
 
 export function BuildMetadata() {
-  const [metadata, setMetadata] = useState<Metadata>();
+  const [metadata, setMetadata] = useState<Metadata | null>();
 
   useEffect(() => {
-    void fetch('/build.json')
-      .then((response) => response.json() as Promise<Metadata>)
-      .then(setMetadata);
+    if (import.meta.env.DEV) return;
+    const request = new AbortController();
+    void fetch('./build.json', { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Could not load build metadata: ${response.status}`);
+        return response.json() as Promise<Metadata>;
+      })
+      .then((build) =>
+        setMetadata(typeof build?.commit === 'string' && typeof build.builtAt === 'string' ? build : null),
+      )
+      .catch(() => {
+        if (!request.signal.aborted) setMetadata(null);
+      });
+    return () => request.abort();
   }, []);
 
-  if (!metadata) return <p>Loading build metadata…</p>;
+  if (import.meta.env.DEV) return <p>Local preview from the current working tree.</p>;
+  if (metadata === undefined) return <p>Loading build metadata…</p>;
+  if (metadata === null) return <p>Build metadata is unavailable.</p>;
   return (
     <dl>
       <dt>Commit</dt>
@@ -19,21 +32,5 @@ export function BuildMetadata() {
       <dt>Built at</dt>
       <dd>{metadata.builtAt}</dd>
     </dl>
-  );
-}
-
-export function LedgerLink() {
-  const [commit, setCommit] = useState<string>();
-
-  useEffect(() => {
-    void fetch('/build.json')
-      .then((response) => response.json() as Promise<Metadata>)
-      .then((metadata) => setCommit(metadata.commit));
-  }, []);
-
-  return (
-    <a href={`https://github.com/rezics/rezics-next/blob/${commit ?? 'main'}/docs/development/page-stories.md`}>
-      page story coverage map
-    </a>
   );
 }

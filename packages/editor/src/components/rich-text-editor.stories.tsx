@@ -1,47 +1,30 @@
-import type { DocumentProfile, DocumentSnapshot } from '@rezics/document';
+import type { DocumentSnapshot } from '@rezics/document';
 import { checkDocument, fromPlainText } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { RichTextEditor } from './rich-text-editor.tsx';
+import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
+import { RichTextEditor, type RichTextEditorProps } from './rich-text-editor.tsx';
 
-type DemoOptions = {
-  profile: DocumentProfile;
-  label: string;
-  initial?: string;
-  maxLength?: number;
-  readOnly?: boolean;
-  compact?: boolean;
-};
-
-function createDemo(options: DemoOptions) {
-  const initial = fromPlainText(options.initial ?? '', options.profile);
-  const latest: { current: DocumentSnapshot | null } = { current: null };
-
-  function Demo() {
-    const [value, setValue] = useState(initial);
-
-    return (
-      <RichTextEditor
-        value={value}
-        onChange={(next) => {
-          latest.current = next;
-          setValue(next);
-        }}
-        label={options.label}
-        placeholder="Write something for REZICS"
-        maxLength={options.maxLength}
-        readOnly={options.readOnly}
-        compact={options.compact}
-      />
-    );
-  }
-
-  return { Demo, initial, latest };
+function SnapshotEditor({ value: initial, onChange, ...args }: RichTextEditorProps) {
+  const [value, setValue] = useState(initial);
+  return (
+    <RichTextEditor
+      {...args}
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
 }
 
-function checkedSnapshot(latest: { current: DocumentSnapshot | null }, fallback: DocumentSnapshot): DocumentSnapshot {
-  const snapshot = latest.current ?? fallback;
+function lastSnapshot(onChange: RichTextEditorProps['onChange']) {
+  return mocked(onChange).mock.lastCall?.[0];
+}
+
+function checkedSnapshot({ onChange, value }: RichTextEditorProps): DocumentSnapshot {
+  const snapshot = lastSnapshot(onChange) ?? value;
   expect(checkDocument(snapshot)).toBe(true);
   return snapshot;
 }
@@ -49,17 +32,56 @@ function checkedSnapshot(latest: { current: DocumentSnapshot | null }, fallback:
 const meta = {
   title: 'Editor/Writing/Rich Text Editor',
   component: RichTextEditor,
+  tags: ['autodocs'],
+  render: (args) => <SnapshotEditor {...args} />,
   args: {
     value: fromPlainText(''),
-    onChange: () => undefined,
     label: 'A post',
+    placeholder: 'Write something for REZICS',
+    preset: 'writing',
+    toolbar: 'auto',
+    onChange: fn<RichTextEditorProps['onChange']>().mockName('onChange'),
+    onSnapshotPending: fn<NonNullable<RichTextEditorProps['onSnapshotPending']>>().mockName('onSnapshotPending'),
+  },
+  argTypes: {
+    label: { control: 'text', description: 'Accessible name for the editable field.' },
+    placeholder: { control: 'text', description: 'Prompt displayed in an empty editor.' },
+    value: {
+      control: false,
+      description: 'The initial validated source document, with either a text or blocks profile.',
+    },
+    preset: {
+      options: ['writing', 'knowledge', 'compact'],
+      control: 'select',
+      description: 'Selects the authoring tools. The document profile comes from the value snapshot.',
+    },
+    toolbar: { options: ['auto', 'always', 'never'], control: 'inline-radio', description: 'Toolbar visibility.' },
+    readOnly: { control: 'boolean', description: 'Make the saved draft available for review without editing.' },
+    onChange: {
+      control: false,
+      description: 'Receives a validated snapshot after typing settles or the editor blurs.',
+    },
+    onSnapshotPending: {
+      control: false,
+      description: 'Invalidates the previous snapshot synchronously, before the next validated onChange.',
+    },
   },
   parameters: {
     layout: 'padded',
+    controls: { include: ['label', 'placeholder', 'preset', 'toolbar', 'readOnly'] },
     docs: {
       description: {
-        component:
-          'A snapshot-backed writing surface for text and blocks profile documents. It publishes a validated snapshot after a short typing pause or when focus leaves the editor.',
+        component: [
+          'Use Rich Text Editor in a reply, chapter or knowledge document. Keep the latest valid snapshot in the host.',
+          '',
+          '| Field | Use |',
+          '| --- | --- |',
+          '| Text profile | Text-first authoring with headings, quotations and inline formatting. |',
+          '| Blocks profile | Structured authoring and block identities for reordering and richer content. |',
+          '| Snapshot callbacks | Invalidate stale submit state on pending, then accept onChange when the snapshot validates. |',
+          '',
+          'Try the Blocks Profile and Labelled Field stories. The Japanese Draft keeps the original script and mixed Latin text at either viewport.',
+        ].join('\n'),
       },
     },
   },
@@ -72,35 +94,27 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof RichTextEditor>;
+} satisfies Meta<RichTextEditorProps>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const textProfile = createDemo({ profile: 'text', label: 'Text profile post' });
-const textLimits = createDemo({ profile: 'text', label: 'Limited post', maxLength: 8 });
-const blocksProfile = createDemo({ profile: 'blocks', label: 'Blocks profile post' });
-const reorderedBlocks = createDemo({
-  profile: 'blocks',
-  label: 'Reordered blocks',
-  initial: 'First unit\nSecond unit',
-});
-const markdown = createDemo({ profile: 'blocks', label: 'Markdown post' });
-const paste = createDemo({ profile: 'blocks', label: 'Pasted post' });
-const labelled = createDemo({ profile: 'text', label: 'Reply to Mira', compact: true });
-const readOnly = createDemo({ profile: 'text', label: 'Saved reply', initial: 'A saved reply.', readOnly: true });
-
 export const TextProfile: Story = {
-  render: () => <textProfile.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Text profile post' });
+  args: { label: 'Text profile post' },
+};
+
+export const ConvertTextProfileShortcuts: Story = {
+  ...TextProfile,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Text profile post' });
     await userEvent.type(textbox, '## A text heading{Enter}> A text quote');
     await waitFor(() => {
-      const current = textProfile.latest.current;
+      const current = lastSnapshot(args.onChange);
       expect(current?.doc.content?.[0]?.content?.[0]?.text).toBe('A text heading');
       expect(current?.doc.content?.[1]?.content?.[0]?.content?.[0]?.text).toBe('A text quote');
     });
-    const snapshot = checkedSnapshot(textProfile.latest, textProfile.initial);
+    const snapshot = checkedSnapshot(args);
     expect(snapshot.profile).toBe('text');
     expect(snapshot.doc.content?.[0]?.type).toBe('heading');
     expect(snapshot.doc.content?.[0]?.attrs?.level).toBe(2);
@@ -109,24 +123,32 @@ export const TextProfile: Story = {
 };
 
 export const TextProfileLimits: Story = {
-  render: () => <textLimits.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Limited post' });
+  args: { label: 'Limited post', maxLength: 8 },
+};
+
+export const RespectTextLimit: Story = {
+  ...TextProfileLimits,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Limited post' });
     await userEvent.type(textbox, '123456789');
-    await waitFor(() => expect(textLimits.latest.current).not.toBeNull());
-    const snapshot = checkedSnapshot(textLimits.latest, textLimits.initial);
-    expect(snapshot.profile).toBe('text');
-    expect(snapshot.doc.content?.[0]?.content?.[0]?.text).toBe('12345678');
+    await waitFor(() => expect(lastSnapshot(args.onChange)?.doc.content?.[0]?.content?.[0]?.text).toBe('12345678'));
+    expect(checkedSnapshot(args).profile).toBe('text');
   },
 };
 
 export const BlocksProfile: Story = {
-  render: () => <blocksProfile.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Blocks profile post' });
+  args: { label: 'Blocks profile post', value: fromPlainText('', 'blocks'), preset: 'knowledge' },
+};
+
+export const ConvertBlocksHeading: Story = {
+  ...BlocksProfile,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Blocks profile post' });
     await userEvent.type(textbox, '## A blocks heading ');
-    await waitFor(() => expect(blocksProfile.latest.current).not.toBeNull());
-    const snapshot = checkedSnapshot(blocksProfile.latest, blocksProfile.initial);
+    await waitFor(() => expect(lastSnapshot(args.onChange)?.doc.content?.[0]?.type).toBe('heading'));
+    const snapshot = checkedSnapshot(args);
     expect(snapshot.profile).toBe('blocks');
     expect(snapshot.doc.content?.[0]?.type).toBe('heading');
     expect(snapshot.doc.content?.[0]?.attrs?.level).toBe(2);
@@ -134,13 +156,18 @@ export const BlocksProfile: Story = {
 };
 
 export const ReorderedBlocks: Story = {
-  render: () => <reorderedBlocks.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Reordered blocks' });
+  args: { label: 'Reordered blocks', value: fromPlainText('First unit\nSecond unit', 'blocks') },
+};
+
+export const KeepBlockIdsAfterMove: Story = {
+  ...ReorderedBlocks,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Reordered blocks' });
     const units = Array.from(textbox.querySelectorAll<HTMLElement>(':scope > [data-id]'));
     expect(units).toHaveLength(2);
     expect(units.map((unit) => unit.textContent?.trim())).toEqual(['First unit', 'Second unit']);
-    const originalIds = reorderedBlocks.initial.doc.content?.map((node) => node.attrs?.id);
+    const originalIds = args.value.doc.content?.map((node) => node.attrs?.id);
     expect(originalIds).toHaveLength(2);
 
     const first = units[0]!;
@@ -176,7 +203,7 @@ export const ReorderedBlocks: Story = {
     second.dispatchEvent(drop);
 
     await waitFor(() => {
-      const moved = checkedSnapshot(reorderedBlocks.latest, reorderedBlocks.initial);
+      const moved = checkedSnapshot(args);
       const movedIds = moved.doc.content?.map((node) => node.attrs?.id);
       const expectedIds = [originalIds![1], originalIds![0]];
       if (JSON.stringify(movedIds) !== JSON.stringify(expectedIds)) {
@@ -210,21 +237,30 @@ export const ReorderedBlocks: Story = {
 };
 
 export const MarkdownShortcuts: Story = {
-  render: () => <markdown.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Markdown post' });
+  args: { label: 'Markdown post', value: fromPlainText('', 'blocks') },
+};
+
+export const WriteBoldWithMarkdown: Story = {
+  ...MarkdownShortcuts,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Markdown post' });
     await userEvent.type(textbox, '**bold words**');
-    await waitFor(() => expect(markdown.latest.current).not.toBeNull());
-    const snapshot = checkedSnapshot(markdown.latest, markdown.initial);
-    expect(snapshot.doc.content?.[0]?.content?.[0]?.text).toBe('bold words');
+    await waitFor(() => expect(lastSnapshot(args.onChange)?.doc.content?.[0]?.content?.[0]?.text).toBe('bold words'));
+    const snapshot = checkedSnapshot(args);
     expect(snapshot.doc.content?.[0]?.content?.[0]?.marks?.[0]?.type).toBe('bold');
   },
 };
 
 export const PasteSanitized: Story = {
-  render: () => <paste.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Pasted post' });
+  args: { label: 'Pasted post', value: fromPlainText('', 'blocks') },
+};
+
+export const KeepSafePastedContent: Story = {
+  ...PasteSanitized,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Pasted post' });
     await userEvent.click(textbox);
 
     const clipboard = new DataTransfer();
@@ -235,8 +271,8 @@ export const PasteSanitized: Story = {
     clipboard.setData('text/plain', 'Safe unsafe link site');
     await userEvent.paste(clipboard);
 
-    await waitFor(() => expect(paste.latest.current).not.toBeNull());
-    const snapshot = checkedSnapshot(paste.latest, paste.initial);
+    await waitFor(() => expect(lastSnapshot(args.onChange)).toBeDefined());
+    const snapshot = checkedSnapshot(args);
     const serialized = JSON.stringify(snapshot);
     expect(serialized).not.toContain('attack');
     expect(serialized).not.toContain('secret');
@@ -247,25 +283,78 @@ export const PasteSanitized: Story = {
 };
 
 export const LabelledField: Story = {
-  render: () => <labelled.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Reply to Mira' });
+  args: { label: 'Reply to Mira', compact: true, preset: 'compact' },
+};
+
+export const WriteIntoLabelledReply: Story = {
+  ...LabelledField,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Reply to Mira' });
     await userEvent.type(textbox, 'Thanks for sharing this.');
-    await waitFor(() => expect(labelled.latest.current).not.toBeNull());
-    const snapshot = checkedSnapshot(labelled.latest, labelled.initial);
-    expect(snapshot.doc.content?.[0]?.content?.[0]?.text).toBe('Thanks for sharing this.');
+    await waitFor(() =>
+      expect(lastSnapshot(args.onChange)?.doc.content?.[0]?.content?.[0]?.text).toBe('Thanks for sharing this.'),
+    );
+    checkedSnapshot(args);
   },
 };
 
 export const ReadOnly: Story = {
-  render: () => <readOnly.Demo />,
-  async play({ canvasElement }) {
-    const textbox = within(canvasElement).getByRole('textbox', { name: 'Saved reply' });
+  args: { label: 'Saved reply', value: fromPlainText('A saved reply.'), readOnly: true },
+};
+
+export const RejectPasteInReadOnly: Story = {
+  ...ReadOnly,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: 'Saved reply' });
     expect(textbox).toHaveAttribute('aria-readonly', 'true');
     await userEvent.click(textbox);
     await userEvent.paste(' Changed');
     expect(textbox).toHaveTextContent('A saved reply.');
-    const snapshot = checkedSnapshot(readOnly.latest, readOnly.initial);
+    await expect(args.onSnapshotPending).not.toHaveBeenCalled();
+    await expect(args.onChange).not.toHaveBeenCalled();
+    const snapshot = checkedSnapshot(args);
     expect(snapshot.doc.content?.[0]?.content?.[0]?.text).toBe('A saved reply.');
+  },
+};
+
+const japaneseOpening = 'アーカイブの入口はまだ開いている。Mira はノートを手に取った。';
+const japaneseAddition = '次のページには図書館の地図がある。';
+
+export const JapaneseDraft: Story = {
+  args: {
+    label: '章の下書き',
+    lang: 'ja',
+    placeholder: '章の本文を書く',
+    value: fromPlainText(japaneseOpening),
+  },
+};
+
+export const PublishJapaneseDraftSnapshot: Story = {
+  ...JapaneseDraft,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play({ canvas, args }) {
+    const textbox = canvas.getByRole('textbox', { name: args.label });
+    await expect(textbox).toHaveAttribute('lang', 'ja');
+    await expect(textbox).toHaveTextContent(japaneseOpening);
+    // The synthetic End key cannot position the caret in ProseMirror's nested paragraphs.
+    textbox.focus();
+    const doc = textbox.ownerDocument;
+    const paragraph = within(textbox).getByText(japaneseOpening);
+    doc.getSelection()!.collapse(paragraph.firstChild, japaneseOpening.length);
+    doc.dispatchEvent(new Event('selectionchange'));
+    await userEvent.paste(japaneseAddition);
+    await expect(args.onSnapshotPending).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(lastSnapshot(args.onChange)?.doc.content?.[0]?.content?.[0]?.text).toBe(
+        japaneseOpening + japaneseAddition,
+      ),
+    );
+    const snapshot = checkedSnapshot(args);
+    expect(snapshot.profile).toBe('text');
+    const pending = mocked(args.onSnapshotPending!).mock.invocationCallOrder[0]!;
+    const changed = mocked(args.onChange).mock.invocationCallOrder[0]!;
+    expect(pending).toBeLessThan(changed);
   },
 };
