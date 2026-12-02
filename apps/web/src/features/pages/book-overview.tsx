@@ -108,21 +108,29 @@ export function BookOverviewLead({
       id="subject-identity"
       data-slot="subject-header"
       data-book-lead=""
-      className="grid min-w-0 gap-y-6 lg:grid-cols-[clamp(12rem,24%,16rem)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14"
+      className="grid min-w-0 gap-y-6 max-lg:[reading-flow:grid-rows] lg:grid-cols-[clamp(12rem,24%,16rem)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14"
     >
-      <div data-slot="subject-identity" className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-1">
+      <div data-slot="subject-identity" className="row-start-2 min-w-0 space-y-3 lg:col-start-2 lg:row-start-1">
         {identity}
       </div>
       <div
         data-slot="book-cover-rail"
-        className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-4 lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid-cols-1 lg:self-start"
+        className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start"
       >
-        <div className="min-w-0">{cover}</div>
-        <div data-slot="subject-primary-actions" className="flex min-w-0 flex-col items-start gap-3">
+        <div
+          data-slot="book-lead-cover"
+          className="row-start-1 min-w-0 justify-self-center lg:row-auto lg:justify-self-stretch"
+        >
+          {cover}
+        </div>
+        <div
+          data-slot="subject-primary-actions"
+          className="row-start-3 flex min-w-0 flex-col gap-3 lg:row-auto lg:items-start"
+        >
           {actions}
         </div>
       </div>
-      <div data-slot="book-reading-lead" className="min-w-0 space-y-7 lg:col-start-2 lg:row-start-2">
+      <div data-slot="book-reading-lead" className="row-start-4 min-w-0 space-y-7 lg:col-start-2 lg:row-start-2">
         {children}
       </div>
     </div>
