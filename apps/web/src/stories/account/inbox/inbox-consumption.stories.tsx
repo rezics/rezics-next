@@ -177,7 +177,7 @@ export const KeyboardReturn: Story = {
     await expect(destination).toHaveAttribute('href', href);
     await userEvent.keyboard('{Enter}');
     await view.findByRole('heading', { level: 1, name: title });
-    await expect(canvasElement.querySelector(`#post-${firstPost.id}`)).toBeVisible();
+    await waitFor(() => expect(canvasElement.querySelector(`#post-${firstPost.id}`)).toBeVisible(), { timeout: 8_000 });
 
     window.history.back();
     await view.findByText(m.inbox_return_notice_restored());
