@@ -11401,6 +11401,7 @@
   "search_result_kind": "結果類型",
   "search_result_kinds": "結果類型",
   "search_result_kinds_help": "選擇精確類型，包括帳號。你尚未選擇時，會包含所有類型。另一頁可能還有更多選項。",
+  "search_open_geo_results": "在地圖上查看這些結果",
   "search_results": "搜尋結果",
   "search_review_historical_question_unavailable": "無法取得當時的問題名稱與量表。這裡顯示的是已記錄的引用，並非目前評分。",
   "search_share_action": "分享這次搜尋",

@@ -29,6 +29,7 @@ import { useSearchWindow } from './search-window';
 import { realmCatalogueWindow } from './realm-catalogue-window';
 import { SearchResultsRegion } from './search-regions/results';
 import { QuerySharePreview } from './query-share-preview';
+import { SearchMapHandoff } from './search-map-handoff';
 import { parseQueryShare, shareUnavailable } from './query-share';
 
 import { pickText } from '@rezics/composition';
@@ -1699,6 +1700,15 @@ export function SearchPage({
                       },
                     })
                   }
+                />
+              )}
+              {overlay && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
+                <SearchMapHandoff
+                  state={data.queryState}
+                  locale={locale}
+                  reader={session}
+                  isCurrent={() => isCurrent() && currentData.current === sourceData}
+                  onNavigate={router ? navigate : undefined}
                 />
               )}
               {content}

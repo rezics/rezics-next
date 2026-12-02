@@ -40,7 +40,7 @@ type ResultListProps = {
   onDenied: () => void;
   onDefault: () => void;
   onSelect: (placementId: string) => void;
-  onArea: (subjectId: string) => void;
+  onArea?: ((subjectId: string) => void) | undefined;
   onPage: (cursors: readonly string[]) => void;
 };
 
@@ -223,7 +223,7 @@ function GeographyDetails({
             {m.geography_directions({}, localized)}
           </a>
         )}
-        {(row.kind === 'cities' || row.kind === 'areas') && (
+        {onArea && (row.kind === 'cities' || row.kind === 'areas') && (
           <button type="button" className="underline underline-offset-4" onClick={() => onArea(row.subjectId)}>
             {m.geography_view_area({}, localized)}
           </button>
@@ -250,9 +250,13 @@ function GeographyDetails({
           <ul className="flex flex-wrap gap-2">
             {details.areas.map((area) => (
               <li key={area.subjectId}>
-                <Button size="sm" type="button" variant="outline" onClick={() => onArea(area.subjectId)}>
-                  {area.label}
-                </Button>
+                {onArea ? (
+                  <Button size="sm" type="button" variant="outline" onClick={() => onArea(area.subjectId)}>
+                    {area.label}
+                  </Button>
+                ) : (
+                  area.label
+                )}
               </li>
             ))}
           </ul>

@@ -11378,6 +11378,7 @@
   "search_result_kind": "Type de résultat",
   "search_result_kinds": "Types de résultats",
   "search_result_kinds_help": "Choisissez des types exacts, y compris les comptes. Tous les types sont inclus jusqu’à ce que vous en choisissiez un. D’autres choix peuvent se trouver sur une autre page.",
+  "search_open_geo_results": "Afficher ces résultats sur la carte",
   "search_results": "Résultats",
   "search_review_historical_question_unavailable": "Le libellé et l’échelle historiques sont indisponibles. Il s’agit de la citation enregistrée, pas de la note actuelle.",
   "search_share_action": "Partager cette recherche",
