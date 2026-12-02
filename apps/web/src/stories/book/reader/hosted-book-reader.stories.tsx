@@ -123,7 +123,7 @@ function IllustrativeCheckpoint({
           unavailable
             ? m.book_reader_progress_unavailable({}, options)
             : withheld
-              ? m.book_reader_checkpoint_withheld({}, options)
+              ? null
               : notice === 'saved'
                 ? m.book_reader_checkpoint_saved({}, options)
                 : notice === 'cleared'
