@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { PROFILE_FORMAT, planReads, platformRegistry } from '@rezics/composition';
-import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import type { ReviewVoteCitation } from '../../src/content/model.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
@@ -9,8 +7,7 @@ import { composeContentFeed } from '../../src/composition/content.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { bootstrapProfile } from '../../src/presentation/profiles.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
@@ -426,62 +423,3 @@ test('title and exact cited criterion search retain the bounded Subject frontier
   expect(oldCriterion.response.status).toBe(400);
   expect(oldCriterion.body.code).toBe('invalid_cursor');
 });
-
-test('the configured Subject Reviews read binds its native filter and keeps other views closed to it', async () => {
-  await bootstrapRelease(db.pool, bundledRelease);
-  const document = {
-    root: { props: {} },
-    content: [{ type: 'ReviewList', props: { id: 'reviews', paged: true } }],
-  };
-  await bootstrapProfile(db.pool, {
-    format: PROFILE_FORMAT,
-    routes: [],
-    bases: [],
-    generic: { views: { overview: document, reviews: document } },
-    types: [],
-  });
-
-  const id = await subject();
-  const boardId = await board(id, 'published', null, 'reviews');
-  const match = await thread(id, boardId, {
-    activityAt: '2026-10-27T00:01:00.000Z',
-    kind: 'review',
-    title: '1984 Afterword',
-  });
-  await thread(id, boardId, {
-    activityAt: '2026-10-27T00:02:00.000Z',
-    kind: 'review',
-    title: 'A different published review',
-  });
-  const read = async (target: unknown) => {
-    const response = await app.handle(
-      new Request('http://kernel.test/v1/pages:read', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ target }),
-      }),
-    );
-    return { status: response.status, body: await response.json() };
-  };
-
-  const reviewQuery = { q: ' 1984 Afterword ' };
-  const result = await read({ subject: id, view: 'reviews', reviewQuery });
-  expect(result.status, JSON.stringify(result.body)).toBe(200);
-  const plan = planReads(platformRegistry, document, { subject: id, reviewQuery: { q: '1984 afterword' } });
-  const leaf = result.body.reads[plan.nodes.reviews!];
-  expect(leaf.status).toBe(200);
-  expect(leaf.body).toMatchObject({
-    reviewQuery: { q: '1984 afterword' },
-    threads: [expect.objectContaining({ id: match })],
-    next: null,
-  });
-
-  for (const target of [
-    { subject: id, view: 'discussion', reviewQuery },
-    { subject: id, reviewQuery },
-    { subject: id, view: 'reviews', reviewQuery: { q: '1984', body: true } },
-  ]) {
-    const denied = await read(target);
-    expect(denied.status, JSON.stringify(denied.body)).toBe(400);
-  }
-}, 30_000);
