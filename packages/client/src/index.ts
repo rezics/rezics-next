@@ -50,6 +50,8 @@ export {
   geoPlaceSearch,
   geoPlaceReverse,
   geoPlaceCandidate,
+  geoPlaceBoundaryCandidate,
+  geoPlaceProposeBoundary,
   geoPlaceAdopt,
   geoPlacePropose,
   geoPlaceRetire,
