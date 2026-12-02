@@ -228,7 +228,7 @@ export interface StudioPort {
   open(input: { projectId: string; postId: string }, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
   /** Read the authorized head for comparison without replacing the active document or its write baseline. */
   readCurrentDraft?(
-    input: { projectId: string; postId: string; threadId: string | null },
+    input: { projectId: string; postId: string; threadId: string | null; deviceRecovery?: true },
     signal: AbortSignal,
   ): Promise<StudioResult<StudioSelection>>;
   createDraft(
