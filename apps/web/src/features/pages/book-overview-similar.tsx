@@ -116,10 +116,13 @@ function SimilarRail({
       }
       className="border-t border-border pt-5"
     >
-      <Carousel opts={shelfOptions} setApi={setApi} aria-labelledby={`${node}-title`}>
+      <Carousel opts={shelfOptions} setApi={setApi} role="group" aria-labelledby={`${node}-title`}>
         <CarouselContent>
           {items.map((item, index) => (
-            <CarouselItem key={item.id} className="basis-[44%] sm:basis-1/3 lg:basis-1/4">
+            <CarouselItem
+              key={item.id}
+              className="basis-[44%] sm:basis-1/3 lg:basis-1/4 [&_[data-slot=cover-card-title]]:text-start [&_[data-slot=cover-card-title]]:text-sm"
+            >
               <SimilarBook
                 item={item}
                 value={value}
@@ -195,17 +198,25 @@ function SimilarBook({ item, value, visible }: { item: Item; value: OverviewValu
         labels: value.labels.cover,
       }}
       density="large"
-      secondary={author && <span lang={author.lang}>{author.text}</span>}
-      meta={
-        figure && (
-          <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-            <Star className="size-3.5 fill-current text-amber-600" aria-hidden="true" />
-            <span className="font-medium text-foreground">
-              {new Intl.NumberFormat(value.locale, { maximumFractionDigits: 2 }).format(figure.mean)}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{new Intl.NumberFormat(value.locale).format(figure.count)}</span>
-          </span>
+      secondary={
+        (author || figure) && (
+          <div className="grid justify-items-start gap-0.5 text-start">
+            {author && (
+              <span lang={author.lang} className="text-xs">
+                {author.text}
+              </span>
+            )}
+            {figure && (
+              <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <Star className="size-3.5 fill-current text-amber-600" aria-hidden="true" />
+                <span className="font-medium text-foreground">
+                  {new Intl.NumberFormat(value.locale, { maximumFractionDigits: 2 }).format(figure.mean)}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{new Intl.NumberFormat(value.locale).format(figure.count)}</span>
+              </span>
+            )}
+          </div>
         )
       }
     />

@@ -49,6 +49,7 @@ export const Overview: Story = {
     const wide = window.innerWidth >= 1024;
     await waitFor(() => expect(fullyVisible()).toHaveLength(wide ? 4 : 2));
     await expect(fullyVisible()[0]).toHaveTextContent(atlasSimilarBooks[0]!.title);
+    await expect(await within(rail).findByText('Ada Finch')).toBeVisible();
     await expect(await within(rail).findByText('6,174')).toBeVisible();
     const next = await within(rail).findByRole('button', { name: 'Next similar books' });
     await userEvent.click(next);
