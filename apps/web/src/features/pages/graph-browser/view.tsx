@@ -1,4 +1,4 @@
-import { DisclosureSummary } from '../disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { pickText } from '@rezics/composition';

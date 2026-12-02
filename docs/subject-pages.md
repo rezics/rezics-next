@@ -26,8 +26,9 @@ determines the order of information. Each family reuses its existing release, co
 - **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
   column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
-  view navigation arrives. The Overview tab begins with the admitted author and contributor material, followed by
-  related works and community content. Narrow screens use document flow for the same content and actions.
+  view navigation arrives. About the author presents the first admitted author in the native author order below
+  the tabs. The title byline and Credits view retain the other admitted credits. Related works and community
+  content remain below the tabs. Narrow screens use document flow for the same content and actions.
 - **Screen.** Lead with identity and the admitted rating, media, synopsis and principal credits. Give the admitted cast,
   episodes, community and full facts their own regions and existing destinations.
 - **Game.** Lead with admitted media, a short description, release and platform information, principal credits and

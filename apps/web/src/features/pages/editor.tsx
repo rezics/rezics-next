@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { platformRegistry } from '@rezics/composition';
 import { Puck, createUsePuck, useGetPuck, type Config, type FieldRenderFunctions } from '@puckeditor/core';
 import { Button } from '@rezics/ui/shadcn/button';

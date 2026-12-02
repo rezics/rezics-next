@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useState, type ContextType, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';

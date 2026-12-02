@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useRef, useState } from 'react';
 import { ArrowUpRight, Globe2, Newspaper, PencilLine, Star, UsersRound, type LucideIcon } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';

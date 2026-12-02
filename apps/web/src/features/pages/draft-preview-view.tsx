@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { profileDigest, UI_LOCALES, VIEWS, type PresentationProfile, type View } from '@rezics/composition';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';

@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';

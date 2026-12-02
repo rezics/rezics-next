@@ -135,7 +135,7 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
     expect(host.textContent).not.toContain('Fallback must not replace');
     return page;
   }
-  const excerpt = () => host.querySelector('details[data-slot="summary-disclosure"] > summary > span')?.textContent;
+  const excerpt = () => host.querySelector('[data-slot="summary-disclosure"] [data-disclosure-preview] p');
   const documentBody = () => host.querySelector('[data-slot="document-body"]')!;
   try {
     // Latin/Arabic/Hebrew/Indic marks, supplementary combining marks, emoji modifiers, ZWJ and flags.
@@ -143,14 +143,14 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
       const prefix = '界'.repeat(419);
       const text = `${prefix}${cluster} final sentence`;
       await show(fromPlainText(text));
-      expect(excerpt()).toBe(`${prefix}…`);
+      expect(excerpt()?.textContent).toBe(`${prefix}…`);
       expect(documentBody().textContent).toBe(text);
       const exact = `${'界'.repeat(420 - cluster.length)}${cluster}`;
       await show(fromPlainText(exact));
       expect(host.querySelector('details')).toBeNull();
       expect(documentBody().textContent).toBe(exact);
       await show(fromPlainText(`${exact} beyond the bound`));
-      expect(excerpt()).toBe(`${exact}…`);
+      expect(excerpt()?.textContent).toBe(`${exact}…`);
     }
     // Formatting splits do not create a character boundary in the visible text.
     for (const [base, continuation] of [
@@ -165,17 +165,17 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
           { type: 'text', text: `${continuation} rest`, marks: [{ type: 'bold' }] },
         ]),
       );
-      expect(excerpt()).toBe(`${'x'.repeat(420 - base!.length)}…`);
+      expect(excerpt()?.textContent).toBe(`${'x'.repeat(420 - base!.length)}…`);
       expect(documentBody().textContent).toContain(`${base}${continuation} rest`);
     }
     const paragraphs = fromMarkdown('第一段 é\n\n第二段 👩🏽‍🚀\n\nالنهاية الكاملة', 'text');
     const page = await show(paragraphs, 'ja');
-    expect(excerpt()).toBe('第一段 é 第二段 👩🏽‍🚀…');
-    expect(host.querySelector('summary > span')?.getAttribute('lang')).toBe('ja');
+    expect(excerpt()?.textContent).toBe('第一段 é 第二段 👩🏽‍🚀…');
+    expect(excerpt()?.getAttribute('lang')).toBe('ja');
     expect(documentBody().parentElement?.getAttribute('lang')).toBe('ja');
     expect(host.textContent).toContain(new Intl.DisplayNames(['en'], { type: 'language' }).of('ja')!);
     const full = documentBody();
-    const disclosure = host.querySelector('details[data-slot="summary-disclosure"]')!;
+    const disclosure = host.querySelector<HTMLDetailsElement>('[data-slot="summary-disclosure"] > details')!;
     expect(disclosure.open).toBe(false);
     expect(disclosure.querySelector('summary')?.textContent).toContain(m.subject_summary_expand({}, { locale: 'en' }));
     disclosure.open = true;

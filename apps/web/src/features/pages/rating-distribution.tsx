@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { displayRating, GLOBAL, QUESTION, hasPublicMean, type Figure, type Ratings } from './subject-ratings';
 

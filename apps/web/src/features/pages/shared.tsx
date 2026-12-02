@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { useState, type ComponentType, type ReactNode } from 'react';

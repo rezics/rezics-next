@@ -1,16 +1,6 @@
 import type { ReactNode } from 'react';
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
-import { DisclosureSummary } from './disclosure-summary';
-
-export function ReadingDisclosureAction({ locale }: { locale: string }) {
-  const options = { locale: locale as never };
-  return (
-    <>
-      <span className="group-open/reading-passage:hidden">{m.subject_summary_expand({}, options)}</span>
-      <span className="hidden group-open/reading-passage:inline">{m.subject_summary_collapse({}, options)}</span>
-    </>
-  );
-}
 
 type Excerpt = { text: string; complete: boolean };
 
@@ -47,28 +37,24 @@ export function SubjectPassage({
   onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   if (excerpt.complete) return children;
+  const options = { locale: locale as never };
   return (
-    <details
+    <NativeTextDisclosure
       data-slot="summary-disclosure"
-      className="group/reading-passage space-y-3"
-      {...(open === undefined ? {} : { open })}
-      {...(onOpenChange ? { onToggle: (event) => onOpenChange(event.currentTarget.open) } : {})}
-    >
-      <DisclosureSummary className="min-h-11 w-full min-w-11 no-underline focus-visible:outline-offset-4">
-        {excerpt.text && (
-          <span
-            lang={language}
-            className="mb-2 block max-w-prose text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere] group-open/reading-passage:hidden"
-          >
+      open={open}
+      onOpenChange={onOpenChange}
+      moreLabel={m.subject_summary_expand({}, options)}
+      lessLabel={m.subject_summary_collapse({}, options)}
+      preview={
+        excerpt.text ? (
+          <p lang={language} className="max-w-prose text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
             {excerpt.text}…
-          </span>
-        )}
-        <span className="text-sm font-medium text-primary underline underline-offset-4">
-          <ReadingDisclosureAction locale={locale} />
-        </span>
-      </DisclosureSummary>
+          </p>
+        ) : null
+      }
+    >
       {children}
-    </details>
+    </NativeTextDisclosure>
   );
 }
 

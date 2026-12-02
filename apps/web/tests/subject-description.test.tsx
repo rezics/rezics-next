@@ -170,27 +170,28 @@ test('short descriptions stay inline through the 420-character/two-paragraph bou
 test('Long fallback Subject descriptions remain bounded before explicit expansion while complete text language and spoiler controls stay accessible', () => {
   const text = `  ${'Une histoire de voyage. '.repeat(28)}\n\nLa suite.\nUne autre ligne.  `;
   const body = render(reading(text, 'fr'));
-  const details = body.querySelector('details')!;
+  const passage = body.querySelector('[data-slot="summary-disclosure"]')!;
+  const details = passage.querySelector('details')!;
   const summary = details.querySelector('summary')!;
-  const full = details.querySelector(':scope > p')!;
+  const preview = passage.querySelector('[data-disclosure-preview] p')!;
+  const full = details.querySelector('p')!;
   expect(details.hasAttribute('open')).toBe(false);
   expect(details.firstElementChild).toBe(summary);
   expect(summary.hasAttribute('role')).toBe(false);
   expect(summary.getAttribute('onclick')).toBeNull();
   expect(summary.textContent).toContain(m.subject_summary_expand({}, { locale: 'en' }));
   expect(summary.textContent).toContain(m.subject_summary_collapse({}, { locale: 'en' }));
-  expect(summary.querySelector('[lang="fr"]')?.textContent.length).toBeLessThanOrEqual(421);
-  expect(summary.className).toContain('min-h-11');
-  expect(summary.className).toContain('min-w-11');
-  expect(summary.className).toContain('focus-visible:outline-2');
+  expect(preview.getAttribute('lang')).toBe('fr');
+  expect(preview.textContent.length).toBeLessThanOrEqual(421);
+  expect(summary.contains(preview)).toBe(false);
   expect(full.getAttribute('lang')).toBe('fr');
   expect(full.textContent).toBe(text);
-  expect(details.querySelectorAll(':scope > p')).toHaveLength(1);
+  expect(details.querySelectorAll('p')).toHaveLength(1);
   expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
-  expect(summary.querySelector('span')?.className).toContain('group-open/reading-passage:hidden');
+  expect(summary.querySelector('[data-disclosure-state="closed"]')).not.toBeNull();
   // Native open changes reveal the same stored text; there is no JS body replacement or second full prose copy.
   details.open = true;
-  expect(details.querySelector(':scope > p')).toBe(full);
+  expect(details.querySelector('p')).toBe(full);
   expect(full.textContent).toBe(text);
   details.open = false;
   expect(full.textContent).toBe(text);

@@ -1,4 +1,4 @@
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { platformRegistry, validateProfile, type CompositionDocument, type View } from '@rezics/composition';
 import { ClientOnly } from '@tanstack/react-router';
