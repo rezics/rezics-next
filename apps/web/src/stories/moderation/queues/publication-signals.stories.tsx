@@ -19,10 +19,10 @@ const signal = {
   kind: 'rapid_publication',
   detectedAt: '2026-11-24T14:35:05.000Z',
   windowSeconds: 60,
-  threshold: 5,
+  threshold: 6,
   assessment: {
     category: 'spam',
-    confidence: 0.82,
+    confidence: 0.93,
     disposition: 'prioritize',
     model: 'illustrative-model-v1',
     policy: 'public-post-v1',

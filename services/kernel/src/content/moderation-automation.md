@@ -36,3 +36,19 @@ enqueues a locator. The worker skips an expired, already assessed or undisclosed
 has at most three attempts within the durable job, with a stable request key across retries; a valid result writes
 once. Unconfigured and invalid configurations leave the classifier unbound. Frequency monitoring and manual review
 continue independently of the provider. Assessment storage follows the native signal's visibility and retention.
+
+## Remaining moderation coverage
+
+Platform-wide burst detection needs an independently authorized moderation surface. The Board detector cannot see
+other Boards or join adjacent minute buckets. Design a bounded rolling observation with deduplication across source
+routes and delayed delivery, then qualify ordinary bursts, bursts straddling a minute, multi-Board bursts and a queued
+old delivery. Platform evidence must obey exact source disclosure, account erasure and current reviewer authority.
+
+Direct reports against accounts and individual media require an owning scope, an exact retained evidence contract,
+and a separately authorized enforcement and appeal route. Existing Account suspension and Media takedown already
+have their respective action owners. Media attached to a Post can currently be raised through a Post report.
+
+Any rule that automatically changes content visibility or account capability needs a versioned allowlist of actions,
+native command authority, an exact current revision fence, an attributable audit event, reversal and appeal. Pilot
+classification with rule-specific precision, false-positive and reviewer disagreement measurements first. The model
+protocol provides classification and no action authority.

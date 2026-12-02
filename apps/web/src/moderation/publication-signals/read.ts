@@ -34,7 +34,7 @@ export async function readNativePublicationSignals(
     return await withVerificationDeadline(async (deadline) => {
       const response = await client.boards({ id: input.boardId }).moderation.publicationSignals.get({
         headers: { authorization },
-        ...(input.cursor ? { query: { cursor: input.cursor } } : {}),
+        query: input.cursor ? { cursor: input.cursor } : {},
         fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
       });
       if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
