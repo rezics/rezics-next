@@ -67,6 +67,7 @@ import { DumpInputError } from '../providers/dumps/dump-input.ts';
 import { readDump } from '../providers/dumps/dumps.ts';
 import { ImportSession, type ImportOperation, type ImportProcessIdentity } from './import-session.ts';
 import type { Candidate, Owner } from './record-bindings.ts';
+import { SOURCE_RECORD_CANDIDATE_LIMIT } from './record-limits.ts';
 import type { AcquisitionMode, DeferredCover, Omission, Pending, Run, SourceProjection, Staged } from './run-store.ts';
 import { createSourceRegistration } from '../providers/source-registry.ts';
 import { resolveOwnReferences } from './own-references.ts';
@@ -1078,7 +1079,7 @@ export class Importer {
       for (;;) {
         const page = this.session.bindings.candidates(owner, group, { ...(after ? { after } : {}), limit: 100 });
         candidates.push(...page);
-        if (candidates.length > 300) throw new Error('Owned candidate bound exceeded');
+        if (candidates.length > SOURCE_RECORD_CANDIDATE_LIMIT) throw new Error('Owned candidate bound exceeded');
         if (page.length < 100) break;
         after = page.at(-1)!.candidate;
       }

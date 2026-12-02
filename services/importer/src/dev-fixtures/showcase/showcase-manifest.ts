@@ -628,6 +628,8 @@ export function buildShowcaseManifest(input: {
     const member = memberIndex.get(`${provider}\0${row.key}`);
     const sourceAssertions: ShowcaseAssertion[] = [];
     let candidateOverflow = false;
+    let ordinaryCandidates = 0;
+    let tagCandidates = 0;
     for (const ack of acknowledgementsBySource.get(alias)?.get(row.key) ?? []) {
       const source = ack.command.source;
       const key = envelopeKey(source);
@@ -675,11 +677,18 @@ export function buildShowcaseManifest(input: {
         if (graphTarget) sourceAssertions[existing] = ownedAssertion;
         continue;
       }
-      if (sourceAssertions.length >= showcaseLimits.candidatesPerRecord || remainingCandidates === 0) {
+      const vndbWorkTag =
+        provider === 'vndb' && /^v[1-9][0-9]*$/u.test(row.key) && assertion.property === 'schema:genre';
+      const withinRecordBound = vndbWorkTag
+        ? tagCandidates < showcaseLimits.vndbTagCandidatesPerWork
+        : ordinaryCandidates < showcaseLimits.candidatesPerRecord;
+      if (!withinRecordBound || remainingCandidates === 0) {
         candidateOverflow = true;
         continue;
       }
       sourceAssertions.push(ownedAssertion);
+      if (vndbWorkTag) tagCandidates += 1;
+      else ordinaryCandidates += 1;
       remainingCandidates -= 1;
     }
     if (candidateOverflow) omissions.push({ provider, sourceKey: row.key, code: 'candidate-limit' });
