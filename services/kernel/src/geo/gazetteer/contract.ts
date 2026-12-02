@@ -73,6 +73,21 @@ export const PlaceSnapshotSchema = Type.Object(
   },
   closed,
 );
+export const PlaceDetailsInputSchema = Type.Object({ subjectId: uuid, versionId: Type.Optional(uuid) }, closed);
+export const PlaceDetailsSchema = Type.Object(
+  {
+    subjectId: uuid,
+    versionId: uuid,
+    kind: PlaceKindSchema,
+    names: PlaceSnapshotSchema.properties.names,
+    parents: Type.Array(uuid),
+    address: Type.Optional(PlaceAddressSchema),
+    geometryVersionId: Type.Union([uuid, Type.Null()]),
+    source: PlaceSourceSchema,
+    citation: scalar(200),
+  },
+  closed,
+);
 export const PlaceProposalSchema = Type.Object({ subjectId: uuid, snapshot: PlaceSnapshotSchema }, closed);
 export const PlaceAdoptionSchema = Type.Object(
   {
@@ -106,6 +121,8 @@ export type PlaceKind = Static<typeof PlaceKindSchema>;
 export type PlaceAddress = Static<typeof PlaceAddressSchema>;
 export type PlaceSource = Source & Static<typeof PlaceSourceSchema>;
 export type PlaceSnapshot = Static<typeof PlaceSnapshotSchema>;
+export type PlaceDetailsInput = Static<typeof PlaceDetailsInputSchema>;
+export type PlaceDetails = Static<typeof PlaceDetailsSchema>;
 export type PlaceProposal = Static<typeof PlaceProposalSchema>;
 export type PlaceAdoption = Static<typeof PlaceAdoptionSchema>;
 export type PlaceRetirement = Static<typeof PlaceRetirementSchema>;

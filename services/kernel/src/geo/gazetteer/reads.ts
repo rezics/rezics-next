@@ -3,7 +3,7 @@ import { deadlineFor } from '../../request/deadline.ts';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { PLACE_LOOKUP_MAX_LIMIT, type PlaceLookupPorts } from './lookup.ts';
 import { findTextPlaces, readCurrentRow, selectedPlace } from './store.ts';
-import type { PlaceSnapshot, PlaceSource, PlaceVersionRef } from './contract.ts';
+import type { PlaceDetails, PlaceDetailsInput, PlaceSnapshot, PlaceSource, PlaceVersionRef } from './contract.ts';
 
 export type PlaceReadEvidence = {
   /** Requires a readable, current native Subject with no redirect. */
@@ -54,6 +54,27 @@ export async function readPlaceCandidate(
   if (!row || !(await evidence.isSourceCurrent(row.snapshot.source)) || !(await evidence.canReadSubject(subjectId)))
     return null;
   return { subjectId, candidateId, snapshot: row.snapshot, currentVersionId: row.current_version_id };
+}
+
+export async function readPlaceDetails(
+  pool: Pool,
+  { subjectId, versionId }: PlaceDetailsInput,
+  evidence: Pick<PlaceReadEvidence, 'canReadSubject' | 'isSourceCurrent'>,
+  deadline = deadlineFor(2000),
+): Promise<PlaceDetails | null> {
+  if (!(await evidence.canReadSubject(subjectId))) return null;
+  const read = () => withBoundedReadConnection(pool, deadline, (client) => readCurrentRow(client, subjectId));
+  const row = await read();
+  if (!row || (versionId !== undefined && row.version_id !== versionId)) return null;
+  const selected = selectedPlace(row);
+  const parents: string[] = [];
+  for (const parent of selected.parents) {
+    if (await evidence.canReadSubject(parent)) parents.push(parent);
+  }
+  if (!(await evidence.canReadSubject(subjectId)) || !(await evidence.isSourceCurrent(row.snapshot.source)))
+    return null;
+  if ((await read())?.version_id !== row.version_id) return null;
+  return { ...selected, parents, source: row.snapshot.source, citation: row.snapshot.citation };
 }
 
 /** Core discovery returns candidates. The active directory selection governs its disclosure. */
