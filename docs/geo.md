@@ -75,8 +75,9 @@ A changed Zone revision returns 412. Search and Zone keep separate opaque cell c
 
 The aggregate uses the complete current native list membership and exact Geo versions. The initial profile
 proves membership to the end of the list within 100 selected Subjects. It clips cells to the requested map
-viewport after membership is established. A cohort above 100 or one that cannot yet be proved returns
-`503 index_not_ready` with retry advice. Narrow the original list criteria to fit the cohort limit.
+viewport after membership is established. After proving a 101st currently readable member, a fresh request
+returns `422 geo_cohort_limit` with `retryable: false` and only the problem fields. A cohort whose membership
+is still being established returns `503 index_not_ready` with retry advice.
 A stale continuation returns 409. Success and problem responses retain private no-store.
 
 ## Exposure and cache

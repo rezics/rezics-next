@@ -9,6 +9,19 @@ const defaultCsrfToken = 'story-csrf-token';
 const serverRequestCsrfToken = 'AAAAAAAAAAAAAAAAAAAAAA';
 let simulateServerRequests: { fallbackRequest: (() => Request) | undefined } | undefined;
 let activeServerRequest: Request | undefined;
+let beforeSessionRead: (() => void) | undefined;
+
+/** Let a mounted page fixture control the recorded session worker's read outcome. */
+export function prepareStorySessionReads(read: () => void): () => void {
+  beforeSessionRead = read;
+  return () => {
+    if (beforeSessionRead === read) beforeSessionRead = undefined;
+  };
+}
+
+export function runStorySessionReadFixture(): void {
+  beforeSessionRead?.();
+}
 
 /** Opt in to the browser request method, headers and CSRF session for a mounted page fixture. */
 export function prepareStoryServerRequests(fallbackRequest?: () => Request): () => void {
@@ -105,6 +118,7 @@ export function createServerFn({ method = 'GET' }: { method?: 'GET' | 'POST' } =
     handler<T extends (...args: never[]) => unknown>(handler: T): T {
       return ((input?: unknown) => {
         const supplied = input as { headers?: HeadersInit; signal?: AbortSignal } | undefined;
+        const fixtureSession = beforeSessionRead;
         const previous = activeServerRequest;
         let result: unknown;
         try {
@@ -141,6 +155,8 @@ export function createServerFn({ method = 'GET' }: { method?: 'GET' | 'POST' } =
             (value.state === 'signed-in' || value.state === 'signed-out' || value.state === 'unavailable') &&
             'csrfToken' in value
           ) {
+            // An explicit worker outage must reach the real route guard.
+            if (fixtureSession && value.state === 'unavailable') return value;
             return {
               ...value,
               state: context.visitor === 'Signed In' ? 'signed-in' : 'signed-out',

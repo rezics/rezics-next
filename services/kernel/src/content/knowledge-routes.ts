@@ -138,6 +138,7 @@ function portabilityDetail(operationId: string, write: boolean, byteLimit?: numb
     'x-exposure': 'gate:knowledge_portability',
     'x-action': write ? 'account:update' : 'account:read',
     'x-authority-anchor': 'own-account',
+    'x-authority-resource-types': ['access.account'],
     'x-private-response': true,
     ...(byteLimit === undefined ? {} : { 'x-body-limit': byteLimit + PORTABILITY_BODY_HEADROOM }),
     ...(write ? { 'x-rate-limit': writeRate() } : {}),

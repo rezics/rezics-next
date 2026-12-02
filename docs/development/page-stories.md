@@ -91,9 +91,8 @@ Browser acceptance is pending.
 | Web `/knowledge/new`, Subject chooser and signed-out return with the exact Subject | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#ChooseSubject, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedOutHandoff | `pages-knowledge-create-entry--choose-subject`, `pages-knowledge-create-entry--signed-out-handoff` |
 | Web `/search/characters`, default platform closure | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed | `pages-discover-character-search--closed` |
 
-Shelf writes and signed-in Knowledge creation remain open in routed coverage. The closed Character Search story
-covers the current refusal. Admitted Character and Release Search coverage depends on current-reader binding in
-their installed Web producers. The published catalogue at `13e4810fb3d8` indexed these entries.
+The closed Character Search story covers the current refusal. Admitted Character and Release Search coverage
+depends on current-reader binding in their installed Web producers. The published catalogue at `13e4810fb3d8` indexed these entries.
 Browser acceptance is pending.
 
 ## Installed organization, operator, board and watch management
@@ -105,7 +104,30 @@ Browser acceptance is pending.
 | Shared `/settings#watches`, switch subscription kind and recover a removal | apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#Inventory, apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#RetryRemoval | `pages-account-settings-watch-management--inventory`, `pages-account-settings-watch-management--retry-removal` |
 | Web `/boards`, public directory and exact next-page retry | apps/web/src/stories/community/boards/board-directory-route.stories.tsx#FirstPage, apps/web/src/stories/community/boards/board-directory-route.stories.tsx#ContinueAndRetry | `pages-community-board-directory-route--first-page`, `pages-community-board-directory-route--continue-and-retry` |
 
-Build and browser acceptance for these entries are pending.
+The published catalogue at `97a23d0e409` indexed all eleven entries. Browser acceptance is pending.
+
+## Saved Shelf, private Knowledge, Reading Insights and device authorization
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Shared `/settings#display`, recover a Shelf layout save and read the stored version | apps/web/src/stories/account/preferences/settings-shelf-defaults.stories.tsx#SaveLayoutReadback | `pages-account-settings-shelf-defaults--save-layout-readback` |
+| Web `/knowledge/new`, privately create a notebook and document and read its exact head, or withhold commands without the grants | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedInCreate, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#CreateNotGranted | `pages-knowledge-create-entry--signed-in-create`, `pages-knowledge-create-entry--create-not-granted` |
+| Web `/library/insights`, open a genuine empty year, retry the private overview and withhold it after refusal | apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#OpenEmptyYear, apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#RetryRead, apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#DeniedReader | `pages-library-reading-insights-route--open-empty-year`, `pages-library-reading-insights-route--retry-read`, `pages-library-reading-insights-route--denied-reader` |
+| Auth `/device`, signed-out return, explicit approval, missing platform grant and recovery from a stale review | apps/auth/src/stories/account/security/device-authorization.stories.tsx#SignedOut, apps/auth/src/stories/account/security/device-authorization.stories.tsx#GrantedApproval, apps/auth/src/stories/account/security/device-authorization.stories.tsx#MissingGrant, apps/auth/src/stories/account/security/device-authorization.stories.tsx#StaleReviewRecovery | `pages-account-device-authorization--signed-out`, `pages-account-device-authorization--granted-approval`, `pages-account-device-authorization--missing-grant`, `pages-account-device-authorization--stale-review-recovery` |
+
+These stories use synthetic account responses. The published catalogue at `30ea08f445ef` indexed all ten
+new entries and retained the seven Check-in IDs. Browser acceptance is pending.
+
+## Exact Collection sharing and installed Settings recovery
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Web `/collections/$id/members/$memberId`, copy and return to one occurrence among duplicates, with concealed missing and restricted addresses | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#ReadExactOccurrence, apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#MissingOccurrence, apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#RestrictedCollection | `pages-collection-exact-member-share--read-exact-occurrence`, `pages-collection-exact-member-share--missing-occurrence`, `pages-collection-exact-member-share--restricted-collection` |
+| Shared `/settings#account`, recover the initial session read and recheck the session after an unconfirmed sign-out POST | apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#RetryInitialSession, apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#ReviewSessionAfterSignOutPost | `pages-account-settings-installed-recovery--retry-initial-session`, `pages-account-settings-installed-recovery--review-session-after-sign-out-post` |
+
+Collection requests use a synthetic fixture at the anonymous point-read boundary. Settings uses the installed
+session guard and recovery control. The sign-out story captures the native form submission in the iframe.
+Browser acceptance, including the full sign-out redirect, is pending.
 
 ## Subject Sources visit
 
@@ -398,6 +420,16 @@ Unread return address. Both stories mount the signed-in Inbox Detail route with 
 | apps/web/src/routes/library/copies.tsx | error                   | member           | apps/web/src/stories/library-copies.stories.tsx#Error       | apps/web/src/stories/library-copies.stories.tsx#Error       |
 | apps/web/src/routes/library/copies.tsx | error                   | owner or curator | apps/web/src/stories/library-copies.stories.tsx#Error       | apps/web/src/stories/library-copies.stories.tsx#Error       |
 | apps/web/src/routes/library/copies.tsx | error                   | suspended        | missing                                                     | missing                                                     |
+
+## Exact Copy and Loan details
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Web `/library/copies/$id`, open a selected holding as its owner or conceal it from a different member | apps/web/src/stories/library-copies.stories.tsx#ExactCopyOwner, apps/web/src/stories/library-copies.stories.tsx#ExactCopyConcealed | `pages-library-copies--exact-copy-owner`, `pages-library-copies--exact-copy-concealed` |
+| Web `/library/loans/$id`, open the addressed overdue or undated loan or conceal it from a different member | apps/web/src/stories/library-loans.stories.tsx#ExactLoanOverdue, apps/web/src/stories/library-loans.stories.tsx#ExactLoanUndated, apps/web/src/stories/library-loans.stories.tsx#ExactLoanConcealed | `pages-library-loans--exact-loan-overdue`, `pages-library-loans--exact-loan-undated`, `pages-library-loans--exact-loan-concealed` |
+
+These synthetic fixtures mount the installed routes and their existing point-read adapters. Index publication,
+desktop and phone interaction acceptance remain pending.
 
 ## apps/web/src/routes/library/following.tsx
 

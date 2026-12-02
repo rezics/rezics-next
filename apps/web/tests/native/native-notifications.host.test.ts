@@ -1,6 +1,6 @@
 import { afterAll, expect } from 'bun:test';
 import { expect as browserExpect } from 'playwright/test';
-import type { Page, Route } from 'playwright';
+import type { Locator, Page, Route } from 'playwright';
 import {
   INBOX_DESKTOP_VIEWPORT,
   INBOX_NATIVE_LOCALES,
@@ -8,6 +8,7 @@ import {
   startNativeNotificationFixture,
   type NativeNotificationFixture,
 } from './native-notifications-fixture.ts';
+import { followAcknowledgedMention } from './native-notifications-detail';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { threadLocation } from '../../src/threads/thread-href';
 import { deriveInboxBrowserWork, INBOX_CONTENT_DISCLOSURE_EVIDENCE } from '../../src/inbox/inbox-work';
@@ -52,6 +53,15 @@ async function waitForNotice(
 
 function allItems(pages: readonly ResolvedInboxPage[]) {
   return pages.flatMap((page) => page.items);
+}
+
+function inboxRows(page: Page) {
+  return page.locator('[data-inbox-rows] [data-notice-id]');
+}
+
+async function openRowConversation(row: Locator) {
+  const summary = row.locator('xpath=ancestor::details[@data-inbox-conversation and not(@open)]/summary');
+  if (await summary.count()) await summary.click();
 }
 
 async function capturePage(page: Page) {
@@ -154,7 +164,7 @@ nativeTest(
     await bobPage.setViewportSize(INBOX_PHONE_VIEWPORT);
     await openInbox(bobPage);
     await bobPage.getByText('You are all caught up.', { exact: true }).waitFor();
-    await browserExpect(bobPage.getByRole('status', { name: 'Current unread summary' })).toContainText(
+    await browserExpect(bobPage.getByRole('status', { name: 'Unread summary', exact: true })).toContainText(
       'No unread notifications.',
     );
 
@@ -162,11 +172,15 @@ nativeTest(
     await alicePage.setViewportSize(INBOX_DESKTOP_VIEWPORT);
     const aliceNetwork = await capturePage(alicePage);
     await openInbox(alicePage);
-    const firstRows = alicePage.locator('ol[aria-label="Inbox"] > li');
+    const firstRows = inboxRows(alicePage);
     await browserExpect(firstRows).toHaveCount(20);
     await browserExpect(alicePage.getByRole('button', { name: 'Load more', exact: true })).toBeVisible();
     const firstPageIds = await firstRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-notice-id')));
-    expect(firstPageIds).toEqual(initialPages[0]!.items.map(({ id }) => id));
+    const nativeFirstPage = initialPages[0]!.items;
+    expect([...firstPageIds].sort()).toEqual(nativeFirstPage.map(({ id }) => id).sort());
+    expect(firstPageIds[0]).toBe(nativeFirstPage[0]!.id);
+    const firstReplyIds = nativeFirstPage.filter(({ kind }) => kind === 'reply').map(({ id }) => id);
+    expect(firstPageIds.filter((id) => id !== null && firstReplyIds.includes(id))).toEqual(firstReplyIds);
     const replyNotice = nativeAliceItems.find(({ kind }) => kind === 'reply')!;
     expect(replyNotice.actor).toMatchObject({
       state: 'available',
@@ -177,38 +191,34 @@ nativeTest(
     const replyRow = alicePage.locator(`[data-notice-id="${replyNotice.id}"]`);
     await browserExpect(replyRow).toHaveAttribute('data-kind', 'reply');
     await browserExpect(replyRow.locator('[data-notice-byline]')).toContainText('Reply');
-    await browserExpect(replyRow.locator('a')).toHaveAttribute(
-      'href',
-      threadLocation(
-        'en',
-        { id: replyNotice.threadId!, title: replyNotice.target?.threadTitle ?? null },
-        undefined,
-        replyNotice.postId!,
-      ),
+    const replyHref = threadLocation(
+      'en',
+      { id: replyNotice.threadId!, title: replyNotice.target?.threadTitle ?? null },
+      undefined,
+      replyNotice.postId!,
     );
+    const destination = replyRow.locator('[data-content-item-slot="title"] a');
+    await browserExpect(destination).toHaveAttribute('href', replyHref);
     const initialMentionRow = alicePage.locator(`[data-notice-id="${initialMentionNotice.id}"]`);
-    if ((await initialMentionRow.count()) === 0) {
-      await alicePage.getByRole('button', { name: 'Load more', exact: true }).click();
-      await browserExpect(alicePage.locator('ol[aria-label="Inbox"] > li')).toHaveCount(1);
-      expect(
-        await alicePage
-          .locator('ol[aria-label="Inbox"] > li')
-          .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-notice-id'))),
-      ).toEqual(initialPages[1]!.items.map(({ id }) => id));
-      await alicePage.getByRole('button', { name: 'Previous', exact: true }).click();
-      await browserExpect(firstRows).toHaveCount(20);
-    }
-    await browserExpect(alicePage.locator(`[data-notice-id="${initialMentionNotice.id}"]`)).toHaveAttribute(
-      'data-kind',
-      'mention',
+    const mentionOnFirstPage = nativeFirstPage.some(({ id }) => id === initialMentionNotice.id);
+    if (mentionOnFirstPage) await browserExpect(initialMentionRow).toHaveAttribute('data-kind', 'mention');
+    await alicePage.getByRole('button', { name: 'Load more', exact: true }).click();
+    await browserExpect(firstRows).toHaveCount(1);
+    expect(await firstRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-notice-id')))).toEqual(
+      initialPages[1]!.items.map(({ id }) => id),
     );
+    if (!mentionOnFirstPage) await browserExpect(initialMentionRow).toHaveAttribute('data-kind', 'mention');
+    await alicePage.getByRole('button', { name: 'Previous', exact: true }).click();
+    await browserExpect(firstRows).toHaveCount(20);
 
     const unreadBeforeRead = await fixture.readCount(aliceId, 'alice');
     const badgeLabel = unreadBadgeLabel(unreadBeforeRead);
     if (unreadBeforeRead.basis === 'current-visible-lower-bound' || unreadBeforeRead.capped)
-      await browserExpect(alicePage.getByRole('status', { name: 'Current unread summary' })).toContainText('At least');
+      await browserExpect(alicePage.getByRole('status', { name: 'Unread summary', exact: true })).toContainText(
+        'At least',
+      );
     else if (badgeLabel)
-      await browserExpect(alicePage.getByRole('status', { name: 'Current unread summary' })).toContainText(
+      await browserExpect(alicePage.getByRole('status', { name: 'Unread summary', exact: true })).toContainText(
         `${unreadBeforeRead.count} unread`,
       );
 
@@ -223,30 +233,29 @@ nativeTest(
     await alicePage.getByRole('button', { name: 'All notifications', exact: true }).click();
     await browserExpect(firstRows).toHaveCount(20);
 
-    const destination = replyRow.locator('a');
+    await openRowConversation(replyRow);
     await destination.focus();
     await browserExpect(destination).toBeFocused();
     await alicePage.keyboard.press('Enter');
-    await alicePage.waitForURL((url) => url.pathname.endsWith(`/threads/${replyNotice.threadId}`));
-    expect(new URL(alicePage.url()).hash).toBe(`#${replyNotice.postId}`);
+    await alicePage.waitForURL(new URL(replyHref, stack.web).href);
     const stillUnread = (await fixture.readInbox(aliceId, 'alice')).items.find(({ id }) => id === replyNotice.id);
     expect(stillUnread?.unread).toBe(true);
     await alicePage.goBack({ waitUntil: 'domcontentloaded' });
-    await alicePage.locator(`[data-notice-id="${replyNotice.id}"]`).waitFor();
+    await replyRow.waitFor();
     await browserExpect(alicePage.locator(`[data-notice-id="${replyNotice.id}"]`)).toHaveCount(1);
 
-    await alicePage.goto(`${stack.web}/en/settings`, { waitUntil: 'domcontentloaded' });
-    const replyPreference = alicePage.getByRole('switch', { name: 'Reply notifications', exact: true });
+    await followAcknowledgedMention(fixture, alicePage, 'alice', initialMentionNotice);
+
+    await alicePage.goto(`${stack.web}/en/settings#notifications`, { waitUntil: 'domcontentloaded' });
+    await alicePage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    const replyPreference = alicePage.getByRole('switch', { name: 'Replies to your posts', exact: true });
     await browserExpect(replyPreference).toHaveAttribute('aria-checked', 'true');
     await replyPreference.focus();
     await alicePage.keyboard.press('Space');
     await alicePage.getByText('Saved', { exact: true }).waitFor();
     await alicePage.reload({ waitUntil: 'domcontentloaded' });
-    await browserExpect(alicePage.getByRole('switch', { name: 'Reply notifications', exact: true })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
-    await browserExpect(alicePage.getByRole('switch', { name: 'Mention notifications', exact: true })).toHaveAttribute(
+    await browserExpect(replyPreference).toHaveAttribute('aria-checked', 'false');
+    await browserExpect(alicePage.getByRole('switch', { name: 'Mentions of you', exact: true })).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -276,6 +285,14 @@ nativeTest(
     const enabledMentionNotice = await waitForNotice(aliceId, (item) => item.postId === enabledMention.id, 'alice');
     expect(enabledMentionNotice.kind).toBe('mention');
     expect(enabledMentionNotice.actorId).toBe(fixture.bobId);
+    await openInbox(alicePage);
+    const enabledMentionRow = alicePage.locator(`[data-notice-id="${enabledMentionNotice.id}"]`);
+    await browserExpect(enabledMentionRow).toHaveAttribute('data-unread', 'true');
+    await alicePage.reload({ waitUntil: 'domcontentloaded' });
+    await browserExpect(enabledMentionRow).toHaveAttribute('data-unread', 'true');
+    expect(
+      (await fixture.readInbox(aliceId, 'alice')).items.find(({ id }) => id === enabledMentionNotice.id)?.unread,
+    ).toBe(true);
 
     const watched = await fixture.createThread('bob', 'Watched discussion');
     await fixture.watchThread('alice', watched);
@@ -306,19 +323,17 @@ nativeTest(
       const watchRow = sized.locator(`[data-notice-id="${watchNotice.id}"]`);
       await watchRow.waitFor();
       await browserExpect(watchRow).toHaveAttribute('data-kind', 'thread_watch');
-      await browserExpect(watchRow.locator('a')).toHaveAttribute(
-        'href',
-        threadLocation(
-          'en',
-          { id: watched.id, title: watchNotice.target?.threadTitle ?? 'Watched discussion' },
-          undefined,
-          watchedPost.id,
-        ),
+      const watchHref = threadLocation(
+        'en',
+        { id: watched.id, title: watchNotice.target?.threadTitle ?? 'Watched discussion' },
+        undefined,
+        watchedPost.id,
       );
-      const open = watchRow.locator('a');
+      const open = watchRow.locator('[data-content-item-slot="title"] a');
+      await browserExpect(open).toHaveAttribute('href', watchHref);
       await open.focus();
       await sized.keyboard.press('Enter');
-      await sized.waitForURL((url) => url.pathname.includes(`/threads/${watched.id}`));
+      await sized.waitForURL(new URL(watchHref, stack.web).href);
       expect((await fixture.readInbox(aliceId, 'alice')).items.find(({ id }) => id === watchNotice.id)?.unread).toBe(
         true,
       );
@@ -336,36 +351,50 @@ nativeTest(
       false,
     );
 
-    const admitted = (await fixture.readInbox(aliceId, 'alice')).actions.markSeen;
-    if (admitted) {
-      await alicePage
-        .getByRole('button', { name: 'Mark notifications through the displayed boundary as read' })
-        .click();
-      await alicePage.getByText('The server marked notifications through the displayed boundary as read.').waitFor();
-    }
-
-    let droppedMark: { status: number } | undefined;
+    await browserExpect(replyRow).toHaveAttribute('data-unread', 'true');
+    await openRowConversation(replyRow);
+    await stack.refreshKernelRequests();
+    const beforeRetry = stack.kernelRequests().length;
+    let droppedMark = false;
     const dropFirstMark = async (route: Route) => {
-      if (!droppedMark && route.request().method() === 'POST' && route.request().url().includes('_serverFn')) {
+      if (!droppedMark && route.request().method() === 'POST' && route.request().postData()?.includes(replyNotice.id)) {
         const response = await route.fetch();
-        droppedMark = { status: response.status() };
+        expect(response.ok()).toBe(true);
+        droppedMark = true;
         await route.abort('failed');
         return;
       }
       await route.continue();
     };
-    const unreadRow = alicePage.locator('[data-unread="true"] [data-inbox-notice-action]').first();
-    if ((await unreadRow.count()) > 0) {
-      await alicePage.route('**/_serverFn/**', dropFirstMark);
-      await unreadRow.click();
-      await alicePage.getByRole('button', { name: 'Retry marking this notification as read' }).waitFor();
+    const retryMark = replyRow.getByRole('button', { name: 'Retry marking this notification as read', exact: true });
+    await alicePage.route('**/_serverFn/**', dropFirstMark);
+    try {
+      await replyRow.getByRole('button', { name: 'Mark this notification as read', exact: true }).click();
+      await retryMark.waitFor();
+    } finally {
       await alicePage.unroute('**/_serverFn/**', dropFirstMark);
-      await alicePage.getByRole('button', { name: 'Retry marking this notification as read' }).click();
-      await alicePage.getByText('This notification was marked as read.').waitFor();
-      expect(droppedMark?.status).toBe(204);
-    } else {
-      await alicePage.unroute('**/_serverFn/**', dropFirstMark).catch(() => {});
     }
+    expect(droppedMark).toBe(true);
+    await retryMark.click();
+    await browserExpect(replyRow).toContainText('This notification was marked as read.');
+    await stack.refreshKernelRequests();
+    const chosenCommand = `/v1/accounts/${aliceId}/notifications/${replyNotice.id}:markSeen`;
+    const attempts = stack
+      .kernelRequests()
+      .slice(beforeRetry)
+      .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === chosenCommand);
+    expect(attempts.map(({ responseStatus }) => responseStatus)).toEqual([204, 204]);
+    expect(attempts[0]!.idempotencyKey).toBeTruthy();
+    expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
+
+    expect((await fixture.readInbox(aliceId, 'alice')).actions.markSeen).not.toBeNull();
+    await alicePage
+      .getByRole('button', { name: 'Mark as read up to the last notification shown', exact: true })
+      .click();
+    await alicePage.getByText('Notifications up to the last one shown were marked as read.', { exact: true }).waitFor();
+    expect(
+      (await fixture.readInbox(aliceId, 'alice')).items.find(({ id }) => id === enabledMentionNotice.id)?.unread,
+    ).toBe(false);
 
     const bobMention = await fixture.createPost('alice', editorThread, {
       parentId: editorThread.firstPostId,
@@ -376,14 +405,9 @@ nativeTest(
     expect(bobNotice.kind).toBe('mention');
     expect(bobNotice.actorId).toBe(aliceId);
 
-    await openInbox(alicePage);
-    await alicePage.locator(`[data-notice-id="${enabledMentionNotice.id}"]`).waitFor();
-    await alicePage.reload({ waitUntil: 'domcontentloaded' });
-    expect(
-      allItems(await waitForInbox(aliceId, () => true, 'alice')).find(({ id }) => id === enabledMentionNotice.id)
-        ?.unread,
-    ).toBe(true);
     expect((await fixture.readInbox(bobId, 'bob')).items.find(({ id }) => id === bobNotice.id)?.unread).toBe(true);
+
+    await followAcknowledgedMention(fixture, bobPage, 'bob', bobNotice);
 
     await fixture.takeDownThread(aliceThread, 'The discussion violates the published conduct rules.');
     const decisionNotice = await waitForNotice(
@@ -397,11 +421,9 @@ nativeTest(
     const decisionRow = alicePage.locator(`[data-notice-id="${decisionNotice.id}"]`);
     await browserExpect(decisionRow).toHaveAttribute('data-kind', 'moderation_decision');
     await browserExpect(decisionRow.locator('[data-notice-byline]')).toContainText('Moderation outcome');
-    await browserExpect(decisionRow.locator('a')).toHaveAttribute(
-      'href',
-      `/en/moderation/decisions/${decisionNotice.decisionId}`,
-    );
-    await decisionRow.locator('a').click();
+    const decisionLink = decisionRow.locator('[data-content-item-slot="title"] a');
+    await browserExpect(decisionLink).toHaveAttribute('href', `/en/moderation/decisions/${decisionNotice.decisionId}`);
+    await decisionLink.click();
     await alicePage.waitForURL((url) => url.pathname.endsWith(`/moderation/decisions/${decisionNotice.decisionId}`));
     await browserExpect(
       alicePage.getByText('The discussion violates the published conduct rules.', { exact: true }),
@@ -508,16 +530,24 @@ nativeTest(
         unrelatedResources += 1;
         await fixture.createBoard('published', `Unrelated inbox fixture ${unrelatedResources}`);
       }
+      const bobRows = (await fixture.readInbox(bobId, 'bob')).items.length;
+      await stack.refreshKernelRequests();
       const before = stack.kernelRequests().length;
       for (let visit = 0; visit < visits; visit += 1) {
         const sample = await bobJourney.context.newPage();
         await openInbox(sample);
-        await browserExpect(sample.locator('ol[aria-label="Inbox"] > li')).toHaveCount(
-          Math.min(20, (await fixture.readInbox(bobId, 'bob')).items.length),
+        await browserExpect(inboxRows(sample)).toHaveCount(Math.min(20, bobRows));
+        await browserExpect(sample.getByRole('status', { name: 'Unread summary', exact: true })).toHaveAttribute(
+          'aria-busy',
+          'false',
         );
         await sample.close();
       }
-      const measured = stack.kernelRequests().slice(before);
+      await stack.refreshKernelRequests();
+      const measured = stack
+        .kernelRequests()
+        .slice(before)
+        .filter(({ fixtureRequest }) => !fixtureRequest);
       const path = (url: string) => new URL(url, stack.kernelOrigin).pathname;
       const notifications = measured.filter(
         ({ url, method }) => method === 'GET' && path(url) === `/v1/accounts/${bobId}/notifications`,
@@ -536,11 +566,11 @@ nativeTest(
         const nativePath = path(url);
         return (
           nativePath === `/v1/accounts/${bobId}/notifications:markSeen` ||
+          nativePath === `/v1/accounts/${bobId}/notifications/$markSeen` ||
           (nativePath.startsWith(`/v1/accounts/${bobId}/notifications/`) &&
             (nativePath.endsWith(':markSeen') || nativePath.endsWith('$markSeen')))
         );
       }).length;
-      const bobRows = (await fixture.readInbox(bobId, 'bob')).items.length;
       const work = deriveInboxBrowserWork({
         visits,
         countRequests: visits,

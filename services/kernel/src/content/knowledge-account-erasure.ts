@@ -418,7 +418,8 @@ export async function advanceKnowledgeAccountErasure(
         if (selected.rowCount) {
           await tx.query(
             `UPDATE content.knowledge_revision SET author_account_id=NULL,
-            copy_provenance=CASE WHEN copy_provenance->>'representation'='public' THEN copy_provenance ELSE NULL END
+            copy_provenance=CASE WHEN copy_provenance->>'representation'='public' THEN copy_provenance ELSE NULL END,
+            private_basis_known=false,private_basis_document_id=NULL,private_basis_revision_id=NULL
             WHERE ${exact.where}`,
             exact.values,
           );

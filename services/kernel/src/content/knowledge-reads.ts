@@ -1104,13 +1104,7 @@ export async function readKnowledgeDocumentCompare(
     notebookRead,
   );
   if (!first.value || first.value.revisions.length !== 2) throw new KnowledgeNotFoundError();
-  const byId = new Map(first.value.revisions.map((row) => [row.revision_id, row]));
-  const left = byId.get(selectedRevisionIds[0]);
-  const right = byId.get(selectedRevisionIds[1]);
-  if (!left || !right) throw new KnowledgeNotFoundError();
-  const verifySubjects = await verifyKnowledgeSubjects(deps, first.value.subjectId, [left, right], readContext);
-  revisionBytesAreSound(left);
-  revisionBytesAreSound(right);
+  const verifySubjects = await verifyKnowledgeSubjects(deps, first.value.subjectId, first.value.revisions, readContext);
 
   const second = await exactPrivateRevisions(
     deps,
@@ -1125,6 +1119,12 @@ export async function readKnowledgeDocumentCompare(
   );
   if (!second.value || !(await verifySubjects())) throw new KnowledgeNotFoundError();
   if (first.anchor.epoch !== second.anchor.epoch) throw new KnowledgeStaleCursorError();
+  const byId = new Map(second.value.revisions.map((row) => [row.revision_id, row]));
+  const left = byId.get(selectedRevisionIds[0]);
+  const right = byId.get(selectedRevisionIds[1]);
+  if (!left || !right) throw new KnowledgeNotFoundError();
+  revisionBytesAreSound(left);
+  revisionBytesAreSound(right);
   return {
     value: {
       documentId,

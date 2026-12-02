@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { pageKnowledgeCollaboratorLocators } from '../../src/content/knowledge-collaborator-locator.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { installRealmMember } from './support/native-board-host.ts';
 import { nativeOperator } from './support/native-system.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
@@ -177,6 +178,19 @@ test('notebook roles permit two accounts to compare and retry a stale save, then
   const saved = await request('PATCH', document, collaborator.bearer, 200, retry, retryKey);
   const replay = await request('PATCH', document, collaborator.bearer, 200, retry, retryKey);
   expect(replay.body).toEqual(saved.body);
+
+  const route = routeOf(note.documentId)!;
+  const locator = { route, documentId: note.documentId, revisionId: saved.body.revisionId };
+  const pool = fixture.system.database.pool;
+  const { rows: basis } = await pool.query(
+    `SELECT private_basis_known AS known, private_basis_document_id AS "documentId",
+            private_basis_revision_id AS "revisionId"
+       FROM content.knowledge_revision WHERE route=$1 AND document_id=$2 AND revision_id=$3`,
+    [route, note.documentId, saved.body.revisionId],
+  );
+  expect(basis).toEqual([{ known: true, documentId: note.documentId, revisionId: ownerSave.body.revisionId }]);
+  const located = await pageKnowledgeCollaboratorLocators(pool, collaboratorId, partitionOf(route), null);
+  expect(located.locators).toContainEqual(locator);
 
   const revoked = await request('DELETE', grant, owner.bearer, 200);
   expect(revoked.body).toEqual({ accountId: collaboratorId, role: null });

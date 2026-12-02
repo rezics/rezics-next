@@ -751,7 +751,7 @@ test(
 
 // Another member may copy the link, but does not see owner operations.
 test(
-  "another member's post offers no edit or delete",
+  'another member can copy an exact reply link without owner actions',
   async () => {
     reset();
     posts = {
@@ -768,6 +768,20 @@ test(
         expect(await menu.getByRole('menuitem', { name: 'Delete', exact: true }).count()).toBe(0);
         await dismissOverflow(page);
       }
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: () => Promise.reject(new Error('Clipboard unavailable')) },
+        });
+      });
+      const reply = postSlot(page, 1);
+      await openOverflow(reply);
+      await page.getByRole('menu').getByRole('menuitem', { name: 'Copy link', exact: true }).click();
+      const recovery = reply.getByRole('textbox', { name: 'Content link', exact: true });
+      await recovery.waitFor();
+      expect(await recovery.inputValue()).toBe(
+        new URL(`${threadPath()}/a-shared-reading?post=${id(13)}#post-${id(13)}`, page.url()).href,
+      );
     } finally {
       await page.context().close();
     }

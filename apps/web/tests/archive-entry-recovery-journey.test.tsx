@@ -6,8 +6,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ArchiveEntryRecoveryJourney } from '../src/library/archive-entry-recovery/controller';
 import {
   archiveRecoveryNative,
+  type ArchivePreflightItem,
   type ArchiveReviewItem,
   type ArchiveRow,
+  type NativeArchivePreflight,
   type NativeArchivePreview,
   type NativeArchiveResults,
   type NativeArchiveStatus,
@@ -171,6 +173,53 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
           }
           return Response.json(previewPages?.get(after) ?? previewPage(rows, null));
         }
+        if (path.endsWith('/preflight')) {
+          const { items } = JSON.parse(calls.at(-1)!.body) as { items: ArchivePreflightItem[] };
+          const archived = previewPages ? [...previewPages.values()].flatMap(({ records }) => records) : rows;
+          const records: NativeArchivePreflight['records'] = [];
+          for (const item of items) {
+            const row = archived.find(({ ordinal }) => ordinal === item.ordinal);
+            if (!row) return Response.json({ code: 'not_found' }, { status: 404 });
+            const address = { ordinal: row.ordinal, section: row.section };
+            if (row.section === 'holdings') {
+              records.push({ ...address, classification: 'unsupported', reasons: ['section-retained-as-evidence'] });
+            } else if (!('kind' in item)) {
+              records.push({ ...address, classification: 'unbound', reasons: ['mapping-required'] });
+            } else if (item.kind === 'entry') {
+              records.push(
+                row.evidence.state === 'in_progress'
+                  ? { ...address, classification: 'exact_match', reasons: [] }
+                  : {
+                      ...address,
+                      classification: 'conflict',
+                      reasons: [item.action === 'preserve' ? 'entry-state' : 'entry-changed'],
+                    },
+              );
+            } else if (item.kind === 'label') {
+              records.push(
+                item.target.mode === 'create'
+                  ? { ...address, classification: 'new', reasons: [] }
+                  : { ...address, classification: 'conflict', reasons: ['label-name'] },
+              );
+            } else if (item.kind === 'assignment') {
+              const mapped = applied && !unknown && reviewedItems.some(({ kind }) => kind === 'label');
+              records.push(
+                mapped
+                  ? { ...address, classification: 'new', reasons: [] }
+                  : { ...address, classification: 'unbound', reasons: ['target-unavailable'] },
+              );
+            } else if (item.kind === 'annotation') {
+              records.push({ ...address, classification: 'conflict', reasons: ['note', 'priority'] });
+            } else if (item.kind === 'journal') {
+              records.push({
+                ...address,
+                classification: 'conflict',
+                reasons: ['startDate', 'finishDate', 'reflection'],
+              });
+            } else return Response.json({ code: 'invalid_request' }, { status: 400 });
+          }
+          return Response.json({ uploadId: id, records } satisfies NativeArchivePreflight);
+        }
         if (path.endsWith('/review')) {
           revision++;
           const { items } = JSON.parse(calls.at(-1)!.body);
@@ -194,16 +243,16 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
                         },
                       }
                     : { current: { revision: 8 } },
-              status: 'current_conflict',
+              status: item.kind === 'entry' && item.action === 'preserve' ? 'preserved' : 'current_conflict',
               reviewRevision: revision,
             };
           }
           return Response.json({
             uploadId: id,
-            reviewed: items.map(({ ordinal }: { ordinal: number }) => ({
+            reviewed: reviewedItems.map(({ ordinal }) => ({
               ordinal,
               reviewRevision: revision,
-              status: 'current_conflict',
+              status: rows.find((row) => row.ordinal === ordinal)!.status,
             })),
           });
         }
@@ -216,6 +265,8 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
             uploadId: id,
             applied: items.map(({ ordinal }) => {
               const item = reviewedItems.find((item) => item.ordinal === ordinal)!;
+              if (item.kind === 'entry' && item.action === 'preserve')
+                return { ordinal, status: 'preserved', result: null };
               return {
                 ordinal,
                 status: 'acknowledged',
@@ -274,7 +325,9 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
             uploadId: id,
             state: 'ready',
             results:
-              applied && resultReads++ === 0
+              applied &&
+              resultReads++ === 0 &&
+              reviewedItems.some((item) => item.kind === 'entry' && item.action !== 'preserve')
                 ? [
                     {
                       ordinal: 0,
@@ -332,6 +385,91 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
 }
 
 // Transport fixtures exercise the mounted receiving composition; native artifact acceptance has its own fixture.
+test('Preflight compares original ordinals and keeps unbound and unsupported rows out of review and apply', async () => {
+  const f = fixture();
+  const row = (
+    ordinal: number,
+    section: string,
+    evidence: ArchiveRow['evidence'],
+    status = 'unresolved',
+  ): ArchiveRow => ({
+    ordinal,
+    section,
+    evidence,
+    status,
+    review: null,
+    reviewRevision: 0,
+  });
+  f.pages(
+    new Map([
+      [
+        -1,
+        previewPage(
+          [
+            row(0, 'entries', { subject_id: subjectId, state: 'planned' }),
+            row(2, 'assignments', { subject_id: subjectId, label_id: labelId }),
+            row(4, 'journals', { subject_id: subjectId }),
+            row(5, 'holdings', { copy_id: labelId }, 'unsupported'),
+          ],
+          null,
+        ),
+      ],
+    ]),
+    new Map(),
+  );
+  try {
+    await f.journey.upload(new File(['{}'], 'archive.json'));
+    const preserve = { ordinal: 0, kind: 'entry', subjectId, action: 'preserve' } satisfies ArchiveReviewItem;
+    const unmappedLabel = { ordinal: 2, kind: 'assignment', subjectId, action: 'assign' } satisfies ArchiveReviewItem;
+    f.journey.choose(preserve);
+    f.journey.choose(unmappedLabel);
+    for (const item of f.journey.snapshot().state!.page!.rows) {
+      if (item.ordinal === 4 || item.ordinal === 5) f.journey.inspect(item);
+    }
+    expect(f.journey.snapshot()).toMatchObject({ selectedCount: 4, canReview: false, reviewCurrent: false });
+    const before = f.calls.length;
+    await f.journey.review();
+    expect(f.calls).toHaveLength(before);
+    await f.journey.preflight();
+    expect(f.calls.slice(before)).toEqual([
+      {
+        path: `/v1/libraryArchiveMerges/${id}/preflight`,
+        method: 'POST',
+        body: JSON.stringify({ items: [preserve, unmappedLabel, { ordinal: 4 }, { ordinal: 5 }] }),
+        authorization: 'Bearer original-sender',
+        key: null,
+      },
+    ]);
+    expect(f.journey.snapshot()).toMatchObject({
+      preflight: {
+        uploadId: id,
+        records: [
+          { ordinal: 0, classification: 'conflict', reasons: ['entry-state'] },
+          { ordinal: 2, classification: 'unbound' },
+          { ordinal: 4, classification: 'unbound' },
+          { ordinal: 5, classification: 'unsupported' },
+        ],
+      },
+      canReview: true,
+      reviewCurrent: false,
+      state: { review: null },
+    });
+    await f.journey.review();
+    expect(JSON.parse(f.calls.find((call) => call.path.endsWith('/review'))!.body)).toEqual({ items: [preserve] });
+    expect(f.journey.snapshot().reviewCurrent).toBe(true);
+    f.acknowledge();
+    await f.journey.apply();
+    expect(JSON.parse(f.calls.find((call) => call.path.endsWith('/apply'))!.body)).toEqual({
+      items: [{ ordinal: 0, reviewRevision: 1 }],
+    });
+    expect(f.journey.snapshot().state!.results!.rows).toEqual([
+      { ordinal: 0, section: 'entries', status: 'preserved', subjectId: null },
+    ]);
+  } finally {
+    f.journey.retire();
+  }
+});
+
 test('Original text, displayed revisions, original retry, cancellation and current readback stay distinct', async () => {
   const f = fixture();
   try {
@@ -346,8 +484,10 @@ test('Original text, displayed revisions, original retry, cancellation and curre
     expect(f.calls[0]!.key).not.toBeNull();
     f.journey.choose({ ordinal: 0, kind: 'entry', subjectId, stateId: 'planned', action: 'update' });
     f.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'create' } });
+    await f.journey.preflight();
     await f.journey.review();
     const firstReview = f.journey.snapshot().state!.review;
+    await f.journey.preflight();
     await f.journey.review();
     expect(f.journey.snapshot().state!.review!.body.items[0]!.reviewRevision).toBe(2);
     expect(firstReview!.body.items[0]!.reviewRevision).toBe(1);
@@ -435,7 +575,7 @@ test('Independent archive readers commit exact windows and keep choices and ackn
       after: -1,
       query: expect.stringContaining('limit=100'),
     });
-    f.journey.choose({ ordinal: 0, kind: 'entry', subjectId, action: 'preserve' });
+    f.journey.choose({ ordinal: 0, kind: 'entry', subjectId, stateId: 'planned', action: 'update' });
     f.failPreviewOnce(0);
     await f.journey.page('next');
     expect(f.journey.snapshot().state!.page!.rows.map(({ ordinal }) => ordinal)).toEqual([0]);
@@ -457,6 +597,7 @@ test('Independent archive readers commit exact windows and keep choices and ackn
     expect(f.journey.snapshot().state!.pageNavigation).toMatchObject({ current: -1, previous: [] });
     await f.journey.page('next');
     f.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'create' } });
+    await f.journey.preflight();
     await f.journey.review();
     const confirmed = f.journey.snapshot().state!.review;
     expect(confirmed!.body.items.map(({ ordinal }) => ordinal)).toEqual([0, 1]);
@@ -542,6 +683,7 @@ test('Independent archive readers commit exact windows and keep choices and ackn
       labelId,
     });
     f.journey.choose({ ordinal: 2, kind: 'assignment', subjectId, action: 'assign' });
+    await f.journey.preflight();
     await f.journey.review();
     const reviewCalls = f.calls.filter((call) => call.path.endsWith('/review'));
     expect(JSON.parse(reviewCalls[0]!.body).items.map(({ ordinal }: { ordinal: number }) => ordinal)).toEqual([0, 1]);
@@ -561,6 +703,7 @@ test('Acknowledged matching receipts allow actual current label readback and cha
     await f.journey.upload(new File(['{}'], 'archive.json'));
     f.journey.choose({ ordinal: 0, kind: 'entry', subjectId, action: 'preserve' });
     f.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'create' } });
+    await f.journey.preflight();
     await f.journey.review();
     f.stale();
     await f.journey.apply();
@@ -577,6 +720,7 @@ test('Acknowledged matching receipts allow actual current label readback and cha
     await acknowledged.journey.upload(new File(['{}'], 'archive.json'));
     acknowledged.journey.choose({ ordinal: 0, kind: 'entry', subjectId, action: 'preserve' });
     acknowledged.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'create' } });
+    await acknowledged.journey.preflight();
     await acknowledged.journey.review();
     acknowledged.acknowledge();
     await acknowledged.journey.apply();
@@ -624,6 +768,7 @@ test('Annotation and one combined journal row review current facts and read actu
       sessionId,
       fields: { startDate: 'set', finishDate: 'set', reflection: 'set' },
     });
+    await f.journey.preflight();
     await f.journey.review();
     const reviewHtml = renderToStaticMarkup(<ArchiveEntryRecoveryView journey={f.journey} />);
     expect(reviewHtml).toContain('Current note');
@@ -821,6 +966,7 @@ test('Working areas retain drafts and native confirmation, original retry, resul
     expect(window.document.activeElement?.id).toBe('archive-rows-heading');
     await act(async () => {
       f.journey.choose({ ordinal: 0, kind: 'entry', subjectId, stateId: 'planned', action: 'update' });
+      await f.journey.preflight();
       await f.journey.review();
     });
     expect(area('selected').hidden).toBe(false);
@@ -843,6 +989,12 @@ test('Working areas retain drafts and native confirmation, original retry, resul
     await act(async () => f.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'create' } }));
     expect(f.journey.snapshot().state!.review).toBeNull();
     expect(area('selected').querySelector('input[type="checkbox"]')).toBeNull();
+    const saveReview = [...area('selected').querySelectorAll('button')].find(
+      (button) => button.textContent === m.library_archive_entry_review(),
+    )!;
+    expect(saveReview.disabled).toBe(true);
+    await act(async () => f.journey.preflight());
+    expect(saveReview.disabled).toBe(false);
     await act(async () => f.journey.review());
     expect(checkbox().checked).toBe(false);
     expect(apply().disabled).toBe(true);

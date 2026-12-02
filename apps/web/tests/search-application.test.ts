@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import type { KernelClient } from '@rezics/client';
+import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { createSearchApplication } from '../src/search/search-application';
 import { searchLoaderDeps } from '../src/search/search-params';
+import type { SearchRequestParams } from '../src/search/search-query-contract';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
+import type { FacetRequest } from '../src/search/refinement/request';
 
 const application = createSearchApplication({
   createClient: () => {
@@ -22,4 +27,78 @@ test('Search shares its query identity and pending/recovery page pair across the
     recovery: { status: 'unavailable' },
     selectedFacets: params.facets,
   });
+});
+
+test('filtered Book windows request visible facet options and retain native refusal', async () => {
+  const keyword = '01a1a000-0000-7000-8000-000000000821';
+  const request: SearchRequestParams = {
+    query: 'Atlas',
+    type: 'schema:Book',
+    locale: 'en',
+    facetValues: { 'schema:keywords': [keyword] },
+    ranges: { 'schema:wordCount': { unit: '1', gte: 90_000 } },
+  };
+  const searches: NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>[] = [];
+  const options: FacetRequest[] = [];
+  let refuse = false;
+  const app = createSearchApplication({
+    readRelease: async () => bundledRelease,
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: (typeof searches)[number]) {
+              searches.push(body);
+              return {
+                status: 200,
+                data: {
+                  ...discoveryExample,
+                  hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book'),
+                  applicability: { type: 'all', statement: 'all' },
+                  next: body.cursor ? null : 'book-cursor',
+                },
+              };
+            },
+          },
+          $facets: {
+            async post(body: FacetRequest) {
+              options.push(body);
+              if (refuse) return { status: 403, error: { code: 'forbidden' } };
+              return {
+                status: 200,
+                data: {
+                  as_of: discoveryExample.as_of,
+                  facets: body.facets.map(({ property }) => ({
+                    property,
+                    next: null,
+                    values: property === 'schema:keywords' ? [{ value: keyword, labels: { en: 'Sea stories' } }] : [],
+                  })),
+                },
+              };
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const signal = new AbortController().signal;
+  const first = await app.read(request, { signal });
+  expect(first.discovery).toMatchObject({ status: 'ready', page: { next: 'book-cursor' } });
+  expect(first.selectedFacetLabels['schema:keywords']?.[keyword]?.text).toBe('Sea stories');
+
+  const next = await app.read({ ...request, cursor: 'book-cursor' }, { signal });
+  expect(next.discovery).toMatchObject({ status: 'ready', page: { next: null } });
+  expect(searches[1]).toEqual({ ...searches[0], cursor: 'book-cursor' });
+  expect(options[1]).toEqual(options[0]);
+
+  await app.read({ ...request, facetValues: { ...request.facetValues, type: ['schema:Book'] } }, { signal });
+  const visible = options[2]!.facets;
+  expect(visible).toContainEqual({ property: 'type', size: 10 });
+  expect(options[0]!.facets).toEqual(visible.filter(({ property }) => property !== 'type'));
+
+  refuse = true;
+  const denied = await app.read({ ...request, cursor: 'book-cursor' }, { signal });
+  expect(options).toHaveLength(4);
+  expect(denied.recovery).toMatchObject({ status: 'denied' });
+  expect(denied.discovery).toBeUndefined();
 });

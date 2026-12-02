@@ -1,7 +1,14 @@
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
-import { storySubjects } from '../../../kernel/story-subjects';
+import { expect, waitFor, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import {
+  knowledgeCreateAccount,
+  knowledgeCreateAdmission,
+  knowledgeCreateCalls,
+  knowledgeCreateSubject as subject,
+  prepareKnowledgeCreateFixture,
+} from '../../../kernel/fake/knowledge-create-entry';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -14,15 +21,14 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'The installed private-document entry and the sign-in return to the selected Subject.',
+        component:
+          'The installed private-document entry, sign-in return to the selected Subject, and authoring with synthetic admission.',
       },
     },
   },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const subject = storySubjects[2];
 
 export const ChooseSubject: Story = {
   play: async ({ canvas }) => {
@@ -51,5 +57,89 @@ export const SignedOutHandoff: Story = {
     const returnTo = new URL(href.searchParams.get('return_to')!, window.location.origin);
     await expect(returnTo.pathname).toMatch(/\/knowledge\/new$/);
     await expect(returnTo.searchParams.get('subjectId')).toBe(subject.id);
+  },
+};
+
+function prepareRoutedAuthoring(admitted: boolean) {
+  return () => {
+    const releaseRequests = prepareStoryServerRequests();
+    const releaseFixture = prepareKnowledgeCreateFixture(admitted);
+    return () => {
+      releaseFixture();
+      releaseRequests();
+    };
+  };
+}
+
+const admittedAuthoring = prepareRoutedAuthoring(true);
+const deniedAuthoring = prepareRoutedAuthoring(false);
+const authoringPath = `/knowledge/new?subjectId=${subject.id}`;
+const notebookTitle = 'Annotations on memory';
+const noteTitle = 'The narrator remembers';
+const noteText = 'A memory in the final letter changes how the opening scene reads.';
+
+export const SignedInCreate: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path={authoringPath}
+      prepareFixture={admittedAuthoring}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    const notebook = await main.findByRole('textbox', { name: m.knowledge_private_notebook_title() });
+    const createNotebook = main.getByRole('button', { name: m.knowledge_private_create_notebook() });
+    await waitFor(() => expect(notebook).toBeEnabled());
+    await expect(knowledgeCreateCalls()).toEqual([]);
+    await userEvent.clear(notebook);
+    await userEvent.type(notebook, notebookTitle);
+    await userEvent.click(createNotebook);
+
+    await expect(await main.findByText(m.knowledge_private_notebook_acknowledged())).toBeVisible();
+    await expect(knowledgeCreateCalls()).toEqual(['create-notebook']);
+    const note = await main.findByRole('textbox', { name: m.knowledge_private_document_title() });
+    await userEvent.clear(note);
+    await userEvent.type(note, noteTitle);
+    const body = await main.findByRole('textbox', { name: m.knowledge_private_body() });
+    await userEvent.type(body, noteText);
+    const review = within(await main.findByRole('region', { name: m.knowledge_private_review() }));
+    await expect(await review.findByText(noteText)).toBeVisible();
+    const createDocument = main.getByRole('button', { name: m.knowledge_private_create_document() });
+    await waitFor(() => expect(createDocument).toBeEnabled());
+    await userEvent.click(createDocument);
+
+    await expect(await main.findByRole('heading', { level: 1, name: noteTitle })).toBeVisible();
+    await expect(await main.findByText(m.knowledge_private_current_head())).toBeVisible();
+    await expect(await main.findByRole('textbox', { name: m.knowledge_private_body() })).toHaveTextContent(noteText);
+    const calls = knowledgeCreateCalls()!;
+    await expect(calls.filter((call) => call === 'create-notebook' || call === 'create-document')).toEqual([
+      'create-notebook',
+      'create-document',
+    ]);
+    await expect(calls.slice(2)).toEqual(expect.arrayContaining(['read-exact-head', 'read-lifecycle']));
+  },
+};
+
+export const CreateNotGranted: Story = {
+  parameters: { admitted: [] },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path={authoringPath}
+      prepareFixture={deniedAuthoring}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const main = within(await canvas.findByRole('main'));
+    await expect(await main.findByText(m.knowledge_private_denied())).toBeVisible();
+    await expect(main.getByRole('button', { name: m.knowledge_private_create_notebook() })).toBeDisabled();
+    await expect(main.queryByRole('button', { name: m.knowledge_private_create_document() })).toBeNull();
+    await expect(knowledgeCreateCalls()).toEqual([]);
   },
 };

@@ -1,0 +1,95 @@
+import { DEVICE_AUTHORIZATION_SCOPES } from '@rezics/auth-contract';
+import { deviceLoginQuery, type DeviceReview } from '../../../device-verification';
+import type { SignInPage } from '../../../signin-page';
+
+export const deviceCode = 'BCDFG-HJKLM';
+export const launcherName = 'REZICS Launcher';
+export const accountLabel = 'launcher-reader@example.test';
+const accountId = '01940000-0000-7000-8000-000000000417';
+
+export type DeviceScenario = 'signed-out' | 'granted' | 'forbidden' | 'stale';
+export type DeviceRequest = 'viewer' | 'inspect' | 'approve' | 'deny' | 'invalid';
+
+const viewerPath = '/signin/page';
+const inspectPath = '/device/verify/inspect';
+const decidePath = '/device/verify/decide';
+const paths = new Set([viewerPath, inspectPath, decidePath]);
+
+function viewerAdvice(signedOut: boolean): SignInPage {
+  return {
+    methods: { password: true, passkey: true },
+    viewer: signedOut ? { kind: 'signed-out' } : { kind: 'signed-in', account_id: accountId, email: accountLabel },
+    continuation: { href: '/device', requires_sign_in: signedOut },
+  };
+}
+
+export function installDeviceResponses(scenario: DeviceScenario, requests: DeviceRequest[]) {
+  const previous = globalThis.fetch;
+  let pendingReview: string | null = null;
+  let stale = scenario === 'stale';
+  let decided = false;
+  const invalid = () => {
+    requests.push('invalid');
+    return Response.json({ error: 'invalid_request' }, { status: 400 });
+  };
+
+  const receive: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (!paths.has(url.pathname)) return previous(input, init);
+    if (url.origin !== window.location.origin || url.search || url.hash) return invalid();
+
+    const request = new Request(input instanceof Request ? input : url, init);
+    if (request.method !== 'POST' || request.credentials !== 'same-origin') return invalid();
+    request.signal.throwIfAborted();
+    const payload: unknown = await request.json().catch(() => null);
+    request.signal.throwIfAborted();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return invalid();
+    const body = payload as Record<string, unknown>;
+    const keys = Object.keys(body).sort().join(',');
+
+    if (url.pathname === viewerPath) {
+      if (keys !== 'query' || body.query !== deviceLoginQuery) return invalid();
+      requests.push('viewer');
+      return Response.json(viewerAdvice(scenario === 'signed-out'));
+    }
+    if (scenario === 'signed-out') return Response.json({ error: 'access_denied' }, { status: 401 });
+
+    if (url.pathname === inspectPath) {
+      if (keys !== 'user_code' || body.user_code !== deviceCode) return invalid();
+      requests.push('inspect');
+      if (scenario === 'forbidden') return Response.json({ error: 'access_denied' }, { status: 403 });
+      if (decided) return Response.json({ error: 'invalid_grant' }, { status: 404 });
+      const signature = scenario === 'stale' && !stale ? 'B' : 'A';
+      pendingReview = `${'R'.repeat(43)}.${signature.repeat(43)}`;
+      const advice: DeviceReview = {
+        review: pendingReview,
+        clientName: launcherName,
+        accountLabel,
+        scopes: [...DEVICE_AUTHORIZATION_SCOPES],
+      };
+      return Response.json(advice);
+    }
+
+    if (
+      keys !== 'decision,review' ||
+      pendingReview === null ||
+      body.review !== pendingReview ||
+      (body.decision !== 'approve' && body.decision !== 'deny')
+    )
+      return invalid();
+
+    requests.push(body.decision);
+    pendingReview = null;
+    if (stale) {
+      stale = false;
+      return Response.json({ error: 'stale_review' }, { status: 409 });
+    }
+    decided = true;
+    return Response.json({ status: body.decision === 'approve' ? 'approved' : 'denied' });
+  };
+
+  globalThis.fetch = receive;
+  return () => {
+    if (globalThis.fetch === receive) globalThis.fetch = previous;
+  };
+}

@@ -4,7 +4,9 @@ import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import {
+  createContext,
   useCallback,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -41,6 +43,11 @@ const passwordId = 'recovery-password';
 const passwordErrorId = 'recovery-password-error';
 type RecoveryControlEvent = ReactMouseEvent<HTMLElement>;
 type AdviceControl = 'retry' | 'fresh' | 'fresh-link';
+
+export const RecoverySignInNavigation = createContext({
+  websiteOrigin: import.meta.env.PUBLIC_ORIGIN as string | undefined,
+  assign: (href: string) => window.location.assign(href),
+});
 
 // One mounted control owns one orientation. Observation never creates intent.
 function useRecoveryFocus() {
@@ -124,6 +131,7 @@ function RecoveryPage() {
 
 function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   const router = useRouter();
+  const signInNavigation = useContext(RecoverySignInNavigation);
   const [hasFragment, setHasFragment] = useState<boolean | null>(null);
   const [continuation, setContinuation] = useState<RecoveryContinuation>();
   const [fresh, setFresh] = useState(false);
@@ -375,7 +383,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
       } catch {
         // The optional notice must not prevent navigation after native completion.
       }
-      window.location.assign(recoverySignInHref(continuation, import.meta.env.PUBLIC_ORIGIN));
+      signInNavigation.assign(recoverySignInHref(continuation, signInNavigation.websiteOrigin));
       return;
     }
     // A later refusal cannot resolve an earlier unknown effect. Keep the exact

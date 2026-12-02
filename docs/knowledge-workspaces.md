@@ -412,9 +412,9 @@ before the author confirms restoration to their private notebook. The private Kn
 title, Subject anchor and the active outline's saved working revisions in parent-before-child order.
 It supports at most 32 documents and 8 MiB of canonical JSON, with the existing 2 MiB canonical body bound per
 document and 3 MiB per document envelope. Export examines at most 128 placement rows with one lookahead and
-skips trashed branches. A backup that exceeds the supported bounds fails as a whole. The file captures one
-consistent private outline and its saved heads. Unsaved edits, historical revisions, trash, publication selections,
-and grants are outside the backup.
+skips trashed branches. A backup fails as a whole if a saved head is unavailable or the supported bounds are exceeded.
+The file captures one consistent private outline and its saved heads. Unsaved edits, historical revisions, trash,
+publication selections and grants are outside the backup.
 
 Preview independently checks the envelope and Document versions, the file and body digests, the reference
 manifest and the bounded outline. Confirmation binds the exact reviewed digest. Document restore uses the
@@ -488,9 +488,15 @@ and removal use the notebook lock and are checked before edit receipt replay. Ex
 subsequent request. The pilot uses the existing bounded editor and revision contract.
 
 The test-only pilot has open release evidence and an erasure dependency. Notebook-owner erasure closes notebook
-access and removes its grants. The terminal account-erasure walk still needs to locate and dispose of revisions from
-an erased collaborator in another owner's notebook before the platform grants are used with member data. See the
-[collaboration acceptance evidence](knowledge-workspaces-acceptance.md#private-collaboration-pilot).
+access and removes its grants. A revision command holds the writing account and notebook owner against terminal
+erasure through the commit or receipt decision. Content can locate the author's native revisions in bounded
+source-partition pages. New revisions record the exact CAS predecessor or native private copy source. A fresh
+document from user-supplied content or a public representation has no private basis. Earlier snapshots with no
+recorded basis cannot prove private ancestry by timestamp or by the identity of their latest author.
+
+The terminal workflow still needs to connect source discovery to private withholding, bounded disposition and
+explicit owner recovery before platform grants are used with member data. Public selection follows the existing
+retention rule. See the [collaboration acceptance evidence](knowledge-workspaces-acceptance.md#private-collaboration-pilot).
 Public discovery, the owned-notebook directory and the Realm ownership and routing contract keep their respective
 existing scopes.
 
