@@ -2,8 +2,10 @@ import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
 
 export const SESSION_COOKIE = '__Host-rezics_session';
 export const LOGIN_COOKIE = '__Host-rezics_login';
+export const RECOVERY_RETURN_COOKIE = '__Host-rezics_recovery_return';
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 export const LOGIN_SECONDS = 10 * 60;
+export const RECOVERY_RETURN_SECONDS = 30 * 60;
 
 export function cookie(request: Request, name: string): string | undefined {
   assertPublicCacheReadAllowed(request, 'session or cookie');

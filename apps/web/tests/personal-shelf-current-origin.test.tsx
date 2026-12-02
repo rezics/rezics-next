@@ -11,13 +11,47 @@ import {
   type ReceivedEntryReadSource,
 } from '../src/library/received-entry-reading/current';
 import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
+import type { ShelfSearch } from '../src/library/shelf-params';
 import type { ShelfRow } from '../src/library/shelf-rows';
 
-// UNRUN: composed regressions for controller integration. No native, browser or growth proof is claimed.
+// Mocked DOM coverage for controller integration with the installed Library application boundary.
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-afterAll(() => mock.restore());
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://site.test/en/library' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  Element: window.Element,
+  Node: window.Node,
+  NodeFilter: window.NodeFilter,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const descriptors = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [key, descriptor] of descriptors) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const viewer = (subject: string, csrfToken: string | null = `csrf-${subject}`) => ({
   state: 'signed-in',
@@ -64,6 +98,11 @@ const saved = (n: number): LibraryMutationResult => ({
   ok: true,
   entry: { subjectId: id(n), state: 'completed', revision: 8, incarnationId: id(90 + n), updatedAt: '2026-02-01' },
 });
+const entryStamp = ({ subjectId, revision, incarnationId }: PersonalLibraryEntry) => ({
+  subjectId,
+  revision,
+  ...(incarnationId === undefined ? {} : { incarnationId }),
+});
 function handler(node: Element, name: string): (event?: unknown) => void {
   const key = Object.keys(node).find((value) => value.startsWith('__reactProps$'))!;
   return (node as unknown as Record<string, Record<string, (event?: unknown) => void>>)[key]![name]!;
@@ -84,36 +123,13 @@ function readingSource(
     origin,
   };
 }
-async function mount() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/library' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const descriptors = new Map(
-    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+async function mount(initial?: PersonalLibraryCurrentRead) {
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createRootRoute, createMemoryHistory, createRouter, RouterContextProvider } =
     await import('@tanstack/react-router');
+  const { LibraryApplicationBoundary } = await import('../src/session/library-application');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { PersonalLibraryCurrent } = await import('../src/library/personal-library-current');
   const server = await import('../src/library/personal-library-server');
   const actions = await import('../src/library/entries-actions');
@@ -191,10 +207,29 @@ async function mount() {
     ok: false,
     reason: 'unavailable',
   });
+  const readLabelReview = spyOn(server, 'readShelfLabelReviewPage').mockImplementation(async ({ data }) => ({
+    sessionSubject: data.viewer,
+    requested: server.personalLibraryAddress(data.search, 'en'),
+    entries: controls.rows.map(({ entry }) => entryStamp(entry)),
+  }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], viewer('A'));
-  client.setQueryData(['exposure', 'viewer'], groups);
   client.setQueryData(['exposure', 'anonymous'], []);
+  const exposure = viewerExposureLifetime(client);
+  const releaseExposure = exposure.subscribe(() => {});
+  let currentAdmission = groups;
+  const admission = (admitted = groups) => {
+    currentAdmission = admitted;
+    const current = exposure.getSnapshot();
+    if (current.state !== 'signed-in') return;
+    const { observation } = current;
+    client.setQueryData(viewerExposureQuery(observation).queryKey, {
+      state: 'ready',
+      subject: observation.subject,
+      admitted,
+    });
+  };
+  admission();
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/en/library'] }),
@@ -209,20 +244,31 @@ async function mount() {
       await new Promise((done) => setTimeout(done, 0));
     });
   };
-  const render = (initial = response('A')) =>
+  const render = (initial = response('A'), search: ShelfSearch = {}) =>
     run(() =>
       root.render(
         <QueryClientProvider client={client}>
-          <RouterContextProvider router={router}>
-            <PersonalLibraryCurrent initial={initial} search={{}} locale="en" display={{ layout: 'list', size: 'm' }} />
-          </RouterContextProvider>
+          <LibraryApplicationBoundary>
+            <RouterContextProvider router={router}>
+              <PersonalLibraryCurrent
+                initial={initial}
+                search={search}
+                locale="en"
+                display={{ layout: 'list', size: 'm' }}
+              />
+            </RouterContextProvider>
+          </LibraryApplicationBoundary>
         </QueryClientProvider>,
       ),
     );
   const button = (text: string) =>
     [...document.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === text)!;
+  const dialogButton = (text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (node) => node.textContent === text,
+    )!;
   const settle = async <T,>(work: ReturnType<typeof deferred<T>>, value: T) => run(() => work.resolve(value));
-  await render();
+  await render(initial);
   return {
     host,
     client,
@@ -236,10 +282,12 @@ async function mount() {
     remove,
     restore,
     assign,
+    readLabelReview,
     render,
     run,
     settle,
     button,
+    dialogButton,
     get controls() {
       return controls;
     },
@@ -249,8 +297,11 @@ async function mount() {
     get continueRead() {
       return continueRead;
     },
-    session: (subject: string, token?: string | null) => client.setQueryData(['session'], viewer(subject, token)),
-    admission: (admitted = groups) => client.setQueryData(['exposure', 'viewer'], admitted),
+    session: (subject: string, token?: string | null) => {
+      client.setQueryData(['session'], viewer(subject, token));
+      admission(currentAdmission);
+    },
+    admission,
     refresh: () =>
       run(() => {
         void client.refetchQueries({ queryKey: ['personal-library-current'], type: 'active' });
@@ -263,14 +314,10 @@ async function mount() {
       ),
     close: async () => {
       await act(async () => root.unmount());
+      releaseExposure();
       client.clear();
       host.remove();
-      [...spies, remove, restore, assign].forEach((spy) => spy.mockRestore());
-      for (const [key, descriptor] of descriptors) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
-      await window.happyDOM.close();
+      [...spies, remove, restore, assign, readLabelReview].forEach((spy) => spy.mockRestore());
     },
   };
 }
@@ -501,8 +548,9 @@ test('Per-operation retirement keeps healthy reads, exact uncertain keys and par
     expect(ui.controls.pending).toBe(true); // Label retirement does not release an independent state command.
     await ui.settle(ui.writes[2]!.work, saved(2));
     await ui.run(() => ui.controls.selectPage());
-    await ui.run(() => {
-      void ui.controls.assignSelectedLabel({ id: id(9), name: 'Native name', revision: 7 });
+    await act(async () => {
+      const reviewed = await ui.controls.reviewSelectedLabel();
+      await ui.controls.assignSelectedLabel({ id: id(9), name: 'Native name', revision: 7 }, 'assign', reviewed);
     });
     const labelInput = ui.assign.mock.calls[0]![0].data;
     await ui.run(() => ui.session('A', 'rotated-again'));
@@ -639,7 +687,8 @@ test('Signed label first/debounced/next/retry pages require actual viewer and ex
     await ui.run(() =>
       document.querySelector<HTMLButtonElement>('[role="checkbox"][aria-label="Native private name"]')!.click(),
     );
-    const apply = handler(ui.button(ui.m.library_selected_labels_apply()), 'onClick');
+    await ui.run(() => ui.dialogButton(ui.m.library_selection_review()).click());
+    const apply = handler(ui.dialogButton(ui.m.library_selected_labels_apply()), 'onClick');
     const more = ui.more;
     await ui.run(() => ui.button(ui.m.library_label_more()).click());
     await ui.settle(ui.searches.at(-1)!.work, { state: 'loaded', labels: [], provenance: signed('', 'wrong') });
@@ -700,6 +749,129 @@ test('Signed label first/debounced/next/retry pages require actual viewer and ex
     expect(ui.host.textContent).toContain('Private A');
     expect(ui.reads).toHaveLength(1);
     expect(ui.searches).toHaveLength(count); // Debounce cannot dispatch from an obsolete scope.
+  } finally {
+    await ui.close();
+  }
+});
+
+test('selected labels review exact entries across cursor pages, skip a replacement, and retry the original command', async () => {
+  const first = response('A');
+  const second = response('A');
+  if (!first.page.signedIn || !second.page.signedIn) throw new Error('Expected signed-in shelf fixtures');
+  const [firstEntry, secondEntry, unselected] = first.page.entries;
+  if (!firstEntry?.incarnationId || !secondEntry?.incarnationId || !unselected)
+    throw new Error('Expected two incarnated shelf targets and an unselected entry');
+  const cursor = 'second-shelf-page';
+  first.page = { ...first.page, entries: [firstEntry], next: cursor };
+  second.requested = { ...second.requested, cursor };
+  second.page = { ...second.page, entries: [secondEntry, unselected] };
+  const ui = await mount(first);
+  try {
+    const select = (title: string) =>
+      ui.run(() => ui.host.querySelector<HTMLButtonElement>(`[role="checkbox"][aria-label="${title}"]`)!.click());
+
+    await select('Private A 1');
+    const previous = ui.controls;
+    const next = [...ui.host.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (link) => link.textContent === ui.m.library_next_page(),
+    )!;
+    expect(new URL(next.href).searchParams.get('cursor')).toBe(cursor);
+    await act(async () => {
+      await ui.router.navigate({ href: next.getAttribute('href')! });
+    });
+    await ui.render(second, { cursor });
+    expect(ui.router.latestLocation.search.cursor).toBe(cursor);
+    expect(ui.reads).toHaveLength(1);
+    await ui.settle(ui.reads.at(-1)!, second);
+    await ui.run(() => {});
+    expect(previous.isCurrent()).toBe(false);
+    expect(ui.controls.rows.map(({ entry }) => entry.subjectId)).toEqual([id(2), id(3)]);
+    await select('Private A 2');
+    expect(ui.controls.labelTargets.map(({ subjectId }) => subjectId)).toEqual([id(1), id(2)]);
+
+    let replaced = false;
+    ui.readLabelReview.mockImplementation(async ({ data }) => ({
+      sessionSubject: data.viewer,
+      requested: data.search.cursor === cursor ? second.requested : first.requested,
+      entries:
+        data.search.cursor === cursor
+          ? [entryStamp(replaced ? { ...secondEntry, incarnationId: id(999) } : secondEntry), entryStamp(unselected)]
+          : [entryStamp(firstEntry)],
+    }));
+    const label = { id: id(9), name: 'Exact selected label', revision: 7 };
+    await ui.run(() => ui.button(ui.m.library_selected_labels_open()).click());
+    await ui.debounce();
+    await ui.settle(ui.searches.at(-1)!.work, {
+      state: 'loaded',
+      labels: [label],
+      next: null,
+      provenance: { viewer: 'A', csrfToken: 'csrf-A', query: '' },
+    });
+    await ui.run(() =>
+      document
+        .querySelector('[role="dialog"] [role="checkbox"][aria-label="Exact selected label"]')!
+        .closest('label')!
+        .querySelector<HTMLInputElement>('input[type="checkbox"]')!
+        .click(),
+    );
+    const reviewAction = ui.dialogButton(ui.m.library_selection_review());
+    expect(reviewAction.disabled, document.querySelector('[role="dialog"]')?.textContent ?? '').toBe(false);
+    await ui.run(() => reviewAction.click());
+    expect(ui.readLabelReview.mock.calls, document.querySelector('[role="dialog"]')?.textContent ?? '').toHaveLength(2);
+    const reviewed = [...document.querySelectorAll('[role="dialog"] [data-selection-review-entry]')];
+    expect(reviewed.map((row) => row.getAttribute('data-selection-review-entry'))).toEqual([id(1), id(2)]);
+    expect(reviewed.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Private A 1'),
+      expect.stringContaining('Private A 2'),
+    ]);
+    expect(ui.assign).not.toHaveBeenCalled();
+    expect(ui.dialogButton(ui.m.library_selected_labels_apply()).disabled).toBe(false);
+
+    replaced = true;
+    ui.assign.mockRejectedValueOnce(new TypeError('Lost label response'));
+    await ui.run(() => ui.dialogButton(ui.m.library_selected_labels_apply()).click());
+    const pageReads = [
+      { viewer: 'A', search: { orderBy: 'lastActivity', direction: 'desc' } },
+      { viewer: 'A', search: { orderBy: 'lastActivity', direction: 'desc', cursor } },
+    ];
+    expect(ui.readLabelReview.mock.calls.map(([input]) => input.data)).toEqual([...pageReads, ...pageReads]);
+    expect(ui.assign.mock.calls.map(([input]) => input.data)).toEqual([
+      { intent: 'assign', subjectId: id(1), labelId: label.id, idempotencyKey: expect.any(String) },
+    ]);
+    expect(ui.controls.labelOutcomes.map(({ subjectId, status }) => [subjectId, status])).toEqual([
+      [id(1), 'unknown'],
+      [id(2), 'invalid'],
+    ]);
+    expect(ui.host.querySelector('[data-label-outcome="invalid"]')?.textContent).toContain('Private A 2');
+    const original = ui.assign.mock.calls[0]![0];
+    expect(new Headers(original.headers).get('x-csrf-token')).toBe('csrf-A');
+
+    const firstLink = [...ui.host.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (link) => link.textContent === ui.m.library_window_first(),
+    )!;
+    await act(async () => {
+      await ui.router.navigate({ href: firstLink.getAttribute('href')! });
+    });
+    await ui.render(first);
+    expect(ui.reads).toHaveLength(2);
+    await ui.settle(ui.reads.at(-1)!, first);
+    await ui.run(() => {});
+    expect(ui.host.querySelector('[data-label-outcome="unknown"]')?.textContent).toContain('Private A 1');
+    ui.assign.mockResolvedValueOnce({ ok: true, assignment: { id: id(99), revision: 1 } });
+    await ui.run(() => ui.button(ui.m.library_selected_labels_retry()).click());
+    expect(ui.assign).toHaveBeenCalledTimes(2);
+    expect(ui.assign.mock.calls[1]![0].data).toEqual(original.data);
+    expect([...new Headers(ui.assign.mock.calls[1]![0].headers)]).toEqual([...new Headers(original.headers)]);
+    expect(ui.readLabelReview).toHaveBeenCalledTimes(4);
+    expect(ui.controls.labelOutcomes.map(({ subjectId, status }) => [subjectId, status])).toEqual([
+      [id(1), 'assigned'],
+      [id(2), 'invalid'],
+    ]);
+    expect(ui.controls.labelTargets.map(({ subjectId }) => subjectId)).toEqual([id(1), id(2)]);
+    await ui.run(() => ui.admission(groups.filter((group) => group !== 'library_label.assign')));
+    expect(ui.controls.labelTargets).toEqual([]);
+    await ui.run(() => ui.admission());
+    expect(ui.controls.labelTargets).toEqual([]);
   } finally {
     await ui.close();
   }

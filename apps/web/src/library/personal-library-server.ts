@@ -6,7 +6,13 @@ import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { nameSubjectTypes, readRelease, typeNames } from '../subject/definitions';
-import { loadPersonalLibrary, presentLibraryStateLabels, type PersonalLibraryView } from './entries-read';
+import {
+  PERSONAL_SHELF_PAGE_LIMIT,
+  loadPersonalLibrary,
+  presentLibraryStateLabels,
+  readEntryPage,
+  type PersonalLibraryView,
+} from './entries-read';
 import { loadContinueState, type ContinueResult } from './continue-read';
 import { loadLibraryNavigation, type LibraryNavigationRead } from './pins-read';
 import { shelfAddressIssues, shelfSort, validateShelfSearch, type ShelfSearch, type ShelfSort } from './shelf-params';
@@ -48,6 +54,11 @@ export type PersonalContinueRead = {
   sessionSubject: string | null;
   requested: PersonalLibraryAddress;
   result: ContinueResult;
+};
+export type ShelfLabelReviewPage = {
+  sessionSubject: string;
+  requested: PersonalLibraryAddress;
+  entries: { subjectId: string; revision: number; incarnationId?: string | null }[];
 };
 export type ShelfTitlePreparationReceipt = NonNullable<
   Awaited<ReturnType<KernelClient['libraryShelfTitlePreparation']['post']>>['data']
@@ -177,6 +188,61 @@ export const readPersonalLibraryCurrent = createServerFn({ method: 'GET' })
     setResponseHeader('cache-control', 'private, no-store');
     const result = await loadPersonalLibraryCurrent(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
     return result.sessionSubject ? { ...result, page: await namePage(result.page, result.requested.locale) } : result;
+  });
+
+/** Refresh the exact Shelf window for label review without restarting a rejected cursor. */
+export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
+  .validator((input: { search: ShelfSearch; viewer: string }) => {
+    if (
+      !input ||
+      typeof input.viewer !== 'string' ||
+      !input.viewer ||
+      !input.search ||
+      typeof input.search !== 'object' ||
+      Array.isArray(input.search)
+    )
+      return null;
+    const search = validateShelfSearch(input.search);
+    const addressFields = ['type', 'state', 'cursor', 'orderBy', 'direction'] as const;
+    const allowedFields: readonly string[] = [...addressFields, 'layout', 'size', 'columns'];
+    if (
+      Object.keys(input.search).some((field) => !allowedFields.includes(field)) ||
+      addressFields.some((field) => search[field] !== input.search[field])
+    )
+      return null;
+    return { search, viewer: input.viewer };
+  })
+  .handler(async ({ data }): Promise<ShelfLabelReviewPage | null> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    if (!data) return null;
+    const request = getRequest();
+    const locale = requestLocale(request);
+    const requested = personalLibraryAddress(data.search, locale ?? 'en');
+    const { type, state, cursor, orderBy, direction } = requested;
+    try {
+      if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
+      const origin = prepared(request);
+      if (!origin || origin.subject !== data.viewer) return null;
+      const page = await readEntryPage(
+        kernelClient(locale),
+        origin.credential,
+        cursor ?? undefined,
+        state ?? undefined,
+        PERSONAL_SHELF_PAGE_LIMIT,
+        { orderBy, direction },
+        type ?? undefined,
+      );
+      const current = prepared(request);
+      if (!current || current.subject !== origin.subject || current.credential !== origin.credential) return null;
+      const entries = page.libraryEntries.flatMap((row) => {
+        if (!row.subject || row.subject.id !== row.subjectId) return [];
+        const { subjectId, revision, incarnationId } = row;
+        return [{ subjectId, revision, ...(incarnationId === undefined ? {} : { incarnationId }) }];
+      });
+      return { sessionSubject: origin.subject, requested, entries };
+    } catch {
+      return null;
+    }
   });
 
 /** One explicit native title-preparation command, bound to its current address and viewer. */

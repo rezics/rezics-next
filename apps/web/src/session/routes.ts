@@ -10,12 +10,14 @@ import {
   LOGIN_COOKIE,
   LOGIN_SECONDS,
   randomId,
+  RECOVERY_RETURN_COOKIE,
+  RECOVERY_RETURN_SECONDS,
   SESSION_COOKIE,
   SESSION_SECONDS,
   setCookie,
   validId,
 } from './cookies.ts';
-import { LOGIN_RETURN_COOKIE, recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
+import { LOGIN_RETURN_COOKIE, LOGIN_RETURN_LIMIT, recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
 import { accountSwitchReturnTarget, returnTarget } from './return-target';
 import {
   nativeHandoffCompletePath,
@@ -47,8 +49,21 @@ function oidcFailureNames(error: unknown): string {
   return names.join(' <- ') || typeof error;
 }
 
+function recoveryReturn(request: Request, origin: string): string | null {
+  const stored = cookie(request, RECOVERY_RETURN_COOKIE);
+  if (!stored || stored.length > LOGIN_RETURN_LIMIT * 3) return null;
+  try {
+    return safeRecoveryReturn(decodeURIComponent(stored), origin) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const url = new URL(request.url);
+  const resumeRecovery = url.searchParams.has('resume_recovery');
+  if (resumeRecovery && (url.searchParams.size !== 1 || url.searchParams.get('resume_recovery') !== '1'))
+    throw invalid();
   const sharedLinksEnabled = env.NATIVE_SHARED_LINKS_ENABLED === 'true';
   const native = nativeLoginBinding(url, env.NATIVE_SIGN_IN_ORIGIN, sharedLinksEnabled);
   const switches = url.searchParams.getAll('switch_account');
@@ -58,7 +73,7 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     (native || switches.length !== 1 || switches[0] !== '1' || url.searchParams.getAll('return_to').length > 1)
   )
     throw invalid();
-  const target = url.searchParams.get('return_to');
+  const target = resumeRecovery ? recoveryReturn(request, url.origin) : url.searchParams.get('return_to');
   const returnTo = native
     ? nativeReturnTarget(target ?? '', url.origin, sharedLinksEnabled)
     : switchAccount
@@ -78,9 +93,10 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
     code_challenge_method: 'S256',
   });
-  const location = switchAccount ? new URL(`/login${authorization.search}`, env.AUTH_ISSUER) : authorization;
+  const chooseAccount = switchAccount || resumeRecovery;
+  const location = chooseAccount ? new URL(`/login${authorization.search}`, env.AUTH_ISSUER) : authorization;
   // The Auth login page consumes this choice and removes it before resuming ordinary /authorize.
-  if (switchAccount) location.searchParams.set('prompt', 'select_account');
+  if (chooseAccount) location.searchParams.set('prompt', 'select_account');
   const id = randomId();
   await env.SESSIONS.get(env.SESSIONS.idFromName(`login:${id}`)).create({
     kind: 'login',
@@ -92,12 +108,16 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     expiresAt: Date.now() + LOGIN_SECONDS * 1000,
   });
   const response = redirect(location.href, 302);
-  if (switchAccount) response.headers.set('referrer-policy', 'no-referrer');
+  if (chooseAccount) response.headers.set('referrer-policy', 'no-referrer');
+  const recoveryPath = safeRecoveryReturn(returnTo, url.origin);
   response.headers.append('set-cookie', setCookie(LOGIN_COOKIE, id, LOGIN_SECONDS));
-  response.headers.append(
-    'set-cookie',
-    setCookie(LOGIN_RETURN_COOKIE, safeRecoveryReturn(returnTo, url.origin) ?? '/', LOGIN_SECONDS),
-  );
+  response.headers.append('set-cookie', setCookie(LOGIN_RETURN_COOKIE, recoveryPath ?? '/', LOGIN_SECONDS));
+  // Each resume keeps the ordinary Website hint's original lifetime.
+  if (!native && !switchAccount && !resumeRecovery)
+    response.headers.append(
+      'set-cookie',
+      setCookie(RECOVERY_RETURN_COOKIE, encodeURIComponent(recoveryPath ?? '/'), RECOVERY_RETURN_SECONDS),
+    );
   return response;
 }
 
@@ -169,7 +189,9 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
     appLink.searchParams.set('grant', grant);
     return redirect(appLink.href);
   }
-  return startWebsiteSession(env, session, transaction.returnTo);
+  const response = await startWebsiteSession(env, session, transaction.returnTo);
+  response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
+  return response;
 }
 
 async function startWebsiteSession(env: SessionEnv, session: Session, returnTo: string): Promise<Response> {
@@ -247,6 +269,7 @@ async function signOut(
   }
   const response = redirect(location);
   response.headers.append('set-cookie', clearCookie(SESSION_COOKIE));
+  response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
   return response;
 }
 

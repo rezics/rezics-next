@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { localizedEditorPreferences } from '../../../editor/labels';
 import { readingPageFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { m } from '../../../paraglide/messages.js';
+import { setSearchOperatorPreference } from '../../../search/operator-preference';
 import { PageStory, pageReady } from '../../page';
 import { selectSettingsCategory } from '../settings/category-navigation';
 
@@ -34,6 +36,49 @@ export const ReadingAndDisplay: Story = {
     await expect(display.getByRole('button', { name: m.shell_theme() })).toBeEnabled();
   },
 };
+
+export const EditorAccountPreference: Story = {
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#display" />,
+  play: async (context) => {
+    await pageReady(context);
+    const labels = localizedEditorPreferences();
+    const editor = within(await context.canvas.findByRole('region', { name: labels.heading }));
+    const fixture = readingPageFixture()!;
+    const typeface = editor.getByRole('combobox', { name: labels.typeface });
+
+    await expect(editor.getByRole('combobox', { name: labels.scope })).toHaveValue('account');
+    await waitFor(() => expect(typeface).toBeEnabled());
+    await expect(fixture.calls).toHaveLength(0);
+    await context.userEvent.selectOptions(typeface, 'serif');
+
+    await expect(await editor.findByText(labels.saved)).toBeVisible();
+    await expect(typeface).toHaveValue('serif');
+    await expect(fixture.calls).toHaveLength(1);
+    await expect(fixture.calls[0]).toMatchObject({ expectedVersion: 0, editor: { typeface: 'serif' } });
+    await expect(fixture.current()).toMatchObject({ version: 1, editor: { typeface: 'serif' } });
+  },
+};
+
+export const SearchOperatorPreference: Story = {
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#search" />,
+  play: async (context) => {
+    await pageReady(context);
+    const searchOperators = () => context.canvas.findByRole('switch', { name: m.search_text_operators() });
+    const control = await searchOperators();
+    const original = control.getAttribute('aria-checked') === 'true';
+
+    try {
+      await context.userEvent.click(control);
+      await expect(control).toHaveAttribute('aria-checked', String(!original));
+      await selectSettingsCategory(context.canvasElement, m.settings_display_heading());
+      await selectSettingsCategory(context.canvasElement, m.settings_search_heading());
+      await expect(await searchOperators()).toHaveAttribute('aria-checked', String(!original));
+    } finally {
+      setSearchOperatorPreference(original);
+    }
+  },
+};
+
 export const LostResponse: Story = {
   render: () => <PageStory visitor="Signed In" path="/settings?reading-state=lost#reading" />,
   play: async (context) => {
