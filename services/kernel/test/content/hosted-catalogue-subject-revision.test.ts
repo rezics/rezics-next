@@ -4,7 +4,7 @@ import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(180_000);
 
-test('Hosted opening Subjects use an exact draft revision and freeze when the opening becomes public', async () => {
+test('Hosted opening Subjects use an exact draft revision and freeze at either publication boundary', async () => {
   const fixture = await hostedChaptersFixture();
   try {
     const { native } = fixture;
@@ -39,6 +39,22 @@ test('Hosted opening Subjects use an exact draft revision and freeze when the op
     const replay = await native.revise(opening, input, { key });
     expect(replay.status, JSON.stringify(replay.value)).toBe(200);
     expect(replay.value.post.revisionId).toBe(bound.value.post.revisionId);
+
+    const privateThread = await native.thread('draft', body);
+    const privateOpening = privateThread.firstPost;
+    const catalogue = await native.command('/v1/hostedCatalogues', {
+      postId: privateOpening.id,
+      threadId: privateThread.id,
+      placements: [],
+    });
+    await native.command(
+      `/v1/hostedCatalogues/${privateOpening.id}:publish`,
+      { expectedRevisionId: catalogue.revisionId, expectedPublicationId: null, occurrenceIds: [] },
+      200,
+    );
+    const retainedPointer = await native.revise(privateOpening, input);
+    expect(retainedPointer.status, JSON.stringify(retainedPointer.value)).toBe(412);
+    expect((await native.state(privateOpening.id)).head_revision_id).toBe(privateOpening.revisionId);
   } finally {
     await fixture.close();
   }
