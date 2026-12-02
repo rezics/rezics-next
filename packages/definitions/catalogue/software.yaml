@@ -1,0 +1,68 @@
+id: https://rezics.com/catalogue/software
+name: software
+version: 1.0.0
+description: General software applications and independently identified upstream releases.
+prefixes:
+  rezics: https://rezics.com/vocab/
+  schema: http://schema.org/
+  wd: http://www.wikidata.org/entity/
+default_range: string
+imports:
+  - core
+classes:
+  SoftwareApplication:
+    is_a: Thing
+    class_uri: schema:SoftwareApplication
+    description: An independently identified software application.
+    exact_mappings:
+      - wd:Q166142
+    slots:
+      - softwareLicense
+      - currentSoftwareRelease
+    annotations:
+      cover_ratio: 5:7
+      schema_org_type: https://schema.org/SoftwareApplication
+  SoftwareRelease:
+    is_a: Thing
+    class_uri: rezics:SoftwareRelease
+    description: An independently identified upstream release of an application.
+    slots:
+      - releaseOfSoftware
+      - softwareVersion
+      - datePublished
+      - softwareLicense
+    annotations:
+      schema_org_type: https://schema.org/Thing
+slots:
+  releaseOfSoftware:
+    slot_uri: rezics:releaseOfSoftware
+    description: The application that published this exact upstream release.
+    range: SoftwareApplication
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      inverse: rezics:softwareReleases
+      relation_order: date
+      acyclic: true
+  currentSoftwareRelease:
+    slot_uri: rezics:currentSoftwareRelease
+    description: An explicitly designated current upstream release of this application.
+    range: SoftwareRelease
+    annotations:
+      datatype: wikibase-item
+  softwareVersion:
+    slot_uri: schema:softwareVersion
+    description: The published version identifier for this exact application release.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  softwareLicense:
+    slot_uri: rezics:softwareLicense
+    description: >-
+      A declared license identifier, expression or name for the subject itself. Cite its actual declaration in
+      the statement reference. Application and release declarations are independent, and media, document, source
+      record and distribution artifact rights have their own authority.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
