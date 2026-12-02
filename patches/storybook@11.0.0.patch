@@ -1,4 +1,5 @@
 # Publish legacy manifests before starting a preview that consumes their extracted props.
+# Manual review uses the Vite watcher without crawling all story dependencies for Git change status.
 --- a/dist/core-server/index.js
 +++ b/dist/core-server/index.js
 @@ -4308,11 +4308,15 @@
@@ -21,3 +22,12 @@
    let storyIndexGeneratorPromise = presets.apply("storyIndexGenerator");
    effects.push(writeIndexJson(join(options.outputDir, "index.json"), storyIndexGeneratorPromise)), core?.disableProjectJson || effects.push(
      extractStorybookMetadata(join(options.outputDir, "project.json"), options.configDir)
+@@ -5704,7 +5708,7 @@
+   });
+   let adapter;
+   try {
+-    adapter = previewBuilder.changeDetectionAdapter?.();
++    adapter = process.env.STORYBOOK_REVIEW === "1" ? void 0 : previewBuilder.changeDetectionAdapter?.();
+   } catch (err) {
+     logger10.warn("Change detection: adapter initialisation failed"), logger10.debug(err instanceof Error ? err.stack ?? err.message : String(err));
+   }

@@ -18,7 +18,12 @@ import type { OpenSearch } from '../../../src/search/opensearch.ts';
 import { createOutcomeWorker, type WorkerStats } from './outcome-worker.ts';
 import type { HttpResponse } from '../../../../../specs/semantic-driver.ts';
 import type { createKernel } from '../../../src/http/kernel.ts';
-import { readSubjectIndexUuid, subjectGenerations, subjectIndexName } from '../../../src/search/indices.ts';
+import {
+  discoveryIndexName,
+  readSubjectIndexUuid,
+  subjectGenerations,
+  subjectIndexName,
+} from '../../../src/search/indices.ts';
 import { createOpenSearch, OpenSearchError, SearchUnavailableError } from '../../../src/search/opensearch.ts';
 import { SEARCH_TEMPLATE, HIT_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE } from '../../../src/search/query.ts';
 import { createSearchService } from '../../../src/search/service.ts';
@@ -34,6 +39,10 @@ import { outcomeClockInstant, startOutcomeWorkerProcess } from './outcome-rpc.ts
 import { searchProxy } from './outcome-supervisor.ts';
 import { searchWorkerOwnership, type SearchWorkerKind } from './runner-slot.ts';
 import type { SearchNativePorts } from '../../../src/search/composition.ts';
+import { readConfig, startServer } from '../../../src/server.ts';
+import type { DiscoveryServingObservation } from '../../../src/search/default-discovery.ts';
+import { createDiscoveryProducerEntry } from '../../../src/composition/discovery.ts';
+import { requestDiscoveryRebuild } from '../../../src/search/discovery-rebuild.ts';
 
 type Request = (path: string, body?: unknown) => Promise<HttpResponse>;
 /** The production factories and their returned operations retain all native admission and custody. */
@@ -70,6 +79,10 @@ export interface ReleasedDiscoveryRuntime extends ReleasedNativeConsumers {
   pauseAfterSubjectReplay(published: { generation: number; uuid: string }, deadline: number): Promise<void>;
   converge(subjects: readonly CreatedSubject[]): Promise<void>;
   rebuild(): Promise<{ generation: number; previous: number | null }>;
+  /** Run the ordinary HTTP composition against this fixture's worker and Search transport. */
+  startDefaultSearchServer(observeServing: (observation: DiscoveryServingObservation) => void): Promise<URL>;
+  /** Allocate through the canonical rebuild command, leaving execution to the running worker. */
+  requestDiscoveryRebuild(): Promise<{ generation: number; previous: number | null }>;
   barrier(boundary: ReleasedTransportBoundary): ReleasedTransportBarrier;
   /** Read the current native consumer's PostgreSQL lag; conveys no Source readiness. */
   freshness(): Promise<import('../../../src/search/freshness.ts').Freshness>;
@@ -127,6 +140,8 @@ export function releasedDiscoveryRuntime(
   let instrumentedWorker: ReturnType<typeof createOutcomeWorker> | undefined;
   let env: Record<string, string | undefined> | undefined;
   let config: Parameters<typeof createKernel>[0] | undefined;
+  let kernelAccess: Access | undefined;
+  let defaultServer: Promise<Awaited<ReturnType<typeof startServer>>> | undefined;
   let nativePorts: SearchNativePorts | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let preparationClient: Promise<WorkClient> | undefined;
@@ -327,6 +342,25 @@ export function releasedDiscoveryRuntime(
       operation(() =>
         workerOperation(() => workerRequest<Awaited<ReturnType<ReleasedDiscoveryRuntime['rebuild']>>>('rebuild')),
       ),
+    startDefaultSearchServer: (observeDiscoveryServing) =>
+      operation(async () => {
+        if (!env || defaultServer) throw new Error('Default Search server is unavailable or already started');
+        defaultServer = startServer({ ...readConfig({ ...env, KERNEL_PORT: '0' }), observeDiscoveryServing });
+        return (await defaultServer).url;
+      }),
+    requestDiscoveryRebuild: () =>
+      operation(async () => {
+        if (!config?.tokens || !kernelAccess) throw new Error('Released Discovery producers are unavailable');
+        const { pool, routeKey, tokens } = config;
+        const producers = createDiscoveryProducerEntry({
+          pool,
+          routeKey,
+          tokens,
+          access: kernelAccess,
+          clock: config.clock ?? systemClock,
+        });
+        return requestDiscoveryRebuild({ pool, prefix, routeKey, producers });
+      }),
   };
   return {
     control,
@@ -377,6 +411,7 @@ export function releasedDiscoveryRuntime(
     onAccessReady(access: Access): void {
       if (sealed || !config || publicFilters) throw new Error('Released discovery Access composition is not available');
       searchPorts();
+      kernelAccess = access;
       publicFilters = createDefaultPublicFilterRuntime({
         pool: config.pool,
         routeKey: config.routeKey,
@@ -447,6 +482,7 @@ export function releasedDiscoveryRuntime(
           }
         };
         await attempt(() => clockPending);
+        await attempt(async () => (await defaultServer?.catch(() => undefined))?.stop());
         await attempt(async () => worker?.close());
         await attempt(async () => instrumentedWorker?.close());
         // A failed drain must never permit deleting the running worker's index.
@@ -467,6 +503,21 @@ export function releasedDiscoveryRuntime(
           for (const generation of generations)
             await attempt(() => cleanupSearch.request('DELETE', `/${subjectIndexName(prefix, generation)}`));
         });
+        if (config && databaseUrl)
+          await attempt(async () => {
+            const { rows } = await config!.pool.query<{ generation: string }>(
+              'SELECT generation::text FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1',
+              [prefix],
+            );
+            for (const { generation } of rows)
+              await attempt(async () => {
+                try {
+                  await cleanupSearch.request('DELETE', `/${discoveryIndexName(prefix, Number(generation))}`);
+                } catch (error) {
+                  if (!(error instanceof OpenSearchError && error.status === 404)) throw error;
+                }
+              });
+          });
         for (const template of [SEARCH_TEMPLATE, HIT_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE])
           await attempt(async () => {
             try {

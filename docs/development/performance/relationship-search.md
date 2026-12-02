@@ -49,7 +49,7 @@ A small source-data comparison illustrates the possible spread. In the pinned 3,
 
 The guest web flow selects mixed Discovery for a tag or quantity range. The candidate batches the current Book labels, descriptions and word counts for the engine's candidate IDs. The relation owner still resolves tag membership. The native scorer supplies the order and tie keys. The request retains its independent closing check. Sixteen component cases passed across query disclosure and preparation repair. [Web route selection](../../../apps/web/src/search/search-request.ts) · [Book candidate reader](../../../services/kernel/src/semantic/search-candidate-page.ts) · [Filter contract](../../../services/kernel/src/search/book-filter-predicate.ts)
 
-The first compound request on C revealed an earlier dependency. Two tagged Books had the same Chinese title and word counts of 100,000 and 100,001. Four decoys distinguished the wrong tag, wrong title, missing count and 99,999 words. After 30.141 s the Discovery alias exposed zero of the six normally created Books. The guest request returned HTTP 503 `index_not_ready` in 52.087 ms. The old generation had retired and the replacement was populating. The sample inspected five completed, uncertified owners on partition 0. It establishes a cold availability failure. Successful page latency and continuation order were unobserved. [Six-Book HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) · [Original C response](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
+The C receipt records two tagged Books with the same Chinese title and word counts of 100,000 and 100,001, plus four decoys. After 30.141 s the Discovery alias exposed zero of the six normally created Books. The old generation had retired and the replacement was populating. The sample inspected five completed, uncertified owners on partition 0. The fixture also received HTTP 503 `index_not_ready` in 52.087 ms. Source inspection found that its HTTP composition installed only Subject search. The mixed route returns that response before it opens the reader when the Discovery handler is absent. The physical observation still establishes that this alias did not expose the fixtures at that point. Product HTTP readiness, first-page latency and continuation order remain unmeasured. The revised fixture uses the ordinary server and records the Book view selected by HTTP together with the generation on which FINAL succeeded. [Original C response](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123) · [Mixed HTTP route](../../../services/kernel/src/search/http/routes.ts#L437) · [Revised six-Book fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts)
 
 A new compound generation allocates one frontier per participating owner and home. Here five owners and 4,096 homes give **20,480 frontiers**. That work belongs to generation construction. A later, independent condition is whether the Book filter's serving plan covers that physical generation and the current release. In a separate published A run, all 72 Books were visible through ordinary Subject and all five owners had certified all 4,096 homes. Six signed Discovery probes still returned a preparation refusal. The two runs cannot price either gate in isolation. [Generation allocator](../../../services/kernel/src/search/generations.ts) · [Plan registration](../../../services/kernel/src/search/discovery-candidate-coverage.ts) · [Published A probes](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/fresh-rated-next/published-ready/physical-published-5a924e1f43e9/graded.json)
 
@@ -73,7 +73,7 @@ The ordinary supervisor selects up to 128 population frontiers per advance. With
 its cold generation needs at least 160 nonempty selections in population and 160 in reconciliation just to
 visit the initial inventory. Extra source pages, changed cuts, replay, producer waits and alias settlement add work.
 The runner can schedule immediate follow-up turns while progress is possible, so this count gives no elapsed-time
-bound. It also does not prove that a particular frontier blocked the recorded C request. The C receipt took one
+bound. The C receipt took one
 sample on partition 0 and gives no retirement reason for generation 1. [Allocation and maintenance](../../../services/kernel/src/search/generations.ts) ·
 [Supervisor cadence](../../../services/kernel/src/search/runner.ts)
 
@@ -108,13 +108,14 @@ requests for the compound form because its two statement properties require sepa
 [Dependency regression case](../../../services/kernel/test/search/discovery-registry.test.ts) ·
 [Terminal guard](../../../services/kernel/src/search/terminal-discovery-window.ts)
 
-The existing six-Book fixture now records physical-target visibility, owner-wide population and certification,
-the six Books' native home checkpoints, and generation-bound Book coverage after a failure. The alias poll
-distinguishes an unavailable engine/alias observation from a successful query with zero matching IDs. The first
-visitor request stays unprimed and is timed before diagnostics. A later snapshot is useful for attribution
-and cannot establish what the request held in its original cut. On success the fixture checks the ordered IDs,
-subject identity and current match evidence, then compares the full hits with their paginated counterparts.
-The original C run stopped before those assertions. [HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
+The six-Book fixture now polls the physical copy named by the independent Book pointer. It records generation
+identity and visibility before sending the first guest request to the ordinary HTTP server. After a failure it
+records owner-wide certification, the six Books' home checkpoints and generation-bound Book coverage. On success
+it requires the HTTP reader to select and finish on that exact Book view and compares full hits across pages
+while the engine has moved its shared alias and the worker is still waiting for the reply. It then checks
+explicit cursor restart at Book cutover, readable Detail, normal Create-to-Search visibility, a newly eligible
+predecessor and withdrawal with delayed indexing. These are acceptance assertions awaiting a native run.
+[HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
 [Original C receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
 
 The next product decision and its acceptance controls are in the
