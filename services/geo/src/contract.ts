@@ -28,6 +28,8 @@ export type GeoReadableScope = {
   versions?: readonly { subjectId: string; versionId: string }[];
 };
 export type GeoProjectionMarker = { generation: string; asOf: string };
+/** The most recent effective validity boundary, on the same snapshot as the projection marker. */
+export type GeoProjectionObservation = GeoProjectionMarker & { validityBoundary: string | null };
 export type GeoCandidate = GeoFeature & { cursor: string };
 export type GeoCandidatePage = { items: GeoCandidate[]; next: string | null; marker: GeoProjectionMarker };
 export type GeoProjectionChange = {
@@ -57,7 +59,7 @@ export interface GeoPort {
   query(input: GeoQuery, scope: GeoReadableScope): Promise<GeoQueryResult>;
   candidates(input: GeoQuery, marker?: GeoProjectionMarker): Promise<GeoCandidatePage>;
   evaluate(input: GeoEvaluation): Promise<{ matches: boolean }>;
-  observeProjection(): Promise<GeoProjectionMarker>;
+  observeProjection(): Promise<GeoProjectionObservation>;
   verifyProjection(marker: GeoProjectionMarker): Promise<void>;
   changes(input: GeoChangeQuery): Promise<GeoChangePage>;
   readMany(input: GeoReadableScope): Promise<GeoBatchResult>;

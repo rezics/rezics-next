@@ -22,6 +22,7 @@ const root = '/internal/geo/v1/';
 const viewport = { window: { kind: 'viewport', bbox: [139, 35, 140, 36] } } satisfies GeoQuery;
 const page = { items: [], next: null };
 const marker = { generation: '0', asOf: '2026-12-02T00:00:00Z' };
+const observation = { ...marker, validityBoundary: '2026-12-01T23:00:00.123456Z' };
 const databaseUrl = process.env.GEO_TEST_DATABASE_URL;
 
 function point(): GeoLocation {
@@ -47,7 +48,7 @@ const stub: GeoPort = {
   query: async () => page,
   candidates: async () => ({ ...page, marker }),
   evaluate: async () => ({ matches: false }),
-  observeProjection: async () => marker,
+  observeProjection: async () => observation,
   verifyProjection: async () => {},
   changes: async () => page,
   readMany: async () => ({ locations: [] }),
@@ -78,7 +79,8 @@ test('authenticates requests and forwards the version-bound query scope over loo
 
     const client = createHttpGeoPort({ baseUrl: server.url, token });
     expect(await client.query(viewport, scope)).toEqual(page);
-    expect(await client.observeProjection()).toEqual(marker);
+    expect(await client.observeProjection()).toEqual(observation);
+    expect(await client.candidates(viewport, marker)).toEqual({ ...page, marker });
     expect(query).toHaveBeenCalledWith(viewport, scope);
     const evaluation = { window: viewport.window, location: { geometry: location.geometry } };
     expect(await client.evaluate(evaluation)).toEqual({ matches: false });

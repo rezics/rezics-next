@@ -4,6 +4,7 @@ import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import type { SearchGeoSource } from '../../src/search/geo-contract.ts';
+import { acceptGeoSavedQuery } from '../library/geo-saved-query-acceptance.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { acceptGeoConfiguredZones } from '../zones/geo-configured-acceptance.ts';
 import { releasedDiscoveryRuntime } from './support/released-discovery-runtime.ts';
@@ -24,16 +25,20 @@ async function nativeFixture() {
   // Real Auth, Search and Semantic own this fixture. An explicit Geo snapshot provides deterministic
   // ordering and generation movement; the spatial service separately qualifies geometry and its cost.
   let geoRows: readonly string[] = [];
+  let distinctDistances = false;
   let generation = 1;
   let observations = 0;
+  const prefixPositions: (string | null)[] = [];
   const source: SearchGeoSource = {
     async observe({ window }) {
       const ids = geoRows;
+      const orderedDistances = distinctDistances;
       const observed = generation;
       observations++;
       return {
         basis: String(observed),
         async prefix(after, limit) {
+          prefixPositions.push(after);
           const start = after === null ? 0 : Number(after) + 1;
           const candidates = ids.slice(start, start + limit).map((subjectId, index) => ({
             subjectId,
@@ -44,11 +49,12 @@ async function nativeFixture() {
         async match(input) {
           return new Map(
             input
-              .filter((id) => ids.includes(id))
-              .map((id) => [
-                id,
-                { versionId: id, ...(window.kind === 'radius' ? { distanceMeters: ids.indexOf(id) < 2 ? 4 : 8 } : {}) },
-              ]),
+              .map((id) => ({ id, index: ids.indexOf(id) }))
+              .filter(({ index }) => index >= 0)
+              .map(({ id, index }) => {
+                const distanceMeters = orderedDistances ? index + 1 : index < 2 ? 4 : 8;
+                return [id, { versionId: id, ...(window.kind === 'radius' ? { distanceMeters } : {}) }] as const;
+              }),
           );
         },
         async current() {
@@ -86,10 +92,12 @@ async function nativeFixture() {
       native: native.control,
       post: (account: Account | null, path: string, body: unknown) => fixtures.send(account, 'POST', path, body, key()),
       observations: () => observations,
-      select(ids: readonly string[]) {
+      select(ids: readonly string[], options?: { distinctDistances: boolean }) {
         geoRows = [...ids];
+        distinctDistances = options?.distinctDistances ?? false;
         generation++;
       },
+      takePrefixPositions: () => prefixPositions.splice(0),
     };
   } catch (error) {
     try {
@@ -262,6 +270,7 @@ test('mounted Geo Subject Search keeps native rank and disclosure and rechecks t
     expectStatus(await f.post(governor, '/v1/grants:revoke', grant), 200);
     await denied(reader, movedContinuation);
     await acceptGeoConfiguredZones(f);
+    await acceptGeoSavedQuery(f);
   } finally {
     await f.driver.close();
   }

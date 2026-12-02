@@ -1173,7 +1173,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ),
           ...failures(),
         },
-        detail: detail('collection_rule.get', 'collection:update'),
+        detail: { ...detail('collection_rule.get', 'collection:update'), 'x-private-response': true },
         transform: ({ set }) => {
           set.headers['cache-control'] = 'private, no-store';
         },
@@ -1391,7 +1391,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           422: problemSchema('unsupported_query'),
           202: strict(t.Object({ preparing: t.Literal(true) }, closed)),
         },
-        detail: detail('collection_member.list', 'collection:read', true),
+        detail: { ...detail('collection_member.list', 'collection:read', true), 'x-private-response': true },
       },
       async ({ params, query, actor, admission, job, set, request }) => {
         set.headers['cache-control'] = 'private, no-store';
