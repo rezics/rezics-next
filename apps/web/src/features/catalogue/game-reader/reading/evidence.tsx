@@ -16,6 +16,15 @@ type FactProps = {
 };
 
 export function GameFact(props: FactProps & { date: boolean; compact?: boolean }) {
+  return (
+    <div className="space-y-2">
+      <GameFactValue {...props} />
+      <GameEvidence {...props} />
+    </div>
+  );
+}
+
+export function GameFactValue(props: FactProps & { date: boolean }) {
   const { statement, page, related, locale, link: Link } = props;
   const reading = useWorkReading();
   const o = { locale: locale as never };
@@ -23,7 +32,7 @@ export function GameFact(props: FactProps & { date: boolean; compact?: boolean }
   const content = statement.value.type === 'value' ? statement.value.content : undefined;
   const value = () => reading.renderValue({ snak: statement, related, locale, link: Link });
   return (
-    <div className="space-y-2">
+    <>
       {date ? (
         <p data-date-kind={date.kind} className="min-w-0 break-words">
           {date.structuredDate ? (
@@ -41,8 +50,7 @@ export function GameFact(props: FactProps & { date: boolean; compact?: boolean }
       ) : (
         value()
       )}
-      <GameEvidence {...props} />
-    </div>
+    </>
   );
 }
 
