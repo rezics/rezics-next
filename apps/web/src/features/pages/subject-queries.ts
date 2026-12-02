@@ -43,6 +43,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { assertSubjectPageReadActive } from './subject-page-read-lifetime';
 import type { KernelClient } from '@rezics/client';
 import { includeReleasedWorkCatalogue } from './subject-page-composition';
+import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
 
 export const subjectKernelClient = createServerOnlyFn(
   async (locale: string, realm?: string, expectedReader?: string | null, signal?: AbortSignal, board?: string) => {
@@ -283,12 +284,20 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       });
       assertSubjectPageReadActive(signal);
       if (loaded.kind !== 'page') return loaded;
-      const page = await includeReleasedWorkCatalogue(
+      const cataloguePage = await includeReleasedWorkCatalogue(
         client,
         loaded.page,
         subjectRead(loaded.page)?.subject,
         authorization,
         signal,
+      );
+      const page = await enrichVisualNovelCharacters(
+        client,
+        cataloguePage,
+        data.locale,
+        authorization,
+        signal,
+        subjectRead(loaded.overview)?.subject.type,
       );
       const overview =
         page.subject === loaded.overview.subject && page.catalogue

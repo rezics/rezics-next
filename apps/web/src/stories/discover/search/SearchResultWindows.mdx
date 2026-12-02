@@ -1,0 +1,25 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import * as SearchStories from './search-result-windows.stories';
+
+<Meta of={SearchStories} name="Guide" />
+
+# Search result windows
+
+The installed header Search overlay reads a generated set of fictional work summaries. **dataset** selects 4,
+427, or 2,427 matches. **onResultsRead** in Actions shows the result endpoint, requested cursor and limit,
+returned row count, and continuation.
+
+| Review state                                                                                                                        | What the first render shows                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| <a href="./?path=/story/pages-discovery-search-result-windows--sample" target="_top">Sample</a>                                     | Four hits on a single window                                              |
+| <a href="./?path=/story/pages-discovery-search-result-windows--regional-archive" target="_top">Regional archive</a>                 | The first ten hits from a 2,427-slot source                               |
+| <a href="./?path=/story/pages-discovery-search-result-windows--partial-final-window" target="_top">Partial final window</a>         | The final seven hits                                                      |
+| <a href="./?path=/story/pages-discovery-search-result-windows--temporarily-empty-window" target="_top">Temporarily empty window</a> | The restart action shown for an empty native response with a continuation |
+
+The separate `pages-discovery-search-result-windows--window-navigation` regression traverses the 427-match
+source by keyboard, checks that results replace the preceding window, and returns to a visited window. Review
+the same IDs at phone390 and desktop1280.
+
+The fixture supports the addressed literal query and bounded cursor reads. It exercises the production Search
+overlay and its browser navigation. Native indexing, ranking, authorization, and query cost require separate
+evidence.

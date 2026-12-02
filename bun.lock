@@ -376,6 +376,10 @@
         "@types/node": "26.6.11",
       },
     },
+    "packages/geo": {
+      "name": "@rezics/geo-contract",
+      "version": "0.1.0",
+    },
     "packages/launcher-contract": {
       "name": "@rezics/launcher-contract",
     },
@@ -1421,6 +1425,8 @@
     "@rezics/editor": ["@rezics/editor@workspace:packages/editor"],
 
     "@rezics/filter": ["@rezics/filter@workspace:packages/filter"],
+
+    "@rezics/geo-contract": ["@rezics/geo-contract@workspace:packages/geo"],
 
     "@rezics/importer": ["@rezics/importer@workspace:services/importer"],
 

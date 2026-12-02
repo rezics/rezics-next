@@ -127,6 +127,7 @@ export type OverviewValue = {
   realm?: string | undefined;
   cacheReader?: string | null | undefined;
   subject: string | null;
+  subjectType?: string;
   subjectLabel?: string;
   /** The account an agent page is for, and the address of its overview. */
   account?: { id: string; handle: string };
