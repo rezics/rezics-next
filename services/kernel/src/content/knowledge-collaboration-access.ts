@@ -193,7 +193,8 @@ export async function setKnowledgeCollaborator(
   if (routeOf(recipient.id) === null || recipient.id === accountId) throw new KnowledgeInvalidInputError();
   if (role !== 'reader' && role !== 'editor' && role !== null) throw new KnowledgeInvalidInputError();
   const base = await notebookOwnerAuthorization(deps, actor, accountId, notebookId, context);
-  const value = { subject: recipient, role };
+  // The target is part of request equality. The response needs only the resulting role.
+  const value = { role };
   const kind = 'content.knowledge.collaborator.set';
   const resource = base.resource;
   return runCommand(
@@ -203,7 +204,11 @@ export async function setKnowledgeCollaborator(
       clock: deps.clock,
       partition: partitionOf(resourceRoute),
       deadline: context.deadline,
-      receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { notebookId, ...value }) },
+      receipt: {
+        kind,
+        key: context.idempotencyKey,
+        digest: requestDigest(kind, actor, { notebookId, subject: recipient, role }),
+      },
       authorization: {
         ...base,
         async prepare(attempt) {

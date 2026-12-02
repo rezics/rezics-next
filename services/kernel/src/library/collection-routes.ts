@@ -336,7 +336,12 @@ const ruleSource = t.Union([
   t.Object({ kind: t.Literal('owner') }, closed),
   t.Object({ kind: t.Literal('catalogue') }, closed),
 ]);
-const ruleBody = { filter: t.Unknown(), sort: t.Optional(t.String()), source: t.Optional(ruleSource) };
+const ruleBody = {
+  filter: t.Optional(t.Unknown()),
+  geo: t.Optional(t.Unknown()),
+  sort: t.Optional(t.String()),
+  source: t.Optional(ruleSource),
+};
 const memberResponse = t.Object({ member: memberSchema }, closed);
 const structurePlacementSchema = t.Union([
   t.Object(
@@ -1152,8 +1157,9 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
             {
               rule: t.Object(
                 {
-                  filter: t.Unknown(),
-                  sort: t.Literal('id'),
+                  filter: t.Optional(t.Unknown()),
+                  geo: t.Optional(t.Unknown()),
+                  sort: t.Union([t.Literal('id'), t.Literal('distance')]),
                   source: ruleSource,
                   releaseDigest: t.String(),
                   revision: t.Integer({ minimum: 0 }),

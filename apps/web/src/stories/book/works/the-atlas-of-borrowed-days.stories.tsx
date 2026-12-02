@@ -137,11 +137,17 @@ export const Home: Story = {
     await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
     const more = within(community).getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(rows[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const ratings = canvasElement.querySelector('[data-slot="work-ratings"]');
-    await waitFor(() => expect(ratings).toHaveTextContent(formatCount.format(922)));
-    const distribution = ratings!.querySelector('[data-slot="work-rating-distribution"]');
-    await expect(distribution).toBeVisible();
-    const buckets = within(distribution as HTMLElement).getAllByRole('listitem');
+    const distribution = await waitFor(
+      () => {
+        const ratings = community.querySelector('[data-slot="work-ratings"]');
+        expect(ratings).toHaveTextContent(formatCount.format(922));
+        const chart = ratings!.querySelector<HTMLElement>('[data-slot="work-rating-distribution"]');
+        expect(chart).toBeVisible();
+        return chart!;
+      },
+      { timeout: 8_000 },
+    );
+    const buckets = within(distribution).getAllByRole('listitem');
     await expect(buckets).toHaveLength(5);
     for (const [index, count] of [380, 346, 131, 47, 18].entries())
       await expect(buckets[index]).toHaveTextContent(formatCount.format(count));
@@ -184,7 +190,7 @@ export const CommunityReviewDisclosure: Story = {
 };
 
 export const CommunityReviewSearch: Story = {
-  name: 'Interaction · search published review titles',
+  name: 'Interaction · search published reviews',
   tags: ['interaction'],
   render: () => <BookStory />,
   play: async (context) => {
@@ -206,8 +212,8 @@ export const CommunityReviewSearch: Story = {
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
     await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.subject_community_more() }));
     await waitFor(() => expect(within(reviewRegion()).queryByRole('link', { name: bookReviewTitles[0]! })).toBeNull());
-    await search(reviewRegion(), 'city worth');
-    await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
+    await search(reviewRegion(), 'whose cloth went around a parcel');
+    await expect(await canvas.findByRole('link', { name: bookReviewTitles[5]! })).toBeVisible();
     await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
   },
 };

@@ -12,6 +12,7 @@ export type {
   PageContinuation,
   PageFilter,
   PageRead,
+  GeoTypeListRead,
   MemberSource,
 } from './registry.ts';
 export {
@@ -95,6 +96,7 @@ export {
 } from './documents.ts';
 
 export { typeListFilter, parsePublicPageFilter, validateDocumentFilters } from './filter.ts';
+export { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from './geo-type-list.ts';
 
 export {
   normalizeReviewTitle,

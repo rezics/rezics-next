@@ -18,6 +18,8 @@ import {
 } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import type { ThreadReadingPost } from '../routes/threads/$id_.$slug';
+import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
+import { Exposure } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
@@ -225,7 +227,7 @@ export function ThreadReading({
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
-  const boardReturn = threadSearch(location.search).boardReturn;
+  const { boardReturn, pollReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -504,6 +506,9 @@ export function ThreadReading({
   const answerFeedbackAtReply = posts.posts.some(
     (post) => post.id === answerCommand.feedbackPost && post.availability === 'available',
   );
+  const directoryReturn = pageCurrent
+    ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.board?.realmId })
+    : undefined;
 
   return (
     <article data-slot="thread-reading" className="mx-auto w-full min-w-0 text-foreground [overflow-wrap:anywhere]">
@@ -520,8 +525,23 @@ export function ThreadReading({
             <CommunityPoll
               key={JSON.stringify([thread.id, pageCallbackRevision, sessionRevision, pollReader.viewerId])}
               owner={pollReader}
+              focusOnOpen={!!directoryReturn && location.hash.replace(/^#/u, '') === pollDirectoryAnchor}
               isCurrent={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
             />
+          ) : null}
+          {directoryReturn ? (
+            <Exposure operation="thread.list_polls">
+              <a
+                data-slot="realm-polls-return"
+                href={directoryReturn}
+                className="inline-flex min-h-8 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                onClick={(event) => {
+                  if (!isPageCallbackCurrent()) event.preventDefault();
+                }}
+              >
+                {m.realm_polls_return()}
+              </a>
+            </Exposure>
           ) : null}
           {pageCurrent && page.acceptedAnswer ? (
             <AcceptedAnswerCard
