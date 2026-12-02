@@ -6,7 +6,6 @@ import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/
 import { partitionOf, routeOf } from '../route/route.ts';
 import { publicFigureState, type Queryable } from './public-figure.ts';
 import readViews from './public-figure-views.sql';
-import questionRead from './question-read.sql';
 import { withSourceRatingReadConnection } from './source-rating-read-connection.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
@@ -29,7 +28,7 @@ export const PublicFigureSchema = t.Object(
 
 export type PublicFigureView = Static<typeof PublicFigureSchema>;
 
-/** Two Global-only point reads within the caller's REPEATABLE READ READ ONLY snapshot; no transaction control. */
+/** Read the standard scale and Global figures in the caller's snapshot. */
 export async function readPublicFigureViews(
   client: Queryable,
   subjectIds: readonly string[],
@@ -43,17 +42,17 @@ export async function readPublicFigureViews(
   });
   const result = new Map<string, Readonly<{ figure: PublicFigureView; revision: string }>>();
   if (subjects.length === 0) return result;
-  const question = await questionRead.run(client, { question_id: STANDARD_QUESTION_ID });
   const rows = await readViews.run(client, {
     subjects,
     question_id: STANDARD_QUESTION_ID,
     population_id: GLOBAL_CONTEXT.id,
   });
+  const [question] = rows;
   if (!question) return null;
   const bySubject = new Map(rows.map((row) => [row.subjectId, row]));
   for (const { subject_id } of subjects) {
     const row = bySubject.get(subject_id);
-    const published = row && row.revision !== '0' ? row : undefined;
+    const published = row?.revision != null && row.revision !== '0' ? row : undefined;
     const count = Number(published?.count ?? 0);
     if (!Number.isSafeInteger(count) || count < 0)
       throw new Error('Public rating figure count is outside the safe range');
@@ -61,7 +60,7 @@ export async function readPublicFigureViews(
     result.set(subject_id, {
       revision: published?.revision ?? '0',
       figure: {
-        questionId: question.id,
+        questionId: question.questionId,
         populationId: GLOBAL_CONTEXT.id,
         scale: { min: question.minimumUnits, max: question.maximumUnits, displayStep: question.stepUnits },
         count,
