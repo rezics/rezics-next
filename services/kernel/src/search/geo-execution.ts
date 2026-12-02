@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ProblemError } from '../http/problem-error.ts';
 import type { SearchSortValue } from './cursor.ts';
-import type { SearchGeoCandidate, SearchGeoMatch, SearchGeoObservation } from './geo-contract.ts';
+import type { SearchGeoMatch, SearchGeoObservation } from './geo-contract.ts';
 import { discoveryCandidateScanBound } from './service-request.ts';
 
 export const GEO_SEARCH_PREFIX_LIMIT = 100;
@@ -42,7 +42,8 @@ async function prefix(geo: SearchGeoObservation, after: string | null, limit: nu
     !Array.isArray(page?.candidates) ||
     typeof page.exhausted !== 'boolean' ||
     page.candidates.length > limit ||
-    (!page.exhausted && page.candidates.length === 0)
+    (!page.exhausted && page.candidates.length === 0 && (!position(page.frontier) || page.frontier === after)) ||
+    (page.frontier !== undefined && (page.exhausted || page.candidates.length !== 0))
   )
     unavailable();
   for (const value of page.candidates) {
@@ -104,10 +105,18 @@ export async function matchSearchGeo(geo: SearchGeoObservation, ids: readonly st
 }
 
 /** Apply current Search predicates within each bounded native Geo prefix before settling the page. */
+export type GeoDistanceProgress = Readonly<{
+  frontier: string;
+  ids: readonly string[];
+  lastAccepted: string | null;
+}>;
+
 export async function readGeoDistancePage<Value>(input: {
   geo: SearchGeoObservation;
   after?: readonly SearchSortValue[];
   limit: number;
+  progress?: GeoDistanceProgress;
+  saveProgress?(progress: GeoDistanceProgress): Promise<void>;
   readCandidates(ids: readonly string[]): Promise<ReadonlyMap<string, Value>>;
 }) {
   const { geo, limit, readCandidates } = input;
@@ -115,13 +124,39 @@ export async function readGeoDistancePage<Value>(input: {
   const afterValue = input.after?.[0];
   if (input.after !== undefined && (input.after.length !== 1 || !position(afterValue)))
     throw new ProblemError('search_restart_required');
-  let after = typeof afterValue === 'string' ? afterValue : null;
+  const { progress } = input;
+  if (
+    progress &&
+    (!position(progress.frontier) ||
+      progress.frontier === afterValue ||
+      progress.ids.length > limit ||
+      new Set(progress.ids).size !== progress.ids.length ||
+      progress.ids.some((id) => !subjectId.test(id)) ||
+      (progress.ids.length ? !position(progress.lastAccepted) : progress.lastAccepted !== null))
+  )
+    unavailable();
+  const initial = progress?.frontier ?? (typeof afterValue === 'string' ? afterValue : null);
+  let after = initial;
   let remaining = discoveryCandidateScanBound(limit);
+  const retained = progress?.ids ?? [];
   const values: Value[] = [];
-  const seen = new Set<string>();
-  let lastAccepted: SearchGeoCandidate | undefined;
+  const ids = [...retained];
+  const seen = new Set(ids);
+  let lastAccepted = progress?.lastAccepted ?? null;
+  async function acceptedValues() {
+    if (!retained.length) return values;
+    const current = await readCandidates(retained);
+    return [
+      ...retained.map((id) => {
+        const value = current.get(id);
+        if (value === undefined) throw new ProblemError('search_restart_required');
+        return value;
+      }),
+      ...values,
+    ];
+  }
   for (let round = 0; round < GEO_SEARCH_ROUNDS && remaining > 0; round++) {
-    const size = Math.min(GEO_SEARCH_PREFIX_LIMIT, 2 * Math.max(1, limit - values.length) + 1, remaining);
+    const size = Math.min(GEO_SEARCH_PREFIX_LIMIT, 2 * Math.max(1, limit - ids.length) + 1, remaining);
     const page = await prefix(geo, after, size);
     remaining -= page.candidates.length;
     const accepted = page.candidates.length
@@ -132,15 +167,19 @@ export async function readGeoDistancePage<Value>(input: {
       seen.add(candidate.subjectId);
       const value = accepted.get(candidate.subjectId);
       if (value === undefined) continue;
-      if (values.length === limit) return { values, exhausted: false as const, after: [lastAccepted!.after] };
+      if (ids.length === limit)
+        return { values: await acceptedValues(), exhausted: false as const, after: [lastAccepted!] };
       values.push(value);
-      lastAccepted = candidate;
+      ids.push(candidate.subjectId);
+      lastAccepted = candidate.after;
     }
     const tail = page.candidates.at(-1);
     if (page.exhausted) {
-      return { values, exhausted: true as const, after: undefined };
+      return { values: await acceptedValues(), exhausted: true as const, after: undefined };
     }
-    after = tail?.after ?? after;
+    after = tail?.after ?? page.frontier ?? after;
   }
+  if (input.saveProgress && after !== null && after !== initial)
+    await input.saveProgress({ frontier: after, ids, lastAccepted });
   unavailable();
 }

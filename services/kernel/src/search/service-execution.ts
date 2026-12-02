@@ -6,6 +6,7 @@ import {
   readGeoSearchAfter,
   searchGeoCohort,
 } from './geo-execution.ts';
+import { createScopePreparationStore } from './scope-preparation-store.ts';
 import type { SearchGeoMatch } from './geo-contract.ts';
 import { readRecoveryFreshness } from './recovery-freshness.ts';
 import { createBookCaptureReads, createBookRelevanceReads, type CompleteBookReads } from './book-relevance-reads.ts';
@@ -372,6 +373,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     });
   const readActiveRelease = () => boundedActiveRelease(pool, requestDeadline(), indexNotReady);
   const { request: requestPlanner, cursor: cursorPlanner, result: resultAssembler } = modules;
+  const scopePreparation = createScopePreparationStore(pool, prefix);
   const scopedFacets = createScopedFacetApplication({
     ...(facetAccess === undefined ? {} : { access: facetAccess }),
   });
@@ -1909,12 +1911,44 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             }),
           );
         };
+        const distanceScope =
+          geo && distanceOrder
+            ? createHash('sha256')
+                .update(
+                  canonicalize({
+                    kind: 'geo-distance',
+                    request: binding.request,
+                    geo: geo.basis,
+                    index: directIndexUuid,
+                    start: cursor?.after ?? null,
+                  })!,
+                )
+                .digest('hex')
+            : undefined;
+        const distanceProgress = distanceScope
+          ? await sourceRequest(() => scopePreparation.geoDistance(distanceScope, deadline))
+          : undefined;
         const distance =
           geo && distanceOrder
             ? await readGeoDistancePage({
                 geo,
                 limit,
                 ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                ...(distanceProgress ? { progress: distanceProgress.frontier } : {}),
+                ...(distanceScope
+                  ? {
+                      async saveProgress(progress) {
+                        await assertDirectIndex();
+                        await assertCurrentRelease();
+                        if (!(await sourceRequest(() => geo.current())))
+                          throw new ProblemError('search_restart_required');
+                        const owner = createHash('sha256').update(principal).digest('hex');
+                        await sourceRequest(() =>
+                          scopePreparation.saveGeoDistance(distanceScope, owner, distanceProgress, progress, deadline),
+                        );
+                      },
+                    }
+                  : {}),
                 async readCandidates(ids) {
                   const page = await readGeoHits(ids, undefined, ids.length);
                   overflow ||= 'overflow' in page && page.overflow === true;

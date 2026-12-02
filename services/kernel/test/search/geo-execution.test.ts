@@ -7,6 +7,7 @@ import {
   readGeoDistancePage,
   readGeoSearchAfter,
   searchGeoCohort,
+  type GeoDistanceProgress,
 } from '../../src/search/geo-execution.ts';
 import { discoveryCandidateScanBound } from '../../src/search/service-request.ts';
 
@@ -75,6 +76,36 @@ test('distance results do not leave a continuation past a proven terminal reject
     exhausted: true,
     after: undefined,
   });
+});
+
+test('separate distance turns retain both accepted and all-withheld source progress', async () => {
+  const f = population(31, (ordinal) => ordinal === 1 || ordinal === 28);
+  let durable: GeoDistanceProgress | undefined;
+  const raw = f.geo.prefix!;
+  const geo: SearchGeoObservation = {
+    ...f.geo,
+    async prefix(after, limit) {
+      const page = await raw(after, limit);
+      if (!page.exhausted && Number(page.candidates.at(-1)?.after.slice(2)) < 24 && after !== null)
+        return { candidates: [], exhausted: false, frontier: page.candidates.at(-1)!.after };
+      return page;
+    },
+  };
+  async function retry() {
+    return readGeoDistancePage({
+      geo,
+      limit: 2,
+      readCandidates: f.readCandidates,
+      ...(durable ? { progress: structuredClone(durable) } : {}),
+      async saveProgress(progress) {
+        durable = structuredClone(progress);
+      },
+    });
+  }
+  for (let turn = 0; turn < 3; turn++) await expect(retry()).rejects.toMatchObject({ code: 'index_not_ready' });
+  expect(durable?.ids).toEqual([id(1)]);
+  expect(await retry()).toEqual({ values: [id(1), id(28)], exhausted: true, after: undefined });
+  expect(new Set(f.rawReads.map(({ after }) => after)).size).toBe(f.rawReads.length);
 });
 
 test('distance foreground prefix and disclosure work stay bounded across dense and sparse growth', async () => {

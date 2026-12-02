@@ -185,7 +185,8 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
           if (candidates.length > 0) return { candidates, exhausted: false };
           cursor = page.next;
         }
-        throw indexNotReady();
+        if (!cursor) throw indexNotReady();
+        return { candidates, exhausted: false, frontier: JSON.stringify([position.marker.asOf, cursor]) };
       }
       const administrativeCandidates = deps.administrativeCandidates;
       const observation: SearchGeoObservation = {
