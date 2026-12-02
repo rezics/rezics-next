@@ -7,7 +7,8 @@ import { PersonalLibraryPage } from '../../../library/entries-page';
 import type { PersonalLibraryCurrentRead } from '../../../library/personal-library-server';
 import { LibraryPresentationBoundary } from '../../../library/shelf-preferences-current';
 import type { PersonalLibraryView } from '../../../library/entries-read';
-import { withShelfAdvice, type ShelfPreferencePatch, type ShelfPreferences } from '../../../settings/preferences';
+import { mergeStoryShelf } from '../../../kernel/fake/shelf-preference-patch';
+import { withShelfAdvice, type ShelfPreferences } from '../../../settings/preferences';
 import type { ShelfPreferenceSnapshot } from '../../../settings/shelf-preferences-current';
 import { ShelfPreferencesCard } from '../../../settings/shelf-preferences';
 import { SettingsSessionContext, SettingsSessionOwner } from '../../../settings/settings-session-owner';
@@ -82,42 +83,6 @@ const libraryPage: PersonalLibraryView = {
   next: null,
 };
 
-function mergeShelf(current: ShelfPreferences, patch: ShelfPreferencePatch | null): ShelfPreferences {
-  if (patch === null) return {};
-  const next: ShelfPreferences = { ...current };
-  if (patch.layouts === null) delete next.layouts;
-  else if (patch.layouts) {
-    const layouts = { ...current.layouts };
-    for (const [scope, layout] of Object.entries(patch.layouts)) {
-      if (layout === null) delete layouts[scope];
-      else layouts[scope] = layout;
-    }
-    next.layouts = layouts;
-  }
-  if (patch.sorts === null) delete next.sorts;
-  else if (patch.sorts) {
-    const sorts = { ...current.sorts };
-    for (const [tab, value] of Object.entries(patch.sorts)) {
-      const key = tab as keyof NonNullable<ShelfPreferences['sorts']>;
-      if (value === null) {
-        delete sorts[key];
-        continue;
-      }
-      const previous = sorts[key];
-      const field = value.field === null ? undefined : (value.field ?? previous?.field);
-      const direction = value.direction === null ? undefined : (value.direction ?? previous?.direction);
-      if (field && direction) sorts[key] = { field, direction };
-      else delete sorts[key];
-    }
-    next.sorts = sorts;
-  }
-  if (patch.gridSize === null) delete next.gridSize;
-  else if (patch.gridSize !== undefined) next.gridSize = patch.gridSize;
-  if (patch.tableColumns === null) delete next.tableColumns;
-  else if (patch.tableColumns !== undefined) next.tableColumns = [...patch.tableColumns];
-  return next;
-}
-
 type SavedVisitState = 'saved-view' | 'current-unavailable' | 'recovered-visit';
 function SavedShelfJourney({
   scoreDirection,
@@ -160,7 +125,7 @@ function SavedShelfJourney({
       }),
       save: async (input) => {
         const next = {
-          shelf: mergeShelf(current.current.shelf, input.shelf ?? null),
+          shelf: mergeStoryShelf(current.current.shelf, input.shelf ?? null),
           version: current.current.version + 1,
         };
         current.current = next;

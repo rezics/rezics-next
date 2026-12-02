@@ -134,6 +134,9 @@ export async function copyKnowledgeDocument(
           references: copied.references,
         },
         provenance: selected.value.provenance ?? selected.value.selection,
+        ...(source.representation === 'authoring'
+          ? { privateBasis: { documentId: source.documentId, revisionId: source.revisionId } }
+          : {}),
       };
     },
   });

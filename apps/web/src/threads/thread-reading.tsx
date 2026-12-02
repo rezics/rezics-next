@@ -633,6 +633,7 @@ export function ThreadReading({
                       anchorId={row.anchorId}
                       pageIndex={row.index}
                       post={post}
+                      threadTitle={thread.title}
                       readAuthority={readAuthority}
                       historyReadAuthority={historyReadAuthority}
                       historySessionPending={session === 'unknown'}

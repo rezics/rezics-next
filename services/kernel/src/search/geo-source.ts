@@ -286,12 +286,13 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
             }
           : {}),
         async current() {
-          for (const cut of markers.values()) await project(() => projection.verify(cut, deadline));
           if (verifyArea) await project(verifyArea);
           for (const check of checks) await project(check);
           const latest = await project(() => deps.readerAuthority(reader));
           if (latest?.basis !== authority.basis) return false;
           await deps.admit(reader);
+          // A validity boundary can pass during native disclosure even when a selected version stays current.
+          for (const cut of markers.values()) await project(() => projection.verify(cut, deadline));
           return true;
         },
       };

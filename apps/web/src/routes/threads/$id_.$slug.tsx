@@ -798,14 +798,20 @@ function postDeleteFailureText(failure: WriteFailure): string {
   return failure.reason === 'closed' ? m.thread_write_closed() : m.thread_delete_failure();
 }
 
-export function copyThreadPostLink(post: Pick<ThreadPost, 'id' | 'threadId'>): Promise<void> {
+function threadPostShareLocation(locale: string, post: Pick<ThreadPost, 'id' | 'threadId'>, title?: string | null) {
+  const thread = title === undefined ? { id: post.threadId } : { id: post.threadId, title };
+  return threadLocation(locale, thread, undefined, post.id);
+}
+
+export function copyThreadPostLink(post: Pick<ThreadPost, 'id' | 'threadId'>, title?: string | null): Promise<void> {
   const locale = extractLocaleFromUrl(window.location.href) ?? getLocale();
-  const href = threadLocation(locale, { id: post.threadId }, undefined, post.id);
+  const href = threadPostShareLocation(locale, post, title);
   return navigator.clipboard.writeText(new URL(href, window.location.origin).href);
 }
 
 export function ThreadReadingPost({
   post,
+  threadTitle,
   pageIndex,
   composed,
   reactionFieldsAvailable = true,
@@ -844,6 +850,7 @@ export function ThreadReadingPost({
   discussionTitle,
 }: {
   post: ThreadPost;
+  threadTitle?: string | null | undefined;
   pageIndex: number;
   composed?: ThreadPageObservation | undefined;
   reactionFieldsAvailable?: boolean;
@@ -1036,8 +1043,12 @@ export function ThreadReadingPost({
     deleteFailure: m.thread_delete_failure(),
   };
 
+  const replyShareTitle = target.kind === 'post' ? threadTitle : undefined;
+  const replyShareHref =
+    target.kind === 'post' ? threadPostShareLocation(getLocale(), post, replyShareTitle) : undefined;
+
   async function copyLink() {
-    await copyThreadPostLink(post);
+    await copyThreadPostLink(post, replyShareTitle);
   }
 
   function cancelEdit() {
@@ -1352,6 +1363,7 @@ export function ThreadReadingPost({
       actions={
         <FeedActionBar
           locale={getLocale()}
+          {...(signedIn && replyShareHref ? { publicShareHref: replyShareHref } : {})}
           href={threadLocation(
             getLocale(),
             { id: post.threadId },
@@ -1407,6 +1419,7 @@ export function ThreadReadingPost({
               <PostActions
                 target={target}
                 {...(post.revisionId ? { revisionId: post.revisionId } : {})}
+                {...(replyShareHref ? { canonicalHref: replyShareHref } : {})}
                 verification={verification}
                 extraEntries={feedFeedbackEntries(getLocale(), signedIn, returnTo)}
               />

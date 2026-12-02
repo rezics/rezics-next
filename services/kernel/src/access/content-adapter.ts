@@ -75,6 +75,8 @@ import {
   readKnowledgeCollaborationRolePage,
   replaceKnowledgeCollaborationRole,
 } from './knowledge-collaboration-grants.ts';
+import { lockKnowledgeCollaboratorAccount } from './knowledge-contribution-admission.ts';
+export type { lockKnowledgeCollaboratorAccount } from './knowledge-contribution-admission.ts';
 export type {
   isActiveKnowledgeAccount,
   prepareKnowledgeCollaboratorRecipient,
@@ -117,6 +119,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     durableInitiatorCommitment,
     initializeResourceGrants,
     isActiveKnowledgeAccount,
+    lockKnowledgeCollaboratorAccount,
     ensureStandingParentGrant,
     installStandingParentGrant,
     notificationAllowed,
