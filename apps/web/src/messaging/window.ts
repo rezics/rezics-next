@@ -1,0 +1,64 @@
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import type { Page, Result } from './model';
+
+const refreshInterval = 10_000;
+
+type WindowPage<T extends Page<unknown>> = { cursor: string | null; result: Result<T> };
+
+export function useMessagingWindow<T extends Page<unknown>>(
+  key: readonly unknown[],
+  read: (cursor: string | null, signal: AbortSignal) => Promise<Result<T>>,
+) {
+  const cache = useQueryClient();
+  const query = useInfiniteQuery({
+    queryKey: key,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }): Promise<WindowPage<T>> => {
+      const result = await read(pageParam, signal).catch(() => ({ kind: 'unavailable' as const }));
+      // A temporary transport failure keeps the current visit and its outbox alive. Refusals retire data below.
+      if (pageParam === null && result.kind === 'unavailable') throw new Error('Messaging window unavailable');
+      return { cursor: pageParam, result };
+    },
+    getNextPageParam: (page) => (page.result.kind === 'ready' ? (page.result.data.next ?? undefined) : undefined),
+    gcTime: 0,
+    retry: false,
+    // Reconcile moved inbox rows and redactions with complete pages. Spread background work over the loaded window.
+    refetchInterval: (query) => refreshInterval * (query.state.data?.pages.length || 1),
+  });
+  const pages = query.data?.pages ?? [];
+  const fault = pages.find((page) => page.result.kind === 'closed' || page.result.kind === 'denied');
+  const first = fault?.result ?? pages[0]?.result ?? (query.isError ? { kind: 'unavailable' as const } : undefined);
+  const data = pages.flatMap((page) => (page.result.kind === 'ready' ? [page.result.data] : []));
+  const last = pages.at(-1);
+  const olderError = !fault && !!last?.cursor && last.result.kind !== 'ready';
+
+  async function more() {
+    if (query.isFetching) return;
+    if (olderError) {
+      cache.setQueryData(key, {
+        pages: pages.slice(0, -1),
+        pageParams: query.data?.pageParams.slice(0, -1),
+      });
+    }
+    await query.fetchNextPage({ cancelRefetch: false });
+  }
+
+  return {
+    first,
+    data,
+    olderError,
+    hasMore: query.hasNextPage || olderError,
+    loadingMore: query.isFetchingNextPage,
+    more,
+    refresh: () => query.refetch({ cancelRefetch: false }),
+  };
+}
+
+export function distinctById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter(({ id }) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}

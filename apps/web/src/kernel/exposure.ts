@@ -31,6 +31,7 @@ export const operationGroups = {
   'subject.create': 'subject.create',
   'realm.create': 'realm.create',
   'provider_review.list': 'provider_review.list',
+  'messaging.list': 'messaging',
   'agent_verification.request': 'agent_verification',
   'agent_verification.withdraw': 'agent_verification',
   'account.collections': 'collections',

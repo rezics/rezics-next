@@ -1,0 +1,21 @@
+# Web messaging
+
+Messages opens from the shared site header and from another person's public profile. The profile can open an
+existing direct conversation, start a message request, or carry the profile's account into a group invitation.
+The same routed Web interface serves browsers, Electron and Capacitor.
+
+The mounted private route requires a current session and affirmative Messaging platform exposure. Its server
+functions use the shared session and generated Kernel SDK. Each call passes the current session's subject and CSRF
+header to the Web binding. Kernel rechecks the exact grant and conversation authority. The browser uses no
+persistent messaging storage. A changed session, platform denial or replaced membership retires private view state.
+An outgoing message and its retry use the captured membership ID, body and client message ID.
+
+An inbox or history window uses native cursors and renders only the pages the reader opened. Background reconciliation
+paces page reads with the size of the loaded window. An open conversation additionally revalidates its current
+membership on a fixed interval. The newest message advances the viewer's private read marker when it becomes visible
+in the foreground. Polling also provides recovery when delivery signals are unavailable.
+
+The [Kernel Messaging contract](../../../../services/kernel/src/messaging/README.md) owns API, membership and
+message retention behavior. [Page stories](../../../../docs/development/page-stories.md#appswebsrcroutesmessagestsx) exercise
+illustrative contract responses through the routed workspace. The previous REZICS conversation flow is recorded
+in the Kernel contract.
