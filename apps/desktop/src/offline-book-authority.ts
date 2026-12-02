@@ -15,19 +15,21 @@ import {
 import { dirname, join } from 'node:path';
 import type { OfflineBookOwner } from './offline-book-store';
 
-export type ResolvedOfflineBookAuthority = Readonly<{
-  state: 'online' | 'offline';
-  owner: Readonly<OfflineBookOwner>;
-  generation: number;
-  fingerprint: string | null;
-}>;
+type CookieBinding = Readonly<{ fingerprint: string | null; expiresAt: number | null }>;
+
+export type ResolvedOfflineBookAuthority = CookieBinding &
+  Readonly<{
+    state: 'online' | 'offline';
+    owner: Readonly<OfflineBookOwner>;
+    generation: number;
+  }>;
 
 export type OfflineBookAuthorityObservation = ResolvedOfflineBookAuthority | Readonly<{ state: 'unavailable' }>;
 
 type Options = {
   origin: string;
   bindingFile: string;
-  readCookie: () => Promise<string | null | undefined>;
+  readCookie: () => Promise<Readonly<{ value: string; expiresAt: number }> | null | undefined>;
   fetchViewer: (url: string, signal: AbortSignal) => Promise<Response>;
 };
 
@@ -39,6 +41,7 @@ type Binding = {
 };
 
 const unavailable = Object.freeze({ state: 'unavailable' } as const);
+const noCookie = Object.freeze({ fingerprint: null, expiresAt: null });
 const maximumAuthorityBytes = 1_024;
 const viewerReadTimeout = 5_000;
 const cookieId = /^[A-Za-z0-9_-]{43}$/u;
@@ -85,13 +88,14 @@ export class OfflineBookAuthority {
   async stillCurrent(observation: OfflineBookAuthorityObservation): Promise<boolean> {
     if (observation.state === 'unavailable' || observation.generation !== this.generation) return false;
     const signal = this.readSignal(this.cookieLifetime.signal);
-    const fingerprint = await this.readBoundFingerprint(signal);
+    const cookie = await this.readCookieBinding(signal);
     const current = this.current;
     return (
       current !== undefined &&
       !signal.aborted &&
       observation.generation === this.generation &&
-      observation.fingerprint === fingerprint &&
+      sameCookieBinding(observation, cookie) &&
+      sameCookieBinding(observation, current) &&
       observation.owner.origin === current.owner.origin &&
       observation.owner.account === current.owner.account &&
       observation.state === current.state
@@ -111,32 +115,33 @@ export class OfflineBookAuthority {
 
   private async observe(generation: number, lifetime: AbortSignal): Promise<OfflineBookAuthorityObservation> {
     const signal = this.readSignal(lifetime);
-    const fingerprint = await this.readBoundFingerprint(signal);
+    const cookie = await this.readCookieBinding(signal);
     if (generation !== this.generation) return unavailable;
     if (signal.aborted) return this.reject(generation);
-    if (fingerprint === undefined) return this.reject(generation, true);
+    if (!cookie) return this.reject(generation, true);
+    const { fingerprint } = cookie;
 
     let response: Response;
     try {
       response = await abortable(this.fetchViewer(this.viewerUrl, signal), signal);
     } catch (error) {
       const mayReadOffline = !signal.aborted && error instanceof Error && disconnected.test(error.message);
-      if (!mayReadOffline || !(await this.sameCookie(generation, fingerprint, signal))) return this.reject(generation);
+      if (!mayReadOffline || !(await this.sameCookie(generation, cookie, signal))) return this.reject(generation);
       const binding = this.bindingEnabled ? readBinding(this.bindingFile, this.origin) : undefined;
       return binding?.fingerprint === fingerprint
-        ? this.publish('offline', binding.account, fingerprint)
+        ? this.publish('offline', binding.account, cookie)
         : this.reject(generation);
     }
 
     const account = await this.responseAccount(response, fingerprint, signal).catch(() => undefined);
-    if (!(await this.sameCookie(generation, fingerprint, signal))) return this.reject(generation);
+    if (!(await this.sameCookie(generation, cookie, signal))) return this.reject(generation);
     if (account === undefined) return this.reject(generation, true);
     if (account === 'anonymous' && fingerprint !== null) {
       this.disarmBinding();
     } else {
       this.rememberBinding({ version: 1, origin: this.origin, account, fingerprint });
     }
-    return this.publish('online', account, fingerprint);
+    return this.publish('online', account, cookie);
   }
 
   private async responseAccount(
@@ -179,25 +184,22 @@ export class OfflineBookAuthority {
       return this.digest('account', viewer.subject);
   }
 
-  private async sameCookie(generation: number, fingerprint: string | null, signal: AbortSignal): Promise<boolean> {
+  private async sameCookie(generation: number, cookie: CookieBinding, signal: AbortSignal): Promise<boolean> {
     if (generation !== this.generation) return false;
-    const latest = await this.readBoundFingerprint(signal);
-    return !signal.aborted && generation === this.generation && fingerprint === latest;
+    const latest = await this.readCookieBinding(signal);
+    return !signal.aborted && generation === this.generation && sameCookieBinding(cookie, latest);
   }
 
   private readSignal(lifetime: AbortSignal): AbortSignal {
     return AbortSignal.any([lifetime, AbortSignal.timeout(viewerReadTimeout)]);
   }
 
-  private readBoundFingerprint(signal: AbortSignal): Promise<string | null | undefined> {
-    return abortable(this.readFingerprint(), signal).catch(() => undefined);
-  }
-
-  private async readFingerprint(): Promise<string | null | undefined> {
+  private async readCookieBinding(signal: AbortSignal): Promise<CookieBinding | undefined> {
     try {
-      const value = await this.readCookie();
-      if (value === null) return null;
-      if (typeof value === 'string' && cookieId.test(value)) return this.digest('cookie', value);
+      const cookie = await abortable(this.readCookie(), signal);
+      if (cookie === null) return noCookie;
+      if (cookie && cookieId.test(cookie.value) && Number.isFinite(cookie.expiresAt) && cookie.expiresAt > Date.now())
+        return { fingerprint: this.digest('cookie', cookie.value), expiresAt: cookie.expiresAt };
     } catch {
       // A failed or ambiguous cookie read is not a signed-out observation.
     }
@@ -212,19 +214,20 @@ export class OfflineBookAuthority {
   private publish(
     state: ResolvedOfflineBookAuthority['state'],
     account: string,
-    fingerprint: string | null,
-  ): ResolvedOfflineBookAuthority {
+    cookie: CookieBinding,
+  ): OfflineBookAuthorityObservation {
+    if (cookie.expiresAt !== null && cookie.expiresAt <= Date.now()) return this.reject(this.generation, true);
     const previous = this.current;
     if (
       previous &&
-      (previous.fingerprint !== fingerprint || previous.owner.account !== account || previous.state !== state)
+      (!sameCookieBinding(previous, cookie) || previous.owner.account !== account || previous.state !== state)
     )
       this.generation++;
     const observation = Object.freeze({
       state,
       owner: Object.freeze({ origin: this.origin, account }),
       generation: this.generation,
-      fingerprint,
+      ...cookie,
     });
     this.current = observation;
     return observation;
@@ -347,6 +350,15 @@ function writeBinding(path: string, binding: Binding): void {
     rmSync(temporary, { force: true });
     throw error;
   }
+}
+
+function sameCookieBinding(expected: CookieBinding, actual: CookieBinding | undefined): boolean {
+  return (
+    actual !== undefined &&
+    expected.fingerprint === actual.fingerprint &&
+    expected.expiresAt === actual.expiresAt &&
+    (actual.expiresAt === null || actual.expiresAt > Date.now())
+  );
 }
 
 function record(value: unknown): value is Record<string, unknown> {

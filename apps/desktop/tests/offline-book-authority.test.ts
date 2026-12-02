@@ -1,12 +1,14 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { OfflineBookAuthority } from '../src/offline-book-authority';
 
 const origin = 'https://rezics.test';
-const cookieA = 'A'.repeat(43);
-const cookieANew = 'N'.repeat(43);
-const cookieB = 'B'.repeat(43);
+type WebsiteCookie = { value: string; expiresAt: number };
+const expiresAt = Date.now() + 60 * 60 * 1_000;
+const cookieA: WebsiteCookie = { value: 'A'.repeat(43), expiresAt };
+const cookieANew: WebsiteCookie = { value: 'N'.repeat(43), expiresAt };
+const cookieB: WebsiteCookie = { value: 'B'.repeat(43), expiresAt };
 const tempRoot = resolve(import.meta.dirname, '../.temp');
 const unavailable = { state: 'unavailable' };
 
@@ -54,9 +56,10 @@ test('persists only the scoped account and cookie digests and recognizes a renew
     expect(first.owner.account).toMatch(/^[0-9a-f]{64}$/u);
     expect(first.fingerprint).toMatch(/^[0-9a-f]{64}$/u);
     expect(first.fingerprint).not.toBe(first.owner.account);
+    expect(first.expiresAt).toBe(cookieA.expiresAt);
     expect(await authority.stillCurrent(first)).toBe(true);
     expect(readFileSync(bindingFile, 'utf8')).not.toContain('fixture-alice');
-    expect(readFileSync(bindingFile, 'utf8')).not.toContain(cookieA);
+    expect(readFileSync(bindingFile, 'utf8')).not.toContain(cookieA.value);
     expect(readdirSync(profile)).toEqual(['viewer.json']);
     if (process.platform !== 'win32') expect(statSync(bindingFile).mode & 0o777).toBe(0o600);
 
@@ -67,18 +70,73 @@ test('persists only the scoped account and cookie digests and recognizes a renew
     if (renewed.state !== 'online') throw new Error('Expected the renewed Website account.');
     expect(renewed.owner).toEqual(first.owner);
     expect(renewed.fingerprint).not.toBe(first.fingerprint);
-    const cold = (readCookie: () => Promise<string | null | undefined>, site = origin) =>
-      new OfflineBookAuthority({ origin: site, bindingFile, readCookie, fetchViewer: unreachable });
-    expect(await cold(async () => cookieANew).resolve()).toMatchObject({ state: 'offline', owner: first.owner });
-    expect(await cold(async () => cookieA).resolve()).toEqual(unavailable);
-    expect(await cold(async () => cookieANew, 'https://other.test').resolve()).toEqual(unavailable);
-    expect(await cold(async () => null).resolve()).toEqual(unavailable);
+    const cold = (cookie: WebsiteCookie | null, site = origin) =>
+      new OfflineBookAuthority({ origin: site, bindingFile, readCookie: async () => cookie, fetchViewer: unreachable });
+    expect(await cold(cookieANew).resolve()).toMatchObject({ state: 'offline', owner: first.owner });
+    expect(await cold(cookieA).resolve()).toEqual(unavailable);
+    expect(await cold(cookieANew, 'https://other.test').resolve()).toEqual(unavailable);
+    expect(await cold(null).resolve()).toEqual(unavailable);
+  });
+});
+
+test('expiration ends an unchanged cookie observation and prevents a new offline launch', async () => {
+  await withProfile(async (bindingFile) => {
+    const clock = spyOn(Date, 'now').mockReturnValue(cookieA.expiresAt - 1);
+    try {
+      const options = { origin, bindingFile, readCookie: async () => cookieA };
+      const live = new OfflineBookAuthority({
+        ...options,
+        fetchViewer: async () => viewer({ state: 'signed-in', subject: 'fixture-alice' }),
+      });
+      const cold = () => new OfflineBookAuthority({ ...options, fetchViewer: unreachable });
+      const online = await live.resolve();
+      expect(online).toMatchObject({ state: 'online', expiresAt: cookieA.expiresAt });
+      const local = cold();
+      const offline = await local.resolve();
+      expect(offline).toMatchObject({ state: 'offline', expiresAt: cookieA.expiresAt });
+      expect(await live.stillCurrent(online)).toBe(true);
+      expect(await local.stillCurrent(offline)).toBe(true);
+
+      clock.mockReturnValue(cookieA.expiresAt);
+      expect(await live.stillCurrent(online)).toBe(false);
+      expect(await local.stillCurrent(offline)).toBe(false);
+      expect(await cold().resolve()).toEqual(unavailable);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
+test('a pending Website response cannot authorize a cookie that has expired', async () => {
+  await withProfile(async (bindingFile) => {
+    const clock = spyOn(Date, 'now').mockReturnValue(cookieA.expiresAt - 1);
+    try {
+      const entered = Promise.withResolvers<void>();
+      const delayed = Promise.withResolvers<Response>();
+      const authority = new OfflineBookAuthority({
+        origin,
+        bindingFile,
+        readCookie: async () => cookieA,
+        fetchViewer: async () => {
+          entered.resolve();
+          return delayed.promise;
+        },
+      });
+      const pending = authority.resolve();
+      await entered.promise;
+      clock.mockReturnValue(cookieA.expiresAt);
+      delayed.resolve(viewer({ state: 'signed-in', subject: 'fixture-alice' }));
+      expect(await pending).toEqual(unavailable);
+      expect(existsSync(bindingFile)).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
 
 test('a signed-out response disarms a stale account, and a clean signed-out session can be retained separately', async () => {
   await withProfile(async (bindingFile) => {
-    let cookie: string | null = cookieA;
+    let cookie: WebsiteCookie | null = cookieA;
     let observation = { state: 'signed-in', subject: 'fixture-alice' } as { state: string; subject?: string };
     const options = { origin, bindingFile, readCookie: async () => cookie };
     const live = new OfflineBookAuthority({ ...options, fetchViewer: async () => viewer(observation) });
@@ -93,11 +151,12 @@ test('a signed-out response disarms a stale account, and a clean signed-out sess
 
     cookie = null;
     live.invalidate();
-    expect(await live.resolve()).toMatchObject({ state: 'online', fingerprint: null });
+    expect(await live.resolve()).toMatchObject({ state: 'online', fingerprint: null, expiresAt: null });
     expect(await offline().resolve()).toMatchObject({
       state: 'offline',
       owner: { origin, account: 'anonymous' },
       fingerprint: null,
+      expiresAt: null,
     });
   });
 });
@@ -134,7 +193,7 @@ test.each([
 
 test('rejects ambiguous or invalid cookie inputs without requesting a viewer', async () => {
   await withProfile(async (bindingFile) => {
-    for (const input of [undefined, 'malformed']) {
+    for (const input of [undefined, { ...cookieA, value: 'malformed' }, { ...cookieA, expiresAt: Infinity }]) {
       let fetched = false;
       const authority = new OfflineBookAuthority({
         origin,
