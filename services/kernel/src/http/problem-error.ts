@@ -116,6 +116,7 @@ export const PROBLEMS = {
   index_not_ready: { status: 503, title: 'Search Index Not Ready', retryable: true },
   search_restart_required: { status: 409, title: 'Search Restart Required', retryable: false },
   unsupported_query: { status: 422, title: 'Unsupported Query', retryable: false },
+  geo_cohort_limit: { status: 422, title: 'Geographic Cohort Limit Exceeded', retryable: false },
 } as const;
 
 export type ProblemCode = keyof typeof PROBLEMS;

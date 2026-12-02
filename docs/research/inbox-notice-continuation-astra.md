@@ -43,9 +43,15 @@ interactions. The post-confirmation focus requires its own observation.
 The four new mounted cases failed on the previous source at the pending control's disabled semantics.
 With the change, all eleven exact-route tests passed, including 91 assertions. The cases hold a 204 response
 open and observe the active element, write count, pointer activation, movement during the request and a
-notice without an open action. At the next native
-acceptance window, enter through an Unread Mention row, activate Mark as read, inspect the active link, then
-press Enter. Check the destination or the exact returned Inbox address and read the single notice's state from
-the owning service. Repeat at phone width with a hardware keyboard. Opening the detail alone must leave the
-notice unread.
-[Mounted exact route](../../apps/web/tests/inbox-notice-detail.test.tsx) · [Native Inbox journey](../../apps/web/tests/native/native-notifications.host.test.ts)
+notice without an open action.
+
+The existing native notification journey now uses two delivered mentions for the signed-in walkthrough.
+Alice opens her mention in the 1280 px Inbox and Bob opens his in the 390 px Inbox. At each width, the witness
+enters through the Unread Mention row, checks the filtered Back link and reads the exact notice from Kernel.
+It holds the real response after the write, checks pending keyboard focus, attempts a second activation, and
+releases the response. Enter on the focused destination must open the addressed post. The Kernel observation
+must contain exactly one notification write with the selected identity, a successful status and an idempotency
+key. Execute the witness when the native validation window opens.
+[Mounted exact route](../../apps/web/tests/inbox-notice-detail.test.tsx) ·
+[Native walkthrough](../../apps/web/tests/native/native-notifications-detail.ts) ·
+[Notification suite](../../apps/web/tests/native/native-notifications.host.test.ts)

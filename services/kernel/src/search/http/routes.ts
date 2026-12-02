@@ -314,7 +314,10 @@ export function searchRoutes<App>(
           403: problemSchema('forbidden', 'platform_closed'),
           404: problemSchema('not_found'),
           409: problemSchema('search_restart_required'),
-          422: problemSchema('unsupported_query', { textDiagnostic: t.Optional(TextDiagnosticSchema()) }),
+          422: t.Union([
+            problemSchema('unsupported_query', { textDiagnostic: t.Optional(TextDiagnosticSchema()) }),
+            problemSchema('geo_cohort_limit'),
+          ]),
           503: problemSchema('semantic_not_ready', 'index_not_ready', 'overloaded', 'deadline_exceeded'),
         },
         detail: {
