@@ -34,7 +34,7 @@ import {
 } from '../fixtures/book-showcase';
 import type { FakeRoute } from '../fake-modules';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
-import { communityThread, communityThreadPage } from './subject-community';
+import { communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
 import {
   atlasReviewExamples,
   bookFixtureReviewQuery,
@@ -124,7 +124,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
       const example = kind === 'review' ? atlasReviewExamples[index] : undefined;
       const threadId = bookId((kind === 'review' ? 1000 : 1100) + index);
       const createdAt = example ? `2026-10-${24 - index}T00:00:00.000Z` : base.createdAt;
-      return {
+      const row: ReturnType<typeof communityThread> = {
         ...base,
         id: threadId,
         title,
@@ -160,6 +160,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
         reactions: { upvote: 4 + index * 3, like: 19 - index, insightful: index + 1 },
         viewerReaction: member ? 'like' : null,
       };
+      return member && id === book.id && kind === 'review' && index === 0 ? withShowcaseReviewReport(row) : row;
     },
   );
 }

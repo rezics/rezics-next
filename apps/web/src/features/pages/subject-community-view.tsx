@@ -34,7 +34,7 @@ import { StreamHeading } from './view-heading';
 import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
-import { BookReviewRow, SubjectReviewBody, SubjectReviewScore } from './subject-review-row';
+import { SubjectReviewRow } from './subject-review-row';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 
 export const BookReviewsContext = createContext(false);
@@ -477,8 +477,8 @@ export function SubjectCommunityRegion({
             );
             return (
               <li key={key} data-row-key={key} className="min-w-0">
-                {bookReviews ? (
-                  <BookReviewRow
+                {review ? (
+                  <SubjectReviewRow
                     thread={thread}
                     author={authors?.[thread.authorId]}
                     href={threadHref}
@@ -487,38 +487,6 @@ export function SubjectCommunityRegion({
                     details={reviewDetails}
                     actions={interactions}
                   />
-                ) : review ? (
-                  <article data-slot="subject-review" className="min-w-0 space-y-3 py-5 sm:py-7">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                      <ContentItemHeading
-                        level={3}
-                        className="min-w-0 text-xl leading-snug font-semibold tracking-tight wrap-anywhere sm:text-2xl"
-                      >
-                        <ContentItemTitleLink
-                          stretch={false}
-                          className={`${linkClass} inline-flex items-center underline-offset-4 hover:underline pointer-coarse:min-h-11`}
-                          href={threadHref}
-                        >
-                          {thread.title || m.threads_untitled({}, options)}
-                        </ContentItemTitleLink>
-                      </ContentItemHeading>
-                      <SubjectReviewScore thread={thread} locale={locale} />
-                    </div>
-                    <CommunityNativeByline
-                      author={authors?.[thread.authorId]}
-                      createdAt={thread.createdAt}
-                      now={now}
-                      locale={locale}
-                    />
-                    {reviewDetails}
-                    <SubjectReviewBody
-                      key={thread.postRevisionId ?? thread.summary}
-                      thread={thread}
-                      href={threadHref}
-                      locale={locale}
-                    />
-                    {interactions}
-                  </article>
                 ) : (
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
                     <ContentItemHeading
