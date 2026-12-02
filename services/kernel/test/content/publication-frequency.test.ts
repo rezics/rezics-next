@@ -1,10 +1,17 @@
 import { expect, test } from 'bun:test';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
 import { createPublicationFrequencyEffect } from '../../src/content/publication-frequency.ts';
 import { prunePublicationFrequencyPage } from '../../src/content/publication-frequency-retention.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
+import type { Effect } from '../../src/events/effects.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { createContentWorkModule } from '../../src/content/register.ts';
+import { createWorkClient } from '../../src/work/client.ts';
+import { composeWork } from '../../src/work/registry.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
+import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 
 async function publishedEvent(db: Pool, postId: string): Promise<CloudEvent> {
   const { rows } = await db.query<{
@@ -133,5 +140,102 @@ test('rapid first publication is idempotent and separately visible to a current 
     ).toBeGreaterThanOrEqual(1);
   } finally {
     await base.system.close();
+  }
+}, 120_000);
+
+test('the native worker returns public classification to the board moderator and withholds protected text', async () => {
+  const base = await createReactionRelayBase();
+  const { pool } = base.system.database;
+  const databaseUrl = pool.options.connectionString!;
+  let client: Awaited<ReturnType<typeof createWorkClient>> | undefined;
+  let worker: Awaited<ReturnType<typeof composeWork>> | undefined;
+  try {
+    const requests: unknown[] = [];
+    const module = createContentWorkModule({
+      readIdentityMappings: readTestRealmSubjectIdentityMappings,
+      now: Date.now,
+      async fetch(request) {
+        expect(request.url).toBe('https://classifier.example.test/assess');
+        requests.push(await request.json());
+        return Response.json({ category: 'spam', confidence: 0.93 });
+      },
+    });
+    const env = workerTestEnv({
+      KERNEL_ROUTE_KEY: Buffer.from(base.system.routeKey).toString('base64url'),
+      CONTENT_TEST_COLLECTION_PARTITIONS: '0',
+      CONTENT_MODERATION_CLASSIFIER_URL: 'https://classifier.example.test/assess',
+      CONTENT_MODERATION_CLASSIFIER_TOKEN: 'fixture-token',
+      CONTENT_MODERATION_CLASSIFIER_MODEL: 'fixture-model',
+    });
+    const registered: Effect[] = [];
+    await DBOS.shutdown({ deregister: true });
+    client = await createWorkClient(databaseUrl, pool);
+    worker = await composeWork(
+      [
+        {
+          name: module.name,
+          register(context) {
+            return module.register({
+              ...context,
+              addEffects(effects) {
+                registered.push(...effects);
+                context.addEffects(effects);
+              },
+            });
+          },
+        },
+      ],
+      { databaseUrl, pool, client, env },
+    );
+    await worker.launch();
+    const frequency = registered.find((effect) => effect.name === 'content_publication_frequency');
+    if (!frequency) throw new Error('Production publication frequency effect is absent');
+
+    const clock = Math.ceil(Date.now() / 60_000) * 60_000 + 1_500;
+    const protectedTarget = await base.createRealmTarget('Protected classifier board', 'protected', 'protected');
+    const publicBoard = base.mainBoardId;
+    for (const boardId of [publicBoard, protectedTarget.boardId]) {
+      let last: CloudEvent | undefined;
+      for (let count = 1; count <= 6; count++) {
+        base.system.clock.setCommandTime(new Date(clock + count).toISOString());
+        const target = await base.createThread(boardId, 'Triage sample');
+        last = await publishedEvent(pool, target.postId);
+        await frequency.run(last);
+      }
+      if (!last) throw new Error('Missing test publication');
+      await client.retrieveWorkflow(`content.moderation.assess-publication:${last.id}`).getResult();
+      await frequency.run(last);
+    }
+    expect(requests).toEqual([{ policy: 'public-post-v1', model: 'fixture-model', text: 'Triage sample first post' }]);
+
+    await pool.query(
+      `INSERT INTO access.resource_grant
+       (route,resource_id,subject_id,action,valid,transaction_id)
+       VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
+      [routeOf(publicBoard), publicBoard, base.other.accountId, crypto.randomUUID()],
+    );
+    const visible = await base.call('GET', `/v1/boards/${publicBoard}/moderation/publicationSignals`, {
+      bearer: base.other.bearer,
+    });
+    expect(visible.response.status).toBe(200);
+    expect(visible.value?.items[0]?.assessment).toEqual({
+      category: 'spam',
+      confidence: 0.93,
+      disposition: 'prioritize',
+      model: 'fixture-model',
+      policy: 'public-post-v1',
+      assessedAt: expect.any(String),
+    });
+    expect(visible.text).not.toContain('Triage sample');
+  } finally {
+    try {
+      await worker?.shutdown();
+    } finally {
+      try {
+        await client?.close();
+      } finally {
+        await base.system.close();
+      }
+    }
   }
 }, 120_000);
