@@ -74,7 +74,7 @@ settles group ownership. Other participants' accepted history survives within th
 Groups with no active members cancel outstanding invitations. The worker purges retired rooms in bounded pages.
 The native PostgreSQL channel `rezics_messaging_change` emits committed `{conversationId, messageId}` hints.
 A null message ID signals a conversation change. Delivery rechecks current membership and visibility. History remains
-the authoritative source for reconnect.
+the authoritative source for reconnect. [Delivery, recovery and alerts](delivery.md)
 
 The read-only legacy behavior reference is the previous REZICS checkout at `95167ceab`, including
 `docs/contracts/community-interactions.md`,

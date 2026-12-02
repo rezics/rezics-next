@@ -322,6 +322,7 @@ export class MessagingStore {
        WHERE conversation_id = $1 AND account_id = $2`,
       [conversationId, this.viewer, through, messageId, sender?.sender_index ?? '0'],
     );
+    await this.writes!.signal({ conversationId, messageId: null, readAccountId: this.viewer });
     return readState({
       ...viewer,
       read_position: through,
@@ -362,11 +363,14 @@ export class MessagingStore {
     if (viewer.membership_id !== membershipId || (viewer.state === 'invited') !== invitation) throw conflict();
     await this.writes!.requireAccounts([this.viewer]);
     await this.deleteMember(conversationId, this.viewer);
+    const departedAccountIds = [this.viewer];
 
     if (viewer.kind === 'direct') {
-      await this.db.query(`DELETE FROM messaging.member WHERE conversation_id = $1 AND state = 'invited'`, [
-        conversationId,
-      ]);
+      const { rows: invitations } = await this.db.query<{ account_id: string }>(
+        "DELETE FROM messaging.member WHERE conversation_id = $1 AND state = 'invited' RETURNING account_id",
+        [conversationId],
+      );
+      departedAccountIds.push(...invitations.map(({ account_id }) => account_id));
       await this.db.query(
         `UPDATE messaging.conversation c SET direct_state = 'closed',
            retired_at = CASE WHEN NOT EXISTS (SELECT 1 FROM messaging.member WHERE conversation_id = c.id)
@@ -375,9 +379,9 @@ export class MessagingStore {
         [conversationId],
       );
     } else if (viewer.owner_account_id === this.viewer) {
-      await settleMessagingOwner(this.db, conversationId);
+      departedAccountIds.push(...(await settleMessagingOwner(this.db, conversationId)));
     }
-    await this.writes!.signal({ conversationId, messageId: null });
+    await this.writes!.signal({ conversationId, messageId: null, departedAccountIds });
     return { ok: true as const };
   }
 
@@ -402,7 +406,8 @@ export class MessagingStore {
     this.requireOwner(viewer);
     await this.writes!.requireAccounts([this.viewer]);
     const result = await this.deleteMember(conversationId, accountId);
-    if (result.rowCount) await this.writes!.signal({ conversationId, messageId: null });
+    if (result.rowCount)
+      await this.writes!.signal({ conversationId, messageId: null, departedAccountIds: [accountId] });
     return this.detail(conversationId);
   }
 
@@ -537,11 +542,15 @@ export async function settleMessagingOwner(db: Pick<PoolClient, 'query'>, conver
       conversationId,
       replacement.account_id,
     ]);
-    return;
+    return [];
   }
-  await db.query('DELETE FROM messaging.member WHERE conversation_id = $1', [conversationId]);
+  const { rows: invitations } = await db.query<{ account_id: string }>(
+    'DELETE FROM messaging.member WHERE conversation_id = $1 RETURNING account_id',
+    [conversationId],
+  );
   await db.query(
     'UPDATE messaging.conversation SET owner_account_id = NULL, retired_at = clock_timestamp() WHERE id = $1',
     [conversationId],
   );
+  return invitations.map(({ account_id }) => account_id);
 }
