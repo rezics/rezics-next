@@ -7,17 +7,12 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import {
-  LITERARY_REVIEW_PREVIEW_LIMIT,
-  literaryReaderType,
-  PAGE_GLOBAL_CONTEXT,
-  type SelectedContext,
-} from '@rezics/composition';
+import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
 import { RatingsSection } from './subject-ratings-view';
-import { SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
+import { BookReviewsContext, SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
 import { composedCommunityRegion } from './subject-community';
 import type { PageRead } from '@rezics/composition';
 import {
@@ -1718,6 +1713,7 @@ const emptyCommunityAuthors = {};
 function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 'review' | 'discussion' }) {
   const readingOverview = useContext(BookOverviewContext);
   const literaryOverview = useContext(ReadingDomainContext) === 'book';
+  const literaryView = useContext(BookReviewsContext);
   const state = useOverview(props.id);
   const node = String(props.id);
   const data = useSubjectCommunity(kind, node);
@@ -1734,17 +1730,7 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
   const { value } = state;
   const view = kind === 'review' ? 'reviews' : 'discussion';
   const paged = props.paged === true;
-  const fullSubject =
-    paged && kind === 'review' && !value.account
-      ? subjectRead(
-          Array.from(value.sections.values()).find(
-            (read) => read.ok && read.read.kind === 'subject' && read.read.id === subject,
-          ),
-        )
-      : undefined;
-  const bookReviews =
-    kind === 'review' &&
-    (literaryOverview || (fullSubject && literaryReaderType(fullSubject.subject.type, fullSubject.summary?.types)));
+  const bookReviews = kind === 'review' && (literaryOverview || literaryView);
   const href = viewHref(value, view);
   if (!href) return null;
   // A continued document deliberately leaves unrelated groups unrequested.
@@ -1766,7 +1752,7 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
         {...(readingOverview && kind === 'review'
           ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
           : {})}
-        bookReviews={!!bookReviews}
+        bookReviews={bookReviews}
       />
     </div>
   );

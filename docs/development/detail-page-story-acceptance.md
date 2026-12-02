@@ -43,17 +43,22 @@ Reference surfaces include the fixed reading actions and cover, edition metadata
 
 The Book review reference was observed on December 2, 2026, on the English title at desktop width and the
 Spanish edition at 390 px.
-The community list reported rows 1–10 of 65,779, independently of the 65,980 review headline and the 1,165,746
-desktop rating population. The ten phone excerpts were capped at 160 px. Nine desktop excerpts reached the cap,
-and the shorter desktop excerpt fit without a control. The anthology comparison included two spoiler gates.
-Expanding one phone review grew its excerpt from 160 to 3,059 px while the neighbouring excerpt stayed at 160 px.
-The fictional Atlas showcase uses the same five-bucket rating total as a separate, synthetic rating population and
-a native bounded review range with a continuation. Its community count remains a lower bound. Atlas
-`--community-review-disclosure` exercises independent expansion, and `--community-review-search` enters the canonical
-Reviews view using a published title and clears the continuation when a new search starts.
+The community list reported rows 1–10 of 65,779. The separate headline reported 65,980 reviews and a 4.13/5 score
+from 1,165,746 desktop ratings. The ten phone excerpts were capped at 160 px. Nine desktop excerpts reached the cap,
+and the shorter desktop excerpt fit without a control. Expanding one phone review grew its excerpt from 160 to
+3,059 px while the neighbouring excerpt stayed at 160 px. Dangerous Women reported rows 1–10 of 1,914, with
+1,918 headline reviews and two spoiler gates in the first window. The Big Book of Science Fiction reported
+rows 1–10 of 181, with 183 headline reviews and ten capped excerpts.
 [English title](https://www.goodreads.com/book/show/320.One_Hundred_Years_of_Solitude)
 [Spanish edition](https://www.goodreads.com/book/show/370523.Cien_a_os_de_soledad)
-[Anthology comparison](https://www.goodreads.com/book/show/17702284)
+[Dangerous Women](https://www.goodreads.com/book/show/17702284)
+[The Big Book of Science Fiction](https://www.goodreads.com/book/show/29496116-the-big-book-of-science-fiction)
+
+Atlas `--home` uses the same five bucket counts as a separate synthetic rating population. The bounded review range
+reads `threads` and `next` in `SubjectThreadsResponseSchema` in `services/kernel/src/content/schemas.ts`. That response
+has no cross-window total. `--home` shows the loaded lower bound and the canonical continuation.
+`--community-review-disclosure` exercises independent expansion. `--community-review-search` enters the canonical
+Reviews view using a published title and starts a fresh window when the query changes.
 
 ## Screen
 

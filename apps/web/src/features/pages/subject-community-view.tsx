@@ -37,6 +37,7 @@ import type { VerificationConfig } from '../../report/turnstile';
 import { BookReviewRow, SubjectReviewBody, SubjectReviewScore } from './subject-review-row';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 
+export const BookReviewsContext = createContext(false);
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
 export const SubjectCommunityVerificationContext = createContext<VerificationConfig | undefined>(undefined);
 export const SubjectCommunityRefreshContext = createContext<(() => Promise<void>) | undefined>(undefined);
