@@ -63,5 +63,6 @@ export const Overview: Story = {
     const destination = new URL(all.getAttribute('href')!, window.location.origin);
     await expect(destination.pathname).toContain('/relations');
     await expect(destination.searchParams.get('property')).toBe('rezics:bangumiRelatedTo');
+    await expect(destination.searchParams.get('node')).toBe('out-related');
   },
 };
