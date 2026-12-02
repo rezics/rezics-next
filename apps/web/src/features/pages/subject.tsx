@@ -68,6 +68,7 @@ import {
   type PageContinuation,
 } from '@rezics/composition';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { cn } from '@rezics/ui/utils';
 import { DefaultReaderProvider } from '../../shell/current-reading';
 import { WorkRatings } from './work-ratings';
 import { WorkRatingSourcesProvider } from './work-rating-sources';
@@ -1681,7 +1682,11 @@ export function SubjectPage({
                   ),
                 })}
               >
-                <div data-shell-layout={software ? 'wide' : undefined} className="flex w-full flex-col gap-8">
+                <div
+                  data-shell-layout={software || gameOverview ? 'wide' : undefined}
+                  data-software-layout={software ? '' : undefined}
+                  className={cn('flex w-full flex-col gap-8', gameOverview && 'mx-auto max-w-[75rem] px-4 sm:px-0')}
+                >
                   {gameOverview ? (
                     <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
                       <SubjectCommunityContext.Provider

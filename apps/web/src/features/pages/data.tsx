@@ -527,7 +527,15 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
                 ))
               : null}
           </SoftwareDeveloperLine>
-          <SoftwareSecondaryActions locale={options.locale}>{options.headerActions}</SoftwareSecondaryActions>
+          <SoftwareSecondaryActions locale={options.locale}>
+            {options.headerActions}
+            {options.subject === subject.id && (
+              <SubjectPurchaseSlot
+                context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+                region="both"
+              />
+            )}
+          </SoftwareSecondaryActions>
         </div>
         <div
           data-slot="subject-primary-actions"
@@ -535,12 +543,6 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         >
           <SoftwareProjectAction reading={software} locale={options.locale} />
         </div>
-        {options.subject === subject.id && (
-          <SubjectPurchaseSlot
-            context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
-            region="both"
-          />
-        )}
       </header>
     );
   }
