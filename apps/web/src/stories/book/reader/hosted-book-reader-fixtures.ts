@@ -1,3 +1,9 @@
+import type { PassageBookmarkTransport } from '../../../books/reader/account-passage-bookmarks';
+import {
+  readChapterPassageBookmarks,
+  type PassageBookmark,
+  type PassageBookmarkChapter,
+} from '../../../books/reader/passage-bookmarks';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import {
   illustrativeBookIds as ids,
@@ -7,6 +13,38 @@ import { readHostedBook } from '../../../books/reader/native-mapper';
 import type { HostedBookSource } from '../../../books/reader/source';
 
 export const storyReader = 'ac000000-0000-4000-8000-000000000011';
+
+export function storyPassageBookmarks(unavailable: boolean): PassageBookmarkTransport {
+  let rows: PassageBookmark[] = [];
+  const observe = (chapter: PassageBookmarkChapter) => ({
+    state: 'ready' as const,
+    rows: readChapterPassageBookmarks({ state: 'ready', rows }, chapter) ?? [],
+    csrfToken: 'story-csrf-token',
+  });
+  return {
+    async read({ data: { chapter }, signal }) {
+      signal?.throwIfAborted();
+      return unavailable ? { state: 'unavailable' } : observe(chapter);
+    },
+    async write({ data: { command, chapter }, signal }) {
+      signal?.throwIfAborted();
+      if (unavailable) return { state: 'rejected' };
+      if (command.kind === 'save') {
+        rows = [
+          ...rows,
+          {
+            id: crypto.randomUUID(),
+            name: command.name,
+            address: { ...chapter, documentPosition: command.position },
+          },
+        ];
+      } else {
+        rows = rows.filter((row) => row.id !== command.id);
+      }
+      return { state: 'ready', observation: observe(chapter) };
+    },
+  };
+}
 
 export function translatedChapterSource(
   book: ReturnType<typeof createIllustrativeHostedBook>,

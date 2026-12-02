@@ -17,6 +17,25 @@ import { passageBookmarkNameLimit, type PassageBookmarkChapter, type PassageBook
 type Ready = Extract<PassageBookmarkRead, { state: 'ready' }>;
 type Intent = { command: PassageBookmarkCommand; key: string; csrfToken: string };
 
+type PassageBookmarkRequest = {
+  data: { chapter: PassageBookmarkChapter; viewer: string; locale: Locale };
+  signal: AbortSignal;
+};
+
+export type PassageBookmarkTransport = {
+  read: (request: PassageBookmarkRequest) => Promise<PassageBookmarkRead>;
+  write: (request: {
+    data: PassageBookmarkRequest['data'] & { command: PassageBookmarkCommand; key: string };
+    headers: { 'X-CSRF-Token': string };
+    signal: AbortSignal;
+  }) => ReturnType<typeof writeAccountPassageBookmark>;
+};
+
+const nativePassageBookmarks: PassageBookmarkTransport = {
+  read: readAccountPassageBookmarks,
+  write: writeAccountPassageBookmark,
+};
+
 /** The account list is deliberately opened, authorized and mutated independently of device storage. */
 export function AccountPassageBookmarks({
   chapter,
@@ -24,12 +43,14 @@ export function AccountPassageBookmarks({
   locale,
   isCurrent,
   position,
+  transport = nativePassageBookmarks,
 }: {
   chapter: PassageBookmarkChapter;
   viewer: string;
   locale: Locale;
   isCurrent: () => boolean;
   position: CheckpointPosition;
+  transport?: PassageBookmarkTransport;
 }) {
   const [observation, setObservation] = useState<Ready | null>(null);
   const [name, setName] = useState('');
@@ -53,7 +74,7 @@ export function AccountPassageBookmarks({
       running.current?.abort();
       running.current = null;
     };
-  }, [isCurrent, viewer, locale]);
+  }, [isCurrent, viewer, locale, transport]);
 
   async function request(intent?: Intent) {
     if (!active.current || !isCurrent() || running.current) return;
@@ -73,13 +94,13 @@ export function AccountPassageBookmarks({
     try {
       if (!intent) {
         setObservation(null);
-        const result = await readAccountPassageBookmarks({ data, signal });
+        const result = await transport.read({ data, signal });
         if (!ownsRequest()) return;
         setObservation(result.state === 'ready' ? result : null);
         if (result.state !== 'ready') setFeedback('unavailable');
         return;
       }
-      const result = await writeAccountPassageBookmark({
+      const result = await transport.write({
         data: { ...data, command: intent.command, key: intent.key },
         headers: { 'X-CSRF-Token': intent.csrfToken },
         signal,

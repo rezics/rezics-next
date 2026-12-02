@@ -74,8 +74,11 @@ The [Collection Comparison stories](../stories/lists/collections/collection-comp
 original reading-group fixture. `CollectionReadingWithContributors` mounts Collection identity, curator link,
 description, member count, filters, both layouts, continuation, Bulk actions and About this Collection view. Its
 duplicate Book occurrences have distinct notes, including long and short text, and the first occurrence exposes
-separate contributor links. Roles come from `CollectionMember.facts['schema:author']` and
-`CollectionMember.facts['schema:editor']` in [reads.ts](reads.ts) and the installed property definitions.
+two independent author links. A Screen release contributes a separate director link. Roles come from the
+`schema:author` and `schema:director` entries of `CollectionMember.facts` in [reads.ts](reads.ts).
+The installed `schema:Book` list presentation selects author, publication date and word count in
+`release.types['schema:Book'].listPresentation.keyFacts` of the recorded definitions, so this Collection
+member view has no editor credit section.
 `CollectionPageData.curator` carries one account, so the example resolves multiple contributors on the appropriate
 member occurrence. `SparseSignedOutReading` covers an empty continuing window and omitted curator. `UnavailableActions`
 keeps failure copy and the readable window independent. `RecoveredComparison` recovers the member window and retains
