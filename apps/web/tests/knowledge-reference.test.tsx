@@ -1,10 +1,49 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { Children, isValidElement, type ReactNode } from 'react';
 import { harness, viewer, csrfToken, credential, access } from './knowledge-history-harness';
 import { m } from '../src/paraglide/messages.js';
 import type { KnowledgePrivateOperations } from '../src/knowledge/private-page';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
 import { writeReference } from '../src/knowledge/reference-model';
+
+const selectModule = { ...(await import('@rezics/ui/shadcn/select')) };
+mock.module('@rezics/ui/shadcn/select', () => ({
+  ...selectModule,
+  // Keep the authoring command test independent of popup layout. Storybook exercises the real select.
+  Select: ({
+    children,
+    disabled,
+    items,
+    onValueChange,
+    value,
+  }: {
+    children: ReactNode;
+    disabled: boolean;
+    items: readonly { value: string | null; label: string }[];
+    onValueChange: (value: string | null) => void;
+    value: string | null;
+  }) => {
+    const trigger = Children.toArray(children)[0];
+    const id = isValidElement<{ id?: string }>(trigger) ? trigger.props.id : undefined;
+    return (
+      <select
+        id={id}
+        disabled={disabled}
+        value={value ?? ''}
+        onChange={(event) => onValueChange(event.currentTarget.value || null)}
+      >
+        {items.map((item) => (
+          <option key={item.value ?? ''} value={item.value ?? ''}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+    );
+  },
+}));
+afterAll(() => mock.module('@rezics/ui/shadcn/select', () => selectModule));
+
 const documentId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const revisionA = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
@@ -99,13 +138,13 @@ test('author exact definition beside a copied theorem; conflict reread retains m
     expect(view.button('Save revision').disabled).toBe(true);
     await view.click(view.button('Apply reference'));
     await view.click(view.button('Save revision'));
-    await view.findText('The document changed on the server. Your draft is retained for review.');
-    await view.click(view.button('Read current version again'));
-    await view.findText('Review current server version');
-    await view.click(view.button('Use this reviewed version as the new base'));
-    await view.click(view.button('Save revision'));
-    await view.findText('The command outcome is unknown. Retry this exact command to obtain its native receipt.');
-    await view.click(view.button('Retry exact command'));
+    await view.findText(m.knowledge_private_conflict());
+    await view.click(view.button(m.knowledge_private_reread()));
+    await view.findText(m.knowledge_private_review_current_head());
+    await view.click(view.button(m.knowledge_private_use_reviewed_head()));
+    await view.click(view.button(m.knowledge_private_save()));
+    await view.findText(m.knowledge_private_uncertain());
+    await view.click(view.button(m.knowledge_private_retry_exact()));
     expect(commands).toHaveLength(3);
     expect(commands[1]).toBe(commands[2]);
     expect(Object.isFrozen(commands[1]!.references)).toBe(true);

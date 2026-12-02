@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { fromPlainText } from '@rezics/document';
 import { KnowledgeReferenceAuthoring } from '../../../knowledge/reference-authoring';
 import { KnowledgeReferenceBody, KnowledgeReferenceList } from '../../../knowledge/reference-view';
@@ -94,11 +94,19 @@ export const ReferenceAuthoring: Story = {
     const copy = referenceCopy(getLocale());
     await userEvent.click(canvas.getAllByRole('button', { name: copy.edit })[0]!);
     const kind = canvas.getByRole('combobox', { name: copy.kind });
-    await userEvent.selectOptions(kind, 'document');
+    const chooseKind = async (label: string) => {
+      await userEvent.click(kind);
+      const listbox = await screen.findByRole('listbox');
+      await userEvent.click(within(listbox).getByRole('option', { name: label, exact: true }));
+      await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    };
+    await chooseKind(copy.live);
     await expect(canvas.getByText(copy.liveHint)).toBeVisible();
-    await userEvent.selectOptions(kind, 'revision');
+    await expect(canvas.queryByRole('textbox', { name: copy.revisionId })).not.toBeInTheDocument();
+    await chooseKind(copy.exact);
     await expect(canvas.getByRole('textbox', { name: copy.revisionId })).toHaveValue(knowledgeRevisionId);
-    await userEvent.click(canvas.getByRole('button', { name: copy.cancel }));
+    await userEvent.click(canvas.getByRole('button', { name: copy.apply }));
+    await expect(canvas.queryByRole('combobox', { name: copy.kind })).not.toBeInTheDocument();
   },
 };
 export const ExactCitation: Story = {
