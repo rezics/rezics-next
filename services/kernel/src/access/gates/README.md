@@ -32,6 +32,11 @@ current `gate:economy` identity grant on the Global Context, plus the regular na
 The account grant uses one temporal full-key probe. The group remains closed to platform-wide opening and to
 wildcard and broad-account grant admission. Govern individual grants through the ordinary Global access controls.
 
+Content favorites use the same direct-account rule via `gate:content_favorites`, scoped to the mounted list and
+manage actions. Exposure discovery includes each visible `content_favorite.*` operation so a read-only first-party
+session can open its list while save, note, move and remove controls still require command scope. The exact grant
+is checked independently of current source disclosure. Grant management uses the normal Global Context controls.
+
 Geo has three independent grant-only groups. `geo_read` admits disclosure surfaces, `geo_import` admits ingestion,
 and `geo_manage` admits Geo administration. The actor and a distinct authenticated delegation principal each
 need the current direct grant for the operation's group on the Global Context. Admission reads at most two exact
