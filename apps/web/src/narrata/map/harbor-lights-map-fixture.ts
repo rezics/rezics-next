@@ -1,3 +1,5 @@
+import type { DenseMapGroup } from './dense-map-canvas';
+import { layoutNarrataMap } from './map-layout';
 import type { NarrataMapChoice, NarrataMapEdge, NarrataMapNode } from './map-model';
 
 type Localized = readonly [en: string, zhHant: string];
@@ -362,6 +364,33 @@ const sectionEdges = districts.map((_, group) =>
   aggregateEdges((chapter) => (chapter.group === group ? sectionId(group, chapter.section) : undefined)),
 );
 
+function denseAtlasLayout() {
+  const positions = new Map<string, { x: number; y: number }>();
+  const frames: Omit<DenseMapGroup, 'title'>[] = [];
+  const columnWidth = 3_560;
+  const rowHeight = 4_100;
+  districts.forEach((_, group) => {
+    const x = (group % 4) * columnWidth;
+    const y = Math.floor(group / 4) * rowHeight;
+    frames.push({ id: groupId(group), x, y, width: columnWidth - 160, height: rowHeight - 180 });
+    for (let section = 0; section < sectionsPerGroup; section++) {
+      const start = group * chaptersPerGroup + section * chaptersPerSection;
+      const tile = chapters.slice(start, start + chaptersPerSection);
+      const points = layoutNarrataMap(
+        tile.map((chapter) => ({ id: chapter.id, title: '', x: 0, y: chapter.local * 64 })),
+        tile.flatMap(({ id }) => edgesBySource.get(id) ?? []),
+        'publication',
+      );
+      for (const [id, point] of points) {
+        positions.set(id, { x: x + 116 + point.x, y: y + 410 + section * 704 + point.y });
+      }
+    }
+  });
+  return { positions, frames };
+}
+
+let denseLayout: ReturnType<typeof denseAtlasLayout> | undefined;
+
 export function harborLightsMap(
   scope: HarborLightsScope,
   locale: HarborLightsLocale,
@@ -369,6 +398,8 @@ export function harborLightsMap(
   nodes: readonly NarrataMapNode[];
   edges: readonly NarrataMapEdge[];
   coordinates: 'publication' | 'reader';
+  positions?: ReadonlyMap<string, { x: number; y: number }>;
+  groups?: readonly DenseMapGroup[];
 } {
   if (scope.kind === 'work') {
     return {
@@ -409,17 +440,16 @@ export function harborLightsMap(
     };
   }
   if (scope.kind === 'every') {
+    const layout = (denseLayout ??= denseAtlasLayout());
     return {
       coordinates: 'publication',
-      nodes: chapters.map((chapter) =>
-        publicChapter(chapter, locale, {
-          x: ((chapter.group % 4) * 7 + (chapter.local % 5)) * 32,
-          y:
-            ((Math.floor(chapter.group / 4) * sectionsPerGroup + chapter.section) * 7 + Math.floor(chapter.local / 5)) *
-            64,
-        }),
-      ),
+      nodes: chapters.map((chapter) => publicChapter(chapter, locale, layout.positions.get(chapter.id)!)),
       edges: edges.map((edge) => publicEdge(edge, locale)),
+      positions: layout.positions,
+      groups: layout.frames.map((frame, group) => ({
+        ...frame,
+        title: localizedStormText(districts[group]![0], locale),
+      })),
     };
   }
   const { group, section } = scope;
