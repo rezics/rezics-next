@@ -151,6 +151,7 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   if (next === 'long-notes-sparse') {
     editedMembers = sparseVisibleMembers();
     editedCollection.memberCount = 3;
+    editedCollection.visibility = 'private';
   }
   if (next.startsWith('boundary-')) {
     editedMembers.unshift({ ...clone(members[3]!), id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9e2' });

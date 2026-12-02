@@ -106,6 +106,7 @@ export function notificationName(kind: string): string {
   if (kind === 'mention') return m.settings_notification_mention();
   if (kind === 'thread_watch') return m.settings_notification_thread_watch();
   if (kind === 'board_activity') return m.settings_notification_board_activity();
+  if (kind === 'geo_subscription') return m.settings_notification_geo_subscription();
   if (kind === 'moderation_decision') return m.settings_notification_moderation_decision();
   return kind;
 }

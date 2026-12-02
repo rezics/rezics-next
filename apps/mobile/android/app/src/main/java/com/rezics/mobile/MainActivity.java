@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.WebBackForwardList;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -22,8 +23,9 @@ public final class MainActivity extends BridgeActivity {
     private static final String RETRY_QUERY = "?retry=1";
     private static final long GRANT_WAIT_MS = 60_000;
     private static final String SUBMIT_HANDOFF_FORM = """
-        ((readerUrl, action, attempt, grant, verifier) => {
-            if (location.href !== readerUrl || document.readyState !== 'complete') return false;
+        ((documentUrl, prepare, action, attempt, grant, verifier) => {
+            if (location.href !== documentUrl || document.readyState !== 'complete') return false;
+            if (prepare && !document.querySelector('[data-native-sign-in-prepare]')) return false;
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = action;
@@ -57,20 +59,24 @@ public final class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle state) {
         webOrigin = CapConfig.loadDefault(this).getServerUrl();
-        links = new MobileLinks(webOrigin);
+        links = new MobileLinks(webOrigin, getResources().getBoolean(R.bool.rezics_shared_links_enabled));
         launchIntent = getIntent();
-        handoff = new PendingSignInStore(this, webOrigin);
+        handoff = new PendingSignInStore(this, webOrigin, links);
 
-        String startPath = readerPath(launchIntent);
+        String startPath = launchPath(launchIntent);
         NativeSignIn.Pending pending = handoff.read(links);
         boolean pendingSignIn = pending != null && pending.isLive(System.currentTimeMillis());
         boolean signInReturn = NativeSignIn.isReturnUrl(links, viewHref(launchIntent));
         if (startPath == null && pendingSignIn) {
-            startPath = pending.readerPath();
+            if (signInReturn && NativeSignIn.complete(links, viewHref(launchIntent), pending, System.currentTimeMillis()) != null) {
+                startPath = NativeSignIn.handoffDocumentPath(links, pending.readerPath());
+            } else if (viewHref(launchIntent) == null) {
+                startPath = pending.readerPath();
+            }
         }
         if (startPath == null && state != null) {
             String savedPath = state.getString(READER_STATE);
-            if (savedPath != null && savedPath.startsWith("/")) startPath = hostedReaderPath(webOrigin + savedPath);
+            if (savedPath != null && savedPath.startsWith("/")) startPath = hostedPath(webOrigin + savedPath);
         }
         if (startPath == null && isLauncherEntry(launchIntent) && !RezicsOfflineBookPlugin.isNetworkValidated(this)) {
             startPath = new OfflineChapterStore(getNoBackupFilesDir(), webOrigin).readLastHref();
@@ -102,6 +108,18 @@ public final class MainActivity extends BridgeActivity {
             }
 
             @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                String href = request.getUrl().toString();
+                int status = response.getStatusCode();
+                if (request.isForMainFrame() && (status == 401 || status == 403 || status == 404)
+                    && links.isWebOrigin(href) && links.sharedPath(href) != null) {
+                    // Preserve the Web concealment page and its current-viewer hydration.
+                    return;
+                }
+                super.onReceivedHttpError(view, request, response);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 String href = request.getUrl().toString();
@@ -126,7 +144,7 @@ public final class MainActivity extends BridgeActivity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 if (isErrorPage(url)) return;
-                String path = hostedReaderPath(url);
+                String path = hostedPath(url);
                 if (path != null || signInCompletion == null) readerPathToRetry = path;
             }
 
@@ -141,9 +159,7 @@ public final class MainActivity extends BridgeActivity {
             @Override
             public void handleOnBackPressed() {
                 clearCompletion();
-                WebView view = bridge.getWebView();
-                if (view.canGoBack()) view.goBack();
-                else moveTaskToBack(true);
+                goBack(bridge.getWebView());
             }
         });
 
@@ -168,7 +184,7 @@ public final class MainActivity extends BridgeActivity {
             }
             return;
         }
-        String path = readerPath(intent);
+        String path = launchPath(intent);
         if (path == null) return;
         handoff.clear();
         clearCompletion();
@@ -176,6 +192,7 @@ public final class MainActivity extends BridgeActivity {
         readerPathToRetry = path;
         String destination = webOrigin + path;
         if (!destination.equals(view.getUrl())) view.loadUrl(destination);
+        else if (links.isSharedReturnPath(path)) view.reload();
     }
 
     @Override
@@ -206,7 +223,7 @@ public final class MainActivity extends BridgeActivity {
         if (bridge != null) {
             String current = bridge.getWebView().getUrl();
             state.putString(READER_STATE,
-                current == null || isErrorPage(current) ? readerPathToRetry : hostedReaderPath(current));
+                current == null || isErrorPage(current) || isHandoffDocument(current) ? readerPathToRetry : hostedPath(current));
         }
     }
 
@@ -238,22 +255,23 @@ public final class MainActivity extends BridgeActivity {
         readerPathToRetry = completion.readerPath();
 
         WebView view = bridge.getWebView();
-        String readerUrl = webOrigin + completion.readerPath();
-        if (!coldStart && !readerUrl.equals(view.getUrl())) view.loadUrl(readerUrl);
-        submitHandoffFromReader(view);
+        String documentUrl = handoffDocumentUrl(completion);
+        if (!coldStart && !documentUrl.equals(view.getUrl())) view.loadUrl(documentUrl);
+        submitHandoffFromDocument(view);
         view.postDelayed(() -> {
             if (signInCompletion == completion) clearCompletion();
         }, GRANT_WAIT_MS);
     }
 
-    private void submitHandoffFromReader(WebView view) {
+    private void submitHandoffFromDocument(WebView view) {
         NativeSignIn.Completion completion = signInCompletion;
         if (completion == null || checkingHandoffDocument || handoffSubmitted) return;
-        String readerUrl = webOrigin + completion.readerPath();
-        if (!readerUrl.equals(view.getUrl())) return;
+        String documentUrl = handoffDocumentUrl(completion);
+        if (!documentUrl.equals(view.getUrl())) return;
 
         // A native WebView.postUrl sends Origin: null. An ordinary form keeps the Website's same-origin check.
-        String call = SUBMIT_HANDOFF_FORM + "(" + JSONObject.quote(readerUrl)
+        String call = SUBMIT_HANDOFF_FORM + "(" + JSONObject.quote(documentUrl)
+            + "," + links.isSharedReturnPath(completion.readerPath())
             + "," + JSONObject.quote(webOrigin + NativeSignIn.COMPLETE_PATH)
             + "," + JSONObject.quote(completion.attempt())
             + "," + JSONObject.quote(completion.grant())
@@ -263,7 +281,7 @@ public final class MainActivity extends BridgeActivity {
             if (signInCompletion != completion) return;
             checkingHandoffDocument = false;
             handoffSubmitted = "true".equals(result);
-            if (!handoffSubmitted) view.postDelayed(() -> submitHandoffFromReader(view), 250);
+            if (!handoffSubmitted) view.postDelayed(() -> submitHandoffFromDocument(view), 250);
         });
     }
 
@@ -271,9 +289,10 @@ public final class MainActivity extends BridgeActivity {
         NativeSignIn.Completion completion = signInCompletion;
         if (completion == null) return;
         if (!handoffSubmitted) {
-            submitHandoffFromReader(view);
+            submitHandoffFromDocument(view);
             return;
         }
+        if ((webOrigin + NativeSignIn.PREPARE_PATH).equals(url)) return;
         clearCompletion();
         if ((webOrigin + NativeSignIn.COMPLETE_PATH).equals(url)) {
             view.loadUrl(webOrigin + completion.readerPath());
@@ -286,12 +305,38 @@ public final class MainActivity extends BridgeActivity {
         handoffSubmitted = false;
     }
 
-    private String readerPath(Intent intent) {
-        return links.readerPath(viewHref(intent));
+    private String handoffDocumentUrl(NativeSignIn.Completion completion) {
+        return webOrigin + NativeSignIn.handoffDocumentPath(links, completion.readerPath());
     }
 
-    private String hostedReaderPath(String href) {
-        return links.isWebOrigin(href) ? links.readerPath(href) : null;
+    private boolean isHandoffDocument(String href) {
+        return (webOrigin + NativeSignIn.PREPARE_PATH).equals(href)
+            || (webOrigin + NativeSignIn.COMPLETE_PATH).equals(href);
+    }
+
+    private void goBack(WebView view) {
+        WebBackForwardList history = view.copyBackForwardList();
+        int current = history.getCurrentIndex();
+        boolean skippedHandoff = false;
+        for (int index = current - 1; index >= 0; index--) {
+            String href = history.getItemAtIndex(index).getUrl();
+            if (isHandoffDocument(href)) {
+                skippedHandoff = true;
+                continue;
+            }
+            if (skippedHandoff && href.equals(view.getUrl())) continue;
+            view.goBackOrForward(index - current);
+            return;
+        }
+        moveTaskToBack(true);
+    }
+
+    private String launchPath(Intent intent) {
+        return links.hostedPath(viewHref(intent));
+    }
+
+    private String hostedPath(String href) {
+        return links.isWebOrigin(href) ? links.hostedPath(href) : null;
     }
 
     private boolean isErrorPage(String href) {

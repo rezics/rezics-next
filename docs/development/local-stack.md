@@ -426,6 +426,9 @@ calls use native Auth as transport and keep CSRF Origin plus assertion audience 
 `REZICS_LOCAL_STACK_ISSUER_ORIGIN` supplies that issuer when `AUTH_ORIGIN` is the native port. Each admitted stack also
 owns a signed loopback Stripe fixture and resets prior seed journals because the new database reuses the slot's
 PostgreSQL identity string.
+For an admitted native walk, `REZICS_WALK_DEVICE_AUTHORIZATION=1` registers the first-party Launcher client.
+Use the walk's existing governance account to grant `gate:device_authorization` on the Global Context to each
+selected human test account through the ordinary grant endpoint.
 Each walk registers frontend and browser cleanup immediately after acquisition. Every registered cleanup is awaited
 on provisioning, seed, locale, persona and browser failures. Independent cleanup failures retain the original cause
 and do not prevent other resources from settling.

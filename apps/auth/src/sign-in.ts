@@ -84,5 +84,6 @@ export function signInTarget(query: string, origin?: string): string {
     }
   }
   // Only a listed path is honoured, so return_to can never name another origin or an arbitrary page.
+  if (returnTo === '/device') return localTarget(returnTo);
   return localTarget(STEP_UP_RETURN_PATHS.find((path) => path === returnTo) ?? DEFAULT_RETURN_PATH);
 }

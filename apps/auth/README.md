@@ -4,7 +4,7 @@ For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
 Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at the unprefixed paths /login, /signup,
-/consent, /recovery, /security and /step-up. Each page contains the REZICS brand header and a localized heading.
+/consent, /device, /recovery, /security and /step-up. Each page contains the REZICS brand header and a localized heading.
 Paraglide supplies the eight launch locales.
 
 Route-error Retry reads the current route again; it never repeats an earlier action. Missing pages keep
@@ -32,6 +32,12 @@ until hydration. Native form submissions keep their fields and actions; scripted
 states with an accessible busy indicator. Error text uses ink blue, with red reserved for the brand mark.
 
 ## Entry and recovery presentation
+
+Device verification uses the ordinary sign-in and account chooser with a fixed return to `/device`. The person
+enters the code from the device after signing in. The page submits the code in a same-origin POST and displays
+the issuer's account, application and scope review before offering explicit approval or decline. The review
+handle stays in mounted memory. Account switching requires code entry again. A lost decision reply shows a
+generic unknown outcome and directs the person to check the initiating device.
 
 Decision: login, signup, account choice and generic return/recovery views share `src/auth-task-view.tsx`:
 a task title, form or deliberate action, attached status/warnings and separate optional help. Actions stack on phones

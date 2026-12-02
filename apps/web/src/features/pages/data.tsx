@@ -1076,6 +1076,7 @@ function nodesOfType(content: readonly unknown[], type: string): { id: string; p
 export function PageData({
   locale,
   subject = null,
+  subjectType,
   subjectLabel,
   currentHref,
   pageTarget,
@@ -1118,6 +1119,7 @@ export function PageData({
 }: {
   locale: string;
   subject?: string | null;
+  subjectType?: string | undefined;
   subjectLabel?: string;
   currentHref?: string | undefined;
   pageTarget?: MemberPageTarget | undefined;
@@ -1318,6 +1320,7 @@ export function PageData({
     cacheReader: cacheReader ?? null,
     pageTarget: pageTarget ?? listTarget,
     subject,
+    ...(subjectType !== undefined ? { subjectType } : {}),
     ...(currentHref !== undefined ? { currentHref } : {}),
     ...(overviewSubjectLabel !== undefined ? { subjectLabel: overviewSubjectLabel } : {}),
     ...(account ? { account } : {}),
