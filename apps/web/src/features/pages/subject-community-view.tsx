@@ -31,7 +31,7 @@ import { SignInPrompt } from '../../threads/write-prompts';
 import { SubjectCommunityPreview } from './subject-community-preview';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { linkClass, linkColor } from './shared';
-import { StreamHeading } from './view-heading';
+import { StreamHeading, useStreamHeadingLevel } from './view-heading';
 import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
@@ -328,6 +328,8 @@ export function SubjectCommunityRegion({
   const verification = useContext(SubjectCommunityVerificationContext);
   const ratingSources = useBookReviewRatingSources();
   const audience = useBookAudience(subject.id);
+  const headingLevel = useStreamHeadingLevel(paged ? id : undefined);
+  const rowHeadingLevel = headingLevel === 1 ? 2 : 3;
   const refreshAdvice = useContext(SubjectCommunityRefreshContext);
   const descriptor = JSON.stringify([
     id,
@@ -462,13 +464,7 @@ export function SubjectCommunityRegion({
       }}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <StreamHeading
-          ref={heading}
-          tabIndex={-1}
-          node={paged ? id : undefined}
-          id={`${id}-title`}
-          className={headingClass}
-        >
+        <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
           {title}
         </StreamHeading>
         {!bookReviews && !paged && region.state === 'ready' && (
@@ -615,11 +611,12 @@ export function SubjectCommunityRegion({
                     actions={interactions}
                     book={bookReviews}
                     bookQuestion={pageQuestion}
+                    headingLevel={rowHeadingLevel}
                   />
                 ) : (
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
                     <ContentItemHeading
-                      level={3}
+                      level={rowHeadingLevel}
                       className="min-w-0 text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-lg md:text-xl"
                     >
                       <ContentItemTitleLink

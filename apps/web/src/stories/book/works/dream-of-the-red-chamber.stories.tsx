@@ -84,7 +84,8 @@ export const OverviewDetailsAndDiscussion: Story = {
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     await userEvent.click(within(discussion).getByRole('link'));
     await atView(context, 'discussion');
-    await expect(await canvas.findByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
+    const thread = await canvas.findByRole('heading', { level: 2, name: 'Reading Dream of the Red Chamber together' });
+    await expect(within(thread).getByRole('link')).toBeVisible();
   },
 };
 

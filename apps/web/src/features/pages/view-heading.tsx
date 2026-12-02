@@ -6,14 +6,19 @@ export type StreamHeadingLevel = 1 | 2;
 /** The full-page host names its sole stream; every other embedded heading retains h2. */
 export const PageStreamHeadingContext = createContext<string | undefined>(undefined);
 
+export function useStreamHeadingLevel(node?: string): StreamHeadingLevel {
+  const pageStream = useContext(PageStreamHeadingContext);
+  return node !== undefined && pageStream === node ? 1 : 2;
+}
+
 export function StreamHeading({
   level,
   node,
   className,
   ...props
 }: ComponentProps<'h2'> & { level?: StreamHeadingLevel | undefined; node?: string | undefined }) {
-  const pageStream = useContext(PageStreamHeadingContext);
-  const Heading = (level ?? (node !== undefined && pageStream === node ? 1 : 2)) === 1 ? 'h1' : 'h2';
+  const streamLevel = useStreamHeadingLevel(node);
+  const Heading = (level ?? streamLevel) === 1 ? 'h1' : 'h2';
   return <Heading {...props} className={cn('min-w-0 max-w-full wrap-anywhere', className)} />;
 }
 

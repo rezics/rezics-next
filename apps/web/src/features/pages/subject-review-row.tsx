@@ -157,6 +157,7 @@ export function SubjectReviewRow({
   actions,
   book = false,
   bookQuestion,
+  headingLevel,
 }: {
   thread: CommunityThread;
   author?: PageAuthor | undefined;
@@ -167,6 +168,7 @@ export function SubjectReviewRow({
   actions: ReactNode;
   book?: boolean;
   bookQuestion?: RatingQuestion | undefined;
+  headingLevel: 2 | 3;
 }) {
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
@@ -230,7 +232,10 @@ export function SubjectReviewRow({
           </time>
         </div>
         {thread.title && (
-          <ContentItemHeading level={3} className="min-w-0 text-base leading-snug font-semibold wrap-anywhere">
+          <ContentItemHeading
+            level={headingLevel}
+            className="min-w-0 text-base leading-snug font-semibold wrap-anywhere"
+          >
             <ContentItemTitleLink
               stretch={false}
               className={`${linkClass} inline-flex items-center underline-offset-4 hover:underline pointer-coarse:min-h-11`}
@@ -268,11 +273,13 @@ function SubjectReviewScore({
   locale,
   book,
   bookQuestion,
+  headingLevel,
 }: {
   thread: CommunityThread;
   locale: string;
   book: boolean;
   bookQuestion?: RatingQuestion | undefined;
+  headingLevel: 2 | 3;
 }) {
   const citation = thread.card?.citation;
   const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
