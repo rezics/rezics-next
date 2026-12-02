@@ -105,9 +105,11 @@ export function RelationsView({
       />
       {!listed ? (
         <>
-          <Empty className="border" role="alert" data-state="failed">
+          <Empty className="items-start p-0 text-start" role="alert" data-state="failed">
             <EmptyHeader>
-              <EmptyTitle className="text-base font-normal">{m.subject_section_failed({}, options)}</EmptyTitle>
+              <EmptyTitle className="text-base font-medium text-destructive">
+                {m.subject_section_failed({}, options)}
+              </EmptyTitle>
             </EmptyHeader>
           </Empty>
           <a
