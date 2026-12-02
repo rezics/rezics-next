@@ -16,6 +16,7 @@ import { admitPublicHostedRelease } from './hosted-release-reader-link-public';
 import { hostedSourceConsentTransport } from './hosted-source-consent-actions';
 import { HostedChapterStudio } from './hosted-chapter-studio';
 import { hostedOwnerBookHref } from './hosted-inventory';
+import type { NarrataChoiceBinding } from './narrata-choice';
 
 type Props = {
   owner: HostedOwnedBook;
@@ -23,6 +24,7 @@ type Props = {
   accountId: string | null | undefined;
   csrfToken: string | null;
   locale: Locale;
+  narrataChoices?: (chapter: EditableHostedChapter) => NarrataChoiceBinding | undefined;
 };
 type Mounted = { props: Props; publication: boolean } & (
   | { kind: 'draft'; visit: HostedDraftPointVisit }
@@ -142,6 +144,7 @@ export function HostedDraftPointEntry(props: Props) {
           csrfToken={csrfToken}
           locale={locale}
           onPublication={() => setPublication(true)}
+          narrataChoices={props.narrataChoices}
         />
       );
     return (
@@ -165,6 +168,7 @@ function HostedDraftPointWorkspace({
   csrfToken,
   locale,
   onPublication,
+  narrataChoices,
 }: {
   visit: HostedDraftPointVisit;
   owner: HostedOwnedBook;
@@ -172,6 +176,7 @@ function HostedDraftPointWorkspace({
   csrfToken: string;
   locale: Locale;
   onPublication: () => void;
+  narrataChoices: Props['narrataChoices'];
 }) {
   const [selection, setSelection] = useState<{ visit: HostedDraftPointVisit; chapter: EditableHostedChapter }>();
   const chapter = selection?.visit === visit ? selection.chapter : null;
@@ -215,6 +220,7 @@ function HostedDraftPointWorkspace({
           source={source}
           csrfToken={csrfToken}
           locale={locale}
+          narrataChoices={narrataChoices?.(chapter)}
           onBack={() => setSelection(undefined)}
         />
       ) : null}
