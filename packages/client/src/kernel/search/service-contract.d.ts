@@ -1,3 +1,4 @@
+import type { GeoClusterPage, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import type { RecoveryCut } from './recovery-cut.ts';
 import type { DiscoveryFilterDocument, FilterDocument, FilterRelease, SpoilerThreshold } from '@rezics/filter';
 import type { AdmissionYield } from '../http/request.ts';
@@ -30,6 +31,8 @@ import type { AccountActor } from '../request/access.ts';
 import type { FacetDiscovery200Response } from './facet-discovery-contract.ts';
 import type { FacetRequest } from './facets.ts';
 import type { ReleaseSearchChildrenResult, ReleaseSearchGroupsResult } from './release-search-source.ts';
+import type { SearchGeoCriteria, SearchGeoMatch, SearchGeoSource } from './geo-contract.ts';
+export type SearchOrder = SearchPlan['sort'] | 'distance';
 export type SearchRequest = {
     text?: import('@rezics/search-text').SearchText;
     /** `credited_creator` matches `text` against names of Persons credited on works. */
@@ -40,7 +43,8 @@ export type SearchRequest = {
         value: string;
     }[];
     filter?: unknown;
-    sort?: SearchPlan['sort'];
+    geo?: SearchGeoCriteria;
+    sort?: SearchOrder;
     spoilerThreshold?: number;
     population?: {
         realm: string;
@@ -61,7 +65,8 @@ export type SearchFilterDocument = FilterDocument | DiscoveryFilterDocument;
 export type AdmittedSearchRequest = Readonly<{
     text?: TextNode;
     filter?: SearchFilterDocument;
-    sort: SearchPlan['sort'];
+    geo?: SearchGeoCriteria;
+    sort: SearchOrder;
     spoilerThreshold?: SpoilerThreshold;
     limit: number;
     hitOptions: HitOptions;
@@ -77,6 +82,7 @@ export type ExecutedSearchRequest = Readonly<{
 export type PublicSearchPage = {
     subjects: (PublicSearchHit & {
         matchEvidence: MatchEvidence;
+        geo?: SearchGeoMatch;
     })[];
     kinds?: {
         values: KindValue[];
@@ -110,6 +116,13 @@ export type PublicSearchReadContext = Readonly<{
     deadline: number;
     /** The verified request context used only by the service-bound native Scope. */
     scope?: LeafOptions;
+    /** Stable owner binding for a configured geographic list; never a client selector. */
+    geoConsumer?: string;
+    /** Aggregate only the complete, authorized native catalogue selection. */
+    geoClusters?: Readonly<{
+        request: GeoScopedClusterRequest;
+        complete(page: GeoClusterPage): void;
+    }>;
     realmAuthority?: RealmRatingQuery['authority'];
     /** Internal saved Collection read: retain its admitted meaning and bind continuation to its native identity. */
     savedCollection?: Readonly<{
@@ -129,7 +142,9 @@ export type SearchPrincipal = 'anonymous' | `account:${string}`;
 export type SavedCatalogueMembersInput = Readonly<{
     actor: AccountActor;
     collection: NonNullable<PublicSearchReadContext['savedCollection']>;
-    filter: FilterDocument;
+    filter?: FilterDocument;
+    geo?: SearchGeoCriteria;
+    sort?: 'id' | 'distance';
     release: {
         digest: string;
         release: FilterRelease;
@@ -210,6 +225,7 @@ export type SearchServiceOptions = Readonly<{
     realmSubjectsForReader?: (reader: LeafOptions) => RealmSubjectSource | undefined;
     realmRatings?: RealmRatingSource;
     realmSubjectCapabilities?: RealmSubjectCapabilities;
+    geo?: () => SearchGeoSource | undefined;
     cursors: KeyRing;
     clock?: KernelClock;
     release?: () => Promise<FilterRelease | null>;

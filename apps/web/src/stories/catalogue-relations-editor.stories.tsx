@@ -1,10 +1,17 @@
-import { chooseSelectValue, expectSelectValue } from './select-option';
+import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, mocked, userEvent, within } from 'storybook/test';
+import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import { RelationEditor } from '../features/catalogue/relation-editor';
-import { relationFixture, relationProperty, type RelationScenario } from '../kernel/fake/catalogue-relations';
+import {
+  relationActor,
+  relationFixture,
+  relationProperty,
+  relationRole,
+  type RelationScenario,
+} from '../kernel/fake/catalogue-relations';
 import { pagePaths, PatternStory } from './page';
 import { AppShell } from '../shell/shell';
 import { SubjectFrame } from '../features/pages/subject-frame';
@@ -14,7 +21,13 @@ import { getLocale } from '../paraglide/runtime';
 import { m } from '../paraglide/messages.js';
 import recording from '../kernel/recorded/subject-page.json';
 
-function RelationStory({ scenario = 'ready' }: { scenario?: RelationScenario }) {
+function RelationStory({
+  scenario = 'ready',
+  onPublicRead,
+}: {
+  scenario?: RelationScenario;
+  onPublicRead?: (read: SubjectRead) => void;
+}) {
   const locale = getLocale();
   const fixture = useMemo(() => relationFixture(scenario, locale), [scenario, locale]);
   const [reader, setReader] = useState<SubjectPageData>();
@@ -58,6 +71,7 @@ function RelationStory({ scenario = 'ready' }: { scenario?: RelationScenario }) 
                 if (value.body && typeof value.body === 'object' && 'subject' in value.body) value.body = read.data;
               }
               setReader(page);
+              onPublicRead?.(read.data);
             }}
           />
           {reader && (
@@ -83,7 +97,11 @@ async function draft(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const view = within(await canvas.findByRole('region', { name: m.relation_title() }));
   await userEvent.click(view.getByRole('button', { name: m.relation_open() }));
-  await chooseSelectValue(await view.findByRole('combobox', { name: m.relation_property() }), relationProperty);
+  await selectNamedValue(
+    await view.findByRole('combobox', { name: m.relation_property() }),
+    fixturePropertyLabel(relationProperty),
+    relationProperty,
+  );
   return view;
 }
 async function review(canvasElement: HTMLElement) {
@@ -99,53 +117,108 @@ async function confirm(canvasElement: HTMLElement) {
   await userEvent.click(view.getByRole('button', { name: m.candidate_accept() }));
   return view;
 }
-async function confirmAction(view: ReturnType<typeof within>, action: string) {
+async function confirmAction(
+  view: ReturnType<typeof within>,
+  action: string,
+  witness?: (confirmation: ReturnType<typeof within>) => Promise<void>,
+) {
   await userEvent.click(view.getByRole('button', { name: action }));
   const confirmation = within(view.getByRole('group', { name: m.candidate_confirm_title({ action }) }));
+  await witness?.(confirmation);
   await userEvent.click(confirmation.getByRole('button', { name: action }));
+}
+async function selectNamedValue(trigger: HTMLElement, label: string, value: string) {
+  await chooseSelectOptionByName(trigger, label);
+  await expect(trigger).toHaveTextContent(label);
+  await expectSelectValue(trigger, value);
+}
+async function selectPreferredRank(view: ReturnType<typeof within>) {
+  const rank = view.getByRole('combobox', { name: m.relation_rank() });
+  await expect(rank).toHaveTextContent(m.relation_normal());
+  await expectSelectValue(rank, 'normal');
+  await selectNamedValue(rank, m.relation_preferred(), 'preferred');
 }
 async function adopt(canvasElement: HTMLElement) {
   const view = await confirm(canvasElement);
   await view.findByText(m.candidate_accepted());
   await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
   await userEvent.click(await view.findByRole('button', { name: m.candidate_review() }));
-  await chooseSelectValue(view.getByRole('combobox', { name: m.relation_rank() }), 'preferred');
+  await selectPreferredRank(view);
   await userEvent.click(view.getByRole('button', { name: m.candidate_adopt() }));
   await userEvent.click(view.getByRole('button', { name: m.candidate_adopt() }));
   return view;
 }
 export const Journey: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onPublicRead: fn() },
+  play: async ({ canvas, canvasElement, args }) => {
     const view = await draft(canvasElement);
-    // Select a real target and a declared character key using the shared subject pickers.
+    const popup = within(canvasElement.ownerDocument.body);
+    const actor = 'Aoi Yuki';
+    const character = 'The traveler';
+    const roleProperty = 'wdt:P453';
+    const role = fixturePropertyLabel(roleProperty);
+    const citation = 'https://example.org/new-credit';
+
     const target = view.getByRole('combobox', { name: m.relation_target() });
     await userEvent.type(target, 'Aoi');
-    await userEvent.click(await within(document.body).findByRole('option', { name: /Aoi Yuki/ }));
-    await chooseSelectValue(view.getByRole('combobox', { name: m.relation_qualifier() }), 'wdt:P453');
-    const role = fixtureRoleLabel();
-    await userEvent.type(view.getByRole('combobox', { name: role }), 'traveler');
-    await userEvent.click(await within(document.body).findByRole('option', { name: /The traveler/ }));
-    await userEvent.type(view.getByRole('textbox', { name: m.relation_citation() }), 'https://example.org/new-credit');
+    await userEvent.click(await popup.findByRole('option', { name: new RegExp(actor) }));
+    await expect(target).toHaveValue(actor);
+
+    await selectNamedValue(view.getByRole('combobox', { name: m.relation_qualifier() }), role, roleProperty);
+    await userEvent.click(view.getByRole('button', { name: m.relation_add_qualifier() }));
+    const characterPicker = view.getByRole('combobox', { name: role });
+    await userEvent.type(characterPicker, 'traveler');
+    await userEvent.click(await popup.findByRole('option', { name: new RegExp(character) }));
+    await expect(characterPicker).toHaveValue(character);
+
+    await userEvent.type(view.getByRole('textbox', { name: m.relation_citation() }), citation);
     await userEvent.click(view.getByRole('button', { name: m.relation_add_citation() }));
-    await confirmAction(view, m.relation_propose());
+    await confirmAction(view, m.relation_propose(), async (confirmation) => {
+      await expect(confirmation.getByRole('link', { name: actor })).toBeVisible();
+      await expect(confirmation.getByRole('link', { name: character })).toBeVisible();
+      await expect(confirmation.getByRole('link', { name: citation })).toHaveAttribute('href', citation);
+    });
     await view.findByText(m.relation_proposed());
-    await userEvent.click(view.getByRole('button', { name: m.candidate_accept() }));
-    await userEvent.click(view.getByRole('button', { name: m.candidate_accept() }));
+    await view.findByRole('button', { name: m.candidate_accept() });
+    await confirmAction(view, m.candidate_accept());
     await view.findByText(m.candidate_accepted());
     await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
-    const buttons = await view.findAllByRole('button', { name: m.candidate_review() });
-    await userEvent.click(buttons.at(-1)!);
-    await userEvent.click(view.getByRole('button', { name: m.candidate_adopt() }));
-    await userEvent.click(view.getByRole('button', { name: m.candidate_adopt() }));
+
+    const slot = within(await view.findByRole('region', { name: m.relation_review_slot() }));
+    const reviewButtons = await slot.findAllByRole('button', { name: m.candidate_review() });
+    const reviewSuggestion = reviewButtons.find((button) => {
+      const row = button.closest('li');
+      return row && within(row).queryByRole('link', { name: citation });
+    });
+    if (!reviewSuggestion) throw new Error('The new citation is absent from the reloaded suggestions');
+    await userEvent.click(reviewSuggestion);
+    await selectPreferredRank(view);
+    await confirmAction(view, m.candidate_adopt());
     await view.findByText(m.candidate_selected());
-    await expect(
-      within(canvasElement).findByRole('region', { name: m.candidate_view_public() }),
-    ).resolves.toBeVisible();
+
+    await expect(await canvas.findByRole('region', { name: m.candidate_view_public() })).toBeVisible();
+    const publicRead = mocked(args.onPublicRead!).mock.lastCall?.[0];
+    const selected = publicRead?.subject.statements[relationProperty]?.find(
+      (statement) =>
+        statement.value.type === 'value' &&
+        statement.value.content === relationActor &&
+        statement.qualifiers.some(
+          ({ property, value }) =>
+            property.id === roleProperty && value.type === 'value' && value.content === relationRole,
+        ),
+    );
+    await expect(selected?.rank).toBe('preferred');
+    await expect(selected?.references.flatMap(({ parts }) => parts)).toContainEqual(
+      expect.objectContaining({
+        property: expect.objectContaining({ id: 'schema:url' }),
+        value: { type: 'value', content: citation },
+      }),
+    );
   },
 };
-function fixtureRoleLabel() {
+function fixturePropertyLabel(property: string) {
   const fixture = relationFixture();
-  return pickText(fixture.release.properties['wdt:P453']!.labels, getLocale()).text;
+  return pickText(fixture.release.properties[property]!.labels, getLocale()).text;
 }
 export const Ready: Story = {
   play: async ({ canvasElement }) => {

@@ -3617,21 +3617,8 @@ END),
     CONSTRAINT collection_order_epoch_check CHECK ((order_epoch >= 0)),
     CONSTRAINT collection_revision_check CHECK ((revision >= 1)),
     CONSTRAINT collection_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT collection_saved_rule CHECK (
-      (rule_filter IS NULL AND rule_geo IS NULL AND rule_sort IS NULL AND rule_release_digest IS NULL AND rule_revision = 0)
-      OR (membership_kind = 'dynamic' AND builtin_kind IS NULL AND curator_account_id IS NOT NULL
-        AND (rule_filter IS NOT NULL OR rule_geo IS NOT NULL)
-        AND (rule_filter IS NULL OR jsonb_typeof(rule_filter) = 'object')
-        AND (rule_geo IS NULL OR (json_typeof(rule_geo) = 'object' AND octet_length(rule_geo::text) <= 16384
-          AND visibility = 'private' AND rule_source = 'catalogue'))
-        AND rule_sort IS NOT NULL AND (rule_sort = 'id' OR (rule_sort = 'distance' AND rule_geo IS NOT NULL
-          AND rule_geo#>>'{window,kind}' IS NOT DISTINCT FROM 'radius'))
-        AND rule_release_digest IS NOT NULL AND (rule_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'
-        AND octet_length(rule_release_digest) = 71 AND rule_revision > 0)),
-    CONSTRAINT collection_saved_rule_source CHECK (
-      (rule_filter IS NULL AND rule_geo IS NULL AND rule_source IS NULL)
-      OR ((rule_filter IS NOT NULL OR rule_geo IS NOT NULL) AND rule_source IS NOT NULL
-        AND rule_source IN ('owner', 'catalogue'))),
+    CONSTRAINT collection_saved_rule CHECK ((((rule_filter IS NULL) AND (rule_geo IS NULL) AND (rule_sort IS NULL) AND (rule_release_digest IS NULL) AND (rule_revision = 0)) OR ((membership_kind = 'dynamic'::text) AND (builtin_kind IS NULL) AND (curator_account_id IS NOT NULL) AND ((rule_filter IS NOT NULL) OR (rule_geo IS NOT NULL)) AND ((rule_filter IS NULL) OR (jsonb_typeof(rule_filter) = 'object'::text)) AND ((rule_geo IS NULL) OR ((json_typeof(rule_geo) = 'object'::text) AND (octet_length((rule_geo)::text) <= 16384) AND (visibility = 'private'::text) AND (rule_source = 'catalogue'::text))) AND (rule_sort IS NOT NULL) AND ((rule_sort = 'id'::text) OR ((rule_sort = 'distance'::text) AND (rule_geo IS NOT NULL) AND (NOT ((rule_geo #>> '{window,kind}'::text[]) IS DISTINCT FROM 'radius'::text)))) AND (rule_release_digest IS NOT NULL) AND ((rule_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'::text) AND (octet_length(rule_release_digest) = 71) AND (rule_revision > 0)))),
+    CONSTRAINT collection_saved_rule_source CHECK ((((rule_filter IS NULL) AND (rule_geo IS NULL) AND (rule_source IS NULL)) OR (((rule_filter IS NOT NULL) OR (rule_geo IS NOT NULL)) AND (rule_source IS NOT NULL) AND (rule_source = ANY (ARRAY['owner'::text, 'catalogue'::text]))))),
     CONSTRAINT collection_source_generation_check CHECK ((source_generation >= 0)),
     CONSTRAINT collection_state_check CHECK ((state = ANY (ARRAY['active'::text, 'deleted'::text]))),
     CONSTRAINT collection_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200))),

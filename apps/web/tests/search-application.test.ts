@@ -29,6 +29,42 @@ test('Search shares its query identity and pending/recovery page pair across the
   });
 });
 
+test.each([false, true])('ordinary catalogue Search overlaps display definitions, cancelled = %s', async (cancel) => {
+  const release = Promise.withResolvers<typeof bundledRelease>();
+  const response = { status: 200, data: { subjects: [], next: null, as_of: discoveryExample.as_of } };
+  const searches: Parameters<KernelClient['subjects']['$search']['post']>[0][] = [];
+  const app = createSearchApplication({
+    readRelease: () => release.promise,
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: (typeof searches)[number]) {
+              searches.push(body);
+              return response;
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const controller = new AbortController();
+  const page = app.read(
+    { query: 'Atlas', type: 'schema:Book', locale: 'en', facetValues: {} },
+    { signal: controller.signal },
+  );
+  await Bun.sleep(0);
+  const submitted = searches.slice();
+  if (cancel) controller.abort();
+  release.resolve(bundledRelease);
+  if (cancel) await expect(page).rejects.toMatchObject({ name: 'AbortError' });
+  else expect(await page).toMatchObject({ recovery: { status: 'ready' }, result: response.data });
+  expect(submitted).toEqual([
+    { filter: { type: { in: ['schema:Book'] } }, languages: ['en'], descriptions: true, limit: 20, text: 'Atlas' },
+  ]);
+  expect(searches).toEqual(submitted);
+});
+
 test('filtered Book windows request visible facet options and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {

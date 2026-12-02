@@ -294,9 +294,9 @@ export function KnowledgeReferenceAuthoring({
   return (
     <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={heading}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h3 id={heading} ref={headingRef} tabIndex={-1} className="text-base font-semibold">
+        <h2 id={heading} ref={headingRef} tabIndex={-1} className="text-base font-semibold">
           {copy.title} ({draft.references.length}/{referenceLimit})
-        </h3>
+        </h2>
         <Button
           ref={addRef}
           type="button"
@@ -313,9 +313,9 @@ export function KnowledgeReferenceAuthoring({
         <div className="min-w-0 space-y-6">
           {issues.length ? (
             <section className="min-w-0 space-y-3" role="alert" aria-labelledby={`${heading}-repairs`}>
-              <h4 id={`${heading}-repairs`} ref={repairHeadingRef} tabIndex={-1} className="font-medium">
+              <h3 id={`${heading}-repairs`} ref={repairHeadingRef} tabIndex={-1} className="font-medium">
                 {copy.repairReview}
-              </h4>
+              </h3>
               <ul role="list" className="min-w-0 divide-y divide-border">
                 {issues.map((issue) => (
                   <li key={`${issue.kind}:${issue.id}`} className="min-w-0 space-y-2 py-3">

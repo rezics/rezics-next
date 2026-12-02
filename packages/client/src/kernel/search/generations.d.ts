@@ -3,7 +3,7 @@ import type { DiscoveryKey, DiscoveryRegistry, DiscoveryIndexAction } from './di
 import type { SubjectListingSource } from './source.ts';
 import { type DiscoveryTarget } from './account-discovery.ts';
 import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
-import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
+import type { BookCandidateCoverage, DiscoveryCandidateRegistration } from './discovery-candidate-coverage.ts';
 import { type DiscoveryFinalizationTrace } from './discovery-finalization-trace.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducers } from './discovery-api.ts';
@@ -84,6 +84,7 @@ export type DiscoveryGeneration = DiscoveryTarget & {
     state: string;
     kinds: string[];
     capability: DiscoveryCapabilityBinding | null;
+    bookRetained?: boolean;
 };
 export declare function discoveryCapabilityMatches(target: DiscoveryTarget, binding: DiscoveryCapabilityBinding | null | undefined, witnesses: DiscoveryCapabilityBinding['witnesses']): boolean;
 /** Used before and after native work, including final disclosure on a retained physical target. */
@@ -97,7 +98,7 @@ export declare function assertDiscoveryProducerCoverage(registrations: readonly 
 /** Descending primary-key seek for the historical high water, independent of retired-row count. */
 export declare const DISCOVERY_GENERATION_HIGH_WATER_SQL = "SELECT generation::text FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 ORDER BY partition_no DESC, prefix DESC, generation DESC LIMIT 1";
 /** Partial live index plus overflow LIMIT; a fourth live row is corrupt evidence. */
-export declare const DISCOVERY_LIVE_GENERATIONS_SQL = "SELECT prefix,generation::float8 AS generation,index_uuid AS uuid,\n    incarnation::text,state,kinds,capability FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND state <> 'retired' ORDER BY partition_no, prefix, generation LIMIT 4";
+export declare const DISCOVERY_LIVE_GENERATIONS_SQL = "SELECT prefix,generation::float8 AS generation,index_uuid AS uuid,\n    incarnation::text,state,kinds,capability,\n    CASE WHEN state='retiring' THEN search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)\n      ELSE false END AS \"bookRetained\"\n    FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND state <> 'retired' ORDER BY partition_no, prefix, generation LIMIT 4";
 export declare function discoveryGenerations(pool: Pool, prefix: string, context?: SearchTurnContext): Promise<DiscoveryGeneration[]>;
 /** Short allocation transaction registers replay before any native population observation. */
 export declare function allocateDiscovery(pool: Pool, prefix: string, registry: DiscoveryRegistry, requiredKinds?: readonly string[], producerKinds?: readonly string[], context?: SearchTurnContext): Promise<void>;
@@ -170,7 +171,9 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
     capabilityWitnesses?: DiscoveryCapabilityWitnesses;
     activeCoverage?: ReturnType<typeof createDiscoveryActiveCoverage>;
     enqueueShardRepair?: (job: PublicFilterConsumerJob, deadline: number) => Promise<void>;
-    resolveDefaultHomeRegistration?: (target: DiscoveryTarget, registry: DiscoveryRegistry, deadline: number) => Promise<DiscoveryHomeRegistration | undefined>;
+    resolveDefaultHomeRegistration?: (target: DiscoveryTarget, registry: DiscoveryRegistry, deadline: number) => Promise<DiscoveryCandidateRegistration | undefined>;
+    readBookCandidateCoverage?: (target: DiscoveryTarget, deadline: number) => Promise<BookCandidateCoverage | undefined>;
+    publishBookView?: (target: DiscoveryTarget, deadline: number) => Promise<boolean>;
 };
 /** The runner owns one inventory proof for its active target. Certification can
  * reopen immediately, so every turn still checks the pending indexes. */

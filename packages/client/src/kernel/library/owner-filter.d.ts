@@ -122,7 +122,7 @@ type PrivateRead = {
     group: string;
 };
 /** Native family list authority, including branches whose truth could otherwise short circuit. */
-export declare function collectionMemberPrivateReads(filter: FilterDocument): PrivateRead[];
+export declare function collectionMemberPrivateReads(filter: FilterDocument | undefined): PrivateRead[];
 /** Repeat the admitted expanded families at the actual caller time, including every negative branch. */
 export declare function prepareNativeCollectionMemberAuthority(deps: Dependencies, viewer: Actor, admission: CollectionMemberAdmission, at: AuthoritativeTime, deadline: number, attempt?: CommandAttempt): Promise<import("../request/access.ts").AccessCheck[]>;
 /** Shared grammar/release admission only. The returned AST certifies neither execution nor disclosure. */
@@ -137,5 +137,5 @@ export declare function admitSavedCollectionMemberQuery(deps: Dependencies, view
 export declare function prepareCollectionMemberFilter(deps: Dependencies, options: CollectionMemberQuery, input: PrepareCollectionSource): Promise<{
     admission: CollectionMemberAdmission;
     source: import("./collection-source.ts").PreparedCollectionSource;
-    work: import("./collection-source.ts").WorkReceipt;
+    work: import("./collection-source-work.ts").WorkReceipt;
 }>;

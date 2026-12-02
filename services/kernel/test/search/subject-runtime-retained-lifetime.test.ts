@@ -18,6 +18,7 @@ import type {
 } from '../../src/search/public-filter-consumer-contract.ts';
 import * as consumer from '../../src/search/public-filter-consumer.ts';
 import * as definitions from '../../src/semantic/definitions.ts';
+import { hasPublicFilterMeaningShape } from '../../src/semantic/public-filter-source-contract.ts';
 import * as indices from '../../src/search/indices.ts';
 import * as generationsModule from '../../src/search/generations.ts';
 import { isBookViewRequest } from '../../src/search/discovery-request.ts';
@@ -293,6 +294,7 @@ test('Book candidate coverage resolves its exact allocation and requires a match
           async resolve(request, nativeContext) {
             expect(nativeContext.deadline).toBeGreaterThan(Date.now());
             expect(request.readOnly).toBe(true);
+            expect(hasPublicFilterMeaningShape(request.meaning)).toBe(true);
             expect(request.capture).toMatchObject({
               representation: 'discovery-v1',
               sort: 'relevance',

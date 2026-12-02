@@ -23,7 +23,7 @@ Run `bun scripts/performance/write-contention-report.js --grade-birth-locks FILE
 
 ## Mixed API
 
-Run `mixed-api.js` with Grafana k6 (verified with 1.6.1) on the isolated Kernel deployment under test. Enable the ordinary Auth and Search workers, apply the active release, wait for first publication of the Search generation, and issue native Auth bearer tokens to fixture accounts with Global `subject:create`. On a fresh index the worker can write documents before the read alias is active. Let the default worker finish its original Source and writer reconciliation. The operator command `bun run --cwd services/kernel search rebuild` can initiate or resume a rebuild and waits for native publication. The workload creates permanent Books in that database. Each optional fixture Book must be publicly readable and appear among the first ten results of its English text search. With no fixture Books, the reads and searches target the newly indexed readiness Book.
+Run `mixed-api.js` with Grafana k6 (verified with 1.6.1) on the isolated Kernel deployment under test. Enable the ordinary Auth and Search workers, apply the active release, wait for first publication of the Search generation, and issue native Auth bearer tokens to fixture accounts. The `extended` and `capacity` profiles require Global `subject:create` and create permanent Books in that database. On a fresh index the worker can write documents before the read alias is active. Let the default worker finish its original Source and writer reconciliation. The operator command `bun run --cwd services/kernel search rebuild` can initiate or resume a rebuild and waits for native publication. Each optional fixture Book must be publicly readable and appear among the first ten results of its English text search. With no fixture Books, the `extended` profile targets the newly indexed readiness Book.
 
 For capacity evidence from restored data, capture a schema receipt on an independently migrated
 reference with the same runtime installations, PostgreSQL tools, roles and instrumentation. Compare
@@ -150,6 +150,18 @@ For paired bibliography changes, `MIXED_PUBLIC_TYPE_LABEL_FIXTURE` checks the re
 ```sh
 bun scripts/performance/public-search-type-labels.ts "$RELEASE_JSON" "$RELEASE_DIGEST" > .temp/performance/public-type-labels.json
 ```
+
+Set `MIXED_PROFILE=search-only` for a read-only comparison of signed original-title Search on an already published
+isolated catalogue. Supply `MIXED_PUBLIC_READ_FIXTURE`, `MIXED_PUBLIC_RANK_FIXTURE`, and
+`MIXED_PUBLIC_RANK_BOUNDARY=exhausted`. Issue native sessions in `MIXED_FIXTURE` in the same actor order for both
+arms. The issuer rotates the original title and language inputs, uses the same rank and match-evidence grading
+as the mixed profile, and sends one Search per arrival. Setup writes and visibility probes are disabled.
+
+With the ordinary publishers active and the same initial stores and listener topology, use `MIXED_RATE=150` and
+`MIXED_SECONDS=20` for the historical comparison window. First use the reviewed read-only opening to confirm that
+the current catalogue and sessions can serve the reference. Keep each report even when a threshold fails. Use
+`operations.search` for on-time correct completions, successful latency, late completions and refusal counts. Measure mixed Search,
+Detail and Create capacity and publication age in the existing separate workload.
 
 In the default extended profile, every 20 scheduled arrivals contain eight public Subject reads, five authenticated unread counts, four authenticated searches, two unique Book creates and one exact receipt replay. Replay returns the original subject ID. Each VU reuses its last successful create. Before its first success it replays the selected actor's setup receipt. Setup creates or replays a stable Book receipt for every actor in batches of four before it checks Search readiness. `MIXED_REPLAY_FALLBACK=shared` sends every such fallback to the first actor's receipt for a hot-key comparison on the same prepared dataset. The report records the selected mode and the number of replay slots that used each receipt source. Failed requests have zero application retries. A separate VU creates a uniquely named Book and observes the time from its acknowledgement through the first Search result containing its exact ID. Probe requests and setup stay outside mixed traffic. `MIXED_FRESHNESS_MS` bounds each observation (default 30,000 ms); `MIXED_TIMEOUT_MS` bounds each HTTP call (default 5,000 ms). For a cold stack, set `MIXED_READY_MS` to a longer setup-only visibility window.
 

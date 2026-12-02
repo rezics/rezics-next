@@ -1,6 +1,11 @@
 import { type KernelClock } from '../clock.ts';
 import type { AccessClient } from '../request/access.ts';
 import { type AccessWorkAccounting } from './work.ts';
+/** Parse the reference only. Authorization must still resolve the native assignment. */
+export declare function parseDelegationReference(value: string): {
+    principalId: string;
+    requestId: string;
+} | null;
 export type AssignmentEvidence = {
     kind: 'none';
 } | {

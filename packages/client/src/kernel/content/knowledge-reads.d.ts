@@ -1,6 +1,9 @@
 import { type KnowledgeReference, type KnowledgeProvenance } from './knowledge-portable.ts';
+import type { AccessClient } from '../request/access.ts';
 import type { ReadContext } from './model.ts';
 import { type KnowledgeOutlinePageInput, type KnowledgeOwnedNotebookPageInput, type KnowledgePageInput, type KnowledgeReadContext, type KnowledgeStructureHistoryInput, type KnowledgeStructureChangeAction, type KnowledgeStructureChangeKind, type KnowledgeDependencies } from './knowledge-model.ts';
+/** Prepared for one viewer and one addressed notebook by the gated collaboration routes. */
+export type KnowledgeNotebookReadCheck = (client: AccessClient) => Promise<boolean>;
 /** A public read selects the live pointer or an exact revision retained in the current publication generation.
  * Search may be behind or paused; its candidate is never authority to return an unselected revision. */
 export declare function readKnowledgePublicDocument(deps: KnowledgeDependencies, documentId: string, selection: Readonly<{
@@ -49,7 +52,7 @@ export declare function readKnowledgePublicDocument(deps: KnowledgeDependencies,
     }>[];
 }>;
 /** Select an exact same-owner revision under the complete active ancestry and account authority. */
-export declare function readKnowledgePrivateRevision(deps: KnowledgeDependencies, accountId: string, notebookId: string, documentId: string, context: ReadContext, revisionId?: string, action?: 'account:read' | 'account:update'): Promise<{
+export declare function readKnowledgePrivateRevision(deps: KnowledgeDependencies, accountId: string, notebookId: string, documentId: string, context: ReadContext, revisionId?: string, action?: 'account:read' | 'account:update', notebookRead?: KnowledgeNotebookReadCheck): Promise<{
     value: Readonly<{
         route: number;
         notebook_id: string;
@@ -78,11 +81,11 @@ export declare function readKnowledgePrivateRevision(deps: KnowledgeDependencies
         epoch: number;
         position: bigint;
     }>;
-    check: import("../request/access.ts").AccessCheck;
+    check: KnowledgeNotebookReadCheck | import("../request/access.ts").AccessCheck;
 }>;
 /** The private route is same-home only. Full ancestry and account authority are rechecked in the
  * notebook partition snapshot before exact current-head bytes are disclosed. */
-export declare function readKnowledgePrivateDocument(deps: KnowledgeDependencies, accountId: string, notebookId: string, documentId: string, context: ReadContext, revisionId?: string): Promise<{
+export declare function readKnowledgePrivateDocument(deps: KnowledgeDependencies, accountId: string, notebookId: string, documentId: string, context: ReadContext, revisionId?: string, notebookRead?: KnowledgeNotebookReadCheck): Promise<{
     value: {
         document: {
             documentId: string;
@@ -147,7 +150,7 @@ export declare function readKnowledgeOwnedNotebooks(deps: KnowledgeDependencies,
     }>[];
 }>;
 /** Reads an exact owned notebook and its current title revision with one primary-key lookup. */
-export declare function readKnowledgeNotebookMetadata(deps: KnowledgeDependencies, accountId: string, notebookId: string, context: KnowledgeReadContext): Promise<{
+export declare function readKnowledgeNotebookMetadata(deps: KnowledgeDependencies, accountId: string, notebookId: string, context: KnowledgeReadContext, notebookRead?: KnowledgeNotebookReadCheck): Promise<{
     value: {
         notebookId: string;
         title: string;
@@ -162,7 +165,7 @@ export declare function readKnowledgeNotebookMetadata(deps: KnowledgeDependencie
 }>;
 /** Pages the immediate children of the current selected outline. Each request examines at most
  * 128 indexed siblings and resumes from the last eligible or examined key when rows are sparse. */
-export declare function readKnowledgeOutline(deps: KnowledgeDependencies, accountId: string, notebookId: string, query: KnowledgeOutlinePageInput, context: ReadContext): Promise<{
+export declare function readKnowledgeOutline(deps: KnowledgeDependencies, accountId: string, notebookId: string, query: KnowledgeOutlinePageInput, context: ReadContext, notebookRead?: KnowledgeNotebookReadCheck): Promise<{
     value: {
         notebookId: string;
         structureRevisionId: string;
@@ -248,7 +251,7 @@ export declare function readKnowledgeDocumentHistory(deps: KnowledgeDependencies
         position: bigint;
     }>[];
 }>;
-export declare function readKnowledgeDocumentCompare(deps: KnowledgeDependencies, accountId: string, notebookId: string, documentId: string, revisionIds: readonly [string, string], context: ReadContext): Promise<{
+export declare function readKnowledgeDocumentCompare(deps: KnowledgeDependencies, accountId: string, notebookId: string, documentId: string, revisionIds: readonly [string, string], context: ReadContext, notebookRead?: KnowledgeNotebookReadCheck): Promise<{
     value: {
         documentId: string;
         left: {

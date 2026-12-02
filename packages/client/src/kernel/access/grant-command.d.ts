@@ -28,7 +28,7 @@ export declare function grantCommand<T>(config: {
     key: string;
     input: unknown;
     denied: () => Error;
-    /** A transfer's new direct holder must be a real active native account.
+    /** A named recipient must be a real active native account.
      * Checked on its source connection before target checkout, including replay. */
     recipientAccountId?: string;
     /** Exact Zone grant target and identity recipient, when the mutation writes grant rows. */

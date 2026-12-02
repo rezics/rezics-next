@@ -6,7 +6,7 @@ import {
   createNativeEconomyTestFunding,
   readEconomyTestFundingConfig,
 } from '../../src/composition/economy-test-funding.ts';
-import { createNativeEconomyLedger } from '../../src/composition/economy.ts';
+import { createNativeEconomyLedger, createNativeEconomyWallet } from '../../src/composition/economy.ts';
 import { createFundingLedgerBinder } from '../../src/economy/storage/funding-ledger.ts';
 import { createFundingStore } from '../../src/economy/storage/funding-store.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -23,7 +23,10 @@ const ordinary = newId(0x6a53);
 const bookId = `http-funding:${crypto.randomUUID()}`;
 const assetId = 'synthetic-credit';
 const namespace = `test-rail:${crypto.randomUUID()}`;
-const path = '/v1/economy/test-funding/intents';
+const fundingPath = '/v1/economy/test-funding';
+const path = `${fundingPath}/intents`;
+const assetPath = `${fundingPath}/asset`;
+const statementPath = `/v1/economy/wallets/${assetId}/statement`;
 const clientScope = 'wallet:test_funding';
 const config = { bookId, node: 'b', assetId, namespace, mode: 'test' as const };
 let token: (account: string, scope?: string) => Promise<string>;
@@ -66,10 +69,12 @@ beforeAll(async () => {
   }
   native = createNativeEconomyTestFunding(db.pool, config);
   ledger = createNativeEconomyLedger(db.pool, bookId);
+  const economy = createNativeEconomyWallet(db.pool, { bookId, node: config.node });
   const mount = (port?: typeof native.port) =>
     createKernel({
       pool: db.pool,
       routeKey: new Uint8Array(32),
+      economy,
       ...(port === undefined ? {} : { economyTestFunding: port }),
       writeRate: {
         async spend() {
@@ -104,21 +109,22 @@ function request(address: string, bearer?: string, command?: { key: string; body
   );
 }
 
-const command = (key: string, direction: 'deposit' | 'withdrawal', amount: string) => ({
+const command = (key: string, direction: 'deposit' | 'withdrawal', amount: string, boundAsset = assetId) => ({
   key,
-  body: { direction, amount },
+  body: { direction, amount, assetId: boundAsset },
 });
 
-test('signed test funding is private, exact on replay, and becomes spendable only through native work', async () => {
+test('an admitted tester deposits and withdraws exact units, follows native progress and reads their journal receipts', async () => {
   const ownerToken = await token(accountId);
   const otherToken = await token(other);
   const ordinaryToken = await token(ordinary);
-  const walletOnly = await token(accountId, 'wallet:transfer');
+  const walletOnly = await token(accountId, 'wallet:read');
+  const otherWallet = await token(other, 'wallet:read');
   const amount = '9007199254740993';
   const deposit = command('deposit-one', 'deposit', amount);
-  const paths = Object.entries(openApiDocument(app).paths).filter(([name]) => name.startsWith(path));
-  expect(Object.keys(openApiDocument(closedApp).paths).filter((name) => name.startsWith(path))).toEqual([]);
-  expect(paths).toHaveLength(2);
+  const paths = Object.entries(openApiDocument(app).paths).filter(([name]) => name.startsWith(fundingPath));
+  expect(Object.keys(openApiDocument(closedApp).paths).filter((name) => name.startsWith(fundingPath))).toEqual([]);
+  expect(paths).toHaveLength(3);
   for (const [, item] of paths)
     for (const operation of Object.values(item)) {
       expect(operation).toMatchObject({
@@ -133,6 +139,20 @@ test('signed test funding is private, exact on replay, and becomes spendable onl
   expect((await request(path, ownerToken, deposit, closedApp)).status).toBe(404);
   expect((await request(path, ownerToken, { ...deposit, body: { ...deposit.body, mode: 'live' } })).status).toBe(400);
 
+  // The tester can discover the configured asset even before their wallet has any postings.
+  expect((await request(assetPath, undefined)).status).toBe(403);
+  expect((await request(assetPath, ordinaryToken)).status).toBe(403);
+  expect((await request(assetPath, walletOnly)).status).toBe(403);
+  expect((await request(assetPath, ownerToken, undefined, closedApp)).status).toBe(404);
+  const asset = await request(assetPath, ownerToken);
+  expect(asset.status).toBe(200);
+  expect(asset.headers.get('cache-control')).toBe('private, no-store');
+  expect(await asset.json()).toEqual({ id: assetId, scale: 0 });
+  const staleAsset = await request(path, ownerToken, command('deposit-stale-asset', 'deposit', amount, 'old-credit'));
+  expect(staleAsset.status).toBe(409);
+  expect(await staleAsset.json()).toMatchObject({ code: 'conflict' });
+
+  // Submission returns a private intent before the worker establishes a journal receipt or spendable funds.
   const [first, second] = await Promise.all([request(path, ownerToken, deposit), request(path, ownerToken, deposit)]);
   expect([first.status, second.status]).toEqual([200, 200]);
   const { intentId } = (await first.json()) as { intentId: string };
@@ -151,34 +171,56 @@ test('signed test funding is private, exact on replay, and becomes spendable onl
     amount,
     phase: 'submitted',
     reversedAmount: '0',
+    transactionId: null,
   });
   expect(await ledger.readBalance({ accountId, assetId })).toMatchObject({
     kind: 'ok',
     value: { posted: '0', pending: amount, available: '0' },
   });
   expect(await native.dispatch(intentId)).toEqual({ kind: 'ok', value: { kind: 'acknowledged' } });
-  expect(await (await request(receiptPath, ownerToken)).json()).toMatchObject({ phase: 'confirmed', amount });
+  const confirmedDeposit = (await (await request(receiptPath, ownerToken)).json()) as { transactionId: string };
+  expect(confirmedDeposit).toMatchObject({ phase: 'confirmed', amount, transactionId: expect.any(String) });
+  const depositStatementPath = `${statementPath}/${confirmedDeposit.transactionId}`;
+  const depositReceipt = await request(depositStatementPath, walletOnly);
+  expect(depositReceipt.status).toBe(200);
+  expect(await depositReceipt.json()).toMatchObject({ kind: 'deposit', postedDelta: amount, heldDelta: '0' });
+  expect((await request(depositStatementPath, otherWallet)).status).toBe(404);
+  expect((await request(depositStatementPath, ownerToken)).status).toBe(403);
   expect(await (await request(path, ownerToken, deposit)).json()).toEqual({ intentId });
   expect(await ledger.readBalance({ accountId, assetId })).toMatchObject({
     kind: 'ok',
     value: { posted: amount, pending: '0', available: amount },
   });
 
+  // A withdrawal reserves units before provider work. The confirmed receipt captures that reservation.
   const tooMuch = await request(path, ownerToken, command('too-much', 'withdrawal', '9007199254740994'));
   expect(tooMuch.status).toBe(409);
-  const withdrawal = await request(path, ownerToken, command('withdraw-one', 'withdrawal', '30'));
+  const withdraw = command('withdraw-one', 'withdrawal', '30');
+  const withdrawal = await request(path, ownerToken, withdraw);
   expect(withdrawal.status).toBe(200);
   const withdrawalId = ((await withdrawal.json()) as { intentId: string }).intentId;
+  const withdrawalPath = `${path}/${withdrawalId}`;
+  expect(await (await request(withdrawalPath, ownerToken)).json()).toMatchObject({
+    phase: 'submitted',
+    transactionId: null,
+  });
   expect(await ledger.readBalance({ accountId, assetId })).toMatchObject({
     kind: 'ok',
     value: { posted: amount, held: '30' },
   });
   expect(await native.dispatch(withdrawalId)).toEqual({ kind: 'ok', value: { kind: 'acknowledged' } });
-  expect(await (await request(`${path}/${withdrawalId}`, ownerToken)).json()).toMatchObject({
+  const confirmedWithdrawal = (await (await request(withdrawalPath, ownerToken)).json()) as { transactionId: string };
+  expect(confirmedWithdrawal).toMatchObject({
     phase: 'confirmed',
     direction: 'withdrawal',
     amount: '30',
+    transactionId: expect.any(String),
   });
+  const withdrawalReceipt = await request(`${statementPath}/${confirmedWithdrawal.transactionId}`, walletOnly);
+  expect(withdrawalReceipt.status).toBe(200);
+  expect(await withdrawalReceipt.json()).toMatchObject({ kind: 'withdrawal', postedDelta: '-30', heldDelta: '-30' });
+  expect(await (await request(path, ownerToken, withdraw)).json()).toEqual({ intentId: withdrawalId });
+  expect(await (await request(withdrawalPath, ownerToken)).json()).toEqual(confirmedWithdrawal);
   expect(await ledger.readBalance({ accountId, assetId })).toMatchObject({
     kind: 'ok',
     value: { posted: '9007199254740963', pending: '0', held: '0' },
@@ -192,6 +234,7 @@ test('signed test funding is private, exact on replay, and becomes spendable onl
     "DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action='gate:economy'",
     [GLOBAL_CONTEXT.id, accountId],
   );
+  expect((await request(assetPath, ownerToken)).status).toBe(403);
   expect((await request(receiptPath, ownerToken)).status).toBe(403);
   expect((await request(path, ownerToken, deposit)).status).toBe(403);
 });

@@ -2,7 +2,13 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
-import { createMemoryHistory, createRootRouteWithContext, createRouter, RouterProvider } from '@tanstack/react-router';
+import {
+  createMemoryHistory,
+  createRootRouteWithContext,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import { CollectionVisit, collectionWindowHref } from '../src/accounts/public-profile/collection-windows/visit';
@@ -42,7 +48,9 @@ mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.t
 mock.module('../src/accounts/public-profile/reader-presentation/adapter', () => ({
   useProfileReading: () => undefined,
 }));
-mock.module('../src/kernel/exposure', () => ({ useOperation: () => true }));
+const exposure = { ...(await import('../src/kernel/exposure')) };
+mock.module('../src/kernel/exposure', () => ({ ...exposure, useOperation: () => true }));
+afterAll(() => mock.module('../src/kernel/exposure', () => exposure));
 const { contributionPage } = await import('../src/stories/account/profile/fixtures');
 const { loadPublicAccountJourney } = await import('../src/accounts/public-profile/page-read');
 const requests: URL[] = [];
@@ -95,11 +103,14 @@ const { Route } = await import('../src/routes/@{$handle}_.$view');
 const { createRoot } = await import('react-dom/client');
 const { m } = await import('../src/paraglide/messages.js');
 const { overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+const { withPageVisitHost } = await import('./helpers/subject-render');
 overwriteGetLocale(() => testLocale);
 
 test('served named Collections route replaces sparse/empty windows, survives cursor remount, retries exact failure and browses back/first', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()();
+  const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+    component: withPageVisitHost(Outlet),
+  });
   const route = Route.update({ getParentRoute: () => rootRoute, path: '/@{$handle}/$view', id: undefined } as never);
   const router = createRouter({
     routeTree: rootRoute.addChildren([route]),

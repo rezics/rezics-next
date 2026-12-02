@@ -4,6 +4,7 @@ export type WalletSearch = {
   before?: string;
   operation?: string;
   transaction?: string;
+  intent?: string;
 };
 export type MarketSearch = {
   panel?: 'items' | 'prediction' | 'auctions';
@@ -48,6 +49,14 @@ export function isMarketId(value: unknown): value is string {
   return typeof value === 'string' && marketId.test(value);
 }
 
+export function isWalletTransactionId(value: unknown): value is string {
+  return typeof value === 'string' && transactionId.test(value);
+}
+
+export function isWalletRecipientHandle(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value);
+}
+
 export function isNativeEconomyId(value: unknown): value is string {
   return typeof value === 'string' && nativeId.test(value);
 }
@@ -61,14 +70,15 @@ function cursor(value: unknown) {
 }
 
 export function walletSearch(value: Record<string, unknown>): WalletSearch {
-  const { asset, after, before, operation, transaction } = value;
+  const { asset, after, before, operation, transaction, intent } = value;
   const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
   return {
     ...(walletAsset ? { asset: walletAsset } : {}),
     ...(isNativeEconomyId(after) ? { after } : {}),
     ...(isPositiveUnits(before) ? { before } : {}),
     ...(typeof operation === 'string' && operation.length <= 255 && operation ? { operation } : {}),
-    ...(walletAsset && typeof transaction === 'string' && transactionId.test(transaction) ? { transaction } : {}),
+    ...(walletAsset && isWalletTransactionId(transaction) ? { transaction } : {}),
+    ...(isMarketId(intent) ? { intent } : {}),
   };
 }
 
@@ -120,5 +130,15 @@ export function walletStatementEntryHref(locale: string, asset: string, transact
   return (
     economyHref(locale, { kind: 'wallet', search: { asset, transaction, ...(after ? { after } : {}) } }) +
     '#wallet-statement'
+  );
+}
+
+export const walletFundingSectionId = 'wallet-funding';
+
+export function walletFundingHref(locale: string, search: WalletSearch, intent?: string) {
+  const { intent: _previous, ...selection } = search;
+  return (
+    economyHref(locale, { kind: 'wallet', search: { ...selection, ...(intent ? { intent } : {}) } }) +
+    `#${walletFundingSectionId}`
   );
 }

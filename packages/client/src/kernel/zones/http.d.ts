@@ -8493,9 +8493,15 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                 route: string;
                             } | {
                                 subject: string;
-                                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "lists" | "overview" | "posts" | "relations" | "reviews" | "works";
+                                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
                             };
                             languages?: string[];
+                            geoClusters?: {
+                                viewport: [number, number, number, number];
+                                zoom: number;
+                                limit?: number;
+                                cursor?: string;
+                            };
                         };
                         params: {
                             id: string;
@@ -8503,9 +8509,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                         query: {
                             cursor?: string;
                         };
-                        headers: unknown;
+                        headers: {
+                            'if-match'?: string;
+                        };
                         response: {
                             200: {
+                                items: {
+                                    kind: "cluster";
+                                    cellId: string;
+                                    center: [number, number];
+                                    count: number;
+                                }[];
+                                next: string | null;
+                            } | {
                                 subject?: string;
                                 account?: string;
                                 context?: {

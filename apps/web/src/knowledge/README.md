@@ -23,13 +23,11 @@ it supplies neither public permission nor a saved draft. A direct notebook retur
 A link callback captured before session/exposure retirement cannot reinstall the old return coordinate. Existing
 notebook-frontier return semantics stay separate.
 
-The routed `knowledge-workspace.stories.tsx` examples provide a three-document notebook, a long scene study, public
-reading and independent outline/history recovery. Notebook, Writing, LongDocument and PublicReading are manual
-review entries. PublicationReturn and IndependentRecovery pin the new navigation outcomes for the later verifier.
-Existing History and Publication examples retain saved comparison, local draft review, explicit confirmation and
-original command replay. The reader fixture now contains a long body. The private-story interactions open details
-before asserting exact identities; the asserted identity values are unchanged. These are contract-shaped examples,
-not native recordings or a new publisher.
+The [workspace stories](../stories/content/knowledge/knowledge-workspace.stories.tsx) mount the editor, shell outline and
+public reader with example notebook data. NestedOutlineDraftAndBranchRecovery follows two placements, retries a failed
+continuation in its original branch and checks the unsaved title back in the editor. PublicationReturn reviews a saved
+revision, confirms its selection, opens the exact public revision and returns to the originating private document.
+These interactions exercise Web components with in-memory operations. The Kernel owns native publication and admission.
 
 Sources read before this composition: [the product owner](../../../../docs/knowledge-workspaces.md),
 `private-page.tsx`, `navigation-page.tsx`, `page.tsx`, `history-panel.tsx`, `publication-panel.tsx`, their native
@@ -40,9 +38,6 @@ labels. The interface uses document identity and visited breadcrumbs rather than
 private publication observation supplies a publication identity, not the selected public revision body; exact
 reading links therefore follow the existing acknowledged selection receipt. Each public read admits its result
 independently. Native authorization and all command contracts remain with their existing owners.
-
-This frontend source-only window defers typing, tests, builds, browser, visual and native acceptance to the dev
-verifier. Formatting source is independent of those acceptance claims.
 
 ## Public citation identity and disclosed bytes
 

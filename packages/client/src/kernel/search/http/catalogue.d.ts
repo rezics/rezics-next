@@ -5,6 +5,10 @@ import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import type { PublicSearchPage } from '../service-contract.ts';
 import { EmptyRecoverySchema } from './empty-recovery-schemas.ts';
+export declare const geographicMatch: import("typebox").TObject<{
+    versionId: import("typebox").TString;
+    distanceMeters: import("typebox").TOptional<import("typebox").TNumber>;
+}>;
 export declare const FactSchema: import("typebox").TUnion<[import("typebox").TObject<{
     kind: import("typebox").TLiteral<"item">;
     id: import("typebox").TString;
@@ -184,6 +188,10 @@ export declare function searchHit(): import("typebox").TObject<{
             }>>;
         }>>;
     }>]>;
+    geo: import("typebox").TOptional<import("typebox").TObject<{
+        versionId: import("typebox").TString;
+        distanceMeters: import("typebox").TOptional<import("typebox").TNumber>;
+    }>>;
     descriptions: import("typebox").TOptional<import("typebox").TRecord<"^.*$", import("typebox").TString>>;
     facts: import("typebox").TOptional<import("typebox").TRecord<"^.*$", import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
         kind: import("typebox").TLiteral<"item">;
@@ -318,6 +326,10 @@ export declare function searchResponse(): import("typebox").TObject<{
                 }>>;
             }>>;
         }>]>;
+        geo: import("typebox").TOptional<import("typebox").TObject<{
+            versionId: import("typebox").TString;
+            distanceMeters: import("typebox").TOptional<import("typebox").TNumber>;
+        }>>;
         descriptions: import("typebox").TOptional<import("typebox").TRecord<"^.*$", import("typebox").TString>>;
         facts: import("typebox").TOptional<import("typebox").TRecord<"^.*$", import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
             kind: import("typebox").TLiteral<"item">;

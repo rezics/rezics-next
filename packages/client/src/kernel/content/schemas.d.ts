@@ -2683,6 +2683,9 @@ export declare const SubjectThreadsQuerySchema: import("typebox").TObject<{
     place: import("typebox").TString;
     kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
     board: import("typebox").TOptional<import("typebox").TString>;
+    q: import("typebox").TOptional<import("typebox").TString>;
+    ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+    reviewTotal: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
 }>;
@@ -2764,6 +2767,16 @@ export declare function SubjectThreadCardSchema(): import("typebox").TUnsafe<Rea
     }>;
 }>>;
 export declare function SubjectThreadsResponseSchema(): import("typebox").TObject<{
+    reviewTotal: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+        state: import("typebox").TLiteral<"exact">;
+        value: import("typebox").TInteger;
+    }>, import("typebox").TObject<{
+        state: import("typebox").TLiteral<"incomplete">;
+    }>]>>;
+    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+        q: import("typebox").TOptional<import("typebox").TString>;
+        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+    }>>;
     entry: import("typebox").TUnsafe<SubjectThreadEntry>;
     threads: import("typebox").TArray<import("typebox").TUnsafe<SubjectThreadCardEntry>>;
     next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;

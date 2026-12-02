@@ -603,12 +603,12 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   async function resolveCandidateRegistration(
     target: DiscoveryTarget,
     registry: DiscoveryRegistry,
-    meaning: Pick<ActiveRelease, 'digest' | 'release'>,
+    { digest, release }: Pick<ActiveRelease, 'digest' | 'release'>,
     plan: DiscoveryConsumerCaptureInput,
     context: PublicFilterConsumerContext,
   ) {
-    const capture = compileDiscoveryCapture(plan, registry, meaning.release);
-    const resolved = await binding.resolve({ source, meaning, capture, readOnly: true }, context);
+    const capture = compileDiscoveryCapture(plan, registry, release);
+    const resolved = await binding.resolve({ source, meaning: { digest, release }, capture, readOnly: true }, context);
     if (resolved.status !== 'resolved') return;
     return discoveryCandidateRegistration(target, resolved.definition);
   }

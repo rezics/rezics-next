@@ -136,4 +136,5 @@ export declare function parseKnowledgeExport(value: unknown): KnowledgeExport;
 export declare function remapKnowledgeCopy(snapshot: DocumentSnapshot, references: readonly KnowledgeReference[], generateId?: () => string): Readonly<{
     snapshot: DocumentSnapshot;
     references: readonly KnowledgeReference[];
+    blockIds: ReadonlyMap<string, string>;
 }>;

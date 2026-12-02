@@ -22,6 +22,8 @@ export type { createResourcePublicEligibility } from './public-eligibility.ts';
 export type { resourceAuthorization, resourceAuthorizationPage } from './resource-authorization.ts';
 export type { createResourceCreationManifest } from './creation-manifest.ts';
 export type { initializeResourceGrants } from './resource-initialization.ts';
+export type { lockKnowledgeRevisionAccounts } from './knowledge-contribution-admission.ts';
+export type { isActiveKnowledgeAccount, prepareKnowledgeCollaboratorRecipient, purgeKnowledgeCollaborationRoles, readKnowledgeCollaborationRolePage, replaceKnowledgeCollaborationRole, KnowledgeCollaboratorRole, KnowledgeCollaboratorSubject, } from './knowledge-collaboration-grants.ts';
 export type { ensureStandingParentGrant, installStandingParentGrant } from './standing-parent.ts';
 export type { readViewerActions } from './viewer-actions.ts';
 export type { PublicIdentity, PublicIdentityObservation } from './account-data.ts';

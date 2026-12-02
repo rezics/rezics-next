@@ -138,6 +138,8 @@ export interface SubjectSource {
     readAnchors?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
     /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
     readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
+    /** Current Book names, text, language and word count. Positive tags require separate live relation evidence. */
+    readBookFilterCandidates?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
     /** Current text and presentation of a catalogue candidate. Null requests full hydration. */
     readCatalogueTextCandidate?(id: string): Promise<SubjectSnapshot | null>;
     /** Exact current name projection for installed Book TypeLists. Null requests full Source hydration. */

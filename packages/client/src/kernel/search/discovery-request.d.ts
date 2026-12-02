@@ -9,6 +9,8 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
     };
     kindCountLeaf?: number;
 };
+/** The independent view covers only the positive Book filter defined by Semantic Source. */
+export declare function isBookViewRequest(request: MixedDiscoveryRequest): boolean;
 export { discoveryCandidateScanBound } from './service-request.ts';
 /** Same-credit qualifiers name released properties; item values are canonical UUIDs, like statement operands. */
 export declare function admitCreditQualifiers(value: unknown, release: FilterRelease): CreditQualifierOperand[];

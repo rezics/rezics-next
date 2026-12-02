@@ -5,16 +5,23 @@ import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
 import { useSession } from '../session/query';
-import { economyHref, type EconomyDestination, type MarketSearch } from './address';
+import { economyHref, walletFundingHref, type EconomyDestination, type MarketSearch } from './address';
 import { AuctionView } from './auctions';
 import { EconomyFrame, EconomyNotice } from './frame';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
 import { SellerItemView } from './seller-item';
-import { commitEconomyCommand, readEconomyPage } from './server';
+import {
+  commitEconomyCommand,
+  readEconomyFundingIntent,
+  readEconomyPage,
+  readEconomyTransferRecipient,
+} from './server';
 import { SpotView } from './spot';
 import type { SubmitEconomyCommand } from './spot-order-form';
 import { WalletView, walletSectionIds } from './wallet';
+import { WalletFunding } from './wallet-funding';
+import { WalletTransferForm } from './wallet-transfer';
 
 export function EconomyCurrent({
   destination,
@@ -116,7 +123,7 @@ export function EconomyCurrent({
         headers: { 'X-CSRF-Token': session.csrfToken },
       });
       if (!stillOwns()) return { kind: 'denied' };
-      if (result.kind === 'denied') refresh();
+      if (result.kind === 'denied' && !result.transferUnavailable) refresh();
       return result;
     } catch {
       return { kind: 'uncertain' };
@@ -131,6 +138,56 @@ export function EconomyCurrent({
     }
     navigateMarket({ ...search, panel: 'items', item, ...(cancelledListing ? { cancelledListing } : {}) });
   };
+  const walletActions =
+    data.kind === 'wallet' && destination.kind === 'wallet' && !destination.search.transaction
+      ? {
+          transfer: data.admission.transfer && session.csrfToken && data.data.balance?.asset.transferable && (
+            <WalletTransferForm
+              key={`${observation.subject}:${data.data.balance.asset.id}`}
+              balance={data.data.balance}
+              subject={observation.subject}
+              locale={locale}
+              after={destination.search.after}
+              lookupRecipient={async (handle) => {
+                if (!stillOwns()) return { kind: 'denied' };
+                const result = await readEconomyTransferRecipient({
+                  data: { subject: observation.subject, locale, handle },
+                });
+                return stillOwns() ? result : { kind: 'denied' };
+              }}
+              submit={submit}
+            />
+          ),
+          funding: data.admission.testFunding &&
+            data.data.funding &&
+            (destination.search.intent || (session.csrfToken && data.admission.beginTestFunding)) && (
+              <WalletFunding
+                key={`${observation.subject}:${data.data.funding.id}:${destination.search.intent ?? ''}`}
+                asset={data.data.funding}
+                subject={observation.subject}
+                locale={locale}
+                intentId={destination.search.intent}
+                canSubmit={!!session.csrfToken && !!data.admission.beginTestFunding}
+                submit={submit}
+                readIntent={async (intentId, signal) => {
+                  if (signal.aborted || !stillOwns()) return { kind: 'denied' };
+                  const result = await readEconomyFundingIntent({
+                    data: { subject: observation.subject, locale, intentId },
+                    signal,
+                  });
+                  if (!stillOwns()) return { kind: 'denied' };
+                  if (result.kind === 'denied') refresh();
+                  return result;
+                }}
+                openIntent={(intent) => {
+                  if (stillOwns()) window.location.assign(walletFundingHref(locale, destination.search, intent));
+                }}
+                newIntentHref={walletFundingHref(locale, destination.search)}
+                onSettled={refresh}
+              />
+            ),
+        }
+      : {};
 
   return (
     <EconomyFrame current={data.kind} admission={data.admission} locale={locale}>
@@ -145,6 +202,7 @@ export function EconomyCurrent({
           search={destination.search}
           locale={locale}
           refresh={refresh}
+          {...walletActions}
           readForExport={async (signal) => {
             if (signal.aborted || !stillOwns()) return null;
             const current = await readEconomyPage({

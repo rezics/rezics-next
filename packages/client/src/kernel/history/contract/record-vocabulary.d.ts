@@ -20,6 +20,7 @@ export declare const COMMAND_HISTORY_KINDS: Readonly<{
     'library.collectionBulk.target': 4000;
     'content.authored_field.erase': 2000;
     'content.thread.community_poll.ballot': 2001;
+    'content.favorite.change': 2002;
     'context.create': 3000;
     'context:delete': 3001;
     'context:restore': 3002;

@@ -36,6 +36,7 @@ export const WALLET_BALANCE_PAGE_LIMIT = 100;
 export type WalletEntry = Readonly<{
   position: string;
   operationId: string;
+  transactionId?: string;
   relatedOperationId?: string;
   kind:
     | 'issue'
@@ -79,6 +80,7 @@ export type EconomyFailure =
 
 export type EconomyResult<T> = Readonly<{ kind: 'ok'; value: T }> | Readonly<{ kind: EconomyFailure }>;
 export type EconomyReceipt = Readonly<{ operationId: string }>;
+export type WalletTransferReceipt = EconomyReceipt & Readonly<{ transactionId: string }>;
 
 type WalletKey = Readonly<{ accountId: string; assetId: string }>;
 type WalletCommand = WalletKey & Readonly<{ operationId: string }>;
@@ -191,7 +193,7 @@ export interface EconomyWalletPort {
   ): Promise<EconomyResult<WalletEntry | null>>;
   transfer(
     input: WalletCommand & Readonly<{ recipientId: string; amount: string }>,
-  ): Promise<EconomyResult<EconomyReceipt>>;
+  ): Promise<EconomyResult<WalletTransferReceipt>>;
 }
 
 /** Trusted owner operations. HTTP entry points use EconomyWalletPort. */
