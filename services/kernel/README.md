@@ -417,8 +417,9 @@ for notifications and another for its background-job lock; the jobs need a third
 share this bounded pool. SIGINT and SIGTERM stop dispatch and drain in-flight workflows before closing it.
 Migrations, not the worker, create and upgrade the `dbos` schema.
 
-The worker registers the six ADR-0033 queues once, calls every module registration in order, then launches DBOS
-once. Governance has separate concurrency; import work supplies its source as `queuePartitionKey`. A module exports
+The worker registers the queues in `src/work/core/queues.ts` once, calls every module registration in order, then
+launches DBOS once. Governance and publication classification have separate concurrency. Import work supplies its
+source as `queuePartitionKey`. A module exports
 one `WorkModule` registration for its workflows, effects and schedules and adds one entry to `createKernelWorkModules`
 in `src/composition/work-modules.ts`, just as its HTTP routes register in `createKernel`. Registrations receive the pool, queue
 options and work client. Duplicate module names and registration after launch are refused. Modules never launch
