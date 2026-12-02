@@ -17,6 +17,8 @@ export type Message = Readonly<{
 export type MessagingSignal = Readonly<{
   conversationId: string;
   messageId: string | null;
+  readAccountId?: string;
+  departedAccountIds?: readonly string[];
 }>;
 
 export type MessagingMember = Readonly<{

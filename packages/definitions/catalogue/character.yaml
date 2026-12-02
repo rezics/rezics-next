@@ -31,6 +31,8 @@ classes:
       - abstract
       - alternateName
       - birthDate
+      - characterBirthday
+      - characterAge
       - gender
       - height
       - weight
@@ -49,6 +51,24 @@ classes:
       facets: keywords gender bloodType birthDate height weight
       schema_org_type: https://schema.org/Thing
 slots:
+  characterBirthday:
+    slot_uri: rezics:characterBirthday
+    description: >-
+      A source-stated recurring birthday with a month and day, in --MM-DD form. February 29 is valid.
+      Calendar birth dates with a year use the existing birth date property.
+    pattern: '^--(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$(?![\s\S])'
+    annotations:
+      datatype: string
+  characterAge:
+    slot_uri: rezics:characterAge
+    description: >-
+      The age in years stated for a fictional character in a source profile. An age stated for a specific
+      appearance belongs on the appearance statement.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: wd:Q577
   gender:
     slot_uri: schema:gender
     description: >-
