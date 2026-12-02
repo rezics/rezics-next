@@ -262,6 +262,12 @@ test('a growing serial keeps exact public releases and advances preparation in b
   }
 
   async function releaseWhole(size: number) {
+    const exactKey = ({ threadId, postId, revisionId, sha256 }: typeof target) =>
+      `${threadId}/${postId}/${revisionId}/${sha256}`;
+    const pinnedTargets = placements.flatMap((placement) =>
+      placement.kind === 'chapter' ? [exactKey(placement.target)] : [],
+    );
+    expect(new Set(pinnedTargets)).toEqual(new Set(sourceTargets.map(exactKey)));
     const stageId = f.newOccurrenceId();
     const stagePath = `${path}/publicationPreparations/${stageId}`;
     let progress = await authorCommand(
@@ -480,14 +486,10 @@ test('a growing serial keeps exact public releases and advances preparation in b
     expect(chapter.value.occurrence.target).toEqual(target);
   }
 
-  async function prepareReplacement(occurrenceId: string, selectedBody: ReturnType<typeof fromPlainText>) {
+  async function selectDraftTarget(occurrenceId: string, selectedTarget: typeof target) {
     const index = placements.findIndex((placement) => placement.occurrenceId === occurrenceId);
     const placement = placements[index];
-    if (placement?.kind !== 'chapter') throw new Error('The replacement fixture needs a selected chapter');
-    const revised = await revise(sourceHead, selectedBody);
-    sourceHead = revised;
-    expect(revised.sha256).toMatch(/^[0-9a-f]{64}$/);
-    const selectedTarget = { ...target, revisionId: revised.revisionId, sha256: revised.sha256 };
+    if (placement?.kind !== 'chapter') throw new Error('The draft target fixture needs a selected chapter');
     head = (
       await authorCommand(
         `${path}:updateDraftPoint`,
@@ -496,6 +498,14 @@ test('a growing serial keeps exact public releases and advances preparation in b
       )
     ).revisionId;
     placements[index] = { ...placement, target: selectedTarget };
+  }
+
+  async function prepareReplacement(occurrenceId: string, selectedBody: ReturnType<typeof fromPlainText>) {
+    const revised = await revise(sourceHead, selectedBody);
+    sourceHead = revised;
+    expect(revised.sha256).toMatch(/^[0-9a-f]{64}$/);
+    const selectedTarget = { ...target, revisionId: revised.revisionId, sha256: revised.sha256 };
+    await selectDraftTarget(occurrenceId, selectedTarget);
     return selectedTarget;
   }
 
@@ -522,6 +532,8 @@ test('a growing serial keeps exact public releases and advances preparation in b
     expect(opened.status).toBe(200);
     expect(opened.value.occurrence.target).toEqual(selectedTarget);
     expect(opened.value.document.canonicalBytes).toBe(bytes(selectedBody));
+    // Keep the next whole-release sample on the fixed set of original exact targets.
+    await selectDraftTarget(occurrenceId, target);
   }
 
   for (const placementCount of [511, 512, 513]) await measureOutline(placementCount);
