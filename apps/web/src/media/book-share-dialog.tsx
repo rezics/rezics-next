@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { DownloadIcon, ImageIcon, LinkIcon, Share2Icon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -8,14 +8,18 @@ import { bookPosterSize } from './share-card';
 type BookShareProps = { href: string; poster?: string | undefined; title: string };
 type Poster = { kind: 'idle' | 'loading' | 'failed' } | { kind: 'ready'; url: string; file: File };
 
-export function BookShareDialog(props: BookShareProps) {
+export function BookShareDialog({ trigger, ...props }: BookShareProps & { trigger?: ReactElement }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>
-        <Share2Icon data-icon="inline-start" />
-        {m.book_share_open()}
-      </DialogTrigger>
+      {trigger ? (
+        <DialogTrigger render={trigger} />
+      ) : (
+        <DialogTrigger render={<Button variant="outline" size="sm" />}>
+          <Share2Icon data-icon="inline-start" />
+          {m.book_share_open()}
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{m.book_share_title()}</DialogTitle>
