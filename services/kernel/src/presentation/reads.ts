@@ -419,7 +419,12 @@ function validateReads(reads: unknown): PreparedRead[] {
   return prepared;
 }
 
-function requestFor(url: URL, descriptor: PageRead, credentials: ForwardedCredentials): Request {
+function requestFor(
+  url: URL,
+  descriptor: PageRead,
+  credentials: ForwardedCredentials,
+  includeReviewTotals = false,
+): Request {
   const headers = new Headers();
   if (credentials.authorization !== null) headers.set('authorization', credentials.authorization);
   if (credentials.session !== null) headers.set(SESSION_HEADER, credentials.session);
@@ -458,6 +463,8 @@ function requestFor(url: URL, descriptor: PageRead, credentials: ForwardedCreden
       if (descriptor.reviewQuery?.q !== undefined) url.searchParams.set('q', descriptor.reviewQuery.q);
       if (descriptor.reviewQuery?.ratingQuestionId !== undefined)
         url.searchParams.set('ratingQuestionId', descriptor.reviewQuery.ratingQuestionId);
+      if (includeReviewTotals && descriptor.threadKind === 'review' && descriptor.cursor === undefined)
+        url.searchParams.set('reviewTotal', '1');
     }
     url.searchParams.set('kind', descriptor.threadKind);
     url.searchParams.set('limit', String(descriptor.limit));
@@ -652,6 +659,7 @@ async function executeRead(
   credentials: ForwardedCredentials,
   dispatch: (request: Request) => Promise<Response>,
   lifetime: PageReadLifetime,
+  includeReviewTotals = false,
 ): Promise<DispatchResult> {
   const descriptor = read.descriptor;
   const initialPath =
@@ -667,7 +675,7 @@ async function executeRead(
             ? '/v1/collections'
             : `/v1/subjects/${descriptor.id}`;
   const tokens: string[] = [];
-  let response = await dispatch(requestFor(new URL(initialPath, origin), read.descriptor, credentials));
+  let response = await dispatch(requestFor(new URL(initialPath, origin), descriptor, credentials, includeReviewTotals));
   lifetime.check();
   readToken(response, tokens);
 
@@ -727,6 +735,8 @@ export async function readPage(options: {
   /** Original absolute page deadline; an earlier ambient request deadline also applies. */
   deadline?: number;
   reads: Record<string, PageRead>;
+  /** Set only by the configured literary Subject page after resolving its native identity. */
+  includeReviewTotals?: boolean;
   session: SessionKeys;
   languages?: readonly string[];
   documents?: PageDocumentRead;
@@ -887,6 +897,7 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
         return response;
       },
       lifetime,
+      options.includeReviewTotals,
     );
   };
   if (descriptor) {
