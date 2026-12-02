@@ -1,17 +1,27 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { SessionEnv } from '../src/session/client';
 import {
   LOGIN_COOKIE,
   LOGIN_SECONDS,
+  loginReturnCookieName,
   RECOVERY_RETURN_COOKIE,
   RECOVERY_RETURN_SECONDS,
   SESSION_COOKIE,
 } from '../src/session/cookies';
 import { authRequest } from '../src/session/routes';
 import type { Login, Session } from '../src/session/store';
-import { LOGIN_RETURN_COOKIE } from '../src/session/unavailable';
+
+mock.module('cloudflare:workers', () => ({
+  DurableObject: class {
+    constructor(
+      readonly ctx: unknown,
+      readonly env: unknown,
+    ) {}
+  },
+}));
+const { SessionStore } = await import('../src/session/store');
 
 const origin = 'https://site.example';
 const resume = '/auth/sign-in?resume_recovery=1';
@@ -80,7 +90,8 @@ afterAll(async () => {
 function website() {
   const logins = new Map<string, Login>();
   const sessions = new Map<string, Session>();
-  const takes: string[] = [];
+  const expiryAlarms = new Map<string, number>();
+  const stores = new Map<string, InstanceType<typeof SessionStore>>();
   const env: SessionEnv = {
     AUTH_ISSUER: issuer.url.origin,
     NATIVE_SIGN_IN_ORIGIN: origin,
@@ -90,18 +101,43 @@ function website() {
     WEBSITE_CLIENT_KEY: clientKey,
     SESSIONS: {
       idFromName: (id: string) => id,
-      get: (id: string) => ({
-        async create(record: Login | Session) {
-          if (record.kind === 'login') logins.set(id, record);
-          else sessions.set(id, record);
-        },
-        async takeLogin() {
-          takes.push(id);
-          const record = logins.get(id);
-          logins.delete(id);
-          return record;
-        },
-      }),
+      get(id: string) {
+        const existing = stores.get(id);
+        if (existing) return existing;
+        const transaction = {
+          async get() {
+            return logins.get(id) ?? sessions.get(id);
+          },
+          async put(_key: string, record: Login | Session) {
+            if (record.kind === 'login') logins.set(id, record);
+            else sessions.set(id, record);
+          },
+          async delete() {
+            logins.delete(id);
+            sessions.delete(id);
+          },
+          async setAlarm(time: number) {
+            expiryAlarms.set(id, time);
+          },
+          async deleteAlarm() {
+            expiryAlarms.delete(id);
+          },
+        };
+        let settled = Promise.resolve();
+        const storage = {
+          transaction<T>(run: (storage: typeof transaction) => Promise<T>) {
+            const result = settled.then(() => run(transaction));
+            settled = result.then(
+              () => undefined,
+              () => undefined,
+            );
+            return result;
+          },
+        };
+        const store = new SessionStore({ storage } as unknown as DurableObjectState, env);
+        stores.set(id, store);
+        return store;
+      },
     } as unknown as SessionEnv['SESSIONS'],
   };
 
@@ -110,7 +146,8 @@ function website() {
   return {
     logins,
     sessions,
-    takes,
+    env,
+    expiryAlarms,
     get: (path: string, cookie?: string) => request(path, 'GET', cookie),
     request,
   };
@@ -127,7 +164,15 @@ function cookiePair(response: Response, name: string): string {
 }
 
 function loginId(response: Response): string {
-  return 'login:' + cookiePair(response, LOGIN_COOKIE).slice(LOGIN_COOKIE.length + 1);
+  return 'login:' + loginCookieId(response);
+}
+
+function loginCookieId(response: Response): string {
+  return cookiePair(response, LOGIN_COOKIE).slice(LOGIN_COOKIE.length + 1);
+}
+
+function pendingReturnCookie(response: Response): string {
+  return loginReturnCookieName(loginCookieId(response));
 }
 
 function authorization(response: Response): URL {
@@ -159,7 +204,6 @@ test('password recovery resumes only the Website pathname through a new interact
   const freshAuthorization = authorization(recovered);
   const freshId = loginId(recovered);
   expect(freshId).not.toBe(originalId);
-  expect(web.takes).toEqual([]);
   expect(web.logins.get(freshId)).toMatchObject({ kind: 'login', returnTo: '/ja/library' });
   expect(web.logins.get(freshId)?.native).toBeUndefined();
   for (const key of ['state', 'nonce', 'code_challenge'])
@@ -181,20 +225,17 @@ test('password recovery resumes only the Website pathname through a new interact
   });
   const response = await web.get(`/auth/callback?${oldCallback}`, cookiePair(recovered, LOGIN_COOKIE));
   expect(response.status).toBe(400);
-  expect(setCookie(response, RECOVERY_RETURN_COOKIE)).toBeUndefined();
-  expect(web.takes).toEqual([freshId]);
+  expect(response.headers.getSetCookie()).toEqual([]);
+  expect(web.logins.get(freshId)?.state).toBe(freshAuthorization.searchParams.get('state'));
   expect(issuerRequests).not.toContain('/token');
 
-  const retried = await web.get(resume, recoveryCookie);
-  const retriedAuthorization = authorization(retried);
-  expect(setCookie(retried, RECOVERY_RETURN_COOKIE)).toBeUndefined();
   const code = 'fresh-recovery-code';
   grants.set(code, {
-    challenge: retriedAuthorization.searchParams.get('code_challenge')!,
-    nonce: retriedAuthorization.searchParams.get('nonce')!,
+    challenge: freshAuthorization.searchParams.get('code_challenge')!,
+    nonce: freshAuthorization.searchParams.get('nonce')!,
   });
-  const callback = new URLSearchParams({ code, state: retriedAuthorization.searchParams.get('state')! });
-  const completed = await web.get(`/auth/callback?${callback}`, cookiePair(retried, LOGIN_COOKIE));
+  const callback = new URLSearchParams({ code, state: freshAuthorization.searchParams.get('state')! });
+  const completed = await web.get(`/auth/callback?${callback}`, cookiePair(recovered, LOGIN_COOKIE));
   expect(completed.status).toBe(303);
   expect(completed.headers.get('location')).toBe('/ja/library');
   expect(setCookie(completed, SESSION_COOKIE)).toBeDefined();
@@ -217,7 +258,7 @@ test('recovery resume ignores other login hints and admits only its exact query 
   expect(setCookie(switched, RECOVERY_RETURN_COOKIE)).toBeUndefined();
 
   for (const hint of [undefined, 'https://unrelated.example/path', '/ja/auth/callback', '/ja/' + 'x'.repeat(1100)]) {
-    const cookies = [cookiePair(native, LOGIN_RETURN_COOKIE)];
+    const cookies = [cookiePair(native, LOGIN_COOKIE), cookiePair(native, pendingReturnCookie(native))];
     if (hint !== undefined) cookies.push(`${RECOVERY_RETURN_COOKIE}=${encodeURIComponent(hint)}`);
     const response = await web.get(resume, cookies.join('; '));
     expect(authorization(response).searchParams.get('prompt')).toBe('select_account');
@@ -244,9 +285,151 @@ test('recovery resume ignores other login hints and admits only its exact query 
     expect(refused.headers.getSetCookie()).toEqual([]);
   }
   expect(web.logins.size).toBe(before);
-  expect(web.takes).toEqual([]);
-
   const signedOut = await web.request('/auth/sign-out', 'POST');
   expect(signedOut.status).toBe(303);
   expect(setCookie(signedOut, RECOVERY_RETURN_COOKIE)).toMatch(/Max-Age=0$/);
+});
+
+test('two tabs share the latest login, and only one matching callback can redeem it', async () => {
+  const web = website();
+  const first = authorization(await web.get('/auth/sign-in?return_to=%2Fen%2Flibrary'));
+  const latest = await web.get('/auth/sign-in?return_to=%2Fja%2Flibrary%3Ftab%3Dreading');
+  const second = authorization(latest);
+  const currentCookie = cookiePair(latest, LOGIN_COOKIE);
+  const currentId = loginId(latest);
+  const current = web.logins.get(currentId)!;
+  expect(first.searchParams.get('state')).not.toBe(current.state);
+  const tokenRequestsBefore = issuerRequests.filter((path) => path === '/token').length;
+
+  for (const query of [
+    new URLSearchParams({ code: 'older-code', state: first.searchParams.get('state')! }),
+    new URLSearchParams({ error: 'access_denied', state: first.searchParams.get('state')! }),
+    new URLSearchParams([['code', 'missing-state']]),
+    new URLSearchParams([
+      ['state', current.state],
+      ['state', current.state],
+      ['code', 'duplicate-state'],
+    ]),
+    new URLSearchParams({ state: current.state }),
+    new URLSearchParams({ state: current.state, code: 'unexpected-code', error: 'access_denied' }),
+  ]) {
+    const refused = await web.get(`/auth/callback?${query}`, currentCookie);
+    expect(refused.status).toBe(400);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+    expect(web.logins.get(currentId)).toBe(current);
+    expect(web.expiryAlarms.get(currentId)).toBe(current.expiresAt);
+  }
+  expect(issuerRequests.filter((path) => path === '/token')).toHaveLength(tokenRequestsBefore);
+
+  const code = 'two-tabs-matching-code';
+  grants.set(code, {
+    challenge: second.searchParams.get('code_challenge')!,
+    nonce: second.searchParams.get('nonce')!,
+  });
+  const query = new URLSearchParams({ code, state: current.state });
+  const responses = await Promise.all([
+    web.get(`/auth/callback?${query}`, currentCookie),
+    web.get(`/auth/callback?${query}`, currentCookie),
+  ]);
+  expect(responses.map((response) => response.status).sort()).toEqual([303, 400]);
+  const completed = responses.find((response) => response.status === 303)!;
+  expect(completed.headers.get('location')).toBe('/ja/library?tab=reading');
+  expect(setCookie(completed, SESSION_COOKIE)).toBeDefined();
+  expect(setCookie(completed, LOGIN_COOKIE)).toBeUndefined();
+  expect(setCookie(completed, pendingReturnCookie(latest))).toMatch(/Max-Age=0$/);
+  expect(responses.find((response) => response.status === 400)?.headers.getSetCookie()).toEqual([]);
+  expect(web.logins.has(currentId)).toBe(false);
+  expect(web.expiryAlarms.has(currentId)).toBe(false);
+  expect(web.sessions.size).toBe(1);
+  expect(issuerRequests.filter((path) => path === '/token')).toHaveLength(tokenRequestsBefore + 1);
+});
+
+test('a matching denial retires its login while a wrong origin or expired login leaves its cookie alone', async () => {
+  const web = website();
+  const signIn = await web.get('/auth/sign-in?return_to=%2Fja%2Flibrary');
+  const id = loginId(signIn);
+  const bound = web.logins.get(id)!;
+  const cookie = cookiePair(signIn, LOGIN_COOKIE);
+  const query = new URLSearchParams({ error: 'access_denied', state: bound.state });
+  const callback = `/auth/callback?${query}`;
+  const foreign = await authRequest(new Request(`https://other.example${callback}`, { headers: { cookie } }), web.env);
+  expect(foreign.status).toBe(400);
+  expect(foreign.headers.getSetCookie()).toEqual([]);
+  expect(web.logins.get(id)).toBe(bound);
+
+  web.logins.set(id, { ...bound, expiresAt: Date.now() - 1 });
+  const expired = await web.get(callback, cookie);
+  expect(expired.status).toBe(400);
+  expect(expired.headers.getSetCookie()).toEqual([]);
+  expect(web.expiryAlarms.get(id)).toBe(bound.expiresAt);
+
+  web.logins.set(id, bound);
+  const declined = await web.get(callback, cookie);
+  expect(declined.status).toBe(303);
+  expect(declined.headers.get('location')).toBe('/ja');
+  expect(setCookie(declined, LOGIN_COOKIE)).toBeUndefined();
+  expect(setCookie(declined, pendingReturnCookie(signIn))).toMatch(/Max-Age=0$/);
+  expect(setCookie(declined, RECOVERY_RETURN_COOKIE)).toBeUndefined();
+  expect(web.sessions.size).toBe(0);
+});
+
+test('a previously matched response delivered late cannot clear the new pending login', async () => {
+  const web = website();
+  const browser = new Map<string, string>();
+  function receive(response: Response) {
+    for (const line of response.headers.getSetCookie()) {
+      const [pair, ...attributes] = line.split('; ');
+      const name = pair!.split('=', 1)[0]!;
+      if (attributes.includes('Max-Age=0')) browser.delete(name);
+      else browser.set(name, pair!);
+    }
+  }
+  const cookies = () => [...browser.values()].join('; ');
+  const denial = (response: Response) =>
+    '/auth/callback?' +
+    new URLSearchParams({ error: 'access_denied', state: authorization(response).searchParams.get('state')! });
+
+  const first = await web.get('/auth/sign-in?return_to=%2Fja%2Flibrary');
+  receive(first);
+  const pendingResponse = web.get(denial(first), cookies());
+  const latest = await web.get('/auth/sign-in?return_to=%2Ffr%2Flibrary', cookies());
+  receive(latest);
+  const late = await pendingResponse;
+  expect(late.status).toBe(303);
+  receive(late);
+
+  expect(browser.get(LOGIN_COOKIE)).toBe(cookiePair(latest, LOGIN_COOKIE));
+  expect(browser.get(pendingReturnCookie(latest))).toBe(cookiePair(latest, pendingReturnCookie(latest)));
+  expect(browser.has(pendingReturnCookie(first))).toBe(false);
+  const current = await web.get(denial(latest), cookies());
+  expect(current.status).toBe(303);
+  expect(current.headers.get('location')).toBe('/fr');
+});
+
+test('native cancellation still requires the currently configured exact handoff origin', async () => {
+  const web = website();
+  const query = new URLSearchParams({
+    native_attempt: 'a'.repeat(43),
+    native_challenge: 'b'.repeat(43),
+    return_to: '/fr/editions/0192f3a0-6c1e-7b2a-9d4e-000000000001',
+  });
+  const pending = await web.get(`/auth/sign-in?${query}`);
+  const id = loginId(pending);
+  const record = web.logins.get(id)!;
+  expect(record.native?.origin).toBe(origin);
+  const result = new URLSearchParams({ error: 'access_denied', state: record.state });
+  const callback = `/auth/callback?${result}`;
+  const cookie = cookiePair(pending, LOGIN_COOKIE);
+  web.env.NATIVE_SIGN_IN_ORIGIN = 'https://other.example';
+  const changed = await web.get(callback, cookie);
+  expect(changed.status).toBe(400);
+  expect(changed.headers.getSetCookie()).toEqual([]);
+  expect(web.logins.get(id)).toBe(record);
+  web.env.NATIVE_SIGN_IN_ORIGIN = origin;
+  const denied = await web.get(callback, cookie);
+  expect(denied.status).toBe(303);
+  expect(denied.headers.get('location')).toBe('/fr');
+  expect(denied.headers.getSetCookie()).toHaveLength(1);
+  expect(setCookie(denied, pendingReturnCookie(pending))).toMatch(/Max-Age=0$/);
+  expect(web.sessions.size).toBe(0);
 });
