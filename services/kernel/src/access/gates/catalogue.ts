@@ -35,6 +35,7 @@ export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const KNOWLEDGE_PORTABILITY_GATE = 'knowledge_portability';
 export const PAYMENT_METHODS_GATE = 'payment_methods';
 export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
 export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
@@ -72,6 +73,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_SPACE_XP_GATE ||
+    group === KNOWLEDGE_PORTABILITY_GATE ||
     isGeoExposureGroup(group)
   );
 }

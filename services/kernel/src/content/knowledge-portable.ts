@@ -11,7 +11,7 @@ import {
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
 import type { Static } from 'typebox';
-import { InvalidDocumentError } from './document.ts';
+import { DocumentTooLargeError, InvalidDocumentError, MAX_DOCUMENT_BYTES } from './document.ts';
 
 export const KNOWLEDGE_REFERENCE_DEFINITION = 'rezics.knowledge.reference';
 const closed = { additionalProperties: false };
@@ -154,12 +154,20 @@ export function parseKnowledgeExport(value: unknown): KnowledgeExport {
   if (!envelopeValidator.Check(value)) throw new InvalidDocumentError('Invalid knowledge export envelope');
   const envelope = value as KnowledgeExport;
   validateExportSelection(envelope);
-  const snapshot = parseDocument(envelope.snapshot);
+  let snapshot: DocumentSnapshot;
+  let canonicalBody: string;
+  try {
+    snapshot = parseDocument(envelope.snapshot);
+    canonicalBody = serializeDocument(snapshot);
+  } catch {
+    throw new InvalidDocumentError('Invalid rezics-document-v1 snapshot');
+  }
+  if (Buffer.byteLength(canonicalBody) > MAX_DOCUMENT_BYTES) throw new DocumentTooLargeError();
   validateKnowledgeReferences(snapshot, envelope.references);
   const { sha256, ...payload } = envelope;
   if (knowledgeDigest(canonicalKnowledgeJson(payload)) !== sha256)
     throw new InvalidDocumentError('Knowledge export digest mismatch');
-  if (knowledgeDigest(serializeDocument(snapshot)) !== envelope.selection.sha256)
+  if (knowledgeDigest(canonicalBody) !== envelope.selection.sha256)
     throw new InvalidDocumentError('Knowledge export representation digest mismatch');
   return envelope;
 }
@@ -186,7 +194,11 @@ export function remapKnowledgeCopy(
   snapshot: DocumentSnapshot,
   references: readonly KnowledgeReference[],
   generateId: () => string = randomUUID,
-): Readonly<{ snapshot: DocumentSnapshot; references: readonly KnowledgeReference[] }> {
+): Readonly<{
+  snapshot: DocumentSnapshot;
+  references: readonly KnowledgeReference[];
+  blockIds: ReadonlyMap<string, string>;
+}> {
   const blocks = new Map<string, string>();
   const referenceIds = new Map(references.map((reference) => [reference.id, generateId()]));
   visitKnowledgeNodes(snapshot.doc, (node) => {
@@ -217,6 +229,7 @@ export function remapKnowledgeCopy(
   };
   return {
     snapshot: normalizeDocument({ ...snapshot, doc: rewrite(snapshot.doc) }),
+    blockIds: blocks,
     references: references.map((reference) => ({
       ...reference,
       id: referenceIds.get(reference.id)!,
