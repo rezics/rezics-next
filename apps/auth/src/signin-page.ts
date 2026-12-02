@@ -20,7 +20,14 @@ export type SignInPageReadOwner = {
 const maxQueryBytes = 4096;
 const maxResponseBytes = 16384;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
-const continuationPaths = new Set(['/authorize', '/consent', '/security', '/account/delete', '/organizations/new']);
+const continuationPaths = new Set([
+  '/authorize',
+  '/consent',
+  '/device',
+  '/security',
+  '/account/delete',
+  '/organizations/new',
+]);
 const encoder = new TextEncoder();
 
 /** One no-store native read. The only request data is the current route query;

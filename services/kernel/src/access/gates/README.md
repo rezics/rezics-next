@@ -32,6 +32,17 @@ current `gate:economy` identity grant on the Global Context, plus the regular na
 The account grant uses one temporal full-key probe. The group remains closed to platform-wide opening and to
 wildcard and broad-account grant admission. Govern individual grants through the ordinary Global access controls.
 
+OAuth Device Authorization uses the grant-only `device_authorization` group for the signed-in human at review
+and token exchange. Use the ordinary Global access controls to grant or revoke `gate:device_authorization` on
+an individual account. A bounded native snapshot checks the human's active account, authentication floor and
+exact temporal grant for each decision. Revoking the platform grant closes new exchanges. Device session
+revocation advances the existing account floor and invalidates already-issued tokens at that epoch.
+Admission uses one read-only checkout and at most two partition keys, one account key and one exact temporal grant.
+
+Issuer deployments provision `rezics-launcher` with the trusted Auth `registerClient` operation, using
+`create-or-match`, the first-party flag and the Launcher scope ceiling exported by `@rezics/auth-contract`.
+Operators separately assign the direct platform grant through Global access management.
+
 Content favorites use the same direct-account rule via `gate:content_favorites`, scoped to the mounted list and
 manage actions. Exposure discovery includes each visible `content_favorite.*` operation so a read-only first-party
 session can open its list while save, note, move and remove controls still require command scope. The exact grant
@@ -57,8 +68,9 @@ receive `gate:any`, `access:grant`, `exposure:open`, and `exposure:close` throug
 `platform.governance` action list.
 
 The mounted operator page links to ordinary Global resource-access management for tester grant/revoke. That
-reader prepares the current native Context owner, forwards authoritative T, and offers only installed mounted
-gate actions that current native grant authority can delegate, including the existing `gate:any` covering rule.
+reader prepares the current native Context owner, forwards authoritative T, and offers installed mounted gate
+actions and the device authorization gate when current native grant authority can delegate them, including the
+existing `gate:any` covering rule.
 The link supplies no authority; grant refusal remains independent of management-read and open/close advice.
 
 Opening and closing are idempotent commands:
@@ -80,6 +92,13 @@ which holds the viewer's authenticated identity evidence. The read additionally 
 `subject.create`, `realm.create` and `provider_review.list` when each exact mounted operation is visible. These
 operation markers enable shell journeys without inferring endpoint support from group admission; native exposure and
 authorization stay unchanged. They add no Access or SQL calls. The read sends `cache-control: no-store`.
+
+Studio calls this read with `X-Rezics-Studio-Feature: studio_device_drafts` or `studio_book_import` for a
+fresh, targeted admission. The response contains only the requested group when the current account holds its
+direct Global identity grant. Device drafts require the installed `post:revise` scope. Book import requires
+`thread:create` and `post:revise`. These groups appear in Global grant management and stay closed to broad grants
+and platform opening. The normal discovery read has no Studio feature probes. The receiving Studio operation still
+checks the selected Post or Book with the existing native owner.
 
 ## Current management configuration
 

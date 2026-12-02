@@ -458,6 +458,7 @@ export function SearchPage({
     recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
     checkpoint: discovery?.status === 'ready' ? discovery.page.as_of : result?.as_of,
     enabled: !filtersOnly && isCurrent(),
+    resultReturn: overlay && isBookCatalogueSearch(committedState),
   });
   const stateKey = JSON.stringify([committedState, locale]);
   const composition = useConditionComposition(stateKey);
@@ -879,8 +880,10 @@ export function SearchPage({
     if (url.origin !== anchor.ownerDocument.location.origin || !['http:', 'https:'].includes(url.protocol)) return;
     const [, params, route] = router.getMatchedRoutes(deLocalizeUrl(url).pathname);
     if ((!route?.options.component && !route?.options.loader && !route?.options.beforeLoad) || params['**']) return;
+    const destination = `${url.pathname}${url.search}${url.hash}`;
+    if (event.detail === 0) windowNavigation.captureResult(anchor, destination);
     event.preventDefault();
-    navigate(`${url.pathname}${url.search}${url.hash}`);
+    navigate(destination);
   }
   const clearResourceLanguage = () =>
     setDraft((previous) => ({

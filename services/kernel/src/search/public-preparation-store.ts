@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { DiscoveryTarget } from './account-discovery.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
@@ -27,7 +28,12 @@ export type PopulationFrontier = Retry & {
 };
 export type PreparationLocator =
   | PopulationFrontier
-  | (Retry & { kind: 'repair'; key: string; job: PublicFilterConsumerJob });
+  | (Retry & {
+      kind: 'repair';
+      key: string;
+      job: PublicFilterConsumerJob;
+      bookView?: { target: DiscoveryTarget; retryUntil: number };
+    });
 
 type CloseLocator = { kind: 'close'; key: string; observation: string };
 export type PreparationRecord = {

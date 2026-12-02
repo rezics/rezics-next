@@ -4,6 +4,8 @@ import type { Access } from '../../request/access.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
 import type { definitionRoutes } from '../../semantic/http/definitions.ts';
+import { authorizeExposureGroup } from './admission.ts';
+import { studioFeatureGates } from './catalogue.ts';
 import { visibleOperations } from './visibility.ts';
 
 const standaloneOperations = new Set([
@@ -50,7 +52,23 @@ export function admittedGroupsRoutes(
         security: [{ bearerAuth: [] }, {}],
       },
     },
-    async ({ actor, job, set }) => {
+    async ({ actor, job, request, set }) => {
+      set.headers['cache-control'] = 'no-store';
+      const group = request.headers.get('x-rezics-studio-feature');
+      if (group !== null) {
+        const action = studioFeatureGates.get(group);
+        if (actor.kind !== 'account' || action === undefined) return { admitted: [] };
+        if (group === 'studio_book_import' && !actor.scopes.includes('post:revise')) return { admitted: [] };
+        const allowed = await authorizeExposureGroup({
+          access: dependencies.access(),
+          actor,
+          group,
+          clientAction: action,
+          context: { pool: dependencies.pool, deadline: job.deadline },
+          at: dependencies.clock().toISOString(),
+        });
+        return { admitted: allowed ? [group] : [] };
+      }
       catalogue ??= [...app.routes];
       const visible = await visibleOperations({
         viewer: actor,
@@ -70,10 +88,11 @@ export function admittedGroupsRoutes(
         const scopedAccountOperation =
           actor.kind === 'account' &&
           actor.scopes.includes(action) &&
-          (scopedKnowledgeOperation || scopedLibraryLabelOperations.has(operationId));
+          (scopedKnowledgeOperation ||
+            scopedLibraryLabelOperations.has(operationId) ||
+            operationId.startsWith('payment_method.'));
         if (standaloneOperations.has(operationId) || scopedAccountOperation) admitted.add(operationId);
       }
-      set.headers['cache-control'] = 'no-store';
       return { admitted: [...admitted].sort() };
     },
   );

@@ -227,6 +227,8 @@ function refusal(status: number, headers: HeadersInit | undefined, body?: unknow
   return { ok: false, reason: 'unavailable' };
 }
 
+export { refusal as threadWriteRefusal };
+
 async function sessionBearer(): Promise<string> {
   const request = getRequest();
   await prepareSession(request, env as Partial<SessionEnv>);

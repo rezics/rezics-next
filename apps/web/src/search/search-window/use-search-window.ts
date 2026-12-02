@@ -13,6 +13,7 @@ import {
   type SearchWindowHistory,
 } from './history';
 import { searchWindowFocus } from './focus';
+import { captureSearchResultReturn, settleSearchResultReturn } from './result-return';
 import { searchOverlayAt } from '../search-overlay-address';
 import {
   rememberSearchDestination,
@@ -44,6 +45,7 @@ export function useSearchWindow({
   recoverable = false,
   preparing = false,
   enabled = true,
+  resultReturn = false,
 }: {
   cursor: string | undefined;
   href: (cursor?: string) => string;
@@ -56,12 +58,15 @@ export function useSearchWindow({
   recoverable?: boolean;
   preparing?: boolean;
   enabled?: boolean;
+  resultReturn?: boolean;
 }) {
   const router = useRouter({ warn: false });
   const { value: reader, store: admission } = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
   const firstHref = href();
   const request = JSON.stringify([firstHref, session, reader.subject, reader.viewer, reader.observation?.id]);
+  // The window's viewer counter is local to a mount. A Back return uses the enduring observation identity.
+  const resultOwner = resultReturn ? JSON.stringify([firstHref, locale, session, reader.subject, reader.observation?.id]) : '';
   const cursor = requestedCursor ?? null;
   const historyEnabled = request.length <= SEARCH_ADDRESS_LIMIT && href(requestedCursor).length <= SEARCH_ADDRESS_LIMIT;
   const visit = useRef<Visit | undefined>(undefined);
@@ -171,6 +176,11 @@ export function useSearchWindow({
     );
   }, [request, cursor, ready, settled, enabled, authoritative, checkpoint, current.history]);
 
+  useLayoutEffect(() => {
+    if (router && resultReturn && enabled && authoritative)
+      settleSearchResultReturn(router, resultOwner, cursor, settled, ready ? regionRef.current : null);
+  }, [router, resultReturn, enabled, authoritative, resultOwner, cursor, settled, ready]);
+
   useEffect(() => {
     if (changedOwner) setBusy(false);
   }, [request]);
@@ -258,6 +268,10 @@ export function useSearchWindow({
     navigationRef,
     regionRef,
     activate,
+    captureResult(anchor: HTMLAnchorElement, destination: string) {
+      if (router && resultReturn && enabled && ready && cursor && address.isCurrent() && readerCurrent() && isCurrent())
+        captureSearchResultReturn(router, resultOwner, cursor, locale, anchor, destination);
+    },
     nextAllowed: (next: string | null | undefined) =>
       historyEnabled &&
       !!next &&
