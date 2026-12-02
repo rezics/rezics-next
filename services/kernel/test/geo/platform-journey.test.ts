@@ -9,10 +9,19 @@ import {
   geoPlacePropose,
   geoPlaceReverse,
   geoPlaceSearch,
+  geoSearchClusters,
+  geoZoneClusters,
 } from '@rezics/client';
 import { createGeoHttpHandler, createPostgresGeoPort, initializeGeoDatabase } from '@rezics/geo';
 import { PROFILE_FORMAT } from '@rezics/composition';
-import type { GeoBatchPage, GeoPlaceAdoption, GeoPlaceSnapshot, GeoQuery, GeoQueryPage } from '@rezics/geo-contract';
+import type {
+  GeoBatchPage,
+  GeoPlaceAdoption,
+  GeoPlaceSnapshot,
+  GeoQuery,
+  GeoQueryPage,
+  GeoScopedClusterRequest,
+} from '@rezics/geo-contract';
 import cityZone from '../../../../packages/definitions/presentation/city/zone.json';
 import venueZone from '../../../../packages/definitions/presentation/music/zone.json';
 import { readWikidataPlace } from '../../../importer/src/on-demand/wikidata-place.ts';
@@ -29,7 +38,8 @@ import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import type { CreatedSubject } from '../support/released-discovery.ts';
 
 const command = () => ({ headers: { 'idempotency-key': JSON.stringify(randomUUID()) } });
-const viewport: GeoQuery = { window: { kind: 'viewport', bbox: [139, 35.4, 140, 36] } };
+const viewport = { window: { kind: 'viewport', bbox: [139, 35.4, 140, 36] } } satisfies GeoQuery;
+const cells = { viewport: viewport.window.bbox, zoom: 6 } satisfies GeoScopedClusterRequest;
 const snapshotFile = new URL('../../../importer/tests/fixtures/wikidata-gazetteer.jsonl', import.meta.url);
 type Account = { accountId: string; bearer: string };
 
@@ -256,7 +266,7 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
           await post(author, '/v1/zones', { configuration, mounts: [], visibility: 'private' }),
           201,
         ).zone;
-        status(
+        const published = status<{ zone: { id: string; revision: string } }>(
           await fixtures.send(
             author,
             'POST',
@@ -268,13 +278,40 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
             },
           ),
           200,
-        );
-        return created.id;
+        ).zone;
+        return { ...published, unpublishedRevision: created.revision };
       }
       const cities = await createZone(cityZone);
       const venues = await createZone(venueZone);
-      const zone = (id: string) =>
-        post(reader, `/v1/zones/${id}:readPage`, { target: { route: '' }, languages: ['en'] });
+      const zoneTarget = { target: { route: '' }, languages: ['en'] };
+      const zone = (id: string) => post(reader, `/v1/zones/${id}:readPage`, zoneTarget);
+      const searchCells = () =>
+        geoSearchClusters(geography, {
+          geo: { window: viewport.window },
+          filter: { type: { in: ['schema:MusicVenue'] } },
+          geoClusters: cells,
+        });
+      const zoneCells = (id: string, revision: string) =>
+        geoZoneClusters(
+          geography,
+          id,
+          { ...zoneTarget, geoClusters: cells },
+          {
+            headers: { 'if-match': JSON.stringify(revision) },
+          },
+        );
+      const mayRetryClusters = (reply: Awaited<ReturnType<typeof searchCells>>) => reply.status !== 503;
+      const expectCellCount = async (read: typeof searchCells, expected: number) => {
+        const reply = await ready(read, mayRetryClusters);
+        expect(reply.headers?.get('cache-control')).toBe('private, no-store');
+        const page = success(reply, 200);
+        expect(page.items.reduce((total, cell) => total + cell.count, 0)).toBe(expected);
+        expect(page.next).toBeNull();
+      };
+      expect((await zoneCells(venues.id, venues.unpublishedRevision)).status).toBe(412);
+      await expectCellCount(searchCells, 1);
+      await expectCellCount(() => zoneCells(cities.id, cities.revision), 1);
+      await expectCellCount(() => zoneCells(venues.id, venues.revision), 1);
       const readyZone = (id: string) =>
         ready(
           () => zone(id),
@@ -286,8 +323,8 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
             ),
         );
       for (const [zoneId, location] of [
-        [cities, cityLocation!],
-        [venues, venueLocation!],
+        [cities.id, cityLocation!],
+        [venues.id, venueLocation!],
       ] as const) {
         const page = privateStatus<ZoneVisit>(await readyZone(zoneId), 200);
         expect(page.reads.r0?.status).toBe(200);
@@ -326,8 +363,9 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
         200,
       );
       expect(protectedClusters.items.map((item) => (item.kind === 'cluster' ? item.count : 0))).toEqual([1]);
-      const protectedZone = privateStatus<ZoneVisit>(await readyZone(venues), 200);
+      const protectedZone = privateStatus<ZoneVisit>(await readyZone(venues.id), 200);
       expect(protectedZone.reads.r0?.body.subjects).toEqual([]);
+      await expectCellCount(() => zoneCells(venues.id, venues.revision), 0);
 
       status(
         await post(fixtures.governor, '/v1/grants:revoke', {
@@ -341,7 +379,9 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       denied(await query({ ...viewport, limit: 1, cursor: cursor! }));
       denied(await query({ ...viewport, mode: 'clusters', zoom: 6 }));
       denied(await post(reader, '/v1/geo/locations:batchGet', { subjectIds: ids }));
-      denied(await zone(venues));
+      denied(await zone(venues.id));
+      expect((await searchCells()).status).toBe(403);
+      expect((await zoneCells(venues.id, venues.revision)).status).toBe(403);
       const after = status<{ paths: Record<string, unknown> }>(
         await fixtures.send(reader, 'GET', '/v1/openapi.json'),
         200,
