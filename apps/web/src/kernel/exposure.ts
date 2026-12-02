@@ -10,6 +10,7 @@ export const operationGroups = {
   'knowledge_document.public_export': 'knowledge_document.public_export',
   'knowledge_document.own_export': 'knowledge_document.own_export',
   'knowledge_document.copy': 'knowledge_document.copy',
+  'knowledge_notebook.collaboration': 'knowledge_collaboration',
   'knowledge_notebook.owned_list': 'knowledge_notebook.owned_list',
   'knowledge_notebook.outline': 'knowledge_notebook.outline',
   'knowledge_notebook.metadata': 'knowledge_notebook.metadata',

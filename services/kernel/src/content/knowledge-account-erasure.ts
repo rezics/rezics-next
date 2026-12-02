@@ -1,5 +1,6 @@
 import { authoritativeTimeValue, commandTime, type CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
+import { purgeKnowledgeCollaborationRoles } from './access-port.ts';
 import { KNOWLEDGE_ANCESTOR_LIMIT } from './knowledge-model.ts';
 import nextNotebook from './knowledge-account-erasure-notebook.sql';
 import markDocument from './knowledge-account-erasure-mark.sql';
@@ -355,6 +356,10 @@ export async function advanceKnowledgeAccountErasure(
       continue;
     }
     if (cursor.phase === 'finish') {
+      const removedRoles = await purgeKnowledgeCollaborationRoles(tx, { route, id: cursor.notebookId }, limit - used);
+      used += removedRoles;
+      found += removedRoles;
+      if (used >= limit) continue;
       // The two header FKs are already deferred; this constant pair contains no manuscript or graph cascade.
       await tx.query(
         'DELETE FROM content.knowledge_structure_revision WHERE route=$1 AND notebook_id=$2 AND revision_id=$3',

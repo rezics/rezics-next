@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, useParams } from '@tanstack/react-router';
-import { KnowledgeNavigationRoute } from '../../../../knowledge/navigation-route';
+import { KnowledgeCollaborationNotebookRoute } from '../../../../knowledge/notebook-collaboration-route';
 import { isKnowledgeId } from '../../../../knowledge/private-knowledge';
 import { m } from '../../../../paraglide/messages.js';
 import { pageHead } from '../../../../shell/head';
@@ -18,5 +18,5 @@ export const Route = createFileRoute('/knowledge/notebooks/$notebookId/')({
 });
 function NotebookOutlineRoute() {
   const { notebookId } = useParams({ from: '/knowledge/notebooks/$notebookId/' });
-  return <KnowledgeNavigationRoute notebookId={notebookId} />;
+  return <KnowledgeCollaborationNotebookRoute notebookId={notebookId} />;
 }
