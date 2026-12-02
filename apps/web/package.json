@@ -46,6 +46,7 @@
     "@rezics/editor": "workspace:*",
     "@rezics/filter": "workspace:*",
     "@rezics/geo-contract": "workspace:*",
+    "@rezics/launcher-contract": "workspace:*",
     "@rezics/money": "workspace:*",
     "@rezics/narrata": "https://github.com/rezics/narrata/releases/download/v0.1.0-alpha.1/rezics-narrata-0.1.0-alpha.1.tgz",
     "@rezics/progress": "workspace:*",
