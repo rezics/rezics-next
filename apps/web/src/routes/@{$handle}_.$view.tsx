@@ -19,6 +19,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { validatePublicOrigin } from '../shell/origin';
 import { projectShareCardPage } from '../media/share-card-page';
+import { profileActivityAddress } from '../accounts/public-profile/activity-search/model';
 import {
   forwardContributionWindow,
   retireContributionWindow,
@@ -51,6 +52,25 @@ const viewLabel = {
   details: () => m.subject_details(),
 };
 
+type AccountViewSearch = {
+  cursor?: string;
+  q?: string | string[];
+  activity?: string | string[];
+  searchCursor?: string | string[];
+};
+
+function activityField(value: unknown): string | string[] | undefined {
+  if (typeof value === 'string') return value.slice(0, 4097);
+  if (Array.isArray(value) && value.length > 1 && value.every((item) => typeof item === 'string'))
+    return value.slice(0, 2).map((item) => item.slice(0, 4097));
+}
+
+function accountViewCursor(view: string, search: string, cursor: string | undefined) {
+  return (view === 'posts' || view === 'discussion') && profileActivityAddress(view, search).active
+    ? undefined
+    : cursor;
+}
+
 export const Route = createFileRoute('/@{$handle}_/$view')({
   staticData: { publicCache: true },
   gcTime: 0,
@@ -58,21 +78,31 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
   remountDeps: ({ params, search }) =>
     params.view === 'collections' ? null : params.view === 'realms' ? search.cursor : undefined,
   shouldReload: ({ params }) => (params.view === 'realms' ? true : undefined),
-  validateSearch: (search: Record<string, unknown>): { cursor?: string } => ({
+  validateSearch: (search: Record<string, unknown>): AccountViewSearch => ({
     ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),
+    ...Object.fromEntries(
+      (['q', 'activity', 'searchCursor'] as const).flatMap((name) => {
+        const value = activityField(search[name]);
+        return value === undefined ? [] : [[name, value]];
+      }),
+    ),
   }),
-  loaderDeps: ({ search }): { cursor: string | undefined } => ({ cursor: search.cursor }),
+  loaderDeps: ({ search }): AccountViewSearch => ({
+    ...(search.cursor === undefined ? {} : { cursor: search.cursor }),
+    ...(search.q === undefined ? {} : { q: search.q }),
+    ...(search.activity === undefined ? {} : { activity: search.activity }),
+    ...(search.searchCursor === undefined ? {} : { searchCursor: search.searchCursor }),
+  }),
   // Realms replaces its native loader page; other named views keep their existing query cache.
   loader: async ({ params, deps: suppliedDeps, location, context }) => {
-    const deps = suppliedDeps as { cursor: string | undefined };
+    const deps = suppliedDeps as AccountViewSearch;
     const view = agentPathView(params.view);
     if (!view) throw notFound();
     const locale = getLocale();
-    // loaderDeps returns exactly this shape; the inferred deps type does not expose it.
-    const { cursor } = deps as { cursor: string | undefined };
     const address = new URL(location.publicHref, 'https://route.local');
     const search = view === 'realms' ? address.search : location.searchStr;
     const hash = view === 'realms' ? address.hash : location.hash;
+    const cursor = accountViewCursor(view, search, deps.cursor);
     const query = agentViewQuery(params.handle, locale, view, cursor, search);
     const page =
       view === 'realms'
@@ -101,7 +131,7 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
       if (typeof window !== 'undefined' && (view === 'posts' || view === 'reviews' || view === 'discussion'))
         forwardContributionWindow({
           owner: { accountId: canonicalAccount.id, view, locale, published: true },
-          cursor: (deps as { cursor: string | undefined }).cursor ?? null,
+          cursor: cursor ?? null,
           fromHref: `${location.pathname}${location.searchStr}${location.hash}`,
           toHref: target.href,
         });
@@ -148,13 +178,14 @@ function NamedAccountViewRoute({
   view: Exclude<ReturnType<typeof agentPathView>, undefined | 'realms' | 'overview'>;
 }) {
   const { handle, view: rawView } = Route.useParams();
-  const { cursor } = Route.useSearch();
+  const { cursor: suppliedCursor } = Route.useSearch();
   const locale = getLocale();
   const router = useRouter();
   const location = useLocation();
   const loaded = Route.useLoaderData();
   const address = new URL(loaded.address, 'https://rezics.invalid');
   const searchStr = loaded.querySearch;
+  const cursor = accountViewCursor(view, searchStr, suppliedCursor);
   const queryClient = useQueryClient();
   const query = agentViewQuery(handle, locale, view, cursor, searchStr);
   const { data, dataUpdatedAt } = useSuspenseQuery({
@@ -217,6 +248,7 @@ function NamedAccountViewRoute({
                 search: location.searchStr,
                 hash: location.hash,
                 retry: () => void router.invalidate(),
+                activitySearch: view === 'posts' || view === 'discussion',
               },
             }
           : {})}

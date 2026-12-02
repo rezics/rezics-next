@@ -1,8 +1,16 @@
 apply plugin: 'com.android.application'
 
+def sharedLinksEnabled = providers.gradleProperty('rezicsSharedLinks').orElse('false').get() == 'true'
+
 android {
     namespace = 'com.rezics.mobile'
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        resValues true
+    }
+    sourceSets {
+        if (sharedLinksEnabled) debug.manifest.srcFile 'src/sharedLinks/AndroidManifest.xml'
+    }
 
     defaultConfig {
         applicationId 'com.rezics.mobile'
@@ -11,6 +19,13 @@ android {
         versionCode 1
         versionName '0.1.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        resValue 'bool', 'rezics_shared_links_enabled', 'false'
+    }
+
+    buildTypes {
+        debug {
+            resValue 'bool', 'rezics_shared_links_enabled', sharedLinksEnabled.toString()
+        }
     }
 }
 

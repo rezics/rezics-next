@@ -17,6 +17,7 @@ import {
   eraseAccountUploadItem,
 } from './account-erasure-uploads.ts';
 import { eraseAccountReactionsPage, type ReactionErasureCursor } from './account-erasure-reactions.ts';
+import { eraseAccountFavoritesPage } from './account-erasure-favorites.ts';
 import { eraseCommunityPollBallotsPage } from './community-poll-erasure.ts';
 import { eraseAccountModerationPage, purgeAccountStatementsPage } from './account-erasure-moderation.ts';
 import type { MediaStorage } from './media-storage.ts';
@@ -31,6 +32,7 @@ const workflow = 'content.account-erasure.step';
 const retentionWorkflow = 'content.account-erasure.retention';
 type Phase =
   | 'close'
+  | 'favorites'
   | 'slow-mode'
   | 'authored'
   | 'knowledge'
@@ -95,7 +97,7 @@ async function start(pool: Pool, accountId: string): Promise<Continuation> {
       await closeErasureFence(tx, accountId);
       await tx.query(
         `INSERT INTO content.account_erasure_progress(route,account_id,step,phase,cursor,erased_at)
-         VALUES ($1,$2,1,'slow-mode',NULL,$3::timestamptz) ON CONFLICT (route,account_id) DO NOTHING`,
+         VALUES ($1,$2,1,'favorites',NULL,$3::timestamptz) ON CONFLICT (route,account_id) DO NOTHING`,
         [home, accountId, status.at],
       );
       return noEffect(null);
@@ -138,6 +140,7 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
           EXISTS(SELECT 1 FROM content.community_poll_ballot_locator WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.report_reporter WHERE route=$1 AND reporter_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.feed_inbox WHERE route=$1 AND account_id=$2) OR
+          EXISTS(SELECT 1 FROM content.favorite WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.thread_reading_position WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.party_locator WHERE route=$1 AND account_id=$2 AND kind <> 'decision')
           AS found`,
@@ -254,7 +257,11 @@ async function step(
   let retentionAt: string | null = null;
   let finished = false;
 
-  if (currentPhase === 'slow-mode') {
+  if (currentPhase === 'favorites') {
+    const page = await eraseAccountFavoritesPage(pool, accountId);
+    found = page.removed;
+    if (!page.more) nextPhase = 'slow-mode';
+  } else if (currentPhase === 'slow-mode') {
     const readyAt = progress.erased_at.getTime() + 30_000;
     if (Date.now() < readyAt) {
       delayMs = readyAt - Date.now();

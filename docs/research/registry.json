@@ -1,6 +1,13 @@
 {
   "reports": [
     {
+      "path": "docs/research/book-discovery-return-astra.md",
+      "topic": "book-discovery-return",
+      "researcher": "gpt-6.2-astra",
+      "state": "adopted",
+      "decision": "apps/web/src/search/README.md#route-query-recovery-and-navigation"
+    },
+    {
       "path": "docs/research/community-platform-comparison-codex.md",
       "topic": "community-platform-comparison",
       "researcher": "codex",

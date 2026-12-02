@@ -2,6 +2,7 @@ import {
   openSourceLicenses,
   type CatalogPackage,
   type CatalogRelease,
+  type LauncherReleaseActivation,
   type PackageKind,
   type Page,
   type ReleaseRef,
@@ -43,6 +44,22 @@ export const openSourceArtifactSchema = v.strictObject({
   platform: v.picklist(['linux', 'win32']),
   arch: v.picklist(['x64', 'arm64']),
 });
+const activationProof = v.strictObject({
+  version: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
+  artifacts: v.pipe(
+    v.array(
+      v.strictObject({
+        platform: openSourceArtifactSchema.entries.platform,
+        arch: openSourceArtifactSchema.entries.arch,
+        size: openSourceArtifactSchema.entries.size,
+        sha256: openSourceArtifactSchema.entries.sha256,
+      }),
+    ),
+    v.minLength(1),
+    v.maxLength(4),
+    v.check((builds) => new Set(builds.map(({ platform, arch }) => `${platform}:${arch}`)).size === builds.length),
+  ),
+});
 const openSourceRelease = v.strictObject({
   ...releaseIdentity,
   compatibility: v.strictObject({ kind: v.literal('native-game') }),
@@ -75,10 +92,19 @@ export class CatalogRequestError extends Error {
 }
 
 /** Bound remote metadata without buffering a potentially unbounded response. */
-export async function getJson(fetcher: typeof fetch, url: URL, cancellation?: AbortSignal): Promise<unknown> {
+export async function getJson(
+  fetcher: typeof fetch,
+  url: URL,
+  cancellation?: AbortSignal,
+  body?: unknown,
+): Promise<unknown> {
   const timeout = AbortSignal.timeout(20_000);
   const response = await fetcher(url, {
-    headers: { accept: 'application/json' },
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body), cache: 'no-store' as const }),
+    headers: {
+      accept: 'application/json',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
     signal: cancellation ? AbortSignal.any([cancellation, timeout]) : timeout,
     redirect: 'error',
   });
@@ -154,5 +180,17 @@ export class Catalog {
       throw new Error('The catalog returned a different release.');
     }
     return found;
+  }
+
+  async releaseActivation(activation: LauncherReleaseActivation, signal?: AbortSignal) {
+    const url = new URL('handoff/resolve', this.base);
+    try {
+      return v.parse(activationProof, await getJson(this.fetcher, url, signal, activation));
+    } catch (error) {
+      if (error instanceof CatalogRequestError && [400, 401, 403, 404].includes(error.status)) {
+        throw new Error('This Launcher link is invalid or expired. Prepare a new link on the release page.');
+      }
+      throw error;
+    }
   }
 }

@@ -3,10 +3,10 @@ WITH input AS NOT MATERIALIZED (
 )
 INSERT INTO content.notice (
   route, recipient_id, notice_id, kind, actor_id, thread_id, post_id,
-  decision_id, report_id, source_id, created_at
+  decision_id, report_id, source_id, created_at, geo_context
 )
 SELECT item.route, item.recipient_id, item.notice_id, item.kind, item.actor_id, item.thread_id, item.post_id,
-       item.decision_id, item.report_id, item.source_id, item.created_at
+       item.decision_id, item.report_id, item.source_id, item.created_at, item.geo_context
 FROM jsonb_to_recordset(:notices::jsonb) AS item(
   route integer,
   recipient_id uuid,
@@ -18,7 +18,8 @@ FROM jsonb_to_recordset(:notices::jsonb) AS item(
   decision_id uuid,
   report_id uuid,
   source_id uuid,
-  created_at timestamptz
+  created_at timestamptz,
+  geo_context jsonb
 )
 CROSS JOIN input
 WHERE item.route >= input.partition * 16

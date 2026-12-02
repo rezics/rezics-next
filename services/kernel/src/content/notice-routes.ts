@@ -23,6 +23,7 @@ import {
   markNoticesSeen,
   readNoticeInboxItem,
 } from './notice-inbox.ts';
+import type { GeoNoticeDisclosure } from './notice-disclosure.ts';
 import { AvatarSummarySchema, strictContentSchema } from './schemas.ts';
 import {
   clearConversationNoticeMute,
@@ -37,6 +38,7 @@ export type Dependencies = {
   tokens: KeyRing;
   routeKey: Uint8Array;
   clock: () => Date;
+  geoNoticeDisclosure?: GeoNoticeDisclosure;
 };
 const params = t.Object({ accountId: t.String() }, { additionalProperties: false });
 const noticeParams = t.Object({ accountId: t.String(), noticeId: t.String() }, { additionalProperties: false });
@@ -101,6 +103,7 @@ function item() {
         t.Literal('mention'),
         t.Literal('thread_watch'),
         t.Literal('board_activity'),
+        t.Literal('geo_subscription'),
         t.Literal('moderation_decision'),
       ]),
       createdAt: t.String(),
@@ -135,7 +138,7 @@ function item() {
         t.Object(
           {
             state: t.Literal('system'),
-            displayName: t.Literal('Moderation team'),
+            displayName: t.Union([t.Literal('Moderation team'), t.Literal('Geographic subscriptions')]),
             handle: t.Null(),
             avatar: t.Null(),
             avatarUrl: t.Null(),
@@ -151,6 +154,7 @@ function item() {
           boardId: t.Union([t.String(), t.Null()]),
           threadTitle: t.Union([t.String(), t.Null()]),
           boardTitle: t.Union([t.String(), t.Null()]),
+          subjectId: t.Optional(t.String()),
         },
         { additionalProperties: false },
       ),
@@ -160,6 +164,7 @@ function item() {
           open: t.Union([
             t.Object({ kind: t.Literal('board'), boardId: t.String() }, { additionalProperties: false }),
             t.Object({ kind: t.Literal('thread'), threadId: t.String() }, { additionalProperties: false }),
+            t.Object({ kind: t.Literal('subject'), subjectId: t.String() }, { additionalProperties: false }),
             t.Object(
               { kind: t.Literal('thread_post'), threadId: t.String(), postId: t.String() },
               { additionalProperties: false },
@@ -382,6 +387,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
                 actor,
                 deadline: job.deadline,
                 now: dependencies.clock,
+                ...(dependencies.geoNoticeDisclosure ? { geoNoticeDisclosure: dependencies.geoNoticeDisclosure } : {}),
               },
               accountId,
               {
@@ -424,6 +430,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
                 actor,
                 deadline: job.deadline,
                 now: dependencies.clock,
+                ...(dependencies.geoNoticeDisclosure ? { geoNoticeDisclosure: dependencies.geoNoticeDisclosure } : {}),
               },
               accountId,
               noticeId,
@@ -461,6 +468,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
                 actor,
                 deadline: job.deadline,
                 now: dependencies.clock,
+                ...(dependencies.geoNoticeDisclosure ? { geoNoticeDisclosure: dependencies.geoNoticeDisclosure } : {}),
               },
               accountId,
             ),

@@ -11,6 +11,7 @@ import { COMMUNITY_EVENTS } from '../community/events.ts';
 import { contentDeclaredEvents } from '../content/declared-catalogue.ts';
 import { FOOTPRINT_EVENTS } from '../footprint/events.ts';
 import { LIBRARY_EVENTS } from '../library/events.ts';
+import { GEO_SUBSCRIPTION_EVENTS } from '../library/geo-subscription-events.ts';
 import { launcherEvents } from '../launcher/events.ts';
 import { RATING_EVENTS } from '../rating/events.ts';
 import { IDENTITY_SCOPE_PREARM_EVENTS, SEMANTIC_EVENTS } from '../semantic/events.ts';
@@ -44,6 +45,7 @@ function productEventTypes() {
         ...PLACE_EVENTS,
         ...GEO_SUBSCRIPTION_EVENTS,
         ...LIBRARY_EVENTS,
+        ...GEO_SUBSCRIPTION_EVENTS,
         ...launcherEvents(),
         ...RATING_EVENTS(),
         ...SEMANTIC_EVENTS,

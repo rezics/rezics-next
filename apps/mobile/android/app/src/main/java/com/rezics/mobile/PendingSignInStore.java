@@ -37,21 +37,25 @@ final class PendingSignInStore {
     private static final Object LOCK = new Object();
 
     private final AtomicFile file;
-    private final String origin;
+    private final MobileLinks links;
     private final byte[] associatedData;
 
-    PendingSignInStore(Context context, String origin) {
-        this(context.getNoBackupFilesDir(), origin);
+    PendingSignInStore(Context context, String origin, MobileLinks links) {
+        this(context.getNoBackupFilesDir(), origin, links);
     }
 
     PendingSignInStore(File noBackupDirectory, String origin) {
-        this.origin = origin;
+        this(noBackupDirectory, origin, new MobileLinks(origin));
+    }
+
+    private PendingSignInStore(File noBackupDirectory, String origin, MobileLinks links) {
+        this.links = links;
         file = new AtomicFile(new File(noBackupDirectory, FILE_NAME));
         associatedData = (KEY_ALIAS + "\n" + origin).getBytes(StandardCharsets.UTF_8);
     }
 
     boolean save(NativeSignIn.Pending pending) {
-        if (!validPending(pending, new MobileLinks(origin))) return false;
+        if (!validPending(pending, links)) return false;
         synchronized (LOCK) {
             try {
                 JSONObject payload = new JSONObject().put("attempt", pending.attempt())
@@ -168,6 +172,6 @@ final class PendingSignInStore {
     private static boolean validPending(NativeSignIn.Pending pending, MobileLinks links) {
         return pending != null && pending.isLive(System.currentTimeMillis())
             && NativeSignIn.isSecret(pending.attempt()) && NativeSignIn.isSecret(pending.verifier())
-            && links.frozenReaderPath(pending.readerPath()) != null;
+            && links.nativeReturnPath(pending.readerPath()) != null;
     }
 }

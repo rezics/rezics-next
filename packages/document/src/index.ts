@@ -1,3 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
 export * from './snapshot.ts';
 export { fromMarkdown } from './markdown.ts';
+export { textSnapshotFromDom } from './text-dom.ts';

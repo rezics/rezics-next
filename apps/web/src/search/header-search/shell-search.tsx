@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { getLocale } from '../../paraglide/runtime.js';
 import { searchFormFields, searchLoaderDeps } from '../search-params';
@@ -17,6 +17,11 @@ import { currentHeaderSearchSession, headerSearchSessionKey, observeHeaderSearch
 import { useHeaderSearchPreset } from './preset';
 import { isGeneralSearchPath, searchOverlayAt, searchOverlayHref } from '../search-overlay-address';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../search-input/intake';
+import {
+  admitSearchReturnComposer,
+  isSearchResultReturning,
+  retireSearchResultReturn,
+} from '../search-window/result-return';
 
 const Overlay = lazy(() => import('../search-overlay').then(({ SearchOverlay }) => ({ default: SearchOverlay })));
 
@@ -24,6 +29,7 @@ const Overlay = lazy(() => import('../search-overlay').then(({ SearchOverlay }) 
 export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; compact?: boolean } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
+  const router = useRouter();
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   const preset = useHeaderSearchPreset();
@@ -31,16 +37,18 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
   const client = useQueryClient();
   const readSession = useCallback(() => currentHeaderSearchSession(client), [client]);
   const observeSession = useCallback((retire: () => void) => observeHeaderSearchSession(client, retire), [client]);
+  useEffect(() => observeSession(() => retireSearchResultReturn(router)), [observeSession, router]);
   const bucket = recentBucket(session.state, session.subject);
   const history = useRecentHistory(bucket);
   const pageScope = scope ?? preset?.scope;
   useEffect(() => {
     if (pageScope) history.remember('', pageScope);
   }, [pageScope, bucket]);
-  const overlay = hydrated ? searchOverlayAt(location.publicHref) : undefined;
+  const address = searchOverlayAt(location.publicHref);
+  const overlay = hydrated ? address : undefined;
   const host = location.publicHref.split('#')[0]!;
   const previousHost = useRef(host);
-  if (!overlay) previousHost.current = location.publicHref;
+  if (!address) previousHost.current = location.publicHref;
   const committed = Boolean(overlay || preset?.committed);
   const params = overlay
     ? location.publicHref.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT
@@ -107,6 +115,9 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
         overlay
           ? {
               historyKey: JSON.stringify([location.state.__TSR_key ?? location.href, headerSearchSessionKey(session)]),
+              ...(isSearchResultReturning(router)
+                ? { admitReturnComposer: (composer: HTMLElement) => admitSearchReturnComposer(router, composer) }
+                : {}),
               results: (
                 <Suspense
                   fallback={
