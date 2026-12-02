@@ -129,7 +129,7 @@ function Recovery({
   if (!credential()) return null;
   const result = read.kind === 'observed' ? read.result : undefined;
   return (
-    <section aria-labelledby={headingId} className="min-w-0 space-y-3 rounded-xl border p-4">
+    <section aria-labelledby={headingId} className="min-w-0 space-y-3 border-t border-border pt-4">
       <h2 ref={heading} id={headingId} tabIndex={-1} className="text-lg font-semibold">
         {m.proposal_recovery_title({}, o)}
       </h2>

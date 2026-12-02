@@ -531,7 +531,7 @@ function ImportedRatingSources({
       : value;
   };
   return (
-    <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
+    <ul className="min-w-0 divide-y divide-border">
       {statistics.map((item) => {
         const href = sourceObservationHref(sourcesHref, item.source, item.observation?.digest);
         return (
@@ -539,7 +539,7 @@ function ImportedRatingSources({
             key={`${item.source}:${item.sourceRecordId ?? ''}`}
             data-slot="imported-score"
             data-provider={item.source}
-            className="min-w-0 space-y-2 rounded-lg border p-4 wrap-anywhere"
+            className="min-w-0 space-y-2 py-3 wrap-anywhere"
           >
             <h4 className="font-semibold">{providerStatisticLabel(item.source)}</h4>
             <p className="text-muted-foreground">
@@ -647,11 +647,7 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
   const rows = (items: Comparison[]) =>
     items.map(({ realm, figure: item }) => (
       <li key={realm.id} data-slot="rating-comparison" className="min-w-0">
-        <ContentItemFrame
-          as="div"
-          data-slot="content-item-frame"
-          className="min-w-0 space-y-2 rounded-lg border p-4 wrap-anywhere"
-        >
+        <ContentItemFrame as="div" data-slot="content-item-frame" className="min-w-0 space-y-2 py-3 wrap-anywhere">
           <ContentItemHeading level={3} className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl">
             {realm.name}
           </ContentItemHeading>
@@ -662,10 +658,14 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
   return (
     <details data-slot="rating-comparisons" className="text-sm">
       <DisclosureSummary className={summaryClass}>{m.subject_ratings_comparisons({}, options)}</DisclosureSummary>
-      <ul className="mt-3 grid gap-4 sm:grid-cols-2">{rows(initial)}</ul>
+      <ul className="mt-3 divide-y divide-border">{rows(initial)}</ul>
       {remaining.length > 0 && (
         <>
-          <ul id={`${id}-more-comparisons`} hidden={!expanded} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <ul
+            id={`${id}-more-comparisons`}
+            hidden={!expanded}
+            className="divide-y divide-border border-t border-border"
+          >
             {expanded && rows(remaining)}
           </ul>
           <Button

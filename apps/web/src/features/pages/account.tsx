@@ -161,7 +161,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
   const hasSecondaryDetails =
     Boolean(profile.verified && profile.subject) || profile.automated || profile.operated || links.length > 0;
   return (
-    <div data-slot="agent-profile-card" className="rounded-lg border border-border bg-card p-4 sm:p-6">
+    <div data-slot="agent-profile-card" className="min-w-0">
       <div
         data-slot="agent-header"
         className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-6"

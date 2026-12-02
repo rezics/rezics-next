@@ -361,7 +361,7 @@ function ConceptWorksVisit({
       )}
 
       {read.works?.state === 'available' && roleAvailableForRoute(read, route) && route.scheme && (
-        <details className="rounded-lg border border-border/60 p-3" open={!!route.conditionText}>
+        <details className="border-t border-border/60 pt-3" open={!!route.conditionText}>
           <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
             {m.concept_tagged_works_additional({}, options)}
           </NativeDisclosureSummary>

@@ -119,7 +119,7 @@ export function MusicLocationWindow({
   };
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={disabled}>
-      <div className="min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5">
+      <div className="min-w-0 space-y-3">
         {selectedDescriptor ? (
           <p data-slot="music-location-selected" className="min-w-0">
             <span className="font-medium">{m.music_location_selected({}, options)}</span>{' '}
@@ -156,7 +156,7 @@ export function MusicLocationWindow({
       </div>
       {page ? (
         <section
-          className="min-w-0 space-y-4 rounded-lg border border-border p-4 sm:p-5"
+          className="min-w-0 space-y-4 border-t border-border pt-4"
           aria-label={retained ? m.music_location_retained({}, options) : m.music_location_accepted({}, options)}
         >
           <header className="min-w-0 space-y-2">
@@ -194,7 +194,7 @@ export function MusicLocationWindow({
                 </p>
               ) : null}
               {!page.rows.length ? <p role="status">{m.music_location_empty({}, options)}</p> : null}
-              <ul className="min-w-0 space-y-3 sm:space-y-4">
+              <ul className="min-w-0 divide-y divide-border">
                 {page.rows.map((row) => {
                   const summary = row.summary;
                   const type = summary ? page.types[summary.type] : undefined;
@@ -206,10 +206,7 @@ export function MusicLocationWindow({
                     : undefined;
                   return (
                     <li key={`${row.holder}:${row.statementId}`} data-slot="music-location-row" className="min-w-0">
-                      <ContentItemFrame
-                        as="div"
-                        className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4 [overflow-wrap:anywhere] sm:p-5"
-                      >
+                      <ContentItemFrame as="div" className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]">
                         <header className="min-w-0 space-y-2">
                           <h3 className="text-base font-semibold" lang={summary?.label?.language}>
                             {summary?.label?.value || m.work_parts_unresolved({}, options)}
@@ -256,7 +253,7 @@ export function MusicLocationWindow({
                             {m.work_parts_assertion_unavailable({}, options)}
                           </p>
                         ) : null}
-                        <details className="min-w-0 rounded-lg border border-border p-3">
+                        <details className="min-w-0 border-t border-border pt-3">
                           <NativeDisclosureSummary className={`${action} cursor-pointer font-medium`}>
                             {m.sources_citations({}, options)}
                           </NativeDisclosureSummary>
@@ -332,7 +329,7 @@ export function MusicLocationWindow({
         </section>
       ) : null}
       {failure || reading.refreshing || reading.refreshFailed ? (
-        <section className="min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5">
+        <section className="min-w-0 space-y-3">
           {reading.refreshing ? (
             <div aria-live="polite" aria-atomic="true">
               <p role="status">{m.music_location_refreshing({}, options)}</p>

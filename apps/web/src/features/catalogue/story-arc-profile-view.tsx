@@ -377,7 +377,7 @@ function StoryArcProfileLive({
           ref={resultBoundary}
           tabIndex={-1}
           aria-label={arc ? m.story_arc_identity({}, o) : m.story_arc_create({}, o)}
-          className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-6"
+          className="space-y-3"
         >
           {current && arc ? (
             <>
@@ -514,7 +514,7 @@ function StoryArcProfileLive({
           ref={workBoundary}
           tabIndex={-1}
           aria-label={m.story_arc_work({}, o)}
-          className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
+          className="space-y-4 border-t border-border pt-4"
         >
           <h2 className="text-xl font-semibold">{m.story_arc_work({}, o)}</h2>
           <p>{m.story_arc_work_help({}, o)}</p>

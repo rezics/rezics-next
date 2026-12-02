@@ -1227,7 +1227,7 @@ function AdmittedPresentationViewEditor({
       <section
         aria-labelledby="curation-advice-heading"
         aria-live="polite"
-        className="space-y-3 rounded-xl border border-border bg-card p-4"
+        className="space-y-3 border-t border-border pt-4"
       >
         <h2 id="curation-advice-heading" className="font-semibold">
           {m.curation_advice_heading({}, options)}
@@ -1264,7 +1264,7 @@ function AdmittedPresentationViewEditor({
         </Button>
       </section>
       {message && (
-        <p role="status" className="rounded-lg border border-border bg-card p-4">
+        <p role="status" className="text-sm text-muted-foreground">
           {message}
         </p>
       )}
@@ -1362,7 +1362,7 @@ function AdmittedPresentationViewEditor({
           </Button>
         </div>
         <section
-          className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4"
+          className="min-w-0 space-y-4 border-t border-border pt-4"
           aria-label={m.curation_templates({}, options)}
         >
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -1492,11 +1492,7 @@ function AdmittedPresentationViewEditor({
                 {m.curation_close({}, options)}
               </Button>
             </div>
-            <div
-              className="overflow-auto rounded-xl border border-border bg-card [&_h1]:font-sans"
-              style={editorTheme}
-              inert={busy}
-            >
+            <div className="overflow-auto rounded-xl bg-card [&_h1]:font-sans" style={editorTheme} inert={busy}>
               <ClientOnly fallback={loading}>
                 <Suspense fallback={loading}>
                   <PageEditor
@@ -1543,7 +1539,7 @@ function AdmittedPresentationViewEditor({
             {selection.template.scope}: {selection.template.key ?? m.curation_generic({}, options)}
           </Button>
         )}
-        <form className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4" onSubmit={addTemplate}>
+        <form className="min-w-0 space-y-3 border-t border-border pt-4" onSubmit={addTemplate}>
           <h2 className="font-semibold">{m.curation_add({}, options)}</h2>
           <p id={`${formId}-add-hint`} className="text-sm text-muted-foreground">
             {m.curation_add_hint({}, options)}

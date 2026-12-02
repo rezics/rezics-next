@@ -332,11 +332,7 @@ export function SubjectCommunityRegion({
       )}
       {empty && (
         <div
-          className={
-            !compact
-              ? 'space-y-2 rounded-lg border p-5 text-sm text-muted-foreground'
-              : 'space-y-2 text-sm text-muted-foreground'
-          }
+          className={!compact ? 'space-y-2 text-sm text-muted-foreground' : 'space-y-2 text-sm text-muted-foreground'}
         >
           <p>
             {next

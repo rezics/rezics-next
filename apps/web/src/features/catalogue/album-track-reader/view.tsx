@@ -272,7 +272,7 @@ export function AlbumTrackWindow({
       ) : null}
       {page && page.stream ? (
         <>
-          <dl className="grid min-w-0 gap-2 rounded-lg border border-border p-3 sm:grid-cols-2">
+          <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
             <div className="min-w-0">
               <dt className="text-sm text-muted-foreground">{m.album_tracks_title({}, o)}</dt>
               <dd className="[overflow-wrap:anywhere]">
@@ -368,7 +368,7 @@ export function AlbumTrackWindow({
                     id={inspectionId}
                     role="region"
                     aria-labelledby={inspectionHeadingId}
-                    className="min-w-0 space-y-4 rounded-lg border border-border p-4"
+                    className="min-w-0 space-y-4 border-t border-border pt-4"
                   >
                     <header className="flex min-w-0 items-start justify-between gap-3">
                       <h3
@@ -455,7 +455,7 @@ export function AlbumTrackWindow({
                             ))}
                           </dl>
                         ) : null}
-                        <details className="min-w-0 rounded-lg border border-border p-3">
+                        <details className="min-w-0 border-t border-border pt-3">
                           <NativeDisclosureSummary className={`${action} cursor-pointer`}>
                             {m.sources_citations({}, o)}
                           </NativeDisclosureSummary>
@@ -482,7 +482,7 @@ export function AlbumTrackWindow({
                     ) : (
                       <p>{m.work_parts_assertion_unavailable({}, o)}</p>
                     )}
-                    <details className="min-w-0 rounded-lg border border-border p-3">
+                    <details className="min-w-0 border-t border-border pt-3">
                       <NativeDisclosureSummary className={`${action} cursor-pointer`}>
                         {m.catalogue_technical_details({}, o)}
                       </NativeDisclosureSummary>

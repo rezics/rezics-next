@@ -215,11 +215,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
     generic: m.presentation_preview_scope_generic,
   };
   return (
-    <section
-      aria-labelledby={titleId}
-      aria-describedby={helpId}
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
-    >
+    <section aria-labelledby={titleId} aria-describedby={helpId} className="min-w-0 space-y-4">
       <header className="space-y-2">
         <h2 id={titleId} className="text-xl font-semibold wrap-anywhere">
           {m.presentation_preview_title({}, o)}
@@ -339,7 +335,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
               result={result}
             />
           </div>
-          <details className="min-w-0 rounded-lg border border-border p-3">
+          <details className="min-w-0 border-t border-border pt-3">
             <DisclosureSummary className={`${summaryClassName} font-medium`}>
               {m.presentation_editor_preview_details({}, o)}
             </DisclosureSummary>
@@ -391,7 +387,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
               {m.presentation_preview_head_help({}, o)}
             </p>
           </details>
-          <details className="min-w-0 rounded-lg border border-border p-3">
+          <details className="min-w-0 border-t border-border pt-3">
             <DisclosureSummary id={documentId} className={`${summaryClassName} font-medium`}>
               {m.presentation_preview_document({}, o)}
             </DisclosureSummary>

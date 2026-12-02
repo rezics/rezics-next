@@ -109,7 +109,7 @@ function CharacterWorkAppearance({
   const SpoilerGate = presentation.SpoilerGate;
   const content = (
     <article
-      className="min-w-0 space-y-3 rounded-lg border border-border p-3 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 border-t border-border pt-3 [overflow-wrap:anywhere]"
       data-work-statement={row.statement}
       data-work-holder={row.statement ? row.holder : undefined}
     >

@@ -35,7 +35,7 @@ export function ContextNavigation({
     <nav
       data-slot="page-context"
       aria-label={m.subject_context_navigation({}, o)}
-      className="min-w-0 space-y-3 rounded-lg border border-border p-4 text-sm"
+      className="min-w-0 space-y-3 border-t border-border pt-4 text-sm"
     >
       <p className="font-medium break-words">
         {selected ? m.subject_context_selected({ title: selected.title }, o) : m.subject_context_global({}, o)}

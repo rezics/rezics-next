@@ -366,14 +366,14 @@ function GameWindow({
           {m.subject_section_more({ label: m.subject_editions({}, o) }, o)}
         </GameDestination>
       ) : null}
-      <details data-slot="game-release-destination" className="min-w-0 rounded-lg border border-border">
-        <NativeDisclosureSummary className="px-4 py-3 text-sm font-medium text-primary">
+      <details data-slot="game-release-destination" className="min-w-0 border-t border-border">
+        <NativeDisclosureSummary className="py-3 text-sm font-medium text-primary">
           {m.subject_editions({}, o)}
         </NativeDisclosureSummary>
         <section
           key={window.revision}
           aria-label={m.subject_editions({}, o)}
-          className="min-w-0 space-y-4 border-t border-border px-4 py-4 sm:px-5"
+          className="min-w-0 space-y-4 border-t border-border py-4"
           data-slot="game-editions"
         >
           <p className="text-sm text-muted-foreground">{m.game_reader_editions_scope({}, o)}</p>
@@ -386,7 +386,7 @@ function GameWindow({
           ) : (
             <>
               {page.workReleaseCards?.state !== 'available' ? (
-                <div role="status" className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+                <div role="status" className="space-y-3 rounded-md bg-muted/30 p-3">
                   <p>{m.game_reader_compare_unavailable({}, o)}</p>
                   <button
                     type="button"
@@ -541,7 +541,7 @@ function GameWindow({
       {page ? (
         <div className="space-y-5">
           {!compact && !lead ? (
-            <div className="min-w-0 space-y-2 rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
+            <div className="min-w-0 space-y-2">
               <p className="break-words text-lg font-semibold">
                 <span lang={page.grain.lang ?? undefined}>{page.grain.text}</span> ·{' '}
                 <span lang={label?.lang ?? undefined}>{label?.text}</span>
@@ -655,7 +655,7 @@ function GameWindow({
             </NativeDisclosureSummary>
             <p className="text-sm text-muted-foreground">{m.game_reader_scope({}, o)}</p>
             <p className="text-sm text-muted-foreground">{m.game_reader_return({}, o)}</p>
-            <div className="rounded-lg border border-border p-3 space-y-2" data-slot="game-window-address">
+            <div className="min-w-0 space-y-2 pt-3" data-slot="game-window-address">
               <p>
                 {busy
                   ? m.game_reader_requested({}, o)

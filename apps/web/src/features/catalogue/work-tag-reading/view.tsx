@@ -69,7 +69,7 @@ function TagDetails({
   }
 
   return (
-    <div className="grid min-w-0 gap-2 rounded-md border border-border/70 p-3">
+    <div className="grid min-w-0 gap-2 border-t border-border/70 pt-3">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <a
           data-tag-action="browse"

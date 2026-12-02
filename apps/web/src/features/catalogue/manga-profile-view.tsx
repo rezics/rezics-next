@@ -1088,7 +1088,7 @@ function MangaCreateReviewView({
       data-manga-create-review
       tabIndex={-1}
       aria-label={m.catalogue_create_review_title({}, o)}
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ContentItemHeading className="font-sans text-xl font-semibold">
         {m.catalogue_create_review_title({}, o)}

@@ -335,7 +335,7 @@ function ProducerHistoryPageLive({
                   {m.producer_history_restart({}, o)}
                 </Button>
               </div>
-              <section className="space-y-3 rounded-lg border border-border p-4">
+              <section className="space-y-3 border-t border-border pt-4">
                 <h2 className="font-sans text-lg font-semibold">{m.producer_history_correct({}, o)}</h2>
                 <EntityPicker
                   label={m.producer_history_follow({}, o)}

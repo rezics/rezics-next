@@ -268,7 +268,7 @@ function NameGroup({
     Math.min(page, Math.max(0, Math.ceil(group.names.length / PEOPLE_NAME_ROW_WINDOW) - 1)) * PEOPLE_NAME_ROW_WINDOW;
   return (
     <details
-      className="min-w-0 rounded-md border border-border p-3"
+      className="min-w-0 border-t border-border pt-3"
       data-name-language={group.language}
       data-name-index={index}
       data-name-page={offset / PEOPLE_NAME_ROW_WINDOW}

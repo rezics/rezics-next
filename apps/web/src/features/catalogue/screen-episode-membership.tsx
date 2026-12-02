@@ -193,7 +193,7 @@ export function ScreenEpisodeResult({
   const returnHref = seriesPartsHref(series, locale, journey.id);
   const showLink = journey.stage === 'unlinked';
   return (
-    <section className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6" role="status">
+    <section className="min-w-0 space-y-4 rounded-xl bg-muted/30 p-4 sm:p-6" role="status">
       <h2 className="font-sans text-lg font-semibold">{m.screen_episode_created({}, o)}</h2>
       {journey.stage === 'unread' && <p>{m.screen_episode_unread({}, o)}</p>}
       {journey.stage === 'unlinked' && <p>{m.screen_episode_unlinked({}, o)}</p>}

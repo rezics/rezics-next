@@ -46,7 +46,7 @@ export function StoryArcCreateReview({
     <section
       data-slot="story-arc-create-review"
       aria-label={m.story_arc_create_review_title({}, o)}
-      className="min-w-0 space-y-4 rounded-xl border border-border p-4 [overflow-wrap:anywhere] sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
     >
       <h2 className="text-xl font-semibold">{m.story_arc_create_review_title({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.story_arc_create_review_intro({}, o)}</p>

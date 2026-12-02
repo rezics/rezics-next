@@ -334,7 +334,7 @@ function QuotationStatement({
   const document = text.body?.ok ? text.body.document : undefined;
   return (
     <section
-      className="min-w-0 space-y-3 rounded-md border p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
       aria-label={`${m.quotation_text({}, o)}${text.language ? ` (${text.language})` : ''}`}
     >
       <h3 className="font-medium">{m.quotation_text({}, o)}</h3>

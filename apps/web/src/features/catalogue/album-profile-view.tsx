@@ -455,7 +455,7 @@ function AlbumCorrectionWorkspaceLive({
       {visible && (
         <section
           aria-label={m.album_identity({}, o)}
-          className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+          className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-4"
         >
           <h2
             className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-2xl font-semibold"

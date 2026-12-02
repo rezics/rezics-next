@@ -223,7 +223,7 @@ export function AccountList({ props, spec }: { props: Record<string, unknown>; s
             {title}
           </h2>
           {actionView ? spec.recovery?.(items, value.locale) : null}
-          <Empty className="border p-6">
+          <Empty className="p-6">
             <EmptyHeader>
               <EmptyTitle className="sr-only">{title}</EmptyTitle>
               <EmptyDescription>{m.agent_empty({}, { locale: value.locale as never })}</EmptyDescription>

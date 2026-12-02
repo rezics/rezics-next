@@ -158,11 +158,7 @@ export function WorkPartsOrderingBoard({
   }, [discard]);
   if (!page.length && !drafts.some((draft) => draft.command || draft.result)) return null;
   return (
-    <section
-      data-ordering-board
-      className="min-w-0 space-y-4 rounded-lg border border-border p-4"
-      aria-labelledby={titleId}
-    >
+    <section data-ordering-board className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={titleId}>
       <ContentItemHeading id={titleId} level={2} className="font-sans text-lg font-semibold">
         {m.work_parts_order_title({}, o)}
       </ContentItemHeading>
@@ -316,7 +312,7 @@ export function WorkPartsOrderingBoard({
         <div
           role="group"
           aria-label={m.work_parts_order_discard({}, o)}
-          className="space-y-2 rounded-lg border border-border p-3"
+          className="space-y-2 rounded-lg bg-muted/40 p-3"
         >
           <p>{m.work_parts_order_discard_confirm({}, o)}</p>
           <div className="flex flex-wrap gap-2">

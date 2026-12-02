@@ -833,7 +833,7 @@ function CreateSubjectFormLive({
           ref={outcome}
           tabIndex={-1}
           role="status"
-          className="space-y-4 rounded-xl border border-border bg-card p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+          className="space-y-4 rounded-xl bg-muted/30 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
         >
           <p className="font-medium">{m.catalogue_create_created({}, options)}</p>
           <p className="min-w-0 break-all">
@@ -947,7 +947,7 @@ function CreateSubjectFormLive({
                 <fieldset
                   key={index}
                   disabled={draftDisabled || !typeEditable}
-                  className="grid min-w-0 gap-x-6 gap-y-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:p-5"
+                  className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
                 >
                   <legend className="max-w-full px-1 text-base font-semibold">
                     {m.catalogue_create_terms({}, options)}
@@ -1391,7 +1391,7 @@ function CreateSubjectFormLive({
             </form>
           )}
           {!profile && (
-            <details className="rounded-xl border border-border p-4">
+            <details className="border-t border-border pt-4">
               <NativeDisclosureSummary className="cursor-pointer content-center font-medium">
                 {m.facts_other_editors({}, options)}
               </NativeDisclosureSummary>

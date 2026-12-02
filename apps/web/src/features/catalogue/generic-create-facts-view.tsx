@@ -332,7 +332,7 @@ export function GenericCreateReview({
   return (
     <section
       data-generic-create-review
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+      className="min-w-0 space-y-4 border-t border-border pt-4"
       aria-label={m.catalogue_create_review_title({}, options)}
     >
       <ContentItemHeading level={2} className="text-lg font-semibold">
@@ -394,7 +394,7 @@ export function GenericCreateReview({
         {!Object.keys(item.statements ?? {}).length && <p>{m.catalogue_create_review_terms_only({}, options)}</p>}
       </div>
       {!!omitted.length && (
-        <div role="status" className="min-w-0 space-y-2 rounded-lg border border-border p-3">
+        <div role="status" className="min-w-0 space-y-2 text-sm text-muted-foreground">
           {omitted.map((fact) => (
             <p key={fact.holder} className="break-words">
               {pageText(properties[fact.property]?.labels, locale).text || fact.property}: {fact.property}.{' '}
@@ -569,7 +569,7 @@ export function GenericCreateFactsWorkspace({
         </p>
       )}
       {specializedPath ? (
-        <div role="status" className="min-w-0 space-y-3 rounded-lg border border-border p-4">
+        <div role="status" className="min-w-0 space-y-3 rounded-lg bg-muted/30 p-4">
           <p>{m.catalogue_create_specialized_notice({}, options)}</p>
           <a
             className={buttonVariants({ variant: 'outline' })}
@@ -664,7 +664,7 @@ export function GenericCreateFactsWorkspace({
                 id={targetId}
                 key={fact.holder}
                 disabled={disabled}
-                className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5"
+                className="min-w-0 space-y-3 border-t border-border pt-4"
                 aria-invalid={!!targetFeedback.length || undefined}
               >
                 <legend

@@ -577,7 +577,7 @@ function PartEditor({
     <ContentItemFrame
       as="div"
       data-statement-addition={localKey}
-      className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-3 [overflow-wrap:anywhere] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start"
+      className="grid min-w-0 gap-3 border-t border-border pt-3 [overflow-wrap:anywhere] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start"
     >
       <p className="min-w-0 font-medium leading-snug">
         {pageText(read.release.properties[part.property.id]?.labels, locale).text ||
@@ -955,7 +955,7 @@ export function StatementFields({
       <div
         role="group"
         aria-label={title}
-        className="mt-2 min-w-0 space-y-2 rounded-md border border-border p-3 [overflow-wrap:anywhere]"
+        className="mt-2 min-w-0 space-y-2 rounded-md bg-muted/30 p-3 [overflow-wrap:anywhere]"
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
           event.preventDefault();
@@ -1002,7 +1002,7 @@ export function StatementFields({
       {!referencesOnly && (
         <>
           <section {...section('fact')} className={sectionClassName}>
-            <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4">
+            <ContentItemFrame as="div" className="min-w-0 space-y-3">
               <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
                 {creation ? m.correction_value({}, o) : m.correction_replacement({}, o)}
               </ContentItemHeading>
@@ -1109,7 +1109,7 @@ export function StatementFields({
             }}
             data-statement-addition={identity(reference).key}
             tabIndex={-1}
-            className={`${sectionClassName} border border-border bg-card p-4`}
+            className={`${sectionClassName} border-t border-border pt-4`}
           >
             <legend className="max-w-full whitespace-normal px-1 text-sm font-medium [overflow-wrap:anywhere]">
               {m.correction_references({}, o)} {index + 1}
@@ -1532,7 +1532,7 @@ function StatementEditorLive({
         >
           {current.source && (
             <section className="min-w-0 [overflow-wrap:anywhere]">
-              <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+              <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-4">
                 <ContentItemHeading level={2} className={headingClassName}>
                   {m.candidate_current({}, o)} · {pageText(definition?.labels, locale).text}
                 </ContentItemHeading>

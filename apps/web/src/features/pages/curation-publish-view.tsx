@@ -341,9 +341,9 @@ export function CurationProfileComparison({
     return [...sections].map(([section, entries]) => (
       <section key={section} className="min-w-0 space-y-2">
         <h4 className="font-semibold [overflow-wrap:anywhere]">{section}</h4>
-        <dl className="space-y-3">
+        <dl className="divide-y divide-border">
           {entries.map((key) => (
-            <div key={key} className="min-w-0 rounded-lg border border-border p-3 [overflow-wrap:anywhere]">
+            <div key={key} className="min-w-0 py-3 [overflow-wrap:anywhere]">
               <dt className="text-sm font-medium">{(left.get(key) ?? right.get(key))!.label}</dt>
               <dd className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
                 <div className="min-w-0">
@@ -457,7 +457,7 @@ export function CurationPublicationRecovery({
       ref={focus.regionRef}
       tabIndex={-1}
       aria-label={m.curation_recovery({}, options)}
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       aria-busy={busy}
     >
       <h2 className="font-semibold">{m.curation_recovery({}, options)}</h2>

@@ -419,7 +419,7 @@ function ArcWindow({
                   {inspected && (
                     <section
                       aria-label={m.arc_reader_inspect({}, o)}
-                      className="min-w-0 space-y-3 rounded-lg border border-border p-4"
+                      className="min-w-0 space-y-3 border-t border-border pt-4"
                     >
                       <p className="text-sm text-muted-foreground">{m.arc_reader_evidence_scope({}, o)}</p>
                       <ArcEvidence {...{ row, page, locale }} link={Link} />
@@ -567,10 +567,7 @@ function MemberAppearances(
   }, []);
   const o = { locale: props.locale as never };
   return (
-    <section
-      aria-label={m.arc_reader_characters({}, o)}
-      className="min-w-0 space-y-4 rounded-lg border border-border p-4"
-    >
+    <section aria-label={m.arc_reader_characters({}, o)} className="min-w-0 space-y-4 border-t border-border pt-4">
       <h4 ref={heading} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-ring">
         {props.label}
       </h4>
@@ -601,7 +598,7 @@ function ArcEvidence({ row, page, locale, link }: { row: PartRow; page: Ready; l
   return (
     <>
       {snaks(row.statement?.qualifiers ?? [])}
-      <details className="min-w-0 rounded-lg border border-border p-3">
+      <details className="min-w-0 border-t border-border pt-3">
         <NativeDisclosureSummary className={`${action} cursor-pointer`}>
           {m.sources_citations({}, o)}
         </NativeDisclosureSummary>
@@ -615,7 +612,7 @@ function ArcEvidence({ row, page, locale, link }: { row: PartRow; page: Ready; l
           <p>{m.own_drafts_no_references({}, o)}</p>
         )}
       </details>
-      <details className="min-w-0 rounded-lg border border-border p-3 text-sm">
+      <details className="min-w-0 border-t border-border pt-3 text-sm">
         <NativeDisclosureSummary className={`${action} cursor-pointer`}>
           {m.catalogue_technical_details({}, o)}
         </NativeDisclosureSummary>

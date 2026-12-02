@@ -129,7 +129,7 @@ export function OrganizationOverview({
           >
             {m.organization_reader_title({}, o)}
           </h2>
-          <div className="min-w-0 max-w-3xl space-y-3 rounded-xl border bg-muted/20 p-4 sm:p-5">
+          <div className="min-w-0 max-w-3xl space-y-3 rounded-xl bg-muted/20 p-4 sm:p-5">
             <p role="status" aria-live="polite" className="leading-relaxed text-muted-foreground">
               {pending
                 ? m.candidate_loading({}, o)

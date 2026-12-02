@@ -157,11 +157,7 @@ function ScreenOccurrence({
       id={targetId}
       data-screen-current-evidence={inspect ? 'selected' : undefined}
       tabIndex={targetId ? -1 : undefined}
-      className={
-        inline
-          ? 'min-w-0 space-y-1 wrap-anywhere'
-          : 'min-w-0 space-y-2 rounded-lg border border-border p-4 [overflow-wrap:anywhere]'
-      }
+      className={inline ? 'min-w-0 space-y-1 wrap-anywhere' : 'min-w-0 space-y-2 [overflow-wrap:anywhere]'}
     >
       {!inline && propertyLabel.text ? (
         <h4 lang={propertyLabel.lang ?? undefined} className="font-medium">

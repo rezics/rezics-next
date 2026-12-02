@@ -364,7 +364,7 @@ function WorkPartsPageLive({
               {title.text || m.subject_value_unlabelled({}, o)}
             </a>
             {read.episodeCreate && (
-              <section className="space-y-2 rounded-lg border border-border p-4">
+              <section className="space-y-2 border-t border-border pt-4">
                 <a
                   className={`${actionClassName} inline-flex items-center font-medium underline`}
                   href={`/${locale}/catalogue/screen?series=${encodeURIComponent(id)}`}
@@ -546,7 +546,7 @@ function WorkPartsPageLive({
                             ) : (
                               <p>{m.work_parts_assertion_unavailable({}, o)}</p>
                             )}
-                            <details className="rounded-lg border border-border p-3 text-sm">
+                            <details className="border-t border-border pt-3 text-sm">
                               <NativeDisclosureSummary className={summaryClassName}>
                                 {m.catalogue_technical_details({}, o)}
                               </NativeDisclosureSummary>
@@ -619,7 +619,7 @@ function WorkPartsPageLive({
                     {m.work_parts_restart({}, o)}
                   </Button>
                 </div>
-                <section className="space-y-3 rounded-lg border border-border p-4">
+                <section className="space-y-3 border-t border-border pt-4">
                   <h2 className="font-sans text-lg font-semibold">{m.work_parts_add({}, o)}</h2>
                   <EntityPicker
                     label={m.work_parts_pick({}, o)}
@@ -639,7 +639,7 @@ function WorkPartsPageLive({
                 </section>
               </>
             )}
-            <details className="rounded-lg border border-border p-4 text-sm">
+            <details className="border-t border-border pt-4 text-sm">
               <NativeDisclosureSummary className={summaryClassName}>
                 {m.catalogue_technical_details({}, o)}
               </NativeDisclosureSummary>

@@ -227,7 +227,7 @@ function CharacterProfileLive({
         <p className="text-sm text-muted-foreground">{m.character_visit_context({ context: current.context }, o)}</p>
       )}
       {currentRead && character && !globalMutation && (
-        <div role="status" className="min-w-0 space-y-2 rounded-lg border border-border p-4">
+        <div role="status" className="min-w-0 space-y-2 rounded-lg bg-muted/30 p-4">
           <p>{m.character_visit_unsupported({}, o)}</p>
           {globalHref && (
             <div className={identityActionsClass}>
@@ -239,7 +239,7 @@ function CharacterProfileLive({
         </div>
       )}
       {query.data && !query.data.ok && query.data.selection === 'unsupported' && (
-        <div role="status" className="min-w-0 space-y-2 rounded-lg border border-border p-4">
+        <div role="status" className="min-w-0 space-y-2 rounded-lg bg-muted/30 p-4">
           <p>{m.character_visit_unsupported({}, o)}</p>
           {globalHref && (
             <div className={identityActionsClass}>
@@ -292,7 +292,7 @@ function CharacterProfileLive({
       )}
       {current && (
         <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="space-y-8">
-          <section className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+          <section className="min-w-0 space-y-4">
             <h2 className="min-w-0 max-w-full text-xl font-semibold [overflow-wrap:anywhere]">
               {m.character_identity({}, o)}
             </h2>
@@ -438,9 +438,9 @@ function CharacterProfileLive({
               {Object.entries(groups).map(([group, properties]) => (
                 <section key={group} className="space-y-4">
                   <h2 className="text-xl font-semibold">{groupLabels[group as keyof typeof groupLabels]}</h2>
-                  <dl className="space-y-4">
+                  <dl className="divide-y divide-border">
                     {properties.map((property) => (
-                      <div key={property} className="space-y-2 rounded-xl border border-border p-4">
+                      <div key={property} className="space-y-2 py-3">
                         <dt
                           className="font-medium"
                           lang={pageText(current.release.properties[property]!.labels, locale).lang}
@@ -529,7 +529,7 @@ function CharacterProfileLive({
                   </AuthoringDepartureBoundary>
                 </CatalogueCurrentReading>
               </div>
-              <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+              <section className="space-y-4 border-t border-border pt-4">
                 <h2 className="text-xl font-semibold">{m.character_relationships_title({}, o)}</h2>
                 <p>{m.character_relationships_profile_intro({}, o)}</p>
                 <CharacterRelationshipsEntry
@@ -544,7 +544,7 @@ function CharacterProfileLive({
           <AuthoringDepartureBoundary>
             <CharacterSelection key={work ?? 'work-picker'} onSelect={setWork}>
               {(select) => (
-                <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+                <section className="space-y-4 border-t border-border pt-4">
                   <h2 className="text-xl font-semibold">{m.character_credits({}, o)}</h2>
                   <p>{m.character_work_help({}, o)}</p>
                   {current.workDescriptor &&

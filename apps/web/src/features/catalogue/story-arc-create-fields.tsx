@@ -224,7 +224,7 @@ export function StoryArcCreateFields({
             key={row.id}
             id={row.id}
             disabled={disabled || !canEdit()}
-            className="min-w-0 space-y-3 rounded-xl border border-border p-3 sm:p-4"
+            className="min-w-0 space-y-3 border-t border-border pt-4"
           >
             <legend className="max-w-full px-1 font-semibold [overflow-wrap:anywhere]">{name}</legend>
             {!supported ? (

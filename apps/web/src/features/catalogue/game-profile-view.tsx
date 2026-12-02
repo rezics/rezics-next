@@ -648,7 +648,7 @@ function GameCorrection({
           .map(([group, ids]) => (
             <section key={group} className="space-y-4">
               <h2 className="font-sans text-xl font-semibold">{gameGroupLabel(group, locale)}</h2>
-              <dl className="divide-y divide-border rounded-xl border border-border bg-card px-4">
+              <dl className="min-w-0 divide-y divide-border">
                 {ids.map((property) => {
                   const label = pickText(read.release.properties[property]!.labels, locale);
                   return (
@@ -696,7 +696,7 @@ function GameCorrection({
       {visible && selected && selectedStatement ? (
         <section
           key={`${projection.current.revision}:${read.public.subject.id}:${read.public.subject.context}:${read.digest}:${selected.property}:${selected.statement}`}
-          className="space-y-4 rounded-xl border border-border p-4"
+          className="space-y-4 border-t border-border pt-4"
           aria-labelledby="game-current-assertion-heading"
           data-game-inspected-assertion={selected.statement}
         >
@@ -769,7 +769,7 @@ function GameCorrection({
         ))
       ) : (
         <>
-          <details hidden={!visible} className="min-w-0 max-w-full rounded-xl border border-border p-4">
+          <details hidden={!visible} className="min-w-0 max-w-full border-t border-border pt-4">
             {visible && (
               <summary className={`${gameDisclosureSummaryClass} font-sans font-semibold`}>
                 {m.game_profile_facts({}, o)}
@@ -786,9 +786,7 @@ function GameCorrection({
             hidden={!visible}
             open={groups.classification.length ? undefined : true}
             className={
-              groups.classification.length
-                ? 'min-w-0 max-w-full space-y-4 rounded-xl border border-border p-4'
-                : 'contents'
+              groups.classification.length ? 'min-w-0 max-w-full space-y-4 border-t border-border pt-4' : 'contents'
             }
           >
             {visible && !!groups.classification.length && (
@@ -806,7 +804,7 @@ function GameCorrection({
             />
           </details>
           {!!fields.length && (
-            <details hidden={!visible} className="min-w-0 max-w-full rounded-xl border border-border p-4">
+            <details hidden={!visible} className="min-w-0 max-w-full border-t border-border pt-4">
               {visible && (
                 <summary className={`${gameDisclosureSummaryClass} font-sans font-semibold`}>
                   {m.game_profile_relations({}, o)}

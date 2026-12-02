@@ -78,10 +78,7 @@ export function CurationCompanionViews({
   if (template.scope === 'route' || (availableViews.length === 0 && !canReset && admittedReset === null)) return null;
 
   return (
-    <section
-      className="space-y-3 rounded-lg border border-border p-3"
-      aria-label={m.curation_companion_views({}, options)}
-    >
+    <section className="space-y-3 border-t border-border pt-3" aria-label={m.curation_companion_views({}, options)}>
       <div className="space-y-1">
         <h3 className="font-medium">{m.curation_companion_views({}, options)}</h3>
         <p className="text-sm text-muted-foreground">{m.curation_companion_views_help({}, options)}</p>

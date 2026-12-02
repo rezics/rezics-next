@@ -224,7 +224,7 @@ function IdentifierVisitReader({
                   {(evidence.subject.statements[property] ?? []).map((item, index) => {
                     const address = { property, statement: item.id };
                     return (
-                      <div key={item.id} className="min-w-0 space-y-2 rounded border p-3">
+                      <div key={item.id} className="min-w-0 space-y-2 border-t border-border pt-3">
                         <p>{m.facts_selected_value({ number: index + 1 }, o)}</p>
                         <CandidateValue snak={item} related={evidence.related} locale={locale} />
                         <Button

@@ -343,7 +343,7 @@ export function CharacterRelationshipsGroups({
                         {...(onCorrect ? { onCorrect } : {})}
                       />
                     )}
-                    <details className="rounded-lg border border-border p-3 text-sm">
+                    <details className="border-t border-border pt-3 text-sm">
                       <DisclosureSummary className={characterRelationshipsSummaryClass}>
                         {m.catalogue_technical_details({}, o)}
                       </DisclosureSummary>

@@ -108,17 +108,17 @@ export function MusicReleaseFacts({
                     );
                     const historical = historicalStatement(statement, page.digest);
                     return (
-                      <div key={statement.id} className="min-w-0 space-y-3 rounded-lg border border-border p-3">
+                      <div key={statement.id} className="min-w-0 space-y-3">
                         <div className="min-w-0 [overflow-wrap:anywhere]">{value}</div>
                         {historical ? (
                           <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                         ) : null}
-                        <details className="min-w-0 rounded-lg border border-border p-3">
+                        <details className="min-w-0 border-t border-border pt-3">
                           <NativeDisclosureSummary className={`${action} cursor-pointer`}>
                             {m.music_release_inspect_statement({}, o)}
                           </NativeDisclosureSummary>
                           <div className="min-w-0 space-y-2 pt-3">
-                            <details className="rounded-lg border border-border p-3">
+                            <details className="border-t border-border pt-3">
                               <NativeDisclosureSummary className={`${action} cursor-pointer`}>
                                 {m.sources_citations({}, o)}
                               </NativeDisclosureSummary>
@@ -369,13 +369,9 @@ export function MusicReleaseOccurrenceFacts({
             {!statement.references.length ? (
               <p>{m.music_reader_source_unavailable({}, o)}</p>
             ) : (
-              <ol className="min-w-0 space-y-3">
+              <ol className="min-w-0 divide-y divide-border">
                 {statement.references.map((reference, index) => (
-                  <li
-                    key={index}
-                    className="min-w-0 rounded-lg border border-border p-3"
-                    data-slot="music-release-reference"
-                  >
+                  <li key={index} className="min-w-0 py-3" data-slot="music-release-reference">
                     <h5 className="font-medium">{m.music_release_reference_group({ number: index + 1 }, o)}</h5>
                     <dl className="mt-3 space-y-3">
                       {reference.parts.map((snak, part) => (
@@ -426,7 +422,7 @@ export function MusicReleaseOccurrenceFacts({
       ) : (
         <p role="status">{m.work_parts_assertion_unavailable({}, o)}</p>
       )}
-      <details className="min-w-0 rounded-lg border border-border p-3">
+      <details className="min-w-0 border-t border-border pt-3">
         <NativeDisclosureSummary className={`${action} cursor-pointer`}>
           {m.catalogue_technical_details({}, o)}
         </NativeDisclosureSummary>

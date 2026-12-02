@@ -64,7 +64,7 @@ export function SoftwareOverview({
         <OverviewSection headingId={`${id}-artwork`} title={imagesTitle}>
           <ul className="grid min-w-0 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
             {artwork.statements.map((statement) => (
-              <li key={statement.id} className="min-w-0 rounded-lg border border-border bg-muted/20 p-3">
+              <li key={statement.id} className="min-w-0">
                 <SubjectArtworkDisclosure
                   identity={JSON.stringify([subject, locale, statement])}
                   spoilerLevel={reader.spoilerLevel}

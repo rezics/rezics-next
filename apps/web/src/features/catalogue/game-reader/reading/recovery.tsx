@@ -52,7 +52,7 @@ export function RetiredReading(props: Address & { refresh?: (() => Promise<void>
   return (
     <section
       aria-label={m.game_reader_retired({}, o)}
-      className="min-w-0 space-y-3 rounded-lg border border-border bg-muted/20 p-4"
+      className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4"
       aria-busy={busy}
     >
       <p role="status">{m.game_reader_retired({}, o)}</p>

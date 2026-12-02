@@ -57,10 +57,7 @@ export function MangaOccurrenceEvidence({
       : definitions[row.property]?.label;
   const relation = field(row.property);
   return (
-    <div
-      className="min-w-0 space-y-4 rounded-lg border border-border bg-muted/30 p-3 sm:p-4"
-      data-slot="manga-occurrence-evidence"
-    >
+    <div className="min-w-0 space-y-4 rounded-lg bg-muted/30 p-3 sm:p-4" data-slot="manga-occurrence-evidence">
       <div className="min-w-0 space-y-1 border-b border-border pb-3">
         <h4 className="font-semibold">{m.manga_reader_inspection_title({}, o)}</h4>
         <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -95,10 +92,7 @@ export function MangaOccurrenceEvidence({
         </div>
       </dl>
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-        <section
-          className="min-w-0 space-y-2 rounded-md border border-border bg-background p-3"
-          aria-label={m.manga_reader_qualifiers({}, o)}
-        >
+        <section className="min-w-0 space-y-2" aria-label={m.manga_reader_qualifiers({}, o)}>
           <h5 className="text-sm font-semibold [overflow-wrap:anywhere]">{m.manga_reader_qualifiers({}, o)}</h5>
           {assertion.qualifiers.length ? (
             <dl className="min-w-0 space-y-3 text-sm">
@@ -120,15 +114,12 @@ export function MangaOccurrenceEvidence({
             </p>
           )}
         </section>
-        <section
-          className="min-w-0 space-y-2 rounded-md border border-border bg-background p-3"
-          aria-label={m.sources_citations({}, o)}
-        >
+        <section className="min-w-0 space-y-2" aria-label={m.sources_citations({}, o)}>
           <h5 className="text-sm font-semibold [overflow-wrap:anywhere]">{m.sources_citations({}, o)}</h5>
           {assertion.references.length ? (
-            <ol className="min-w-0 space-y-3">
+            <ol className="min-w-0 divide-y divide-border">
               {assertion.references.map((reference, index) => (
-                <li key={index} data-reference={reference.hash} className="min-w-0 rounded-md border border-border p-3">
+                <li key={index} data-reference={reference.hash} className="min-w-0 py-3">
                   <h6 className="text-sm font-medium [overflow-wrap:anywhere]">
                     {m.manga_reader_reference_group({ number: index + 1 }, o)}
                   </h6>

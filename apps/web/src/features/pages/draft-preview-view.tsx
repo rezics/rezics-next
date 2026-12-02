@@ -445,11 +445,7 @@ export function DraftPreviewPanel({
   const realmChanged = !!active && realmOf(active.input.target) !== realmOf(candidateTarget);
 
   return (
-    <section
-      ref={sectionRef}
-      aria-labelledby={`${id}-title`}
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
-    >
+    <section ref={sectionRef} aria-labelledby={`${id}-title`} className="min-w-0 space-y-4">
       <header className="space-y-2">
         <h2 id={`${id}-title`} className="text-xl font-semibold">
           {m.draft_preview_title({}, options)}
@@ -627,7 +623,7 @@ export function DraftPreviewPanel({
                 {...(result?.ok ? { page: result.page } : {})}
               />
               {candidateChanged && (
-                <div role="status" className="space-y-2 rounded-md border border-border p-3 text-sm">
+                <div role="status" className="space-y-2 rounded-md bg-muted/40 p-3 text-sm">
                   <p>{m.draft_preview_changed({}, options)}</p>
                   {targetChanged && (
                     <p className="break-words [overflow-wrap:anywhere]">

@@ -907,7 +907,7 @@ function ScreenCorrection({
               {Object.entries(readingGroups(current))
                 .filter(([, fields]) => fields.length)
                 .map(([group, fields]) => (
-                  <section key={group} className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+                  <section key={group} className="min-w-0 space-y-4 border-t border-border pt-4">
                     <h3 className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]">
                       {screenGroupLabel(group as ScreenGroup, locale)}
                     </h3>
@@ -938,7 +938,7 @@ function ScreenCorrection({
                                         : undefined
                                     }
                                     tabIndex={inspection?.statement === statement.id ? -1 : undefined}
-                                    className="min-w-0 space-y-2 rounded-lg border border-border p-3"
+                                    className="min-w-0 space-y-2 border-t border-border pt-3"
                                   >
                                     <p lang={name.lang ?? undefined} className="font-medium [overflow-wrap:anywhere]">
                                       {name.text}
@@ -1022,7 +1022,7 @@ function ScreenCorrection({
         ) : (
           <>
             {privateCurrent && transport.facts && transport.review && (
-              <details hidden={!visible} className="min-w-0 rounded-xl border border-border p-4" open>
+              <details hidden={!visible} className="min-w-0 border-t border-border pt-4" open>
                 {visible && <summary className={screenSummaryClassName}>{m.facts_title({}, o)}</summary>}
                 <ScreenFacts
                   observe={observe}
@@ -1035,7 +1035,7 @@ function ScreenCorrection({
               </details>
             )}
             {privateCurrent && transport.facts && transport.review && (
-              <details hidden={!visible} className="min-w-0 rounded-xl border border-border p-4" open>
+              <details hidden={!visible} className="min-w-0 border-t border-border pt-4" open>
                 {visible && <summary className={screenSummaryClassName}>{m.screen_classification({}, o)}</summary>}
                 <AuthoringDepartureBoundary>
                   <ScreenClassificationReview
@@ -1053,7 +1053,7 @@ function ScreenCorrection({
               </details>
             )}
             {privateCurrent && transport.relations && (
-              <details hidden={!visible} className="min-w-0 space-y-4 rounded-xl border border-border p-4">
+              <details hidden={!visible} className="min-w-0 space-y-4 border-t border-border pt-4">
                 {visible && <summary className={screenSummaryClassName}>{m.screen_credits_parts({}, o)}</summary>}
                 <RelationEditor embedded id={id} locale={locale} search={search} transport={transport.relations} />
               </details>
