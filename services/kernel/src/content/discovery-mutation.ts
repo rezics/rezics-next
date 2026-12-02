@@ -57,6 +57,7 @@ type Command = Readonly<{
   deadline: number;
   target: Target;
   effect: 'retract' | 'restore';
+  verifyFresh?: (tx: CommandTransaction) => Promise<void>;
 }>;
 const handles = new WeakMap<object, Pick<CommandAuthorization, 'action' | 'resource'>>();
 const held = new WeakMap<CommandTransaction, DiscoveryOperation>();
@@ -110,6 +111,7 @@ export async function prepareDiscoveryMutation(
     async (tx, { transactionId }) => {
       // Same-key authorized replay never opens another operation/fence.
       if (await hasOwnCommandCompletion(tx, input.receipt)) return noEffect<DiscoveryOperationReference | null>(null);
+      await input.verifyFresh?.(tx);
       const source = await native(tx, input.target);
       if (!source?.realm_id) return noEffect<DiscoveryOperationReference | null>(null);
       const epoch = source.realm_epoch === null ? await readRealmDiscoveryEpoch(tx, source.realm_id) : null;

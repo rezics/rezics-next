@@ -27,11 +27,13 @@ import { resourceAuthorizationPage, accessCommandAuthorization, deadlineClient }
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { withConnection } from '../database/pool.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
+import { RevisionPreconditionError } from './commands.ts';
 import readScope from './read-erasure-scope.sql';
 import boardRealm from './realm-of-board.sql';
 import erase from './erase-content.sql';
 import erasePostLogicalPage from './erase-post-logical-page.sql';
 import takedown from './takedown.sql';
+import lockTakedownReviewHead from './lock-takedown-review-head.sql';
 import insertDecision from './insert-moderation-decision.sql';
 import restrictRevision from './post-revision-restriction.sql';
 import insertRevisionRestriction from './insert-post-revision-restriction.sql';
@@ -64,7 +66,14 @@ export type ErasureInitiator = Readonly<{
 }>;
 
 type Point =
-  | Readonly<{ action: 'moderation:takedown'; kind: 'board' | 'thread' | 'post'; id: string; reason: string }>
+  | Readonly<{ action: 'moderation:takedown'; kind: 'board'; id: string; reason: string }>
+  | Readonly<{
+      action: 'moderation:takedown';
+      kind: 'thread' | 'post';
+      id: string;
+      reason: string;
+      expectedRevisionId?: string;
+    }>
   | Readonly<{
       action: 'moderation:takedown';
       kind: 'post';
@@ -370,6 +379,19 @@ async function mutateAuthorizedPoint(
   context: ErasePostContext,
 ): Promise<CommandOutcome<{ targetId: string; securityRevision: string }>> {
   const prepared = await prepareAuthorizedPoint(deps, actor, requested, context);
+  const expectedRevisionId = 'expectedRevisionId' in prepared.point ? prepared.point.expectedRevisionId : undefined;
+  const verifyFresh =
+    expectedRevisionId === undefined
+      ? undefined
+      : async (tx: CommandTransaction) => {
+          const locked = await lockTakedownReviewHead.run(tx, {
+            route: prepared.route,
+            kind: prepared.point.kind,
+            id: prepared.point.id,
+            expected_revision_id: expectedRevisionId,
+          });
+          if (locked.length !== 1) throw new RevisionPreconditionError();
+        };
   const receipt = {
     kind:
       prepared.point.action === 'moderation:takedown' && 'revisionId' in prepared.point
@@ -390,6 +412,7 @@ async function mutateAuthorizedPoint(
           deadline: context.deadline,
           target: { kind: prepared.point.kind, id: prepared.point.id },
           effect: 'retract',
+          ...(verifyFresh ? { verifyFresh } : {}),
         });
   try {
     return await runCommand(
@@ -403,6 +426,7 @@ async function mutateAuthorizedPoint(
         authorization: discoveryMutationAuthorization(deps, prepared.authorization, discovery),
       },
       async (tx) => {
+        await verifyFresh?.(tx);
         await lockDiscoveryMutation(tx, discovery);
         const result = await prepared.mutate(tx);
         return { ...result, events: [...result.events, ...(await applyDiscoveryMutation(tx, discovery))] };
