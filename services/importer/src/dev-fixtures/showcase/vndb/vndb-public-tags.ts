@@ -1,5 +1,6 @@
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { SourceRecord } from '@rezics/conversion';
+import type { BatchWriteRequest } from '@rezics/definitions/bulk';
 import type {
   NativeIdentity,
   SourceVocabularyBindings,
@@ -15,7 +16,7 @@ import {
 import { converter_revision as entityRevision } from '@rezics/conversion/cross-media-entities';
 import { vndbTagsRatingEndpoint, vndbVocabularyRevision } from '@rezics/conversion/vndb-vocabulary';
 import { ImportTransportError } from '../../../api/import-client.ts';
-import type { Owner } from '../../../runtime/record-bindings.ts';
+import type { Candidate, Owner } from '../../../runtime/record-bindings.ts';
 import {
   emptyCrossMediaPlan,
   type CrossMediaGap,
@@ -160,6 +161,48 @@ export type AdmittedPublicTag = Readonly<{
   path: string;
 }>;
 
+export function vndbTagWorksOverCapacity(admitted: readonly AdmittedPublicTag[]): string[] {
+  const counts = new Map<string, number>();
+  for (const { vid } of admitted) counts.set(vid, (counts.get(vid) ?? 0) + 1);
+  return [...counts].filter(([, count]) => count > vndbPublicTagLimits.perWork).map(([id]) => id);
+}
+
+/** Preserve the original source candidates during a partial tag refresh. */
+export function vndbTagCandidatesToRetain(
+  owned: readonly Candidate[],
+  works: ReadonlySet<string>,
+  sourceAlias: string,
+): string[] {
+  if (!works.size) return [];
+  return owned.flatMap((entry) => {
+    const command = (JSON.parse(entry.bytes) as BatchWriteRequest).commands[0];
+    if (
+      command?.op !== 'propose' ||
+      command.source.source !== sourceAlias ||
+      command.source.field_group !== 'facts' ||
+      command.statement.property.id !== 'schema:genre' ||
+      !works.has(command.source.external_id)
+    )
+      return [];
+    const work = command.source.external_id;
+    const plain = command.statement.references?.some(({ parts }) =>
+      parts.some(({ property, value }) => {
+        if (property.id !== 'schema:url' || value.type !== 'value' || typeof value.content !== 'string') return false;
+        const match =
+          /^https:\/\/vndb\.org\/(v[1-9][0-9]*)(?:\.[1-9][0-9]*)?#\/tags_vn\/(v[1-9][0-9]*)\/g[1-9][0-9]*\/tag$/u.exec(
+            value.content,
+          );
+        return match?.[1] === work && match[2] === work;
+      }),
+    );
+    const weighted = command.statement.qualifiers?.some(
+      ({ property, value }) =>
+        property.id === 'rezics:sourceTagWeightMetric' && value.type === 'value' && value.content === 'vndbTagsRating',
+    );
+    return plain || weighted ? [entry.candidate] : [];
+  });
+}
+
 function publicAssociation(
   dictionary: VndbPublicTagDictionaryRow,
   association: VndbPublicTagAssociationRow,
@@ -179,11 +222,11 @@ export function vndbPublicTagVocabulary(
   admitted: readonly AdmittedPublicTag[],
 ): SourceVocabularyRequest['rows'] {
   if (!/^v[1-9][0-9]*$/u.test(owner.external_id)) return [];
+  const selected = admitted.filter(({ vid }) => vid === owner.external_id);
+  if (selected.length > vndbPublicTagLimits.perWork) return [];
   const work: NativeIdentity = { id: subject, type: 'wd:Q689445', releaseDigest: bundledDigest };
   const rows: VndbVocabularyRow[] = [];
-  for (const row of admitted) {
-    if (row.vid !== owner.external_id) continue;
-    if (rows.length >= vndbPublicTagLimits.perWork) break;
+  for (const row of selected) {
     rows.push({
       kind: 'tag',
       path: row.path,
@@ -201,9 +244,10 @@ export function vndbPublicTagVocabularyAdmission(
   admitted: readonly AdmittedPublicTag[],
   ratings: ReadonlyMap<string, VndbTagRatingSnapshot> = new Map(),
 ): NonNullable<ImporterOptions['vocabularyAdmission']> {
+  const overCapacity = new Set(vndbTagWorksOverCapacity(admitted));
   return {
     request({ owner, subject }) {
-      if (!subject) return;
+      if (!subject || overCapacity.has(owner.external_id)) return;
       const rows = [...vndbPublicTagVocabulary(owner, subject, admitted)];
       const snapshot = ratings.get(owner.external_id);
       if (snapshot) {
@@ -397,12 +441,23 @@ export async function importVndbPublicTags(input: {
   bindings: SourceVocabularyBindings;
   ratings?: ReadonlyMap<string, VndbTagRatingSnapshot>;
   admitted?: readonly AdmittedPublicTag[];
+  tagRefreshWithheld?: readonly string[];
   destination?: { origin: string };
 }): Promise<VndbPublicTagsResult> {
   const plan = await planVndbPublicTags(input.tables);
-  const admitted = [...(input.admitted ?? plan.admitted)];
+  const tagRefreshWithheld = input.tagRefreshWithheld ?? vndbTagWorksOverCapacity(plan.admitted);
+  const held = new Set(tagRefreshWithheld);
+  const admitted = (input.admitted ?? plan.admitted).filter(({ vid }) => !held.has(vid));
+  for (const id of held)
+    plan.gaps.push({
+      source: 'vndb',
+      fields: ['tags_vn.vid'],
+      record: { vid: id },
+      reason: 'Selected work tag associations exceed the bounded import cap',
+    });
   const result = await input.seed(plan, input.path, input.port, input.destination, {
     vocabularyAdmission: vndbPublicTagVocabularyAdmission(input.bindings, admitted, input.ratings),
+    tagRefreshWithheld,
     providers: ['vndb'],
   });
   return { ...result, converterRevision: entityRevision, admitted };

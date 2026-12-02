@@ -11,7 +11,7 @@ import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
-import { withBoundedCommandConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { DiscoveryRegistry, DiscoveryConsumerCaptureInput, DiscoveryEngineHit } from './discovery.ts';
 import type { DiscoveryProducerEntry } from './discovery-api.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
@@ -66,7 +66,7 @@ import {
 } from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
-import { publishDiscoveryBookView } from './discovery-replacement.ts';
+import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -736,35 +736,16 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         const { scope, release, registry, plan } = candidate;
         const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
         if (!named) return { status: 'waiting' };
-        return withBoundedCommandConnection(
+        const { published, repair } = await publishBookViewAtCheckpoint(
           config.pool,
+          requestSearch(context),
+          scope,
+          named,
           context.deadline,
-          async (client) => {
-            await client.query('BEGIN');
-            try {
-              let repair: PublicFilterConsumerJob | undefined;
-              const published = await publishDiscoveryBookView(client, scope, named, async () => {
-                const search = requestSearch(context);
-                const observed = (await discoveryPhysicalTargetMatches(search, scope))
-                  ? await observeDiscoveryShardCheckpoint(search, scope)
-                  : undefined;
-                return (proof, registered) => {
-                  const checked = checkDiscoveryShardCheckpoint(scope, proof, registered, observed);
-                  repair = checked.repair;
-                  return checked.current;
-                };
-              });
-              await client.query('COMMIT');
-              if (published) return { status: 'published' } as const;
-              if (repair) return { status: 'repair', job: repair } as const;
-              return { status: 'waiting' } as const;
-            } catch (error) {
-              await client.query('ROLLBACK');
-              throw error;
-            }
-          },
-          { deadlineError: () => new ProblemError('deadline_exceeded') },
         );
+        if (published) return { status: 'published' };
+        if (repair) return { status: 'repair', job: repair };
+        return { status: 'waiting' };
       });
     },
     publication,
