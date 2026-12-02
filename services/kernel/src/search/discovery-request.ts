@@ -16,12 +16,68 @@ import { CREDIT_SEARCH_LIMITS } from './credit-search.ts';
 import type { CreditQualifierOperand } from './credit-search-query.ts';
 import { admitProperties, validateHitOptions, validateSearchLimit } from './hits.ts';
 import { taggedWorkRemainingHasConcept } from './tagged-work-plan.ts';
-import { bindTextOperand, admitText, positiveText } from './text.ts';
+import { bindTextOperand, admitText, positiveText, conjunctiveSeparators } from './text.ts';
 
 export type MixedDiscoveryRequest = DiscoveryRequest & {
   kindPage?: { limit: number; cursor?: string };
   kindCountLeaf?: number;
 };
+
+/** The independent view covers only the positive Book filter defined by Semantic Source. */
+export function isBookViewRequest(request: MixedDiscoveryRequest): boolean {
+  if (
+    request.text === undefined ||
+    request.filter === undefined ||
+    request.textField !== undefined ||
+    request.creditQualifiers !== undefined ||
+    request.kindCountLeaf !== undefined ||
+    request.spaceId !== undefined ||
+    request.collectionDirectory !== undefined ||
+    (request.sort !== undefined && request.sort !== 'relevance')
+  )
+    return false;
+  try {
+    const text = admitText(request.text);
+    if (
+      text.kind !== 'term' &&
+      !(
+        text.kind === 'and' &&
+        text.children.length >= 2 &&
+        text.children.length <= 64 &&
+        text.children.every((child) => child.kind === 'term' && child.value.length > 0) &&
+        !conjunctiveSeparators(text.children, false)
+      )
+    )
+      return false;
+    const filter = parseDiscoveryFilter(request.filter);
+    if (!('and' in filter) || filter.and.length !== 3) return false;
+    return (
+      filter.and.some((leaf) => 'type' in leaf && leaf.type.in.length === 1 && leaf.type.in[0] === 'schema:Book') &&
+      filter.and.some(
+        (leaf) =>
+          'statement' in leaf &&
+          leaf.statement.property === 'schema:keywords' &&
+          'in' in leaf.statement &&
+          leaf.statement.in.length > 0 &&
+          leaf.statement.in.length <= 64 &&
+          Object.keys(leaf.statement).every((key) => key === 'property' || key === 'in'),
+      ) &&
+      filter.and.some(
+        (leaf) =>
+          'statement' in leaf &&
+          leaf.statement.property === 'schema:wordCount' &&
+          'range' in leaf.statement &&
+          leaf.statement.range.type !== 'time' &&
+          leaf.statement.range.unit === '1' &&
+          Object.keys(leaf.statement).every((key) => key === 'property' || key === 'range') &&
+          Object.keys(leaf.statement.range).every((key) => ['unit', 'gte', 'lte'].includes(key)),
+      )
+    );
+  } catch {
+    // The established request admission supplies the typed error for malformed caller input.
+    return false;
+  }
+}
 
 const OWNED_FIELDS = [
   'text',

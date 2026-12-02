@@ -149,13 +149,16 @@ For Zone visual review, capture the named routed story in Storybook at desktop a
 and its navigation at both sizes before sharing the captures.
 
 The full index includes all configured stories and docs. Vite transforms preview modules on demand. Track indexing,
-first canvas load, manifest extraction and static build costs separately. For manual review, `STORYBOOK_REVIEW=1`
-keeps the index and skips per-module component prop extraction. Use the default launcher for component API review.
+first canvas load, manifest extraction and static build costs separately. `task storybook` defaults to manual review
+for the Web catalogue. It keeps the full index and skips per-module component prop extraction.
+Use `STORYBOOK_REVIEW=0 task storybook` to enable inferred Controls for component API review.
 [Vite dev server](https://vite.dev/guide/why)
 
 Web Storybook development prebundles explicit browser dependencies and serves known Web and Auth translation calls
 from their generated message modules. Its pinned React docgen importer skips the generated `m` namespace during
 prop inference. It previously traversed the entire generated message index looking for that runtime namespace.
+React docgen uses Babel's binding analysis to skip assignment scans for constant bindings. If inference exceeds
+the parser's call stack, the builder logs the module and Vite continues compiling it.
 When changing a prebundle dependency, verify a cold preview alongside the index and check the server log for
 dependency-triggered reloads.
 

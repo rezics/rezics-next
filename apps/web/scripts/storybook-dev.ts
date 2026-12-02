@@ -192,11 +192,15 @@ if (import.meta.main) {
   try {
     webStartupLog('entry-start', {}, startupEnv);
     let args = process.argv.slice(2);
+    let operator = false;
     if (args.includes('--operator')) {
       const { operatorEntry } = await import('./operator-entry.ts');
-      args = operatorEntry(args).args;
+      const entry = operatorEntry(args);
+      args = entry.args;
+      operator = entry.operator;
     }
     const plan = storybookLaunchPlan(args, startupEnv);
+    if (operator && plan.kind === 'storybook' && plan.cwd === webRoot) startupEnv.STORYBOOK_REVIEW ??= '1';
     const buildOnly = plan.kind === 'catalogue-build';
     const catalogue = buildOnly || plan.kind === 'catalogue-preview';
     if (catalogue) {

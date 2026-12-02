@@ -56,6 +56,7 @@ import { assertCompleteSearch } from './complete-search.ts';
 import {
   subjectIndexName,
   discoveryIndexName,
+  discoveryPhysicalTargetMatches,
   readCalendarPhysicalIndexUuid,
   readSubjectCreditMappingFormatForIndex,
 } from './indices.ts';
@@ -1718,6 +1719,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (config.discoveryPreparation === 'repair') {
         const writer = await readDiscoveryWriterPhysicalTarget(m.pool, m.native, target);
         if (writer.allocation !== scope.incarnation || writer.incarnation !== scope.uuid)
+          throw new ConsumerFailure('incarnation_changed');
+      } else if (config.discoveryBookView) {
+        const bound = await m.sql(
+          `SELECT 1 FROM search.discovery_book_view b
+           JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
+             (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation) AND g.state IN ('ready','active','retiring')
+           JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release
+             ON (release.head,release.digest)=(b.release_head,b.release_digest)
+           WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=($1,$2,$3,$4::uuid,$5)`,
+          [scope.prefix, scope.generation, scope.uuid, scope.incarnation, meaning.digest],
+        );
+        if (bound.rowCount !== 1 || !(await discoveryPhysicalTargetMatches(m.native, scope)))
           throw new ConsumerFailure('incarnation_changed');
       } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
@@ -4474,7 +4487,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       await m.sql<{ uuid: string; incarnation: string }>(
         `SELECT index_uuid AS uuid,incarnation::text FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND
-           (state IN ('ready','active') OR ($3 AND state IN ('populating','replaying','reconciling')))`,
+           (state IN ('ready','active') OR ($3 AND (state IN ('populating','replaying','reconciling') OR
+             (state='retiring' AND search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)))))`,
         [prefix, generation, config.discoveryPreparation === 'repair'],
       )
     ).rows[0];

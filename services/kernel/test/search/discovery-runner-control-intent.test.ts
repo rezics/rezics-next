@@ -257,6 +257,35 @@ test('Home and Book preparations reconcile the current physical generation once 
   }
 });
 
+test('Discovery keeps relaying and preparing Book on its exact retiring allocation', async () => {
+  created.length = 0;
+  availableGenerations = [generation, { ...secondGeneration, state: 'ready' }];
+  const prepareDefaultHome = mock(
+    async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
+  );
+  const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation']);
+  try {
+    await active.refresh();
+    const original = created[0]!;
+    expect(original.consumers).toEqual(['search_intent_discovery_g1', 'search_intent_discovery_g2']);
+    prepareDefaultHome.mockClear();
+
+    const book = { ...generation, state: 'retiring', bookRetained: true };
+    availableGenerations = [book, secondGeneration];
+    await active.refresh();
+    await active.refresh();
+    expect(created).toEqual([original]);
+    expect(original.stopped).toBe(false);
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [secondGeneration, expect.any(Number), 'home'],
+      [secondGeneration, expect.any(Number), 'book-filters'],
+      [book, expect.any(Number), 'book-filters'],
+    ]);
+  } finally {
+    await active.stop();
+  }
+});
+
 test('an interrupted Home attempt leaves Book filters due on the same physical generation', async () => {
   availableGenerations = [generation];
   const attempts: string[] = [];
@@ -284,7 +313,11 @@ test('untried Book filters run first after a Home preparation used the turn dead
   const realNow = Date.now;
   let offset = 0;
   const clock = spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
-  const prepareDefaultHome = async (_target: accountDiscovery.DiscoveryTarget, deadline: number, population: string) => {
+  const prepareDefaultHome = async (
+    _target: accountDiscovery.DiscoveryTarget,
+    deadline: number,
+    population: string,
+  ) => {
     attempts.push(population);
     if (attempts.length === 1) offset = deadline - realNow() + 1;
     return true;

@@ -480,16 +480,22 @@ async function withPhysicalDiscoveryTarget<T>(
       if (context) projectionRemaining(context);
       const {
         rows: [row],
-      } = await client.query<{ index_uuid: string; incarnation: string; state: string }>(
-        `SELECT index_uuid,incarnation::text,state FROM search.discovery_generation
+      } = await client.query<{ index_uuid: string; incarnation: string; state: string; book_retained: boolean }>(
+        `SELECT index_uuid,incarnation::text,state,
+           CASE WHEN state='retiring' AND NOT $3::boolean
+             THEN search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)
+             ELSE false END AS book_retained
+         FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1 AND generation=$2`,
-        [target.prefix, target.generation],
+        [target.prefix, target.generation, purge],
       );
       if (
         !row ||
         row.index_uuid !== target.uuid ||
         row.incarnation !== target.incarnation ||
-        (purge ? ['retired', 'allocated'] : ['retiring', 'retired', 'quarantined', 'allocated']).includes(row.state)
+        row.state === 'retired' ||
+        row.state === 'allocated' ||
+        (!purge && (row.state === 'quarantined' || (row.state === 'retiring' && row.book_retained !== true)))
       )
         throw new DiscoveryPhysicalTargetChangedError();
       if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();

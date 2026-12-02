@@ -11,11 +11,15 @@ import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
-import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { withBoundedCommandConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { DiscoveryRegistry, DiscoveryConsumerCaptureInput, DiscoveryEngineHit } from './discovery.ts';
 import type { DiscoveryProducerEntry } from './discovery-api.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
-import { readDiscoveryScope, resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
+import {
+  readBookDiscoveryScope,
+  readDiscoveryScope,
+  resolveDiscoveryOwnerAdapters,
+} from './discovery-owner-registry.ts';
 import { discoveryAliasMatches, discoveryCapabilityMatches } from './generations.ts';
 import { nativeDiscoveryRegistry, type DiscoveryTarget } from './account-discovery.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
@@ -62,6 +66,7 @@ import {
 } from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
+import { publishDiscoveryBookView } from './discovery-replacement.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -82,6 +87,7 @@ export type BoundPublicRequest = Readonly<{
   capture: PublicFilterConsumerCapture;
 }>;
 type DiscoveryPopulation = 'home' | 'book-filters';
+type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
 export type DefaultPublicFilterRuntime = Readonly<{
   /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
   openDiscovery(
@@ -90,7 +96,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     digest: string,
     context: PublicFilterConsumerContext,
     queried?: PublicFilterQueriedObservation,
-    enrollmentOnly?: boolean,
+    mode?: DiscoveryOpenMode,
   ): Promise<PublicDiscoveryConsumerOperations>;
   prepareDefaultHome(
     target: DiscoveryTarget,
@@ -107,6 +113,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
   ): Promise<BookCandidateCoverage>;
+  publishBookView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<boolean>;
   publication: SearchGenerationPublication;
   enrollPublication(
     job: GenerationPublicationJob,
@@ -407,6 +414,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     registry?: DiscoveryRegistry,
     scope?: DiscoveryTarget,
     preparation?: 'enrollment' | 'repair',
+    bookView = false,
   ): Promise<PublicDiscoveryConsumerOperations> {
     checkDeadline(context);
     const operations = await createPublicFilterConsumerOperations({
@@ -425,6 +433,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       ...(registry === undefined ? {} : { registry, discoveryAccess: config.access }),
       ...(scope && { discoveryTarget: scope }),
       ...(preparation && { discoveryPreparation: preparation }),
+      ...(bookView && { discoveryBookView: true }),
     });
     // Native factory close drains owned observations; shutdown and replacement use this wrapper.
     let draining: Promise<void> | undefined;
@@ -544,16 +553,17 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
     population: DiscoveryPopulation,
-    candidateOnly = false,
+    role: 'enrollment' | 'candidate' | 'book-view' = 'enrollment',
   ) {
     const producers = config.discoveryProducers;
     if (!producers || target.prefix !== config.prefix) return;
     const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, target.generation);
     if (
       !scope ||
-      scope.state === 'retiring' ||
       scope.state === 'retired' ||
-      (candidateOnly && scope.state !== 'reconciling' && scope.state !== 'ready') ||
+      (scope.state === 'retiring' && (!scope.bookRetained || population !== 'book-filters')) ||
+      (role === 'candidate' && scope.state !== 'reconciling' && scope.state !== 'ready') ||
+      (role === 'book-view' && !['ready', 'active', 'retiring'].includes(scope.state)) ||
       scope.generation !== target.generation ||
       scope.uuid !== target.uuid ||
       scope.incarnation !== target.incarnation
@@ -563,7 +573,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     const owners = await resolveDiscoveryOwnerAdapters(
       producers,
       scope.metadataKinds,
-      active ? undefined : 'population',
+      active && population === 'home' && role === 'enrollment' ? undefined : 'population',
     );
     // Pre-activation Home enrollment waits for the full configured owner set. Book uses every owner bound to its copy.
     if (
@@ -575,7 +585,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     )
       return;
     const release = await requestMeaning(context);
-    const matches = active ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
+    const matches =
+      active && population === 'home' && role === 'enrollment' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
     if (release === null || !(await matches(requestSearch(context), scope))) return;
     const registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, producers.subjects, {
       release: release.release,
@@ -602,14 +613,26 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   }
 
   return {
-    openDiscovery(registry, scope, digest, context, queried, enrollmentOnly = false) {
+    openDiscovery(registry, scope, digest, context, queried, mode = 'shared') {
       return track(async () => {
         checkDeadline(context);
         const release = await requestMeaning(context);
         if (!release) notReady();
         if (release.digest !== digest) throw new ProblemError('search_restart_required');
+        if (mode === 'book-view') {
+          const bound = await readBookDiscoveryScope(config.pool, config.prefix, context.deadline, release);
+          if (
+            !bound ||
+            bound.generation !== scope.generation ||
+            bound.uuid !== scope.uuid ||
+            bound.incarnation !== scope.incarnation
+          ) {
+            if (queried) throw new ProblemError('search_restart_required');
+            notReady();
+          }
+        }
         const target = discoveryIndexName(config.prefix, scope.generation);
-        const matches = enrollmentOnly ? discoveryPhysicalTargetMatches : discoveryAliasMatches;
+        const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
         if (scope.prefix !== config.prefix || !scope.uuid || !(await matches(requestSearch(context), scope)))
           notReady();
         if (
@@ -619,12 +642,21 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             queried.consumer.meaningDigest !== digest)
         )
           throw new ProblemError('search_restart_required');
-        const allocationKey = JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
+        const familyKey = mode === 'book-view' ? 'book:' : 'shared:';
+        const allocationKey = familyKey + JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
         const kinds = discoveryKindDirectory(registry).map(({ kind }) => kind);
-        const key = allocationKey + ':' + JSON.stringify([enrollmentOnly, kinds]);
+        const key = allocationKey + ':' + JSON.stringify([mode, kinds]);
         let operations = mixed.get(key);
         if (!operations) {
-          operations = create(target, release, context, registry, scope, enrollmentOnly ? 'enrollment' : undefined);
+          operations = create(
+            target,
+            release,
+            context,
+            registry,
+            scope,
+            mode === 'enrollment' ? 'enrollment' : undefined,
+            mode === 'book-view',
+          );
           mixed.set(key, operations);
           void operations.catch(() => {
             if (mixed.get(key) === operations) mixed.delete(key);
@@ -633,7 +665,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         checkDeadline(context);
         // A real generation/release switch invalidates old cursors. Drain their factories rather
         // than retaining one resource owner for every historical release in a long-lived process.
-        const retired = [...mixed].filter(([candidate]) => !candidate.startsWith(allocationKey + ':'));
+        const retired = [...mixed].filter(
+          ([candidate]) => candidate.startsWith(familyKey) && !candidate.startsWith(allocationKey + ':'),
+        );
         for (const [candidate, old] of retired) {
           mixed.delete(candidate);
           retire(old, context);
@@ -677,7 +711,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     },
     readBookCandidateCoverage(target, context) {
       return track(async (): Promise<BookCandidateCoverage> => {
-        const candidate = await discoveryPopulationTarget(target, context, 'book-filters', true);
+        const candidate = await discoveryPopulationTarget(target, context, 'book-filters', 'candidate');
         if (!candidate) return { status: 'unproven' };
         const { scope, release, registry, plan } = candidate;
         const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
@@ -692,6 +726,37 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (!checkDiscoveryShardCheckpoint(scope, proof, named, observed).current)
           return { status: 'checkpoint-changed' };
         return { status: 'verified', named, proof };
+      });
+    },
+    publishBookView(target, context) {
+      return track(async () => {
+        const candidate = await discoveryPopulationTarget(target, context, 'book-filters', 'book-view');
+        if (!candidate) return false;
+        const { scope, release, registry, plan } = candidate;
+        const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
+        if (!named) return false;
+        return withBoundedCommandConnection(
+          config.pool,
+          context.deadline,
+          async (client) => {
+            await client.query('BEGIN');
+            try {
+              const published = await publishDiscoveryBookView(client, scope, named, async () => {
+                const search = requestSearch(context);
+                const observed = (await discoveryPhysicalTargetMatches(search, scope))
+                  ? await observeDiscoveryShardCheckpoint(search, scope)
+                  : undefined;
+                return (proof, registered) => checkDiscoveryShardCheckpoint(scope, proof, registered, observed).current;
+              });
+              await client.query('COMMIT');
+              return published;
+            } catch (error) {
+              await client.query('ROLLBACK');
+              throw error;
+            }
+          },
+          { deadlineError: () => new ProblemError('deadline_exceeded') },
+        );
       });
     },
     publication,
@@ -1010,7 +1075,13 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           const release = (await requestMeaning(context, digest))?.release;
           if (!release) notReady();
           const producers = config.discoveryProducers;
-          const owners = producers && (await resolveDiscoveryOwnerAdapters(producers, scope.metadataKinds));
+          const owners =
+            producers &&
+            (await resolveDiscoveryOwnerAdapters(
+              producers,
+              scope.metadataKinds,
+              scope.state === 'active' ? undefined : 'population',
+            ));
           const registry = await nativeDiscoveryRegistry(
             config.pool,
             config.routeKey,

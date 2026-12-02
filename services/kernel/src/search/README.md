@@ -2237,13 +2237,20 @@ default Home Source proves a fresh cut. The current observed alias then determin
 that pair or commits native activation directly. Recovery preserves the observed binding while it renews custody.
 First install and replacements without a retained Coverage cut use existing readiness.
 
-The Book candidate observation uses the same allocation-scoped registry, released filter plan and native
-registration identity as the background Book enrollment. A candidate can be examined in `reconciling` or `ready`
-without consulting the shared read alias. The observer requires the original Source and receiver receipt on that
-copy, the exact release head and digest, and a matching current engine checkpoint. The opt-in finalization trace
-records this outcome immediately before ordinary alias dispatch and on recovery of an observed alias move. The
-observation supplies a source for the family cutover check. Publication still needs to revalidate under its own
-custody before using it to admit a reader.
+Book keyword, tag and word-count Discovery uses an independently published copy for its positive compound
+filter. The worker resolves the exact native registration used by background Book enrollment. It verifies the
+current Definitions release, original Source and receiver receipt, and physical engine checkpoint under publication
+custody before moving the durable Book pointer. The new copy must be ready or active. An existing retained copy
+can renew its proof for that same allocation. The opt-in finalization trace also observes the candidate before the
+shared alias moves and on recovery of an observed alias move.
+
+Book readers use that pointer and the original mixed ranking corpus. Native START and FINAL preserve the
+existing Source, authorization and disclosure checks. A non-global copy can attach only the exact named Book
+parent for a qualifying compound capture. While Book still selects its predecessor, that copy remains in the
+ordinary relay and erasure custody and is excluded from physical retirement. Retirement rechecks the pointer
+under physical custody before deletion. A continuation can resume on its own copy while the shared alias changes.
+Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
+[Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
 
 Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
 Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and

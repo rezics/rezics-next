@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import AxeBuilder from '@axe-core/playwright';
 import { documentText } from '@rezics/document';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -38,7 +38,6 @@ const temporary = mkdtempSync(join(root, '.temp/page-stories-'));
 const timeout = 1_800_000;
 const executable = (name: string) =>
   [app, ui].map((directory) => join(directory, 'node_modules/.bin', name)).find(existsSync)!;
-let child: ChildProcess | undefined;
 let storybookCustody: ProcessCustody | undefined;
 let browser: Browser | undefined;
 let serverPromise: Promise<string> | undefined;
@@ -100,16 +99,22 @@ function freePort(): Promise<number> {
   });
 }
 
-async function storybook() {
+async function storybook(review = false) {
   const port = await freePort();
-  child = spawn(executable('storybook'), ['dev', '--ci', '--host', '127.0.0.1', '--port', String(port)], {
+  const child = spawn(executable('storybook'), ['dev', '--ci', '--host', '127.0.0.1', '--port', String(port)], {
     cwd: app,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     // The acceptance suite visits page stories only; it does not require the separately served Components catalogue.
-    env: { ...process.env, CI: '1', STORYBOOK_DISABLE_TELEMETRY: '1', STORYBOOK_DISABLE_COMPONENT_REF: '1' },
+    env: {
+      ...process.env,
+      CI: '1',
+      STORYBOOK_DISABLE_TELEMETRY: '1',
+      STORYBOOK_DISABLE_COMPONENT_REF: '1',
+      ...(review ? { STORYBOOK_REVIEW: '1', CACHE_DIR: join(temporary, 'review-cache') } : {}),
+    },
   });
-  const custody = (storybookCustody = ownNodeProcess(child, { label: 'Page stories Storybook' }));
+  const custody = ownNodeProcess(child, { label: 'Page stories Storybook' });
   const origin = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 150_000;
   try {
@@ -117,7 +122,8 @@ async function storybook() {
       if (child.exitCode !== null)
         throw new Error(`Storybook exited with ${child.exitCode}:\n${custody.diagnostics()}`);
       try {
-        if ((await fetch(`${origin}/index.json`, { signal: AbortSignal.timeout(10_000) })).ok) return origin;
+        if ((await fetch(`${origin}/index.json`, { signal: AbortSignal.timeout(10_000) })).ok)
+          return { origin, custody };
       } catch {}
       if (Date.now() > deadline)
         throw new Error(`Storybook did not serve its index in time:\n${custody.diagnostics()}`);
@@ -130,7 +136,10 @@ async function storybook() {
 }
 
 function sharedStorybook(): Promise<string> {
-  serverPromise ??= storybook();
+  serverPromise ??= storybook().then(({ origin, custody }) => {
+    storybookCustody = custody;
+    return origin;
+  });
   return serverPromise;
 }
 
@@ -334,6 +343,27 @@ test(
       expect(source).not.toMatch(/from\s+["'][^"']*\/paraglide\/messages\.js["']/);
       expect(source).toContain(`${component}.__docgenInfo`);
     }
+  },
+  timeout,
+);
+
+test(
+  'the signed-in Dream of the Red Chamber Storybook preview renders',
+  async () => {
+    const { origin, custody } = await storybook(true);
+    await withCleanup(async () => {
+      const page = await (await sharedBrowser()).newPage();
+      try {
+        await page.goto(storyUrl(origin, 'pages-library-books--rich-member', 'en'), { waitUntil: 'commit' });
+        const heading = page.getByRole('heading', { level: 1, name: 'Dream of the Red Chamber', exact: true });
+        const previewError = page.locator('body.sb-show-errordisplay .sb-errordisplay');
+        await heading.or(previewError).first().waitFor({ state: 'visible', timeout: 120_000 });
+        expect(await previewError.allTextContents()).toEqual([]);
+        expect(await heading.isVisible()).toBe(true);
+      } finally {
+        await page.close();
+      }
+    }, [{ label: 'Page stories review Storybook', run: () => custody.close(), timeoutMs: 7000 }]);
   },
   timeout,
 );

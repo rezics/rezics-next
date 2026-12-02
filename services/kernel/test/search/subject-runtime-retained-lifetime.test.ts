@@ -19,6 +19,9 @@ import type {
 import * as consumer from '../../src/search/public-filter-consumer.ts';
 import * as definitions from '../../src/semantic/definitions.ts';
 import * as indices from '../../src/search/indices.ts';
+import * as generationsModule from '../../src/search/generations.ts';
+import { isBookViewRequest } from '../../src/search/discovery-request.ts';
+import type { DiscoveryRegistry } from '../../src/search/discovery.ts';
 import { createDefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
 import { composeSearchSemanticSource } from '../../src/composition/search-semantic.ts';
 import { composeSemanticAdapters } from '../../src/composition/semantic.ts';
@@ -381,4 +384,61 @@ test('Book candidate coverage resolves its exact allocation and requires a match
     physicalCheck.mockRestore();
     scopeRead.mockRestore();
   }
+});
+
+test('the shared reader can move to a new copy while Book retains its original factory and cursor', async () => {
+  const first = { prefix: 'unit-', generation: 1, uuid: 'incarnation', incarnation: 'allocation-1' };
+  const second = { ...first, generation: 2, uuid: 'copy-2', incarnation: 'allocation-2' };
+  const scopeOf = (copy: typeof first, state: string) => ({ ...copy, state, metadataKinds: [], capability: null });
+  const bookScope = spyOn(discoveryOwners, 'readBookDiscoveryScope').mockResolvedValue(scopeOf(first, 'retiring'));
+  const physical = spyOn(indices, 'discoveryPhysicalTargetMatches').mockResolvedValue(true);
+  const alias = spyOn(generationsModule, 'discoveryAliasMatches').mockImplementation(
+    async (_engine, target) => target.generation === second.generation,
+  );
+  const publicRuntime = runtime();
+  const calls = factories.length;
+  const registry = { entries: [] } as unknown as DiscoveryRegistry;
+  const oldCursor = queriedOf(indices.discoveryIndexName(first.prefix, first.generation), 'first-view');
+  try {
+    const book = await publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view');
+    await publicRuntime.openDiscovery(registry, second, digest, context());
+    expect(await publicRuntime.openDiscovery(registry, first, digest, context(), oldCursor, 'book-view')).toBe(book);
+    expect(factories[calls]?.closed).toBe(0);
+    expect(alias.mock.calls.map(([, target]) => target.generation)).toEqual([2]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+
+    bookScope.mockResolvedValue(scopeOf(second, 'ready'));
+    await expect(
+      publicRuntime.openDiscovery(registry, second, digest, context(), oldCursor, 'book-view'),
+    ).rejects.toMatchObject({ code: 'search_restart_required' });
+    await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view');
+    await Promise.resolve();
+    expect(factories[calls]?.closed).toBe(1);
+    expect(factories[calls + 1]?.closed).toBe(0);
+  } finally {
+    await publicRuntime.close();
+    alias.mockRestore();
+    physical.mockRestore();
+    bookScope.mockRestore();
+  }
+});
+
+test('the Book pointer is selected only for a positive title, tag and word-count request', () => {
+  const filter = {
+    and: [
+      { type: { in: ['schema:Book'] } },
+      { statement: { property: 'schema:keywords', in: ['01900000-0000-7000-8000-000000000001'] } },
+      { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
+    ],
+  };
+  const request = { representation: 'discovery-v1' as const, text: 'Winter Tide', filter };
+  expect(isBookViewRequest(request)).toBe(true);
+  expect(isBookViewRequest({ ...request, filter: { not: filter } })).toBe(false);
+  expect(isBookViewRequest({ ...request, filter: { and: [...filter.and, { kind: { in: ['schema:Book'] } }] } })).toBe(
+    false,
+  );
+  expect(isBookViewRequest({ ...request, text: { kind: 'not', child: { kind: 'term', value: 'Winter' } } })).toBe(
+    false,
+  );
+  expect(isBookViewRequest({ ...request, kindCountLeaf: 1 })).toBe(false);
 });

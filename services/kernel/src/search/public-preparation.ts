@@ -132,6 +132,19 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     // No reservation/output/grant is created here: this is the producer's already-admitted job locator.
     await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
   }
+  async function publishBookView(target: DiscoveryTarget, deadline: number) {
+    if (paused || stopped || deadline <= Date.now()) return false;
+    try {
+      return await track(deadline, () => options.runtime.publishBookView(target, { deadline }));
+    } catch (error) {
+      if (
+        error instanceof SearchUnavailableError ||
+        (error instanceof ProblemError && error.code === 'deadline_exceeded')
+      )
+        return false;
+      throw error;
+    }
+  }
   // The delayed successor carries its backoff through worker restarts. An observed change or actual
   // source progress resets it immediately. The persisted revision still owns the only delivery.
   function retryAfter(locator: PreparationLocator, reason: string, minimum = 1000) {
@@ -278,10 +291,12 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
 
   return {
     enqueueRepair,
+    publishBookView,
     prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: 'home' | 'book-filters' = 'home') {
       if (paused || stopped || deadline <= Date.now()) return Promise.resolve(false);
       return track(deadline, async () => {
         try {
+          if (population === 'book-filters') await publishBookView(target, Math.min(deadline, Date.now() + 3_000));
           const job = await options.runtime.prepareDefaultHome(target, { deadline }, population);
           if (!job || paused || stopped) return false;
           await enqueueRepair(job, deadline);

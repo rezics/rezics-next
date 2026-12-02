@@ -69,6 +69,7 @@ export async function readDiscoveryCandidateCoverage(
   client: Pick<PoolClient, 'query'>,
   target: CoverageTarget,
   locator: string | DiscoveryCandidateRegistration,
+  mode: 'candidate' | 'book-view' = 'candidate',
 ) {
   if (!target.uuid) return;
   const pin = typeof locator === 'string' ? undefined : locator;
@@ -93,6 +94,7 @@ export async function readDiscoveryCandidateCoverage(
     pin?.registration ?? null,
     pin?.consumer ?? null,
     pin?.definition ?? null,
+    mode === 'book-view' && pin !== undefined,
   ]);
   return proof.rows[0];
 }

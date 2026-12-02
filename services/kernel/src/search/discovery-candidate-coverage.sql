@@ -1,7 +1,8 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :prefix::text AS prefix, :generation::bigint AS generation, :uuid::text AS uuid,
     :allocation::uuid AS allocation, :bootstrap::uuid AS bootstrap,
-    :registration_id::text AS registration_id, :consumer::text AS consumer, :definition_id::uuid AS definition_id
+    :registration_id::text AS registration_id, :consumer::text AS consumer, :definition_id::uuid AS definition_id,
+    :book_view::boolean AS book_view
 ), named_bootstrap AS MATERIALIZED (
   SELECT h.baseline_bootstrap
   FROM input i
@@ -19,7 +20,9 @@ SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definit
     copies.copy_revision,writer.revisions,verification.evidence_revision)::text,'UTF8')),'hex') AS receiver_receipt
 FROM input i
 JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation)=(0,i.prefix,i.generation)
-  AND g.state IN ('reconciling','ready') AND (g.index_uuid,g.incarnation)=(i.uuid,i.allocation)
+  AND (g.index_uuid,g.incarnation)=(i.uuid,i.allocation)
+  AND (g.state IN ('reconciling','ready') OR (i.book_view AND (g.state='active' OR
+    (g.state='retiring' AND search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation)))))
 JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(0,g.prefix||'discovery-g'||g.generation::text)
   AND t.incarnation=g.index_uuid AND g.capability->>'physicalTarget'=t.physical_target
   AND g.capability->>'uuid'=t.incarnation AND g.capability->>'incarnation'=g.incarnation::text

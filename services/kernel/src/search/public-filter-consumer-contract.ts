@@ -198,6 +198,7 @@ export type PublicFilterConsumerOperationsFactory = (
     discoveryAccess?: import('../request/access.ts').Access;
     discoveryTarget?: import('./account-discovery.ts').DiscoveryTarget;
     discoveryPreparation?: 'enrollment' | 'repair';
+    discoveryBookView?: true;
     search: OpenSearch;
     clock: KernelClock;
     context: PublicFilterConsumerContext;
