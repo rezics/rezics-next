@@ -13,6 +13,8 @@ import {
   runCommand,
   type AuthoritativeTime,
   type CommandAuthorization,
+  type CommandEvent,
+  type CommandTransaction,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { accessCheck } from './access-port.ts';
@@ -457,57 +459,73 @@ export async function createKnowledgeNotebook(
   return runCommand<{ notebookId: string; structureRevisionId: string }>(
     deps.pool,
     { ...options, authorization },
-    async (tx, { transactionId, time }) => {
-      const inserted = await tx.query(
-        `INSERT INTO content.knowledge_notebook
-          (route,notebook_id,owner_account_id,subject_id,title,structure_revision_id,structure_revision_number,created_transaction_id,created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,1,$7,$8) ON CONFLICT (route,notebook_id) DO NOTHING RETURNING notebook_id`,
-        [
-          route,
-          notebookId,
-          owner,
-          input.subjectId,
-          input.title,
-          structureRevisionId,
-          transactionId,
-          authoritativeTimeValue(time),
-        ],
-      );
-      if (!inserted.rowCount) throw new RevisionPreconditionError();
-      await saveKnowledgeStructureRevision(
-        tx,
-        route,
+    (tx, command) =>
+      insertKnowledgeNotebook(tx, command, route, owner, input, {
         notebookId,
         structureRevisionId,
-        1n,
-        transactionId,
-        time,
-        'notebook_created',
-      );
-      await saveKnowledgeStructureRoot(tx, route, notebookId, null, 1n, null);
-      return {
-        value: { notebookId, structureRevisionId },
-        events: [
-          {
-            type: NOTEBOOK_CREATED_EVENT,
-            subject: notebookId,
-            data: { notebookId, subjectId: input.subjectId, structureRevisionId },
-          },
-          {
-            type: STRUCTURE_CHANGED_EVENT,
-            subject: notebookId,
-            data: {
-              notebookId,
-              structureRevisionId,
-              revisionNumber: '1',
-              action: 'notebook_created',
-              placementId: null,
-            },
-          },
-        ],
-      };
-    },
+      }),
   );
+}
+
+type KnowledgeNotebookIdentity = Readonly<{ notebookId: string; structureRevisionId: string }>;
+type KnowledgeWriteTime = Readonly<{ transactionId: string; time: AuthoritativeTime }>;
+
+async function insertKnowledgeNotebook(
+  tx: CommandTransaction,
+  { transactionId, time }: KnowledgeWriteTime,
+  route: number,
+  owner: string,
+  input: KnowledgeCreateNotebookInput,
+  { notebookId, structureRevisionId }: KnowledgeNotebookIdentity,
+) {
+  const inserted = await tx.query(
+    `INSERT INTO content.knowledge_notebook
+      (route,notebook_id,owner_account_id,subject_id,title,structure_revision_id,structure_revision_number,created_transaction_id,created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,1,$7,$8) ON CONFLICT (route,notebook_id) DO NOTHING RETURNING notebook_id`,
+    [
+      route,
+      notebookId,
+      owner,
+      input.subjectId,
+      input.title,
+      structureRevisionId,
+      transactionId,
+      authoritativeTimeValue(time),
+    ],
+  );
+  if (!inserted.rowCount) throw new RevisionPreconditionError();
+  await saveKnowledgeStructureRevision(
+    tx,
+    route,
+    notebookId,
+    structureRevisionId,
+    1n,
+    transactionId,
+    time,
+    'notebook_created',
+  );
+  await saveKnowledgeStructureRoot(tx, route, notebookId, null, 1n, null);
+  return {
+    value: { notebookId, structureRevisionId },
+    events: [
+      {
+        type: NOTEBOOK_CREATED_EVENT,
+        subject: notebookId,
+        data: { notebookId, subjectId: input.subjectId, structureRevisionId },
+      },
+      {
+        type: STRUCTURE_CHANGED_EVENT,
+        subject: notebookId,
+        data: {
+          notebookId,
+          structureRevisionId,
+          revisionNumber: '1',
+          action: 'notebook_created',
+          placementId: null,
+        },
+      },
+    ],
+  };
 }
 
 export async function renameKnowledgeNotebook(
@@ -588,7 +606,7 @@ export async function writeKnowledgeDocument(
   source: Readonly<{
     kind: string;
     receiptInput: unknown;
-    prepare: () => Promise<Readonly<{ input: KnowledgeDocumentInput; provenance: KnowledgeProvenance | null }>>;
+    prepare: (destination: KnowledgeWrittenDocument) => Promise<KnowledgeDocumentPreparation>;
   }>,
 ) {
   context = { ...context };
@@ -609,181 +627,293 @@ export async function writeKnowledgeDocument(
   const options = commandOptions(actor, route, context, kind, notebookId, receiptInput, destinationAuthorization);
   const replay = await preflightCommandReceipt<KnowledgeWrittenDocument>(deps.pool, options);
   if (replay) return replay;
+  const identity = newKnowledgeDocumentIdentity(route, notebookId);
   let document: StoredBody;
   let provenance: KnowledgeProvenance | null;
   const authorization: CommandAuthorization = {
     ...destinationAuthorization,
     async prepare(attempt) {
-      const selected = await prepare();
+      const selected = await prepare(identity);
       document = storedBody(selected.input);
       provenance = selected.provenance;
       // Foreign source reads can outlast Access evidence; prepare this attempt's destination proof afterward.
       return destinationAuthorization.prepare!(attempt);
     },
   };
-  const documentId = newId(route);
-  const revisionId = newId(route);
-  const placementId = newId(route);
-  const structureRevisionId = newId(route);
-  return runCommand<KnowledgeWrittenDocument>(
-    deps.pool,
-    { ...options, authorization },
-    async (tx, { transactionId, time }) => {
-      const current = await tx.query<{
-        owner_account_id: string;
-        structure_revision_id: string;
-        structure_revision_number: string;
-      }>(
-        `SELECT owner_account_id,structure_revision_id,structure_revision_number FROM content.knowledge_notebook
+  return runCommand<KnowledgeWrittenDocument>(deps.pool, { ...options, authorization }, async (tx, command) => {
+    const current = await tx.query<{
+      owner_account_id: string;
+      structure_revision_id: string;
+      structure_revision_number: string;
+    }>(
+      `SELECT owner_account_id,structure_revision_id,structure_revision_number FROM content.knowledge_notebook
          WHERE route=$1 AND notebook_id=$2 FOR UPDATE`,
-        [route, notebookId],
-      );
-      const notebook = current.rows[0];
-      if (!notebook || notebook.owner_account_id !== ownerId) throw new KnowledgeNotFoundError();
-      if (notebook.structure_revision_id !== expectedStructureRevisionId) throw new RevisionPreconditionError();
-      const parentId = parentPlacementId;
-      let parentPath: readonly Readonly<{ placement_id: string; parent_id: string | null }>[] = [];
-      if (parentId !== null) {
-        const path = await knowledgeAncestorPath(tx, route, notebookId, parentId);
-        parentPath = path;
-        const stablePath: StableAncestor[] = path.map((item) => ({
-          placementId: item.placement_id,
-          parentId: item.parent_id,
-        }));
-        if (
-          path[0]?.placement_id !== parentId ||
-          path.length > KNOWLEDGE_ANCESTOR_LIMIT ||
-          !isCompleteStableAncestorPath(stablePath, KNOWLEDGE_ANCESTOR_LIMIT - 1)
-        )
-          throw new KnowledgeInvalidInputError();
-      }
-      const currentRevisionNumber = BigInt(notebook.structure_revision_number);
-      const nextRevisionNumber = currentRevisionNumber + 1n;
-      const [last] = await knowledgeSiblings(tx, route, notebookId, parentId, { direction: 'before', limit: 1 });
-      const nextPosition = last ? BigInt(last.position) + KNOWLEDGE_ORDER_GAP : 0n;
-      const changes =
-        nextPosition > MAX_KNOWLEDGE_POSITION
-          ? await rebalanceKnowledgeSiblings(
-              tx,
-              route,
-              notebookId,
-              { placement_id: placementId, document_id: documentId, parent_id: null, position: null },
-              parentId,
-              null,
-              null,
-            )
-          : [
-              {
-                placementId,
-                documentId,
-                oldParentId: null,
-                oldPosition: null,
-                parentId,
-                position: nextPosition,
-                action: 'placement_added' as const,
-              },
-            ];
-      const added = changes.find((change) => change.placementId === placementId);
-      if (!added) throw new Error('Knowledge insertion did not produce its placement');
-      await tx.query(
-        `INSERT INTO content.knowledge_document(route,document_id,notebook_id,head_revision_id,created_transaction_id,created_at)
-         VALUES ($1,$2,$3,$4,$5,$6)`,
-        [route, documentId, notebookId, revisionId, transactionId, authoritativeTimeValue(time)],
-      );
-      await tx.query(
-        `INSERT INTO content.knowledge_revision
-          (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [
+      [route, notebookId],
+    );
+    const notebook = current.rows[0];
+    if (!notebook || notebook.owner_account_id !== ownerId) throw new KnowledgeNotFoundError();
+    if (notebook.structure_revision_id !== expectedStructureRevisionId) throw new RevisionPreconditionError();
+    const parentId = parentPlacementId;
+    let parentPath: readonly Readonly<{ placement_id: string; parent_id: string | null }>[] = [];
+    if (parentId !== null) {
+      const path = await knowledgeAncestorPath(tx, route, notebookId, parentId);
+      parentPath = path;
+      const stablePath: StableAncestor[] = path.map((item) => ({
+        placementId: item.placement_id,
+        parentId: item.parent_id,
+      }));
+      if (
+        path[0]?.placement_id !== parentId ||
+        path.length > KNOWLEDGE_ANCESTOR_LIMIT ||
+        !isCompleteStableAncestorPath(stablePath, KNOWLEDGE_ANCESTOR_LIMIT - 1)
+      )
+        throw new KnowledgeInvalidInputError();
+    }
+    return appendKnowledgeDocument(
+      tx,
+      command,
+      route,
+      actor,
+      BigInt(notebook.structure_revision_number),
+      { parentId, parentPath },
+      identity,
+      document,
+      provenance,
+    );
+  });
+}
+
+type KnowledgeDocumentPreparation = Readonly<{ input: KnowledgeDocumentInput; provenance: KnowledgeProvenance | null }>;
+
+function newKnowledgeDocumentIdentity(route: number, notebookId: string): KnowledgeWrittenDocument {
+  return {
+    notebookId,
+    documentId: newId(route),
+    revisionId: newId(route),
+    placementId: newId(route),
+    structureRevisionId: newId(route),
+  };
+}
+
+async function appendKnowledgeDocument(
+  tx: CommandTransaction,
+  { transactionId, time }: KnowledgeWriteTime,
+  route: number,
+  actor: Actor,
+  currentRevisionNumber: bigint,
+  placement: Readonly<{
+    parentId: string | null;
+    parentPath?: readonly Readonly<{ placement_id: string }>[];
+    subtreeHeight?: number;
+  }>,
+  identity: KnowledgeWrittenDocument,
+  document: StoredBody,
+  provenance: KnowledgeProvenance | null,
+) {
+  const { notebookId, documentId, revisionId, placementId, structureRevisionId } = identity;
+  const { parentId, parentPath, subtreeHeight = 0 } = placement;
+  const nextRevisionNumber = currentRevisionNumber + 1n;
+  const [last] = await knowledgeSiblings(tx, route, notebookId, parentId, { direction: 'before', limit: 1 });
+  const nextPosition = last ? BigInt(last.position) + KNOWLEDGE_ORDER_GAP : 0n;
+  const changes =
+    nextPosition > MAX_KNOWLEDGE_POSITION
+      ? await rebalanceKnowledgeSiblings(
+          tx,
           route,
-          documentId,
-          revisionId,
-          document.title,
-          document.language,
-          document.canonicalBytes,
-          document.sha256,
-          document.licence,
-          document.subjectIds,
-          accountId(actor),
-          transactionId,
-          authoritativeTimeValue(time),
-          JSON.stringify(document.references),
-          provenance === null ? null : JSON.stringify(provenance),
-          document.mediaIds,
-        ],
-      );
-      await tx.query(
-        `INSERT INTO content.knowledge_placement(route,notebook_id,placement_id,document_id,parent_id,position)
-         VALUES ($1,$2,$3,$4,$5,$6)`,
-        [route, notebookId, placementId, documentId, parentId, added.position.toString()],
-      );
-      await saveKnowledgeStructureRevision(
-        tx,
-        route,
-        notebookId,
-        structureRevisionId,
-        nextRevisionNumber,
-        transactionId,
-        time,
-        'placement_added',
-      );
-      let rootPageId = await knowledgeStructureRoot(tx, route, notebookId, parentId, currentRevisionNumber);
-      for (const change of changes) {
-        if (change.oldPosition === null) continue;
-        const removed = await removeKnowledgeOrderEntry(tx, route, notebookId, rootPageId, {
-          placementId: change.placementId,
-          position: change.oldPosition,
-        });
-        if (!removed.removed) throw new Error('Knowledge insertion could not find its previous ordered placement');
-        rootPageId = removed.rootPageId;
-      }
-      for (const change of changes) {
-        rootPageId = await insertKnowledgeOrderEntry(tx, route, notebookId, rootPageId, {
-          placementId: change.placementId,
-          documentId: change.documentId,
+          notebookId,
+          { placement_id: placementId, document_id: documentId, parent_id: null, position: null },
           parentId,
-          position: change.position,
-        });
-        if (change.oldPosition !== null)
-          await tx.query(
-            `UPDATE content.knowledge_placement SET position=$4
-             WHERE route=$1 AND notebook_id=$2 AND placement_id=$3`,
-            [route, notebookId, change.placementId, change.position.toString()],
-          );
-        await saveKnowledgeStructureChange(tx, route, notebookId, nextRevisionNumber, change);
-      }
-      await saveKnowledgeStructureRoot(tx, route, notebookId, parentId, nextRevisionNumber, rootPageId);
-      await saveKnowledgeStructureRoot(tx, route, notebookId, placementId, nextRevisionNumber, null);
-      await refreshKnowledgeSubtreeHeights(tx, route, notebookId, [parentPath]);
-      await tx.query(
-        `UPDATE content.knowledge_notebook SET structure_revision_id=$3,structure_revision_number=$4
-         WHERE route=$1 AND notebook_id=$2`,
-        [route, notebookId, structureRevisionId, nextRevisionNumber.toString()],
-      );
-      await claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor });
-      return {
-        value: { notebookId, documentId, placementId, revisionId, structureRevisionId },
-        events: [
+          null,
+          null,
+        )
+      : [
           {
-            type: DOCUMENT_CREATED_EVENT,
-            subject: documentId,
-            data: { notebookId, documentId, placementId, revisionId, structureRevisionId },
+            placementId,
+            documentId,
+            oldParentId: null,
+            oldPosition: null,
+            parentId,
+            position: nextPosition,
+            action: 'placement_added' as const,
           },
-          {
-            type: STRUCTURE_CHANGED_EVENT,
-            subject: notebookId,
-            data: {
-              notebookId,
-              structureRevisionId,
-              revisionNumber: nextRevisionNumber.toString(),
-              action: 'placement_added',
-              placementId,
-            },
-          },
-        ],
-      };
-    },
+        ];
+  const added = changes.find((change) => change.placementId === placementId);
+  if (!added) throw new Error('Knowledge insertion did not produce its placement');
+  await tx.query(
+    `INSERT INTO content.knowledge_document(route,document_id,notebook_id,head_revision_id,created_transaction_id,created_at)
+     VALUES ($1,$2,$3,$4,$5,$6)`,
+    [route, documentId, notebookId, revisionId, transactionId, authoritativeTimeValue(time)],
   );
+  await tx.query(
+    `INSERT INTO content.knowledge_revision
+      (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+    [
+      route,
+      documentId,
+      revisionId,
+      document.title,
+      document.language,
+      document.canonicalBytes,
+      document.sha256,
+      document.licence,
+      document.subjectIds,
+      accountId(actor),
+      transactionId,
+      authoritativeTimeValue(time),
+      JSON.stringify(document.references),
+      provenance === null ? null : JSON.stringify(provenance),
+      document.mediaIds,
+    ],
+  );
+  await tx.query(
+    `INSERT INTO content.knowledge_placement(route,notebook_id,placement_id,document_id,parent_id,position,subtree_height)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [route, notebookId, placementId, documentId, parentId, added.position.toString(), subtreeHeight],
+  );
+  await saveKnowledgeStructureRevision(
+    tx,
+    route,
+    notebookId,
+    structureRevisionId,
+    nextRevisionNumber,
+    transactionId,
+    time,
+    'placement_added',
+  );
+  let rootPageId = await knowledgeStructureRoot(tx, route, notebookId, parentId, currentRevisionNumber);
+  for (const change of changes) {
+    if (change.oldPosition === null) continue;
+    const removed = await removeKnowledgeOrderEntry(tx, route, notebookId, rootPageId, {
+      placementId: change.placementId,
+      position: change.oldPosition,
+    });
+    if (!removed.removed) throw new Error('Knowledge insertion could not find its previous ordered placement');
+    rootPageId = removed.rootPageId;
+  }
+  for (const change of changes) {
+    rootPageId = await insertKnowledgeOrderEntry(tx, route, notebookId, rootPageId, {
+      placementId: change.placementId,
+      documentId: change.documentId,
+      parentId,
+      position: change.position,
+    });
+    if (change.oldPosition !== null)
+      await tx.query(
+        `UPDATE content.knowledge_placement SET position=$4
+         WHERE route=$1 AND notebook_id=$2 AND placement_id=$3`,
+        [route, notebookId, change.placementId, change.position.toString()],
+      );
+    await saveKnowledgeStructureChange(tx, route, notebookId, nextRevisionNumber, change);
+  }
+  await saveKnowledgeStructureRoot(tx, route, notebookId, parentId, nextRevisionNumber, rootPageId);
+  await saveKnowledgeStructureRoot(tx, route, notebookId, placementId, nextRevisionNumber, null);
+  if (parentPath) await refreshKnowledgeSubtreeHeights(tx, route, notebookId, [parentPath]);
+  await tx.query(
+    `UPDATE content.knowledge_notebook SET structure_revision_id=$3,structure_revision_number=$4
+     WHERE route=$1 AND notebook_id=$2`,
+    [route, notebookId, structureRevisionId, nextRevisionNumber.toString()],
+  );
+  await claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor });
+  return {
+    value: identity,
+    events: [
+      {
+        type: DOCUMENT_CREATED_EVENT,
+        subject: documentId,
+        data: { notebookId, documentId, placementId, revisionId, structureRevisionId },
+      },
+      {
+        type: STRUCTURE_CHANGED_EVENT,
+        subject: notebookId,
+        data: {
+          notebookId,
+          structureRevisionId,
+          revisionNumber: nextRevisionNumber.toString(),
+          action: 'placement_added',
+          placementId,
+        },
+      },
+    ],
+  };
+}
+
+export type KnowledgeNotebookRestoreReceipt = Readonly<KnowledgeNotebookIdentity & { documentCount: number }>;
+
+/** One account-home transaction admits and creates a fresh notebook and all its reviewed placements. */
+export async function writeRestoredKnowledgeNotebook(
+  deps: KnowledgeDependencies,
+  actor: Actor,
+  context: KnowledgeCommandContext,
+  source: Readonly<{
+    notebook: KnowledgeCreateNotebookInput;
+    sha256: string;
+    // Parent indexes refer to a preceding element of this validated package.
+    parents: readonly (number | null)[];
+    prepare: (destinations: readonly KnowledgeWrittenDocument[]) => readonly KnowledgeDocumentPreparation[];
+  }>,
+) {
+  const owner = accountId(actor);
+  const route = routed(owner);
+  requireKnowledgeNotebookTitle(source.notebook.title);
+  const kind = 'content.knowledge.notebook.restore_from_backup';
+  const base = await accountUpdateAuthorization(deps, actor, owner, context);
+  const options = commandOptions(actor, route, context, kind, owner, { sha256: source.sha256 }, base);
+  const replay = await preflightCommandReceipt<KnowledgeNotebookRestoreReceipt>(deps.pool, options);
+  if (replay) return replay;
+  const verifySubject = await preparePublicSubjects(deps, source.notebook.subjectId, [], context.deadline);
+  const notebookId = newId(route);
+  const initialRevisionId = newId(route);
+  const identities = source.parents.map(() => newKnowledgeDocumentIdentity(route, notebookId));
+  // During this atomic creation no other writer observes the tree. Compute all heights once
+  // from the finite parent-first package rather than revisiting each ancestor on every append.
+  const heights = identities.map(() => 0);
+  for (let index = heights.length - 1; index >= 0; index--) {
+    const parent = source.parents[index]!;
+    if (parent !== null) heights[parent] = Math.max(heights[parent]!, heights[index]! + 1);
+  }
+  const prepared = source
+    .prepare(identities)
+    .map(({ input, provenance }) => ({ document: storedBody(input), provenance }));
+  const authorization: CommandAuthorization = {
+    ...base,
+    async prepare(attempt) {
+      if (!(await verifySubject())) throw new KnowledgeNotFoundError();
+      return base.prepare!(attempt);
+    },
+  };
+  return runCommand<KnowledgeNotebookRestoreReceipt>(deps.pool, { ...options, authorization }, async (tx, command) => {
+    const created = await insertKnowledgeNotebook(tx, command, route, owner, source.notebook, {
+      notebookId,
+      structureRevisionId: initialRevisionId,
+    });
+    const events: CommandEvent[] = [...created.events];
+    for (const [index, identity] of identities.entries()) {
+      const parentIndex = source.parents[index]!;
+      const parentId = parentIndex === null ? null : identities[parentIndex]!.placementId;
+      const { document, provenance } = prepared[index]!;
+      const appended = await appendKnowledgeDocument(
+        tx,
+        command,
+        route,
+        actor,
+        BigInt(index + 1),
+        { parentId, subtreeHeight: heights[index]! },
+        identity,
+        document,
+        provenance,
+      );
+      events.push(...appended.events);
+    }
+    return {
+      value: {
+        notebookId,
+        structureRevisionId: identities.at(-1)?.structureRevisionId ?? initialRevisionId,
+        documentCount: identities.length,
+      },
+      events,
+    };
+  });
 }
 
 export async function moveKnowledgePlacement(
