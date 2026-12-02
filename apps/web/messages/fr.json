@@ -12272,6 +12272,7 @@
   "studio_book_add_part": "Ajouter une partie",
   "studio_book_busy": "Terminez d’abord l’opération en cours sur le livre.",
   "studio_book_catalogue": "Catalogue",
+  "studio_book_catalogue_subjects_save": "Enregistrer les références aux sujets",
   "studio_book_chapter_unavailable": "Ce livre ou l’une des versions exactes de ses chapitres est indisponible.",
   "studio_book_denied": "Votre session actuelle ne peut pas effectuer cette action sur le livre.",
   "studio_book_edit_chapter": "Modifier le chapitre « {title} »",

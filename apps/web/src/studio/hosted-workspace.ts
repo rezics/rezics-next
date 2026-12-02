@@ -225,6 +225,8 @@ export async function openHostedStudio(
   const reapplyDraftBlock = documents.reapplyDraftBlock?.bind(documents);
   const port: StudioPort = {
     isCurrent: current,
+    canEditBookCatalogueSubjects: (postId) =>
+      current() && postId === options.catalogueId && selected.postVisibility === 'draft' && publicationId === null,
     draftDeviceAccount: () => (current() ? viewer.accountId : null),
     documents: (request, requestSignal) =>
       documentOperation(request.projectId, requestSignal, () => documents.documents(request, requestSignal)),
