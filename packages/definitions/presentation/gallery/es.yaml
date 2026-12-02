@@ -1,0 +1,14 @@
+properties:
+  rezics:galleryImage: 'imagen de la galería'
+  rezics:galleryVideo: 'vídeo de la galería'
+  rezics:galleryImagePurpose: 'función de la imagen'
+  rezics:galleryVideoPurpose: 'función del vídeo'
+  rezics:galleryCaption: 'descripción del elemento'
+  rezics:galleryCredit: 'créditos del vídeo'
+propertyDescriptions:
+  rezics:galleryImage: 'Imagen subida para esta galería. Los créditos y la licencia se guardan en el registro multimedia.'
+  rezics:galleryVideo: 'Dirección pública de reproducción de un vídeo externo elegido para esta galería.'
+  rezics:galleryImagePurpose: 'Usa screenshot si la imagen muestra lo que aparece en la pantalla.'
+  rezics:galleryVideoPurpose: 'Usa trailer cuando el vídeo sea un avance de la obra.'
+  rezics:galleryCaption: 'Descripción breve del elemento en el idioma indicado.'
+  rezics:galleryCredit: 'Atribución del vídeo externo. Guarda las pruebas en las referencias de la afirmación.'

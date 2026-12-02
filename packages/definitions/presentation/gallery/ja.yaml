@@ -1,0 +1,14 @@
+properties:
+  rezics:galleryImage: 'ギャラリー画像'
+  rezics:galleryVideo: 'ギャラリー動画'
+  rezics:galleryImagePurpose: '画像の用途'
+  rezics:galleryVideoPurpose: '動画の用途'
+  rezics:galleryCaption: 'メディアの説明'
+  rezics:galleryCredit: '動画のクレジット'
+propertyDescriptions:
+  rezics:galleryImage: 'このギャラリーに掲載するアップロード済みの画像です。クレジットとライセンスはメディアに記録します。'
+  rezics:galleryVideo: 'このギャラリーに掲載する外部動画の公開視聴 URL です。'
+  rezics:galleryImagePurpose: '画面の表示内容を撮った画像には screenshot を指定します。'
+  rezics:galleryVideoPurpose: '作品の予告編には trailer を指定します。'
+  rezics:galleryCaption: '指定した言語でメディアの内容を短く説明します。'
+  rezics:galleryCredit: '外部動画のクレジットです。根拠は記述の出典に記録します。'
