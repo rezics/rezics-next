@@ -3,6 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createRealmSubjectLifecycle } from '../../src/content/realm-subject-lifecycle.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
@@ -91,9 +92,9 @@ test('Realm Thread tags require their exact gate and count only current public o
     const ids = (rows: { id: string }[]) => rows.map(({ id }) => id).sort();
     expect(ids(filtered.value.selection.discussions)).toEqual([first.id, second.id].sort());
     expect((await world.checked('GET', filter(privateTag), undefined, 200)).selection).toBeNull();
-    expect((await world.call('GET', path, undefined, { bearer: (await world.person()).bearer })).value.code).toBe(
-      'platform_closed',
-    );
+    const reader = await world.person();
+    const readerCredentials = { bearer: reader.bearer };
+    expect((await world.call('GET', path, undefined, readerCredentials)).value.code).toBe('platform_closed');
 
     const { space } = await world.checked('POST', '/v1/spaces', { title: 'Other tag scope', summary: 'Other scope' });
     const { realm } = await world.checked('POST', '/v1/realms', {
@@ -121,6 +122,38 @@ test('Realm Thread tags require their exact gate and count only current public o
     const afterWithdrawal = await world.checked('GET', filter(tag), undefined, 200);
     expect(afterWithdrawal.selection).toBeNull();
     expect(ids(afterWithdrawal.tags)).toEqual([unselectedTag]);
+    const restrictedTag = await world.subject('skos:Concept', world.schemeId);
+    const restricted = await publish('Restricted tagged discussion', [restrictedTag], 'published');
+    const post = restricted.firstPost;
+    const postResource = { id: post.id, route: routeOf(post.id)! };
+    const readerSubject = { kind: 'account', id: reader.accountId };
+    await world.checked('POST', '/v1/grants', { ...grant, subject: readerSubject });
+    await world.checked('POST', '/v1/grants', {
+      ...grant,
+      resource: postResource,
+      subject: readerSubject,
+      actions: ['post:read'],
+    });
+    await world.checked('POST', '/v1/grants', {
+      ...grant,
+      resource: postResource,
+      actions: ['moderation:takedown'],
+    });
+    const beforeRestriction = await world.checked('GET', filter(restrictedTag), undefined, 200, readerCredentials);
+    expect(ids(beforeRestriction.selection.discussions)).toEqual([restricted.id]);
+    expect(beforeRestriction.tags.find((entry: { id: string }) => entry.id === restrictedTag).topicCount).toBe(1);
+    await world.checked(
+      'POST',
+      '/v1/posts/' + post.id + ':restrictRevision',
+      { revisionId: post.revisionId, mode: 'public', reason: 'Restrict the public opening' },
+      200,
+    );
+    const exactPost = await world.checked('GET', '/v1/posts/' + post.id, undefined, 200, readerCredentials);
+    expect(exactPost.post.revisionId).toBe(post.revisionId);
+    const afterRestriction = await world.checked('GET', filter(restrictedTag), undefined, 200, readerCredentials);
+    expect(afterRestriction.selection).toBeNull();
+    expect(ids(afterRestriction.tags)).toEqual([unselectedTag]);
+
     await world.checked('POST', '/v1/grants:revoke', grant, 200);
     expect((await world.call('GET', filter(tag))).value.code).toBe('platform_closed');
   } finally {

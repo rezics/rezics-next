@@ -16,6 +16,17 @@ import {
   type KnowledgeCopyReadback,
   type KnowledgeExportResult,
 } from './transfer';
+import {
+  downloadKnowledgeNotebookBackup,
+  isKnowledgeRestoreDigest,
+  knowledgeRestoreMaxBytes,
+  parseKnowledgeRestoreAddress,
+  previewKnowledgeRestore,
+  restoreKnowledgeFile,
+  type KnowledgeNotebookBackupResult,
+  type KnowledgeRestorePreviewResult,
+  type KnowledgeRestoreResult,
+} from './restore-transfer';
 import { parseDocument, type DocumentSnapshot } from '@rezics/document';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -802,6 +813,78 @@ export const prepareKnowledgeTransferRequest = createServerFn({ method: 'POST' }
       csrfToken: identity.csrfToken,
       credential: await captureCredential(getRequest(), identity),
     };
+  });
+
+function portableRestoreFile(value: Record<string, unknown>) {
+  const address = parseKnowledgeRestoreAddress(value.address);
+  if (!address) throw new Error('Invalid Knowledge restore destination');
+  return { address, bytes: boundedText(value.bytes, knowledgeRestoreMaxBytes(address.kind), 'restore file') };
+}
+
+export const previewKnowledgeRestoreRequest = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid Knowledge restore preview');
+    return { ...portableRestoreFile(value), expected: expectedSession(value.expected) };
+  })
+  .handler(async ({ data }): Promise<KnowledgeRestorePreviewResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      return await previewKnowledgeRestore(kernelClient(), data, identity.authorization);
+    } catch (error) {
+      return { state: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
+    }
+  });
+
+export const restoreKnowledgeFileRequest = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.selection) || !isKnowledgeRestoreDigest(value.sha256))
+      throw new Error('Invalid Knowledge restore command');
+    const file = portableRestoreFile(value);
+    if (file.address.kind !== value.selection.kind) throw new Error('Invalid Knowledge restore selection');
+    const selection =
+      file.address.kind === 'document'
+        ? {
+            kind: 'document' as const,
+            expectedStructureRevisionId: boundedId(value.selection.expectedStructureRevisionId, 'structure revision'),
+          }
+        : { kind: 'notebook' as const };
+    return { ...file, selection, sha256: value.sha256, binding: commandBinding(value) };
+  })
+  .handler(async ({ data }): Promise<KnowledgeRestoreResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = await commandIdentity(data.binding);
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'uncertain' : identity.state };
+    try {
+      return await restoreKnowledgeFile(
+        kernelClient(),
+        { ...data, idempotencyKey: data.binding.idempotencyKey },
+        identity.authorization,
+      );
+    } catch (error) {
+      return { state: isPlatformClosedError(error) ? 'denied' : 'uncertain' };
+    }
+  });
+
+export const downloadKnowledgeNotebookBackupRequest = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid Knowledge backup request');
+    return { notebookId: boundedId(value.notebookId, 'notebook'), expected: expectedSession(value.expected) };
+  })
+  .handler(async ({ data }): Promise<KnowledgeNotebookBackupResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      return await downloadKnowledgeNotebookBackup(
+        (decorate) => kernelClient(undefined, undefined, decorate),
+        { accountId: identity.viewer, notebookId: data.notebookId },
+        identity.authorization,
+      );
+    } catch (error) {
+      return { state: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
+    }
   });
 
 export const copyKnowledgeTransferRequest = createServerFn({ method: 'POST' })
