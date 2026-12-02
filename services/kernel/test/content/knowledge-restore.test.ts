@@ -174,27 +174,49 @@ test('portable review and exact retry restore fresh private identities with nati
   expect(preview.structureRevisionId).toBe(child.structureRevisionId);
   expect(preview.sha256).toBe(file.sha256);
   await expectHttp('POST', previewPath, 400, { document: { ...file, title: 'Tampered' } });
+  const makeLimitFile = (snapshot: ReturnType<typeof body>) =>
+    makeKnowledgeExport({
+      representation: 'authoring',
+      selection: {
+        representation: 'authoring',
+        documentId: root.documentId,
+        revisionId: root.revisionId,
+        sha256: knowledgeDigest(serializeDocument(snapshot)),
+      },
+      title: 'Near the body limit',
+      language: null,
+      licence: 'MIT',
+      subjectIds: [],
+      snapshot,
+      references: [],
+      provenance: null,
+    });
   const textLength = MAX_DOCUMENT_BYTES - serializeDocument(body('x')).length;
   const tightSnapshot = body('x'.repeat(textLength));
-  const tightBody = serializeDocument(tightSnapshot);
-  expect(Buffer.byteLength(tightBody)).toBe(MAX_DOCUMENT_BYTES - 1);
-  const tightFile = makeKnowledgeExport({
-    representation: 'authoring',
-    selection: {
-      representation: 'authoring',
-      documentId: root.documentId,
-      revisionId: root.revisionId,
-      sha256: knowledgeDigest(tightBody),
-    },
-    title: 'Near the body limit',
-    language: null,
-    licence: 'MIT',
-    subjectIds: [],
-    snapshot: tightSnapshot,
-    references: [],
-    provenance: null,
+  expect(Buffer.byteLength(serializeDocument(tightSnapshot))).toBe(MAX_DOCUMENT_BYTES - 1);
+  await expectHttp('POST', previewPath, 413, { document: makeLimitFile(tightSnapshot) });
+  const withMedia = (text: string) => {
+    const source = body(text);
+    return normalizeDocument({
+      ...source,
+      doc: {
+        ...source.doc,
+        content: [
+          ...source.doc.content!,
+          { type: 'media', attrs: { id: 'm'.repeat(256), src: 'a', kind: 'file', caption: '' } },
+        ],
+      },
+    });
+  };
+  const mediaTextLength = MAX_DOCUMENT_BYTES - serializeDocument(withMedia('x')).length;
+  const mediaSnapshot = withMedia('x'.repeat(mediaTextLength));
+  expect(Buffer.byteLength(serializeDocument(mediaSnapshot))).toBe(MAX_DOCUMENT_BYTES - 1);
+  const mediaPreview = await expectHttp('POST', previewPath, 200, { document: makeLimitFile(mediaSnapshot) });
+  expect(Buffer.byteLength(serializeDocument(mediaPreview.snapshot))).toBeLessThanOrEqual(MAX_DOCUMENT_BYTES);
+  expect(mediaPreview.snapshot.doc.content.at(-1)).toMatchObject({
+    type: 'paragraph',
+    content: [{ type: 'text', text: 'Unavailable media' }],
   });
-  await expectHttp('POST', previewPath, 413, { document: tightFile });
   const publicFile = await expectHttp('GET', `/v1/knowledge/documents/${root.documentId}/export`, 200);
   await expectHttp('POST', previewPath, 400, { document: publicFile });
   const docInput = {
