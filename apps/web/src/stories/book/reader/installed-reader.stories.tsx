@@ -46,7 +46,9 @@ export const PublicationSelection: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: novelCatalogueStress.label }));
     await expand(canvas, contentsButton(catalogueStressVolume(1)));
     await expand(canvas, contentsButton(catalogueStressPartLabel(1)));
-    await userEvent.click(await canvas.findByRole('link', { name: chapterTitle(1) }));
+    await userEvent.click(
+      await canvas.findByRole('link', { name: `${m.book_reader_open_chapter()} · ${chapterTitle(1)}` }),
+    );
     await expect(await canvas.findByText(chapterText(1))).toBeVisible();
 
     const next = await canvas.findAllByRole('link', { name: (name) => name.startsWith(m.book_reader_next()) });
