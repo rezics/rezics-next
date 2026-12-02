@@ -62,17 +62,19 @@ test('standalone Book Overview requests ten reviews and its ordinary discussion 
       return Response.json(kind === 'review' ? page(Array(10).fill(review)) : page([discussion], null, 'discussion'));
     }) as typeof fetch,
   });
-  const loaded = await loadSubjectPage(client, communitySubject.id);
-  const result = await withSubjectCommunity(client, loaded);
-  if (result.kind !== 'page') throw new Error('Expected the Book page');
-  const region = result.page.community?.regions.review;
-  expect(region?.state).toBe('ready');
-  if (region?.state !== 'ready') throw new Error('Expected the native review window');
-  expect(region.threads).toHaveLength(10);
-  expect(requests).toEqual([
-    { kind: 'review', limit: '10' },
-    { kind: 'discussion', limit: '5' },
-  ]);
+  for (const view of [undefined, 'overview'] as const) {
+    const loaded = await loadSubjectPage(client, communitySubject.id, view);
+    const result = await withSubjectCommunity(client, loaded, view);
+    if (result.kind !== 'page') throw new Error('Expected the Book page');
+    const region = result.page.community?.regions.review;
+    expect(region?.state).toBe('ready');
+    if (region?.state !== 'ready') throw new Error('Expected the native review window');
+    expect(region.threads).toHaveLength(10);
+    expect(requests.splice(0)).toEqual([
+      { kind: 'review', limit: '10' },
+      { kind: 'discussion', limit: '5' },
+    ]);
+  }
 });
 
 test('native community windows fail malformed sources locally and retain honest continuations and one author batch', async () => {

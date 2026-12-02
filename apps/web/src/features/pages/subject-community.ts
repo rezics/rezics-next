@@ -617,7 +617,7 @@ export async function withSubjectCommunity(
     client,
     loaded.page.subject,
     kinds,
-    view !== undefined,
+    (view ?? loaded.page.requestedView ?? 'overview') !== 'overview',
     cursor,
     loaded.page.requestedReader ?? null,
     GLOBAL,
