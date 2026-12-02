@@ -12757,6 +12757,8 @@
   "subject_artwork_withheld": "「画像を表示」を選ぶと、この画像を読み込んで表示します。",
   "subject_book_community_reviews": "コミュニティのレビュー",
   "subject_book_more_reviews": "レビューをもっと見る",
+  "subject_book_review_search": "レビューのタイトルを検索",
+  "subject_book_review_search_clear": "タイトル検索をクリア",
   "subject_book_review_window": "{count} 件のレビューのうち {first}〜{last} 件を表示",
   "subject_cast": "キャスト",
   "subject_characters": "キャラクター",

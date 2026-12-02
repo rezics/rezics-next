@@ -106,6 +106,21 @@ test('both Book fixtures serve ten native reviews and a distinct continuation wi
   }
 });
 
+test('Book title search can find published rows outside the first preview window', async () => {
+  const kernel = client();
+  const chamber = classicBook('dream-of-the-red-chamber');
+  for (const [id, q, title] of [
+    [book.id, 'READING ALOUD', 'A good book for reading aloud'],
+    [chamber.id, 'GENEROUS PAYOFF', 'A difficult opening with a generous payoff'],
+  ] as const) {
+    const query = { kind: 'review' as const, place: PAGE_GLOBAL_CONTEXT, limit: 10, q };
+    const response = await kernel.subjects({ id }).threads.get({ query });
+    expect(response.status).toBe(200);
+    expect(response.data?.threads.map((row) => row.title)).toEqual([title]);
+    expect(response.data).toMatchObject({ reviewQuery: { q: q.toLowerCase() }, next: null });
+  }
+});
+
 test('the Atlas rating distribution has its own populated source', async () => {
   const kernel = client();
   const result = await kernel
