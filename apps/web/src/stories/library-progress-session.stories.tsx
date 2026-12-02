@@ -45,7 +45,9 @@ export const SignedIn: Story = {
   name: 'Owner',
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByText(m.library_progress_recording_unavailable())).toBeVisible();
+    await expect(
+      await view.findByText(m.library_progress_recording_unavailable(), { selector: '[role="status"]' }),
+    ).toBeVisible();
     expect(view.queryByRole('button', { name: m.library_progress_update() })).not.toBeInTheDocument();
     const history = await view.findByRole('region', { name: m.library_progress_changes() });
     expect(
