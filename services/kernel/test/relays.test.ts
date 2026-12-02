@@ -501,3 +501,50 @@ test('independently installed relays share the worker pool limit and serve waiti
     await worker.end();
   }
 });
+
+test('a locked lag observation does not delay the durable relay checkpoint', async () => {
+  const consumer = freshConsumer();
+  const partition = freshPartition();
+  await admin.query(
+    `INSERT INTO core.consumer_checkpoint(partition_no, consumer, epoch, position)
+     SELECT partition_no,$1,CASE WHEN position>0 THEN epoch END,position FROM core.partition`,
+    [consumer],
+  );
+  const head = await append(partition);
+  await admin.query(
+    `INSERT INTO core.consumer_lag(consumer,oldest_pending_at,observed_at)
+     VALUES ($1,NULL,statement_timestamp()-interval '2 minutes')`,
+    [consumer],
+  );
+  const locker = await admin.connect();
+  let running: ReturnType<typeof startRelays> | undefined;
+  try {
+    await locker.query('BEGIN');
+    await locker.query('SELECT 1 FROM core.consumer_lag WHERE consumer=$1 FOR UPDATE', [consumer]);
+    running = startRelays(pool, [projecting(consumer, async () => {})], { intervalMs: 20 });
+    await until(async () => (await checkpoint(consumer, partition)) === String(head));
+    const locked = await locker.query<{ stale: boolean }>(
+      `SELECT observed_at<statement_timestamp()-interval '60 seconds' AS stale
+       FROM core.consumer_lag WHERE consumer=$1`,
+      [consumer],
+    );
+    expect(locked.rows).toEqual([{ stale: true }]);
+    await locker.query('COMMIT');
+    await until(
+      async () =>
+        (
+          await admin.query(
+            `SELECT 1 FROM core.consumer_lag WHERE consumer=$1 AND oldest_pending_at IS NULL
+       AND observed_at>=statement_timestamp()-interval '60 seconds'`,
+            [consumer],
+          )
+        ).rowCount === 1,
+    );
+  } finally {
+    await locker.query('ROLLBACK');
+    locker.release();
+    await running?.stop();
+    await admin.query('DELETE FROM core.consumer_lag WHERE consumer=$1', [consumer]);
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1', [consumer]);
+  }
+}, 20_000);

@@ -44,6 +44,17 @@ The identical patch is now in local dev as `cf02d40e78d` (matched stable patch I
 control reproduced the failure on the reference and passed on both candidate and integrated code. It removes the
 exhausted marker and avoids re-enqueuing active homes. It does not eliminate real service demand.
 
+A three-home PostgreSQL 19 control distinguished pending inventory from an occupied grant. A new home
+remained outside discovery while an older home was waiting to be issued. Its first scan could then finish
+while the older home still owned the grant. The new home acquired the grant after release. The observed
+grant order therefore limits the value of scanning an existing queue again. [Scheduler control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/relay-admission-probe.log)
+
+A separate control locked a due `core.consumer_lag` row before discovery. The stock write waited on that
+transaction and withheld an available grant. With nonblocking lag updates, the home acquired the grant and
+committed its checkpoint while the lag row stayed locked. The next scan updated the heartbeat after release.
+Other rows could write during the hold, and two concurrent first observations retained a single row.
+The historical receipts leave this lock's share of end-to-end publication delay unresolved. [Worker and checkpoint control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/relay-lag-candidate-scheduler.log) · [Concurrent observations](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/relay-lag-nonblocking-probe.log)
+
 **A PostgreSQL session stays occupied during external visibility.**
 [Discovery writer](../../../services/kernel/src/search/account-discovery.ts) holds a connection and home/generation
 locks across target verification and an OpenSearch `refresh=wait_for` bulk operation. The

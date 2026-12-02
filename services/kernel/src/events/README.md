@@ -29,6 +29,9 @@ without exposing a new pending envelope. A checkpoint deletion, truncation, move
 revision in the same transaction and forces a complete scan. Each polled consumer records its oldest pending time, or NULL
 when caught up. Equal lag observations refresh the heartbeat after 60 seconds.
 
+Overlapping lag observations skip rows owned by another writer. The relay can claim work from its completed
+scan while the row stays locked. Another scan can record the heartbeat after the lock is released.
+
 Relay schedulers on the same worker pool share a limit of one fewer active home batches than pool connections.
 A one-connection pool runs at most one batch. A waiting scheduler receives the next available slot, including
 between batches on a long home. Each scheduler also enforces its own configured concurrency and scan order.
