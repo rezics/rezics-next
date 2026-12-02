@@ -182,6 +182,27 @@ Subject scope meanings do not automatically apply to non-subject kinds. Collecti
 member, Realm/thread/post containment is not the subjects-discussed relation, and Zone metadata is not its page
 population. Each future owner declares applicability before admission; undefined capabilities cannot broaden NOT.
 
+### Geographic criteria
+
+Catalogue Search accepts a closed `geo: {window}` operand alongside its existing filter. A window is a viewport,
+radius, containing point, intersecting Earth GeoJSON region, or readable administrative Subject. Administrative
+membership requires the current immediate parent adopted by the geographic directory and a disclosed location
+for the result. It has independent meaning from a GeoJSON intersection. The saved rule and URL use the same
+normalized operand capped at 16 KiB. [Geo query rules and coordinate limits](geo.md#earth-api)
+
+Geo admission requires the current direct `geo_read` platform grant and the caller's normal Search, Zone, or
+Collection and Subject authority. Search can apply a completely proved small geographic cohort in the native
+ranked query. For a larger or unknown population, it matches exact geography within the native rank's current
+admitted Subject batches. Explicit `distance` requires a radius and uses exact native distance and Subject ID.
+Search evaluates its other conditions and resource disclosure against each bounded prefix before forming a page.
+
+Continuations bind the normalized request, reader, native rank or source cut and the geographic projection.
+The native result rechecks Subject and Geo disclosure before exposure. Each Geo-qualified hit carries the admitted
+location version. A map can batch-read only those Subjects and display only the matching immutable versions.
+If the bounded read cannot prove a useful
+page or its end, it returns typed unavailability. Geo-bearing saved Collection rules remain private while Geo
+requires a direct platform grant. Configured Zone lists keep their pinned source predicate and Zone revalidation.
+
 ## Text and order
 
 Keep actual `body.text` and [parseText](../services/kernel/src/search/text.ts): 512 UTF-8 bytes, group depth 4,
