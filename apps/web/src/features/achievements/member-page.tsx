@@ -179,9 +179,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
           ))}
         </ul>
       ) : (
-        <p className="mt-5 rounded-xl border border-border p-4 text-sm text-muted-foreground">
-          You have no achievements to view yet.
-        </p>
+        <p className="mt-5 text-sm text-muted-foreground">You have no achievements to view yet.</p>
       )}
       {navigation}
     </section>

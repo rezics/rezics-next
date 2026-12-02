@@ -87,13 +87,13 @@ export function StaffToolsPage({ read }: { read: (signal: AbortSignal) => Promis
     <section aria-labelledby="staff-tools-heading" className="mx-auto grid w-full min-w-0 max-w-3xl gap-6">
       <PageHeading id="staff-tools-heading">{m.staff_tools_title()}</PageHeading>
       {available.length ? (
-        <ul className="grid min-w-0 gap-3">
+        <ul className="min-w-0 divide-y divide-border border-y border-border">
           {available.map(({ destination, validUntil }) => {
             const { href, label } = destinations[destination];
             return (
               <li key={destination}>
                 <a
-                  className="block rounded-xl border p-4 font-medium hover:underline"
+                  className="block px-2 py-3 font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                   href={localizeHref(href)}
                   onClick={(event) => {
                     if (source.snapshot() !== revision || validUntil <= Date.now()) event.preventDefault();

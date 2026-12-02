@@ -7,7 +7,7 @@ export function StudioMessage({ message, children }: { message: string; children
   return (
     <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-8">
       <PageHeading>{m.studio_title({}, { locale: getLocale() })}</PageHeading>
-      <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+      <div className="space-y-3">
         <p role="alert">{message}</p>
         {children}
       </div>

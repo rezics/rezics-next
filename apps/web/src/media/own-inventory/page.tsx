@@ -356,7 +356,7 @@ export function OwnMediaInventoryWorkspace({
       </header>
 
       {episode ? (
-        <section role="alert" className="grid min-w-0 gap-3 rounded-lg border border-warning p-4">
+        <section role="alert" className="grid min-w-0 gap-3 border-s-2 border-warning ps-4">
           <h2 className="font-medium">{m.own_media_recovery_heading()}</h2>
           {episodeAuthority && episodeRow ? (
             <p className="break-words text-sm">
@@ -396,7 +396,7 @@ export function OwnMediaInventoryWorkspace({
       ) : null}
 
       {status !== 'ready' ? (
-        <section className="grid gap-3 rounded-lg border p-4" aria-live="polite">
+        <section className="grid gap-3" aria-live="polite">
           <h2 className="text-lg font-medium">
             {status === 'unavailable' ? m.own_media_unavailable_heading() : statusText(status)}
           </h2>
@@ -420,30 +420,30 @@ export function OwnMediaInventoryWorkspace({
       ) : page ? (
         <>
           {feedback?.kind === 'acknowledged' ? (
-            <p role="status" className="rounded-lg border p-3 text-sm">
+            <p role="status" className="text-sm">
               {m.own_media_removed()} <span className="break-all">{feedback.id}</span>
             </p>
           ) : null}
           {feedback && !['uncertain', 'acknowledged'].includes(feedback.kind) ? (
-            <p role="alert" className="rounded-lg border p-3 text-sm">
+            <p role="alert" className="text-sm">
               {m.own_media_removal_refused()} <span className="break-all">{feedback.id}</span>
             </p>
           ) : null}
 
           {page.entries.length === 0 ? (
             page.nextCursor === null ? (
-              <section className="grid gap-2 rounded-lg border p-5">
+              <section className="grid gap-2">
                 <h2 className="text-lg font-medium">{m.own_media_empty_heading()}</h2>
                 <p className="text-sm text-muted-foreground">{m.own_media_empty_body()}</p>
               </section>
             ) : (
-              <section className="grid gap-2 rounded-lg border p-5">
+              <section className="grid gap-2">
                 <h2 className="text-lg font-medium">{m.own_media_sparse_heading()}</h2>
                 <p className="text-sm text-muted-foreground">{m.own_media_sparse_body()}</p>
               </section>
             )
           ) : (
-            <ul className="grid gap-3" aria-label={m.own_media_heading()}>
+            <ul className="divide-y divide-border border-y border-border" aria-label={m.own_media_heading()}>
               {page.entries.map((entry) => {
                 const expanded = activeEntry?.id === entry.id;
                 const claimed = dateText(entry.claimedAt, format);
@@ -452,7 +452,7 @@ export function OwnMediaInventoryWorkspace({
                 const actualSize = sizeText(entry.actualByteCount, format);
                 const destinations = advisedMediaDestinations(entry);
                 return (
-                  <li key={entry.id} className="min-w-0 rounded-lg border p-4">
+                  <li key={entry.id} className="min-w-0 py-4">
                     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                       <div className="grid min-w-0 gap-2">
                         <h2 className="min-w-0">

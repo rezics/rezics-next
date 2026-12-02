@@ -198,7 +198,7 @@ export function AuctionView({
   return (
     <div className="space-y-4">
       {(visiblePending || status) && (
-        <div className="space-y-2 rounded-md border bg-card p-4">
+        <div className="space-y-2 rounded-md bg-muted/40 p-4">
           {visiblePending && (
             <>
               <EconomyFacts

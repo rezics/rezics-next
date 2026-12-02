@@ -157,13 +157,9 @@ export function SellerItemView({
           {m.economy_item_not_found()}
         </p>
       )}
-      {data.cancelledListing && (
-        <div className="rounded-md border p-3">
-          <ListingFacts listing={data.cancelledListing} locale={locale} />
-        </div>
-      )}
+      {data.cancelledListing && <ListingFacts listing={data.cancelledListing} locale={locale} />}
       {listing && (
-        <div className="space-y-3 rounded-md border p-3">
+        <div className="space-y-3 border-t pt-3">
           <ListingFacts listing={listing} locale={locale} />
           {listing.status === 'cancelled' && owned?.reserved && (
             <p className="text-sm text-muted-foreground" role="status">

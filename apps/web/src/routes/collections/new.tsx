@@ -182,10 +182,7 @@ export function NewCollectionForm({
         className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]"
         disabled={retired || pending || uncertain}
       >
-        <section
-          className="min-w-0 space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-6"
-          aria-labelledby="collection-create-details"
-        >
+        <section className="min-w-0 space-y-5" aria-labelledby="collection-create-details">
           <h2 id="collection-create-details" className="text-lg font-semibold">
             {m.library_collection_details()}
           </h2>
@@ -239,7 +236,7 @@ export function NewCollectionForm({
         </section>
         <aside className="min-w-0 space-y-4" aria-label={m.collection_choice_heading()}>
           <details
-            className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
+            className="min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pt-0"
             data-collection-presentation-settings
           >
             <NativeDisclosureSummary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -259,7 +256,7 @@ export function NewCollectionForm({
       </fieldset>
       {title.trim() ? (
         <section
-          className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 [overflow-wrap:anywhere]"
+          className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-4 [overflow-wrap:anywhere]"
           data-collection-create-review
         >
           <h2 className="font-semibold">{m.collection_review_heading()}</h2>
@@ -270,7 +267,7 @@ export function NewCollectionForm({
         </section>
       ) : null}
       {failure ? <p role="alert">{failure}</p> : null}
-      <div className="sticky bottom-3 z-20 flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+      <div className="sticky bottom-3 z-20 flex min-w-0 flex-wrap items-center gap-3 border-t border-border bg-background py-3">
         <Button
           className="h-auto min-h-7 max-w-full whitespace-normal"
           disabled={retired || pending || visibility === ''}

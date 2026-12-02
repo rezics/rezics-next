@@ -231,7 +231,7 @@ function WriteReviewVisitView({ visit }: { visit: ReturnType<typeof useWriteRevi
         {m.thread_review_write()}
       </Button>
       {expanded ? (
-        <div className="min-w-0 basis-full space-y-4 rounded-lg border border-border/70 bg-card p-4">
+        <div className="min-w-0 basis-full space-y-4 border-t border-border pt-4">
           <section aria-labelledby="review-realm-heading" className="min-w-0 space-y-3">
             <h3 id="review-realm-heading" className="text-base font-semibold">
               {m.thread_review_choose_realm()}
@@ -343,26 +343,27 @@ function WriteReviewVisitView({ visit }: { visit: ReturnType<typeof useWriteRevi
                 <p className="text-sm text-muted-foreground">{m.thread_review_sparse()}</p>
               ) : null}
               {boardPage && boardContextMatches && boardPage.items.length > 0 ? (
-                <ul className="grid min-w-0 gap-2 sm:grid-cols-2" aria-label={m.thread_review_choose_board()}>
+                <ul
+                  className="min-w-0 divide-y divide-border border-y border-border"
+                  aria-label={m.thread_review_choose_board()}
+                >
                   {boardPage.items.map((board) => (
-                    <li key={board.id} className="min-w-0">
-                      <div className="min-w-0 rounded-lg border border-border/70 p-3">
-                        <p dir="auto" className="break-words text-base font-medium">
-                          {board.title ?? m.threads_untitled()}
-                        </p>
-                        <p className="mt-1 text-sm text-muted-foreground">{m.realm_board_purpose_reviews()}</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="mt-3 h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
-                          disabled={inspection.state === 'loading'}
-                          onClick={() => void chooseBoard(board)}
-                        >
-                          {inspection.state === 'loading' && inspection.boardId === board.id
-                            ? m.thread_review_preparing()
-                            : m.thread_review_select_board()}
-                        </Button>
-                      </div>
+                    <li key={board.id} className="min-w-0 py-3">
+                      <p dir="auto" className="break-words text-base font-medium">
+                        {board.title ?? m.threads_untitled()}
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">{m.realm_board_purpose_reviews()}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-3 h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                        disabled={inspection.state === 'loading'}
+                        onClick={() => void chooseBoard(board)}
+                      >
+                        {inspection.state === 'loading' && inspection.boardId === board.id
+                          ? m.thread_review_preparing()
+                          : m.thread_review_select_board()}
+                      </Button>
                     </li>
                   ))}
                 </ul>

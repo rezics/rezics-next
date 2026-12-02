@@ -117,7 +117,7 @@ export function AchievementDefinitionComparison({
   }
 
   return (
-    <section aria-labelledby={heading} className="mt-6 min-w-0 rounded-xl border border-border p-4">
+    <section aria-labelledby={heading} className="mt-6 min-w-0 border-t border-border pt-4">
       <h2 className="text-lg font-semibold" id={heading}>
         Compare definition versions
       </h2>

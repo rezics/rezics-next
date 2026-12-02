@@ -86,7 +86,7 @@ function ScopePanel({
   }
 
   return (
-    <section aria-labelledby={heading} className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+    <section aria-labelledby={heading} className="min-w-0 space-y-4">
       <h2 id={heading} className="text-lg font-semibold wrap-anywhere">
         {title}
       </h2>
@@ -232,7 +232,7 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
     setCursors(next);
   }
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
       <ScopePanel
         title={m.checkin_global()}
         scope={{ kind: 'global' }}
@@ -241,7 +241,7 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
         onToggleHistory={() => toggleHistory('global')}
       />
       <div className="min-w-0 space-y-4">
-        <section aria-labelledby={heading} className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+        <section aria-labelledby={heading} className="space-y-3">
           <h2 id={heading} className="text-lg font-semibold">
             {m.checkin_space()}
           </h2>

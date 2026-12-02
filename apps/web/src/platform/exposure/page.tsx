@@ -163,7 +163,7 @@ function ExposureView({
         </section>
       )}
       {intent && (
-        <section aria-labelledby="exposure-confirm-heading" className="space-y-4 rounded-lg border p-5">
+        <section aria-labelledby="exposure-confirm-heading" className="space-y-4 rounded-lg bg-muted/40 p-5">
           <h2 id="exposure-confirm-heading" className="text-xl font-semibold">
             {m.exposure_confirm_title()}
           </h2>

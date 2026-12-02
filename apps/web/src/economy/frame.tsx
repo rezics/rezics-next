@@ -85,7 +85,7 @@ export function EconomyLink({ href, children }: { href: string; children: ReactN
 
 export function EconomySection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="min-w-0 space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
+    <section aria-label={title} className="min-w-0 space-y-4">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -143,10 +143,7 @@ export function EconomyNotice({
     unavailable: m.economy_unavailable,
   }[kind]();
   return (
-    <div
-      className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground sm:p-5"
-      role={kind === 'loading' ? 'status' : 'alert'}
-    >
+    <div className="space-y-3" role={kind === 'loading' ? 'status' : 'alert'}>
       <p>{message}</p>
       {kind === 'unavailable' && retry && (
         <Button size="sm" variant="outline" onClick={retry}>

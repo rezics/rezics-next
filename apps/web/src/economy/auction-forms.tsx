@@ -72,7 +72,7 @@ export function AuctionBidForm({
     const bid = BigInt(review.amount);
     const fee = (bid * BigInt(auction.feeBps)) / 10_000n;
     return (
-      <section aria-label={m.economy_auction_review_bid()} className="space-y-3 rounded-md border p-3">
+      <section aria-label={m.economy_auction_review_bid()} className="space-y-3 rounded-md bg-muted/40 p-3">
         <EconomyFacts
           entries={[
             [m.economy_auction_bid_value(), display(bid)],
@@ -95,7 +95,7 @@ export function AuctionBidForm({
   }
 
   return (
-    <form className="min-w-0 space-y-3 rounded-md border p-3" onSubmit={reviewBid}>
+    <form className="min-w-0 space-y-3 border-t pt-3" onSubmit={reviewBid}>
       <label className="block space-y-1 text-sm">
         <span>{m.economy_auction_bid_input({ asset: auction.assetId })}</span>
         <input

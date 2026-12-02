@@ -795,7 +795,7 @@ function ReportActionsVisit({
       {uncertainReport ? (
         <section
           aria-label={m.report_unavailable()}
-          className="min-w-0 max-w-full space-y-3 rounded-xl border bg-card p-3 text-sm text-card-foreground [overflow-wrap:anywhere]"
+          className="min-w-0 max-w-full space-y-3 rounded-lg bg-muted/40 p-3 text-sm [overflow-wrap:anywhere]"
           data-slot="report-recovery"
           role="alert"
         >

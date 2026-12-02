@@ -218,7 +218,7 @@ export function AchievementOperatorPage({
                     )}
                   </div>
                   {previewed && (
-                    <div className="max-w-md rounded-xl border border-border p-4">
+                    <div className="max-w-md rounded-lg bg-muted/40 p-4">
                       <h4 className="text-sm font-medium">Qualification preview</h4>
                       <p className="mb-2 text-sm text-muted-foreground">
                         {preview.requirements.every(({ count, required }) => count >= required)

@@ -563,7 +563,6 @@ function ProviderQueueResults({
           title={messages[page.state]()}
           description={page.state === 'invalid' && returnCandidate ? m.prq_return_unavailable() : undefined}
           density="compact"
-          className="border border-border bg-card"
           tone={page.state === 'invalid' || page.state === 'unavailable' ? 'attention' : 'default'}
           role={page.state === 'invalid' || page.state === 'unavailable' ? 'alert' : 'status'}
           busy={busy}
@@ -660,14 +659,7 @@ function ProviderQueueResults({
           {history.truncated && <p role="status">{m.prq_history_truncated()}</p>}
           {returnCandidate && <p role="status">{returnFound ? m.prq_return_found() : m.prq_return_moved()}</p>}
           {!page.page.freshness.caught_up && <p role="status">{m.prq_lagging()}</p>}
-          {!page.page.candidates.length && (
-            <EmptyState
-              density="compact"
-              className="border border-border bg-card"
-              role="status"
-              title={m.prq_empty()}
-            />
-          )}
+          {!page.page.candidates.length && <EmptyState density="compact" role="status" title={m.prq_empty()} />}
         </>
       )}
       {page.state === 'ready' && page.page.actions?.state !== 'available' && (
@@ -796,27 +788,13 @@ export function ProviderQueueView({
           <p>
             {current.page.sourceLabel} · {current.page.contextLabel} · {current.page.statusLabel}
           </p>
-          {!current.page.rows.length && (
-            <EmptyState
-              density="compact"
-              className="border border-border bg-card"
-              role="status"
-              title={m.provider_empty({}, o)}
-            />
-          )}
+          {!current.page.rows.length && <EmptyState density="compact" role="status" title={m.provider_empty({}, o)} />}
         </>
       ) : current.reason === 'loading' ? (
-        <EmptyState
-          density="compact"
-          className="border border-border bg-card"
-          role="status"
-          busy
-          title={m.candidate_loading({}, o)}
-        />
+        <EmptyState density="compact" role="status" busy title={m.candidate_loading({}, o)} />
       ) : (
         <EmptyState
           density="compact"
-          className="border border-border bg-card"
           tone="attention"
           role="alert"
           title={providerOutcomeText(current, locale)}

@@ -43,11 +43,7 @@ export function EntityAnalysisView({
       <h1 className="text-2xl font-semibold">{title}</h1>
       {sections.length === 0 ? <p className="text-sm text-muted-foreground">{messages.empty}</p> : null}
       {sections.map((section) => (
-        <section
-          key={section.id}
-          aria-label={section.source}
-          className="min-w-0 rounded-lg border border-border bg-card p-4 text-card-foreground"
-        >
+        <section key={section.id} aria-label={section.source} className="min-w-0 border-t border-border pt-4">
           <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{section.source}</h2>
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{section.cohort}</p>
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">

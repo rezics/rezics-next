@@ -53,7 +53,7 @@ export function AchievementDefinitionDraft({
   }
 
   return (
-    <form className="mt-7 rounded-xl border border-border p-4" onSubmit={(event) => void submit(event)}>
+    <form className="mt-7 border-t border-border pt-4" onSubmit={(event) => void submit(event)}>
       <fieldset className="grid max-w-md gap-3" disabled={disabled}>
         <legend className="mb-3 text-lg font-semibold">Create a definition draft</legend>
         <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">

@@ -508,7 +508,7 @@ function CandidateReviewLive({
       ref={confirmationRegion}
       tabIndex={-1}
       aria-labelledby={confirmationTitle}
-      className="flex flex-col gap-3 rounded-lg border border-border p-4"
+      className="flex flex-col gap-3 rounded-lg bg-muted/40 p-4"
     >
       <ContentItemHeading level={4} id={confirmationTitle} className="font-semibold">
         {m.candidate_confirm_title({ action }, options)}
@@ -585,7 +585,7 @@ function CandidateReviewLive({
     <section
       id="candidate-review"
       aria-label={m.candidate_title({}, options)}
-      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 [overflow-wrap:anywhere] sm:p-6 [&_button]:h-auto [&_button]:min-h-7 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
+      className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-7 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
     >
       <div className="space-y-1">
         <ContentItemHeading level={2} className="text-xl font-semibold">
@@ -634,7 +634,7 @@ function CandidateReviewLive({
         <>
           {busy && <p role="status">{m.candidate_loading({}, options)}</p>}
           {failure && (
-            <div role="alert" className="space-y-2 rounded-lg border border-destructive/50 p-3">
+            <div role="alert" className="space-y-2 border-s-2 border-destructive/50 ps-3">
               <p>
                 {failure.reason === 'stale'
                   ? m.candidate_draft_stale({}, options)
@@ -655,7 +655,7 @@ function CandidateReviewLive({
             </div>
           )}
           {(actionFailure || actionProjectionUnavailable) && (
-            <div role="status" className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+            <div role="status" className="space-y-2 rounded-lg bg-muted/40 p-3">
               <p>
                 {actionFailure === 'denied'
                   ? m.candidate_action_denied({}, options)
@@ -667,7 +667,7 @@ function CandidateReviewLive({
             </div>
           )}
           {result && (
-            <div role="status" className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+            <div role="status" className="space-y-2 rounded-lg bg-muted/40 p-3">
               {result.contextRefreshFailed && <p>{m.context_read_unavailable({}, options)}</p>}
               <p>
                 {isContextReview && confirmation === null && result.kind !== 'accepted' && result.kind !== 'rejected'
@@ -809,7 +809,7 @@ function CandidateReviewLive({
                       <div className="grid gap-4 sm:grid-cols-2">
                         <ContentItemFrame
                           as="div"
-                          className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3"
+                          className="min-w-0 space-y-2 border-t border-border pt-3"
                           data-candidate-panel="current"
                         >
                           <ContentItemHeading level={4} className="text-sm font-semibold">
@@ -839,7 +839,7 @@ function CandidateReviewLive({
                         </ContentItemFrame>
                         <ContentItemFrame
                           as="div"
-                          className="min-w-0 space-y-2 rounded-lg border border-primary/40 p-3"
+                          className="min-w-0 space-y-2 border-t border-primary/40 pt-3"
                           data-candidate-panel="proposed"
                         >
                           <ContentItemHeading level={4} className="text-sm font-semibold">
@@ -1005,18 +1005,14 @@ function CandidateReviewLive({
                         </p>
                         <p className="text-sm">{m.candidate_selection_limit({ limit: String(maximum) }, options)}</p>
                         {(!isContextReview || mode === 'replace') && (
-                          <ul className="space-y-3">
+                          <ul className="divide-y divide-border border-y border-border">
                             {[...new Set([...choices.keys(), ...draft.selection.map((entry) => entry.candidate)])].map(
                               (choice) => {
                                 const value = choices.get(choice);
                                 const entry = draft.selection.find((entry) => entry.candidate === choice);
                                 return (
                                   <li key={choice} className="min-w-0">
-                                    <ContentItemFrame
-                                      as="div"
-                                      className="min-w-0 space-y-2 rounded-lg bg-muted/30 p-3"
-                                      data-candidate-choice
-                                    >
+                                    <ContentItemFrame as="div" className="min-w-0 space-y-2 py-3" data-candidate-choice>
                                       <Field orientation="horizontal">
                                         <Checkbox
                                           id={`include-${choice}`}

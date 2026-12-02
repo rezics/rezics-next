@@ -18,7 +18,6 @@ import { ArrowLeftIcon, ArrowUpRightIcon, MaximizeIcon, MinusIcon, PlusIcon, XIc
 import { memo, useCallback, useId, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Card, CardContent } from '@rezics/ui/shadcn/card';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@rezics/ui/shadcn/sheet';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -252,7 +251,7 @@ function MapCanvas({
         </Button>
       )}
       {nodes.length === 0 ? (
-        <p className="rounded-xl border bg-muted/25 p-5 text-sm text-muted-foreground">{labels.empty}</p>
+        <p className="py-3 text-sm text-muted-foreground">{labels.empty}</p>
       ) : (
         <div
           className="relative isolate h-[clamp(19rem,56dvh,40rem)] w-full overflow-hidden rounded-xl border bg-muted/25"
@@ -321,16 +320,14 @@ function MapCanvas({
             </ReactFlow>
           </div>
           {preview && !detailOpen && (
-            <Card
+            <div
               aria-hidden
               data-slot="narrata-node-preview"
-              className="pointer-events-none absolute inset-x-2 bottom-2 z-10 w-fit max-w-[calc(100%-1rem)] gap-0 rounded-xl py-0 shadow-sm"
+              className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex w-fit min-w-0 max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card px-3 py-2 text-card-foreground sm:max-w-md"
             >
-              <CardContent className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:max-w-md">
-                <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{preview.title}</p>
-                {preview.status && <Badge variant="secondary">{labels.status[preview.status]}</Badge>}
-              </CardContent>
-            </Card>
+              <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{preview.title}</p>
+              {preview.status && <Badge variant="secondary">{labels.status[preview.status]}</Badge>}
+            </div>
           )}
         </div>
       )}
@@ -393,11 +390,11 @@ function MapCanvas({
               {details.choices.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="font-heading font-medium">{labels.choices}</h3>
-                  <ul className="divide-y rounded-lg border">
+                  <ul className="divide-y divide-border border-y border-border">
                     {details.choices.map((choice) => {
                       const target = choice.target ? model.byId.get(choice.target) : undefined;
                       return (
-                        <li key={choice.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                        <li key={choice.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                           <span className="min-w-0 [overflow-wrap:anywhere]">{choice.label}</span>
                           {choice.status && (
                             <Badge variant={choice.status === 'taken' ? 'default' : 'secondary'}>
@@ -422,7 +419,7 @@ function MapCanvas({
               {details.adjacent.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="font-heading font-medium">{labels.related}</h3>
-                  <ul className="divide-y rounded-lg border">
+                  <ul className="divide-y divide-border border-y border-border">
                     {details.adjacent.map((node) => (
                       <li key={node.id}>
                         <Button

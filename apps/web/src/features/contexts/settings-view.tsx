@@ -304,11 +304,11 @@ export function SettingsDefaultsList({
   const entries = Object.entries(defaults);
   if (!entries.length) return <p className="text-sm text-muted-foreground">{m.ctx_reader_no_defaults({}, o)}</p>;
   return (
-    <dl className="space-y-3">
+    <dl className="divide-y divide-border border-y border-border">
       {entries.map(([property, mode], index) => {
         const caption = propertyCaption(snapshot, property, locale);
         return (
-          <div key={property} className="min-w-0 space-y-1 rounded-lg border border-border p-3">
+          <div key={property} className="min-w-0 space-y-1 py-3">
             <dt className="font-medium">
               {caption.missing ? m.ctx_reader_rule({ number: index + 1 }, o) : caption.text}
             </dt>
@@ -353,7 +353,7 @@ export function SettingsReview({
   const choice = preview.settings && snapshot ? settingsChoice(snapshot, preview.settings) : undefined;
   const policyLabel = choice ? pickText(choice.labels, locale) : null;
   return (
-    <section className="space-y-4 rounded-lg border border-border p-4" data-context-settings-review>
+    <section className="space-y-4 rounded-lg bg-muted/40 p-4" data-context-settings-review>
       <h2 className="text-lg font-semibold">{m.ctxw_review_creation({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.ctxw_review_help({}, o)}</p>
       {changed ? <p role="status">{m.ctxw_policy_changed({}, o)}</p> : null}
@@ -422,7 +422,7 @@ export function CapturedSettings({
           {labelsState === 'loading' ? <p role="status">{m.ctxw_policy_loading({}, o)}</p> : null}
           {labelsState === 'denied' ? <p role="status">{m.ctxw_policy_denied({}, o)}</p> : null}
           {labelsState === 'unavailable' ? <p role="status">{m.ctxw_captured_unavailable({}, o)}</p> : null}
-          <details className="min-w-0 rounded-lg border border-border px-3 text-sm">
+          <details className="min-w-0 text-sm">
             <NativeDisclosureSummary className={summaryClassName}>
               {m.ctx_reader_settings_details({}, o)}
             </NativeDisclosureSummary>

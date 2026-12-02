@@ -61,7 +61,8 @@ const english: ProgressionEarnedSummaryCopy = {
   rewards: 'Rewards',
   testCredit: 'Test credit',
   pending: 'Pending',
-  pendingReason: 'Your original post is recorded. Refresh contribution progress to check for a confirmed reward result.',
+  pendingReason:
+    'Your original post is recorded. Refresh contribution progress to check for a confirmed reward result.',
   refused: 'Not awarded',
   refusedReason: 'This request was ineligible under the rules for this reward.',
   unlocked: 'Unlocked',
@@ -118,11 +119,7 @@ export function ProgressionEarnedSummary({
         };
 
   return (
-    <section
-      aria-labelledby={headingId}
-      aria-describedby={visibilityId}
-      className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-6"
-    >
+    <section aria-labelledby={headingId} aria-describedby={visibilityId} className="min-w-0">
       <h2 id={headingId} className="text-lg font-semibold">
         {copy.heading}
       </h2>
@@ -177,7 +174,7 @@ export function ProgressionEarnedSummary({
             <h3 id={rewardsId} className="text-sm font-semibold">
               {copy.rewards}
             </h3>
-            <ul className="divide-y overflow-hidden rounded-lg border">
+            <ul className="divide-y divide-border border-y border-border">
               {achievement && (
                 <li className="space-y-2 p-3 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

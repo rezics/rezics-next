@@ -66,7 +66,7 @@ export function PageState({
     invalid: m.av_invalid,
   }[state]();
   return (
-    <div className="space-y-3 rounded-xl border border-border p-5" aria-busy={state === 'loading'}>
+    <div className="space-y-3" aria-busy={state === 'loading'}>
       <p role={state === 'unavailable' || state === 'invalid' ? 'alert' : 'status'}>{message}</p>
       {retry && state !== 'loading' && (
         <Button type="button" variant="outline" onClick={retry} {...retryButtonProps}>
@@ -310,11 +310,7 @@ function ReviewPageViewContent({
                         {m.av_first_page()}
                       </Button>
                     </div>
-                    {page.value.requests.length === 0 && (
-                      <p role="status" className="rounded-xl border border-border p-5">
-                        {m.av_empty()}
-                      </p>
-                    )}
+                    {page.value.requests.length === 0 && <p role="status">{m.av_empty()}</p>}
                     <div className="space-y-5">
                       {page.value.requests.map(({ request, account, subject }) => (
                         <ContentSection key={request.id}>
@@ -570,7 +566,7 @@ export function AccountManagementPageView({
       {page.state !== 'ready' ? (
         <PageState state={page.state} retry={refresh} />
       ) : (
-        <nav aria-label={m.av_accounts()} className="grid gap-5 rounded-xl border border-border p-5">
+        <nav aria-label={m.av_accounts()} className="grid gap-5">
           <VerificationLink className={linkClass} href={verificationHref(page.value)}>
             {m.av_my_verification()}
           </VerificationLink>
