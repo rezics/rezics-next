@@ -7,6 +7,7 @@ import {
   documentPhotoAlts,
   documentParagraphs,
   documentText,
+  documentTextOutsideSpoilers,
   documentVersion,
   fromMarkdown,
   fromPlainText,
@@ -550,6 +551,11 @@ test('legacy inline spoilers retain concealment and inner formatting without int
     result.doc.content?.[1]?.content?.find((node) => node.text === 'secret')?.marks?.map((mark) => mark.type),
   ).toEqual(['spoiler', 'link']);
   expect(result.doc.content?.[2]?.content?.[0]?.marks).toEqual([{ type: 'code' }]);
+});
+
+test('document matching text omits spoilers and never joins across a concealed run', () => {
+  const result = fromMarkdown('A **visible** phrase >!concealed!< remains visible\n\nA new paragraph');
+  expect(documentTextOutsideSpoilers(result)).toEqual(['A visible phrase ', ' remains visible', 'A new paragraph']);
 });
 
 test('editing work is proportional to the edit: unchanged normalized blocks are reused, not rechecked', () => {

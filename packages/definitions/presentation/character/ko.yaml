@@ -1,6 +1,8 @@
 types:
   wd:Q95074: '캐릭터'
 properties:
+  rezics:characterAge: '설정 나이'
+  rezics:characterBirthday: '생일'
   schema:gender: 성별
   schema:height: 높이
   schema:weight: 질량

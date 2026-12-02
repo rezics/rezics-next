@@ -30,7 +30,7 @@ function quantities(proposals: readonly BatchCommand[]) {
 }
 
 test('production caller publishes exact COPY height and weight and keeps unknown measurements absent', () => {
-  expect(converter_revision).toBe('cross-media-entities@16');
+  expect(converter_revision).toBe('cross-media-entities@17');
   const registration = createSourceRegistration('vndb', {
     source: 'vndb_cross_media',
     converterRevision: converter_revision,
@@ -85,4 +85,71 @@ test('source sentinels, malformed numeric cells and withdrawn units never become
     (property) => property !== 'schema:weight',
   );
   expect(vndbCharacterQuantity('48', 'schema:weight', removed)).toBe('unadmitted');
+});
+
+test('VNDB profile age and yearless birthday survive conversion, cite the character and validate against the release', () => {
+  const registration = createSourceRegistration('vndb', {
+    source: 'vndb_cross_media',
+    converterRevision: converter_revision,
+  });
+  const input = character({
+    age: '0',
+    birthday: '229',
+    chars_names: [{ id: 'c1', lang: 'ja', name: 'Authored heroine', latin: null }],
+    chars_alias: [],
+  });
+  const context = { source: registration.source, subjectId };
+  const bound = registration.convert(input, context);
+  const replay = registration.convert({ ...input, record: bound.normalized }, context);
+  expect(replay.digest).toBe(bound.digest);
+  expect(replay.proposals).toEqual(bound.proposals);
+  expect(checkBatchWrite({ commands: [...bound.proposals] }, bundledRelease)).toEqual([]);
+  expect(bound.normalized).toMatchObject({ age: '0', birthday: '229' });
+  for (const [property, content] of [
+    ['rezics:characterAge', { amount: '+0', unit: 'http://www.wikidata.org/entity/Q577' }],
+    ['rezics:characterBirthday', '--02-29'],
+  ]) {
+    expect(bound.proposals).toContainEqual(
+      expect.objectContaining({
+        op: 'propose',
+        statement: {
+          property: { id: property },
+          value: { type: 'value', content },
+          references: [
+            { parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: 'https://vndb.org/c1' } }] },
+          ],
+        },
+      }),
+    );
+  }
+  for (const property of ['schema:birthDate', 'schema:character', 'wdt:P3629']) {
+    expect(bound.proposals.some((row) => row.op === 'propose' && row.statement.property.id === property)).toBe(false);
+  }
+});
+
+test('unknown and impossible VNDB profile dates and ages remain absent from native facts', () => {
+  const omitted = (age: unknown, birthday: unknown) =>
+    convertCrossMediaEntity(character({ age, birthday }), { subjectId });
+  for (const [age, birthday] of [
+    [null, '0'],
+    [null, null],
+    ['32768', '230'],
+    ['-1', '431'],
+    ['01', '1301'],
+    ['2\n', '400'],
+    [16, '20010228'],
+  ]) {
+    const result = omitted(age, birthday);
+    expect(
+      result.proposals.some(
+        (row) =>
+          row.op === 'propose' &&
+          ['rezics:characterAge', 'rezics:characterBirthday'].includes(row.statement.property.id),
+      ),
+    ).toBe(false);
+    if (age !== null) {
+      expect(result.diagnostics).toContainEqual({ pointer: '/age', code: 'invalid_source_value' });
+      expect(result.diagnostics).toContainEqual({ pointer: '/birthday', code: 'invalid_source_value' });
+    }
+  }
 });

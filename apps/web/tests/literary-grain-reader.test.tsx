@@ -33,6 +33,7 @@ test('Contents and Editions retain only their own exact native page, order, retu
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { LiteraryReaderEntry } = await import('../src/features/catalogue/literary-reader/entry');
+  const { m } = await import('../src/paraglide/messages.js');
   const memberInput = literaryGrainExample();
   const firstMember = memberInput.windows[0]!;
   const firstRow = firstMember.rows[0] as Record<string, any>;
@@ -153,6 +154,30 @@ test('Contents and Editions retain only their own exact native page, order, retu
     expect(
       [...host.querySelectorAll<HTMLElement>('[data-slot="literary-window"]')].map((node) => node.dataset.node),
     ).toEqual(['edition-inverse']);
+    input = {
+      ...input,
+      source: {},
+      locale: 'ja',
+      selectedNode: 'edition-inverse',
+      selectedStreamProperty: 'schema:exampleOfWork',
+      selectedStreamDirection: 'inverse',
+      continuation: { node: 'edition-inverse', cursor: 'edition page + 2' },
+    };
+    await render();
+    const books = new URL(host.querySelector<HTMLAnchorElement>('footer a[href*="/books/"]')!.href);
+    expect(books.pathname).toBe(`/ja/books/${input.work.id}/read`);
+    expect(books.searchParams.get('view')).toBe('catalogues');
+    const editionReturn = books.searchParams.get('workReturn');
+    expect(subjectVisitReturn(editionReturn, 'ja')).toBe(editionReturn);
+    const editionAddress = new URL(editionReturn!, books.origin);
+    expect(editionAddress.pathname).toMatch(/\/editions$/);
+    expect(editionAddress.hash).toBe('#literary-reader');
+    expect(Object.fromEntries(editionAddress.searchParams)).toMatchObject({
+      node: 'edition-inverse',
+      streamProperty: 'schema:exampleOfWork',
+      streamDirection: 'inverse',
+      cursor: 'edition page + 2',
+    });
     input = { ...base, source: {}, view: 'overview' };
     await render();
     expect(host.querySelector('[data-slot="literary-window"]')).toBeNull();
@@ -251,7 +276,10 @@ test('Contents and Editions retain only their own exact native page, order, retu
     await render();
     expect(host.querySelector('[data-slot="literary-window"]')).toBeNull();
     expect(window.document.activeElement?.id).toBe('literary-reader-title');
-    expect(host.textContent).toContain('The selected native stream is unavailable');
+    expect(host.textContent).toContain(m.literary_grain_stream_missing({}, { locale: 'en' }));
+    expect(
+      new URL(host.querySelector<HTMLAnchorElement>('footer a[href*="/books/"]')!.href).searchParams.has('workReturn'),
+    ).toBe(false);
     const recovery = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) =>
       link.textContent?.includes('Read the current Subject again'),
     )!;
