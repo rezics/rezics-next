@@ -203,7 +203,15 @@ export function SubjectCommunityInteractions({
               : undefined
         }
         replyUnavailable={!showReply}
-        overflow={overflow}
+        overflow={
+          review && overflow ? (
+            <div className="ms-auto" data-slot="subject-review-overflow">
+              {overflow}
+            </div>
+          ) : (
+            overflow
+          )
+        }
         allowGuestOverflow
         layout="engagement"
       >

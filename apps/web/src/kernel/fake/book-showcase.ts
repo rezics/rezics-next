@@ -160,7 +160,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
         reactions: { upvote: 4 + index * 3, like: 19 - index, insightful: index + 1 },
         viewerReaction: member ? 'like' : null,
       };
-      return member && id === book.id && kind === 'review' && index === 0 ? withShowcaseReviewReport(row) : row;
+      return id === book.id && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
     },
   );
 }

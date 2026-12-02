@@ -125,7 +125,10 @@ export function communityThread(
   };
 }
 
-export function withShowcaseReviewReport(row: ReturnType<typeof communityThread>): ReturnType<typeof communityThread> {
+export function withShowcaseReviewReport(
+  row: ReturnType<typeof communityThread>,
+  member: boolean,
+): ReturnType<typeof communityThread> {
   if (row.card?.state !== 'current') return row;
   return {
     ...row,
@@ -140,7 +143,13 @@ export function withShowcaseReviewReport(row: ReturnType<typeof communityThread>
             id: row.id,
             sourceRevisionId: row.firstPost.revisionId,
             state: 'current',
-            operations: [{ action: 'report:create', operationId: 'report.create', state: 'available' }],
+            operations: [
+              {
+                action: 'report:create',
+                operationId: 'report.create',
+                state: member ? 'available' : 'sign_in_required',
+              },
+            ],
           },
         ],
       },
