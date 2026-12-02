@@ -4,7 +4,7 @@ import { galleryCopy } from '../../subject-gallery/copy';
 import { projectSubjectGallery } from '../../subject-gallery/model';
 import { SubjectGallery } from '../../subject-gallery/view';
 import { GameDestination } from './presentation';
-import './gallery.css';
+import style from './gallery.module.css';
 
 type Media = Omit<ComponentProps<typeof SubjectGallery>, 'messages'> & { href: string };
 
@@ -20,7 +20,7 @@ export function gameOverviewMedia({ href, ...props }: Media) {
       ? { ...props.subject, statements: { ...props.subject.statements, 'rezics:galleryVideo': [] } }
       : props.subject;
   return (
-    <div className="min-w-0 space-y-2" data-slot="game-gallery-stage">
+    <div className={`min-w-0 space-y-2 ${style.stage}`} data-slot="game-gallery-stage">
       {images.length ? (
         <div className="min-w-0">
           <SubjectGallery {...props} subject={subject} messages={messages} />
