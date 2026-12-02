@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { locales, localizeUrl, type Locale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { cookie } from '../../session/cookies.ts';
+import { websiteRecoverySignInPath } from '../../session/return-target';
 import {
   DEPENDENCY_UNAVAILABLE_CODE,
   LOGIN_RETURN_COOKIE,
@@ -204,10 +205,11 @@ export async function adaptUnavailableDocument(
     retryable: failure.retryable,
     ...(retryAfter ? { headers: { 'retry-after': retryAfter } } : {}),
   });
-  const retryHref =
-    intent !== 'command' && policy.allowed && !policy.deferred
-      ? `/auth/sign-in?return_to=${encodeURIComponent(returnTarget)}`
-      : undefined;
+  const resumingRecovery = intent === 'sign-in' && url.pathname + url.search === websiteRecoverySignInPath;
+  const signInRetry = resumingRecovery
+    ? websiteRecoverySignInPath
+    : `/auth/sign-in?return_to=${encodeURIComponent(returnTarget)}`;
+  const retryHref = intent !== 'command' && policy.allowed && !policy.deferred ? signInRetry : undefined;
   const retryDelay = retryHref ? policy.delay : 0;
   const recovery = !policy.allowed
     ? m.route_retry_unavailable({}, { locale })
