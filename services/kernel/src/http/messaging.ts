@@ -16,7 +16,7 @@ import {
   type Message,
   type MessagingMember,
 } from '../messaging/contract.ts';
-import { emitMessagingChange } from '../messaging/retention.ts';
+import { emitMessagingChange } from '../messaging/delivery-store.ts';
 import { MessagingStore } from '../messaging/store.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
