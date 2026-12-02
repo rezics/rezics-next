@@ -80,7 +80,7 @@ function populationRoles(statement: string) {
     `, checked AS MATERIALIZED (
        SELECT b.*,NOT EXISTS(SELECT 1 FROM pending) AND NOT EXISTS(SELECT 1 FROM fenced)
          AND NOT EXISTS(SELECT 1 FROM heads) AS admitted,'[]'::jsonb AS page_children,
-         0 AS own_homes,0 AS own_subjects,0 AS own_births
+         0 AS own_homes,false AS own_book_baseline_lookup,false AS own_book_baseline_used,0 AS own_subjects,0 AS own_births
        FROM binding b WHERE b.execution_id IS NULL AND EXISTS(SELECT 1 FROM population)
      )`,
   );
@@ -109,7 +109,7 @@ const publicationStatement =
     coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM heads h),'[]'::jsonb) AS heads,
     NOT EXISTS(SELECT 1 FROM pending) AND NOT EXISTS(SELECT 1 FROM fenced)
       AND NOT EXISTS(SELECT 1 FROM heads) AS admitted,
-    0 AS own_homes,0 AS own_subjects,0 AS own_births,
+    0 AS own_homes,false AS own_book_baseline_lookup,false AS own_book_baseline_used,0 AS own_subjects,0 AS own_births,
     NULL::text AS inserted_start,NULL::text AS started_page,NULL::text AS finished_page,
     '[]'::jsonb AS page_children
   FROM binding b WHERE EXISTS (SELECT 1 FROM population)`;
@@ -213,6 +213,8 @@ type Row = PopulationBinding & {
   finished_page: string | null;
   heads: Head[];
   own_homes: number;
+  own_book_baseline_lookup: boolean;
+  own_book_baseline_used: boolean;
   own_subjects: number;
   own_births: number;
 };
@@ -439,11 +441,16 @@ function populationResult(
   cost.dependencyPoints += 3 * genericWithdrawals + 2 * row.own_births;
   cost.rows += 3 * genericWithdrawals + 2 * row.own_births;
   const receiverHomes = row.own_homes > 0 && !/discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget);
-  const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + 2 * row.own_homes : 0;
+  const sharedBaseline = row.own_book_baseline_used ? row.own_homes : 0;
+  const bookBaselinePoints = row.own_book_baseline_lookup ? 2 : 0;
+  const homePoints = 2 * row.own_homes - sharedBaseline + bookBaselinePoints;
+  const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + homePoints : bookBaselinePoints;
   cost.inputKeys += (row.pending_verified ? 0 : row.coverage_keys.length) + homeKeys + 2 * row.own_subjects;
-  const homePoints = (receiverHomes ? 6 : 0) + 2 * row.own_homes;
-  cost.dependencyPoints += 2 * headsRead + homePoints + row.own_subjects;
-  cost.rows += 2 * headsRead + homePoints + row.own_subjects;
+  // The baseline stores 4,096 pairs of int4 epoch and int8 position.
+  if (row.own_book_baseline_used) cost.bytes += 4096 * 12;
+  const ownerPoints = homePoints + (receiverHomes ? 6 : 0) + row.own_subjects;
+  cost.dependencyPoints += 2 * headsRead + ownerPoints;
+  cost.rows += 2 * headsRead + ownerPoints;
   const final = request.start !== null;
   const admissible =
     cost.bytes <= 4 * 1024 * 1024 &&

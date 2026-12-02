@@ -738,6 +738,28 @@ END $$;
 
 
 --
+-- Name: discovery_book_privacy_baseline(text, uuid, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_privacy_baseline(reg text, origin uuid, enrollment_root text) RETURNS TABLE(root text, incarnation uuid, continuity bigint, epochs integer[], positions bigint[])
+    LANGUAGE sql STABLE ROWS 1
+    AS $$
+  SELECT c.root,clock.incarnation,clock.continuity,
+    array_agg(b.source_epoch ORDER BY b.source_home),array_agg(b.source_position ORDER BY b.source_home)
+  FROM search.public_filter_coverage_preparation c
+  JOIN search.public_filter_ack_home_clock clock ON (clock.partition_no,clock.registration,clock.bootstrap)=
+    (c.partition_no,c.registration,c.bootstrap) AND (clock.first_home,clock.width)=(0,4096)
+  JOIN search.public_filter_coverage_baseline b ON (b.partition_no,b.registration,b.bootstrap)=
+    (c.partition_no,c.registration,c.bootstrap)
+  WHERE (c.partition_no,c.registration,c.bootstrap,c.root)=(0,reg,origin,enrollment_root)
+    AND c.legacy_population_clock AND c.after_home=4096
+    AND c.ack_protocol=0 AND c.population_protocol=1 AND NOT c.ack_retired
+  GROUP BY c.root,clock.incarnation,clock.continuity
+  HAVING count(*)=4096 AND bool_and(b.source_home<>4095 OR b.root=c.root)
+$$;
+
+
+--
 -- Name: discovery_book_view_bound(text, bigint, text, uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1149,6 +1171,20 @@ CREATE FUNCTION search.lock_retained_copy_target(integer, text) RETURNS TABLE(pa
   SELECT t.partition_no,t.physical_target,t.incarnation FROM search.public_filter_target t
   WHERE (t.partition_no,t.physical_target)=($1,$2) FOR SHARE
 $_$;
+
+
+--
+-- Name: lose_public_filter_ack_baselines(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.lose_public_filter_ack_baselines() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE search.public_filter_ack_home_clock SET continuity=continuity+1,revision=revision+1
+  WHERE (first_home,width)=(0,4096);
+  RETURN NULL;
+END $$;
 
 
 --
@@ -2675,7 +2711,13 @@ CREATE TABLE search.discovery_book_view (
     receiver_receipt text NOT NULL,
     withdrawal_generation bigint,
     settled_withdrawal jsonb,
+    privacy_baseline_root text,
+    privacy_baseline_clock uuid,
+    privacy_baseline_continuity bigint,
+    privacy_baseline_epochs integer[],
+    privacy_baseline_positions bigint[],
     CONSTRAINT discovery_book_view_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT discovery_book_view_privacy_baseline_check CHECK (((num_nonnulls(privacy_baseline_root, privacy_baseline_clock, privacy_baseline_continuity, privacy_baseline_epochs, privacy_baseline_positions) = 0) OR ((num_nonnulls(privacy_baseline_root, privacy_baseline_clock, privacy_baseline_continuity, privacy_baseline_epochs, privacy_baseline_positions) = 5) AND (NOT (array_dims(privacy_baseline_epochs) IS DISTINCT FROM '[1:4096]'::text)) AND (NOT (array_dims(privacy_baseline_positions) IS DISTINCT FROM '[1:4096]'::text)) AND (array_position(privacy_baseline_epochs, NULL::integer) IS NULL) AND (array_position(privacy_baseline_positions, NULL::bigint) IS NULL)))),
     CONSTRAINT discovery_book_view_release_head_check CHECK ((release_head > 0)),
     CONSTRAINT discovery_book_view_settled_withdrawal_check CHECK ((((withdrawal_generation IS NULL) AND (settled_withdrawal IS NULL)) OR ((withdrawal_generation IS NOT NULL) AND (withdrawal_generation > 0) AND (jsonb_typeof(settled_withdrawal) = 'object'::text) AND (settled_withdrawal IS NOT NULL))))
 );
@@ -3519,6 +3561,7 @@ CREATE TABLE search.public_filter_coverage_preparation (
     ack_protocol smallint DEFAULT 0 NOT NULL,
     ack_retired boolean DEFAULT false NOT NULL,
     subscription_protocol smallint DEFAULT 0 CONSTRAINT public_filter_coverage_preparati_subscription_protocol_not_null NOT NULL,
+    legacy_population_clock boolean DEFAULT true CONSTRAINT public_filter_coverage_prepara_legacy_population_clock_not_null NOT NULL,
     CONSTRAINT public_filter_coverage_preparation_ack_protocol_check CHECK ((ack_protocol = ANY (ARRAY[0, 1]))),
     CONSTRAINT public_filter_coverage_preparation_after_home_check CHECK (((after_home >= 0) AND (after_home <= 4096))),
     CONSTRAINT public_filter_coverage_preparation_check CHECK (((NOT ack_retired) OR (ack_protocol = 1))),
@@ -5914,6 +5957,13 @@ CREATE TRIGGER public_filter_ack_baseline_loss AFTER DELETE ON search.public_fil
 
 
 --
+-- Name: public_filter_coverage_baseline public_filter_ack_baseline_truncate; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_ack_baseline_truncate AFTER TRUNCATE ON search.public_filter_coverage_baseline FOR EACH STATEMENT EXECUTE FUNCTION search.lose_public_filter_ack_baselines();
+
+
+--
 -- Name: public_filter_coverage_preparation public_filter_ack_clock_pin; Type: TRIGGER; Schema: search; Owner: -
 --
 
@@ -6009,6 +6059,13 @@ CREATE TRIGGER public_filter_coverage_page_guard BEFORE INSERT OR DELETE OR UPDA
 --
 
 CREATE TRIGGER public_filter_coverage_preparation_contiguous BEFORE UPDATE ON search.public_filter_coverage_preparation FOR EACH ROW EXECUTE FUNCTION search.advance_public_filter_coverage_preparation();
+
+
+--
+-- Name: public_filter_coverage_preparation public_filter_legacy_population_clock_pin; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_legacy_population_clock_pin AFTER INSERT ON search.public_filter_coverage_preparation FOR EACH ROW WHEN ((new.legacy_population_clock AND (new.ack_protocol = 0) AND (new.population_protocol = 1))) EXECUTE FUNCTION search.begin_public_filter_ack_clock();
 
 
 --

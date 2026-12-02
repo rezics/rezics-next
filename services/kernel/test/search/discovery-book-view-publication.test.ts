@@ -18,7 +18,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   const engineReads: number[] = [];
   const client = {
     async query(sql: string, params: unknown[] = []) {
-      if (sql.includes('UPDATE search.discovery_book_view SET receiver_receipt')) {
+      if (sql.includes('UPDATE search.discovery_book_view v SET receiver_receipt')) {
         renewals.push(params);
         storedReceipt = String(params[9]);
         return { rows: [], rowCount: 1 };
@@ -67,6 +67,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
               bootstrap: 'book-origin',
               release_head: sourceHead,
               release_digest: 'release',
+              enrollment_root: 'original-root',
               engine_checkpoint: 'original-checkpoint',
               receiver_receipt: sourceReceipt,
             },
@@ -113,6 +114,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
       named.definition,
       'book-origin',
       'book-receipt',
+      'original-root',
     ],
   ]);
   expect(await publishDiscoveryBookView(client, old, named, open)).toBe(false);
@@ -129,7 +131,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
 
   checkpoint = 'original-checkpoint';
   expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
-  expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt']]);
+  expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt', 'original-root']]);
   expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
   expect(renewals).toHaveLength(1);
   expect(writes).toHaveLength(1);

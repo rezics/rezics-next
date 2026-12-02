@@ -404,6 +404,26 @@ retaining session invalidation and cursor recovery. Review the serving path afte
 another round of local reductions. Keep the browser p95 and the useful mixed rates as distinct outcome
 measures. Use this evidence to qualify the complete path for release.
 
+The Book publisher now stores the original epoch and privacy position for each home with the exact
+published view. FINAL can reuse that baseline after binding its root and continuity clock. It still
+reads current privacy heads, original and terminal privacy points and the whole-query change witness.
+Losing a native baseline row invalidates the cached vector. The old per-home path then refuses a
+missing dependency or continues when the lost row was unrelated. Older preparations use the exact
+per-home path until a new original is published. Packing adds one full baseline read per new or
+renewed publication and charges 48 KiB of array contents in the FINAL that uses it.
+
+The staged 102-original comparison reduced FINAL from 412 to 364 inputs across 50 homes and from
+516 to 416 across 102 homes. Each still accepted a disjoint tag change and refused a changed prefix,
+missing raw privacy or fenced home. The wider request subtotal is still 1,180 before unpriced PIT
+and close work. The next removal to test is the per-home current privacy head. The existing
+retention authority increments for privacy row loss, epoch changes, placement fences and position
+rewinds. A complete unchanged witness could prove current head continuity in one batch. A changed
+witness must fall back to the relevant home reads so unrelated work can proceed. Price this
+independently from the subject and whole-query checks.
+[Publication writer](../../../services/kernel/src/search/discovery-replacement.ts) ·
+[Baseline custody](../../../services/kernel/db/search/migrations/20261203023400_discovery_book_privacy_baseline.sql) ·
+[Wide native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-published-baseline-pg19/stages-102-homes.log)
+
 #### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page

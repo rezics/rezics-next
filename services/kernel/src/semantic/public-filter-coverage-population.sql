@@ -14,6 +14,7 @@ binding AS MATERIALIZED (
     b.snapshot_kind,b.coverage_generation AS covered_generation,coalesce(attached.coverage_root,b.coverage_root) AS coverage_root,
     coalesce(attached.bootstrap,b.bootstrap) AS coverage_bootstrap,
     coalesce(attached.registration,o.registration) AS coverage_registration,
+    c.legacy_population_clock,
     pending_scope.keys AS pending_keys,
     false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,
     s.source_id,s.configuration,s.owner_epoch,s.route_digest,
@@ -248,6 +249,25 @@ binding AS MATERIALIZED (
       FROM decoded_own WHERE NOT metadata
     ), home_keys AS MATERIALIZED (
       SELECT DISTINCT source_home FROM own_keys
+    ), book_baseline_lookup AS MATERIALIZED (
+      SELECT b.* FROM member b
+      WHERE b.legacy_population_clock AND b.physical_target ~ 'discovery-g[1-9][0-9]*$'
+        AND b.coverage_bootstrap<>b.bootstrap AND (SELECT count(*) FROM home_keys)>2
+        AND (b.withdrawal_verified OR semantic.discovery_book_view_capture(b.capture))
+        AND NOT EXISTS (SELECT 1 FROM own_keys WHERE account)
+    ), book_baseline AS MATERIALIZED (
+      -- The named Book receipt replaces original baseline reads only. Its
+      -- continuity clock preserves the original missing-row refusal.
+      SELECT v.privacy_baseline_epochs AS epochs,v.privacy_baseline_positions AS positions
+      FROM book_baseline_lookup b
+      JOIN search.discovery_book_view v ON v.prefix=regexp_replace(b.physical_target,'discovery-g[1-9][0-9]*$','')
+        AND (v.partition_no,v.prefix||'discovery-g'||v.generation::text,v.index_uuid,v.registration,v.bootstrap,
+             v.release_digest,v.privacy_baseline_root)=
+            (b.partition_no,b.physical_target,b.incarnation,b.coverage_registration,b.coverage_bootstrap,
+             b.release_digest,b.coverage_root)
+      JOIN search.public_filter_ack_home_clock clock ON (clock.bootstrap,clock.first_home,clock.width)=(v.bootstrap,0,4096)
+        AND (clock.partition_no,clock.registration,clock.incarnation,clock.continuity)=
+            (v.partition_no,v.registration,v.privacy_baseline_clock,v.privacy_baseline_continuity)
     ), budgeted AS MATERIALIZED (
       -- Reserve the actual distinct composite keys, including misses, before either
       -- native control relation is dispatched. No accepted prefix of an oversized
@@ -262,10 +282,16 @@ binding AS MATERIALIZED (
           +CASE WHEN pending_verified THEN 0 ELSE cardinality(coverage_keys) END
           +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'
             THEN 3+2*count(*) ELSE 12+3*count(*) END FROM home_keys)
+          +2*(SELECT count(*) FROM book_baseline_lookup)
+          -(SELECT count(*) FROM home_keys WHERE EXISTS (SELECT 1 FROM book_baseline))
           +(CASE WHEN book_withdrawals IS NULL THEN 2 ELSE 6 END)*(SELECT count(*) FROM own_keys WHERE NOT account)<=1000
-    ), baselines AS MATERIALIZED (
+    ), baselines(source_home,source_epoch,native_revision,native_claim_revision,source_position) AS MATERIALIZED (
+      SELECT h.source_home,cut.epochs[h.source_home+1],NULL::bigint,NULL::bigint,cut.positions[h.source_home+1]
+      FROM budgeted CROSS JOIN book_baseline cut CROSS JOIN home_keys h
+      UNION ALL
       SELECT base.source_home,base.source_epoch,base.native_revision,base.native_claim_revision,base.source_position
-      FROM budgeted b CROSS JOIN LATERAL (
+      FROM (SELECT * FROM budgeted WHERE NOT EXISTS (SELECT 1 FROM book_baseline)) b
+      CROSS JOIN LATERAL (
         -- The mixed publication resolver proves a legacy baseline. Subject publications
         -- may instead bind a subscription whose original cut lives on receiver pages.
         SELECT base.* FROM search.public_filter_coverage_baseline base
@@ -317,6 +343,8 @@ binding AS MATERIALIZED (
     SELECT EXISTS(SELECT 1 FROM admitted) AS admitted,
       coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.page_ordinal) FROM children c),'[]'::jsonb) AS page_children,
       (SELECT count(*)::integer FROM home_control) AS own_homes,
+      EXISTS (SELECT 1 FROM book_baseline_lookup) AS own_book_baseline_lookup,
+      EXISTS (SELECT 1 FROM book_baseline) AS own_book_baseline_used,
       (SELECT count(*)::integer FROM subject_control) AS own_subjects,
       (SELECT count(*)::integer FROM subject_control WHERE b.book_withdrawals IS NOT NULL AND position>source_position) AS own_births
   ) checks WHERE EXISTS (SELECT 1 FROM population)

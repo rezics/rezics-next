@@ -238,9 +238,12 @@ export async function publishDiscoveryBookView(
   if (renewal) {
     if (previous?.receiver_receipt === proof.receiver_receipt) return true;
     const renewed = await client.query(
-      `UPDATE search.discovery_book_view SET receiver_receipt=$10,withdrawal_generation=NULL,settled_withdrawal=NULL
-       WHERE (partition_no,prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap)=
-         (0,$1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid)`,
+      `UPDATE search.discovery_book_view v SET receiver_receipt=$10,withdrawal_generation=NULL,settled_withdrawal=NULL,
+         (privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions)=
+         (cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions)
+       FROM (SELECT 1) input LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
+       WHERE (v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation,v.release_head,v.release_digest,
+         v.registration,v.definition,v.bootstrap)=(0,$1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid)`,
       [
         target.prefix,
         target.generation,
@@ -252,6 +255,7 @@ export async function publishDiscoveryBookView(
         named.definition,
         renewal.bootstrap,
         proof.receiver_receipt,
+        proof.enrollment_root,
       ],
     );
     return renewed.rowCount === 1;
@@ -265,12 +269,17 @@ export async function publishDiscoveryBookView(
     return false;
   const stored = await client.query(
     `INSERT INTO search.discovery_book_view
-       (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)
-     VALUES ($1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid,$10)
+       (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt,
+        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions)
+     SELECT $1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid,$10,cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions
+     FROM (SELECT 1) input LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
      ON CONFLICT (prefix) DO UPDATE SET
-       (generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)=
+       (generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt,
+        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions)=
        (EXCLUDED.generation,EXCLUDED.index_uuid,EXCLUDED.incarnation,EXCLUDED.release_head,EXCLUDED.release_digest,
-        EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt),
+        EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt,EXCLUDED.privacy_baseline_root,
+        EXCLUDED.privacy_baseline_clock,EXCLUDED.privacy_baseline_continuity,EXCLUDED.privacy_baseline_epochs,
+        EXCLUDED.privacy_baseline_positions),
        withdrawal_generation=NULL,settled_withdrawal=NULL
      WHERE search.discovery_book_view.generation <= EXCLUDED.generation
        AND search.discovery_book_view.release_head <= EXCLUDED.release_head`,
@@ -285,6 +294,7 @@ export async function publishDiscoveryBookView(
       proof.definition,
       proof.bootstrap,
       proof.receiver_receipt,
+      proof.enrollment_root,
     ],
   );
   return stored.rowCount === 1;
