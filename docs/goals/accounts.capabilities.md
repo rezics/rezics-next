@@ -205,7 +205,8 @@ Global grant and authentication floor. On an admitted shared check host, run
 Kernel stores, registered human accounts, the exact platform grant, a synthetic RFC 6238 phone and real Website
 authorization and token issuance. It covers enrollment, two distinct cookies, token revocation, single-use codes,
 TOTP and challenge replay, a shared account attempt budget, factor replacement, backup rotation and platform revocation.
-Native execution is pending for the source batch.
+The Launcher case refuses device approval before factor completion and verifies the completed browser's AMR and
+freshness in the redeemed token through native Access. Native execution is pending for the source batch.
 
 **Web evidence.** The installed sign-in and Security stories are
 [sign-in entry](../../apps/auth/src/stories/account/sign-in/sign-in-entry.stories.tsx) and

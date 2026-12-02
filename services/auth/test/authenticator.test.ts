@@ -2,7 +2,11 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
-import { managementOperationProfile } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  DEVICE_AUTHORIZATION_SCOPES,
+  managementOperationProfile,
+} from '@rezics/auth-contract';
 import type { Access } from '../../kernel/src/request/access.ts';
 import { configureTestReceiptKeys } from '../../kernel/test/support/receipt-keys.ts';
 import { installIdentityGrants } from '../../kernel/test/support/trusted-grants.ts';
@@ -553,4 +557,71 @@ test('revoking the exact grant closes settings for an enrolled actor without cle
   await installIdentityGrants(kernelPool, platformId, subject.accountId, [gate]);
   expect(await status(cookie)).toEqual(factorBeforeRevocation);
   expect((await factor(pending, 'backup_code', codes[0])).status).toBe(200);
+}, 120_000);
+
+test('device authorization requires a completed MFA browser and preserves its authentication evidence', async () => {
+  const subject = await person();
+  await installIdentityGrants(kernelPool, platformId, subject.accountId, ['gate:device_authorization']);
+  await host.service.internal.registerClient({
+    clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
+    firstParty: true,
+    displayName: 'REZICS Launcher',
+    scopes: [...DEVICE_AUTHORIZATION_SCOPES],
+  });
+  const { secret } = await enable(subject, sessionCookie(await signin(subject)));
+
+  const deviceForm = (path: string, fields: Record<string, string> = {}) =>
+    host.handler(
+      new Request(issuer + path, {
+        method: 'POST',
+        body: new URLSearchParams({ client_id: DEVICE_AUTHORIZATION_CLIENT_ID, resource: audience, ...fields }),
+      }),
+    );
+  const started = await deviceForm('/device_authorization');
+  expect(started.status).toBe(200);
+  const { user_code, device_code } = (await started.json()) as { user_code: string; device_code: string };
+  nextStep();
+  const primary = await signin(subject);
+  const challengeId = await challenge(primary);
+  const primaryCookie = cookies(primary);
+  const inspect = (cookie: string) => request('/device/verify/inspect', { user_code }, cookie);
+
+  // A verified password creates a factor challenge and no browser session for reviewing the device.
+  const blocked = await inspect(primaryCookie);
+  expect(blocked.status).toBe(401);
+  expect(await blocked.json()).toEqual({ error: 'access_denied' });
+  const completed = await factor(challengeId, 'totp', codeFor(secret), primaryCookie);
+  const browser = sessionCookie(completed);
+  const proof = await completed.json();
+  expect(proof).toMatchObject({
+    account_id: subject.accountId,
+    auth_time: Math.floor(milliseconds / 1000),
+    amr: nativeMfa,
+  });
+  const inspected = await inspect(browser);
+  expect(inspected.status).toBe(200);
+  const { review } = (await inspected.json()) as { review: string };
+  const decide = (cookie: string) => request('/device/verify/decide', { review, decision: 'approve' }, cookie);
+  expect((await decide(primaryCookie)).status).toBe(401);
+  const approved = await decide(browser);
+  expect(approved.status).toBe(200);
+  expect(await approved.json()).toEqual({ status: 'approved' });
+
+  // Make the one approved device due without waiting for the production poll interval.
+  await authPool.query(
+    "UPDATE auth_device_authorization SET next_poll_at=clock_timestamp()-interval '1 second' WHERE status='approved'",
+  );
+  const redeemed = await deviceForm('/token', {
+    grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+    device_code,
+  });
+  expect(redeemed.status).toBe(200);
+  const { access_token: bearer } = (await redeemed.json()) as { access_token: string };
+  expect(decodeJwt(bearer)).toMatchObject({
+    sub: subject.accountId,
+    client_id: DEVICE_AUTHORIZATION_CLIENT_ID,
+    amr: nativeMfa,
+    auth_time: proof.auth_time,
+  });
+  expect(await authenticate(bearer)).toMatchObject({ accountId: subject.accountId });
 }, 120_000);
