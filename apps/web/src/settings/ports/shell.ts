@@ -11,6 +11,7 @@ export type SettingsSessionObservation = {
 export type SettingsExposureOperation =
   | 'account.collections'
   | 'agent_verification.request'
+  | 'payment_method.list'
   | 'collection.update'
   | 'collection.get';
 

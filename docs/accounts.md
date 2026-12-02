@@ -401,9 +401,9 @@ unchanged.
 
 Delegation never impersonates another account. `requested_by` is a verified assignment reference; `act` is
 reserved for RFC 8693 exchange, not attribution of the delegator. Own-key sign-in produces short-lived tokens,
-not personal access tokens. Device authorization and CIBA are the contract's cross-device approval mechanisms;
-the base currently exposes neither, and token exchange is unsupported and `act` rejected by
-[Auth][auth-service] and the [kernel verifier][authenticate]. See [Public HTTP contract][auth-http].
+not personal access tokens. Device authorization provides cross-device approval for the first-party Launcher.
+CIBA and token exchange remain unsupported. [Auth][auth-service] and the [kernel verifier][authenticate] reject
+`act`. See [Public HTTP contract][auth-http].
 
 Refresh rotation is linearized per family across processes: reuse permanently revokes that family, including a
 child racing with replay, and triggers Access invalidation. The approved provider patch uses an exact family
@@ -423,7 +423,29 @@ and container. See [Website client][auth-website], [session routes][web-session-
 Keep account, operator, credential, client and grant distinct. The website, importer, launcher and CLI are
 first-party clients with standing consent within their registered scope ceilings, visible as product sessions in
 Security. Third-party clients require explicit consent and can be revoked. A client or signed-in identity confers
-no resource grant. Device authorization for Launcher/CLI remains unimplemented.
+no resource grant.
+
+### Launcher device authorization
+
+The headless Launcher CLI can use [OAuth 2.0 Device Authorization Grant](https://www.rfc-editor.org/rfc/rfc8628.html)
+to read the selected human's Library. A trusted issuer operator registers `rezics-launcher` with the exact scopes
+`library_entry:list` and `progress_session:list`. The browser actor requires an explicit direct Global
+`gate:device_authorization` grant. The gate starts closed and the issuer checks it again during approval and
+redemption. Library visibility and the ordinary Library and Progress gates and grants still apply independently.
+
+The CLI displays the issuer's verification URL and a ten-minute user code. The user signs in to Auth in a browser,
+enters the code and reviews the registered Launcher name, selected account and scopes before choosing Allow or
+Deny. No code travels in a URL. The review is bound to the exact human browser session. Another account or a
+replacement session needs its own explicit review. Automated and operator-opened sessions cannot approve.
+
+The CLI polls using a separate high-entropy code, starting after five seconds and slowing down on early polls.
+Approval can establish one native Launcher session and one API bearer. The issuer copies the browser session's
+verified authentication time, methods and epoch, then signs with the existing API issuer and audience. The CLI holds
+the bearer in memory for the command. It has no refresh token, and the Launcher session appears in Security for
+the lifetime of the bearer, up to five minutes. An explicit revocation through Launcher or the selected Security
+session advances the existing Access account floor before cleaning up the Launcher session. Other sessions and
+tokens at that earlier epoch for the same account require sign-in again. Other accounts retain their sessions.
+See [issuer protocol](../services/auth/README.md#device-authorization).
 
 The platform-owned importer authenticates as its automated actor through the ordinary key/token endpoint.
 Its adopted authorities are `subject:create`, `subject:batch_write`, `source_fence:read` and

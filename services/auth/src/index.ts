@@ -340,6 +340,7 @@ export interface AuthService {
     /** Exact object presented by a live native Website invalidation callback. */
     verifyWebsiteSessionInvalidation(input: unknown): boolean;
     verifyAuthenticatorFloor?(input: unknown): Promise<boolean>;
+    verifyDeviceSessionInvalidation(input: unknown): boolean;
     /** Trusted server composition only; the exact native human proof is live only
      * during this instance's trusted authorization callbacks. Never persist it or its JWT. */
     accessTokenForProof(proof: SessionProof): Promise<string>;

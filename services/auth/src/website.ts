@@ -9,7 +9,8 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import type { AuthServiceOptions, PublicJwks, SessionProof, WebsiteClientRegistration } from './index.ts';
 import { publicCredential } from './key-credentials.ts';
-import { issuerOrigin } from './issuer.ts';
+import { issuerOrigin, readOAuthForm } from './issuer.ts';
+import type { deviceAuthorization } from './device-authorization.ts';
 
 export const WEBSITE_CLIENT_ID = 'rezics-website';
 const protocolScopes = ['openid', 'offline_access'];
@@ -21,7 +22,11 @@ type RefusalCode =
   | 'invalid_grant'
   | 'unsupported_grant_type'
   | 'invalid_scope'
-  | 'invalid_target';
+  | 'invalid_target'
+  | 'authorization_pending'
+  | 'slow_down'
+  | 'access_denied'
+  | 'expired_token';
 class ProtocolRefused extends Error {
   constructor(readonly code: RefusalCode) {
     super(code);
@@ -96,6 +101,10 @@ function protocolErrorCode(value: unknown): RefusalCode | undefined {
     case 'unsupported_grant_type':
     case 'invalid_scope':
     case 'invalid_target':
+    case 'authorization_pending':
+    case 'slow_down':
+    case 'access_denied':
+    case 'expired_token':
       return error;
   }
 }
@@ -173,6 +182,7 @@ export function websiteRoutes(input: {
   withIssuance<T>(clientId: string, run: () => Promise<T>): Promise<T>;
   sessionProof(headers: Headers): Promise<SessionProof>;
   getJwks(): Promise<PublicJwks>;
+  device?: Pick<ReturnType<typeof deviceAuthorization>, 'discovery' | 'protocol'>;
 }) {
   const { options, database } = input;
   const issuance = new AsyncLocalStorage<{ session: Session; scopes: string[] }>();
@@ -353,26 +363,7 @@ export function websiteRoutes(input: {
     // No Auth transaction is held across Access. The durable floor now denies
     // every older signed JWT, code and refresh even if physical cleanup fails.
   }
-  async function form(request: Request): Promise<URLSearchParams> {
-    if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/x-www-form-urlencoded')
-      deny('invalid_request');
-    const reader = request.body?.getReader();
-    if (!reader) deny('invalid_request');
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    try {
-      while (true) {
-        const part = await reader.read();
-        if (part.done) break;
-        size += part.value.length;
-        if (size > 16384) deny('invalid_request');
-        chunks.push(part.value);
-      }
-    } finally {
-      await reader.cancel();
-    }
-    return unique(new URLSearchParams(Buffer.concat(chunks).toString('utf8')));
-  }
+  const form = (request: Request) => readOAuthForm(request, () => deny('invalid_request'));
   function unique(fields: URLSearchParams) {
     const seen = new Set<string>();
     for (const [key, value] of fields) {
@@ -585,7 +576,7 @@ export function websiteRoutes(input: {
         if (ownsTransaction) connection.release();
       }
     },
-    async handler(request: Request): Promise<Response | undefined> {
+    async handler(request: Request, deadline = Date.now() + 3000): Promise<Response | undefined> {
       const url = new URL(request.url);
       if (
         ![
@@ -618,6 +609,7 @@ export function websiteRoutes(input: {
           const metadata = await jsonRecord(response);
           // Native discovery is third-party JSON; only records can supply website metadata.
           if (!metadata) return failure('temporarily_unavailable');
+          const device = await input.device?.discovery();
           return Response.json(
             {
               ...metadata,
@@ -630,6 +622,16 @@ export function websiteRoutes(input: {
               token_endpoint_auth_methods_supported: ['private_key_jwt'],
               token_endpoint_auth_signing_alg_values_supported: ['ES256'],
               scopes_supported: (await client()).scopes,
+              ...(device && {
+                device_authorization_endpoint: device.endpoint,
+                grant_types_supported: [
+                  ...new Set([
+                    ...(Array.isArray(metadata.grant_types_supported) ? metadata.grant_types_supported : []),
+                    device.grantType,
+                  ]),
+                ],
+                token_endpoint_auth_methods_supported: ['private_key_jwt', 'none'],
+              }),
             },
             { headers: { 'cache-control': 'no-store' } },
           );
@@ -694,6 +696,8 @@ export function websiteRoutes(input: {
           if (request.method !== 'POST' || url.search) deny('invalid_request');
           revocationStage('form');
           const fields = await form(request);
+          const device = input.device?.protocol(request, url.pathname, fields, deadline);
+          if (device) return device;
           const base = ['client_id', 'client_assertion_type', 'client_assertion', 'resource'];
           if (url.pathname === '/revoke') {
             revocationStage('fields');

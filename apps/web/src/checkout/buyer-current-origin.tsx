@@ -1,12 +1,18 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { operationIsAdmitted, useOperation } from '../kernel/exposure';
+import { operationIsAdmitted, useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../session/query';
 import { normalizeSessionObservation } from '../session/browser-state';
 
-type Operation = 'order.create' | 'order.list' | 'order.get' | 'entitlement.get';
+type Operation =
+  | 'order.create'
+  | 'order.list'
+  | 'order.get'
+  | 'entitlement.get'
+  | 'payment_method.list'
+  | 'payment_method.begin';
 type Observation = {
   state: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
   subject: string | null;
@@ -161,7 +167,8 @@ export function useBuyerCurrentOrigin(
   const navigation = useRef({ router, pathname: router?.state.location.pathname });
   if (navigation.current.router !== router) navigation.current = { router, pathname: router?.state.location.pathname };
   const session = useSession();
-  const admitted = useOperation(operation);
+  const admission = useOperationAdmission(operation);
+  const admitted = admission === 'available';
   const hydrated = useSyncExternalStore(subscribe, () => true, serverSnapshot);
   const fallback = useRef<Observation>(null!);
   fallback.current = {
@@ -224,6 +231,7 @@ export function useBuyerCurrentOrigin(
   if (!firstRead.current && current.origin.isCurrent()) firstRead.current = current.origin;
   return {
     ...view,
+    admission,
     hydrated,
     origin: current.origin,
     intent: current.intent,

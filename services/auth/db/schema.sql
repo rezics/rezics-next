@@ -3993,6 +3993,29 @@ CREATE TABLE public.auth_copy_work (
 
 
 --
+-- Name: auth_device_authorization; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE UNLOGGED TABLE public.auth_device_authorization (
+    device_hash text NOT NULL,
+    user_hash text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    next_poll_at timestamp with time zone NOT NULL,
+    interval_seconds integer DEFAULT 5 NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    source_session_id text,
+    source_binding text,
+    source_slot integer,
+    CONSTRAINT auth_device_authorization_check CHECK (((status = 'approved'::text) = (source_session_id IS NOT NULL))),
+    CONSTRAINT auth_device_authorization_check1 CHECK (((status = 'approved'::text) = (source_binding IS NOT NULL))),
+    CONSTRAINT auth_device_authorization_check2 CHECK (((status = 'approved'::text) = (source_slot IS NOT NULL))),
+    CONSTRAINT auth_device_authorization_interval_seconds_check CHECK (((interval_seconds >= 5) AND (interval_seconds <= 600))),
+    CONSTRAINT auth_device_authorization_source_slot_check CHECK (((source_slot >= 1) AND (source_slot <= 8))),
+    CONSTRAINT auth_device_authorization_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'denied'::text, 'consumed'::text])))
+);
+
+
+--
 -- Name: auth_effect_receipt; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5373,6 +5396,30 @@ ALTER TABLE ONLY public.auth_copy_work
 
 
 --
+-- Name: auth_device_authorization auth_device_authorization_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_authorization
+    ADD CONSTRAINT auth_device_authorization_pkey PRIMARY KEY (device_hash);
+
+
+--
+-- Name: auth_device_authorization auth_device_authorization_source_session_id_source_slot_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_authorization
+    ADD CONSTRAINT auth_device_authorization_source_session_id_source_slot_key UNIQUE (source_session_id, source_slot);
+
+
+--
+-- Name: auth_device_authorization auth_device_authorization_user_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_authorization
+    ADD CONSTRAINT auth_device_authorization_user_hash_key UNIQUE (user_hash);
+
+
+--
 -- Name: auth_effect_receipt auth_effect_receipt_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6017,6 +6064,13 @@ CREATE UNIQUE INDEX auth_credential_operation ON public.auth_effect_receipt USIN
 --
 
 CREATE UNIQUE INDEX auth_credential_reference ON public.auth_effect_receipt USING btree (effect_reference) WHERE (effect_reference IS NOT NULL);
+
+
+--
+-- Name: auth_device_authorization_expiry_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_device_authorization_expiry_idx ON public.auth_device_authorization USING btree (expires_at, device_hash);
 
 
 --
@@ -8580,6 +8634,14 @@ ALTER TABLE ONLY public.auth_copy_role
 
 ALTER TABLE ONLY public.auth_copy_work
     ADD CONSTRAINT auth_copy_work_parent_workflow_id_fkey FOREIGN KEY (parent_workflow_id) REFERENCES public.auth_copy_work(workflow_id);
+
+
+--
+-- Name: auth_device_authorization auth_device_authorization_source_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_authorization
+    ADD CONSTRAINT auth_device_authorization_source_session_id_fkey FOREIGN KEY (source_session_id) REFERENCES public.session(id) ON DELETE CASCADE;
 
 
 --

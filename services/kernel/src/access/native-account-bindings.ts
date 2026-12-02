@@ -57,7 +57,8 @@ import { createAuthHostManagement } from './auth-host-management.ts';
 export { createAuthDeletionHandleRead } from './management-source.ts';
 import { acknowledgeErasure } from './erasure.ts';
 import { createRegistrationProofBindings } from './registration-proof.ts';
-import { createAuthBarrierCapabilities, createWebsiteSessionInvalidation } from './auth-barriers.ts';
+import { createAuthBarrierCapabilities, createProtocolSessionInvalidation } from './auth-barriers.ts';
+import { createDeviceAuthorizationAdmission } from './gates/device-authorization-admission.ts';
 import { createEmailChangeBarrierCapabilities } from './email-change-barriers.ts';
 import { createEmailChangeManagement } from './email-change-management.ts';
 import { createCredentialCapability } from './auth-credential-capability.ts';
@@ -119,6 +120,7 @@ export type NativeAccountBindingsConfig = {
       internal: {
         verifyWebsiteSessionInvalidation?(input: unknown): boolean;
         verifyAuthenticatorFloor?(input: unknown): Promise<boolean>;
+        verifyDeviceSessionInvalidation?(input: unknown): boolean;
       };
     };
   proofs: NativeAccountBindingProofs;
@@ -260,10 +262,17 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
   const delegations = createDelegationCommands({ pool, access, action: 'access:delegate' });
   const registration = createRegistrationProofBindings({ pool, access, referenceKeys });
   const barriers = createAuthBarrierCapabilities({ lifecycle: internalLifecycle, access, proofs: proofs.barriers });
-  const invalidateWebsiteSession = createWebsiteSessionInvalidation({
+  const invalidateWebsiteSession = createProtocolSessionInvalidation({
     pool,
     access,
+    protocol: 'website',
     verify: (input) => config.auth().internal.verifyWebsiteSessionInvalidation?.(input) === true,
+  });
+  const invalidateDeviceSession = createProtocolSessionInvalidation({
+    pool,
+    access,
+    protocol: 'device',
+    verify: (input) => config.auth().internal.verifyDeviceSessionInvalidation?.(input) === true,
   });
   const session = createOperatorSessionCapability({
     pool,
@@ -408,6 +417,7 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
         return exact === envelope.reference ? identity : null;
       },
     }),
+    canUseDeviceAuthorization: createDeviceAuthorizationAdmission(pool),
     ...barriers.trustedAccess,
     authenticator: createAuthenticatorAccess({
       pool,
@@ -422,10 +432,10 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
           management: createEmailChangeManagement({ pool, access, actions }),
         })
       : {}),
-    invalidateAccount: (input) =>
-      input.reason === 'consent-reduction'
-        ? barriers.trustedAccess.invalidateAccount(input)
-        : invalidateWebsiteSession(input),
+    invalidateAccount(input) {
+      if (input.reason === 'consent-reduction') return barriers.trustedAccess.invalidateAccount(input);
+      return input.deviceSessionId === undefined ? invalidateWebsiteSession(input) : invalidateDeviceSession(input);
+    },
     approveCredentialEffect: (input) => credentialCapability().approveCredentialEffect(input),
     revalidateCredentialEffect: (input) => credentialCapability().revalidateCredentialEffect(input),
     advanceCredentialFloor: (input) => credentialCapability().advanceCredentialFloor(input),

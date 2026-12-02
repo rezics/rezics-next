@@ -17,6 +17,7 @@ import type { DecisionPageSchema } from './kernel/content/decision-page.ts';
 import type { hostedPublicationActivationRoutes } from './kernel/content/hosted-publication-preparation-routes.ts';
 import type { HostedPublicationActivationProgressSchema } from './kernel/content/hosted-publication-preparation-schemas.ts';
 import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
+import type { BuyerPaymentMethodRoutes } from './buyer-payment-methods.ts';
 import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/request.ts';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
@@ -149,6 +150,12 @@ export type {
 
 type NativePostHistoryPage = Routes['posts'][':id']['revisions']['get']['response'][200]['page'];
 type Routes = KernelType['~Routes']['v1'];
+type InstalledBuyerPaymentMethodRoutes = Routes extends { paymentMethods: infer Methods }
+  ? Methods
+  : BuyerPaymentMethodRoutes;
+export type BuyerPaymentMethodList = InstalledBuyerPaymentMethodRoutes['get']['response'][200];
+export type BuyerPaymentMethodSetup = InstalledBuyerPaymentMethodRoutes['setups']['post']['response'][200];
+export type BuyerPaymentMethodRemoval = InstalledBuyerPaymentMethodRoutes[':id']['delete']['response'][200];
 export type RealmClaimReviewOperation = Routes['realms'][':realmId']['claimRequests']['get'];
 export type RealmClaimReviewQuery = RealmClaimReviewOperation['query'];
 export type RatingQuestionDirectoryQuery = Routes['rating-questions']['get']['query'];
@@ -248,12 +255,13 @@ type ClientApp = Elysia<
   DefaultMetadata,
   {
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
-      ? Omit<Routes, 'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues'> & {
+      ? Omit<Routes, 'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues' | 'paymentMethods'> & {
           subjects: SubjectRoutes;
           zones: InstalledZoneRoutes;
           definitions: InstalledDefinitionRoutes;
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
+          paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];
   }
