@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import {
   AUTH_PAGE_OPERATION_CLIENT_ID,
   AUTH_PAGE_OPERATION_SCOPES,
+  isInteractiveAuthenticationMethods,
   type AuthSessionPort,
   type SessionProof,
 } from '@rezics/auth-contract';
@@ -52,8 +53,7 @@ export function createOrganizationDeletionAccess(deps: {
         human.client_id !== AUTH_PAGE_OPERATION_CLIENT_ID ||
         human.scope.length !== 1 ||
         human.scope[0] !== AUTH_PAGE_OPERATION_SCOPES.delete[0] ||
-        human.amr.length !== 1 ||
-        !['pwd', 'pop'].includes(human.amr[0]!)
+        !isInteractiveAuthenticationMethods(human.amr)
       ) {
         // Auth validates the live, unoperated human before and after this call.
         // No selected account lookup, role evaluation or permission preparation.
@@ -77,8 +77,7 @@ export function createOrganizationDeletionAccess(deps: {
           human.client_id !== AUTH_PAGE_OPERATION_CLIENT_ID ||
           human.scope.length !== 1 ||
           human.scope[0] !== AUTH_PAGE_OPERATION_SCOPES.delete[0] ||
-          human.amr.length !== 1 ||
-          !['pwd', 'pop'].includes(human.amr[0]!) ||
+          !isInteractiveAuthenticationMethods(human.amr) ||
           actor.kind !== 'account' ||
           actor.accountId !== human.account_id ||
           actor.clientId !== human.client_id ||

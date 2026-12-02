@@ -367,7 +367,7 @@ export async function readCollectionPublicationMeaning(
   collectionId: string,
 ): Promise<CollectionPublicationMeaning | null> {
   const saved = await readSavedCollectionRule(client, route, collectionId);
-  if (saved) return { rule: saved, key: null };
+  if (saved) return saved.geo ? null : { rule: saved, key: null };
   const builtin = (await publicationNative().readBuiltinRule(client, route, collectionId)) as Awaited<
     ReturnType<typeof import('./builtin-materialization.ts').readBuiltinPublicationRule>
   >;

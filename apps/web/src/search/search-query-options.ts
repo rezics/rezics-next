@@ -96,6 +96,7 @@ export function searchQueryOptions(
             filter: params.filter,
             ...(params.resourceScope ? { resourceScope: params.resourceScope } : {}),
             ...(params.ratingPopulation ? { ratingPopulation: params.ratingPopulation } : {}),
+            ...(params.geo ? { geo: params.geo } : {}),
             ...(scoped && reader ? { reader } : {}),
             ...(params.ranges ? { ranges: params.ranges } : {}),
             ...(params.condition ? { condition: params.condition } : {}),

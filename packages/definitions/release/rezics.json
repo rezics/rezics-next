@@ -11221,6 +11221,44 @@
         }
       }
     },
+    "geo/cities": {
+      "labels": {
+        "de": "Städte",
+        "en": "Cities",
+        "es": "Ciudades",
+        "fr": "Villes",
+        "ja": "都市",
+        "ko": "도시",
+        "zh-Hans": "城市",
+        "zh-Hant": "城市"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:City"
+          ]
+        }
+      }
+    },
+    "geo/music-venues": {
+      "labels": {
+        "de": "Musikspielstätten",
+        "en": "Music venues",
+        "es": "Recintos musicales",
+        "fr": "Salles de concert",
+        "ja": "音楽会場",
+        "ko": "음악 공연장",
+        "zh-Hans": "音乐场馆",
+        "zh-Hant": "音樂場館"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:MusicVenue"
+          ]
+        }
+      }
+    },
     "manga/all": {
       "labels": {
         "de": "Alle Manga",

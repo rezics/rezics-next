@@ -151,6 +151,7 @@ function HostedChapterStudioVisit({
             canPublish: false,
           }}
           port={read.port}
+          deviceDraftViewer={owner.viewer}
           narrataChoices={
             narrataChoices?.chapterOccurrenceId === chapter.item.occurrenceId ? narrataChoices : undefined
           }

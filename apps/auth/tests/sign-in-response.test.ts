@@ -6,7 +6,7 @@ import {
   signInResponseBytes,
   type SignInProfile,
 } from '@rezics/auth-contract';
-import { receiveSignInOptions, submitSignIn } from '../src/sign-in-transport';
+import { receiveSignInOptions, submitSignIn, submitSignInFactor } from '../src/sign-in-transport';
 
 const original = globalThis.fetch;
 afterEach(() => {
@@ -124,3 +124,24 @@ test('one five-second lifetime settles abort-ignoring fetch and body without a r
     expect(calls).toBe(1);
   }
 }, 12000);
+
+test('factor completion admits only the same profile and full proof of both factors', async () => {
+  const id = 'C'.repeat(43);
+  for (const method of ['pwd', 'pop'] as const) {
+    const path = method === 'pwd' ? '/signin' : '/signin/passkey';
+    serve({ status: 'second_factor_required', challenge_id: `${id}D` }, 202);
+    expect(await submitSignIn(path, {}, ordinary)).toMatchObject({ ok: false, status: 503 });
+    serve({ status: 'second_factor_required', challenge_id: id }, 202);
+    expect(await submitSignIn(path, {}, ordinary)).toMatchObject({
+      ok: false,
+      status: 202,
+      challenge: { id, primary: method },
+    });
+    serve(proof(ordinary, method));
+    expect(await submitSignInFactor({ id, primary: method }, 'totp', '123456', ordinary)).toMatchObject({ ok: false });
+    const stepUp = managementOperationProfile('security');
+    serve({ ...proof(stepUp, method), amr: [method, 'otp', 'mfa'] });
+    expect(await submitSignInFactor({ id, primary: method }, 'totp', '123456', ordinary)).toMatchObject({ ok: false });
+    expect(await submitSignInFactor({ id, primary: method }, 'totp', '123456', stepUp)).toMatchObject({ ok: true });
+  }
+});

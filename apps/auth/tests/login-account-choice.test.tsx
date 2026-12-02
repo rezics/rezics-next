@@ -264,3 +264,30 @@ test('session review for an account operation cannot bypass the installed step-u
   expect(p.assign).not.toHaveBeenCalled();
   expect(p.host.textContent).toContain('Retained review changed');
 });
+
+test('the password response waits for a second factor and only sends the selected backup code', async () => {
+  const p = await setup(advice(null));
+  await p.enter();
+  await flush(() => send(p.host));
+  const profile = p.calls[0]!.body;
+  const challenge = 'C'.repeat(43);
+  await flush(() =>
+    p.calls[0]!.resolve(Response.json({ status: 'second_factor_required', challenge_id: challenge }, { status: 202 })),
+  );
+  expect(p.assign).not.toHaveBeenCalled();
+  expect(p.host.querySelector('#login-password')).toBeNull();
+  expect(p.host.querySelector('[data-auth-factor-challenge] input')).not.toBeNull();
+
+  await p.click('Use a backup code');
+  await flush(() => {
+    fill(p.host.querySelector<HTMLInputElement>('[data-auth-factor-challenge] input')!, '1234-5678-9abc-def0-1234');
+  });
+  await flush(() => send(p.host));
+  expect(p.assign).not.toHaveBeenCalled();
+  expect(p.calls[1]).toMatchObject({
+    path: '/signin/authenticator',
+    body: { challenge_id: challenge, method: 'backup_code', code: '1234-5678-9abc-def0-1234' },
+  });
+  await flush(() => p.calls[1]!.resolve(Response.json({ ...nativeSignInProof(profile), amr: ['pwd', 'otp', 'mfa'] })));
+  expect(p.assign).toHaveBeenCalledWith('https://auth.test/security');
+});

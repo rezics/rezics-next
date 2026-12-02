@@ -8,6 +8,9 @@ import { AuthPage } from './frame';
 import { AuthValidatedDeparture } from './auth-native-departure-dialog';
 import { ErrorAlert } from './alert';
 import { PasswordSignInFields } from './password-sign-in-fields';
+import { AuthenticatorChallengeView } from './authenticator-challenge-view';
+import { useInlineAuthenticator } from './inline-authenticator';
+import type { InlineAuthenticationProof } from './inline-reauthentication';
 import { m } from './paraglide/messages.js';
 import { loadManagementSession, type ManagementSessionResult } from './management-operations';
 import { normalizeSignupHandle } from './signup';
@@ -72,6 +75,7 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
   const [status, setStatus] = useState('');
   const [errors, setErrors] = useState({ operator: false, handle: false });
   const [reauth, setReauth] = useState(false);
+  const factor = useInlineAuthenticator(reauth);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [created, setCreated] = useState('');
@@ -183,6 +187,7 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
       setStatus('');
       setErrors({ operator: false, handle: false });
       setReauth(false);
+      factor.clear();
       setEmail('');
       setPassword('');
       setCreated('');
@@ -232,6 +237,7 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
     setStatus('');
     setConfirmed(false);
     setReauth(false);
+    factor.clear();
     setPage(null);
     setDraft(null);
     setErrors({ operator: false, handle: false });
@@ -458,8 +464,11 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
       }
     }
   }
-  async function authenticate(event: FormEvent) {
+  function authenticate(event: FormEvent) {
     event.preventDefault();
+    if (email && password) void runAuthentication({ email, password });
+  }
+  async function runAuthentication(proof: InlineAuthenticationProof) {
     const selection = attempt
       ? {
           accountId: attempt.accountId,
@@ -467,26 +476,29 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
           handle: attempt.operation.handle,
         }
       : draft;
-    if (!lifetime.current || lock.current || !selection) return;
+    if (!reauth || !lifetime.current || lock.current || !selection || !factor.admits(proof)) return;
     const currentWorkToken = currentWork();
     const current = lifetime.current;
     lock.current = true;
     setBusy(true);
     setConfirmed(false);
     setStatus('');
-    const secret = password;
     work.current = { ...work.current, email: '', password: '' };
     setPassword('');
     setEmail('');
     try {
       const result = await reauthenticateAutomated(
         selection.accountId,
-        email,
-        secret,
+        proof,
         currentWorkToken.isCurrent,
         currentWorkToken.signal,
       );
       if (!currentWorkToken.isCurrent()) return;
+      if (result?.kind === 'factor' || result?.kind === 'factor-error') {
+        factor.observe(result);
+        return;
+      }
+      factor.clear();
       if (result) {
         if (result.kind === 'refused') revoked('refused');
         else setStatus(result.kind);
@@ -653,8 +665,18 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
               </p>
               <p className="break-all">{m.auth_automated_initiator({ account: selection.accountId })}</p>
               <p>{m.auth_automated_responsibility()}</p>
-              {reauth ? (
-                <form onSubmit={(event) => void authenticate(event)} className="space-y-4">
+              {reauth && factor.challenge ? (
+                <AuthenticatorChallengeView
+                  pending={busy}
+                  message={factor.message}
+                  onCancel={factor.clear}
+                  onSubmit={(method, code) => {
+                    if (factor.challenge) void runAuthentication({ challenge: factor.challenge, method, code });
+                  }}
+                />
+              ) : reauth ? (
+                <form onSubmit={authenticate} className="space-y-4">
+                  {factor.message ? <ErrorAlert>{factor.message}</ErrorAlert> : null}
                   <PasswordSignInFields
                     email={{
                       id: 'automated-email',

@@ -1,4 +1,13 @@
-export const realmViews = ['home', 'categories', 'tags', 'catalogue', 'publications', 'about', 'settings'] as const;
+export const realmViews = [
+  'home',
+  'categories',
+  'tags',
+  'polls',
+  'catalogue',
+  'publications',
+  'about',
+  'settings',
+] as const;
 export type RealmView = (typeof realmViews)[number];
 
 export function parseRealmView(value: unknown): RealmView | undefined {
