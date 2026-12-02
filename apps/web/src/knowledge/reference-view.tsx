@@ -1,6 +1,6 @@
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
-import { useLayoutEffect, useId, useRef, useState } from 'react';
+import { useLayoutEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -140,6 +140,8 @@ export function KnowledgeReferenceList({
   const notebookField = useId();
   const [workspace, setWorkspace] = useState<ReferenceWorkspace | null>(null);
   const [notebookId, setNotebookId] = useState('');
+  const inspectionRegion = useRef<HTMLElement>(null);
+  const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: boolean } | null>(null);
   const key = JSON.stringify([body, references, locale, privateTargets, inspectable]);
   const current = useRef({ key: '', generation: 0, active: true, context: null as InspectionContext | null });
   if (current.current.key !== key) {
@@ -160,6 +162,17 @@ export function KnowledgeReferenceList({
   const activeWorkspace = workspace?.sourceKey === key ? workspace : null;
   const reference = activeWorkspace?.context.reference;
   const result = activeWorkspace?.result ?? null;
+  useLayoutEffect(() => {
+    const origin = opening.current;
+    if (!origin) return;
+    if (origin.sourceKey !== key) {
+      opening.current = null;
+      return;
+    }
+    if (!reference || !origin.enter) return;
+    origin.enter = false;
+    if (origin.control.ownerDocument.activeElement === origin.control) inspectionRegion.current?.focus();
+  }, [key, reference]);
   function currentInspection(generation: number, context: InspectionContext) {
     return (
       current.current.active &&
@@ -188,11 +201,20 @@ export function KnowledgeReferenceList({
         setWorkspace({ sourceKey: key, context, result: { state: 'unavailable' } });
     }
   }
-  function close() {
+  function close(event: MouseEvent<HTMLButtonElement>) {
+    const origin = opening.current;
+    opening.current = null;
     current.current.generation++;
     current.current.context = null;
     setWorkspace(null);
     setNotebookId('');
+    if (
+      event.detail === 0 &&
+      event.currentTarget.ownerDocument.activeElement === event.currentTarget &&
+      origin?.sourceKey === key &&
+      origin.control.isConnected
+    )
+      origin.control.focus();
   }
   if (!references.length) return null;
   return (
@@ -229,7 +251,13 @@ export function KnowledgeReferenceList({
                     type="button"
                     variant="outline"
                     className={referenceControl}
-                    onClick={() => {
+                    onClick={(event) => {
+                      const control = event.currentTarget;
+                      opening.current = {
+                        control,
+                        sourceKey: key,
+                        enter: event.detail === 0 && control.ownerDocument.activeElement === control,
+                      };
                       setNotebookId('');
                       void read(item, null);
                     }}
@@ -243,7 +271,12 @@ export function KnowledgeReferenceList({
         })}
       </ol>
       {reference ? (
-        <div className="min-w-0 space-y-4 border-t border-border pt-4" aria-label={copy.inspect}>
+        <section
+          ref={inspectionRegion}
+          tabIndex={-1}
+          className="min-w-0 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-label={copy.inspect}
+        >
           <ReferenceIdentity reference={reference} locale={locale} />
           {privateTargets ? (
             <div className="min-w-0 space-y-2">
@@ -297,7 +330,7 @@ export function KnowledgeReferenceList({
           <Button type="button" variant="outline" className={referenceControl} onClick={close}>
             {copy.close}
           </Button>
-        </div>
+        </section>
       ) : null}
     </section>
   );

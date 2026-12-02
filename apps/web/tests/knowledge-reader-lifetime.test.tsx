@@ -13,6 +13,7 @@ import {
 } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type { KnowledgeDocumentVisit } from '../src/knowledge/route';
 import type { KnowledgeReadRequest, KnowledgeReadState } from '../src/knowledge/public-read';
+import { referenceCopy } from '../src/knowledge/reference-copy';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -31,6 +32,7 @@ const { readerSessionSource } = await import('../src/reader/lifetime');
 const { sessionQuery } = await import('../src/session/query');
 const sessionState = await import('../src/session/state');
 const transferServer = await import('../src/knowledge/transfer-server');
+const referenceServer = await import('../src/knowledge/reference-server');
 
 afterAll(async () => {
   notifyManager.setScheduler((callback) => setTimeout(callback, 0));
@@ -234,6 +236,54 @@ test('a suspended publication replacement leaves the visible exact export availa
     expect(mounted.host.textContent).toContain(knowledgePublicationText);
   } finally {
     send.mockRestore();
+    await mounted.dispose();
+  }
+});
+
+test('keyboard inspection enters its result and Close returns to the exact citing row', async () => {
+  const copy = referenceCopy('en');
+  const inspect = spyOn(referenceServer, 'inspectKnowledgePublicReferenceRequest').mockResolvedValue({
+    state: 'unavailable',
+  });
+  const target = {
+    kind: 'revision' as const,
+    documentId: knowledgeReadyDocument.documentId,
+    revisionId: knowledgeOtherRevisionId,
+    sha256: 'a'.repeat(64),
+  };
+  const page = visitOf(knowledgeLiveRequest, {
+    state: 'ready',
+    document: {
+      ...knowledgeReadyDocument,
+      references: [
+        { id: 'first-citation', role: 'cites', target },
+        { id: 'selected-citation', role: 'cites', target: { ...target, blockId: 'statement' } },
+      ],
+    },
+  });
+  const mounted = await mount(page, knowledgeLiveRequest);
+  const button = (label: string, region = mounted.host) =>
+    [...region.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+  try {
+    const selected = mounted.host.querySelector<HTMLElement>('[data-reference-id="selected-citation"]')!;
+    const opener = button(copy.inspect, selected);
+    await act(async () => {
+      opener.focus();
+      opener.click();
+    });
+    expect(inspect.mock.calls[0]?.[0]).toMatchObject({ data: { target: { blockId: 'statement' } } });
+    const result = mounted.host.querySelector<HTMLElement>(`[aria-label="${copy.inspect}"]`)!;
+    expect(document.activeElement === result).toBe(true);
+
+    const close = button(copy.close, result);
+    await act(async () => {
+      close.focus();
+      close.click();
+    });
+    expect(result.isConnected).toBe(false);
+    expect(document.activeElement === opener).toBe(true);
+  } finally {
+    inspect.mockRestore();
     await mounted.dispose();
   }
 });
