@@ -97,12 +97,14 @@ Once the fixture passes, price the complete path under concurrent ordinary publi
 
 ### Reader availability through rebuild and catch-up
 
-The current physical alias and the native serving proof can change at different times. The alias write precedes
-the database state change. Request admission checks the alias, and exact Source coverage joins the copy to a global
+The physical alias and the native serving proof can change at different times. The alias write precedes
+the database state change. The shared reader checks the alias, and shared Source coverage joins the copy to a global
 `active` row. When the alias moves first, the intact predecessor fails the first check. Once the database retires
 it, the predecessor fails the second check as well. A source-only control changed only the alias destination.
 The physical UUID, allocation incarnation and mapping of the old copy still matched, and the same check used by
-the reader rejected it. The control makes no statement about the reason generation 1 retired in the original C run.
+the shared reader rejected it. The original C fixture installed only Subject search, so its HTTP 503 cannot identify
+a failure in the actual mixed reader. Its physical alias and population observations still stand. The reason
+generation 1 retired remains unknown.
 [Alias admission and activation](../../../services/kernel/src/search/generations.ts) ·
 [Runtime reader](../../../services/kernel/src/search/public-runtime.ts) ·
 [Exact Source coverage](../../../services/kernel/db/semantic/migrations/20261122170645_share_mixed_term_population.sql) ·
