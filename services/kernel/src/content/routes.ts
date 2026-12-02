@@ -2027,7 +2027,10 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 place: query.place,
                 kind: query.kind,
                 ...(query.board === undefined ? {} : { boardId: query.board }),
-                reviewQuery: { q: query.q, ratingQuestionId: query.ratingQuestionId },
+                reviewQuery: {
+                  ...(query.q === undefined ? {} : { q: query.q }),
+                  ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
+                },
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
               },
