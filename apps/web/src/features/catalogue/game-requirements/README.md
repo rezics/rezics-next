@@ -13,7 +13,7 @@ and package compatibility remain with Launcher.
 
 Exact release pages read the two native descriptive slots from the current disclosed Subject. Each slot can expose up
 to 32 selected occurrences. The section filters those occurrences by platform identity and renders each occurrence
-with its components and disclosure. An exact binary multiple of a byte quantity may display in IEC units. The
+with its components and disclosure. Exact multiples of a byte quantity may display in SI or IEC units. The
 reference disclosure preserves the original quantity. A preferred statement on one platform leaves the other
 platforms' native selected occurrences visible.
 

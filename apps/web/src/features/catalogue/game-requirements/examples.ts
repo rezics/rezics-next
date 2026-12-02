@@ -120,6 +120,11 @@ export function gameRequirementsExample(locale = 'en') {
     property: { id: 'rezics:gameRequirementProcessor', data_type: 'wikibase-item' },
     value: { type: 'value', content: processor },
   });
+  const minimumLinux = tier(2, minimum, linux, '+4294967296');
+  minimumLinux.qualifiers.push({
+    property: { id: 'rezics:gameRequirementStorage', data_type: 'quantity' },
+    value: { type: 'value', content: { amount: '+20000000000', unit: byte } },
+  });
   const exact: SubjectRead = {
     ...publicRead,
     subject: {
@@ -128,10 +133,7 @@ export function gameRequirementsExample(locale = 'en') {
       labels: { en: 'Harbour cross-platform release' },
       type: 'wd:Q20631656',
       statements: {
-        [minimum]: [
-          { ...tier(1, minimum, windows, '+8589934592'), rank: 'preferred' },
-          tier(2, minimum, linux, '+4294967296'),
-        ],
+        [minimum]: [{ ...tier(1, minimum, windows, '+8589934592'), rank: 'preferred' }, minimumLinux],
         [recommended]: [recommendedWindows],
       },
     },

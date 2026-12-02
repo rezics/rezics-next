@@ -24,12 +24,16 @@ export type GameRequirementsCopy = {
 const byte = 'http://www.wikidata.org/entity/Q8799';
 const units = [
   [1024n ** 4n, 'TiB'],
+  [1000n ** 4n, 'TB'],
   [1024n ** 3n, 'GiB'],
+  [1000n ** 3n, 'GB'],
   [1024n ** 2n, 'MiB'],
+  [1000n ** 2n, 'MB'],
   [1024n, 'KiB'],
+  [1000n, 'kB'],
 ] as const;
 
-/** Show exact binary multiples in readable units and retain the byte quantity in evidence. */
+/** Show exact SI and IEC multiples in readable units and retain the byte quantity in evidence. */
 function readableBytes(content: unknown, locale: string): string | undefined {
   const quantity = quantityPresentation(content, {}, locale);
   if (!quantity || (content as { unit: string }).unit !== byte) return;
