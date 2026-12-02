@@ -112,6 +112,10 @@ exports; GET and DELETE behavior, document authority, disclosure and erasure rem
 `adapters/subject-document.ts` exposes the current native document read through the public adapter index for Semantic's
 injected Subject reading port; it retains Content's disclosure, deadline, body and source-fence behavior.
 
+## Automated moderation signals
+
+[Publication frequency review](publication-frequency.md) defines the Board-scoped detector, native authority, and retention.
+
 ## Native moderation directory
 
 Decision: enumerate native Content Board references independently of memberships; keep the mounted directory

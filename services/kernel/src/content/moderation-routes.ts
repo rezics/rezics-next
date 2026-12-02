@@ -23,6 +23,7 @@ import type { ModerationDependencies } from './moderation.ts';
 import { beginAuthorErasure, postEraseReceiptAccess, readOperation } from './operations.ts';
 import type { AuthorErasureDependencies, Operation } from './operation-contract.ts';
 import type { reportRoutes } from './report-routes.ts';
+import { listPublicationFrequencySignals } from './publication-frequency-list.ts';
 import type { ContentRuntime } from './runtime.ts';
 import {
   AuthorErasureInputSchema,
@@ -249,6 +250,64 @@ export function moderationRoutes(
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, async () => {
           const result = await listModerationHistory(deps, id, { actor, request, deadline: job.deadline }, query);
+          session.record(result.anchor);
+          return result.value;
+        });
+      },
+    )
+    .get(
+      '/v1/boards/:id/moderation/publicationSignals',
+      {
+        params,
+        query: t.Object({ cursor: t.Optional(t.String()) }, { additionalProperties: false }),
+        response: {
+          200: withHeaders(
+            strictContentSchema(
+              t.Object(
+                {
+                  items: t.Array(
+                    t.Object(
+                      {
+                        id: ContentIdSchema,
+                        boardId: ContentIdSchema,
+                        postId: ContentIdSchema,
+                        threadId: ContentIdSchema,
+                        revisionId: ContentIdSchema,
+                        detectedAt: t.String(),
+                        kind: t.Literal('rapid_publication'),
+                        windowSeconds: t.Integer({ minimum: 1 }),
+                        threshold: t.Integer({ minimum: 2 }),
+                      },
+                      { additionalProperties: false },
+                    ),
+                  ),
+                  nextCursor: t.Union([t.String(), t.Null()]),
+                },
+                { additionalProperties: false },
+              ),
+            ),
+            { ...sessionHeader(), 'cache-control': t.String() },
+          ),
+          ...historyReadFailures(),
+        },
+        detail: {
+          operationId: 'publication_frequency_signal.list',
+          'x-resource-types': ['content.board'],
+          'x-exposure': 'public',
+          'x-action': 'moderation:read_reports',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { id }, query, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (new URL(request.url).searchParams.getAll('cursor').length > 1) throw new ProblemError('invalid_request');
+        return admission.run('normal', job, async () => {
+          const result = await listPublicationFrequencySignals(
+            deps,
+            id,
+            { actor, request, deadline: job.deadline },
+            query.cursor,
+          );
           session.record(result.anchor);
           return result.value;
         });
