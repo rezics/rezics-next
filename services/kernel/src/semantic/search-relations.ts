@@ -47,6 +47,7 @@ import {
 } from '../search/source.ts';
 import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { sourceTuple } from './fences.ts';
+import { readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
 import { indexedStatement, inSearchSnapshot, readSearchCanonicalGeneration } from './search-source.ts';
 import readSubjects from './search-source-subjects.sql';
@@ -530,9 +531,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       if (
         !probe ||
         Object.keys(probe).some(
-          (key) => !['subject', 'property', 'value', 'qualifiers', 'spoilerThreshold'].includes(key),
+          (key) => !['subject', 'property', 'value', 'qualifiers', 'spoilerThreshold', 'proveAbsence'].includes(key),
         ) ||
         (probe.spoilerThreshold !== undefined && ![0, 1, 2].includes(probe.spoilerThreshold)) ||
+        (probe.proveAbsence !== undefined && probe.proveAbsence !== true) ||
         route === null ||
         partitionOf(route) !== partition ||
         typeof probe.property !== 'string' ||
@@ -551,11 +553,30 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     }
     if (!probes.length) return null;
     const nativeKey = (p: RelationFacetProbe) => JSON.stringify([p.subject, p.property, p.value]);
-    const keyOf = (p: RelationFacetProbe) => JSON.stringify([nativeKey(p), p.qualifiers ?? [], p.spoilerThreshold]);
+    const keyOf = (p: RelationFacetProbe) =>
+      JSON.stringify([nativeKey(p), p.qualifiers ?? [], p.spoilerThreshold, p.proveAbsence]);
+    const wantsAbsence = (p: RelationFacetProbe) =>
+      p.proveAbsence === true &&
+      p.property === 'schema:keywords' &&
+      p.qualifiers === undefined &&
+      p.spoilerThreshold === undefined &&
+      routeOf(p.value) !== null;
+    type Request = {
+      route: number;
+      subject_id: string;
+      property: string;
+      value: string;
+      revision: number;
+      prove_absence?: true;
+    };
     const unique = [...new Map(probes.map((p) => [keyOf(p), p])).values()];
-    const admitted = new Map<string, RelationFacetProbe[]>();
+    const admitted = new Map<string, { probes: RelationFacetProbe[]; request: Request }>();
     const constructions = new Map<Release, ReturnType<typeof createFilterConstruction>>();
     const results = new Map<string, RelationFacetMatch>();
+    async function singletonKeywordBasis(client: PoolClient, value: string): Promise<string | null> {
+      const scope = await readIdentitySubjectScope(client, value);
+      return scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
+    }
     const snapshot = await inSearchSnapshot(pool, async (client) => {
       const home = await readPartition(client, partition);
       if (!home || home.writeState === 'moved') return null;
@@ -569,7 +590,6 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       const subjects = new Map(local.map((row) => [row.id, row]));
       const digests = local.flatMap((row) => (row.currentRelease ? [row.currentRelease] : []));
       const releases = await readBaseReleases(client, digests);
-      const requests: { route: number; subject_id: string; property: string; value: string; revision: number }[] = [];
       for (const probe of unique) {
         const subject = subjects.get(probe.subject);
         if (!subject || subject.visibility !== 'visible' || subject.redirect) {
@@ -609,22 +629,35 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           }
         }
         const key = nativeKey(probe);
-        const alternatives = admitted.get(key);
-        if (alternatives) {
-          alternatives.push(probe);
-          continue;
+        let candidate = admitted.get(key);
+        if (!candidate) {
+          candidate = {
+            probes: [],
+            request: {
+              route: subject.route,
+              subject_id: subject.id,
+              property: probe.property,
+              value: probe.value,
+              revision: subject.current_revision,
+            },
+          };
+          admitted.set(key, candidate);
         }
-        admitted.set(key, [probe]);
-        requests.push({
-          route: subject.route,
-          subject_id: subject.id,
-          property: probe.property,
-          value: probe.value,
-          revision: subject.current_revision,
-        });
+        candidate.probes.push(probe);
+        if (
+          home.writeState === 'active' &&
+          home.movedTo === null &&
+          subject.type === 'schema:Book' &&
+          release.properties[probe.property]?.datatype === 'wikibase-item' &&
+          wantsAbsence(probe)
+        )
+          candidate.request.prove_absence = true;
       }
+      const requests = [...admitted.values()].map(({ request }) => request);
+      const absences: Request[] = [];
+      const keywordBases = new Map<string, string | null>();
       const cursors = requests.length
-        ? (await readCursors.run(client, { requests })).flatMap((cursor) => {
+        ? (await readCursors.run(client, { partition_no: partition, requests })).flatMap((cursor) => {
             if (
               cursor.route === null ||
               cursor.subject_id === null ||
@@ -633,6 +666,12 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
               cursor.revision === null
             )
               return [];
+            if (cursor.book_keyword_absent) {
+              const candidate = admitted.get(
+                nativeKey({ subject: cursor.subject_id, property: cursor.property, value: cursor.value }),
+              );
+              if (candidate?.request.prove_absence) absences.push(candidate.request);
+            }
             return [
               {
                 route: cursor.route,
@@ -646,6 +685,16 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             ];
           })
         : [];
+      // The public facet value is a terminal ID. Another stored ID could still resolve to it.
+      for (const request of absences) {
+        if (!keywordBases.has(request.value))
+          keywordBases.set(request.value, await singletonKeywordBasis(client, request.value));
+        if (!keywordBases.get(request.value)) continue;
+        const candidate = admitted.get(
+          nativeKey({ subject: request.subject_id, property: request.property, value: request.value }),
+        )!;
+        for (const probe of candidate.probes) if (wantsAbsence(probe)) results.set(keyOf(probe), false);
+      }
       const rows = cursors.length
         ? ((await readProbeBatch.run(client, {
             partition_no: partition,
@@ -662,11 +711,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         releases,
         cursors,
         rows,
+        absences: absences.filter(({ value }) => keywordBases.get(value)),
+        keywordBases,
+        ownerEpoch: home.epoch,
         pending: local.find((subject) => !subject.selection_ready),
       };
     });
     if (!snapshot) return null;
-    const { runtime, subjects, releases, cursors, rows, pending } = snapshot;
+    const { runtime, subjects, releases, cursors, rows, absences, keywordBases, ownerEpoch, pending } = snapshot;
     if (pending)
       await withBoundedReadConnection(
         pool,
@@ -679,7 +731,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       );
     const observations = new Map<string, string>();
     const statements = await disclosed(rows, releases, subjects, runtime, observations);
-    const admittedProbes = [...admitted.values()].flat();
+    const admittedProbes = [...admitted.values()].flatMap(({ probes }) => probes);
     return {
       partition,
       input: probes,
@@ -689,6 +741,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         const current = await inSearchSnapshot(pool, async (client) => {
           const home = await readPartition(client, partition);
           if (!home || home.writeState === 'moved') return null;
+          if (absences.length) {
+            if (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch) return null;
+            const current = await readCursors.run(client, { partition_no: partition, requests: absences });
+            if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
+              return null;
+            for (const [value, basis] of keywordBases)
+              if (basis !== null && (await singletonKeywordBasis(client, value)) !== basis) return null;
+          }
           return readSubjects.run(client, {
             partition_no: partition,
             routes: unique.map((p) => routeOf(p.subject)!),
@@ -720,7 +780,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         }[] = [];
         for (const cursor of cursors) {
           const probe = { subject: cursor.subject_id, property: cursor.property, value: cursor.value };
-          if (admitted.get(nativeKey(probe))?.every((entry) => results.get(keyOf(entry)) === true)) continue;
+          if (admitted.get(nativeKey(probe))?.probes.every((entry) => results.get(keyOf(entry)) === true)) continue;
           const consumed = rows.filter(
             (row) =>
               row.subject_id === cursor.subject_id &&

@@ -376,6 +376,13 @@ export async function checkHits<NativeHit extends Hit>(
                 value,
                 ...(clause.qualifiers ? { qualifiers: clause.qualifiers } : {}),
                 ...(options?.spoilerThreshold === undefined ? {} : { spoilerThreshold: options.spoilerThreshold }),
+                ...(options?.allowDefiniteRelationNonmatches &&
+                  subject.type === 'schema:Book' &&
+                  clause.property === 'schema:keywords' &&
+                  plan.positive.has(leaf) &&
+                  !inverse &&
+                  !clause.qualifiers &&
+                  options.spoilerThreshold === undefined && { proveAbsence: true }),
               };
               const key = JSON.stringify([inverse === true, probe]);
               let point = points.get(key);

@@ -370,9 +370,11 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   source.prepareRelationFacets = async (probes) => ({
     bounds: [],
     match: async () =>
-      probes.map(({ subject, property, value }) =>
-        relationKnown ? subject !== nonmatch && property === 'schema:keywords' && value === tag : 'not_proven',
-      ),
+      probes.map(({ subject, property, value, proveAbsence }) => {
+        if (!relationKnown) return 'not_proven';
+        if (subject === nonmatch) return proveAbsence ? false : 'not_proven';
+        return property === 'schema:keywords' && value === tag;
+      }),
     revalidate: async () => true,
   });
   const filter: DiscoveryFilterDocument = {
