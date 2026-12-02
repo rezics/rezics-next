@@ -32,6 +32,15 @@ current `gate:economy` identity grant on the Global Context, plus the regular na
 The account grant uses one temporal full-key probe. The group remains closed to platform-wide opening and to
 wildcard and broad-account grant admission. Govern individual grants through the ordinary Global access controls.
 
+Geo has three independent grant-only groups. `geo_read` admits disclosure surfaces, `geo_import` admits ingestion,
+and `geo_manage` admits Geo administration. The actor and a distinct authenticated delegation principal each
+need the current direct grant for the operation's group on the Global Context. Admission reads at most two exact
+temporal grant keys followed by the existing native gate formula. The formula checks current identity, delegation
+and the mounted client scope. A direct grant does not replace resource authorization.
+Ordinary grant commands issue Geo gate grants to individual active accounts on the Global Context. Governance can
+assign them through its existing delegation authority. A platform opening, a wildcard, a resource role, or a
+group grant confers no Geo admission. In-process Geo call sites use the same gate for every protected result.
+
 Entries that are not mounted routes apply the same rule through `admitGroup` (`admission.ts`), which `admitExposure`
 also calls: an open group admits everyone, a closed one only an account holding `gate:<group>` or `gate:any` on the
 Global Context. The `organizations` group closes organization creation. The Auth host's account-operation approval for

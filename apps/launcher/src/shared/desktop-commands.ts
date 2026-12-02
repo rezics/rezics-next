@@ -37,6 +37,8 @@ export const hostDesktopCommands = [
   'reviewOpenSourceRelease',
   'openOpenSourceCommit',
   'installOpenSourceRelease',
+  'resolveReleaseActivation',
+  'installReleaseActivation',
   'repairOpenSourceGame',
   'listInstalled',
   'previewCatalogInstall',

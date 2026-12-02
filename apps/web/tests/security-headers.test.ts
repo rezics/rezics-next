@@ -461,6 +461,7 @@ test(
       'style-src': ["'self'", `'nonce-${value}'`],
       'style-src-attr': ["'unsafe-inline'"],
       'img-src': ["'self'", 'blob:', 'data:'],
+      'worker-src': ["'self'"],
       'connect-src': ["'self'"],
       'frame-src': ['https://challenges.cloudflare.com'],
       'form-action': ["'self'", fake.url.origin],
@@ -482,7 +483,7 @@ test(
       expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
       expect(response.headers.get('permissions-policy')).toBe(
-        'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+        'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
       );
       expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin');
       expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
