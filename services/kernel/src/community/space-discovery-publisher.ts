@@ -17,24 +17,30 @@ const capability = {
   complete: true as const,
 };
 
-/** Publish one retained owner, independently of public eligibility. An empty
+/** Establish the authored producer before any serving allocation. An empty
  * tuple set is proven by the exact native revision types, never by a result page.
  * Imported relationship producers keep their explicit tuple contract and are
  * never replaced by this authored-head capability.
  */
-export async function publishNativeSpaceDiscoveryWitness(pool: Pool): Promise<boolean> {
+export async function registerNativeSpaceDiscoveryTupleProducer(pool: Pool): Promise<boolean> {
   const registered = await withConnection(
     pool,
     async (client) =>
       (
-        await client.query<{ generation: string; cut: string }>(
-          'SELECT generation,cut FROM community.space_discovery_tuple_producer WHERE singleton=true',
+        await client.query<{ generation: string; cut: string; complete: boolean }>(
+          'SELECT generation,cut,complete FROM community.space_discovery_tuple_producer WHERE singleton=true',
         )
       ).rows[0],
   );
   if (registered && (registered.generation !== capability.generation || registered.cut !== capability.cut))
     return false;
-  await registerSpaceDiscoveryTupleProducer(pool, capability);
+  if (!registered?.complete) await registerSpaceDiscoveryTupleProducer(pool, capability);
+  return true;
+}
+
+/** Publish one retained owner without replacing imported tuple authority. */
+export async function publishNativeSpaceDiscoveryWitness(pool: Pool): Promise<boolean> {
+  if (!(await registerNativeSpaceDiscoveryTupleProducer(pool))) return false;
   const locator = await withConnection(
     pool,
     async (client) =>
