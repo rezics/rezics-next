@@ -1,19 +1,23 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { OperationAdmission } from '../kernel/exposure';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
+import { readerSessionSource } from '../reader/lifetime';
 import type { KnowledgeBacklinksRead, KnowledgeBacklinksRequest } from './backlinks-read';
 import type { KnowledgeHistoryBinding, KnowledgeHistoryRow } from './history';
 import type { KnowledgeNavigationPage, KnowledgeNavigationResult, KnowledgeNotebookRow } from './navigation-read';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import { referenceCopy } from './reference-copy';
+import { rememberReferenceRepair, type ReferenceRepairSelection } from './reference-repair-selection';
 import { KnowledgeDetails, knowledgeControl, knowledgeLink } from './workspace';
 
 export type KnowledgeHistoryBacklinks = Readonly<{
   admission: OperationAdmission;
   ownedAdmission: OperationAdmission;
+  repairAdmission?: OperationAdmission;
   read(
     address: KnowledgePrivateAddress,
     request: KnowledgeBacklinksRequest,
@@ -31,6 +35,47 @@ type NotebookRead =
   | Exclude<KnowledgeNavigationResult, { state: 'ready' }>
   | { state: 'ready'; page: Extract<KnowledgeNavigationPage, { kind: 'owned' }> };
 type NotebookView = ({ state: 'loading' } | NotebookRead) & { cursor: string | null };
+
+function ReferenceRepairLink({
+  selection,
+  expected,
+  locale,
+  current,
+}: {
+  selection: ReferenceRepairSelection;
+  expected: { viewer: string; csrfToken: string };
+  locale: string;
+  current: () => boolean;
+}) {
+  const client = useQueryClient();
+  const [token] = useState(() => crypto.randomUUID());
+  return (
+    <Link
+      to="/knowledge/notebooks/$notebookId/documents/$documentId"
+      params={selection.address}
+      search={{ referenceRepair: token }}
+      preload={false}
+      className={knowledgeLink}
+      onClick={(event) => {
+        if (!current()) {
+          event.preventDefault();
+          return;
+        }
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        const remembered = rememberReferenceRepair(client, {
+          token,
+          selection,
+          expected,
+          sessionRevision: readerSessionSource(client).snapshot(),
+          locale,
+        });
+        if (!remembered) event.preventDefault();
+      }}
+    >
+      {m.knowledge_reference_repair_action({}, { locale: locale as never })}
+    </Link>
+  );
+}
 
 export function KnowledgeBacklinksPanel({
   address,
@@ -295,7 +340,33 @@ export function KnowledgeBacklinksPanel({
                           {item.references.length > 0 && (
                             <ul className="min-w-0 space-y-1 text-sm">
                               {item.references.map((reference) => (
-                                <li key={reference.referenceId}>{roleCopy.roles[reference.role]}</li>
+                                <li key={reference.referenceId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                  <span>{roleCopy.roles[reference.role]}</span>
+                                  {item.references.length > 1 ? (
+                                    <bdi dir="ltr" className="font-mono [overflow-wrap:anywhere]">
+                                      {reference.referenceId}
+                                    </bdi>
+                                  ) : null}
+                                  {operations.repairAdmission === 'available' ? (
+                                    <ReferenceRepairLink
+                                      selection={{
+                                        address: { notebookId: sourceNotebookId, documentId: item.documentId },
+                                        sourceRevisionId: item.revisionId,
+                                        sourceSha256: item.sha256,
+                                        ...reference,
+                                        target: {
+                                          kind: 'revision',
+                                          documentId: address.documentId,
+                                          revisionId: target.revisionId,
+                                          sha256: target.sha256,
+                                        },
+                                      }}
+                                      expected={expected}
+                                      locale={locale}
+                                      current={current}
+                                    />
+                                  ) : null}
+                                </li>
                               ))}
                             </ul>
                           )}
