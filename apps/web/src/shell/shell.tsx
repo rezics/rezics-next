@@ -11,6 +11,7 @@ import {
   shellSignInHref,
 } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
+import { useFavoriteAdmission } from '../favorites/current';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -39,6 +40,7 @@ import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shel
 import { hasArrivedInboxReturn } from '../inbox/inbox-return';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
 import {
+  Bookmark,
   CalendarCheck,
   Folders,
   Globe,
@@ -265,6 +267,7 @@ export function AccountMenu({
   const canOpenLibrary = useOperation('library_entry.list');
   const canOpenCollections = useOperation('collection.list');
   const canOpenFollowing = useOperation('follow.list');
+  const canOpenFavorites = useFavoriteAdmission('list') === 'available';
   useEffect(() => {
     if (session !== 'signed-in') return;
     return resolveAccountSecurity(readIssuer, (href) => setSecurity({ lifecycle, href }));
@@ -293,7 +296,8 @@ export function AccountMenu({
       className={`${phoneTabClass} h-auto min-h-7 shrink whitespace-normal`}
       aria-current={
         navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/settings', 'prefix') ||
-        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/check-in', 'exact')
+        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/check-in', 'exact') ||
+        (canOpenFavorites && navigationPathMatches({ locale, pathname: location.pathname }, '/favorites', 'exact'))
           ? 'page'
           : undefined
       }
@@ -387,6 +391,12 @@ export function AccountMenu({
               >
                 <Users aria-hidden="true" className="size-3.5" />
                 {m.library_nav_following()}
+              </ShellPathLink>
+            ) : null}
+            {canOpenFavorites ? (
+              <ShellPathLink path="/favorites" href={`/${locale}/favorites`} className={accountMenuLinkClass}>
+                <Bookmark aria-hidden="true" className="size-3.5" />
+                {m.favorites_heading()}
               </ShellPathLink>
             ) : null}
             <Link to="/check-in" className={accountMenuLinkClass}>

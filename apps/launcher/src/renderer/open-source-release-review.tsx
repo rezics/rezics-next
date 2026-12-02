@@ -1,4 +1,8 @@
-import type { Instance, OpenSourceArtifact } from '@rezics/launcher-contract';
+import type {
+  Instance,
+  OpenSourceArtifact,
+  OpenSourceReleaseReview as ReviewedOpenSourceRelease,
+} from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
@@ -33,8 +37,7 @@ export function OpenSourceReleaseReview({
   api,
   packageId,
   releaseId,
-  cancel,
-  done,
+  ...controls
 }: {
   api: OpenSourceReviewApi;
   packageId: string;
@@ -42,11 +45,38 @@ export function OpenSourceReleaseReview({
   cancel: () => void;
   done: (instance: Instance) => void;
 }) {
-  const heading = useId();
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => headingRef.current?.focus(), []);
   const load = useCallback(() => api.reviewOpenSourceRelease({ packageId, releaseId }), [api, packageId, releaseId]);
   const review = useRemote(load);
+  return (
+    <OpenSourceReleaseReviewView
+      api={api}
+      review={review}
+      install={(revision, attemptId) => api.installOpenSourceRelease({ packageId, releaseId, revision }, attemptId)}
+      {...controls}
+    />
+  );
+}
+
+export function OpenSourceReleaseReviewView({
+  api,
+  review,
+  install,
+  cancel,
+  done,
+  focusHeading = true,
+}: {
+  api: Pick<OpenSourceReviewApi, 'openOpenSourceCommit' | 'cancelPackageInstall' | 'onPackageInstallProgress'>;
+  review: { data?: ReviewedOpenSourceRelease; error?: string; pending: boolean; reload: () => void };
+  install: (revision: string, attemptId: string) => Promise<Instance | false>;
+  cancel: () => void;
+  done: (instance: Instance) => void;
+  focusHeading?: boolean;
+}) {
+  const heading = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus();
+  }, [focusHeading]);
   const source = useAction();
   const reviewed = review.pending || review.error ? undefined : review.data;
 
@@ -76,7 +106,13 @@ export function OpenSourceReleaseReview({
               variant="link"
               disabled={source.pending}
               onClick={() =>
-                void source.run(() => api.openOpenSourceCommit({ packageId, releaseId, revision: reviewed.revision }))
+                void source.run(() =>
+                  api.openOpenSourceCommit({
+                    packageId: reviewed.release.packageId,
+                    releaseId: reviewed.release.id,
+                    revision: reviewed.revision,
+                  }),
+                )
               }
             >
               Open source commit <ExternalLink aria-hidden="true" data-icon="inline-end" />
@@ -90,7 +126,7 @@ export function OpenSourceReleaseReview({
       <Failure error={source.error} />
       <PackageInstallControls
         revision={reviewed?.revision}
-        install={(revision, attemptId) => api.installOpenSourceRelease({ packageId, releaseId, revision }, attemptId)}
+        install={install}
         stopInstall={api.cancelPackageInstall}
         onProgress={api.onPackageInstallProgress}
         retryReview={review.reload}

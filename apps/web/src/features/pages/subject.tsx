@@ -1629,6 +1629,7 @@ export function SubjectPage({
                 }
                 {...(contentLanguage ? { contentLanguage } : {})}
                 subject={page.subject}
+                subjectType={detailIdentity?.subject.type ?? read?.subject.type}
                 {...(currentHref !== undefined ? { currentHref } : {})}
                 listTarget={
                   page.account

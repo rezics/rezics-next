@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises';
 import { mkdir } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { placeWebCheck } from './check-placement.ts';
 import { operatorEntry } from './operator-entry.ts';
@@ -11,8 +11,8 @@ import {
   type StorybookArtifactLease,
   type StorybookArtifactStore,
 } from './storybook-artifact.ts';
-
-import { observeStorybook, type StoryOutcome, type StoryPreview } from './storybook-outcome.ts';
+import { measureStoryViewport, observeStorybook, type StoryOutcome, type StoryPreview } from './storybook-outcome.ts';
+import { webStoryViewports, type StoryViewport } from './storybook-viewports.ts';
 
 export { observeStorybook, settle };
 export type { StoryOutcome, StoryPreview };
@@ -35,9 +35,29 @@ type Options = {
   themes: Theme[];
   widths: number[];
   out: string;
+  origin?: string;
+  receipt?: boolean;
   help: boolean;
 };
-type Job = { id: string; locale: string; theme: string; width?: number; widthSuffix?: boolean };
+type Job = {
+  id: string;
+  locale: string;
+  theme: string;
+  width?: number;
+  widthSuffix?: boolean;
+  viewport?: StoryViewport;
+};
+type CaptureEvidence = {
+  storyId: string;
+  locale: string;
+  theme: string;
+  requestedViewport: { width: number; height: number; global: string | null };
+  actualViewport?: ReturnType<typeof measureStoryViewport>;
+  outcome?: StoryOutcome;
+  image?: { file: string; width: number; height: number };
+  pageErrors: string[];
+  consoleErrors: string[];
+};
 type CaptureFailure = { job: Job; error: string };
 type CaptureResult = { files: string[]; failures: CaptureFailure[] };
 type ProgressReporter = ReturnType<typeof createProgressReporter>;
@@ -62,6 +82,8 @@ export type ScreenshotRuntime = {
   serve: (directory: string) => TemporarySite | Promise<TemporarySite>;
   launch: () => Promise<Browser>;
   readStories: (directory: string) => Promise<string[]>;
+  readLiveStories?: (origin: string, signal: AbortSignal) => Promise<string[]>;
+  writeReceipt?: (path: string, text: string) => Promise<unknown>;
   mkdir: typeof mkdir;
   buildTimeoutMs?: number;
   cleanupTimeoutMs?: number;
@@ -385,7 +407,7 @@ export function createProgressReporter(
 }
 
 function usage(): string {
-  return 'Usage: bun run screenshots [--operator] [--story <id or glob>] [--locale <code>]... [--theme light|dark]... [--width <px>]... [--out <dir>]';
+  return 'Usage: bun run screenshots [--operator] [--story <id or glob>] [--locale <code>]... [--theme light|dark]... [--width <px>]... [--out <dir>] [--receipt] [--origin <loopback URL>]';
 }
 
 function unique<T>(values: readonly T[]): T[] {
@@ -440,6 +462,30 @@ export function parseOptions(argv: readonly string[]): Options {
       options.help = true;
       continue;
     }
+    if (flag === '--receipt') {
+      options.receipt = true;
+      continue;
+    }
+    if (flag === '--origin') {
+      const value = take(flag, index);
+      const origin = URL.parse(value);
+      if (
+        !origin ||
+        origin.protocol !== 'http:' ||
+        !['127.0.0.1', '[::1]'].includes(origin.hostname) ||
+        !origin.port ||
+        origin.pathname !== '/' ||
+        origin.username ||
+        origin.password ||
+        origin.search ||
+        origin.hash
+      ) {
+        throw new Error('--origin requires an HTTP loopback origin with a port.');
+      }
+      options.origin = origin.origin;
+      index += 1;
+      continue;
+    }
     if (flag === '--story') {
       const story = take(flag, index);
       index += 1;
@@ -477,6 +523,8 @@ export function parseOptions(argv: readonly string[]): Options {
     }
     throw new Error(`${usage()}\nUnknown argument ${flag}.`);
   }
+  if (options.origin && !options.help && options.stories.length === 0)
+    throw new Error('--origin requires at least one --story selector.');
   if (options.locales.length === 0) options.locales = [...locales];
   if (options.themes.length === 0) options.themes = [...themes];
   options.stories = unique(options.stories);
@@ -824,17 +872,44 @@ async function prepareFullPageCapture(page: Page): Promise<void> {
   });
 }
 
-async function captureOne(page: Page, origin: string, job: Job, out: string, signal?: AbortSignal): Promise<string> {
+async function captureOne(
+  page: Page,
+  origin: string,
+  job: Job,
+  out: string,
+  signal?: AbortSignal,
+  record?: (entry: CaptureEvidence) => void,
+): Promise<string> {
   const wait = <T>(operation: Promise<T>) => waitForRetirement(operation, signal);
   const clip = (value: string) => (value.length <= 1_000 ? value : `${value.slice(0, 1_000)}…`);
-  const url = `${origin}/iframe.html?id=${encodeURIComponent(job.id)}&globals=locale:${job.locale};theme:${job.theme}`;
-  const pageErrors: string[] = [];
-  const appendPageError = (message: string) => {
-    if (pageErrors.length < 50) pageErrors.push(clip(message));
+  const viewport = job.viewport?.name;
+  // Let the test runner report axe results. A visual capture still requires a successful render and play.
+  const globals = [
+    `locale:${job.locale}`,
+    `theme:${job.theme}`,
+    'a11y.manual:!true',
+    ...(viewport ? [`viewport.value:${viewport}`] : []),
+  ];
+  const url = `${origin}/iframe.html?id=${encodeURIComponent(job.id)}&globals=${globals.join(';')}`;
+  const evidence: CaptureEvidence = {
+    storyId: job.id,
+    locale: job.locale,
+    theme: job.theme,
+    requestedViewport: {
+      width: job.width ?? 1280,
+      height: job.viewport?.height ?? viewportHeight,
+      global: viewport ?? null,
+    },
+    pageErrors: [],
+    consoleErrors: [],
   };
-  const onPageError = (error: Error) => appendPageError(error.message);
+  const appendError = (entries: string[], message: string) => {
+    if (entries.length < 20) entries.push(clip(message));
+  };
+  const errors = () => [...evidence.pageErrors, ...evidence.consoleErrors];
+  const onPageError = (error: Error) => appendError(evidence.pageErrors, error.message);
   const onConsole = (message: import('playwright').ConsoleMessage) => {
-    if (message.type() === 'error') appendPageError(message.text());
+    if (message.type() === 'error') appendError(evidence.consoleErrors, message.text());
   };
   page.on('pageerror', onPageError);
   page.on('console', onConsole);
@@ -842,13 +917,14 @@ async function captureOne(page: Page, origin: string, job: Job, out: string, sig
   try {
     await wait(navigateStory(page, job.id, url, undefined, signal));
     navigated = true;
-    const outcome = await wait(settle(page, job.id, pageErrors));
+    const outcome = await wait(settle(page, job.id, errors()));
+    evidence.outcome = outcome;
     // Page route stories render their router asynchronously after Storybook finishes the story render.
     if (job.id.startsWith('pages-')) {
       try {
         await wait(page.locator('main:not([aria-busy="true"])').waitFor({ state: 'visible', timeout: 60_000 }));
       } catch (error) {
-        const details = pageErrors.slice(0, 5);
+        const details = errors().slice(0, 5);
         const firstErrors = details.length ? ` Page errors: ${details.join(' | ')}` : '';
         throw new Error(`Page story ${job.id} did not render its main content.${firstErrors} ${String(error)}`);
       }
@@ -865,7 +941,22 @@ async function captureOne(page: Page, origin: string, job: Job, out: string, sig
       throw new Error(`Story ${job.id} render outcome changed before capture. ${latest?.errors.join(' | ') ?? ''}`);
     }
     const file = join(out, screenshotFilename(job));
-    await wait(page.screenshot({ path: file, type: 'png', fullPage: true, animations: 'disabled', scale: 'css' }));
+    if (job.viewport || record) {
+      const actual = await wait(page.evaluate(measureStoryViewport));
+      evidence.actualViewport = actual;
+      const expected = evidence.requestedViewport;
+      if (
+        actual.width !== expected.width ||
+        actual.height !== expected.height ||
+        (viewport && actual.global !== viewport)
+      )
+        throw new Error(`Expected viewport ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}.`);
+    }
+    const image = await wait(
+      page.screenshot({ path: file, type: 'png', fullPage: true, animations: 'disabled', scale: 'css' }),
+    );
+    if (record)
+      evidence.image = { file: basename(file), width: image.readUInt32BE(16), height: image.readUInt32BE(20) };
     return file;
   } catch (error) {
     if (navigated && !signal?.aborted) {
@@ -894,6 +985,7 @@ async function captureOne(page: Page, origin: string, job: Job, out: string, sig
   } finally {
     page.off('pageerror', onPageError);
     page.off('console', onConsole);
+    record?.(evidence);
   }
 }
 
@@ -966,6 +1058,7 @@ async function capture(
   out: string,
   progress: ProgressReporter,
   lifetime: CaptureLifetime,
+  record?: (entry: CaptureEvidence) => void,
 ): Promise<CaptureResult> {
   let completed = 0;
   const files: string[] = [];
@@ -983,7 +1076,7 @@ async function capture(
             `context ${worker + 1} at ${width}px`,
             () =>
               browser.newContext({
-                viewport: { width, height: viewportHeight },
+                viewport: { width, height: widthJobs[0]?.viewport?.height ?? viewportHeight },
                 deviceScaleFactor: 1,
                 reducedMotion: 'reduce',
               }),
@@ -1006,7 +1099,7 @@ async function capture(
         async (job, worker) => {
           const file = await scope.acquire(
             `capture job ${job.id} ${job.locale} ${job.theme} at ${width}px`,
-            () => captureOne(pages[worker]!, origin, job, out, lifetime.signal.signal),
+            () => captureOne(pages[worker]!, origin, job, out, lifetime.signal.signal, record),
             () => undefined,
           );
           completed += 1;
@@ -1053,16 +1146,31 @@ function screenshotCommand(argv: readonly string[], relativeOut: string | undefi
   return command;
 }
 
+function storyIds(index: unknown): string[] {
+  const entries = (index as { entries?: Record<string, { id?: string; type?: string }> } | null)?.entries;
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries))
+    throw new Error('Storybook index is missing its entries object.');
+  return Object.values(entries).flatMap((entry) =>
+    entry?.type === 'story' && typeof entry.id === 'string' ? [entry.id] : [],
+  );
+}
+
 const productionRuntime: ScreenshotRuntime = {
   serve: serveStorybook,
   launch: () => chromium.launch(),
+  async readLiveStories(origin, signal) {
+    const response = await fetch(`${origin}/index.json`, {
+      redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+    });
+    if (!response.ok) throw new Error(`Storybook index at ${origin} returned HTTP ${response.status}.`);
+    return storyIds(await response.json());
+  },
+  writeReceipt: Bun.write,
   async readStories(directory) {
     const indexFile = Bun.file(join(directory, 'index.json'));
     if (!(await indexFile.exists())) throw new Error('Storybook build did not write index.json.');
-    const index = (await indexFile.json()) as { entries?: Record<string, { id?: string; type?: string }> };
-    return Object.values(index.entries ?? {}).flatMap((entry) =>
-      entry.type === 'story' && entry.id ? [entry.id] : [],
-    );
+    return storyIds(await indexFile.json());
   },
   mkdir,
   artifactStore: createStorybookArtifactStore(join(root, '.temp/storybook-artifacts')),
@@ -1112,53 +1220,65 @@ export async function runCaptureLifecycle(options: Options, runtime: ScreenshotR
     );
   }
   try {
-    const identity = await (
-      runtime.artifactIdentity ?? (() => readStorybookArtifactIdentity(root, 'screenshot-test'))
-    )();
-    const artifactStore =
-      runtime.artifactStore ?? createStorybookArtifactStore(join(root, '.temp/storybook-artifacts'));
-    artifact = await artifactStore.acquire(
-      identity,
-      async (site, workDirectory) => {
-        buildDir = workDirectory;
-        await build(site, join(workDirectory, 'cache'), progress, lifetime.signal.signal, runtime);
-        return { nestedBuilds: 1 };
-      },
-      {
-        signal: lifetime.signal.signal,
-        mode: 'screenshot-test',
-        onBuildStart(directory) {
-          buildDir = directory;
+    let availableStories: string[];
+    if (options.origin) {
+      if (!runtime.readLiveStories) throw new Error('Capture runtime does not support a live Storybook.');
+      writeStderr(`Using Storybook at ${options.origin}.\n`);
+      availableStories = await runtime.readLiveStories(options.origin, lifetime.signal.signal);
+    } else {
+      const identity = await (
+        runtime.artifactIdentity ?? (() => readStorybookArtifactIdentity(root, 'screenshot-test'))
+      )();
+      const artifactStore =
+        runtime.artifactStore ?? createStorybookArtifactStore(join(root, '.temp/storybook-artifacts'));
+      artifact = await artifactStore.acquire(
+        identity,
+        async (site, workDirectory) => {
+          buildDir = workDirectory;
+          await build(site, join(workDirectory, 'cache'), progress, lifetime.signal.signal, runtime);
+          return { nestedBuilds: 1 };
         },
-      },
-    );
-    const site = artifact.site;
-    progress.artifact(
-      artifact.identity,
-      artifact.disposition,
-      artifact.bytes,
-      artifact.nestedBuilds,
-      artifact.nestedReuses,
-    );
-    if (lifetime.signal.signal.aborted) throw abortedError(lifetime.signal.signal);
-    const availableStories = await waitForSignal(runtime.readStories(site), lifetime.signal.signal);
+        {
+          signal: lifetime.signal.signal,
+          mode: 'screenshot-test',
+          onBuildStart(directory) {
+            buildDir = directory;
+          },
+        },
+      );
+      const site = artifact.site;
+      progress.artifact(
+        artifact.identity,
+        artifact.disposition,
+        artifact.bytes,
+        artifact.nestedBuilds,
+        artifact.nestedReuses,
+      );
+      if (lifetime.signal.signal.aborted) throw abortedError(lifetime.signal.signal);
+      availableStories = await waitForSignal(runtime.readStories(site), lifetime.signal.signal);
+    }
     const { stories, unmatchedSelectors } = selectStories(availableStories, options.stories);
     if (stories.length === 0 && unmatchedSelectors.length === 0) throw new Error('No stories matched.');
-    if (stories.length === 0) {
-      result = reportCaptureResults([], [], writeStdout, unmatchedSelectors);
-    } else {
-      const siteLease = await lifetime.resources.acquire(
-        'temporary Storybook server',
-        async () => runtime.serve(site),
-        (site) => site.close(),
-      );
+    const evidence: CaptureEvidence[] = [];
+    let captured: CaptureResult = { files: [], failures: [] };
+    if (stories.length) {
+      const origin =
+        options.origin ??
+        `http://127.0.0.1:${
+          (
+            await lifetime.resources.acquire(
+              'temporary Storybook server',
+              async () => runtime.serve(artifact!.site),
+              (site) => site.close(),
+            )
+          ).port
+        }`;
       const browser = await lifetime.resources.acquire(
         'Playwright browser',
         () => runtime.launch(),
         (value) => value.close(),
       );
       if (lifetime.signal.signal.aborted) throw abortedError(lifetime.signal.signal);
-      const origin = `http://127.0.0.1:${siteLease.port}`;
       const jobs = stories.flatMap((id) =>
         options.locales.flatMap((locale) =>
           options.themes.flatMap((theme) =>
@@ -1168,13 +1288,36 @@ export async function runCaptureLifecycle(options: Options, runtime: ScreenshotR
               theme,
               width,
               widthSuffix: options.widths.length > 1,
+              viewport: options.origin
+                ? Object.values(webStoryViewports).find((viewport) => viewport.width === width)
+                : undefined,
             })),
           ),
         ),
       );
-      const { files, failures } = await capture(browser, origin, jobs, options.out, progress, lifetime);
-      result = reportCaptureResults(files, failures, writeStdout, unmatchedSelectors);
+      captured = await capture(
+        browser,
+        origin,
+        jobs,
+        options.out,
+        progress,
+        lifetime,
+        options.receipt ? (entry) => evidence.push(entry) : undefined,
+      );
     }
+    if (options.receipt) {
+      if (!runtime.writeReceipt) throw new Error('Capture runtime does not support writing a receipt.');
+      const receipt = {
+        kind: 'storybook-screenshot',
+        accessibility: 'manual',
+        source: options.origin ? { origin: options.origin } : { artifactIdentity: artifact?.identity },
+        unmatchedSelectors,
+        captures: evidence,
+        failures: captured.failures,
+      };
+      await runtime.writeReceipt(join(options.out, 'capture.json'), `${JSON.stringify(receipt, null, 2)}\n`);
+    }
+    result = reportCaptureResults(captured.files, captured.failures, writeStdout, unmatchedSelectors);
   } catch (error) {
     const buildError = error instanceof StorybookArtifactBuildCleanupFailure ? error.buildFailure : error;
     if (error instanceof StorybookArtifactBuildCleanupFailure) {
@@ -1234,6 +1377,8 @@ export function screenshotExecution(
   const entry = operatorEntry(argv, env, inCheck);
   const options = parseOptions(entry.args);
   const returned = workspaceRelative(options.out);
+  if (options.origin && !options.help && !entry.operator)
+    throw new Error('--origin is available only with --operator.');
   if (!entry.operator && !options.help && returned === undefined)
     throw new Error('Web screenshots unavailable: --out must be inside the candidate workspace.');
   return { ...entry, options, returned };

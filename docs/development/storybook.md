@@ -187,10 +187,22 @@ includes the affected stories. Use `stories find-by-component` or a targeted fil
 or shared helper cannot be traced automatically. Tests can run by story ID or file. Follow the repository's
 browser verification workflow for recorded acceptance.
 
+Direct Web Vitest runs both browser widths. The Storybook Test panel and CLI target one project per config directory
+and default to `desktop1280`. Set `STORYBOOK_TEST_VIEWPORT=phone390` before launching the preview or running
+the CLI to select the phone project. The shared UI and Editor test configuration accepts the same selection.
+
 Use `stories preview` on a running worktree catalogue for a direct canvas link. Use `review create` to group
 affected components and their page callers for human review. Give these commands the exact worktree server port.
 Use a browser to verify the actual rendered state. Prefer `apps/web/scripts/screenshots.ts` for retained captures.
 A published catalogue may serve read-only documentation through `@storybook/mcp`.
+
+For a focused local capture, pass the running Web Storybook origin and an indexed story ID. The receipt records
+the observed viewport, PNG dimensions and render outcome for each capture.
+
+```sh
+bun run --cwd apps/web screenshots --operator --origin http://127.0.0.1:16497 \
+  --story pages-library-collection-presentation--ordered --width 390 --width 1280 --receipt
+```
 
 Use the full Web catalogue for canonical review links. For joint Zone review, keep stories, fixtures and assets in one
 integration worktree with one full Web process. A scoped configuration can shorten an isolated check. Reuse preview

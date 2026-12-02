@@ -1,0 +1,197 @@
+import { withHeaders } from '@elysia/openapi';
+import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
+import { t } from 'elysia';
+import { idempotencyKeyOf } from '../http/idempotency-key.ts';
+import { problemSchema } from '../http/problem-schema.ts';
+import { defineRateLimit } from '../http/rate-limit.ts';
+import type { DefinitionRoutes } from '../semantic/index.ts';
+import { FAVORITE_GROUP, FAVORITE_LIST, FAVORITE_MANAGE, type FavoriteDependencies } from './favorite-authority.ts';
+import {
+  changeFavorite,
+  FAVORITES_PATH,
+  FAVORITE_NOTE_LIMIT,
+  FAVORITE_PAGE_LIMIT,
+  FAVORITE_POST_STATE_LIMIT,
+  listFavorites,
+  readFavoriteStates,
+} from './favorites.ts';
+import { strictContentSchema } from './schemas.ts';
+
+const closed = { additionalProperties: false };
+const id = t.String({ format: 'uuid' });
+const params = t.Object({ id }, closed);
+const idResult = t.Object({ id }, closed);
+const cursor = t.String({ minLength: 1, maxLength: 4096 });
+const date = t.String({ format: 'date-time' });
+const note = t.Union([t.String({ maxLength: FAVORITE_NOTE_LIMIT }), t.Null()]);
+const target = t.Object({ threadId: id, postId: t.Optional(id) }, closed);
+const targetPresentation = t.Object(
+  { threadId: id, postId: t.Union([id, t.Null()]), title: t.Union([t.String({ maxLength: 512 }), t.Null()]) },
+  closed,
+);
+const entry = t.Object(
+  { id, note, createdAt: date, updatedAt: date, target: t.Union([targetPresentation, t.Null()]) },
+  closed,
+);
+const page = t.Object(
+  { entries: t.Array(entry, { maxItems: FAVORITE_PAGE_LIMIT }), nextCursor: t.Union([cursor, t.Null()]) },
+  closed,
+);
+const states = t.Object(
+  {
+    available: t.Boolean(),
+    threadId: t.Union([id, t.Null()]),
+    threadFavoriteId: t.Union([id, t.Null()]),
+    posts: t.Array(t.Object({ postId: id, favoriteId: id }, closed), { maxItems: FAVORITE_POST_STATE_LIMIT }),
+  },
+  closed,
+);
+const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+const sessionHeaders = { [SESSION_HEADER]: t.String() };
+const readFailures = {
+  400: problemSchema('invalid_request', 'invalid_cursor'),
+  401: problemSchema('authentication_required', 'invalid_credentials'),
+  403: problemSchema('forbidden', 'platform_closed'),
+  404: problemSchema('not_found'),
+  500: problemSchema('internal_error'),
+  503: problemSchema(
+    'overloaded',
+    'dependency_unavailable',
+    'deadline_exceeded',
+    'transaction_retry_exhausted',
+    'partition_unavailable',
+  ),
+};
+const writeFailures = {
+  ...readFailures,
+  410: problemSchema('command_result_erased'),
+  413: problemSchema('content_too_large'),
+  422: problemSchema('idempotency_conflict', 'too_many_events'),
+  429: problemSchema('rate_limited'),
+};
+
+function detail(operationId: string, write = false, body = false) {
+  return {
+    operationId,
+    'x-exposure': `gate:${FAVORITE_GROUP}`,
+    'x-action': write ? FAVORITE_MANAGE : FAVORITE_LIST,
+    'x-private-response': true,
+    security: [{ bearerAuth: [] }],
+    ...(body ? { 'x-body-limit': 16 * 1024 } : {}),
+    ...(write ? { 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) } : {}),
+  };
+}
+
+export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies) {
+  return app
+    .get(
+      FAVORITES_PATH,
+      {
+        query: t.Object(
+          {
+            sort: t.Optional(t.Union([t.Literal('manual'), t.Literal('newest'), t.Literal('oldest')])),
+            limit: t.Optional(t.Numeric({ minimum: 1, maximum: FAVORITE_PAGE_LIMIT, multipleOf: 1 })),
+            cursor: t.Optional(cursor),
+          },
+          closed,
+        ),
+        response: { 200: page, ...readFailures },
+        detail: detail('content_favorite.list'),
+      },
+      ({ actor, admission, job, query, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () => listFavorites(deps, actor, query, job.deadline));
+      },
+    )
+    .get(
+      `${FAVORITES_PATH}/states`,
+      {
+        query: t.Object(
+          {
+            threadId: t.Optional(id),
+            postIds: t.Optional(t.String({ minLength: 36, maxLength: FAVORITE_POST_STATE_LIMIT * 37 - 1 })),
+          },
+          closed,
+        ),
+        response: { 200: states, ...readFailures },
+        detail: detail('content_favorite.states'),
+      },
+      ({ actor, admission, job, query, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () => readFavoriteStates(deps, actor, query, job.deadline));
+      },
+    )
+    .put(
+      `${FAVORITES_PATH}/target`,
+      {
+        headers,
+        body: strictContentSchema(target),
+        response: { 200: withHeaders(idResult, sessionHeaders), ...writeFailures },
+        detail: detail('content_favorite.save', true, true),
+      },
+      async ({ actor, admission, job, body, headers, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await admission.run('normal', job, () =>
+          changeFavorite(
+            deps,
+            actor,
+            { kind: 'save', target: { threadId: body.threadId, postId: body.postId ?? null } },
+            { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
+          ),
+        );
+        session.record(result);
+        return result.value;
+      },
+    )
+    .patch(
+      `${FAVORITES_PATH}/:id`,
+      {
+        params,
+        headers,
+        body: strictContentSchema(
+          t.Object({ note: t.Optional(note), moveToFirst: t.Optional(t.Literal(true)) }, closed),
+        ),
+        response: { 200: withHeaders(idResult, sessionHeaders), ...writeFailures },
+        detail: detail('content_favorite.update', true, true),
+      },
+      async ({ actor, admission, job, body, params, headers, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const changes = {
+          ...(body.note === undefined ? {} : { note: body.note }),
+          ...(body.moveToFirst === undefined ? {} : { moveToFirst: body.moveToFirst }),
+        };
+        const result = await admission.run('normal', job, () =>
+          changeFavorite(
+            deps,
+            actor,
+            { kind: 'update', id: params.id, changes },
+            { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
+          ),
+        );
+        session.record(result);
+        return result.value;
+      },
+    )
+    .delete(
+      `${FAVORITES_PATH}/:id`,
+      {
+        params,
+        headers,
+        response: { 200: withHeaders(t.Object({}, closed), sessionHeaders), ...writeFailures },
+        detail: detail('content_favorite.remove', true),
+      },
+      async ({ actor, admission, job, params, headers, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await admission.run('normal', job, () =>
+          changeFavorite(
+            deps,
+            actor,
+            { kind: 'remove', id: params.id },
+            { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
+          ),
+        );
+        session.record(result);
+        return result.value;
+      },
+    );
+}
