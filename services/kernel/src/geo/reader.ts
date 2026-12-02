@@ -11,6 +11,7 @@ import {
   type GeoQuery,
   type GeoQueryPage,
   type GeoSubjectDisplay,
+  type GeoWindow,
 } from '@rezics/geo-contract';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
@@ -35,6 +36,15 @@ export interface GeoProjection {
   clusters(input: GeoQuery, versions: SelectedLocation[], marker: Marker, deadline: number): Promise<GeoQueryPage>;
   verify(marker: Marker, deadline: number): Promise<void>;
 }
+
+export type GeoSpatialProjection = GeoProjection & {
+  observe(deadline: number): Promise<Marker>;
+  query(input: GeoQuery, subjectIds: readonly string[], deadline: number): Promise<GeoQueryPage>;
+  evaluate(
+    input: { window: GeoWindow; location: Pick<GeoLocation, 'geometry'> },
+    deadline: number,
+  ): Promise<{ matches: boolean }>;
+};
 
 type CurrentDisclosure = {
   admitted: ReadonlyMap<string, GeoSubjectDisplay>;
