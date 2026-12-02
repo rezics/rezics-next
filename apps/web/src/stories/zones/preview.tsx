@@ -9,7 +9,7 @@ import {
   RouterProvider,
   useLocation,
 } from '@tanstack/react-router';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { ApplicationShell } from '../../routes/__root';
@@ -19,17 +19,18 @@ import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
 import { bindPreviewNavigation } from '../preview-navigation';
 
-const ZonePreviewContext = createContext<SampleZone | null>(null);
+const ZonePreviewContext = createContext<{ zone: SampleZone; toolbar?: ReactNode } | null>(null);
 
 function PreviewPage() {
   const { zone: slug, _splat: path = '' } = previewRoute.useParams();
   const { publicHref, searchStr, hash } = useLocation();
   const preview = useContext(ZonePreviewContext);
-  const zone = preview?.slug === slug ? preview : findZonePreview(slug);
+  const zone = preview?.zone.slug === slug ? preview.zone : findZonePreview(slug);
   const page = zone?.pages.get(path);
   if (!zone || !page) throw notFound();
   return (
     <div data-sample-location={publicHref}>
+      {preview?.toolbar}
       <SampleFrame
         key={slug + '/' + path}
         zone={zone}
@@ -60,18 +61,20 @@ export function ZonePreview({
   path = '',
   search = '',
   preview = zonePreviews[kind],
+  toolbar,
 }: {
   kind: keyof typeof zonePreviews;
   path?: string;
   search?: string;
   preview?: SampleZone;
+  toolbar?: ReactNode;
 }) {
   const locale = getLocale();
   const entry = sampleVisit(locale, preview, '', '').href(path, new URLSearchParams(search));
-  return <PreviewRouter key={entry} entry={entry} preview={preview} />;
+  return <PreviewRouter key={entry} entry={entry} preview={preview} toolbar={toolbar} />;
 }
 
-function PreviewRouter({ entry, preview }: { entry: string; preview: SampleZone }) {
+function PreviewRouter({ entry, preview, toolbar }: { entry: string; preview: SampleZone; toolbar?: ReactNode }) {
   const [{ client, router }] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     client.setQueryData(exposureQuery.queryKey, []);
@@ -100,7 +103,7 @@ function PreviewRouter({ entry, preview }: { entry: string; preview: SampleZone 
   return (
     <QueryClientProvider client={client}>
       <AnonymousSessionContext value={true}>
-        <ZonePreviewContext value={preview}>
+        <ZonePreviewContext value={{ zone: preview, toolbar }}>
           <RouterProvider router={router} />
         </ZonePreviewContext>
       </AnonymousSessionContext>

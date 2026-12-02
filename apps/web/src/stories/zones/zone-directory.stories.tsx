@@ -5,10 +5,12 @@ import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../kernel/fake/directory-zone-identity';
 import { prepareZoneDirectoryStory } from '../../kernel/fake/zone-directory';
 import { editions } from '../../kernel/fake/zone-static-editions';
+import { zonesPreview } from '../../zones/previews/directories';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from '../page';
 import { prepareDirectoryZoneBindings } from './directory-bindings';
+import { EditorialZoneSettings } from './editorial-settings';
 import { discoveryHomePlay, ZonePreview } from './preview';
 
 const path = `/zones/${directoryZoneFixtureIds.zones}`;
@@ -151,4 +153,17 @@ export const Home: Story = {
   tags: ['!dev'],
   render: () => <ZonePreview kind="zones" />,
   play: discoveryHomePlay('Zones', 'The reading room', 'Find your next Zone'),
+};
+
+export const EditorialSettings: Story = {
+  name: 'Editorial Settings',
+  render: () => <EditorialZoneSettings zone={zonesPreview} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the sample’s existing home, navigation and curated pages. Save stores changes for this Storybook visit. Preview uses the same reader and fixture as the editorial home.',
+      },
+    },
+  },
 };
