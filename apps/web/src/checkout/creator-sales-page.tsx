@@ -111,10 +111,7 @@ export function CreatorSalesPage({
   );
   const browsing =
     page.kind !== 'ready' ? (
-      <div
-        className="space-y-3 rounded-xl border bg-card p-5 text-card-foreground"
-        role={page.kind === 'loading' ? 'status' : 'alert'}
-      >
+      <div className="space-y-3" role={page.kind === 'loading' ? 'status' : 'alert'}>
         <p>{notice}</p>
         {page.kind !== 'loading' && windows?.staged && page.kind !== 'stale' ? (
           <Button variant="outline" onClick={windows.retry}>
@@ -138,7 +135,7 @@ export function CreatorSalesPage({
     ) : (
       <>
         {page.projectionState === 'preparing' && (
-          <div className="space-y-3 rounded-xl border bg-card p-5 text-card-foreground" role="status">
+          <div className="space-y-3" role="status">
             <p>{m.creator_sales_preparing()}</p>
             {refresh ? (
               <Button variant="outline" disabled={refreshing} onClick={refresh}>
@@ -156,7 +153,6 @@ export function CreatorSalesPage({
             <EmptyState
               density="compact"
               role="status"
-              className="border border-border bg-card"
               title={cursor || page.next ? m.creator_sales_page_empty() : m.creator_sales_empty()}
               description={m.creator_sales_empty_hint()}
             />
@@ -204,7 +200,7 @@ export function CreatorSalesPage({
     );
   const evidence =
     page.kind === 'ready' ? (
-      <details className="min-w-0 rounded-xl border p-4 sm:p-5">
+      <details className="min-w-0 border-t border-border pt-4">
         <NativeDisclosureSummary className="cursor-pointer font-medium">
           {m.creator_review_page_context()}
         </NativeDisclosureSummary>

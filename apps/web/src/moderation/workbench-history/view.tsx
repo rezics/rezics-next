@@ -28,7 +28,7 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
   const decision = selected.decision;
   const context = decision.targetContext;
   return (
-    <section aria-labelledby="history-receipt-heading" className="min-w-0 space-y-3 rounded-lg border p-4">
+    <section aria-labelledby="history-receipt-heading" className="min-w-0 space-y-3">
       <h3 id="history-receipt-heading" className="text-lg font-semibold">
         {m.moderation_history_receipt()}
       </h3>
@@ -180,7 +180,7 @@ export function WorkbenchHistory({
           {page.entries.length === 0 ? (
             <p role="status">{page.next ? m.moderation_workbench_empty_next() : m.moderation_history_empty()}</p>
           ) : (
-            <ol className="min-w-0 divide-y rounded-lg border px-4">
+            <ol className="min-w-0 divide-y divide-border">
               {page.entries.map((entry) => (
                 <li key={entry.id} className="min-w-0 space-y-2 py-4">
                   <p className="font-medium">

@@ -55,7 +55,7 @@ export function RevisionHunks({
   if (!changes.length) return null;
 
   return (
-    <section className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4" aria-labelledby={id}>
+    <section className="studio-stack min-w-0 border-t border-border pt-4" aria-labelledby={id}>
       <label id={id} className="studio-stack">
         {m.studio_revision_block_choose({}, options)}
         <select value={selection} onChange={(event) => select(event.currentTarget.value)}>

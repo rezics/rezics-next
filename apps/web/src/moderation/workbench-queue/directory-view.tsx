@@ -88,13 +88,13 @@ export function ModerationDirectory({
       {observation.items.length === 0 ? (
         <p role="status">{next ? m.moderation_directory_empty_next() : m.moderation_directory_empty()}</p>
       ) : null}
-      <ul className="grid min-w-0 gap-3 md:grid-cols-2">
+      <ul className="min-w-0 divide-y divide-border">
         {observation.items.map((entry) => {
           const scope = entry.scope;
           const allowed = entry.viewer.open === 'permitted';
           const key = scope.kind === 'board' ? `board:${scope.id}` : 'catalogue';
           return (
-            <li key={key} className="min-w-0 space-y-3 rounded-lg border bg-background p-4">
+            <li key={key} className="min-w-0 space-y-3 py-4">
               <div className="min-w-0 space-y-1">
                 <h3 className="break-words font-semibold">{entry.label}</h3>
                 {entry.parent ? (
@@ -110,7 +110,7 @@ export function ModerationDirectory({
                         ? m.moderation_workbench_queue_resolved()
                         : m.moderation_workbench_queue_reports();
                   const name = `${entry.label}: ${label}`;
-                  const className = `${control} flex-1 justify-start`;
+                  const className = `${control} justify-start`;
                   if (!allowed)
                     return (
                       <Button

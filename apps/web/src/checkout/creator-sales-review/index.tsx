@@ -45,7 +45,7 @@ export function CreatorSalesReview({ sales, locale, reading }: Props) {
       <CreatorSalesComparisonSelection reading={reading} visibleIds={visibleIds} />
       {reading.comparisonOpen && <CreatorSalesComparison reading={reading} locale={locale} />}
       {visible.length === 0 ? (
-        <div className="space-y-2 rounded-xl border p-5" role="status">
+        <div className="space-y-2" role="status">
           <p className="font-medium">{m.creator_review_no_matches()}</p>
           <p className="text-sm text-muted-foreground">{m.creator_review_no_matches_hint()}</p>
         </div>

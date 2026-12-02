@@ -216,7 +216,7 @@ export function CreatorOfferInspection({
             {m.creator_inspect_return_heading()}
           </h3>
           {originalCommand ? (
-            <div className="min-w-0 space-y-3 rounded-lg border p-4">
+            <div className="min-w-0 space-y-3">
               <p className="font-medium">{m.creator_inspect_command_original()}</p>
               <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_command_original_meaning()}</p>
               <dl className="min-w-0 space-y-2 text-sm [&_dt]:font-medium [&_dd]:mt-1">

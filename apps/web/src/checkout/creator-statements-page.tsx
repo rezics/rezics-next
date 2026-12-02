@@ -82,7 +82,6 @@ export function StatementNotice({
   return (
     <EmptyState
       density="compact"
-      className="border border-border bg-card"
       title={label}
       headingLevel={headingLevel}
       tone={kind === 'preparing' ? 'default' : 'attention'}
@@ -105,10 +104,7 @@ export function StatementNotice({
 
 export function StatementPayment({ statement, locale }: { statement: CreatorStatement; locale: string }) {
   return (
-    <section
-      className="space-y-3 rounded-xl border bg-card p-5 text-card-foreground"
-      aria-labelledby="statement-payment"
-    >
+    <section className="space-y-3 border-t border-border pt-5" aria-labelledby="statement-payment">
       <h2 id="statement-payment" className="text-lg font-semibold">
         {m.statements_payment_heading()}
       </h2>
@@ -177,13 +173,12 @@ export function CreatorStatementsPage({
             {page.payoutStatements.length === 0 ? (
               <EmptyState
                 density="compact"
-                className="border border-border bg-card"
                 role="status"
                 title={cursor || page.next ? m.statements_page_empty() : m.statements_empty()}
                 description={m.statements_empty_hint()}
               />
             ) : (
-              <ul>
+              <ul className="divide-y divide-border">
                 {page.payoutStatements.map((statement) => (
                   <ContentItem
                     key={statement.id}

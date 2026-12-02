@@ -430,10 +430,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
         </form>
       )}
       {confirmation && (
-        <section
-          aria-labelledby={titleId}
-          className="flex max-w-full flex-col gap-5 rounded-lg border bg-card p-4 sm:p-6"
-        >
+        <section aria-labelledby={titleId} className="flex max-w-full flex-col gap-5 rounded-lg bg-muted/40 p-4 sm:p-6">
           <h2 id={titleId} className="text-lg font-semibold sm:text-xl">
             {m.lifecycle_confirmation()}
           </h2>
@@ -500,7 +497,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
           </details>
         </section>
       )}
-      <div className="flex flex-col gap-4 rounded-lg border p-4 sm:gap-5 sm:p-5">
+      <div className="flex flex-col gap-4 sm:gap-5">
         {outcome && (
           <div role="status" aria-live="polite" className="flex flex-col gap-2">
             {!['recorded', 'uncertain', 'pending'].includes(outcome.status) && (

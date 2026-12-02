@@ -210,7 +210,7 @@ export function ReporterHistoryPage({
       aria-labelledby="reporter-history-heading"
       aria-busy={result.state === 'loading'}
     >
-      <div className="space-y-7 rounded-2xl border bg-card p-4 sm:p-6 lg:p-8">
+      <div className="space-y-7">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
           <div className="min-w-0 space-y-2">
             <h1
@@ -368,7 +368,7 @@ function ReporterHistoryResults({
         </p>
       ) : null}
       {page.entries.length > 0 ? (
-        <ol className="space-y-4" aria-label={m.reporter_history_heading()}>
+        <ol className="divide-y divide-border" aria-label={m.reporter_history_heading()}>
           {page.entries.map((entry) => (
             <HistoryEntry
               key={entry.id}
@@ -429,7 +429,7 @@ function HistoryEntry({
       title={targetLabel}
       {...(summary.state === 'available' ? { href: summary.href } : {})}
       data-selected={selected || undefined}
-      className="rounded-xl border bg-background px-3 py-3 shadow-sm transition-colors data-[selected=true]:border-primary data-[selected=true]:bg-primary/5 data-[selected=true]:ring-1 data-[selected=true]:ring-primary/30 data-[selected=true]:before:opacity-100 sm:px-4"
+      className="data-[selected=true]:before:bg-primary/5 data-[selected=true]:before:opacity-100 data-[selected=true]:before:ring-1 data-[selected=true]:before:ring-primary/30"
       state={
         <Badge
           variant={entry.outcome === 'actioned' ? 'default' : 'secondary'}

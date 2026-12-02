@@ -351,7 +351,7 @@ function OrderLifetime({
       }
       primary={
         <>
-          <div className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6">
+          <div className="min-w-0 space-y-5">
             <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-5">
               <SubjectCover data={order.subject} size="xs" priority />
               <div className="min-w-0 space-y-2">
@@ -572,7 +572,7 @@ function OrderLifetime({
         ) : null
       }
       evidence={
-        <NativeDisclosure label={m.order_technical_details()}>
+        <NativeDisclosure label={m.order_technical_details()} className="border-0 bg-transparent">
           <dl className="space-y-3">
             <div>
               <dt className="text-muted-foreground">{m.order_reference()}</dt>

@@ -18,7 +18,7 @@ export function CreatorSaleReturn({ close, returned, locale, cursor, orderId }: 
       <p className="text-sm text-muted-foreground">
         {returned ? m.creator_review_returned_hint() : m.creator_review_departure_hint()}
       </p>
-      <details className="min-w-0 rounded-lg border p-3">
+      <details className="min-w-0">
         <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
           {m.creator_review_return_context()}
         </NativeDisclosureSummary>

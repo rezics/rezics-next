@@ -29,10 +29,7 @@ function PriceExample() {
   return (
     <PatternStory>
       <div className="max-w-3xl space-y-6 p-5 sm:p-8">
-        <form
-          onSubmit={(event) => event.preventDefault()}
-          className="space-y-6 rounded-xl border bg-card p-5 text-card-foreground"
-        >
+        <form onSubmit={(event) => event.preventDefault()} className="space-y-6">
           <CreatorPriceFields
             rules={configuredPriceExample.configuredSaleCurrencies}
             intent={intent}

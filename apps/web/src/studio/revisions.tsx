@@ -125,7 +125,7 @@ export function StudioRevisionConflict({
   return (
     <section
       aria-labelledby={id}
-      className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4"
+      className="studio-stack min-w-0"
       onKeyDown={(event) => {
         if (event.defaultPrevented || event.key !== 'Escape') return;
         event.stopPropagation();
@@ -406,12 +406,12 @@ function VersionVisit({
       </div>
       <p className="studio-help">{workingHelp ?? m.studio_revision_intro({}, options)}</p>
       {selected.dirty ? (
-        <p role="status" className="studio-help rounded-lg border border-border p-3">
+        <p role="status" className="studio-help">
           {m.studio_revision_unsaved({}, options)}
         </p>
       ) : null}
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)] lg:items-start">
-        <div className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4">
+        <div className="studio-stack min-w-0">
           <h3>{m.studio_revision_region({}, options)}</h3>
           {failed ? (
             <div role="status" className="studio-stack">
@@ -515,7 +515,7 @@ function VersionVisit({
         {active ? (
           <div className={`grid min-w-0 gap-5 ${state.inspectedVersion ? 'studio-comparison xl:grid-cols-2' : ''}`}>
             {state.inspectedVersion ? (
-              <div className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4">
+              <div className="studio-stack min-w-0">
                 <h3 ref={comparisonHeading} tabIndex={-1}>
                   {m.studio_revision_selected({}, options)}
                 </h3>
@@ -533,7 +533,7 @@ function VersionVisit({
                         <div
                           role="group"
                           aria-label={m.studio_revision_copy_review({}, options)}
-                          className="studio-stack rounded-lg border border-border p-4"
+                          className="studio-stack rounded-lg bg-muted/40 p-4"
                         >
                           {!copyReviewed ? <p role="status">{m.studio_revision_review_changed({}, options)}</p> : null}
                           <p>
@@ -600,7 +600,7 @@ function VersionVisit({
                 )}
               </div>
             ) : null}
-            <div className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4">
+            <div className="studio-stack min-w-0">
               <h3>{m.studio_revision_current({}, options)}</h3>
               <RevisionBody
                 key={`${selected.source.revision.exact.revisionId}:${selected.source.revision.exact.sha256}`}

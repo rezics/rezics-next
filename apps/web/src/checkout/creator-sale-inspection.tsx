@@ -114,7 +114,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
     <section
       id="creator-sale-inspection"
       aria-labelledby="creator-sale-inspection-heading"
-      className="min-w-0 space-y-6 rounded-xl border bg-card p-4 text-card-foreground sm:p-6"
+      className="min-w-0 space-y-6 border-t border-border pt-5"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -167,7 +167,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
             : m.creator_sale_unit_unknown()}
         </p>
       </section>
-      <details className="min-w-0 rounded-lg border p-4">
+      <details className="min-w-0 border-t border-border pt-3">
         <NativeDisclosureSummary className="cursor-pointer font-medium">
           {m.creator_review_historical_detail()}
         </NativeDisclosureSummary>
@@ -247,7 +247,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
             </SelectContent>
           </Select>
         </Field>
-        <details className="min-w-0 rounded-lg border p-3">
+        <details className="min-w-0">
           <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
             {m.creator_review_reference_preview()}
           </NativeDisclosureSummary>

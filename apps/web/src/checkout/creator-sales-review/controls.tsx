@@ -214,7 +214,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
 
 export function CreatorSalesPageObservations({ review }: { review: ReceivedPageReview }) {
   return (
-    <details className="min-w-0 rounded-xl border p-4 sm:p-5">
+    <details className="min-w-0 border-t border-border pt-3">
       <NativeDisclosureSummary className="cursor-pointer font-medium">
         {m.creator_review_observations()}
       </NativeDisclosureSummary>

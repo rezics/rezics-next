@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 /** Inspection reads the retained command itself. Current grants cannot rewrite an unresolved intent. */
 export function PendingAccessIntent({ intent }: { intent: Change | OwnerTransfer }) {
   return (
-    <section className="min-w-0 space-y-3 rounded-lg border p-3">
+    <section className="min-w-0 space-y-3">
       {intent.kind === 'realm-owner-transfer' ? (
         <p className="font-medium">{m.access_transfer_owner()}</p>
       ) : (

@@ -229,8 +229,8 @@
 }
 .studio-preview {
   padding: clamp(1rem, 4vw, 3rem);
-  border: 1px solid var(--border);
   border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--muted) 40%, transparent);
   min-block-size: 24rem;
 }
 
@@ -374,19 +374,13 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
 }
-.studio-comparison > div {
-  min-inline-size: 0;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 1rem;
-}
 .studio-revision-body > * {
   margin-block: 0.75rem;
 }
 .studio-release-review {
   padding: 1rem;
-  border: 1px solid var(--primary);
   border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--primary) 5%, transparent);
   display: grid;
   gap: 1rem;
 }
@@ -459,15 +453,6 @@
 }
 .studio-document-feedback > [role='status'] {
   font-variant-numeric: tabular-nums;
-}
-.studio-writing-canvas,
-.studio-creation-canvas,
-.studio-organization-canvas,
-.studio-history-canvas {
-  padding: clamp(0.75rem, 2vw, 1.5rem);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--background);
 }
 .studio-creation-canvas,
 .studio-organization-canvas {
@@ -593,9 +578,6 @@
   .studio-toolbar-actions > button {
     inline-size: 100%;
   }
-  .studio-writing-canvas {
-    padding: 0.75rem;
-  }
 }
 
 @media (max-width: 30rem), (pointer: coarse) {
@@ -609,8 +591,5 @@
   max-inline-size: 44rem;
 }
 .studio-organization-switch {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 1rem;
   margin-block-end: 1rem;
 }

@@ -103,10 +103,7 @@ export function RetainedOfferObservation({
 }) {
   if (received && sameOfferObservation(observed, received)) return null;
   return (
-    <section
-      className="min-w-0 space-y-3 rounded-lg border p-3 text-sm leading-relaxed"
-      aria-label={m.creator_inspect_row_retained()}
-    >
+    <section className="min-w-0 space-y-3 text-sm leading-relaxed" aria-label={m.creator_inspect_row_retained()}>
       <p className="font-medium">{m.creator_inspect_row_retained()}</p>
       <p>
         {received ? m.creator_inspect_row_received({ revision: received.revision }) : m.creator_inspect_row_missing()}
@@ -145,7 +142,7 @@ export function ChangedOfferReview({
   if (status.kind === 'same') return null;
   if (status.kind === 'missing') {
     return (
-      <section className="min-w-0 space-y-3 rounded-lg border p-4" aria-label={m.creator_inspect_missing_heading()}>
+      <section className="min-w-0 space-y-3" aria-label={m.creator_inspect_missing_heading()}>
         <h3 id={headingId} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-ring">
           {m.creator_inspect_missing_heading()}
         </h3>
@@ -162,7 +159,7 @@ export function ChangedOfferReview({
     );
   }
   return (
-    <section className="min-w-0 space-y-4 rounded-lg border p-4" aria-label={m.creator_inspect_changed_heading()}>
+    <section className="min-w-0 space-y-4" aria-label={m.creator_inspect_changed_heading()}>
       <div className="space-y-2">
         <h3 id={headingId} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-ring">
           {m.creator_inspect_changed_heading()}

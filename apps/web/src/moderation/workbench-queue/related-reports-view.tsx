@@ -70,7 +70,7 @@ export function RelatedReports({
 
   const open = state.kind !== 'closed' && isCurrent?.() !== false;
   return (
-    <div className="min-w-0 rounded-lg border p-3">
+    <div className="min-w-0 border-t border-border pt-3">
       <Button
         type="button"
         variant="ghost"

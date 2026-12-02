@@ -38,10 +38,7 @@ type ComparisonReading = Pick<
 function ComparisonSale({ sale, locale, reading }: { sale: CreatorSale; locale: string; reading: ComparisonReading }) {
   const amount = formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit);
   return (
-    <article
-      className="min-w-0 space-y-4 rounded-lg border bg-card p-4 text-card-foreground"
-      aria-labelledby={`comparison-${sale.orderId}`}
-    >
+    <article className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={`comparison-${sale.orderId}`}>
       <h3 id={`comparison-${sale.orderId}`} className="whitespace-pre-wrap font-semibold [overflow-wrap:anywhere]">
         {sale.title}
       </h3>
@@ -118,7 +115,7 @@ function ComparisonContext({ sales }: { sales: readonly CreatorSale[] }) {
   const titleCount = new Set(sales.map((sale) => sale.title)).size;
   const settlementCount = new Set(sales.map((sale) => sale.settlement)).size;
   return (
-    <details className="min-w-0 rounded-lg border p-4">
+    <details className="min-w-0 border-t border-border pt-3">
       <NativeDisclosureSummary className="cursor-pointer font-medium">
         {m.creator_review_comparison_context()}
       </NativeDisclosureSummary>
@@ -168,7 +165,7 @@ export function CreatorSalesComparison({ reading, locale }: { reading: Compariso
     <section
       id="creator-sales-comparison"
       aria-labelledby="creator-sales-comparison-heading"
-      className="min-w-0 space-y-5 rounded-xl border p-4 sm:p-5"
+      className="min-w-0 space-y-5 border-t border-border pt-5"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -217,7 +214,7 @@ export function CreatorSalesComparisonSelection({
   return (
     <section
       aria-labelledby="creator-sales-selection-heading"
-      className="min-w-0 space-y-3 rounded-xl border p-4 sm:p-5"
+      className="min-w-0 space-y-3 border-t border-border pt-4"
     >
       <h2 id="creator-sales-selection-heading" tabIndex={-1} className="font-semibold">
         {m.creator_review_selection_heading()}

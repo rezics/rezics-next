@@ -129,7 +129,7 @@ export function LauncherImport({
     }
   }
   return (
-    <details className="space-y-3 rounded-lg border p-3">
+    <details className="space-y-3 border-t border-border pt-3">
       <NativeDisclosureSummary className="cursor-pointer font-medium">
         {m.footprint_import_launcher()}
       </NativeDisclosureSummary>

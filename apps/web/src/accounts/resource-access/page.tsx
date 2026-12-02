@@ -319,7 +319,7 @@ function GrantForm({
         />
       ) : (
         <>
-          <section aria-label={m.access_recipient()} className="space-y-4 rounded-xl border bg-background p-4">
+          <section aria-label={m.access_recipient()} className="space-y-4">
             {grant ? (
               <div className="space-y-1 [overflow-wrap:anywhere]">
                 <p className="text-sm font-medium text-muted-foreground">{m.access_recipient()}</p>
@@ -409,10 +409,7 @@ function GrantForm({
               </>
             )}
           </section>
-          <section
-            aria-labelledby="access-permission-heading"
-            className="space-y-4 rounded-xl border bg-background p-4"
-          >
+          <section aria-labelledby="access-permission-heading" className="space-y-4 border-t border-border pt-4">
             <h3 id="access-permission-heading" className="font-semibold">
               {kind === 'role' ? m.access_named_role() : m.access_direct_action()}
             </h3>
@@ -513,7 +510,7 @@ function GrantForm({
                       <p className="text-sm text-muted-foreground">{m.access_selection_unavailable()}</p>
                     ) : null}
                     {roles.some((item) => item.id !== role) ? (
-                      <details className="max-h-64 overflow-y-auto rounded-lg border p-3">
+                      <details className="max-h-64 overflow-y-auto border-t border-border pt-3">
                         <NativeDisclosureSummary className="cursor-pointer font-medium">
                           {m.access_review_expansion()}
                         </NativeDisclosureSummary>
@@ -545,7 +542,7 @@ function GrantForm({
               </Field>
             </div>
           </section>
-          <section aria-label={m.access_interval_help()} className="space-y-4 rounded-xl border bg-background p-4">
+          <section aria-label={m.access_interval_help()} className="space-y-4 border-t border-border pt-4">
             <p className="text-sm text-muted-foreground">{m.access_interval_help()}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
@@ -746,10 +743,7 @@ function ResourceAccessEditor({
             </header>
             {page ? (
               <>
-                <section
-                  aria-label={m.access_resource()}
-                  className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-6"
-                >
+                <section aria-label={m.access_resource()} className="min-w-0 space-y-4">
                   <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1.2fr)_minmax(15rem,0.8fr)]">
                     <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
                       <p className="text-sm font-medium text-muted-foreground">{m.access_resource()}</p>
@@ -784,21 +778,21 @@ function ResourceAccessEditor({
                   />
                 </section>
                 {page.mutationState === 'realm_guard_unavailable' ? (
-                  <p role="status" className="rounded-xl border bg-muted p-4">
+                  <p role="status" className="rounded-xl bg-muted p-4">
                     {m.access_realm_guard()}
                   </p>
                 ) : null}
               </>
             ) : null}
             {notice ? (
-              <p role="status" className="rounded-xl border bg-muted p-4">
+              <p role="status" className="rounded-xl bg-muted p-4">
                 {notice}
               </p>
             ) : null}
             {state.pending ? (
               <section
                 aria-labelledby="access-pending-intent-heading"
-                className="min-w-0 space-y-4 rounded-2xl border bg-muted/30 p-4 sm:p-6"
+                className="min-w-0 space-y-4 rounded-2xl bg-muted/30 p-4 sm:p-6"
               >
                 <div className="space-y-1">
                   <h2 id="access-pending-intent-heading" className="text-lg font-semibold">
@@ -814,7 +808,7 @@ function ResourceAccessEditor({
             ) : null}
             <section
               aria-labelledby="access-current-grants-heading"
-              className="min-w-0 space-y-5 rounded-2xl border p-4 sm:p-6"
+              className="min-w-0 space-y-5 border-t border-border pt-5"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h2
@@ -887,7 +881,7 @@ function ResourceAccessEditor({
                       {m.access_empty()}
                     </p>
                   ) : (
-                    <ul className="space-y-2">
+                    <ul className="divide-y divide-border">
                       {page.grants.map((grant, index) => {
                         const subject = grant.subject;
                         const identity =
@@ -897,7 +891,7 @@ function ResourceAccessEditor({
                         return (
                           <ContentItem
                             key={index}
-                            className="min-w-0 rounded-xl border bg-background p-4 [overflow-wrap:anywhere] sm:p-5 [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
+                            className="min-w-0 [overflow-wrap:anywhere] [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
                             title={subjectTitle(subject, identity)}
                             headingLevel={3}
                             metadata={

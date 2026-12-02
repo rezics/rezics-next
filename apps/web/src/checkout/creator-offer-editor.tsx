@@ -559,10 +559,7 @@ function CreatorOfferForm({
               )}
             </CreatorOfferWorkspacePanel>
           </section>
-          <form
-            onSubmit={submit}
-            className="min-w-0 divide-y divide-border rounded-xl border bg-card text-card-foreground"
-          >
+          <form onSubmit={submit} className="min-w-0 divide-y divide-border">
             <CreatorOfferDraftState
               guard={guard}
               dirty={result?.kind !== 'saved' && !!(title || taxCode || currency || text)}
@@ -682,7 +679,7 @@ function CreatorOfferForm({
           </form>
           <CreatorOfferWorkspaceDisclosure
             title={m.creator_edition_details_summary()}
-            className="rounded-xl border bg-card p-5 text-card-foreground"
+            className="border-t border-border pt-5"
           >
             <dl className="min-w-0 space-y-3 text-sm">
               {[

@@ -26,7 +26,10 @@ function SelectionSummary({
   return (
     <ol className="grid min-w-0 gap-3 sm:grid-cols-2" aria-label={m.subject_choice_selected_list({}, { locale })}>
       {reading.operands.map(({ offer }, index) => (
-        <li key={subjectOfferKey(offer)} className="min-w-0 space-y-3 rounded-lg border p-3 [overflow-wrap:anywhere]">
+        <li
+          key={subjectOfferKey(offer)}
+          className="min-w-0 space-y-3 border-t border-border pt-3 [overflow-wrap:anywhere]"
+        >
           <p className="text-sm font-medium text-muted-foreground">
             {m.subject_choice_operand({ position: index + 1 }, { locale })}
           </p>
@@ -81,7 +84,7 @@ function ChoiceControls({
   return (
     <section
       aria-label={m.subject_choice_selection_heading({}, { locale })}
-      className="min-w-0 space-y-4 rounded-lg border p-4"
+      className="min-w-0 space-y-4 border-t border-border pt-4"
     >
       <h3 className="font-semibold">{m.subject_choice_selection_heading({}, { locale })}</h3>
       <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
