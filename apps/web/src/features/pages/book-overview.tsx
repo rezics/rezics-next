@@ -1,6 +1,10 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { m } from '../../paraglide/messages.js';
 import { platformRegistry } from '@rezics/composition';
 import type { PageDocument } from './render';
+import { OverviewContext } from './overview-context';
 export { BookOverviewAuthor } from './book-overview-author';
 import { projectReadingDocument, readingOverviewDocument } from './reading-overview';
 
@@ -129,5 +133,44 @@ export function BookOverviewLead({
         {children}
       </div>
     </div>
+  );
+}
+
+export function BookDetailsDisclosure({
+  locale,
+  href,
+  children,
+}: {
+  locale: string;
+  href: string | undefined;
+  children?: ReactNode;
+}) {
+  const facts = useContext(OverviewContext)?.about?.facts;
+  if (!href && !facts && !children) return null;
+  const options = { locale: locale as never };
+  return (
+    <details data-slot="book-details-disclosure" className="group/book-details min-w-0">
+      <NativeDisclosureSummary className="min-h-11 items-center gap-2.5 rounded-sm text-sm font-semibold no-underline hover:underline">
+        <span data-disclosure-state="closed">{m.subject_book_details_more({}, options)}</span>
+        <span data-disclosure-state="open">{m.subject_book_details_fewer({}, options)}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 motion-safe:transition-transform group-open/book-details:rotate-180"
+        />
+      </NativeDisclosureSummary>
+      <div className="hidden min-w-0 space-y-5 pt-2 pb-1 group-open/book-details:block">
+        {facts}
+        {children}
+        {href && (
+          <a
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            href={href}
+          >
+            {m.subject_details({}, options)}
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          </a>
+        )}
+      </div>
+    </details>
   );
 }

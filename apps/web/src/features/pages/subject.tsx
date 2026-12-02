@@ -132,6 +132,7 @@ import { LiteraryOverviewDestinations, LiteraryOverviewGaps } from '../catalogue
 import { editionTranslatorScope } from '../catalogue/credit-inspection/edition-translator';
 import { literaryWindows } from '../catalogue/page-data-binding';
 import {
+  BookDetailsDisclosure,
   BookOverviewAuthor,
   BookOverviewContext,
   BookOverviewRoot,
@@ -1333,6 +1334,7 @@ export function SubjectPage({
           {...viewNavigation}
           community={page.community}
           queryKey={communityQueryKey}
+          book={readingDomain === 'book'}
           hasReviewSection={placesType(readingParts.reviews.content, 'ReviewList')}
         />
       )}
@@ -1372,12 +1374,16 @@ export function SubjectPage({
               components={pageComponents(framed)}
               root={CompositionRoot}
             />
-            <CompositionRender
-              document={bookParts.editions}
-              definitions={pageDefinitions}
-              components={pageComponents(framed)}
-              root={PageRoot}
-            />
+            <BookDetailsDisclosure locale={locale} href={viewHref('details')}>
+              {bookParts.editions.content.length > 0 && (
+                <CompositionRender
+                  document={bookParts.editions}
+                  definitions={pageDefinitions}
+                  components={pageComponents(framed)}
+                  root={PageRoot}
+                />
+              )}
+            </BookDetailsDisclosure>
             {literaryDestinations}
             {read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />}
           </>

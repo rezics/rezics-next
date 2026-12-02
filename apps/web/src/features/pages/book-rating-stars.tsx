@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Star } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -55,6 +56,7 @@ export function BookRatingStars({
   onSet?: (units: number) => void;
   onClear?: () => void;
 }) {
+  const [preview, setPreview] = useState<number | null>(null);
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const units = state.kind === 'ready' ? state.units : null;
@@ -66,9 +68,10 @@ export function BookRatingStars({
   const label = m.subject_book_rate_label({}, options);
   const marks = stars.map((star) => {
     const choice = choices?.[star - 1];
-    const portion = Math.max(0, Math.min(1, rated - star + 1));
+    const displayed = locked ? rated : (preview ?? rated);
+    const portion = Math.max(0, Math.min(1, displayed - star + 1));
     const mark = (
-      <span className="block text-[1.75rem]">
+      <span className="block text-[1.75rem] sm:text-[2rem]">
         <StarMark portion={portion} />
       </span>
     );
@@ -91,11 +94,21 @@ export function BookRatingStars({
         size="icon"
         data-slot="book-rating-star"
         disabled={locked}
+        focusableWhenDisabled
         aria-pressed={units === choice}
         aria-label={m.subject_book_rate_stars({ stars: number.format(star) }, options)}
-        className={cn('size-11 p-0 text-muted-foreground [&_svg]:size-7', portion > 0 && 'text-primary')}
+        className={cn(
+          'size-11 p-0 text-muted-foreground hover:bg-transparent sm:w-12',
+          portion > 0 && 'text-primary hover:text-primary',
+        )}
+        onPointerEnter={(event) => {
+          if (!locked && event.pointerType === 'mouse') setPreview(star);
+        }}
         onClick={() => {
-          if (choice !== units) onSet(choice);
+          if (!locked && choice !== units) {
+            setPreview(null);
+            onSet(choice);
+          }
         }}
       >
         {mark}
@@ -122,6 +135,7 @@ export function BookRatingStars({
           <div
             role="group"
             aria-label={label}
+            onPointerLeave={() => setPreview(null)}
             className="flex max-w-full flex-wrap justify-center text-muted-foreground"
           >
             {marks}

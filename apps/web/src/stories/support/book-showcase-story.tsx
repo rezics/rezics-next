@@ -102,8 +102,9 @@ export async function bookReady(context: Context) {
     expect(image?.naturalWidth).toBeGreaterThan(0);
     expect(image?.currentSrc).toContain(`/media/${bookSummary(book.id, getLocale()).cover?.media}/webp-`);
   });
-  const facts = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-facts"]');
-  await expect(facts).toBeVisible();
-  await expect(facts?.querySelector('a[href*="/details"]')).toBeInTheDocument();
+  const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]');
+  await expect(details).not.toHaveAttribute('open');
+  await expect(details?.querySelector('[data-slot="subject-facts"]')).not.toBeVisible();
+  await expect(details?.querySelector('a[href*="/details"]')).toBeInTheDocument();
   await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
 }

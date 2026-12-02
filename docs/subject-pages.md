@@ -210,6 +210,16 @@ supply those examples as local Storybook data. Following in those demos updates 
 Reviews use unboxed rows, a linked title, and the shared feed engagement bar. The bar reads reactions and comment
 counts from the same native card. Write controls follow that card's current advice.
 
+Book Overview opens with the synopsis and a collapsed More details control. Its expanded state shows the admitted
+bibliography, edition previews and the full Details link. The control keeps focus and switches to Fewer details.
+Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
+window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
+Discussion view for the same place.
+
+The Book header links to the reader's rating. Signed-in readers choose a star to submit immediately with the
+existing question-bound write. The control shows the selected value while the write settles. It keeps the existing
+recovery and clear actions. Signed-out readers return to the same work after signing in.
+
 The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
 stay grouped. Sharing, reactions, following, reporting and footprint recording open from More actions.
 Escape closes an open More actions disclosure and returns focus to its summary. Nested dialogs, menus and

@@ -485,7 +485,17 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
             <div className="hidden lg:block">{cover('lg')}</div>
           </>
         }
-        actions={options.headerActions}
+        actions={
+          <>
+            {options.headerActions}
+            <a
+              href="#book-ratings-and-reviews"
+              className="inline-flex min-h-10 items-center justify-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring lg:place-self-center"
+            >
+              {m.subject_book_rate_label({}, { locale: options.locale as never })}
+            </a>
+          </>
+        }
       >
         {options.bookLead.body}
         <SubjectPurchaseSlot
@@ -1305,6 +1315,7 @@ export function PageData({
     (!readingDomain || readingDomain === 'book') && firstStatements && firstSummary
       ? {
           statements: firstStatements.id,
+          bookDetails: !!bookLead,
           facts: statementList(
             aboutRead,
             bookFacts ?? (options.overview && Array.isArray(templateFacts) ? templateFacts.slice(0, 8) : templateFacts),

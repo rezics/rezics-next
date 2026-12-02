@@ -166,7 +166,7 @@ export type OverviewValue = {
    * What About holds after the summary, when the page places a `Summary`: the key facts of its first `Statements`
    * node, which then renders nothing itself, and the subject's tags.
    */
-  about?: { statements: string; facts: ReactNode; tags: ReactNode };
+  about?: { statements: string; facts: ReactNode; tags: ReactNode; bookDetails?: boolean };
   /** Currently disclosed Global classification associations on this Subject read. */
   classifications?: import('./subject-classification-assessment').DisclosedClassificationAssociation[];
   /** How each relation property reads on this page, from the definition release; absent properties have no label. */
@@ -1638,9 +1638,9 @@ function SummaryContent({
           {m.subject_synopsis_advice_unavailable({}, options)}
         </p>
       )}
-      {facts}
+      {!value.about?.bookDetails && facts}
       {tags}
-      {(!literary || facts || tags) && viewHref(value, 'details') && (
+      {!value.about?.bookDetails && (!literary || facts || tags) && viewHref(value, 'details') && (
         <p className="text-sm">
           <a
             className={`${linkClass} ${linkColor} inline-flex items-center gap-1.5`}

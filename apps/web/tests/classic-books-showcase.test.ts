@@ -4,6 +4,7 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { prepareClassicBookFixture } from '../src/kernel/fake/classic-books';
 import { recordedBookState } from '../src/kernel/fake/library-entry-states';
+import { QUESTION } from '../src/ratings/question-ids';
 import { classicBook, classicBooks } from '../src/kernel/fixtures/classic-books';
 
 const client = () => createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
@@ -98,4 +99,27 @@ test('the real classic has an independent writable member Library state and succ
   } finally {
     releaseFixture();
   }
+});
+
+test('the rich Book fixture reads back the member’s saved rating and starts each visit unrated', async () => {
+  const kernel = client();
+  const work = (key: Parameters<typeof classicBook>[0]) =>
+    kernel.subjects({ id: classicBook(key).id }).ratings({ questionId: QUESTION }).vote;
+  const vote = work('dream-of-the-red-chamber');
+  const headers = { authorization: 'Bearer story-viewer' };
+  const releaseVisit = prepareClassicBookFixture();
+  try {
+    expect((await vote.put({ units: 16 })).status).toBe(401);
+    expect((await vote.get({ headers })).status).toBe(404);
+    expect((await vote.put({ units: 16 }, { headers })).data).toMatchObject({ units: 16, revision: 1 });
+    expect((await vote.get({ headers })).data).toMatchObject({ units: 16, revision: 1 });
+    expect((await work('war-and-peace').get({ headers })).status).toBe(404);
+    expect((await vote.put({ units: 8 }, { headers })).data).toMatchObject({ units: 8, revision: 2 });
+    expect((await vote.delete(undefined, { headers })).status).toBe(204);
+    expect((await vote.get({ headers })).status).toBe(404);
+    expect((await vote.put({ units: 20 }, { headers })).status).toBe(200);
+  } finally {
+    releaseVisit();
+  }
+  expect((await vote.get({ headers })).status).toBe(404);
 });

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { classicBook } from '../../../kernel/fixtures/classic-books';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -32,6 +32,12 @@ export const Home: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
+    const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
+    await expect(details).not.toHaveAttribute('open');
+    await expect(within(details).getByText(m.subject_book_details_more())).toBeVisible();
+    const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    await expect(discussion.querySelector('[data-slot="book-community-count"]')).toHaveTextContent('1');
+    await expect(within(discussion).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/discussion'));
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const reviews = within(community);
     const articles = reviews.getAllByRole('article');
@@ -47,6 +53,75 @@ export const Home: Story = {
     await expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(articles[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+};
+
+export const OverviewDetailsAndDiscussion: Story = {
+  name: 'Interaction · disclose details and open discussion',
+  tags: ['interaction'],
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await Home.play!(context);
+    const canvas = within(context.canvasElement);
+    const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
+    const disclosure = within(details);
+    const toggle = details.querySelector('summary')!;
+    const full = disclosure.getByText(m.subject_details(), { selector: 'a' });
+    const facts = details.querySelector('[data-slot="subject-facts"]')!;
+    await expect(full).not.toBeVisible();
+    await expect(facts).not.toBeVisible();
+    await userEvent.click(disclosure.getByText(m.subject_book_details_more(), { exact: true }));
+    await expect(disclosure.getByText(m.subject_book_details_fewer(), { exact: true })).toBeVisible();
+    await expect(toggle).toHaveFocus();
+    await expect(full).toBeVisible();
+    await expect(facts).toBeVisible();
+    await expect(facts).toHaveTextContent('1791');
+    await expect(full).toHaveAttribute('href', expect.stringContaining('/details'));
+    await userEvent.click(disclosure.getByText(m.subject_book_details_fewer(), { exact: true }));
+    await expect(details).not.toHaveAttribute('open');
+    await expect(full).not.toBeVisible();
+    await expect(toggle).toHaveFocus();
+    const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    await userEvent.click(within(discussion).getByRole('link'));
+    await atView(context, 'discussion');
+    await expect(await canvas.findByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
+  },
+};
+
+export const RateBook: Story = {
+  name: 'Interaction · rate, change and clear a book rating',
+  tags: ['interaction'],
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await classicBookReady()(context);
+    const canvas = within(context.canvasElement);
+    const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
+    const rating = within(section);
+    const actions = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!;
+    await userEvent.click(within(actions).getByRole('link', { name: m.subject_book_rate_label() }));
+    const number = new Intl.NumberFormat(getLocale());
+    const four = await rating.findByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(4) }) });
+    const two = rating.getByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(2) }) });
+    const control = section.querySelector('[data-slot="rating-control-reserved"]')!;
+    const saved = async (stars: number) => {
+      await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
+      await expect(
+        rating.getByText(m.subject_book_rating_current({ stars: number.format(stars) }), { exact: true }),
+      ).toBeVisible();
+    };
+    await userEvent.click(four);
+    await expect(four).toHaveAttribute('aria-pressed', 'true');
+    await saved(4);
+    await expect(four).toHaveFocus();
+    two.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(two).toHaveAttribute('aria-pressed', 'true');
+    await saved(2);
+    await expect(four).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(rating.getByRole('button', { name: m.subject_rating_control_clear() }));
+    await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
+    await expect(two).toHaveAttribute('aria-pressed', 'false');
+    await expect(rating.getByText(m.subject_book_rate_label(), { selector: 'p', exact: true })).toBeVisible();
   },
 };
 

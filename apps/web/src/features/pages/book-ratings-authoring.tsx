@@ -121,8 +121,10 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
     <OverviewSection
       id="book-ratings-and-reviews"
       data-slot="book-ratings-authoring"
+      tabIndex={-1}
       headingId={headingId}
       title={m.subject_book_ratings_authoring({}, options)}
+      headingClassName="font-work-title"
       className="scroll-mt-24 space-y-0 border-t border-border pt-6 sm:pt-8"
     >
       <div className="flex min-w-0 flex-col items-center gap-4 px-2 py-8 text-center sm:gap-5 sm:py-10">
@@ -137,7 +139,7 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
         </p>
         <div
           data-slot="book-ratings-actions"
-          className="flex w-full min-w-0 flex-wrap items-start justify-center gap-x-8 gap-y-4"
+          className="flex w-full min-w-0 flex-wrap items-start justify-center gap-x-7 gap-y-3"
         >
           <div className="min-w-0 max-w-sm">
             {question?.kind === 'ready' && personal ? (

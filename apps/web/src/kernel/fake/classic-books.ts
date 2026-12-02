@@ -36,6 +36,8 @@ import {
 } from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
+import { QUESTION, standardRatingQuestion } from './ratings';
+import { validRatingUnits } from '../../features/pages/subject-ratings';
 import { recordedBookState } from './library-entry-states';
 
 const profile = profileJson as PresentationProfile;
@@ -353,13 +355,20 @@ function freshLibraryEntries() {
     ]),
   );
 }
-let libraryEntries = freshLibraryEntries();
+function classicBookVisit() {
+  return {
+    libraryEntries: freshLibraryEntries(),
+    votes: new Map<string, { units: number; revision: number }>(),
+  };
+}
+
+let selectedVisit = classicBookVisit();
 
 export function prepareClassicBookFixture() {
-  const visit = freshLibraryEntries();
-  libraryEntries = visit;
+  const visit = classicBookVisit();
+  selectedVisit = visit;
   return () => {
-    if (libraryEntries === visit) libraryEntries = freshLibraryEntries();
+    if (selectedVisit === visit) selectedVisit = classicBookVisit();
   };
 }
 
@@ -367,7 +376,7 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
   const id = match?.[1];
   if (!isClassicBookSubject(id) || classicSummary(id).type !== 'schema:Book') return;
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
-  const visit = libraryEntries;
+  const visit = selectedVisit.libraryEntries;
   const previous = visit.get(id);
   if (request.method === 'DELETE') {
     visit.delete(id);
@@ -401,7 +410,30 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
   };
 };
 
+const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
+  const id = match?.[1];
+  if (!isClassicBookSubject(id) || classicSummary(id).type !== 'schema:Book' || match?.[2] !== QUESTION) return;
+  if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+  const { votes } = selectedVisit;
+  if (request.method === 'DELETE') {
+    votes.delete(id);
+    return { status: 204 };
+  }
+  if (request.method === 'PUT') {
+    const { units } = (await request.json()) as { units: number };
+    if (!validRatingUnits(units, standardRatingQuestion.scale)) return { status: 422, code: 'invalid_rating' };
+    votes.set(id, { units, revision: (votes.get(id)?.revision ?? 0) + 1 });
+  }
+  const vote = votes.get(id);
+  return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
+};
+
 export const routes: FakeRoute[] = [
+  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/subjects\/([^/]+)\/ratings\/([^/]+)\/vote$/,
+    story: voteAnswer,
+  })),
   {
     method: 'GET',
     path: /^\/v1\/libraryEntries\/([^/]+)\/personal$/,
@@ -409,7 +441,7 @@ export const routes: FakeRoute[] = [
       const id = match?.[1];
       if (!isClassicBookSubject(id) || classicSummary(id).type !== 'schema:Book') return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
-      if (!libraryEntries.has(id)) return { status: 404, code: 'not_found' };
+      if (!selectedVisit.libraryEntries.has(id)) return { status: 404, code: 'not_found' };
       return {
         status: 200,
         personalEntry: {

@@ -1,16 +1,17 @@
-import { ArrowUpRight, ChevronRight, LibraryBig, MessagesSquare, Quote } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, LibraryBig, MessagesSquare, Quote, Star } from 'lucide-react';
 import { useId } from 'react';
 import { formatCount } from '../count';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { threadLocation } from '../../threads/thread-href';
-import type { CommunityRegion, SubjectCommunity } from './subject-community';
+import { communityWindowCount, type CommunityRegion, type SubjectCommunity } from './subject-community';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { viewNavigationHref, type ViewNavigation } from './view-tabs';
 
 const destinations = [
-  { view: 'discussion', Icon: MessagesSquare },
-  { view: 'reviews', Icon: Quote },
-  { view: 'lists', Icon: LibraryBig },
+  { view: 'discussion', Icon: MessagesSquare, tone: 'fill-brand/15 text-brand' },
+  { view: 'reviews', Icon: Quote, tone: 'fill-brand/15 text-brand' },
+  { view: 'lists', Icon: LibraryBig, tone: 'fill-primary/10 text-primary' },
 ] as const;
 
 function previewThreads(region: CommunityRegion | undefined) {
@@ -27,11 +28,13 @@ export function ReadingCommunity({
   community,
   queryKey,
   hasReviewSection = false,
+  book = false,
   ...navigation
 }: ViewNavigation & {
   community?: SubjectCommunity | undefined;
   queryKey?: readonly unknown[] | undefined;
   hasReviewSection?: boolean;
+  book?: boolean;
 }) {
   const { tabs, labels, locale } = navigation;
   const heading = useId();
@@ -52,7 +55,11 @@ export function ReadingCommunity({
         : community?.regions[destination.view === 'reviews' ? 'review' : 'discussion'];
     const threads = previewThreads(region);
     const count =
-      tab.count ?? (threads.length ? { value: threads.length, relation: 'lower_bound' as const } : undefined);
+      book && destination.view !== 'lists'
+        ? region?.state === 'ready' && !region.request?.cursor
+          ? communityWindowCount(threads.length, region.next, region.reviewTotal)
+          : undefined
+        : (tab.count ?? (threads.length ? { value: threads.length, relation: 'lower_bound' as const } : undefined));
     const preview = threads.find((thread) => thread.title?.trim());
     return [{ ...destination, count, preview }];
   });
@@ -63,38 +70,77 @@ export function ReadingCommunity({
       aria-labelledby={heading}
       className="@container min-w-0 border-y border-border py-6 sm:py-8"
     >
-      <h2 id={heading} className="text-2xl font-semibold tracking-tight sm:text-3xl">
-        {m.subject_community_join({}, { locale: locale as never })}
+      <h2 id={heading} className={cn('text-2xl font-semibold tracking-tight sm:text-3xl', book && 'font-work-title')}>
+        {book
+          ? m.subject_book_community_join({}, { locale: locale as never })
+          : m.subject_community_join({}, { locale: locale as never })}
       </h2>
-      <ul className="mt-4 grid divide-y divide-border @lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] @lg:gap-6 @lg:divide-y-0">
-        {links.map(({ view, Icon, count, preview }) => (
-          <li key={view} className="min-w-0 py-2">
-            <a
-              href={viewNavigationHref(navigation, view)}
-              data-view={view}
-              className="group flex min-h-10 items-center gap-2.5 rounded-sm font-semibold text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <Icon aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 wrap-anywhere">{labels.names[view]}</span>
-              {count && (
-                <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                  {formatCount(count, locale)}
-                </span>
-              )}
-              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-            </a>
-            {preview && (
+      {book ? (
+        <ul className="mt-4 grid gap-y-1 @lg:grid-cols-[repeat(3,minmax(0,1fr))] @lg:gap-5 sm:mt-7">
+          {links.map(({ view, Icon, tone, count }) => {
+            const Mark = view === 'reviews' ? Star : Icon;
+            return (
+              <li key={view} className="min-w-0">
+                <a
+                  href={viewNavigationHref(navigation, view)}
+                  data-view={view}
+                  className="group flex min-h-18 min-w-0 items-center gap-4 rounded-md py-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:gap-5"
+                >
+                  <Mark
+                    aria-hidden="true"
+                    className={cn('size-12 shrink-0 sm:size-[4.5rem]', tone)}
+                    strokeWidth={1.4}
+                  />
+                  <span className="min-w-0">
+                    {count && (
+                      <span
+                        data-slot="book-community-count"
+                        className="block font-work-title text-4xl leading-none tabular-nums wrap-anywhere sm:text-6xl"
+                      >
+                        {formatCount(count, locale)}
+                      </span>
+                    )}
+                    <span className="flex items-center gap-1.5 text-sm font-medium wrap-anywhere group-hover:underline group-hover:underline-offset-4">
+                      {labels.names[view]}
+                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+                    </span>
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <ul className="mt-4 grid divide-y divide-border @lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] @lg:gap-6 @lg:divide-y-0">
+          {links.map(({ view, Icon, count, preview }) => (
+            <li key={view} className="min-w-0 py-2">
               <a
-                href={threadLocation(locale, preview)}
-                className="group flex items-baseline gap-1.5 rounded-sm py-1.5 ps-7.5 text-sm leading-relaxed text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                href={viewNavigationHref(navigation, view)}
+                data-view={view}
+                className="group flex min-h-10 items-center gap-2.5 rounded-sm font-semibold text-foreground hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <span className="line-clamp-2 wrap-anywhere">{preview.title}</span>
-                <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 self-center rtl:-rotate-90" />
+                <Icon aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 wrap-anywhere">{labels.names[view]}</span>
+                {count && (
+                  <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                    {formatCount(count, locale)}
+                  </span>
+                )}
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
               </a>
-            )}
-          </li>
-        ))}
-      </ul>
+              {preview && (
+                <a
+                  href={threadLocation(locale, preview)}
+                  className="group flex items-baseline gap-1.5 rounded-sm py-1.5 ps-7.5 text-sm leading-relaxed text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="line-clamp-2 wrap-anywhere">{preview.title}</span>
+                  <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 self-center rtl:-rotate-90" />
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </nav>
   );
 }

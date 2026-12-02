@@ -104,10 +104,13 @@ export const Home: Story = {
     const hostedAddress = new URL(hosted.getAttribute('href')!, window.location.href);
     await expect(hostedAddress.searchParams.get('workReturn')).toEqual(expect.stringContaining(book.id));
 
-    const editions = lead.querySelector('[data-slot="subject-list"]')!;
-    await expect(
-      within(editions as HTMLElement).getByRole('link', { name: bookEditions[0]!.labels.en! }),
-    ).toBeVisible();
+    const details = lead.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
+    await expect(details).not.toHaveAttribute('open');
+    await userEvent.click(within(details).getByText(m.subject_book_details_more(), { exact: true }));
+    const editions = details.querySelector<HTMLElement>('[data-slot="subject-list"]')!;
+    await expect(within(editions).getByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
+    await userEvent.click(within(details).getByText(m.subject_book_details_fewer(), { exact: true }));
+    await expect(details).not.toHaveAttribute('open');
     const bar = tabs(canvasElement);
     await expect(lead).not.toContainElement(bar);
     await expect(bar.querySelector('[data-view="overview"]')).toHaveAttribute('aria-current', 'page');
