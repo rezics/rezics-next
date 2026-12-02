@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { accountOf } from '../features/pages/account-profile-reading';
+import { operationIsAdmitted } from '../kernel/exposure';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import { settingsCommandKeyHeader } from '../settings/command-headers';
 import type { CommandResult, Conversation, MessagingCommand, MessagingPort, Recipient, Result } from './model';
@@ -83,6 +84,13 @@ export function nativeMessagingPort(client: KernelClient): MessagingPort {
       return result(native, (data) => ({ items: data.items, next: data.nextCursor }));
     },
     async recipient(target, signal) {
+      const admission = result(
+        await client.platform.exposure.get({ fetch: { cache: 'no-store', signal } }),
+        ({ admitted }) => operationIsAdmitted('messaging.list', admitted),
+      );
+      if (admission.kind !== 'ready') return admission.kind === 'denied' ? { kind: 'closed' } : admission;
+      if (!admission.data) return { kind: 'closed' };
+
       const query = 'handle' in target ? { handle: target.handle } : { ids: target.accountId };
       const native = await client.accounts.get({ query, fetch: { signal } });
       const profile = accountOf(native.data);
