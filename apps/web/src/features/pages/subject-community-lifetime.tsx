@@ -59,7 +59,7 @@ function observeCommunityEnvironment(
       if (reader !== null && (now.state !== 'signed-in' || now.observation.subject !== reader)) retired = true;
     }
     if (retired) return false;
-    if (prepared?.state === 'signed-in') {
+    if (reader !== null && prepared?.state === 'signed-in') {
       const exposureHash = client?.defaultQueryOptions({
         queryKey: ['exposure', 'viewer', prepared.observation.subject, prepared.observation.id],
       }).queryHash;
@@ -117,6 +117,7 @@ function observeCommunityEnvironment(
       const stopCache = observation?.subscribeCache((event) => {
         // Unscoped exposure changes cannot prove they belong to initial preparation.
         if (
+          reader !== null &&
           event.query.queryKey[0] === 'exposure' &&
           event.query.queryKey[1] === 'viewer' &&
           event.query.queryKey.length === 2 &&
