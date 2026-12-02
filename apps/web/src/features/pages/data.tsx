@@ -435,7 +435,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
   };
-  const cover = (size: 'sm' | 'md' | 'lg') => (
+  const cover = (size: 'sm' | 'md' | 'lg' | 'fill', ratio?: CoverRatio) => (
     <SubjectPageCover
       subject={coverFor}
       cover={coverOf(summary)}
@@ -448,8 +448,8 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       openLabel={m.subject_cover_open({ title }, { locale: options.locale as never })}
       closeLabel={m.subject_cover_close({}, { locale: options.locale as never })}
       locale={options.locale}
-      ratio={software ? '1:1' : (options.frame.ratio ?? '5:7')}
-      {...(software || size === 'lg' ? { priority: true } : { decorative: true })}
+      ratio={ratio ?? (software ? '1:1' : (options.frame.ratio ?? '5:7'))}
+      {...(software || size === 'lg' || size === 'fill' ? { priority: true } : { decorative: true })}
     />
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
@@ -502,18 +502,15 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     return (
       <GameLeadLayout
         title={
-          <h1 lang={label.lang} className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 lang={label.lang} className="text-xl font-semibold tracking-tight md:text-[1.625rem]">
             {title}
           </h1>
         }
-        portrait={cover('sm')}
-        identity={
-          <>
-            <WorkRatingHeadline locale={options.locale} />
-            {gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
-            <GameLeadFacts />
-          </>
-        }
+        portrait={cover('fill', '15:7')}
+        fallbackPortrait={cover('sm')}
+        identity={<GameLeadFacts />}
+        summary={gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
+        rating={<WorkRatingHeadline locale={options.locale} />}
         actions={options.headerActions}
       />
     );
