@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell, WebContentsView } from 'electron';
 import { developmentProfileName } from './development-profile';
 import { admittedExportFilename } from './export-download';
+import { createOfflineBookHost } from './offline-book-host';
+import { offlineBookFrame, offlineBookScheme } from './offline-book-protocol';
 import { openCollectionExport } from './open-export';
 import {
   externalWebLink,
@@ -34,6 +36,7 @@ import {
 } from './workspace-restore';
 
 const productionOrigins = { webOrigin: 'https://rezics.com', authOrigin: 'https://auth.rezics.com' };
+const unreachableWebsiteCodes = new Set([-7, -101, -102, -105, -106, -109, -118]);
 const originFile = join(import.meta.dirname, 'origins.json');
 const development = existsSync(originFile);
 const origins = development ? readDevelopmentOrigins() : productionOrigins;
@@ -49,7 +52,10 @@ app.setPath('userData', userData);
 const checkpoint = join(userData, 'workspace.json');
 
 app.enableSandbox();
-protocol.registerSchemesAsPrivileged([{ scheme: shellScheme, privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([
+  { scheme: shellScheme, privileges: { standard: true, secure: true } },
+  { scheme: offlineBookScheme, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
 
 let openWindow: ReturnType<typeof start> | undefined;
 let pending = launchLinkFromArguments(process.argv, origins.webOrigin);
@@ -107,6 +113,14 @@ function readDevelopmentOrigins(): typeof productionOrigins {
 function start(): (route?: LaunchRoute) => void {
   registerShell();
   const webSession = session.fromPartition('persist:rezics-web', { cache: false });
+  const offlineSession = session.fromPartition('rezics-offline-book', { cache: false });
+  const offlineBooks = createOfflineBookHost({
+    webOrigin: origins.webOrigin,
+    webSession,
+    offlineSession,
+    appRoot: import.meta.dirname,
+    userData,
+  });
   const productPreferences = {
     session: webSession,
     sandbox: true,
@@ -115,7 +129,7 @@ function start(): (route?: LaunchRoute) => void {
     webviewTag: false,
     webSecurity: true,
   };
-  for (const partition of [session.defaultSession, webSession]) {
+  for (const partition of [session.defaultSession, webSession, offlineSession]) {
     partition.setPermissionCheckHandler(() => false);
     partition.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   }
@@ -162,6 +176,7 @@ function start(): (route?: LaunchRoute) => void {
         openSubject(input: unknown): boolean;
         pinSubject(): Promise<void>;
         openPin(pin: WorkspacePin): Promise<void>;
+        openDownloads(): Promise<void>;
         back(): void;
         forward(): void;
         reload(): void;
@@ -211,6 +226,9 @@ function start(): (route?: LaunchRoute) => void {
           },
           { label: 'Pin Current Subject', click: () => void actions?.pinSubject() },
           { label: 'Pinned Subjects', enabled: pins.length !== 0, submenu: pins },
+          ...(offlineBooks.available
+            ? [{ label: 'Downloaded Chapters', click: () => void actions?.openDownloads() }]
+            : []),
           {
             label: 'Open Collection Export…',
             click: () => {
@@ -354,7 +372,7 @@ function start(): (route?: LaunchRoute) => void {
         preload: join(import.meta.dirname, 'preload.cjs'),
       },
     });
-    const view = new WebContentsView({ webPreferences: productPreferences });
+    const view = new WebContentsView({ webPreferences: { ...productPreferences, ...offlineBooks.hostedPreload } });
     const contents = view.webContents;
     current = window;
     window.contentView.addChildView(view);
@@ -374,13 +392,15 @@ function start(): (route?: LaunchRoute) => void {
     let pinnedNavigation: { pin: WorkspacePin; restoring: boolean } | undefined;
     let subjectEntry = false;
     let recovery = false;
+    let navigationIntent = 0;
     const updateVisibleView = () => {
-      view.setVisible(!subjectEntry && !recovery);
-      if (view.getVisible()) {
-        if (window.isFocused()) contents.focus();
-      } else {
-        window.webContents.focus();
-      }
+      const offline = offlineBooks.localView;
+      view.setVisible(!offline && !subjectEntry && !recovery);
+      offline?.setVisible(!subjectEntry);
+      if (!window.isFocused()) return;
+      if (offline?.getVisible()) offline.webContents.focus();
+      else if (view.getVisible()) contents.focus();
+      else window.webContents.focus();
     };
     const setSubjectEntry = (visible: boolean) => {
       if (visible === subjectEntry) return;
@@ -394,7 +414,9 @@ function start(): (route?: LaunchRoute) => void {
     };
     const fit = () => {
       const { width, height } = window.getContentBounds();
-      view.setBounds({ x: 0, y: 0, width, height });
+      const size = { x: 0, y: 0, width, height };
+      view.setBounds(size);
+      offlineBooks.localView?.setBounds(size);
     };
     const saveGeometry = () => {
       if (checkpointTimer) clearTimeout(checkpointTimer);
@@ -459,7 +481,11 @@ function start(): (route?: LaunchRoute) => void {
     contents.on('did-start-navigation', (event) => {
       if (!event.isMainFrame) return;
       cancelPinCheck();
-      if (isTrustedNavigation(event.url, origins)) cancelChapterCheck();
+      if (isTrustedNavigation(event.url, origins)) {
+        cancelChapterCheck();
+        navigationIntent++;
+        offlineBooks.close();
+      }
       if (!event.isSameDocument && !pinnedNavigation && isTrustedNavigation(event.url, websiteOnly))
         lastWebsiteUrl = event.url;
     });
@@ -481,8 +507,13 @@ function start(): (route?: LaunchRoute) => void {
     contents.on('did-navigate-in-page', (_event, url, mainFrame) => {
       if (mainFrame && committedResponseAdmitted) remember(url);
     });
-    contents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
-      if (mainFrame && code !== -3) showRecovery();
+    contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
+      if (!mainFrame || code === -3 || offlineBooks.localView) return;
+      showRecovery();
+      if (url === lastWebsiteUrl && unreachableWebsiteCodes.has(code) && isTrustedNavigation(url, websiteOnly)) {
+        const chapter = parseBookChapterLink(url, origins.webOrigin)?.chapter;
+        void offlineBooks.open(chapter ?? '/', true).catch(() => {});
+      }
     });
     contents.on('render-process-gone', () => {
       cancelPinCheck();
@@ -491,6 +522,8 @@ function start(): (route?: LaunchRoute) => void {
     });
     const navigate = (href: string, pin?: WorkspacePin, restoring = false) => {
       if (!isTrustedNavigation(href, origins)) return;
+      navigationIntent++;
+      offlineBooks.close();
       cancelPinCheck();
       cancelChapterCheck();
       const visit = pin ? { pin, restoring } : undefined;
@@ -507,10 +540,28 @@ function start(): (route?: LaunchRoute) => void {
       });
     };
     const retry = () => navigate(lastWebsiteUrl);
+    const activeContents = () => offlineBooks.localView?.webContents ?? contents;
+    const returnToWebsite = (chapter?: string) => {
+      navigate(chapter === undefined ? origins.webOrigin : origins.webOrigin + chapter);
+    };
+    offlineBooks.attach({
+      window,
+      hosted: contents,
+      changed() {
+        fit();
+        updateVisibleView();
+      },
+      retired: showRecovery,
+      retryOnline: returnToWebsite,
+    });
     const hasPin = (pin: WorkspacePin) => state.pins?.some((item) => sameSubjectPin(pin, item));
     const openPin = async (pin: WorkspacePin, restoring = false) => {
       if (!hasPin(pin)) return;
-      if (!restoring) cancelChapterCheck();
+      if (!restoring) {
+        cancelChapterCheck();
+        navigationIntent++;
+        offlineBooks.close();
+      }
       const outcome = await verifyPin(pin);
       if (!outcome || !hasPin(pin)) return;
       if (outcome === 'public') {
@@ -542,7 +593,11 @@ function start(): (route?: LaunchRoute) => void {
       },
       async pinSubject() {
         const pin =
-          committedResponseAdmitted && !subjectEntry && !recovery && !contents.isLoadingMainFrame()
+          committedResponseAdmitted &&
+          !offlineBooks.localView &&
+          !subjectEntry &&
+          !recovery &&
+          !contents.isLoadingMainFrame()
             ? subjectPinAt(contents.getURL(), origins.webOrigin)
             : undefined;
         if (!pin) {
@@ -566,14 +621,27 @@ function start(): (route?: LaunchRoute) => void {
         if (!updatePins([...(state.pins ?? []), pin])) pinNotice(window, 'The pin could not be saved.');
       },
       openPin,
+      async openDownloads() {
+        cancelPinCheck();
+        cancelChapterCheck();
+        const ticket = ++navigationIntent;
+        if ((await offlineBooks.open('/', false).catch(() => false)) || ticket !== navigationIntent) return;
+        pinNotice(window, 'The download library is unavailable for this Website session.');
+      },
       back: () => {
-        if (contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
+        const history = activeContents().navigationHistory;
+        if (history.canGoBack()) history.goBack();
       },
       forward: () => {
-        if (contents.navigationHistory.canGoForward()) contents.navigationHistory.goForward();
+        const history = activeContents().navigationHistory;
+        if (history.canGoForward()) history.goForward();
       },
       reload: () => {
-        if (view.getVisible() && contents.getURL()) contents.reload();
+        const offline = offlineBooks.localView;
+        if (offline) {
+          const path = offlineBookFrame(offline.webContents.getURL());
+          returnToWebsite(path === '/' ? undefined : path);
+        } else if (view.getVisible() && contents.getURL()) contents.reload();
         else retry();
       },
     };
@@ -584,9 +652,7 @@ function start(): (route?: LaunchRoute) => void {
     window.on('move', saveGeometry);
     window.on('maximize', saveGeometry);
     window.on('unmaximize', saveGeometry);
-    window.on('focus', () => {
-      if (view.getVisible()) contents.focus();
-    });
+    window.on('focus', updateVisibleView);
     window.on('close', () => {
       saveGeometry();
       clearTimeout(checkpointTimer);
@@ -595,6 +661,7 @@ function start(): (route?: LaunchRoute) => void {
     window.on('closed', () => {
       cancelPinCheck();
       cancelChapterCheck();
+      offlineBooks.detach();
       contents.close();
       current = undefined;
       actions = undefined;
@@ -614,11 +681,16 @@ function start(): (route?: LaunchRoute) => void {
       else navigate(lastWebsiteUrl, undefined, true);
     };
     if (restoredChapter) {
-      void verifyChapter(restoredChapter).then((outcome) => {
+      void verifyChapter(restoredChapter).then(async (outcome) => {
         if (outcome === 'public') navigate(origins.webOrigin + restoredChapter, undefined, true);
         else if (outcome === 'concealed') {
           removeChapter(restoredChapter);
           restoreSubject();
+        } else if (outcome === 'unreachable') {
+          const ticket = navigationIntent;
+          const opened = await offlineBooks.open(restoredChapter, true).catch(() => false);
+          if (!opened && ticket === navigationIntent && !window.isDestroyed())
+            navigate(origins.webOrigin, undefined, true);
         } else if (outcome === 'unavailable') navigate(origins.webOrigin, undefined, true);
       });
     } else {
