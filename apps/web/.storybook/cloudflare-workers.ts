@@ -1,5 +1,5 @@
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
-import { requestForStory, storyAccountId } from './react-start';
+import { requestForStory, storyAccountId, storyServerOrigin, storySessionCsrfToken } from './react-start';
 import { storyKernelOrigin as kernelOrigin } from './kernel-origin';
 const runtime = globalThis as typeof globalThis & { __rezicsStoryFetchInstalled?: boolean };
 
@@ -37,18 +37,18 @@ if (typeof window !== 'undefined' && !runtime.__rezicsStoryFetchInstalled) {
 }
 
 const session = {
-  signedIn: async () => ({ signedIn: true, subject: storyAccountId(), csrfToken: 'story-csrf-token' }),
+  signedIn: async () => ({ signedIn: true, subject: storyAccountId(), csrfToken: storySessionCsrfToken() }),
   credentialIfFresh: async () => ({
     status: 'active' as const,
     accessToken: 'recorded-story-token',
     subject: storyAccountId(),
-    csrfToken: 'story-csrf-token',
+    csrfToken: storySessionCsrfToken(),
   }),
   credential: async () => ({
     status: 'active' as const,
     accessToken: 'recorded-story-token',
     subject: storyAccountId(),
-    csrfToken: 'story-csrf-token',
+    csrfToken: storySessionCsrfToken(),
   }),
 };
 
@@ -61,6 +61,9 @@ export const env = {
   WEBSITE_CLIENT_ID: 'storybook',
   WEBSITE_CLIENT_KEY: '{}',
   COLLECTION_FILTERS: 'true',
+  get SITE_ORIGINS() {
+    return storyServerOrigin();
+  },
   SESSIONS: {
     idFromName: (name: string) => name,
     get: () => session,

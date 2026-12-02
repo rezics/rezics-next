@@ -2,6 +2,7 @@ import {
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_MANAGEMENT_SCOPES,
   securityResponseLimits,
+  isInteractiveAuthenticationMethods,
   type SessionProof,
 } from '@rezics/auth-contract';
 import type { AuthService } from './index.ts';
@@ -187,8 +188,7 @@ export function organizationMembershipPageTransport(
         if (
           human.client_id !== AUTH_MANAGEMENT_CLIENT_ID ||
           JSON.stringify(human.scope) !== JSON.stringify(AUTH_MANAGEMENT_SCOPES.membership) ||
-          human.amr.length !== 1 ||
-          (human.amr[0] !== 'pwd' && human.amr[0] !== 'pop')
+          !isInteractiveAuthenticationMethods(human.amr)
         )
           throw new TransportDenied(403);
         return organizationMembershipPage(

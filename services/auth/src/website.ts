@@ -1,3 +1,4 @@
+import { isInteractiveAuthenticationMethods } from '@rezics/auth-contract';
 import { nativeProtocolClient } from './erasure-attribution.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
@@ -236,7 +237,7 @@ export function websiteRoutes(input: {
       session.expiresAt <= new Date() ||
       !Number.isSafeInteger(session.authTime) ||
       session.authTime > Math.floor(Date.now() / 1000) ||
-      !['pwd', 'pop'].includes(session.authMethods)
+      !isInteractiveAuthenticationMethods(session.authMethods.split(' '))
     )
       deny('invalid_grant');
     const registered = await client();

@@ -64,6 +64,14 @@ export type ContributionControlsInput = {
   region: { current: HTMLElement | null };
 };
 
+export type ContributionSearchInput = {
+  accountId: string;
+  handle: string;
+  view: 'posts' | 'discussion';
+  locale: string;
+  children: ReactNode;
+};
+
 export type CollectionControlsInput = {
   next?: string | null;
   locale: string;
@@ -106,6 +114,7 @@ export type AccountProfilePort = {
   CollectionControls: ComponentType<CollectionControlsInput>;
   ContributionControls: ComponentType<ContributionControlsInput>;
   ContributionList: ComponentType<ContributionListInput>;
+  ContributionSearch?: ComponentType<ContributionSearchInput>;
   /** Bound watch, reaction, reply and report engines; lifetime stays on the session facade. */
   contributionActions: ContributionActionCapabilities;
 };

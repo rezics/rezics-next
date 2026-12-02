@@ -21,7 +21,7 @@ import {
   type RetainedSelection,
 } from './step-up';
 
-export type StepUpHistory = 'unsent' | 'unknown' | 'refused' | 'acknowledged';
+export type StepUpHistory = 'unsent' | 'unknown' | 'refused' | 'acknowledged' | 'second-factor';
 export type StepUpAdviceState = RecoveryPageResult | { kind: 'loading' };
 export type StepUpReturnState =
   | { kind: 'checking' }

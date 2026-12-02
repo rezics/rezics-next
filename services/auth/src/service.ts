@@ -2,6 +2,8 @@ import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
   DEVICE_AUTHORIZATION_SCOPES,
   isRecoveryResponseProjection,
+  isInteractiveAuthenticationMethods,
+  type AuthenticatorFloorRequest,
   recoveryAcknowledgement,
   recoveryNativeError,
   recoveryResponseByteBounds,
@@ -53,6 +55,7 @@ import { createSigner } from './signing.ts';
 import { signSessionAccessToken } from './session-proof-capability.ts';
 import { issuerOrigin, readOAuthForm } from './issuer.ts';
 import { deviceAuthorization } from './device-authorization.ts';
+import { createAuthenticatorStore } from './authenticator.ts';
 import { securityInventory, type SecurityInventoryInput } from './security-inventory.ts';
 import { composeSecurityPage } from './security-page.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
@@ -137,10 +140,21 @@ class SuspendedSignIn extends APIError {
     super('FORBIDDEN', { code: 'ACCOUNT_SUSPENDED', message: 'Account suspended' });
   }
 }
+class AuthenticatorDenied extends Denied {
+  constructor(
+    readonly error: 'platform_closed' | 'invalid_authenticator_code' | 'rate_limited',
+    status: number,
+  ) {
+    super(status);
+  }
+}
 interface Binding {
   clientId: string;
   scopes: string[];
-  method?: 'pwd' | 'pop' | 'private_key_jwt' | 'operator';
+  method?: 'pwd' | 'pop' | 'private_key_jwt' | 'operator' | 'pwd otp mfa' | 'pop otp mfa';
+  primaryAttempt?: { connection: PoolClient; previousId: string | null; deadline: number };
+  challenge?: string;
+  authenticatorFailure?: AuthenticatorDenied;
   subjectId?: string;
   epoch?: number;
   emailAdmission?: boolean;
@@ -185,6 +199,17 @@ const emailChangeFields = {
 } as const;
 
 const securityFreshAuthenticationSeconds = 600;
+const authenticatorSettings = {
+  '/authenticator/status': [],
+  '/authenticator/setup': ['reviewed_account_id', 'factor_id', 'code'],
+  '/authenticator/confirm': ['reviewed_account_id', 'factor_id', 'setup_id', 'code'],
+  '/authenticator/rotate': ['reviewed_account_id', 'factor_id', 'code'],
+  '/authenticator/disable': ['reviewed_account_id', 'factor_id', 'code'],
+} as const;
+type AuthenticatorSettingsPath = keyof typeof authenticatorSettings;
+function isAuthenticatorSettingsPath(path: string): path is AuthenticatorSettingsPath {
+  return Object.hasOwn(authenticatorSettings, path);
+}
 
 function isEmailChangePath(value: string): value is keyof typeof emailChangeFields {
   return Object.hasOwn(emailChangeFields, value);
@@ -210,6 +235,11 @@ function jsonText(body: string, status: number, cookies: string[] = []): Respons
   });
   for (const cookie of cookies) headers.append('set-cookie', cookie);
   return new Response(body, { status, headers });
+}
+function authenticatorRefusal(error: AuthenticatorDenied): Response {
+  const response = json({ error: error.error }, error.status);
+  if (error.status === 429) response.headers.set('retry-after', '300');
+  return response;
 }
 function recoveryJson(data: unknown, status = 200): Response {
   const body = JSON.stringify(data);
@@ -326,6 +356,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   const proofScope = new AsyncLocalStorage<{ proof: SessionProof; live: boolean }>();
   const binding = new AsyncLocalStorage<Binding>();
   const emailChanges = createEmailChangeStore(database, options.secret);
+  const authenticator = createAuthenticatorStore(options.secret, trustedNowSeconds);
+  const authenticatorFloor = new AsyncLocalStorage<{ input: AuthenticatorFloorRequest; live: boolean }>();
   const emailChange =
     trustedAccess.authorizeEmailChange && trustedAccess.confirmEmailChange && trustedAccess.completeEmailChange
       ? emailChangeCommand(
@@ -460,6 +492,47 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     const result = await binding.run(context, callback);
     if (context.refusal) throw context.refusal;
     return result;
+  }
+  async function nativeAuthenticatorTransaction<T>(clientId: string, work: (connection: PoolClient) => Promise<T>) {
+    return withIssuance(clientId, async () => {
+      const connection = await database.connect();
+      try {
+        await connection.query('BEGIN');
+        await connection.query("SET LOCAL lock_timeout = '2s'");
+        const result = await work(connection);
+        await connection.query('COMMIT');
+        return result;
+      } catch (error) {
+        await connection.query('ROLLBACK');
+        throw error;
+      } finally {
+        connection.release();
+      }
+    });
+  }
+  async function requireAuthenticatorGrant(accountId: string, epoch: number, deadline: number) {
+    if (!(await trustedAccess.authenticator?.admit(accountId, epoch, deadline)))
+      throw new AuthenticatorDenied('platform_closed', 403);
+  }
+  async function chargeAuthenticatorProof(accountId: string) {
+    const key = createHmac('sha256', options.secret)
+      .update(JSON.stringify(['authenticator-proof-v1', options.issuer, accountId]))
+      .digest('hex');
+    const result = await chargeAccountAttempt(database, accountId, key, 300, 5);
+    if (result.rows[0]?.allowed !== true) throw new AuthenticatorDenied('rate_limited', 429);
+  }
+  async function interactiveSignIn(
+    selected: Binding,
+    native: () => Promise<Response>,
+    project = established,
+  ): Promise<Response> {
+    const attempt = { ...selected };
+    const response = await binding.run(attempt, native);
+    // Commit the provider's primary challenge consumption on an ordinary refusal.
+    if (attempt.refusal) return json({ error: 'account_suspended', code: attempt.refusal.body?.code }, 403);
+    if (attempt.authenticatorFailure) return authenticatorRefusal(attempt.authenticatorFailure);
+    if (attempt.challenge) return json({ status: 'second_factor_required', challenge_id: attempt.challenge }, 202);
+    return project(response);
   }
   async function provisioningAccount(
     accountId: string,
@@ -719,6 +792,34 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                   (selected.epoch !== undefined && selected.epoch !== account.authnEpoch)
                 )
                   throw new Denied();
+                const method = selected.method ?? 'pwd';
+                // A device exchange carries a verified source session, rather than a new primary ceremony.
+                if (!selected.deviceEvidence && (method === 'pwd' || method === 'pop')) {
+                  const attempt = selected.primaryAttempt;
+                  if (attempt) {
+                    const owner = await lockEmailChangeOwner(attempt.connection, account.accountId);
+                    if (!owner || owner.emailChangeApplying) throw new Denied();
+                  }
+                  const factor = await authenticator.status(database, account.accountId);
+                  if (factor) {
+                    if (!attempt) throw new Denied();
+                    await requireAuthenticatorGrant(account.accountId, account.authnEpoch, attempt.deadline);
+                    const handle = await authenticator.issueChallenge(attempt.connection, {
+                      accountId: account.accountId,
+                      factorId: factor.factorId,
+                      epoch: account.authnEpoch,
+                      clientId: selected.clientId,
+                      scopes: selected.scopes,
+                      primary: method,
+                      sessionId: attempt.previousId,
+                    });
+                    if (!handle) throw new AuthenticatorDenied('rate_limited', 429);
+                    selected.challenge = handle;
+                    // The installed provider has verified the primary credential.
+                    // Refuse INSERT before Better Auth can write or send a session.
+                    throw new APIError('UNAUTHORIZED');
+                  }
+                }
                 if (selected.opening) {
                   if (!account.automated || Date.parse(selected.opening.expiresAt) <= Date.now()) throw new Denied();
                   const human = await activeActor(selected.opening.actingHumanId);
@@ -739,6 +840,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 if (error instanceof AccountSuspended && !error.account.automated && !selected.opening) {
                   selected.refusal = new SuspendedSignIn();
                   throw selected.refusal;
+                }
+                if (error instanceof APIError) throw error;
+                if (error instanceof AuthenticatorDenied) {
+                  selected.authenticatorFailure = error;
+                  throw new APIError('FORBIDDEN');
                 }
                 if (error instanceof Denied) throw new APIError('UNAUTHORIZED', { message: 'Authentication denied' });
                 throw new APIError('SERVICE_UNAVAILABLE', { message: 'Authentication temporarily unavailable' });
@@ -788,7 +894,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       session.authnEpoch < account.authnEpoch ||
       !Number.isSafeInteger(session.authTime) ||
       session.authTime > trustedNowSeconds() ||
-      !['pwd', 'pop', 'private_key_jwt', 'operator'].includes(session.authMethods)
+      (!isInteractiveAuthenticationMethods(session.authMethods.split(' ')) &&
+        session.authMethods !== 'private_key_jwt' &&
+        session.authMethods !== 'operator')
     )
       throw new Denied();
     const granted = session.grantedScope ? scopes(session.grantedScope.split(' ')) : [];
@@ -1308,20 +1416,19 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       throw error;
     }
   }
+  function nativeEstablish(headers: Headers) {
+    return getAuth().api.establish({
+      headers: new Headers({
+        origin: options.issuer,
+        'content-type': 'application/json',
+        'user-agent': headers.get('user-agent') ?? '',
+      }),
+      asResponse: true,
+    });
+  }
   async function establish(selected: Binding, headers: Headers): Promise<Response> {
     return await withIssuance(selected.clientId, async () =>
-      established(
-        await sessionBinding(selected, () =>
-          getAuth().api.establish({
-            headers: new Headers({
-              origin: options.issuer,
-              'content-type': 'application/json',
-              'user-agent': headers.get('user-agent') ?? '',
-            }),
-            asResponse: true,
-          }),
-        ),
-      ),
+      established(await sessionBinding(selected, () => nativeEstablish(headers))),
     );
   }
   async function recoveryAccount(accountId: string): Promise<AccessAccount> {
@@ -1385,15 +1492,19 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       throw error;
     }
   }
-  async function signInEmail(email: string, password: string, selected: Binding, headers: Headers) {
+  async function signInEmail(
+    email: string,
+    password: string,
+    selected: Binding,
+    headers: Headers,
+    previousId: string | null,
+    deadline: number,
+  ) {
     await clientFor(selected.clientId);
-    return withIssuance(selected.clientId, async () => {
-      // The installed adapter and its hooks share this issuance connection.
-      // Keep the native owner lock through password validation, session insertion
-      // and its capacity guard. A paused old-address login cannot evict anything.
-      const connection = await database.connect();
-      try {
-        await connection.query('BEGIN');
+    try {
+      return await nativeAuthenticatorTransaction(selected.clientId, async (connection) => {
+        // Keep the native owner lock through password validation, the factor
+        // decision and session insertion. An old address cannot evict a session.
         const address = email.toLowerCase();
         const identified = (await connection.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [address]))
           .rows[0];
@@ -1401,37 +1512,25 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const owner =
           known && known.accountId === identified?.id ? await lockEmailChangeOwner(connection, known.accountId) : null;
         const account = owner?.email === address && !owner.emailChangeApplying ? known : null;
-        const signed = await sessionBinding(
+        return interactiveSignIn(
           {
             ...selected,
             emailAdmission: true,
+            primaryAttempt: { connection, previousId, deadline },
             ...(account ? { subjectId: account.accountId, epoch: account.authnEpoch } : {}),
           },
           () => getAuth().api.signInEmail({ headers, body: { email, password }, asResponse: true }),
+          (signed) =>
+            signed.ok
+              ? established(signed)
+              : Promise.resolve(json({ error: 'authentication_denied' }, signed.status >= 400 ? signed.status : 401)),
         );
-        if (!signed.ok) {
-          await connection.query('ROLLBACK');
-          return json({ error: 'authentication_denied' }, signed.status >= 400 ? signed.status : 401);
-        }
-        const cookies = signed.headers.getSetCookie();
-        const nativeHeaders = new Headers({ cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; ') });
-        const proof = await sessionProof(nativeHeaders);
-        await connection.query('COMMIT');
-        return json(proof, 200, cookies);
-      } catch (error) {
-        await connection.query('ROLLBACK');
-        if (
-          error instanceof Error &&
-          'code' in error &&
-          error.code === '55000' &&
-          error.message === 'Auth erasure fence'
-        )
-          throw new Denied();
-        throw error;
-      } finally {
-        connection.release();
-      }
-    });
+      });
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === '55000' && error.message === 'Auth erasure fence')
+        throw new Denied();
+      throw error;
+    }
   }
 
   async function presentedSession(headers: Headers) {
@@ -1441,7 +1540,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     });
   }
   async function replacePreviousSession(previous: Awaited<ReturnType<typeof presentedSession>>, response: Response) {
-    if (!previous || !response.ok) return response;
+    if (!previous || response.status !== 200) return response;
     const headers = new Headers({
       cookie: response.headers
         .getSetCookie()
@@ -1456,6 +1555,175 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if (created && created.session.id !== previous.session.id)
       await (await getContext()).internalAdapter.deleteSession(previous.session.token);
     return response;
+  }
+
+  async function completeAuthenticatorSignIn(headers: Headers, body: Record<string, unknown>, deadline: number) {
+    fields(body, ['challenge_id', 'method', 'code']);
+    const challengeId = text(body.challenge_id);
+    const code = text(body.code);
+    const method = body.method === 'totp' ? 'totp' : body.method === 'backup_code' ? 'backup' : null;
+    if (headers.has('authorization') || !method || code.length > 64) throw new Denied(400);
+    const previous = await presentedSession(headers);
+    const previousId = previous?.session.id ?? null;
+    const initial = await authenticator.readChallenge(database, challengeId, previousId);
+    if (!initial) throw new Denied();
+    await requireAuthenticatorGrant(initial.accountId, initial.epoch, deadline);
+    await chargeAuthenticatorProof(initial.accountId);
+    return nativeAuthenticatorTransaction(initial.clientId, async (connection) => {
+      const owner = await lockEmailChangeOwner(connection, initial.accountId);
+      if (!owner || owner.emailChangeApplying) throw new Denied();
+      const challenge = await authenticator.readChallenge(connection, challengeId, previousId);
+      if (!challenge) throw new Denied();
+      if (previousId && !(await lockAuthenticatorSession(connection, previousId))) throw new Denied();
+      if (!(await authenticator.verify(connection, challenge.accountId, challenge.factorId, { method, code })))
+        throw new AuthenticatorDenied('invalid_authenticator_code', 401);
+      if (!(await authenticator.consumeChallenge(connection, challengeId))) throw new Denied();
+      const response = await establish(
+        {
+          clientId: challenge.clientId,
+          scopes: [...challenge.scopes],
+          subjectId: challenge.accountId,
+          epoch: challenge.epoch,
+          method: challenge.primary === 'pwd' ? 'pwd otp mfa' : 'pop otp mfa',
+        },
+        headers,
+      );
+      if (previous) await (await getContext()).internalAdapter.deleteSession(previous.session.token);
+      await requireAuthenticatorGrant(challenge.accountId, challenge.epoch, deadline);
+      return response;
+    });
+  }
+
+  async function lockAuthenticatorSession(connection: PoolClient, sessionId: string): Promise<boolean> {
+    const locked = await connection.query(
+      'SELECT id FROM session WHERE id=$1 AND "expiresAt">statement_timestamp() FOR UPDATE',
+      [sessionId],
+    );
+    return locked.rowCount === 1;
+  }
+
+  async function advanceAuthenticatorFloor(proof: SessionProof, deadline: number) {
+    const port = trustedAccess.authenticator;
+    if (!port) throw new Denied(503);
+    const input = Object.freeze({ proof, operationId: randomUUID(), deadline });
+    const scope = { input, live: true };
+    const receipt = await withCredentialProof(
+      proof,
+      () =>
+        authenticatorFloor.run(scope, async () => {
+          try {
+            return await port.advance(input);
+          } finally {
+            scope.live = false;
+          }
+        }),
+      deadline,
+    );
+    const current = await activeActor(proof.account_id);
+    if (
+      receipt.accountId !== proof.account_id ||
+      !receipt.receiptId ||
+      receipt.minimumAuthnEpoch !== proof.authn_epoch + 1 ||
+      current.authnEpoch !== receipt.minimumAuthnEpoch
+    )
+      throw new Denied();
+  }
+
+  async function handleAuthenticatorSettings(
+    path: AuthenticatorSettingsPath,
+    headers: Headers,
+    body: Record<string, unknown>,
+    deadline: number,
+  ) {
+    if (headers.has('authorization')) throw new Denied(403);
+    fields(body, [...authenticatorSettings[path]]);
+    const initial = await sessionProof(headers);
+    if (!interactiveSecuritySession(initial)) throw new Denied(403);
+    const accountId = initial.account_id;
+    const sessionId = proofSources.get(initial)!.id;
+    const epoch = initial.authn_epoch;
+    await requireAuthenticatorGrant(accountId, epoch, deadline);
+    if (!(await trustedAccess.authenticator?.manage(initial, deadline))) throw new Denied(403);
+    if (path === '/authenticator/status') {
+      const factor = await authenticator.status(database, accountId);
+      return json({
+        account_id: accountId,
+        session_id: sessionId,
+        enabled: factor !== null,
+        factor_id: factor?.factorId ?? null,
+        step_up_required:
+          trustedNowSeconds() - initial.auth_time > securityFreshAuthenticationSeconds ||
+          (factor !== null && !initial.amr.includes('mfa')),
+      });
+    }
+    if (text(body.reviewed_account_id) !== accountId) throw new Denied(409);
+    freshAuthentication(initial);
+    const expectedFactorId = body.factor_id === null ? null : text(body.factor_id);
+    const code = path !== '/authenticator/setup' || expectedFactorId !== null ? text(body.code) : null;
+    if ((code && code.length > 64) || (!code && body.code !== undefined)) throw new Denied(400);
+    if (code) await chargeAuthenticatorProof(accountId);
+    return nativeAuthenticatorTransaction(initial.client_id, async (connection) => {
+      const owner = await lockEmailChangeOwner(connection, accountId);
+      if (!owner || owner.emailChangeApplying || !(await lockAuthenticatorSession(connection, sessionId)))
+        throw new Denied();
+      const current = await sessionProof(headers);
+      if (
+        proofSources.get(current)!.id !== sessionId ||
+        current.authn_epoch !== epoch ||
+        !interactiveSecuritySession(current)
+      )
+        throw new Denied();
+      await requireAuthenticatorGrant(accountId, epoch, deadline);
+      if (!(await trustedAccess.authenticator?.manage(current, deadline))) throw new Denied(403);
+      freshAuthentication(current);
+      const active = await authenticator.status(connection, accountId);
+      if ((active?.factorId ?? null) !== expectedFactorId) throw new Denied(409);
+      if (active && !current.amr.includes('mfa')) throw new StepUpRequired();
+      if (code && expectedFactorId && path !== '/authenticator/confirm') {
+        if (!(await authenticator.verify(connection, accountId, expectedFactorId, { method: 'totp', code })))
+          throw new AuthenticatorDenied('invalid_authenticator_code', 401);
+      }
+      if (path === '/authenticator/setup') {
+        const setup = await authenticator.start(connection, {
+          accountId,
+          sessionId,
+          epoch,
+          mode: expectedFactorId === null ? 'enable' : 'replace',
+          expectedFactorId,
+          label: owner.email ?? accountId,
+        });
+        if (!setup) throw new Denied(409);
+        await requireAuthenticatorGrant(accountId, epoch, deadline);
+        if (!(await trustedAccess.authenticator?.manage(current, deadline))) throw new Denied(403);
+        return json({ setup_id: setup.enrollmentId, uri: setup.uri, secret: setup.secret });
+      }
+      if (path === '/authenticator/confirm' && code) {
+        const checked = await authenticator.confirm(connection, {
+          accountId,
+          sessionId,
+          epoch,
+          enrollmentId: text(body.setup_id),
+          code,
+        });
+        if (checked.status === 'stale') throw new Denied(409);
+        if (checked.status === 'invalid') throw new AuthenticatorDenied('invalid_authenticator_code', 401);
+        await advanceAuthenticatorFloor(current, deadline);
+        await connection.query('SELECT auth_revoke_sessions($1)', [accountId]);
+        return json({ backup_codes: checked.backupCodes, reauthenticate: true });
+      }
+      if (!expectedFactorId || !code) throw new Denied(409);
+      if (path === '/authenticator/rotate') {
+        const rotated = await authenticator.rotateBackupCodes(connection, accountId, expectedFactorId);
+        if (!rotated) throw new Denied(409);
+        await requireAuthenticatorGrant(accountId, epoch, deadline);
+        if (!(await trustedAccess.authenticator?.manage(current, deadline))) throw new Denied(403);
+        return json({ backup_codes: rotated.backupCodes });
+      }
+      if (!(await authenticator.disable(connection, accountId, expectedFactorId))) throw new Denied(409);
+      await advanceAuthenticatorFloor(current, deadline);
+      await connection.query('SELECT auth_revoke_sessions($1)', [accountId]);
+      return json({ success: true });
+    });
   }
 
   const provisioningEvidence = createProvisioningEvidenceVerifier({ database });
@@ -1779,6 +2047,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           current.expiresAt.getTime() > Date.now(),
         );
       },
+      async verifyAuthenticatorFloor(input) {
+        const scope = authenticatorFloor.getStore();
+        return (
+          scope?.live === true && scope.input === input && service.internal.isProofSessionCurrent(scope.input.proof)
+        );
+      },
+      pruneExpiredAuthenticatorArtifacts: () => authenticator.pruneExpiredArtifacts(database),
       pruneExpiredVerifications: () => pruneExpiredVerifications(database),
       ...(emailChange
         ? {
@@ -2813,9 +3088,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         }
         if (
           (!isEmailChangePath(url.pathname) &&
+            !isAuthenticatorSettingsPath(url.pathname) &&
             ![
               '/signin',
               '/signin/key',
+              '/signin/authenticator',
               '/signin/passkey/options',
               '/signin/passkey',
               '/passkeys/register/options',
@@ -2842,6 +3119,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const attemptPath = {
           '/signin': '/sign-in/email',
           '/signin/key': '/sign-in/email',
+          '/signin/authenticator': '/two-factor/proof',
+          '/authenticator/setup': '/two-factor/setup',
+          '/authenticator/confirm': '/two-factor/proof',
+          '/authenticator/rotate': '/two-factor/proof',
+          '/authenticator/disable': '/two-factor/proof',
           '/signin/passkey/options': '/sign-in/email',
           '/signin/passkey': '/sign-in/email',
           '/passkeys/register/options': '/sign-in/email',
@@ -2874,6 +3156,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         }
         const body = await bodyOf(request);
         if (isEmailChangePath(url.pathname)) return await handleEmailChange(url.pathname, request.headers, body);
+        if (isAuthenticatorSettingsPath(url.pathname))
+          return await handleAuthenticatorSettings(url.pathname, request.headers, body, deadline);
+        if (url.pathname === '/signin/authenticator')
+          return await completeAuthenticatorSignIn(request.headers, body, deadline);
         if (url.pathname === '/sessions/revoke-others') {
           if (request.headers.has('authorization')) throw new Denied(403);
           fields(body, ['current_session_id']);
@@ -3137,17 +3423,38 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           const previous = await presentedSession(request.headers);
           const selected: Binding = { clientId: text(body.client_id), scopes: scopes(body.scope), method: 'pop' };
           await clientFor(selected.clientId);
-          const response = await withIssuance(selected.clientId, async () =>
-            established(
-              await sessionBinding(selected, () =>
+          const response = await nativeAuthenticatorTransaction(selected.clientId, async (connection) => {
+            const assertion = body.response as PasskeyAssertion;
+            if (typeof assertion.id !== 'string' || !assertion.id) throw new Denied(400);
+            const identified = (
+              await connection.query<{ userId: string }>('SELECT "userId" FROM passkey WHERE "credentialID"=$1', [
+                assertion.id,
+              ])
+            ).rows[0];
+            if (identified) {
+              const owner = await lockEmailChangeOwner(connection, identified.userId);
+              if (!owner || owner.emailChangeApplying) throw new Denied();
+            }
+            return interactiveSignIn(
+              {
+                ...selected,
+                ...(identified ? { subjectId: identified.userId } : {}),
+                primaryAttempt: { connection, previousId: previous?.session.id ?? null, deadline },
+              },
+              () =>
                 getAuth().api.verifyPasskeyAuthentication({
                   headers: request.headers,
-                  body: { response: body.response as PasskeyAssertion },
+                  body: { response: assertion },
                   asResponse: true,
                 }),
-              ),
-            ),
-          );
+              (signed) => {
+                // Preserve the native WebAuthn challenge consumption on refusal.
+                if (signed.status >= 500) throw new APIError('SERVICE_UNAVAILABLE');
+                if (!signed.ok) return Promise.resolve(json({ error: 'authentication_denied' }, 401));
+                return established(signed);
+              },
+            );
+          });
           return await replacePreviousSession(previous, response);
         }
         if (url.pathname === '/passkeys/rename') {
@@ -3267,31 +3574,39 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           let response: Response;
           if (body.account_id !== undefined) {
             if (body.email !== undefined) throw new Denied(400);
-            const account = await credentialActor(text(body.account_id));
+            const accountId = text(body.account_id);
             const password = text(body.password);
+            const chosen = { clientId: text(body.client_id), scopes: scopes(body.scope) };
             if (password.length > (await getContext()).password.config.maxPasswordLength) throw new Denied(400);
-            const credential = await (await getContext()).internalAdapter.findCredentialAccount(account.accountId);
-            if (
-              !credential?.password ||
-              !(await (await getContext()).password.verify({ hash: credential.password, password }))
-            )
-              throw new Denied();
-            response = await establish(
-              {
-                clientId: text(body.client_id),
-                scopes: scopes(body.scope),
-                method: 'pwd',
-                subjectId: account.accountId,
-                epoch: account.authnEpoch,
-              },
-              request.headers,
-            );
+            response = await nativeAuthenticatorTransaction(chosen.clientId, async (connection) => {
+              const owner = await lockEmailChangeOwner(connection, accountId);
+              if (!owner || owner.emailChangeApplying) throw new Denied();
+              const account = await credentialActor(accountId);
+              const credential = await (await getContext()).internalAdapter.findCredentialAccount(accountId);
+              if (
+                !credential?.password ||
+                !(await (await getContext()).password.verify({ hash: credential.password, password }))
+              )
+                throw new Denied();
+              return interactiveSignIn(
+                {
+                  ...chosen,
+                  method: 'pwd',
+                  subjectId: account.accountId,
+                  epoch: account.authnEpoch,
+                  primaryAttempt: { connection, previousId: previous?.session.id ?? null, deadline },
+                },
+                () => nativeEstablish(request.headers),
+              );
+            });
           } else {
             response = await signInEmail(
               text(body.email),
               text(body.password),
               { clientId: text(body.client_id), scopes: scopes(body.scope) },
               request.headers,
+              previous?.session.id ?? null,
+              deadline,
             );
           }
           return await replacePreviousSession(previous, response);
@@ -3612,6 +3927,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         );
         return json({ success: response.ok }, response.status, response.headers.getSetCookie());
       } catch (error) {
+        if (error instanceof AuthenticatorDenied) return authenticatorRefusal(error);
         if (error instanceof SuspendedSignIn) return json({ error: 'account_suspended', code: error.body?.code }, 403);
         if (error instanceof StepUpRequired)
           return json({ error: 'step_up_required', effect_status: 'not_applied' }, 401);

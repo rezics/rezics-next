@@ -1,4 +1,5 @@
 import { normalizeReviewTitle, parseSubjectReviewQuery, type SubjectReviewQuery } from '@rezics/composition';
+import { documentTextOutsideSpoilers } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, type communityThread } from './subject-community';
 
@@ -16,11 +17,17 @@ export function bookFixtureReviewQuery(kind: string, search: URLSearchParams) {
 
 export function matchingBookReviews<T extends Thread>(rows: T[], query?: SubjectReviewQuery): T[] {
   if (!query) return rows;
-  return rows.filter(
-    ({ title, firstPost }) =>
-      (!query.q || normalizeReviewTitle(title ?? '').includes(query.q)) &&
-      (!query.ratingQuestionId || firstPost.voteCitation?.questionId === query.ratingQuestionId),
-  );
+  const text = query.q;
+  return rows.filter(({ title, firstPost, card }) => {
+    if (query.ratingQuestionId && firstPost.voteCitation?.questionId !== query.ratingQuestionId) return false;
+    if (text === undefined || normalizeReviewTitle(title ?? '').includes(text)) return true;
+    // The fixture can conceal the entire opening without marking individual document spans.
+    if (card?.state === 'current' && card.presentation.state === 'current' && card.presentation.spoiler) return false;
+    return (
+      !!firstPost.body &&
+      documentTextOutsideSpoilers(firstPost.body).some((run) => normalizeReviewTitle(run).includes(text))
+    );
+  });
 }
 
 export const atlasReviewExamples: readonly Example[] = [

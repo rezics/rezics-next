@@ -15,6 +15,7 @@ import { contributionActionsWire } from './contribution-actions/actions';
 import { ContributionWindowControls } from './contribution-windows/controls';
 import { useContributionWindowRoute } from './contribution-windows/route';
 import { retireContributionWindow } from './contribution-windows/state';
+import { ProfileActivitySearch } from './activity-search/view';
 
 function bindContributionList(actions: ContributionActionCapabilities) {
   return function ContributionList(input: ContributionListInput) {
@@ -36,6 +37,7 @@ export function bindAccountProfilePage(
     CollectionControls: CollectionWindowControls,
     ContributionControls: ContributionWindowControls,
     ContributionList: bindContributionList(actions),
+    ContributionSearch: ProfileActivitySearch,
     contributionActions: actions,
   };
 }

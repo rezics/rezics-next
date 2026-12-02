@@ -202,7 +202,9 @@ export function composeGeoSubscriptions(deps: GeoSubscriptionDependencies) {
         normalizeCondition: normalizeGeoSubscriptionCondition,
         async prepareCondition(actor, condition, deadline) {
           if (condition.kind === 'area' && !(await data.resolveWindow(condition, actor, deadline)))
-            throw new ProblemError('not_found');
+            throw new ProblemError('not_found', {
+              errors: [{ pointer: '/condition/areaSubjectId', code: 'unsupported' }],
+            });
         },
       }),
     disclose: delivery.disclose,

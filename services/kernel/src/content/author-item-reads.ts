@@ -18,8 +18,7 @@ import {
   type ContentReadDependencies,
   type ThreadView,
 } from './reads.ts';
-import threadPage from './author-item-threads.sql';
-import postPage from './author-item-posts.sql';
+import { readAuthorItemCandidates, type AuthorItemCandidate } from './author-item-candidates.ts';
 import { issueAuthorContributionSelection } from './author-contribution-actions.ts';
 import { withAuthorReadConnection } from './author-read-connection.ts';
 import type { AuthorContributionSelection } from './author-contribution-actions-schema.ts';
@@ -46,7 +45,7 @@ export type AuthorPage<T> = {
   actionSelection?: AuthorContributionSelection;
 };
 type Key = AuthorItemCursorKey;
-type Candidate = Key & { threadId: string };
+type Candidate = AuthorItemCandidate;
 type List = 'threads' | 'posts';
 
 const PAGE_LIMIT = 20;
@@ -104,26 +103,8 @@ async function candidates(
         return { candidates: [], anchor: { partition, epoch: partition.epoch, position: partition.position } };
       }
     }
-    const parameters = {
-      route,
-      author_account_id: accountId,
-      kind,
-      has_after: after !== null,
-      after_at: after?.createdAt ?? 'infinity',
-      after_item_id: after?.itemId ?? '00000000-0000-0000-0000-000000000000',
-      limit,
-    };
-    const page = list === 'threads' ? threadPage : postPage;
-    const rows = await client.query<(typeof threadPage)['~reylo']['element']>(
-      page.sql,
-      page.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
     return {
-      candidates: rows.rows.map((row) => ({
-        itemId: row.item_id,
-        threadId: row.thread_id,
-        createdAt: row.created_at!,
-      })),
+      candidates: await readAuthorItemCandidates(client, { route, accountId, list, kind, after, limit }),
       anchor: { partition, epoch: partition.epoch, position: partition.position },
     };
   });

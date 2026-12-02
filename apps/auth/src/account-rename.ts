@@ -1,4 +1,5 @@
 import {
+  isInteractiveAuthenticationMethods,
   managementOperationProfile,
   RENAME_PAGE_MAX_RESPONSE_BYTES,
   RENAME_PAGE_MAX_ACTIONS,
@@ -113,9 +114,7 @@ export function parseRenamePage(body: unknown, accountId: string): RenameRead {
     (viewer.authnEpoch as number) < 1 ||
     !Number.isSafeInteger(viewer.authTime) ||
     (viewer.authTime as number) < 0 ||
-    !Array.isArray(viewer.amr) ||
-    viewer.amr.length !== 1 ||
-    (viewer.amr[0] !== 'pwd' && viewer.amr[0] !== 'pop')
+    !isInteractiveAuthenticationMethods(viewer.amr)
   )
     return { kind: 'unavailable' };
   if (viewer.accountId !== accountId) return { kind: 'refused' };
@@ -130,7 +129,7 @@ export function parseRenamePage(body: unknown, accountId: string): RenameRead {
     scopes: viewer.scopes as string[],
     authnEpoch: viewer.authnEpoch as number,
     authTime: viewer.authTime as number,
-    amr: viewer.amr as string[],
+    amr: viewer.amr,
   };
   const actions = body.authActions;
   if (actions.state === 'unavailable' && Object.keys(actions).sort().join(',') === 'state')

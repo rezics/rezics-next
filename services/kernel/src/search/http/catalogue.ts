@@ -25,6 +25,10 @@ import { EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { MatchEvidenceSchema } from './match-evidence-schema.ts';
 
 const object = { additionalProperties: false } as const;
+export const geographicMatch = t.Object(
+  { versionId: t.String({ format: 'uuid' }), distanceMeters: t.Optional(t.Number({ minimum: 0 })) },
+  object,
+);
 export const FactSchema = t.Union([
   t.Object(
     { kind: t.Literal('item'), id: t.String({ format: 'uuid' }), labels: t.Record(t.String(), t.String()) },
@@ -102,6 +106,7 @@ export function searchHit() {
         labels: t.Record(t.String(), t.String()),
         summary: t.Union([SubjectSummarySchema, t.Null()]),
         matchEvidence: MatchEvidenceSchema,
+        geo: t.Optional(geographicMatch),
         descriptions: t.Optional(t.Record(t.String(), t.String())),
         facts: t.Optional(t.Record(t.String(), t.Array(FactSchema))),
         figure: t.Ref('PublicFigure'),

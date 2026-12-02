@@ -76,6 +76,8 @@ import { exposureRoutes } from '../access/gates/routes.ts';
 import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { readPublicIdentityObservations } from '../access/account-data.ts';
 import { achievementRoutes } from '../achievement/routes.ts';
+import { messagingRoutes } from './messaging.ts';
+import { messagingDeliveryRoutes } from './messaging-delivery.ts';
 import { createNativeAchievementProfilePublicationReader } from '../achievement/post-observation-native.ts';
 import { createRealmMembership } from '../community/membership.ts';
 type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
@@ -149,6 +151,7 @@ import type { Pool } from 'pg';
 import { createWorkClient, type WorkClient } from '../work/client.ts';
 import { bindExecutionContract } from '../command/execution-contract.ts';
 import { workExecutionPort } from '../work/selected-runtime.ts';
+import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
 import { searchRoutes } from '../search/http/routes.ts';
 import type { SearchService as SearchRuntime } from '../search/service-scope.ts';
@@ -737,6 +740,12 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       pool: dependencies.pool,
       testFunding: dependencies.economyTestFunding,
     });
+  messagingRoutes(app as unknown as ReturnType<typeof createApp>, dependencies.pool, tokens);
+  messagingDeliveryRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    tokens,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
   let achievementProfilePublication: ReturnType<typeof createNativeAchievementProfilePublicationReader> | undefined;
   achievementRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
@@ -1013,6 +1022,12 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     access: () => resolveAccess({ actions: actionCatalogue(community), realmRoleReader }),
     tokens,
     workClient,
+  });
+  profileContributionSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    tokens,
+    clock,
+    contentAccess: () => contentDependencies.access,
   });
   recentSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
@@ -1360,6 +1375,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
   ReturnType<typeof footprintRoutes> &
+  ReturnType<typeof profileContributionSearchRoutes> &
   ReturnType<typeof recentSearchRoutes> &
   ReturnType<typeof viewerActionsRoutes> &
   RatingHttpApp &
@@ -1400,6 +1416,8 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof achievementRoutes> &
+  ReturnType<typeof messagingRoutes> &
+  ReturnType<typeof messagingDeliveryRoutes> &
   ReturnType<typeof contributionProgressRoutes> &
   ReturnType<typeof checkInRoutes> &
   ReturnType<typeof economyPredictionRoutes> &

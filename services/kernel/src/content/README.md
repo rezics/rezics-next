@@ -1988,6 +1988,23 @@ The private choice stays in the ballot row. History applies its native minimizat
 and event. Permanent opening erasure clears the question and option targets. Restorable deletion preserves the
 poll for a later authorized restore.
 
+### Realm poll directory
+
+`GET /v1/realms/{realmId}/polls` lists open or closed polls whose discussion, opening, Board, Realm and Space
+are currently public. The caller must also retain Realm read authority and an exact `gate:community_poll_directory`
+platform grant. The response has no tally, choices, voter data or total. A sealed viewer-, Realm-, status- and
+limit-bound cursor resumes the directory when the bounded source window includes another visible result. The
+existing Thread remains the voting and closing destination.
+
+### Cost for the Realm poll directory
+
+- Touches: one Realm-scoped poll-index range, current opening and Board disclosure for the bounded candidate page,
+  and current Realm and platform authority.
+- Bound: one keyset page with at most 20 results and 41 raw keys. No tally, document body or earlier page is read.
+  Closed time and deadline use the poll's native opening rules.
+- Growth check: compare first, deep, denied and sparse pages while growing unrelated Realms and withdrawn
+  sources at three scales. Native growth evidence remains pending.
+
 ## Reviews
 
 Global Context may hold several reviews boards, and a Realm one.
@@ -2578,8 +2595,10 @@ for one Global Context or Realm and one kind. `limit` is 1–20, default 20. Res
 newest first, with the indexed thread id as a stable tie-breaker. The signed keyset cursor binds the subject, place,
 kind, viewer and subject partition epoch. It does not use an offset or a count.
 
-For `kind=review`, `q` searches the published review title by literal case-insensitive substring after Unicode
-normalization. It never reads post body text as a search operand. `ratingQuestionId` selects the exact viewer-visible
+For `kind=review`, `q` matches a literal case-insensitive substring of the published title or current opening
+post after Unicode normalization. It tests authored text runs only after native disclosure. Spoiler spans, non-text
+inline content and block boundaries break a run. Link destinations, attachments, attributes, replies and
+superseded revisions are outside the searchable text. `ratingQuestionId` selects the exact viewer-visible
 criterion cited by the current published opening revision, including a secondary citation. The operands combine
 with AND. Content admits the question before enumeration and rechecks its authority and revision before returning.
 The result acknowledges the normalized filter as `reviewQuery`. The cursor binds the filter and selected question
@@ -2589,7 +2608,7 @@ advice for this Subject/place. Listing membership follows the Subject/place inde
 Matching uses the existing four-times-limit raw scan bound, so an empty window can have `next`. A returned window
 proves its displayed count only. Exact cross-page ranks or totals require a complete, stable population observed
 against current placement and audience authority. The live projection and activity cursor do not provide that
-observation. A body-search producer would additionally need a spoiler-aware text contract.
+observation. The body matcher reads the already-disclosed opening and does not enlarge the raw scan window.
 
 The response retains `threads` and `next` and adds required `context: {subject, place, kind}`. Subject identity
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure
@@ -2745,8 +2764,9 @@ position.
 `content_author_item` effect handles thread creation, reply creation and ID-only post erasure and restoration with one
 guarded command in the author's partition per event. `actorId` supplies the author and the creation event's `activityAt`
 supplies its original creation time, including microseconds. Thread creation emits only `thread.created.v1`, whose
-`itemId` is the opening post; the index stores the thread identity instead, so the opening post is never a reply.
-Both discussion and review threads retain their kind, and replies retain their containing thread. Erasure and
+`itemId` is the opening post. The index records both the thread and opening post identities. Public reply
+lists exclude the opening post using the current thread. Both discussion and review threads retain
+their kind, and replies retain their containing thread. Erasure and
 restoration read the retained post's author by primary key in the thread's partition and release that connection before
 the author command. Missing posts and unchanged rows do nothing; receipts make committed replay inert and the source epoch
 and position guard rejects stale writes. No backfill is needed.
@@ -2774,7 +2794,9 @@ Each page reads at most four times its limit in candidates and returns a continu
 if filtering leaves the page empty. The signed keyset cursor binds account, list, thread kind, viewer and author
 partition epoch. Its keyset position is also encrypted so a skipped item's identity cannot be decoded from the
 continuation. Two disjoint index seeks handle timestamp ties and older rows within one combined scan budget;
-there is no offset. The thread index includes kind, while a separate partial reply index spans both thread kinds.
+there is no offset. The thread index includes kind, while a separate partial post index spans both thread kinds.
+[Profile contribution Search](../search/README.md#profile-contribution-search) consumes the same exact author
+keyset and tests at most 80 locators against their current Content heads before using ordinary Content disclosure.
 
 ## Sitemap feeds
 
@@ -4428,6 +4450,28 @@ released before another home or disclosure work. Generation/revision/native home
 and disclosure dependencies are rechecked after pages; changes refuse the page. Deadlines
 and exact LeafOptions reach both capabilities; bigint positions and epochs remain lossless.
 Production lifecycle registration belongs to live maintenance.
+
+### Realm discussion tags
+
+`GET /v1/realms/{realmId}/threadTags` requires current Realm read authority and the exact `gate:realm_thread_tags`
+platform grant. It projects explicit published discussion opening references to current public terminal `skos:Concept`
+Subjects. Replies, prose mentions, other Subject types, redirected references and private opening or container data
+supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
+The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
+Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
+The response may include a count for a fully examined tag group. Selection uses the exact tag and Realm, including
+when the tag is outside the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
+
+### Cost for Realm discussion tags
+
+- Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
+  exact Board and opening metadata, and current Realm and platform authority.
+- Bound: eight directory keys including lookahead, six count witnesses plus one lookahead per key, and twelve selected
+  discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
+  disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
+  never read.
+- Growth check: vary unrelated Realms, unrelated tags and hidden or withdrawn source rows while holding the requested
+  keyset fixed. Measure native index work for first, deep, sparse and denied reads at three scales. Evidence is pending.
 
 ## Realm Subject live lifecycle and ancestor observations
 

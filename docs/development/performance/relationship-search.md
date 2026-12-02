@@ -158,6 +158,12 @@ Once it succeeds, check a known public Book through ordinary filtered Search,
 including continuation and Detail, before sending Book traffic. Each visitor request still owns its current
 authority check. Kernel health remains independent of Book admission.
 
+When an explicit restore reports `current-proof`, run the same command with `--recover`.
+It can renew the selected original's receipt under the existing publication locks. If the physical checkpoint
+changed and the original preparation remains replayable, the command retains that exact repair for the ordinary
+worker and reports `repair-queued`. Repeat the recovery check after that work settles. An unavailable observation
+keeps admission waiting. Routine worker polling keeps its published-view fast path.
+
 A correctness run with a longer cold window reached 4,096 certified homes for all five owners. The final
 generation check still reopened frontiers as canonical recovery moved the shared home heads. Its indexed work
 inventory counted 4,094 pending homes while the writable canonical view already excluded untouched installation
@@ -184,6 +190,13 @@ the preparation scheduler retains the exact replayable job returned by the check
 reopens that bootstrap and execution. The next publication attempt still checks the current release, physical
 copy and receiver evidence before selecting the view. An unavailable shard observation leaves publication waiting.
 Recovery across this boundary still needs native verification.
+
+Settling the exact background Book capture now persists a publication step on its existing Work revision.
+The delivery can try publication in the same turn, and a temporary refusal leaves a delayed successor through
+the ordinary supervisor interval. If publication asks for the same original checkpoint repair again, the step
+returns the existing Work record to that repair. A different original job is retained under its own key first.
+The native publication checks remain the authority for selecting the view. This handoff has source review and a
+regression case. Its real cold start and replacement outcomes remain unmeasured.
 
 An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
 Book on its relation overflow marker even when its title and word count match and the requested tag is absent.

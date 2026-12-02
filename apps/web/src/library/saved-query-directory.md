@@ -60,14 +60,19 @@ establishes native execution or whole-query publication.
 
 `/library/rules/new` and `/collections/{id}/rule` use the existing rule editor. An admitted Collection filter and
 displayed type transfer with `id` order through the one-use browser-memory handoff bound to the initiating viewer.
-Private predicates never enter the destination URL, browser storage or shared hydration. Text, resource and non-`id`
-sort selections remain on the source with an explanation. Reload discards the handoff and shows guidance.
+Private predicates never enter the destination URL, browser storage or shared hydration. An admitted Geo catalogue
+visit transfers its exact geographic selection and `id` or radius `distance` order in the same handoff. Text,
+resource and other unsupported order selections remain on the source with an explanation. Reload discards the
+handoff and shows guidance.
 
 First save reviews the title and rule, then creates one private dynamic Collection with
 `POST /v1/collections` `{membershipKind:'dynamic', visibility:'private', rule:{filter,sort:'id'}}`. Confirmed creation
 offers members and rule destinations. Reopened rules retain their accepted release; a new handoff uses the current
 release. Explicit edits are readmitted under the current release and preserve the draft on incompatibility.
 `PUT /v1/collections/{id}/rule` carries the original CAS revision. Built-in identities have no rule editor.
+Geo rules are private and use Catalogue Search for membership and order. Reading the rule and traversing a result
+page requires current Geo admission. The editor reviews the geographic operand and preserves it when editing the
+remaining rule. The rule and its membership are unavailable to public Collection publication.
 
 The [saved-results reader](saved-query-results.md) owns preparing, empty, unavailable and stale-cursor recovery,
 published permitted membership and its separate owner publication action. Metadata management and deletion above
