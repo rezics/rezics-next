@@ -54,11 +54,16 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
               ...copyConditionChoices().map((choice) => ({ value: choice.id, label: choice.label })),
             ];
             return (
-              <form key={kind.id} method="post" aria-labelledby={kindId} className="space-y-4">
+              <form
+                key={kind.id}
+                method="post"
+                aria-labelledby={kindId}
+                className="space-y-4 border-t border-border pt-4"
+              >
                 {identity()}
                 {hidden('intent', 'create')}
                 {hidden('kind', kind.id)}
-                <FieldSet className="min-w-0 rounded-lg border p-4">
+                <FieldSet className="min-w-0">
                   <FieldLegend id={kindId} className="max-w-full whitespace-normal break-words">
                     {kind.label}
                   </FieldLegend>

@@ -412,7 +412,7 @@ export function QuestionManagementContent({
               {m.realm_question_create()}
             </Button>
           ) : (
-            <div className="space-y-4 rounded-2xl border p-4 sm:p-6">
+            <div className="min-w-0 space-y-4">
               <h2
                 ref={createHeading}
                 tabIndex={-1}
@@ -423,7 +423,7 @@ export function QuestionManagementContent({
               </h2>
               <p className="max-w-prose text-sm text-muted-foreground">{m.realm_question_immutable_notice()}</p>
               {createReview ? (
-                <dl className="grid gap-4 sm:grid-cols-2">
+                <dl className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-2">
                   <div className="space-y-1 sm:col-span-2">
                     <dt className="text-sm font-medium text-muted-foreground">
                       {m.realm_question_management_meaning()}

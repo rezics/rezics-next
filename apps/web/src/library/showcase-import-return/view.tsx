@@ -115,7 +115,7 @@ export function ImportLibraryView({
   return (
     <section
       id={importLibraryAnchor}
-      className="min-w-0 space-y-4 rounded-lg border p-4 [&_a]:inline-flex [&_a]:items-center"
+      className="min-w-0 space-y-4 [&_a]:inline-flex [&_a]:items-center"
       data-vndb-library-return
       onClickCapture={(event) => {
         const anchor = (event.target as Element).closest<HTMLAnchorElement>('a');

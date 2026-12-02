@@ -1214,7 +1214,7 @@ export function SubjectPage({
   ) : null;
   const invite =
     overview && invitation && hasOnlyTitle(page) ? (
-      <Empty data-slot="invitation" className="border p-6">
+      <Empty data-slot="invitation" className="bg-muted/40 p-6">
         <EmptyHeader>
           <EmptyTitle className="sr-only">{invitation}</EmptyTitle>
           <EmptyDescription>{invitation}</EmptyDescription>

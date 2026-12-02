@@ -64,7 +64,7 @@ export function AniListConfirmPage({
               </ImportDetails>
               {row.scoreSource ? (
                 <section
-                  className="min-w-0 space-y-3 rounded-lg border bg-muted/20 p-3"
+                  className="min-w-0 space-y-3 border-t border-border pt-3"
                   data-anilist-confirm-score={row.ordinal}
                 >
                   <h4 className="font-semibold">{m.library_import_score()}</h4>

@@ -29,7 +29,7 @@ export function EvidenceDetails({
 }
 function Fact({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 space-y-1 rounded-md border p-3">
+    <div className="min-w-0 space-y-1">
       <dt className="font-medium">{title}</dt>
       <dd className="space-y-2">{children}</dd>
     </div>
@@ -179,7 +179,7 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
           <h3 className="font-semibold">{m.library_progress_mode_amount()}</h3>
           <p>{m.library_progress_independent_meaning()}</p>
           {review.measures.map((measure, index) => (
-            <article key={index} className="space-y-3 rounded-md border p-4">
+            <article key={index} className="space-y-3 border-t border-border pt-3">
               <h4 className="font-semibold">{unitLabel(measure)}</h4>
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Fact title={m.library_progress_amount()}>
@@ -210,9 +210,9 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
               ? m.library_archive_progress_count_unknown()
               : m.library_archive_progress_unit_help({ count: review.historical.episodeCompletedCount })}
           </p>
-          <ol className="space-y-2">
+          <ol role="list" className="divide-y divide-border">
             {review.completedUnits.map((unit, index) => (
-              <li key={unit.unitId} className="rounded-md border p-3">
+              <li key={unit.unitId} className="min-w-0 py-3">
                 <p>
                   {m.library_archive_present_item({ number: index + 1 })} · {admissionLabel(unit.admission)}
                 </p>
@@ -224,7 +224,7 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
         </section>
       ) : null}
       {review.unsupported.length ? (
-        <section className="space-y-3 rounded-md border p-4" aria-label={m.library_archive_progress_unsupported()}>
+        <section className="space-y-3" aria-label={m.library_archive_progress_unsupported()}>
           <h3 className="font-semibold">{m.library_archive_progress_unsupported()}</h3>
           <ul className="list-disc space-y-2 pl-5">
             {review.unsupported.map((reason, index) => (
@@ -270,7 +270,7 @@ export function RecoveryResult({
   const session = unreconciled ? null : result?.progressSession;
   const meaning = session && result?.review.measures.find((measure) => measure.currentUnit === session.unit);
   return (
-    <section className="space-y-3 rounded-lg border p-4" aria-label={m.library_archive_progress_result()}>
+    <section className="space-y-3 border-t border-border pt-4" aria-label={m.library_archive_progress_result()}>
       <h2 className="text-xl font-semibold">{m.library_archive_progress_result()}</h2>
       <p role="status" className="font-medium">
         {unreconciled ? m.library_archive_progress_recoverable() : applicationLabel(outcome?.state)}
@@ -310,7 +310,7 @@ export function RecoveryResult({
               {session.measures
                 ?.filter((measure) => session.mode !== 'scalar_amount' || measure.unit !== session.unit)
                 .map((measure, index) => (
-                  <div key={index} className="rounded border p-3">
+                  <div key={index} className="space-y-1 border-t border-border pt-3">
                     <p>
                       {unitLabel(
                         result!.review.measures.find((item) => item.currentUnit === measure.unit) ?? {

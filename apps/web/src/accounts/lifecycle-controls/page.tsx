@@ -354,7 +354,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
       </ContentSection>
       {page.status === 'ready' && (
         <form
-          className="flex flex-col gap-4 rounded-lg border p-4 sm:gap-5 sm:p-6"
+          className="min-w-0 border-t border-border pt-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (

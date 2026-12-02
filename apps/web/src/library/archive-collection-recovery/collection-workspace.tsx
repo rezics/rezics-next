@@ -97,7 +97,7 @@ export function ArchiveCollectionWorkspace({
       </header>
 
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(14rem,0.72fr)_minmax(0,2fr)]">
-        <aside className="grid min-w-0 content-start gap-4 rounded-xl border p-4 sm:p-6">
+        <aside className="grid min-w-0 content-start gap-4">
           <h2 className="text-lg font-semibold">{stageLabel(stage)}</h2>
           {collection ? (
             <section

@@ -100,7 +100,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   };
   const retryable = snap.pending || snap.notice === 'uncertain' || snap.notice === 'recoverable';
   const intake = !snap.upload ? (
-    <section className="min-w-0 space-y-4 rounded-lg border p-4" aria-label={m.library_archive_progress_file()}>
+    <section className="min-w-0 space-y-4" aria-label={m.library_archive_progress_file()}>
       {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
       {retryable ? (
         <Button variant="outline" className={action} disabled={snap.busy} onClick={() => void journey.retry()}>
@@ -142,10 +142,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     </section>
   ) : null;
   const sourceContext = snap.upload ? (
-    <section
-      className="min-w-0 space-y-3 rounded-lg border p-4"
-      aria-label={m.library_archive_recovery_coverage_title()}
-    >
+    <section className="min-w-0 space-y-3" aria-label={m.library_archive_recovery_coverage_title()}>
       <h2 className="text-xl font-semibold">{m.library_archive_recovery_coverage_title()}</h2>
       <p>{m.library_archive_progress_expiry({ at: snap.upload.expiresAt })}</p>
       <p>{m.library_archive_progress_holdings()}</p>
@@ -164,7 +161,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     </section>
   ) : null;
   const occurrenceBrowser = snap.upload ? (
-    <section className="min-w-0 space-y-3 rounded-lg border p-4" aria-label={m.library_archive_progress_occurrences()}>
+    <section className="min-w-0 space-y-3" aria-label={m.library_archive_progress_occurrences()}>
       <h2 className="text-xl font-semibold">{m.library_archive_progress_occurrences()}</h2>
       {!snap.occurrences ? (
         <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.inspect()}>
@@ -175,9 +172,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
           {!snap.occurrences.occurrences.length ? (
             <p>{m.library_archive_progress_empty()}</p>
           ) : (
-            <ul className="min-w-0 space-y-3">
+            <ul role="list" className="min-w-0 divide-y divide-border">
               {snap.occurrences.occurrences.map(({ ordinal, evidence }) => (
-                <li className="min-w-0 rounded-md border p-3" key={ordinal}>
+                <li className="min-w-0 space-y-2 py-3" key={ordinal}>
                   <p>
                     {m.library_archive_present_item({ number: ordinal + 1 })} · {progressStateLabel(evidence.state)}
                   </p>
@@ -267,7 +264,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       </section>
     ) : null;
   const restoredSession = snap.result?.progressSession?.id ? (
-    <section className="min-w-0 rounded-lg border p-4" aria-label={m.library_archive_progress_open_session()}>
+    <section className="min-w-0" aria-label={m.library_archive_progress_open_session()}>
       <a
         className={buttonVariants({ variant: 'outline' })}
         href={localizeHref(`/library/progress/${snap.result.progressSession.id}`)}
@@ -278,7 +275,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   ) : null;
   const archiveActions = snap.upload ? (
     <section
-      className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border p-4"
+      className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border pt-4"
       aria-label={m.library_archive_progress_remove()}
     >
       <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.remove()}>

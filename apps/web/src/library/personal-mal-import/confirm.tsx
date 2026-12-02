@@ -125,7 +125,7 @@ export function MalConfirmPage({
                 <p className="text-sm">{m.library_mal_current_vote_label({ value: currentVote })}</p>
               </div>
               {score ? (
-                <div className="space-y-2 rounded-md border p-3">
+                <div className="space-y-2 border-t border-border pt-3">
                   <p className="font-medium">
                     {m.library_mal_score_effect_preview({
                       choice:

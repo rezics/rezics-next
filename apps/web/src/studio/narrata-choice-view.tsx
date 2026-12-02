@@ -303,8 +303,8 @@ export function NarrataChoiceEditor({ body, context, disabled, locale, port, isC
                     options: form.options.map((item) => (item === option ? { ...item, ...values } : item)),
                   });
                 return (
-                  <fieldset key={option.key} className="studio-stack min-w-0 rounded-lg border p-3">
-                    <legend className="px-1 text-sm font-medium">
+                  <fieldset key={option.key} className="studio-stack min-w-0 border-b border-border pb-3">
+                    <legend className="text-sm font-medium">
                       {copy.option} {index + 1}
                     </legend>
                     <label htmlFor={`${optionId}-label`}>{copy.optionLabel}</label>

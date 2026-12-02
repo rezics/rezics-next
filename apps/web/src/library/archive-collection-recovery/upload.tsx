@@ -157,7 +157,7 @@ export function ArchiveCollectionRecoveryUpload({
   }
 
   return (
-    <section className="grid gap-4 rounded-xl border p-4 sm:p-6" aria-labelledby="recovery-upload-title">
+    <section className="grid min-w-0 gap-4" aria-labelledby="recovery-upload-title">
       <h2 id="recovery-upload-title" className="text-lg font-semibold">
         {m.library_archive_recovery_upload_title()}
       </h2>

@@ -249,7 +249,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
       primaryAction={primaryAction}
     >
       {text && snapshot.notice?.kind !== 'unknown' ? (
-        <p tabIndex={-1} role="status" aria-live="polite" className="rounded-md border p-3">
+        <p tabIndex={-1} role="status" aria-live="polite">
           {text}
         </p>
       ) : null}

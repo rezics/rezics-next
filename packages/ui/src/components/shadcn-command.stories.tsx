@@ -29,7 +29,7 @@ const Palette = ({
   onChoose,
   ...props
 }: { onChoose?: (value: string) => void } & React.ComponentProps<typeof Command>) => (
-  <Command className="max-w-sm rounded-3xl border shadow-md" {...props}>
+  <Command className="max-w-sm" {...props}>
     <CommandInput placeholder="Search Works and actions" />
     <CommandList>
       <CommandEmpty>Nothing matches your search.</CommandEmpty>
@@ -96,7 +96,7 @@ const Searchable = () => {
   const [search, setSearch] = useState('');
   const matches = works.filter((work) => work.toLowerCase().includes(search.trim().toLowerCase()));
   return (
-    <Command shouldFilter={false} className="max-w-sm rounded-3xl border shadow-md" label="Find a Work">
+    <Command shouldFilter={false} className="max-w-sm" label="Find a Work">
       <CommandInput placeholder="Search Works" value={search} onValueChange={setSearch} />
       <CommandList>
         <CommandGroup heading="Works">

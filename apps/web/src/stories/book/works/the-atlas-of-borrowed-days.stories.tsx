@@ -78,7 +78,28 @@ export const Home: Story = {
     }
     await expect(byline.getByText('(Illustrator)')).toBeVisible();
     await expect(byline.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
-    await expect(within(lead as HTMLElement).getByRole('link', { name: m.book_reader_open_books() })).toBeVisible();
+    const actions = within(lead.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!);
+    const state = await actions.findByRole('combobox', { name: m.library_subject_entry() }, { timeout: 8000 });
+    const collection = await actions.findByRole(
+      'button',
+      { name: m.library_subject_add_collection() },
+      { timeout: 8000 },
+    );
+    await expect(state).toHaveAttribute('data-book-action', 'state');
+    await expect(collection).toHaveAttribute('data-book-action', 'collection');
+    await expect(state.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const stateBox = state.getBoundingClientRect();
+    const collectionBox = collection.getBoundingClientRect();
+    await expect(stateBox.bottom).toBeLessThan(collectionBox.top);
+    await expect(Math.abs(stateBox.left - collectionBox.left)).toBeLessThan(2);
+    await expect(Math.abs(stateBox.width - collectionBox.width)).toBeLessThan(2);
+    await expect(Math.abs(stateBox.height - collectionBox.height)).toBeLessThan(2);
+    const hosted = canvas.getByRole('link', { name: m.book_reader_open_books() });
+    await expect(hosted).toBeVisible();
+    await expect(lead.querySelector('[data-slot="literary-overview-destinations"]')).toContainElement(hosted);
+    const hostedAddress = new URL(hosted.getAttribute('href')!, window.location.href);
+    await expect(hostedAddress.searchParams.get('workReturn')).toEqual(expect.stringContaining(book.id));
+
     const editions = lead.querySelector('[data-slot="subject-list"]')!;
     await expect(
       within(editions as HTMLElement).getByRole('link', { name: bookEditions[0]!.labels.en! }),

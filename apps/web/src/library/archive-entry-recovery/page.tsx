@@ -689,7 +689,7 @@ export function ArchiveEntryRecoveryView({
           {m.library_archive_entry_review()}
         </Button>
         {review && (
-          <div className="space-y-3 rounded border p-4">
+          <div className="space-y-3 border-t border-border pt-4">
             <ImportBatchList>
               {snapshot!.reviewed.map((item) => {
                 const row = displayedRows.get(item.ordinal);
