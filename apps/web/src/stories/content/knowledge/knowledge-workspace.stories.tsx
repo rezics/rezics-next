@@ -19,7 +19,10 @@ import {
   type KnowledgePrivatePageAccess,
 } from '../../../knowledge/private-page';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
+import { admitKnowledgeOutline } from '../../../knowledge/navigation';
 import { KnowledgeDocumentCaller, type KnowledgeDocumentVisit } from '../../../knowledge/route';
+import { writeReference } from '../../../knowledge/reference-model';
+import { quotationSha256 } from '../../../knowledge/quotation-location';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
 import type { KnowledgeHistoryRevision } from '../../../knowledge/history';
 import { readerSessionSource } from '../../../reader/lifetime';
@@ -46,8 +49,13 @@ const credential = 'illustrative-workspace-credential';
 const structureRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000030';
 const secondDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000031';
 const longDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000032';
+const currentPlacementId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
+const siblingPlacementId = '0192f3a0-6c1e-7b2a-9d4e-000000000041';
+const childCursor = 'illustrative-child-continuation';
 const notebookTitle = 'The lighthouse: a character notebook';
 const documentTitle = 'The promise and its cost';
+const privateCitation = 'The keeper’s unpublished notes';
+const publicCitation = 'Unavailable reference';
 const longTitle = 'Scene study: leaving the lighthouse';
 
 const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
@@ -62,10 +70,11 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   createDocument: 'available',
   revise: 'available',
   publication: 'available',
+  publicationPreview: 'available',
   history: 'available',
   compare: 'available',
 };
-type Scenario = 'notebook' | 'writing' | 'long' | 'reading' | 'recovery' | 'branches';
+type Scenario = 'notebook' | 'writing' | 'long' | 'reading' | 'recovery' | 'branches' | 'publication';
 
 /** Contract-shaped examples for interface review; these callbacks are not a native publisher or proof. */
 function exampleSources(scenario: Scenario) {
@@ -92,8 +101,13 @@ function exampleSources(scenario: Scenario) {
       'Mara leaves because the ferry is about to depart. The first draft treats the decision as inevitable.',
     ),
   };
-  const heads = new Map([
-    [knowledgeDocumentId, base],
+  const citation = { id: 'keeper', role: 'cites', target: { kind: 'document', documentId: secondDocumentId } } as const;
+  const notebookDocument =
+    scenario === 'publication'
+      ? { ...base, ...writeReference({ body: base.body, references: [] }, citation, privateCitation) }
+      : base;
+  const heads = new Map<string, KnowledgePrivateHead>([
+    [knowledgeDocumentId, notebookDocument],
     [
       secondDocumentId,
       {
@@ -109,9 +123,28 @@ function exampleSources(scenario: Scenario) {
   ]);
   const saved = new Map([
     [knowledgeRevisionId, previous],
-    [knowledgeOtherRevisionId, base],
+    [knowledgeOtherRevisionId, notebookDocument],
   ]);
-  const publicSelections = new Map(scenario === 'reading' ? [[base.revisionId, base]] : []);
+  function publicDocument(head: KnowledgePrivateHead) {
+    const draft = { body: head.body, references: head.references ?? [] };
+    // The fixture's cited notebook document has no public selection.
+    const hidden = draft.references.find(
+      (ref) => ref.id === citation.id && ref.target?.kind === 'document' && ref.target.documentId === secondDocumentId,
+    );
+    const disclosed = hidden ? writeReference(draft, { ...hidden, target: null }, publicCitation) : draft;
+    return knowledgeAdmitted({
+      documentId: head.documentId,
+      revisionId: head.revisionId,
+      title: head.title,
+      language: head.language,
+      licence: head.licence,
+      ...disclosed,
+    });
+  }
+  const publicSelections = new Map(
+    scenario === 'reading' ? [[`${base.documentId}/${base.revisionId}`, publicDocument(notebookDocument)]] : [],
+  );
+  let reviewed: { head: KnowledgePrivateHead; document: ReturnType<typeof publicDocument>; digest: string } | undefined;
   let failedOutline = false;
   let failedHistory = false;
   let failedBranch = false;
@@ -121,7 +154,7 @@ function exampleSources(scenario: Scenario) {
       ...head,
       source: serializeDocument(head.body),
       sha256: revisionId === knowledgeRevisionId ? 'a'.repeat(64) : 'b'.repeat(64),
-      references: [],
+      references: head.references ?? [],
       provenance: null,
     };
   };
@@ -143,34 +176,38 @@ function exampleSources(scenario: Scenario) {
         next: null,
       },
     }),
-    readOutline: async (request) => {
+    readOutline: async (request, binding) => {
+      if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
+      if (request.notebookId !== notebookId) return { state: 'not-found', status: 404 };
+      const currentBranch = scenario === 'branches' && request.parentPlacementId === currentPlacementId;
+      const siblingBranch = scenario === 'branches' && request.parentPlacementId === siblingPlacementId;
+      const continued = currentBranch && request.cursor === childCursor;
+      if (request.cursor !== null && !continued) return { state: 'stale', status: 409 };
       if (scenario === 'recovery' && !failedOutline) {
         failedOutline = true;
         return { state: 'unavailable', status: 503 };
       }
-      if (scenario === 'branches' && request.cursor && !failedBranch) {
+      if (continued && !failedBranch) {
         failedBranch = true;
         return { state: 'unavailable', status: 503 };
       }
-      return {
-        state: 'ready',
-        page: {
+      return admitKnowledgeOutline(
+        200,
+        {
           notebookId,
           structureRevisionId,
           parentPlacementId: request.parentPlacementId,
           placements: request.parentPlacementId
-            ? scenario === 'branches' && (request.cursor || request.parentPlacementId.endsWith('041'))
+            ? continued || siblingBranch
               ? [
                   {
-                    placementId: request.parentPlacementId.endsWith('041')
+                    placementId: siblingBranch
                       ? '0192f3a0-6c1e-7b2a-9d4e-000000000061'
                       : '0192f3a0-6c1e-7b2a-9d4e-000000000060',
                     documentId: longDocumentId,
                     parentPlacementId: request.parentPlacementId,
                     position: '4',
-                    title: request.parentPlacementId.endsWith('041')
-                      ? 'The offered cup: scene connections'
-                      : 'The promise: scene connections',
+                    title: siblingBranch ? 'The offered cup: scene connections' : 'The promise: scene connections',
                   },
                 ]
               : []
@@ -181,31 +218,84 @@ function exampleSources(scenario: Scenario) {
                 position: String(index + 1),
                 title: head.title,
               })),
-          next:
-            scenario === 'branches' && request.parentPlacementId?.endsWith('040') && !request.cursor
-              ? 'illustrative-child-continuation'
-              : null,
+          next: currentBranch && request.cursor === null ? childCursor : null,
         },
-      };
+        request,
+      );
     },
     createNotebook: async () => ({ state: 'unavailable', status: 503 }),
     createDocument: async () => ({ state: 'unavailable', status: 503 }),
     revise: async (intent) => {
       const head = heads.get(intent.documentId)!;
       if (head.revisionId !== intent.expectedHeadRevisionId) return { state: 'conflict', status: 412 };
-      const next = { ...head, ...intent, revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000050' };
+      const next = { ...head, ...intent, revisionId: crypto.randomUUID() };
       heads.set(intent.documentId, next);
       saved.set(next.revisionId, next);
       return { state: 'acknowledged', receipt: { documentId: next.documentId, revisionId: next.revisionId } };
     },
+    preview: async (input, binding) => {
+      const head = heads.get(input.documentId);
+      if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
+      if (!head || head.notebookId !== input.notebookId) return { state: 'not-found' };
+      if (
+        head.revisionId !== input.expectedHeadRevisionId ||
+        head.revisionId !== input.revisionId ||
+        head.publicationId !== input.expectedPublicationId
+      )
+        return { state: 'conflict' };
+      const document = publicDocument(head);
+      document.sha256 = await quotationSha256(serializeDocument(document.body));
+      document.sourceSha256 = await quotationSha256(serializeDocument(head.body));
+      // This opaque fixture digest binds the review to the selected saved projection.
+      const digest = await quotationSha256(JSON.stringify([input, document]));
+      reviewed = { head, document, digest };
+      return {
+        state: 'ready',
+        preview: {
+          previewSha256: digest,
+          document: {
+            documentId: document.documentId,
+            revisionId: document.revisionId,
+            title: document.title,
+            language: document.language,
+            licence: document.licence,
+            subjectId: document.subjectId,
+            subjectIds: head.subjectIds,
+            body: document.body,
+            references: document.references ?? [],
+            sourceSha256: document.sourceSha256,
+          },
+        },
+      };
+    },
     selectPublication: async (intent) => {
-      const head = heads.get(intent.documentId)!;
+      const head = heads.get(intent.documentId);
+      if (!head) return { state: 'not-found', status: 404 };
+      if (
+        intent.binding.viewer !== viewer ||
+        intent.binding.csrfToken !== csrfToken ||
+        intent.binding.credential !== credential
+      )
+        return { state: 'retired' };
       if (head.revisionId !== intent.expectedHeadRevisionId || head.publicationId !== intent.expectedPublicationId)
         return { state: 'conflict', status: 412 };
       const publicationId = intent.revisionId === null ? null : knowledgePublicationId;
+      if (intent.revisionId !== null) {
+        if (
+          !reviewed ||
+          reviewed.head !== head ||
+          reviewed.document.revisionId !== intent.revisionId ||
+          intent.previewSha256 !== reviewed.digest
+        )
+          return { state: 'conflict', status: 412 };
+        publicSelections.set(`${intent.documentId}/${intent.revisionId}`, reviewed.document);
+      } else {
+        for (const [id, selected] of publicSelections) {
+          if (selected.documentId === head.documentId) publicSelections.delete(id);
+        }
+      }
+      reviewed = undefined;
       heads.set(head.documentId, { ...head, publicationId });
-      if (intent.revisionId) publicSelections.set(intent.revisionId, head);
-      else publicSelections.clear();
       return {
         state: 'acknowledged',
         receipt: { documentId: head.documentId, revisionId: intent.revisionId, publicationId },
@@ -299,22 +389,15 @@ function WorkspaceExample({ scenario, locale }: { scenario: Scenario; locale: Lo
       const request = { documentId: params.id, revisionId: search.revisionId ?? null, locale };
       const open = (): KnowledgeDocumentVisit => {
         const selected = request.revisionId
-          ? sources.publicSelections.get(request.revisionId)
-          : [...sources.publicSelections.values()].at(-1);
+          ? sources.publicSelections.get(`${request.documentId}/${request.revisionId}`)
+          : [...sources.publicSelections.values()].findLast((document) => document.documentId === request.documentId);
         return {
           request,
-          sessionRevision: readerSessionSource(client).snapshot(),
-          page: selected
-            ? {
-                state: 'ready',
-                document: knowledgeAdmitted({
-                  documentId: selected.documentId,
-                  revisionId: selected.revisionId,
-                  title: selected.title,
-                  body: selected.body,
-                }),
-              }
-            : { state: 'not-found', status: 404 },
+          sessionRevision: readerSessionSource(client).publicReadSnapshot(),
+          page:
+            selected?.documentId === request.documentId
+              ? { state: 'ready', document: selected }
+              : { state: 'not-found', status: 404 },
         };
       };
       const [visit, setVisit] = useState(open);
@@ -432,36 +515,54 @@ export const NestedOutlineDraftAndBranchRecovery: Story = {
     await userEvent.type(title, 'Keep this draft while browsing');
     const navigation = await openWorkspaceOutline(canvasElement, args.locale);
     const outline = within(navigation);
+    // Browsers can separate the visible action from its screen-reader-only title suffix.
+    const titledAction = (action: string, title: string) => (name: string) =>
+      name === `${action}: ${title}` || name === `${action} : ${title}`;
+    const currentDocument = await outline.findByRole('link', {
+      name: titledAction(m.knowledge_navigation_open_document({}, options), documentTitle),
+    });
+    await expect(currentDocument).toHaveAttribute('aria-current', 'page');
+    await expect(currentDocument).toHaveAttribute(
+      'href',
+      `/knowledge/notebooks/${notebookId}/documents/${knowledgeDocumentId}`,
+    );
     await userEvent.click(
-      await outline.findByRole('button', { name: `${m.knowledge_navigation_children({}, options)}: ${documentTitle}` }),
+      await outline.findByRole('button', {
+        name: titledAction(m.knowledge_navigation_children({}, options), documentTitle),
+      }),
     );
     await userEvent.click(
       outline.getByRole('button', {
-        name: `${m.knowledge_navigation_children({}, options)}: Inspiration: the offered cup`,
+        name: titledAction(m.knowledge_navigation_children({}, options), 'Inspiration: the offered cup'),
       }),
     );
-    await expect(
-      await outline.findByRole('link', {
-        name: `${m.knowledge_navigation_open_document({}, options)}: The offered cup: scene connections`,
-      }),
-    ).toBeVisible();
+    const sibling = await outline.findByRole('link', {
+      name: titledAction(m.knowledge_navigation_open_document({}, options), 'The offered cup: scene connections'),
+    });
+    await expect(sibling).toBeVisible();
+    await expect(outline.getByText(m.knowledge_navigation_sparse({}, options))).toBeVisible();
     await userEvent.click(outline.getByRole('button', { name: m.knowledge_navigation_more({}, options) }));
+    await expect(await outline.findByText(m.knowledge_navigation_unavailable({}, options))).toBeVisible();
+    await expect(sibling).toBeVisible();
     await userEvent.click(await outline.findByRole('button', { name: m.knowledge_navigation_retry({}, options) }));
-    await expect(
-      await outline.findByRole('link', {
-        name: `${m.knowledge_navigation_open_document({}, options)}: The promise: scene connections`,
-      }),
-    ).toBeVisible();
+    const recoveredChild = {
+      name: titledAction(m.knowledge_navigation_open_document({}, options), 'The promise: scene connections'),
+    };
+    await expect(await outline.findByRole('link', recoveredChild)).toBeVisible();
     await userEvent.click(
-      outline.getByRole('button', { name: `${m.knowledge_navigation_collapse({}, options)}: ${documentTitle}` }),
+      outline.getByRole('button', { name: titledAction(m.knowledge_navigation_collapse({}, options), documentTitle) }),
     );
+    await expect(outline.queryByRole('link', recoveredChild)).toBeNull();
+    await expect(sibling).toBeVisible();
     await userEvent.click(
-      outline.getByRole('button', { name: `${m.knowledge_navigation_children({}, options)}: ${documentTitle}` }),
+      outline.getByRole('button', { name: titledAction(m.knowledge_navigation_children({}, options), documentTitle) }),
     );
-    await expect(title).toHaveValue('Keep this draft while browsing');
-    await expect(
-      outline.getByRole('link', { name: `${m.knowledge_navigation_open_document({}, options)}: ${documentTitle}` }),
-    ).toHaveAttribute('aria-current', 'page');
+    await expect(await outline.findByRole('link', recoveredChild)).toBeVisible();
+    await expect(currentDocument).toHaveAttribute('aria-current', 'page');
+    if (navigation.closest('[role="dialog"]')) await userEvent.keyboard('{Escape}');
+    const editorTitle = await canvas.findByRole('textbox', { name: m.knowledge_private_document_title({}, options) });
+    await expect(editorTitle).toBeVisible();
+    await expect(editorTitle).toHaveValue('Keep this draft while browsing');
     await expect(canvasElement.querySelector('[data-private-knowledge-visit] aside')).toBeNull();
     await expect(
       canvasElement.querySelector('[data-private-knowledge-visit] [data-shell-context-navigation]'),
@@ -500,22 +601,47 @@ export const IndependentRecovery: Story = {
 };
 export const PublicationReturn: Story = {
   tags: ['interaction'],
-  args: { scenario: 'writing' },
+  args: { scenario: 'publication' },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const options = { locale: args.locale as never };
-    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_publication_review({}, options) }));
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_confirm({}, options) }));
-    const exact = await canvas.findByRole('link', { name: m.knowledge_publication_exact({}, options) });
+    const original = await canvas.findByLabelText(m.knowledge_private_document_title({}, options), {
+      selector: 'input',
+    });
+    await expect(original).toHaveValue(documentTitle);
+    await expect(canvas.getAllByText(privateCitation).length).toBeGreaterThan(0);
+    const region = within(canvas.getByRole('region', { name: m.knowledge_publication_heading({}, options) }));
+    const review = region.getByRole('button', { name: m.knowledge_publication_review({}, options) });
+    await expect(review).toBeEnabled();
+    await expect(region.queryByRole('button', { name: m.knowledge_publication_confirm({}, options) })).toBeNull();
+    await userEvent.click(review);
+    const preview = within(await region.findByRole('region', { name: m.knowledge_publication_review({}, options) }));
+    await expect(preview.getByText(documentTitle)).toBeVisible();
+    await expect(preview.getAllByText(knowledgeOtherRevisionId).length).toBeGreaterThan(0);
+    await expect(preview.getAllByText(publicCitation).length).toBeGreaterThan(0);
+    await expect(preview.queryByText(privateCitation)).toBeNull();
+    await expect(region.queryByRole('link', { name: m.knowledge_publication_exact({}, options) })).toBeNull();
+    await userEvent.click(preview.getByRole('button', { name: m.knowledge_publication_confirm({}, options) }));
+    const exact = await region.findByRole('link', { name: m.knowledge_publication_exact({}, options) });
     await expect(exact).toHaveAttribute(
       'href',
       `/${args.locale}/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`,
     );
     await userEvent.click(exact);
     await expect(await canvas.findByText(m.knowledge_exact_kind({}, options))).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 1, name: documentTitle })).toBeVisible();
+    await expect(canvas.getAllByText(publicCitation).length).toBeGreaterThan(0);
+    await expect(canvas.queryByText(privateCitation)).toBeNull();
     await expect(canvas.queryByText(notebookId)).toBeNull();
     await expect(canvas.queryByText('Inspiration: the offered cup')).toBeNull();
-    await userEvent.click(canvas.getByRole('link', { name: m.knowledge_workspace_return_editor({}, options) }));
+    const editor = canvas.getByRole('link', { name: m.knowledge_workspace_return_editor({}, options) });
+    await expect(new URL((editor as HTMLAnchorElement).href).pathname).toMatch(
+      new RegExp(`/knowledge/notebooks/${notebookId}/documents/${knowledgeDocumentId}$`),
+    );
+    await userEvent.click(editor);
     await expect(await canvas.findByRole('heading', { level: 1, name: documentTitle })).toBeVisible();
+    await expect(
+      await canvas.findByLabelText(m.knowledge_private_document_title({}, options), { selector: 'input' }),
+    ).toHaveValue(documentTitle);
   },
 };
