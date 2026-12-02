@@ -23,6 +23,8 @@ and partition epoch. At most ten candidates and one lookahead are selected. A wi
 sparse page and does not move the raw frontier backwards. The list returns no account identifiers, other burst members,
 reporter, or content bodies.
 
+The optional [classifier](moderation-automation.md) adds revision-bound classification and triage advice to the same Board signal.
+
 Signals expire after seven days. The private hourly worker prunes the indexed due windows and signals in Board-local
 batches of up to 100. Writes do not recreate expired counting windows. Delayed pruning leaves expired rows inaccessible
 through the review endpoint.

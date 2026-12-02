@@ -55,6 +55,9 @@ const contentEnv = {
   KERNEL_AUTH_CONSENT_URL: 'https://consent.example.test/internal/v1/consents:read',
   CF_ACCESS_CLIENT_ID: 'access-client-id',
   CF_ACCESS_CLIENT_SECRET: 'access-client-secret',
+  CONTENT_MODERATION_CLASSIFIER_URL: 'https://moderation.example.test/assess',
+  CONTENT_MODERATION_CLASSIFIER_TOKEN: 'private-classifier-secret',
+  CONTENT_MODERATION_CLASSIFIER_MODEL: 'fixture-classifier',
 };
 
 type Registration = {
@@ -230,6 +233,8 @@ if (process.argv.includes('--content-registration')) {
         'content.board-slow.recovery',
         'content.board-slow.retention',
         'content.erasePostRevisions',
+        'content.publication-frequency.retention',
+        'content.moderation.assess-publication',
         KNOWLEDGE_LIFECYCLE_RESTORE_WORKFLOW,
       ]),
     );
@@ -250,6 +255,7 @@ if (process.argv.includes('--content-registration')) {
       'content_account_upload_index',
       'content_report_locator_installation',
       'content_moderation_directory',
+      'content_publication_frequency',
       'content_conversation_activity',
       'content_board_thread',
       'content_report_target',
@@ -362,6 +368,14 @@ if (process.argv.includes('--content-registration')) {
         automaticBackfill: false,
       },
       {
+        scheduleName: 'content.publication-frequency.retention.hourly',
+        workflowName: 'content.publication-frequency.retention',
+        schedule: '0 * * * *',
+        queueName: 'maintenance',
+        cronTimezone: 'UTC',
+        automaticBackfill: false,
+      },
+      {
         scheduleName: 'content.feedRetention',
         workflowName: 'content.feedRetentionSweep',
         schedule: '0 * * * *',
@@ -381,6 +395,8 @@ if (process.argv.includes('--content-registration')) {
         'content.notice-retention.page',
         'content.board-slow.recovery.page',
         'content.board-slow.retention.page',
+        'content.publication-frequency.retention.page',
+        'content.moderation.assess-publication.classify',
       ]),
     );
     expect(absenceLines(full.output)).toEqual([]);
@@ -388,6 +404,8 @@ if (process.argv.includes('--content-registration')) {
     expect(full.output).not.toContain(contentEnv.CONTENT_R2_SECRET_ACCESS_KEY);
     expect(full.output).not.toContain(contentEnv.CF_ACCESS_CLIENT_SECRET);
     expect(full.output).not.toContain(contentEnv.CONTENT_R2_ACCESS_KEY_ID);
+    expect(full.output).not.toContain(contentEnv.CONTENT_MODERATION_CLASSIFIER_TOKEN);
+    expect(full.output).not.toContain(contentEnv.CONTENT_MODERATION_CLASSIFIER_URL);
   });
 
   test('an absent storage or consent group fails closed at use and changes no media or operation state', async () => {

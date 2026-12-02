@@ -98,7 +98,7 @@ export async function listPublicationFrequencySignals(
 
   const { value: raw, anchor } = await moderationReadSnapshot(dependencies.pool, route, deadline, async (client) => {
     const { rows } = await client.query<PublicationFrequencyRow>(
-      `SELECT signal_id,post_id,thread_id,revision_id,
+      `SELECT signal_id,post_id,thread_id,revision_id,assessment,
          to_char(detected_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS detected_at
        FROM content.publication_frequency_signal
        WHERE route=$1 AND board_id=$2 AND (detected_at,signal_id)<($3::timestamptz,$4::uuid)

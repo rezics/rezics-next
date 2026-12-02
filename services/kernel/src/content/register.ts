@@ -32,6 +32,7 @@ import {
 import { createConversationActivityEffect } from './conversation-activity.ts';
 import { createPublicationFrequencyEffect } from './publication-frequency.ts';
 import { registerPublicationFrequencyRetention } from './publication-frequency-retention.ts';
+import { registerPublicationAssessmentWork } from './publication-assessment-work.ts';
 import { FEED_OPERATION_DECLARATIONS } from './feed-operation-declarations.ts';
 import { contentViewerActionResources } from './viewer-actions.ts';
 import type { ContentPool, RealmSubjectIdentityMapping } from './contract/index.ts';
@@ -230,8 +231,9 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       registerReportLocatorWork(context);
       registerModerationDirectoryWork(context);
       await registerPublicationFrequencyRetention(context);
+      const assessPublication = registerPublicationAssessmentWork(context, ambient.fetch, access, now);
       context.addEffects([
-        createPublicationFrequencyEffect(context.pool, routeKey),
+        createPublicationFrequencyEffect(context.pool, routeKey, assessPublication),
         ...contentDeclaredEffects(
           context.pool,
           context.client,

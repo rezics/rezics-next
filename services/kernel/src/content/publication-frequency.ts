@@ -8,6 +8,7 @@ import { admitWorkEventEnvelope } from './core/index.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import { moderationReadSnapshot } from './moderation-read-connection.ts';
 import { withWritableNoticeRoute } from './notices.ts';
+import type { PublicationAssessment } from './publication-assessment.ts';
 import readPublicationEvent from './read-opening-publication-event.sql';
 
 const PUBLISHED = 'com.rezics.content.post.published.v1';
@@ -28,6 +29,7 @@ export type PublicationFrequencySignal = Readonly<{
   kind: 'rapid_publication';
   windowSeconds: number;
   threshold: number;
+  assessment?: PublicationAssessment;
 }>;
 
 export type PublicationFrequencyHook = (
@@ -40,6 +42,7 @@ export type PublicationFrequencyRow = {
   thread_id: string;
   revision_id: string;
   detected_at: string;
+  assessment: PublicationAssessment | null;
 };
 
 export function publicationFrequencySignal(boardId: string, row: PublicationFrequencyRow): PublicationFrequencySignal {
@@ -53,6 +56,7 @@ export function publicationFrequencySignal(boardId: string, row: PublicationFreq
     kind: 'rapid_publication',
     windowSeconds: PUBLICATION_FREQUENCY_WINDOW_SECONDS,
     threshold: PUBLICATION_FREQUENCY_THRESHOLD,
+    ...(row.assessment === null ? {} : { assessment: row.assessment }),
   };
 }
 
