@@ -494,21 +494,20 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return result;
   }
   async function nativeAuthenticatorTransaction<T>(clientId: string, work: (connection: PoolClient) => Promise<T>) {
-    return withIssuance(clientId, async () => {
-      const connection = await database.connect();
-      try {
-        await connection.query('BEGIN');
-        await connection.query("SET LOCAL lock_timeout = '2s'");
-        const result = await work(connection);
-        await connection.query('COMMIT');
-        return result;
-      } catch (error) {
-        await connection.query('ROLLBACK');
-        throw error;
-      } finally {
-        connection.release();
-      }
-    });
+    const { adapter } = await getContext();
+    return withIssuance(clientId, () =>
+      runWithTransaction(adapter, async () => {
+        // The issuance proxy puts native adapter work and factor SQL on one
+        // connection. Better Auth's nested operations join this transaction.
+        const connection = await database.connect();
+        try {
+          await connection.query("SET LOCAL lock_timeout = '2s'");
+          return await work(connection);
+        } finally {
+          connection.release();
+        }
+      }),
+    );
   }
   async function requireAuthenticatorGrant(accountId: string, epoch: number, deadline: number) {
     if (!(await trustedAccess.authenticator?.admit(accountId, epoch, deadline)))
@@ -749,8 +748,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               if (!selected?.subjectId) throw new APIError('UNAUTHORIZED');
               const user = await ctx.context.internalAdapter.findUserById(selected.subjectId);
               if (!user) throw new APIError('UNAUTHORIZED');
-              // The session, its opening record and the opening's consent commit together or not at all.
-              await ctx.context.adapter.transaction(async () => {
+              // Session establishment joins an active ceremony transaction.
+              // A standalone operator opening owns its transaction here.
+              await runWithTransaction(ctx.context.adapter, async () => {
                 const session = await ctx.context.internalAdapter.createSession(user.id);
                 if (!session) throw new APIError('UNAUTHORIZED');
                 if (selected.opening) {
