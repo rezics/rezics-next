@@ -14,9 +14,10 @@ import {
 } from './isbn-intake';
 import { bookIsbnReturn, writeBookIsbnReturn } from './isbn-intake-history';
 
-type IntakeResult =
+type IntakeResult = { returnEdition?: string } & (
   | { state: 'idle' | 'pending' | 'invalid' | 'unknown' | 'unavailable' }
-  | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[]; returnEdition?: string };
+  | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[] }
+);
 
 export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBookIsbn }) {
   const inputId = useId();
@@ -48,16 +49,17 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         window.location.assign(subjectHref(next.edition, locale).href);
         return;
       }
+      const returned = returnEdition === undefined ? {} : { returnEdition };
       if (next.state === 'ambiguous' || next.state === 'unique') {
         setResult({
           state: 'candidates',
           isbn,
           editions: next.state === 'unique' ? [next.edition] : next.editions,
-          ...(returnEdition === undefined ? {} : { returnEdition }),
+          ...returned,
         });
         return;
       }
-      setResult(next);
+      setResult({ ...next, ...returned });
     },
     [locale, read],
   );
@@ -96,7 +98,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
   }, [lookup]);
 
   useEffect(() => {
-    if (result.state !== 'candidates' || !result.returnEdition || document.activeElement !== document.body) return;
+    if (!result.returnEdition || document.activeElement !== document.body) return;
     const link = candidates.current?.querySelector<HTMLAnchorElement>(
       `[data-isbn-edition="${result.returnEdition}"] a`,
     );

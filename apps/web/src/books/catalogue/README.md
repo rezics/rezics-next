@@ -63,7 +63,8 @@ the installed anonymous resolver. Keep the Book catalogue's browser and native r
 3. Leave through a candidate again, then withdraw that Edition from the native public ISBN result before Back.
    Verify the fresh resolver and reconstructed page return only the surviving row, Browser Back stays on Books,
    and the withdrawn row provides neither an Edition link nor a copy action. Repeat the return with
-   back-forward cache enabled and record whether `pageshow.persisted` was true for that run.
+   back-forward cache enabled and record whether `pageshow.persisted` was true for that run. When both rows are
+   withdrawn, verify the empty result takes focus if the reader has not moved it.
 
 Use the [mounted catalogue composition](../../../tests/book-library-catalogue.test.tsx) to exercise a delayed
 return read. Replace the ISBN before it settles and ensure the retired response cannot update the new input or
