@@ -6,6 +6,7 @@ import { viewerExposureLifetime, viewerExposureQuery, type ExposureReadState } f
 
 /** The site's gated operations. Controls name an operation; OpenAPI owns its group. */
 export const operationGroups = {
+  'search.profile_contributions': 'profile_search',
   'knowledge_document.public_export': 'knowledge_document.public_export',
   'knowledge_document.own_export': 'knowledge_document.own_export',
   'knowledge_document.copy': 'knowledge_document.copy',

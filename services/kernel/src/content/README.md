@@ -2734,8 +2734,9 @@ position.
 `content_author_item` effect handles thread creation, reply creation and ID-only post erasure and restoration with one
 guarded command in the author's partition per event. `actorId` supplies the author and the creation event's `activityAt`
 supplies its original creation time, including microseconds. Thread creation emits only `thread.created.v1`, whose
-`itemId` is the opening post; the index stores the thread identity instead, so the opening post is never a reply.
-Both discussion and review threads retain their kind, and replies retain their containing thread. Erasure and
+`itemId` is the opening post. The index records both the thread and opening post identities. Public reply
+lists exclude the opening post using the current thread. Both discussion and review threads retain
+their kind, and replies retain their containing thread. Erasure and
 restoration read the retained post's author by primary key in the thread's partition and release that connection before
 the author command. Missing posts and unchanged rows do nothing; receipts make committed replay inert and the source epoch
 and position guard rejects stale writes. No backfill is needed.
@@ -2763,7 +2764,9 @@ Each page reads at most four times its limit in candidates and returns a continu
 if filtering leaves the page empty. The signed keyset cursor binds account, list, thread kind, viewer and author
 partition epoch. Its keyset position is also encrypted so a skipped item's identity cannot be decoded from the
 continuation. Two disjoint index seeks handle timestamp ties and older rows within one combined scan budget;
-there is no offset. The thread index includes kind, while a separate partial reply index spans both thread kinds.
+there is no offset. The thread index includes kind, while a separate partial post index spans both thread kinds.
+[Profile contribution Search](../search/README.md#profile-contribution-search) consumes the same exact author
+keyset and tests at most 80 locators against their current Content heads before using ordinary Content disclosure.
 
 ## Sitemap feeds
 

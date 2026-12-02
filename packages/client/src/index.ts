@@ -193,6 +193,55 @@ type InstalledHostedCatalogueRoutes = SharedRoutes<
   Routes['hostedCatalogues'] & HostedActivationRoutes,
   Routes['hostedCatalogues']
 >;
+type ProfileContributionSearchBinding = {
+  ':accountId': {
+    $searchContributions: {
+      post: {
+        body: {
+          handle: string;
+          view: 'posts' | 'comments' | 'discussion';
+          text?: string;
+          realmId?: string;
+          limit?: number;
+          cursor?: string;
+        };
+        params: { accountId: string };
+        query: unknown;
+        headers: unknown;
+        response: {
+          200: {
+            hits: {
+              id: string;
+              threadId: string;
+              postId: string;
+              revisionId: string;
+              kind: 'post' | 'comment' | 'discussion';
+              title: string | null;
+              createdAt: string;
+              placeId: string;
+            }[];
+            next: string | null;
+          };
+          400: unknown;
+          401: unknown;
+          403: unknown;
+          404: unknown;
+          409: unknown;
+          503: unknown;
+        };
+        error: never;
+      };
+    };
+  };
+};
+// Prefer the native declaration after the Kernel client producer publishes this operation.
+type NativeAccountRoutes = Routes['accounts'];
+type InstalledAccountRoutes = '$searchContributions' extends keyof NativeAccountRoutes[':accountId']
+  ? NativeAccountRoutes
+  : NativeAccountRoutes & ProfileContributionSearchBinding;
+type ProfileContributionSearchCall = InstalledAccountRoutes[':accountId']['$searchContributions']['post'];
+export type ProfileContributionSearchPage = ProfileContributionSearchCall['response'][200];
+export type ProfileContributionSearchHit = ProfileContributionSearchPage['hits'][number];
 /** Producer `ImportedPreview` from kernel definition-import; SharedRoutes yields to generated emission. */
 export type ImportedPreview = {
   kind: PublicationDocumentKind;
@@ -241,12 +290,13 @@ type ClientApp = Elysia<
   DefaultMetadata,
   {
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
-      ? Omit<Routes, 'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues'> & {
+      ? Omit<Routes, 'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues' | 'accounts'> & {
           subjects: SubjectRoutes;
           zones: InstalledZoneRoutes;
           definitions: InstalledDefinitionRoutes;
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
+          accounts: InstalledAccountRoutes;
         }
       : KernelType['~Routes'][Prefix];
   }
