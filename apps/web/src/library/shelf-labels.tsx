@@ -21,9 +21,11 @@ import type { useShelfRows } from './shelf-rows';
 import type { ShelfLabelKind } from './shelf-label-request';
 import type { ShelfLabelOutcome } from './shelf-selection';
 import { PersonalShelfOrigin } from './personal-shelf-origin';
+import { SelectionReviewList } from './selection-review-view';
 
 type Controls = ReturnType<typeof useShelfRows>;
 type LabelPage = Awaited<ReturnType<typeof readSubjectLabelPage>>;
+type LabelReview = { state: 'checking' } | { state: 'unavailable' } | { state: 'reviewed'; ready: readonly string[] };
 
 /** A single current signed search page supplies both the label ID and its recognizable name. */
 export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Controls; kind?: ShelfLabelKind }) {
@@ -47,10 +49,13 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
   const requestId = useRef(0);
   const livePage = useRef<LabelPage | null>(null);
   const liveChoice = useRef('');
+  const [review, setReview] = useState<LabelReview | null>(null);
+  const liveReview = useRef<LabelReview | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
   const blocked = controls.pending || controls.labelSelectionBlocked;
-  const selected = controls.selected.join(':');
+  const selected = controls.labelTargets.map(({ subjectId }) => subjectId).join(':');
+  const selectedCount = controls.labelTargets.length;
   const searchScope = useMemo(
     () => ({}),
     [
@@ -61,6 +66,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
       controls.labelVersion,
       selected,
       controls.labelSelectionIdentity,
+      controls.labelReviewRequired,
       kind,
     ],
   );
@@ -73,12 +79,17 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
     clearTimeout(timer.current);
     timer.current = undefined;
   };
+  const updateReview = (next: LabelReview | null) => {
+    liveReview.current = next;
+    setReview(next);
+  };
   const invalidate = () => {
     scope.active = false;
     requestId.current++;
     cancelTimer();
     livePage.current = null;
     liveChoice.current = '';
+    updateReview(null);
     setPage(null);
     setChoiceId('');
   };
@@ -89,6 +100,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
     requestId.current++;
     cancelTimer();
     liveChoice.current = '';
+    updateReview(null);
     setChoiceId('');
     // Observation churn retires callbacks, but does not replay an accepted search.
     // An interrupted first read can be retried by reopening the chooser.
@@ -109,6 +121,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
     return () => {
       mounted.current = false;
       requestId.current++;
+      liveReview.current = null;
       clearTimeout(timer.current);
     };
   }, []);
@@ -118,6 +131,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
         if (scope.current()) return;
         scope.active = false;
         requestId.current++;
+        liveReview.current = null;
         clearTimeout(timer.current);
       }),
     [origin, scope],
@@ -145,6 +159,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
         .then((result) => {
           if (id !== requestId.current || !isCurrent()) return;
           liveChoice.current = '';
+          updateReview(null);
           setChoiceId('');
           const next: LabelPage = accept(result, { query }) ? result : { state: 'unavailable', labels: [] };
           livePage.current = next;
@@ -165,11 +180,41 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
   }, [searchScope]);
   const ready = isCurrent() && listAdmitted && page?.state === 'loaded' && !labelReadMessage(page.reason);
   const choice = ready ? page.labels.find((label) => label.id === choiceId) : undefined;
+  const activeReview = review === liveReview.current ? review : null;
+  const reviewed = activeReview?.state === 'reviewed' ? activeReview : null;
+  const checking = activeReview?.state === 'checking';
+  const readyIds = reviewed ? new Set(reviewed.ready) : null;
+  const confirmationCount = reviewed ? reviewed.ready.length : selectedCount;
+  const needsReview = controls.labelReviewRequired && !reviewed?.ready.length;
+  const canUseChoice = () =>
+    retainedCurrent() &&
+    !!choice &&
+    choice.id === liveChoice.current &&
+    selectedCount > 0 &&
+    !blocked &&
+    controls.captureLabel(kind)();
+  async function reviewChoice() {
+    if (!canUseChoice() || liveReview.current?.state === 'checking') return;
+    const acceptedTargets = new Set(controls.labelTargets.map(({ subjectId }) => subjectId));
+    const attempt: LabelReview = { state: 'checking' };
+    updateReview(attempt);
+    const current = () => canUseChoice() && liveReview.current === attempt;
+    try {
+      const ready = await controls.reviewSelectedLabel(kind);
+      if (!current()) return;
+      if (ready === undefined) updateReview(null);
+      else if (new Set(ready).size !== ready.length || ready.some((subjectId) => !acceptedTargets.has(subjectId)))
+        updateReview({ state: 'unavailable' });
+      else updateReview({ state: 'reviewed', ready });
+    } catch {
+      if (current()) updateReview({ state: 'unavailable' });
+    }
+  }
   const acceptedMore = useRef<LabelPage | null>(null);
   if (!(removing ? controls.labelRemoveAdmitted : controls.labelWriteAdmitted)) return null;
   return (
     <Dialog open={open && isCurrent()} onOpenChange={changeOpen}>
-      <DialogTrigger render={<Button variant="outline" disabled={blocked || !controls.selected.length} />}>
+      <DialogTrigger render={<Button variant="outline" disabled={blocked || !selectedCount} />}>
         {heading}
       </DialogTrigger>
       {open && isCurrent() ? (
@@ -226,6 +271,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
                         disabled={blocked}
                         onCheckedChange={(checked) => {
                           if (retainedCurrent() && !blocked) {
+                            updateReview(null);
                             liveChoice.current = checked ? label.id : '';
                             setChoiceId(liveChoice.current);
                           }
@@ -256,6 +302,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
                     const unavailable: LabelPage = { state: 'unavailable', labels: [] };
                     requestId.current++;
                     liveChoice.current = '';
+                    updateReview(null);
                     livePage.current = unavailable;
                     setChoiceId('');
                     setPage(unavailable);
@@ -269,6 +316,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
                   acceptedMore.current = null;
                   requestId.current++;
                   liveChoice.current = '';
+                  updateReview(null);
                   livePage.current = result;
                   setChoiceId('');
                   setPage(result);
@@ -276,34 +324,56 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
               />
             </div>
           )}
-          {choice ? (
+          {choice && confirmationCount > 0 ? (
             <p role="status" className="break-words">
               {removing
-                ? m.library_selected_labels_remove_confirm({ name: choice.name, count: controls.selected.length })
-                : m.library_selected_labels_confirm({ name: choice.name, count: controls.selected.length })}
+                ? m.library_selected_labels_remove_confirm({ name: choice.name, count: confirmationCount })
+                : m.library_selected_labels_confirm({ name: choice.name, count: confirmationCount })}
             </p>
+          ) : null}
+          {choice && activeReview ? (
+            <>
+              {checking ? <p role="status">{m.library_selected_labels_rechecking()}</p> : null}
+              {activeReview.state === 'unavailable' ? (
+                <p role="alert">{m.library_subject_label_unavailable()}</p>
+              ) : null}
+              <SelectionReviewList
+                items={controls.labelTargets.map((target) =>
+                  readyIds && !readyIds.has(target.subjectId)
+                    ? { ...target, stateLabel: m.library_selected_labels_invalid() }
+                    : target,
+                )}
+                labelledBy={m.library_selection_review_title()}
+              />
+            </>
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => changeOpen(false)}>
               {m.library_collection_cancel()}
             </Button>
-            <Button
-              disabled={!choice || blocked || !controls.selected.length}
-              onClick={() => {
-                if (
-                  !retainedCurrent() ||
-                  !choice ||
-                  choice.id !== liveChoice.current ||
-                  blocked ||
-                  !controls.captureLabel(kind)()
-                )
-                  return;
-                void controls.assignSelectedLabel(choice, kind);
-                changeOpen(false);
-              }}
-            >
-              {removing ? m.library_selected_labels_remove_apply() : m.library_selected_labels_apply()}
-            </Button>
+            {needsReview ? (
+              <Button
+                disabled={!choice || blocked || !selectedCount}
+                aria-disabled={checking || undefined}
+                onClick={() => void reviewChoice()}
+              >
+                {m.library_selection_review()}
+              </Button>
+            ) : (
+              <Button
+                disabled={!choice || blocked || !confirmationCount}
+                onClick={() => {
+                  if (!choice || !canUseChoice()) return;
+                  if (controls.labelReviewRequired) {
+                    if (!reviewed?.ready.length || liveReview.current !== reviewed) return;
+                    void controls.assignSelectedLabel(choice, kind, reviewed.ready);
+                  } else void controls.assignSelectedLabel(choice, kind);
+                  changeOpen(false);
+                }}
+              >
+                {removing ? m.library_selected_labels_remove_apply() : m.library_selected_labels_apply()}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       ) : null}
@@ -315,6 +385,7 @@ const outcomeLabels: Record<ShelfLabelOutcome['status'], () => string> = {
   assigned: () => m.library_selected_labels_assigned(),
   removed: () => m.library_subject_label_removed_status(),
   unchanged: () => m.library_selected_labels_absent(),
+  invalid: () => m.library_selected_labels_invalid(),
   conflicted: () => m.library_selection_conflicted(),
   failed: () => m.library_selection_failed(),
   unknown: () => m.library_selection_unknown_label(),
