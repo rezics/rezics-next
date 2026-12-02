@@ -141,11 +141,9 @@ function launchLauncher(stack: Stack, directory: string, query: string, revoke: 
       throw error;
     }
   })();
-  const output = Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    watchPrompt(child.stderr, stack.issuer, code.resolve),
-  ]);
+  const stdout = new Response(child.stdout).text();
+  const stderr = watchPrompt(child.stderr, stack.issuer, code.resolve);
+  const output = Promise.all([child.exited, stdout, stderr]);
   void output.catch(() => {});
   return {
     async code() {
@@ -166,8 +164,11 @@ function launchLauncher(stack: Stack, directory: string, query: string, revoke: 
     },
     async close() {
       stop.abort();
-      await forwarder.stop(true);
-      await output.catch(() => {});
+      try {
+        await forwarder.stop(true);
+      } finally {
+        await Promise.allSettled([child.exited, stdout, stderr]);
+      }
     },
   };
 }
