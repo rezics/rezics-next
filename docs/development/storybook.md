@@ -51,6 +51,36 @@ bun test apps/web/tests/library-page-smoke.test.ts
 The Web landing integration check selects this command for changes under `apps/web`, `packages/ui`, and
 `packages/document`.
 
+## Choosing Storybook features
+
+Use typed CSF stories for reproducible states. Use shared args for defaults, decorators for providers and story-level
+setup with cleanup for fixture state. Retain stable IDs for shared links. Build named stories for outcomes that should
+be reviewed or tested on their own, and give the reviewer Controls for variations within each outcome.
+[Story format](https://storybook.js.org/docs/writing-stories/component-story-format),
+[decorators](https://storybook.js.org/docs/writing-stories/decorators),
+[interaction tests](https://storybook.js.org/docs/writing-tests/interaction-testing).
+
+Storybook 11 recommends CSF 4 factories for typed composition. When changing a story family to use them, verify its
+index, Docs/source and browser tests together. Use the installed `migrate --list` and `doctor` for supported mechanical
+changes and version diagnostics. Review codemod output and check IDs before landing it.
+[Migration guide](https://storybook.js.org/docs/11/releases/migration-guide),
+[CLI options](https://storybook.js.org/docs/api/cli-options).
+
+| Tool                                      | Use in REZICS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Args and Controls                         | Describe real inputs with `argTypes`. Prefer scalar args with named presets for large data and map them to fixtures in the story. Use `useArgs` when a controlled input must stay in sync with the panel. [Controls](https://storybook.js.org/docs/essentials/controls), [args](https://storybook.js.org/docs/writing-stories/args).                                                                                                                                                                                                                                                           |
+| Actions                                   | Add `fn()` callbacks for meaningful events and payloads, such as the chosen item or the submitted value. Assert the callback in `play` when it is part of the behavior contract. [Actions](https://storybook.js.org/docs/essentials/actions).                                                                                                                                                                                                                                                                                                                                                  |
+| Fixtures, loaders and mocks               | Use the existing PageStory, recording and fake Kernel seams for routed stories. Use loaders when a story needs asynchronous preparation and restore story-owned state on exit. Use module mocks for isolated dependencies. Storybook documents MSW for HTTP interception when a catalogue uses it. [Loaders](https://storybook.js.org/docs/writing-stories/loaders), [module mocks](https://storybook.js.org/docs/writing-stories/mocking-data-and-modules/mocking-modules), [network mocks](https://storybook.js.org/docs/writing-stories/mocking-data-and-modules/mocking-network-requests). |
+| Toolbar and globals                       | Change actual theme, locale and viewport without changing the fixture. Keep viewer permissions and data with the story. The canvas backdrop is useful for isolated transparent artwork. [Globals](https://storybook.js.org/docs/essentials/toolbars-and-globals), [Viewport](https://storybook.js.org/docs/essentials/viewport), [Backgrounds](https://storybook.js.org/docs/essentials/backgrounds).                                                                                                                                                                                          |
+| Measure, Outline and Highlight            | Measure spacing and bounds in the canvas, outline element boxes, or highlight a targeted DOM element during diagnosis. Reproduce a regression with an assertion or capture. [Measure and Outline](https://storybook.js.org/docs/essentials/measure-and-outline), [Highlight](https://storybook.js.org/docs/essentials/highlight).                                                                                                                                                                                                                                                              |
+| Docs, MDX and Code Panel                  | Use Autodocs for stable component APIs and practical examples. Use MDX for a workflow, tradeoffs or fixture provenance. Enable the Code Panel where the story source helps a consumer reuse the component. [Autodocs](https://storybook.js.org/docs/writing-docs/autodocs), [MDX](https://storybook.js.org/docs/writing-docs/mdx), [Code Panel](https://storybook.js.org/docs/writing-docs/code-panel).                                                                                                                                                                                        |
+| Index, tags and sharing                   | Use exact IDs from the index for links and sidebar names for browsing. Compose the shared UI catalogue, and share the revision, story, args and globals for a review. Include a design or embed link when it directly helps the reviewer. [Tags](https://storybook.js.org/docs/writing-stories/tags), [composition](https://storybook.js.org/docs/sharing/storybook-composition), [embedding](https://storybook.js.org/docs/sharing/embed), [design integrations](https://storybook.js.org/docs/sharing/design-integrations).                                                                  |
+| `play`, Interactions and Vitest           | Test a concrete outcome using accessible locators, await user actions and assertions, and inspect their steps in Interactions. Use the addon to run selected stories in the browser. Compose a portable story when an existing outside test needs the same setup. [Interactions](https://storybook.js.org/docs/writing-tests/interaction-testing), [Vitest](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon), [portable stories](https://storybook.js.org/docs/api/portable-stories/portable-stories-vitest).                                                            |
+| Accessibility, visual and coverage checks | Use the Accessibility panel and automated axe results, then exercise keyboard and focus behavior. Capture stable visual states at real browser widths. Use snapshots for small structural contracts and coverage to find paths the tests never exercise. [Accessibility](https://storybook.js.org/docs/writing-tests/accessibility-testing), [visual tests](https://storybook.js.org/docs/writing-tests/visual-testing), [snapshots](https://storybook.js.org/docs/writing-tests/snapshot-testing), [coverage](https://storybook.js.org/docs/writing-tests/test-coverage).                     |
+
+Use the repository's [verification workflow](verification.md) to select and record browser, visual and native checks.
+Add an external addon or service when a proven review or test requirement needs it.
+
 ## Collection size and layout
 
 For a collection that grows with account activity, membership or catalogue size, publish a sparse scenario and a
@@ -137,10 +167,30 @@ and retain its terminal result. Smoke, interaction and visual checks run indepen
 
 ## Agent access
 
-Use your worktree's local Storybook to read components, stories and docs, preview stories and test uncommitted
-changes through MCP. Use a browser for behaviour MCP does not cover. Prefer `apps/web/scripts/screenshots.ts` for
-visual captures. A published catalogue may serve read-only documentation through `@storybook/mcp`. Develop against
-the local catalogue.
+Use your worktree's local Storybook for uncommitted changes. Storybook 11 supplies the `component-docs`,
+`write-stories`, `test-stories` and `ui-review` skills. Read the installed skill for the task and apply it to the
+repository's catalogue and fixture conventions. The CLI and MCP expose the same workflows. From `apps/web` or
+`packages/ui`, run the installed CLI to discover the available commands and options.
+[Storybook 11](https://storybook.js.org/blog/storybook-11/),
+[agent setup](https://storybook.js.org/docs/ai/connect).
+
+```sh
+./node_modules/.bin/storybook skills write-stories
+./node_modules/.bin/storybook tools --help
+./node_modules/.bin/storybook tools docs list
+./node_modules/.bin/storybook tools stories changed
+./node_modules/.bin/storybook tools test run --changed
+```
+
+Use `docs show` or `docs show-story` with returned IDs to inspect APIs and usage. Check that change discovery
+includes the affected stories. Use `stories find-by-component` or a targeted file when changes to a fixture, token
+or shared helper cannot be traced automatically. Tests can run by story ID or file. Follow the repository's
+browser verification workflow for recorded acceptance.
+
+Use `stories preview` on a running worktree catalogue for a direct canvas link. Use `review create` to group
+affected components and their page callers for human review. Give these commands the exact worktree server port.
+Use a browser to verify the actual rendered state. Prefer `apps/web/scripts/screenshots.ts` for retained captures.
+A published catalogue may serve read-only documentation through `@storybook/mcp`.
 
 Use the full Web catalogue for canonical review links. For joint Zone review, keep stories, fixtures and assets in one
 integration worktree with one full Web process. A scoped configuration can shorten an isolated check. Reuse preview
@@ -197,7 +247,7 @@ The patch is registered in the root `patchedDependencies`; remove it when upstre
 extraction and retains every source file's stories for shared IDs. The focused default-composition regression is
 `apps/web/tests/storybook-local-manifest.test.ts`.
 Do not enable `experimentalReactComponentMeta` with the pinned TypeScript 7 package: it lacks the legacy compiler
-API (`ts.sys`) required by this alpha's component-meta generator, which otherwise returns component errors without
+API (`ts.sys`) required by the pinned component-meta generator, which otherwise returns component errors without
 props. Neither server-side docgen nor that experimental flag provides a working substitute with these pins.
 A pinned Storybook core patch completes legacy manifest writes before the static preview that consumes them.
 The static Web preview reuses those extracted props for its declared components rather than traversing all

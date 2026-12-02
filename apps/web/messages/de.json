@@ -13064,6 +13064,8 @@
   "subject_relation_unavailable": "Diese Beziehung ist nicht verfügbar.",
   "subject_relations": "Beziehungen",
   "subject_relations_more": "Weitere Beziehungen",
+  "subject_review_profile_followers": "{count} Follower",
+  "subject_review_profile_reviews": "{count} Rezensionen",
   "subject_reviews": "Rezensionen",
   "subject_reviews_empty": "Noch keine Rezensionen.",
   "subject_reviews_unavailable": "Rezensionen sind noch nicht offen. Sobald sie offen sind, kannst du die erste schreiben.",

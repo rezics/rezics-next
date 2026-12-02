@@ -90,9 +90,8 @@ export function Gallery({
             const x = touch.clientX - start.x;
             const y = touch.clientY - start.y;
             if (Math.abs(x) < 44 || Math.abs(x) <= Math.abs(y)) return;
-            event.preventDefault();
             const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-            selectOffset(x < 0 !== rtl ? 1 : -1);
+            selectOffset((x < 0) !== rtl ? 1 : -1);
           }}
           onTouchCancel={() => {
             touchStart.current = null;

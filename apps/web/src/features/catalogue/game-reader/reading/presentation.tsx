@@ -24,7 +24,7 @@ export function GameLeadFacts() {
   return useContext(GameLeadContext);
 }
 
-const leadProperties = ['schema:datePublished', 'schema:gamePlatform', 'wdt:P178', 'schema:publisher'];
+const leadProperties = ['wdt:P178', 'schema:publisher', 'schema:datePublished'];
 
 export function GameLeadFactRows({
   page,
@@ -64,9 +64,9 @@ export function GameLeadFactRows({
           }
           label={field.label.text || m.subject_value_unlabelled({}, { locale: locale as never })}
           labelLang={field.label.lang ?? undefined}
-          className="sm:grid-cols-[minmax(5.5rem,2fr)_minmax(0,3fr)]"
+          className="grid-cols-[max-content_minmax(0,1fr)] gap-x-3 py-1.5 sm:grid-cols-[minmax(6.25rem,2fr)_minmax(0,3fr)]"
         >
-          <ul className="flex min-w-0 flex-wrap gap-x-3 gap-y-1" role="list">
+          <ul className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 [&_a]:min-h-6 [&_a]:p-0" role="list">
             {field.statements.map((statement) => (
               <li key={statement.id} className="min-w-0">
                 <GameFactValue

@@ -204,7 +204,7 @@ export function CollectionBrowseRow({
 
 function PreviewStrip({ members }: { members: readonly LibrarySubject[] }) {
   return (
-    <ul className="grid min-w-0 grid-cols-3 gap-3">
+    <ul className="grid min-w-0 grid-cols-[repeat(3,minmax(0,7rem))] gap-3">
       {members.slice(0, 3).map((subject, index) => {
         const title = displayLibraryTitle(subject.label, getLocale()).text;
         const href = subjectHref({ id: subject.id, label: title }, getLocale());
@@ -238,8 +238,10 @@ export function CollectionPreview({ collection, menu }: { collection: Collection
       title={title}
       {...(href !== undefined ? { href } : {})}
       data-collection-preview={collection.id}
+      className="[&_[data-content-item-slot=trailing]]:pointer-events-none"
       metadata={<CollectionFacts collection={collection} />}
       actions={menu}
+      railPlacement="beside"
       trailing={<ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" />}
       preview={
         <ListRowControl>

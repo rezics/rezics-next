@@ -127,7 +127,7 @@ export function CoverCard({
   const secondaryContent = meta ?? secondary;
   const titleClass = credit
     ? 'block text-base leading-snug font-semibold wrap-anywhere'
-    : 'block text-center text-xs leading-snug font-semibold wrap-anywhere';
+    : 'block w-full justify-center text-center text-xs leading-snug font-semibold wrap-anywhere';
   const image = (
     <Cover
       {...cover}
@@ -231,7 +231,8 @@ export function CoverCard({
               title={small ? title : undefined}
               onClick={onClick}
               data-slot="cover-card-title"
-              className={`${titleClass} outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
+              // Anchor the stretched link to the tile even inside a row's independent controls.
+              className={`${titleClass} static! outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
             >
               {title}
             </ContentItemTitleLink>

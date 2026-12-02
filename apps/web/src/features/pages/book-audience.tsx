@@ -121,7 +121,7 @@ export function BookFriendsFollowing({ subjectId }: AudienceProps) {
               trigger={
                 <Button
                   variant="link"
-                  className="min-h-9 h-auto min-w-0 justify-start px-0 text-start whitespace-normal"
+                  className="min-h-9 h-auto min-w-0 justify-start px-0 text-start whitespace-normal underline"
                 >
                   {labels.recommend}
                 </Button>
