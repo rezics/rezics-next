@@ -39,7 +39,13 @@ import { isRejectedEditionDate } from './correction-resubmission';
 export type CandidateTransport = {
   /** Explicit fixture observation; production inherits the prepared session boundary. */
   reader?: string;
-  read: (property?: string, cursor?: string, session?: string, work?: CandidateWork) => Promise<CandidateRead>;
+  read: (
+    property?: string,
+    cursor?: string,
+    session?: string,
+    work?: CandidateWork,
+    slot?: CandidateSlot,
+  ) => Promise<CandidateRead>;
   confirm: (command: CandidateCommand, work?: CandidateWork) => Promise<CandidateResult>;
 };
 
@@ -249,7 +255,7 @@ function CandidateReviewLive({
     setCandidate(undefined);
     setResult(undefined);
     try {
-      const next = await transport.read(field || undefined, cursor, session.current, work);
+      const next = await transport.read(field || undefined, cursor, session.current, work, slot);
       if (!work.live()) return;
       if (!next.ok) {
         setFailure(next);
@@ -384,7 +390,7 @@ function CandidateReviewLive({
     try {
       let prepared = current;
       if (actionObservationRequired && !request.current) {
-        const latest = await transport.read(property, undefined, session.current, work);
+        const latest = await transport.read(property, undefined, session.current, work, slot);
         if (!work.live()) return;
         if (!latest.ok) {
           if (!isContextReview && (latest.clearPrivate || latest.reason === 'denied')) withdrawPrivateReview();

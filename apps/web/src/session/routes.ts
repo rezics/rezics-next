@@ -9,13 +9,16 @@ import {
   cookie,
   LOGIN_COOKIE,
   LOGIN_SECONDS,
+  loginReturnCookieName,
   randomId,
+  RECOVERY_RETURN_COOKIE,
+  RECOVERY_RETURN_SECONDS,
   SESSION_COOKIE,
   SESSION_SECONDS,
   setCookie,
   validId,
 } from './cookies.ts';
-import { LOGIN_RETURN_COOKIE, recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
+import { decodeRecoveryReturn, recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
 import { accountSwitchReturnTarget, returnTarget } from './return-target';
 import {
   nativeHandoffCompletePath,
@@ -49,6 +52,9 @@ function oidcFailureNames(error: unknown): string {
 
 async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const url = new URL(request.url);
+  const resumeRecovery = url.searchParams.has('resume_recovery');
+  if (resumeRecovery && (url.searchParams.size !== 1 || url.searchParams.get('resume_recovery') !== '1'))
+    throw invalid();
   const sharedLinksEnabled = env.NATIVE_SHARED_LINKS_ENABLED === 'true';
   const native = nativeLoginBinding(url, env.NATIVE_SIGN_IN_ORIGIN, sharedLinksEnabled);
   const switches = url.searchParams.getAll('switch_account');
@@ -58,7 +64,9 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     (native || switches.length !== 1 || switches[0] !== '1' || url.searchParams.getAll('return_to').length > 1)
   )
     throw invalid();
-  const target = url.searchParams.get('return_to');
+  const target = resumeRecovery
+    ? (decodeRecoveryReturn(cookie(request, RECOVERY_RETURN_COOKIE), url.origin) ?? null)
+    : url.searchParams.get('return_to');
   const returnTo = native
     ? nativeReturnTarget(target ?? '', url.origin, sharedLinksEnabled)
     : switchAccount
@@ -78,12 +86,14 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
     code_challenge_method: 'S256',
   });
-  const location = switchAccount ? new URL(`/login${authorization.search}`, env.AUTH_ISSUER) : authorization;
+  const chooseAccount = switchAccount || resumeRecovery;
+  const location = chooseAccount ? new URL(`/login${authorization.search}`, env.AUTH_ISSUER) : authorization;
   // The Auth login page consumes this choice and removes it before resuming ordinary /authorize.
-  if (switchAccount) location.searchParams.set('prompt', 'select_account');
+  if (chooseAccount) location.searchParams.set('prompt', 'select_account');
   const id = randomId();
   await env.SESSIONS.get(env.SESSIONS.idFromName(`login:${id}`)).create({
     kind: 'login',
+    origin: url.origin,
     state,
     nonce,
     verifier,
@@ -92,28 +102,41 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     expiresAt: Date.now() + LOGIN_SECONDS * 1000,
   });
   const response = redirect(location.href, 302);
-  if (switchAccount) response.headers.set('referrer-policy', 'no-referrer');
+  if (chooseAccount) response.headers.set('referrer-policy', 'no-referrer');
+  const recoveryPath = encodeURIComponent(safeRecoveryReturn(returnTo, url.origin) ?? '/');
+  const previous = cookie(request, LOGIN_COOKIE);
+  if (validId(previous)) response.headers.append('set-cookie', clearCookie(loginReturnCookieName(previous)));
   response.headers.append('set-cookie', setCookie(LOGIN_COOKIE, id, LOGIN_SECONDS));
-  response.headers.append(
-    'set-cookie',
-    setCookie(LOGIN_RETURN_COOKIE, safeRecoveryReturn(returnTo, url.origin) ?? '/', LOGIN_SECONDS),
-  );
+  response.headers.append('set-cookie', setCookie(loginReturnCookieName(id), recoveryPath, LOGIN_SECONDS));
+  // Each resume keeps the ordinary Website hint's original lifetime.
+  if (!native && !switchAccount && !resumeRecovery)
+    response.headers.append('set-cookie', setCookie(RECOVERY_RETURN_COOKIE, recoveryPath, RECOVERY_RETURN_SECONDS));
   return response;
 }
 
 async function callback(request: Request, env: SessionEnv): Promise<Response> {
-  const id = cookie(request, LOGIN_COOKIE);
-  if (!validId(id)) throw invalid();
-  const transaction = await env.SESSIONS.get(env.SESSIONS.idFromName(`login:${id}`)).takeLogin();
   const url = new URL(request.url);
+  const id = cookie(request, LOGIN_COOKIE);
+  const [state, ...extraStates] = url.searchParams.getAll('state');
+  if (!validId(id) || !state || extraStates.length) throw invalid();
+  const codes = url.searchParams.getAll('code');
+  const errors = url.searchParams.getAll('error');
   if (
-    !transaction ||
-    url.searchParams.getAll('state').length !== 1 ||
-    url.searchParams.get('state') !== transaction.state ||
-    (transaction.native &&
-      (transaction.native.origin !== url.origin || transaction.native.origin !== env.NATIVE_SIGN_IN_ORIGIN))
+    !(codes.length === 1 && codes[0] && errors.length === 0) &&
+    !(errors.length === 1 && errors[0] && codes.length === 0)
   )
     throw invalid();
+
+  const transaction = await env.SESSIONS.get(env.SESSIONS.idFromName(`login:${id}`)).takeLogin(state, url.origin);
+  if (!transaction) throw invalid();
+
+  const response = await completeLogin(url, env, transaction).catch((error) => problemResponse(error));
+  // The shared selector expires or is replaced by sign-in. A delayed callback can clear only its own hint.
+  response.headers.append('set-cookie', clearCookie(loginReturnCookieName(id)));
+  return response;
+}
+
+async function completeLogin(url: URL, env: SessionEnv, transaction: Login): Promise<Response> {
   if (transaction.native) {
     nativeReturnTarget(transaction.returnTo, url.origin, env.NATIVE_SHARED_LINKS_ENABLED === 'true');
   }
@@ -169,7 +192,9 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
     appLink.searchParams.set('grant', grant);
     return redirect(appLink.href);
   }
-  return startWebsiteSession(env, session, transaction.returnTo);
+  const response = await startWebsiteSession(env, session, transaction.returnTo);
+  response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
+  return response;
 }
 
 async function startWebsiteSession(env: SessionEnv, session: Session, returnTo: string): Promise<Response> {
@@ -247,6 +272,7 @@ async function signOut(
   }
   const response = redirect(location);
   response.headers.append('set-cookie', clearCookie(SESSION_COOKIE));
+  response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
   return response;
 }
 
@@ -277,10 +303,6 @@ export async function authRequest(
     else response = problemResponse(invalid());
   } catch (error) {
     response = problemResponse(error);
-  }
-  if (path === '/auth/callback') {
-    response.headers.append('set-cookie', clearCookie(LOGIN_COOKIE));
-    response.headers.append('set-cookie', clearCookie(LOGIN_RETURN_COOKIE));
   }
   response.headers.set('cache-control', 'private, no-store');
   if (path === '/auth/callback' || path === nativeHandoffReturnPath || path === nativeHandoffCompletePath)

@@ -2,10 +2,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { locales, localizeUrl, type Locale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import { cookie } from '../../session/cookies.ts';
+import { cookie, LOGIN_COOKIE, loginReturnCookieName, validId } from '../../session/cookies.ts';
+import { websiteRecoverySignInPath } from '../../session/return-target';
 import {
+  decodeRecoveryReturn,
   DEPENDENCY_UNAVAILABLE_CODE,
-  LOGIN_RETURN_COOKIE,
   recoveryReturnLocale,
   safeRecoveryReturn,
 } from '../../session/unavailable';
@@ -93,7 +94,10 @@ function recoveryPath(request: Request, intent: DocumentFailureIntent): string |
     const values = url.searchParams.getAll('return_to');
     return values.length === 1 ? safeRecoveryReturn(values[0], url.origin) : undefined;
   }
-  if (intent === 'callback') return safeRecoveryReturn(cookie(request, LOGIN_RETURN_COOKIE), url.origin);
+  if (intent === 'callback') {
+    const id = cookie(request, LOGIN_COOKIE);
+    return validId(id) ? decodeRecoveryReturn(cookie(request, loginReturnCookieName(id)), url.origin) : undefined;
+  }
   const referer = request.headers.get('referer');
   if (!referer) return undefined;
   try {
@@ -204,10 +208,11 @@ export async function adaptUnavailableDocument(
     retryable: failure.retryable,
     ...(retryAfter ? { headers: { 'retry-after': retryAfter } } : {}),
   });
-  const retryHref =
-    intent !== 'command' && policy.allowed && !policy.deferred
-      ? `/auth/sign-in?return_to=${encodeURIComponent(returnTarget)}`
-      : undefined;
+  const resumingRecovery = intent === 'sign-in' && url.pathname + url.search === websiteRecoverySignInPath;
+  const signInRetry = resumingRecovery
+    ? websiteRecoverySignInPath
+    : `/auth/sign-in?return_to=${encodeURIComponent(returnTarget)}`;
+  const retryHref = intent !== 'command' && policy.allowed && !policy.deferred ? signInRetry : undefined;
   const retryDelay = retryHref ? policy.delay : 0;
   const recovery = !policy.allowed
     ? m.route_retry_unavailable({}, { locale })

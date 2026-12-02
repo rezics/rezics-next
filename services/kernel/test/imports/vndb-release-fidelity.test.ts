@@ -320,7 +320,7 @@ test('production operator imports authored VNDB release dates, states and work c
       Object.fromEntries(subjects),
     );
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
-    await acceptAdopt(workId!, 'schema:keywords');
+    await acceptAdopt(workId!, 'schema:keywords', { target: statusId });
     await acceptAdopt(exactId!, 'schema:datePublished');
     await acceptAdopt(exactId!, 'schema:exampleOfWork', { target: workId! });
     await acceptAdopt(monthId!, 'schema:datePublished');
@@ -424,7 +424,7 @@ test('production operator imports authored VNDB release dates, states and work c
       destination: { origin: 'https://kernel.import.test' },
     });
     const kindPage = await editor.http(
-      `/v1/subjects/${workId}/candidates?${new URLSearchParams({ property: 'schema:keywords', context: globalContext, limit: '100' })}`,
+      `/v1/subjects/${workId}/candidates?${new URLSearchParams({ property: 'schema:keywords', target: statusId, context: globalContext, limit: '100' })}`,
     );
     const kindCandidates = (kindPage.body as { candidates: Candidate[] }).candidates.filter((item) => !item.retracted);
     expect(kindCandidates.filter((item) => item.statement.value.content === statusId).length).toBeLessThanOrEqual(1);

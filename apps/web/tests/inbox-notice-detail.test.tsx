@@ -1,5 +1,6 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
+import userEvent from '@testing-library/user-event';
 import { act, createElement } from 'react';
 import type { NoticeInboxItem } from '@rezics/client';
 import { createKernelClient } from '@rezics/client';
@@ -359,6 +360,103 @@ test('geographic notices open only the admitted Subject and do not accept privat
   ).toThrow();
 });
 
+async function mountFilteredNotice(cursor: string) {
+  const cache = new QueryClient();
+  cache.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'token' });
+  const parent = createRootRoute();
+  const detail = detailRoute.update({ path: '/en/inbox/notice', getParentRoute: () => parent } as never);
+  const inbox = inboxRoute.update({ path: '/en/inbox', getParentRoute: () => parent } as never);
+  const router = createRouter({
+    routeTree: parent.addChildren([detail, inbox]),
+    history: createMemoryHistory({
+      initialEntries: [
+        `/en/inbox/notice?${new URLSearchParams({ noticeId: 'notice-1', selection: 'unread', kind: 'mention', cursor })}`,
+      ],
+    }),
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const tick = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+  await router.load();
+  await act(async () =>
+    root.render(
+      performanceAmbientTree(
+        createElement(QueryClientProvider, { client: cache }, createElement(RouterProvider, { router })),
+      ),
+    ),
+  );
+  const waitForText = async (label: string) => {
+    for (let i = 0; i < 15 && !host.textContent?.includes(label); i++) await tick();
+    expect(host.textContent).toContain(label);
+  };
+  return {
+    host,
+    router,
+    tick,
+    waitForText,
+    async unmount() {
+      await act(async () => root.unmount());
+      cache.clear();
+      host.remove();
+    },
+  };
+}
+
+for (const outcome of ['post', 'filtered Inbox', 'moved focus', 'pointer'] as const) {
+  test(`acknowledging a notice preserves the reader's focus choice: ${outcome}`, async () => {
+    const response = Promise.withResolvers<Response>();
+    const writes: string[] = [];
+    const item = notice({ kind: 'mention' });
+    if (outcome === 'filtered Inbox') item.actions.open = null;
+    detailKernel = createKernelClient('https://kernel.test', {
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        if (request.method === 'GET' && path === '/v1/accounts/alice/notifications/notice-1')
+          return Response.json({ viewer: { state: 'current' }, notice: item });
+        if (request.method !== 'POST') throw new Error(`Unexpected notice request ${request.method} ${path}`);
+        writes.push(path);
+        return response.promise;
+      }) as typeof fetch,
+    });
+    const view = await mountFilteredNotice('old+/cursor=');
+    const user = userEvent.setup({ document });
+    try {
+      await view.waitForText(m.inbox_notice_mark_seen());
+      const mark = view.host.querySelector<HTMLButtonElement>('[data-inbox-notice-action]')!;
+      const back = view.host.querySelector<HTMLAnchorElement>('a')!;
+      const post = view.host.querySelector<HTMLAnchorElement>('a[href*="#post-post-1"]');
+      expect(back.getAttribute('href')).toBe('/en/inbox?selection=unread&kind=mention&cursor=old%2B%2Fcursor%3D');
+      if (outcome === 'filtered Inbox') expect(post).toBeNull();
+      else expect(post).not.toBeNull();
+
+      mark.focus();
+      await act(async () => (outcome === 'pointer' ? user.click(mark) : user.keyboard('{Enter}')));
+      await view.waitForText(m.inbox_notice_marking_seen());
+      expect(document.activeElement).toBe(mark);
+      expect(mark.getAttribute('aria-disabled')).toBe('true');
+      await act(async () => user.keyboard('{Enter}'));
+      expect(writes).toEqual(['/v1/accounts/alice/notifications/notice-1:markSeen']);
+      if (outcome === 'moved focus') {
+        await act(async () => user.tab({ shift: true }));
+        expect(document.activeElement).toBe(back);
+      }
+
+      await act(async () => response.resolve(new Response(null, { status: 204 })));
+      await view.waitForText(m.inbox_notice_marked_seen());
+      if (outcome === 'pointer') {
+        expect(document.activeElement).not.toBe(post);
+        expect(document.activeElement).not.toBe(back);
+      } else {
+        expect(document.activeElement).toBe(outcome === 'post' ? post : back);
+      }
+    } finally {
+      await view.unmount();
+    }
+  });
+}
+
 test('Back to Inbox reopens the exact Unread Mention window for the current viewer', async () => {
   const cursor = 'old+/cursor=';
   const listRequests: URL[] = [];
@@ -378,34 +476,10 @@ test('Back to Inbox reopens the exact Unread Mention window for the current view
       return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
     }) as typeof fetch,
   });
-  const cache = new QueryClient();
-  cache.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'token' });
-  const parent = createRootRoute();
-  const detail = detailRoute.update({ path: '/en/inbox/notice', getParentRoute: () => parent } as never);
-  const inbox = inboxRoute.update({ path: '/en/inbox', getParentRoute: () => parent } as never);
-  const router = createRouter({
-    routeTree: parent.addChildren([detail, inbox]),
-    history: createMemoryHistory({
-      initialEntries: [
-        `/en/inbox/notice?${new URLSearchParams({ noticeId: 'notice-1', selection: 'unread', kind: 'mention', cursor })}`,
-      ],
-    }),
-  });
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  const tick = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+  const view = await mountFilteredNotice(cursor);
+  const { host, router, tick } = view;
   try {
-    await router.load();
-    await act(async () =>
-      root.render(
-        performanceAmbientTree(
-          createElement(QueryClientProvider, { client: cache }, createElement(RouterProvider, { router })),
-        ),
-      ),
-    );
-    for (let i = 0; i < 15 && !host.textContent?.includes('Momo Lin'); i++) await tick();
-    expect(host.textContent).toContain('Momo Lin');
+    await view.waitForText('Momo Lin');
     const back = [...host.querySelectorAll('a')].find((link) => link.textContent === m.inbox_notice_back());
     const href = back?.getAttribute('href');
     expect(href).toBe('/en/inbox?selection=unread&kind=mention&cursor=old%2B%2Fcursor%3D');
@@ -420,9 +494,7 @@ test('Back to Inbox reopens the exact Unread Mention window for the current view
       cursor,
     });
   } finally {
-    await act(async () => root.unmount());
-    cache.clear();
-    host.remove();
+    await view.unmount();
   }
 });
 

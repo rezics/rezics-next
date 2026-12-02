@@ -24,6 +24,7 @@ import {
 import type { ShelfDisplay, ShelfSearch } from './shelf-params';
 import type { ShelfPresentationResolution } from './shelf-preferences';
 import { PersonalShelfOrigin, usePersonalShelfObservation, type ShelfOrigin } from './personal-shelf-origin';
+import { createShelfLabelSelection, createShelfLabelWork, PersonalShelfLabelSelection } from './shelf-label-selection';
 
 import { ShelfSummaryAcknowledgement, useShelfSummaryCurrent } from './shelf-summary-current';
 import type { ShelfSummaryPresentation } from './shelf-summary-view';
@@ -77,6 +78,25 @@ export function PersonalLibraryCurrent({
   browser.current = hydrated;
   const subject = hydrated ? value.subject : initial.sessionSubject;
   const admitted = !search.label;
+  const { type, state, orderBy, direction } = address;
+  const labelSelectionScope = value.labelSelectionScope;
+  const labelSelection = useMemo(
+    () =>
+      createShelfLabelSelection({ type, state, orderBy, direction, locale }, () => {
+        const actual = observation.read();
+        return actual.labelSelectionScope === labelSelectionScope && actual.subject === subject;
+      }),
+    [direction, labelSelectionScope, locale, observation, orderBy, state, subject, type],
+  );
+  const retainsLabelSelection =
+    hydrated &&
+    (observation.retains('library_label.list', 'library_label.assign') ||
+      observation.retains('library_label.list', 'library_label.unassign', 'library_label.assignment_list'));
+  const labelWork = useMemo(createShelfLabelWork, [observation, subject, value.labelPopulationScope]);
+  const labelContext = useMemo(
+    () => ({ selection: retainsLabelSelection ? labelSelection : null, work: labelWork }),
+    [labelSelection, labelWork, retainsLabelSelection],
+  );
   const key = JSON.stringify([subject, value.scope, address]);
   const [scope, setScope] = useState({ key, generation: 0, seed: true, hydrated });
   const origin = useRef<{ key: string; active: boolean; mounted: boolean | undefined; authority: ShelfOrigin } | null>(
@@ -155,25 +175,27 @@ export function PersonalLibraryCurrent({
       </p>
     );
   return (
-    <ShelfSummaryAcknowledgement.Provider value={summary.acknowledge}>
-      <PersonalLibraryRead
-        summary={summary}
-        windows={windows}
-        key={scope.generation}
-        subject={subject}
-        address={address}
-        initial={initial}
-        seed={scope.seed}
-        hydrated={hydrated}
-        display={display}
-        {...(presentation ? { presentation } : {})}
-        origin={origin.current.authority}
-        mutationLease={lease.value}
-        input={search}
-        pinsAdmitted={!hydrated || pins}
-        collectionsAdmitted={!hydrated || collections}
-      />
-    </ShelfSummaryAcknowledgement.Provider>
+    <PersonalShelfLabelSelection.Provider value={labelContext}>
+      <ShelfSummaryAcknowledgement.Provider value={summary.acknowledge}>
+        <PersonalLibraryRead
+          summary={summary}
+          windows={windows}
+          key={scope.generation}
+          subject={subject}
+          address={address}
+          initial={initial}
+          seed={scope.seed}
+          hydrated={hydrated}
+          display={display}
+          {...(presentation ? { presentation } : {})}
+          origin={origin.current.authority}
+          mutationLease={lease.value}
+          input={search}
+          pinsAdmitted={!hydrated || pins}
+          collectionsAdmitted={!hydrated || collections}
+        />
+      </ShelfSummaryAcknowledgement.Provider>
+    </PersonalShelfLabelSelection.Provider>
   );
 }
 

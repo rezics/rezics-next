@@ -83,9 +83,9 @@ function LoadedStory({ args }: { args: CatalogueReportsViewProps }) {
         args.onReason(reason);
         setPage((previous) => (previous.state === 'loaded' ? { ...previous, reason } : previous));
       }}
-      onAct={(action) => {
-        args.onAct(action);
-        const report = page.state === 'loaded' ? page.reports.find((item) => item.id === page.selectedId) : null;
+      onAct={(action, reportId) => {
+        args.onAct(action, reportId);
+        const report = page.state === 'loaded' ? page.reports.find((item) => item.id === reportId) : null;
         if (!report) return;
         setPage((previous) =>
           previous.state !== 'loaded'
@@ -162,7 +162,7 @@ export const Loaded: Story = {
     await expect(view.getByRole('status')).toHaveTextContent(m.moderation_dismissed());
     await expect(args.onSelect).toHaveBeenCalledWith(reports[1]!.id);
     await expect(args.onSelect).toHaveBeenCalledWith(reports[0]!.id);
-    await expect(args.onAct).toHaveBeenCalledWith('dismiss');
+    await expect(args.onAct).toHaveBeenCalledWith('dismiss', reports[0]!.id);
   },
 };
 

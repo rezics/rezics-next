@@ -20,7 +20,7 @@ import {
   showcaseSourceMatches,
   type ShowcaseAcknowledgement,
 } from '../showcase-contract.ts';
-import { readCurrentCandidatePages, type CandidatePage } from '../showcase-current-reads.ts';
+import { readCurrentCandidatePages, relationSlot, type CandidatePage } from '../showcase-current-reads.ts';
 import type { ReviewedCataloguePort } from '../../../ops/review/reviewed-catalogue.ts';
 import { sameStatementProvenance } from '../../../runtime/statement-provenance.ts';
 
@@ -494,22 +494,24 @@ export async function prepareShowcaseBangumiGameGenres(input: {
       diagnostics.set(`${row.key}\0/candidate`, diagnostic(row.key, '/candidate', 'candidate-unavailable'));
       continue;
     }
-    let page: CandidatePage;
-    try {
-      page = await readCurrentCandidatePages(input.port, claim.subject, 'schema:genre');
-    } catch (error) {
-      if (error instanceof ImportTransportError || error instanceof TypeError) {
+    for (const proposal of proposals) {
+      const slot = relationSlot(proposal.statement);
+      if (!slot) continue;
+      let page: CandidatePage;
+      try {
+        page = await readCurrentCandidatePages(input.port, claim.subject, 'schema:genre', { slot });
+      } catch (error) {
+        if (error instanceof ImportTransportError || error instanceof TypeError) {
+          diagnostics.set(`${row.key}\0/candidate`, diagnostic(row.key, '/candidate', 'candidate-unavailable'));
+          continue;
+        }
+        throw error;
+      }
+      if (!page.complete) {
         diagnostics.set(`${row.key}\0/candidate`, diagnostic(row.key, '/candidate', 'candidate-unavailable'));
         continue;
       }
-      throw error;
-    }
-    if (!page.complete) {
-      diagnostics.set(`${row.key}\0/candidate`, diagnostic(row.key, '/candidate', 'candidate-unavailable'));
-      continue;
-    }
-    const current = new Map(page.candidates.map((candidate) => [candidate.id, candidate]));
-    for (const proposal of proposals) {
+      const current = new Map(page.candidates.map((candidate) => [candidate.id, candidate]));
       const live = (local.get(proposalIdentity(proposal)) ?? []).filter((entry) => {
         const candidate = current.get(entry.candidateId);
         return (

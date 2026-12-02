@@ -2,10 +2,9 @@ import { locales, type Locale } from '../paraglide/runtime.js';
 
 export const SESSION_UNAVAILABLE_CODE = 'session_unavailable';
 export const DEPENDENCY_UNAVAILABLE_CODE = 'dependency_unavailable';
-export const LOGIN_RETURN_COOKIE = 'rezics_login_return';
 export const LOGIN_RETURN_LIMIT = 1024;
 
-/** A bounded navigation hint retained only for recovering a consumed login callback. */
+/** Select a bounded local pathname for sign-in recovery. */
 export function safeRecoveryReturn(value: string | null | undefined, origin: string): string | undefined {
   if (
     !value ||
@@ -24,6 +23,15 @@ export function safeRecoveryReturn(value: string | null | undefined, origin: str
     const localPath = target.pathname.replace(/^\/(?:en|zh-Hant|zh-Hans|ja|ko|de|fr|es)(?=\/|$)/, '') || '/';
     if (/^\/(?:auth|api|media|_serverFn|_native)(?:\/|$)/.test(localPath)) return undefined;
     return target.pathname;
+  } catch {
+    return undefined;
+  }
+}
+
+export function decodeRecoveryReturn(value: string | undefined, origin: string): string | undefined {
+  if (!value || value.length > LOGIN_RETURN_LIMIT * 3) return undefined;
+  try {
+    return safeRecoveryReturn(decodeURIComponent(value), origin);
   } catch {
     return undefined;
   }

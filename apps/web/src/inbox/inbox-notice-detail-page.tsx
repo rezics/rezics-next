@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { preferenceRetryDeadline, usePreferenceRetry } from '../settings/preference-failure-retry';
 import { useInboxAmbient } from './adapters/ambient-view';
@@ -70,6 +70,7 @@ function ViewerNoticeDetail({
   const shell = useInboxShell();
   const { id, now } = useInboxAmbient();
   const active = useRef(false);
+  const continuation = useRef<HTMLAnchorElement>(null);
   const recovery = useRef<InboxAcknowledgementRecovery<InboxNoticeSeenAttempt> | null>(null);
   const [write, setWrite] = useState<'idle' | 'pending' | 'failed' | 'confirmed' | 'withdrawn'>('idle');
   const currentWrite = useRef(write);
@@ -141,7 +142,7 @@ function ViewerNoticeDetail({
     );
   }
 
-  async function acknowledge() {
+  async function acknowledge(event: MouseEvent<HTMLButtonElement>) {
     const ownerCurrent = () => active.current && viewer.isCurrent();
     if (
       !csrfToken ||
@@ -156,11 +157,14 @@ function ViewerNoticeDetail({
     )
       return;
     const attempt = recovery.current?.attempt ?? { accountId: viewer.subject, noticeId, idempotencyKey: id() };
+    const button = event.currentTarget;
+    const fromKeyboard = event.detail === 0 && button.ownerDocument.activeElement === button;
     updateWrite('pending');
     try {
       await markInboxViewerNoticeSeen(client, viewer, attempt, csrfToken, now, undefined, ownerCurrent);
       if (ownerCurrent() && inboxViewerCsrfToken(client, viewer) === csrfToken) {
         recovery.current = null;
+        if (fromKeyboard && button.ownerDocument.activeElement === button) continuation.current?.focus();
         updateWrite('confirmed');
       }
     } catch (error) {
@@ -183,6 +187,7 @@ function ViewerNoticeDetail({
       {...address}
       notice={notice}
       content={content}
+      continuationRef={continuation}
       acknowledgement={
         write === 'confirmed' ? (
           <p role="status">{m.inbox_notice_marked_seen()}</p>
@@ -202,7 +207,8 @@ function ViewerNoticeDetail({
             }
             waiting={waiting}
             disabled={!csrfToken || (failure !== undefined && !canRetryNotice(failure)) || query.isFetching}
-            onActivate={() => void acknowledge()}
+            focusableWhilePending
+            onActivate={acknowledge}
           />
         ) : null
       }

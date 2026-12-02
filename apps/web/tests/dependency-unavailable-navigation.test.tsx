@@ -4,6 +4,7 @@ import { adaptUnavailableDocument, documentFailureIntent } from '../src/shell/de
 import { applyDependencyErrorComponents } from '../src/shell/dependency-recovery/route-error';
 import { ClosedErrorPage } from '../src/shell/closed';
 import { routeFailure } from '../src/shell/error-state';
+import { clearCookie, LOGIN_COOKIE, loginReturnCookieName } from '../src/session/cookies';
 import { SessionUnavailableError } from '../src/session/unavailable';
 
 const documentHeaders = {
@@ -68,21 +69,33 @@ test('sign-in discovery failure becomes a localized document with one safe retry
   expect(await head.text()).toBe('');
 });
 
+test('an unavailable password recovery sign-in retries the same token-free route', async () => {
+  const request = new Request('https://site.example/auth/sign-in?resume_recovery=1', { headers: documentHeaders });
+  const response = await adaptUnavailableDocument(request, unavailable(), options);
+  expect(response.status).toBe(503);
+  const html = await response.text();
+  expect(html).toContain('href="/auth/sign-in?resume_recovery=1"');
+  expect(html).not.toContain('return_to=');
+});
+
 test('a consumed callback offers a fresh sign-in and never replays callback material', async () => {
+  const current = 'a'.repeat(43);
+  const hint = loginReturnCookieName(current);
+  const previousHint = loginReturnCookieName('b'.repeat(43));
   const request = new Request('https://site.example/auth/callback?code=single-use-code&state=one-use-state', {
     headers: {
       ...documentHeaders,
-      cookie: 'rezics_login_return=/zh-Hant/library?token=cookie-secret',
+      cookie: `${previousHint}=%2Fja%2Fold; ${LOGIN_COOKIE}=${current}; ${hint}=${encodeURIComponent('/zh-Hant/library?token=cookie-secret')}`,
     },
   });
   const source = unavailable(503);
-  source.headers.append('set-cookie', 'rezics_login=; Max-Age=0; Path=/; HttpOnly');
+  source.headers.append('set-cookie', clearCookie(hint));
   const response = await adaptUnavailableDocument(request, source, options);
   const html = await response.text();
 
   expect(response.status).toBe(503);
   expect(response.headers.get('content-language')).toBe('zh-Hant');
-  expect(response.headers.get('set-cookie')).toContain('rezics_login=');
+  expect(response.headers.getSetCookie()).toEqual([clearCookie(hint)]);
   expect(html).toContain('服務暫時無法使用');
   expect(html).toContain('/auth/sign-in?return_to=%2Fzh-Hant%2Flibrary');
   expect(html).toContain('href="/zh-Hant/library"');

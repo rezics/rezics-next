@@ -28,6 +28,39 @@ stream's cursor. An unavailable or unsupported descriptor remains explicit. Cano
 native assertion, never a guessed lookup. Missing mapping differs from withholding and currentness failure. Public
 facts and shared value/source rendering are independent of correction admission.
 
+## Edition citation language
+
+Copy and download serialize the same CSL-JSON item for the exact admitted Edition. Citation titles and credits
+prefer the uniquely strongest recorded Edition language and use the fixed site fallback for other labels.
+The source link uses the fixed site locale and the existing Subject ID route with its exact Context and Realm.
+The interface locale continues to control action labels and the readable language list.
+
+Only current disclosed `schema:inLanguage` assertions enter the Edition citation. A preferred language takes
+precedence over normal statements. If several distinct languages share the strongest rank, the CSL `language`
+field is omitted. Otherwise the representable value is one ISO 639-1 language code and an optional two-letter
+region. The projection may drop a script or numeric region. The export retains the exact recorded tags, ranks and
+statement IDs in the existing REZICS source metadata. The citation controls show the complete tag list when the
+single CSL field cannot retain it. The product display and exact source statements remain available if an importer
+drops custom metadata. [CSL language variable](https://docs.citationstyles.org/en/stable/specification.html#standard-variables)
+
+### Deferred bilingual citation acceptance
+
+Use the ordinary Edition Overview and the same admitted bilingual Edition in two interface locales. Give the
+Edition and a credited person distinct localized labels so a locale-dependent bibliographic projection is visible.
+Select a cited `zh-Hant-TW` language assertion as preferred and a cited `en` assertion as normal. In each interface
+locale, copy the citation and download the file through the existing controls. Parse all four outputs and compare
+the item fields, exact source URL and source metadata. `language` is `zh-TW` in each output. The language list and
+REZICS source metadata retain both full tags, and the metadata names the corresponding selected statements.
+Check the contributor order and a year-only issue date on the same Edition. Open the source URL and verify it
+resolves to that Edition's Overview even when a localized title matches the name of a Subject view.
+
+Reread after both language facts have the same rank. Repeat copy and download in both interface locales and
+verify identical outputs with the single CSL field omitted. For a separately recorded `und` value, verify the
+exact tag remains readable and traceable without becoming a standard language code. Withhold only the value of
+one language statement and verify the current export and readable list use the remaining language evidence.
+Inspect any Zotero-imported fields independently of the local JSON and the readable language list. The
+source-first change leaves execution to the dev verifier.
+
 ## Cost
 
 There are zero additional native calls, target hydrations or network decodes. The ordinary composition can supply at

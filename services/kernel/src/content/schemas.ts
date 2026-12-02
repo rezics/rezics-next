@@ -1344,6 +1344,7 @@ export const SubjectThreadsQuerySchema = t.Object(
     board: t.Optional(ContentIdSchema),
     q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
     ratingQuestionId: t.Optional(ContentIdSchema),
+    reviewTotal: t.Optional(t.Literal('1')),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
   },
@@ -1542,6 +1543,12 @@ export function SubjectThreadsResponseSchema() {
   return memoizedValue(SubjectThreadsResponseSchema, () =>
     t.Object(
       {
+        reviewTotal: t.Optional(
+          t.Union([
+            t.Object({ state: t.Literal('exact'), value: t.Integer({ minimum: 0, maximum: 200 }) }, closed),
+            t.Object({ state: t.Literal('incomplete') }, closed),
+          ]),
+        ),
         reviewQuery: t.Optional(
           t.Object(
             {

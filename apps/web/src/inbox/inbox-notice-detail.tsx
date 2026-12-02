@@ -1,5 +1,5 @@
 import type { NoticeInboxItem } from '@rezics/client';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
@@ -19,16 +19,19 @@ function inboxNoticeBackHref(selection: InboxSelection, cursor?: string, kind?: 
 }
 
 export function InboxNoticeBackLink({
+  ref,
   selection,
   cursor,
   kind,
 }: {
+  ref?: Ref<HTMLAnchorElement> | undefined;
   selection: InboxSelection;
   cursor?: string | undefined;
   kind?: InboxPageQuery['kind'];
 }) {
   return (
     <a
+      ref={ref}
       href={inboxNoticeBackHref(selection, cursor, kind)}
       className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 w-fit max-w-full whitespace-normal' })}
     >
@@ -53,6 +56,7 @@ export function InboxNoticeDetailView({
   kind,
   content,
   acknowledgement,
+  continuationRef,
 }: {
   notice: NoticeInboxItem;
   selection: InboxSelection;
@@ -60,6 +64,7 @@ export function InboxNoticeDetailView({
   kind?: InboxPageQuery['kind'];
   content: InboxContentPort;
   acknowledgement?: ReactNode;
+  continuationRef?: Ref<HTMLAnchorElement>;
 }) {
   const destination = inboxOpenHref(notice, content.threadHref);
   const actor = notice.actor;
@@ -82,7 +87,12 @@ export function InboxNoticeDetailView({
   return (
     <main aria-labelledby="inbox-notice-heading" className="min-h-screen w-full bg-background">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
-        <InboxNoticeBackLink selection={selection} cursor={cursor} kind={kind} />
+        <InboxNoticeBackLink
+          ref={destination ? undefined : continuationRef}
+          selection={selection}
+          cursor={cursor}
+          kind={kind}
+        />
         <article className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:gap-10">
           <div className="min-w-0 wrap-anywhere">
             <header className="max-w-prose">
@@ -140,6 +150,7 @@ export function InboxNoticeDetailView({
               <h2 className="text-base font-semibold wrap-anywhere">{m.inbox_notice_destination()}</h2>
               {destination ? (
                 <a
+                  ref={continuationRef}
                   href={destination}
                   className={buttonVariants({ className: 'h-auto min-h-11 w-full max-w-full whitespace-normal' })}
                 >

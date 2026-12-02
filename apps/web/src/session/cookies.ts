@@ -2,8 +2,10 @@ import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
 
 export const SESSION_COOKIE = '__Host-rezics_session';
 export const LOGIN_COOKIE = '__Host-rezics_login';
+export const RECOVERY_RETURN_COOKIE = '__Host-rezics_recovery_return';
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 export const LOGIN_SECONDS = 10 * 60;
+export const RECOVERY_RETURN_SECONDS = 30 * 60;
 
 export function cookie(request: Request, name: string): string | undefined {
   assertPublicCacheReadAllowed(request, 'session or cookie');
@@ -15,6 +17,8 @@ export function setCookie(name: string, value: string, seconds: number): string 
   return `${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${seconds}`;
 }
 export const clearCookie = (name: string) => setCookie(name, '', 0);
+
+export const loginReturnCookieName = (id: string) => `__Host-rezics_login_return_${id}`;
 
 export function randomId(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))

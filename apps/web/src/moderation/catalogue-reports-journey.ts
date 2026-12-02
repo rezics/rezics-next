@@ -289,17 +289,18 @@ export function createCatalogueReportsJourney({
       actionState = { state: 'idle' };
       publish();
     },
-    act(actionName: 'dismiss' | 'hide' | 'restore') {
+    act(actionName: 'dismiss' | 'hide' | 'restore', reportId: string) {
       if (
         !owner.isCurrent() ||
         retired ||
+        reportId !== selectedId ||
         actionState.state === 'sending' ||
         actionState.state === 'uncertain' ||
         actionState.state === 'confirmed' ||
         actionState.state === 'failed'
       )
         return;
-      const report = reports.find((item) => item.id === selectedId);
+      const report = reports.find((item) => item.id === reportId);
       if (!report || report.outcome === 'withdrawn' || (actionName !== 'restore' && report.outcome !== null)) return;
       if (actionName === 'hide' && subject.state !== 'loaded') return;
       if (actionName !== 'dismiss' && (!reason.trim() || Array.from(reason.trim()).length > 1024)) {

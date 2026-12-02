@@ -1,0 +1,198 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { AuthShell } from '../../../frame';
+import { m } from '../../../paraglide/messages.js';
+import type { RecoveryPage } from '../../../recovery-page';
+import { Route } from '../../../routes/step-up';
+import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+
+const sampleEmail = 'reader@example.test';
+const samplePassword = 'story-password';
+const advice = {
+  stage: 'step-up',
+  viewer: { kind: 'signed-in', account_id: 'story-step-up-account', email: sampleEmail },
+  methods: { email: true, password: true, passkey: false },
+  requirements: { email_max_length: 254, password_min_length: 8, password_max_length: 128 },
+  continuation: 'authenticate-before-review',
+  actions: { start: false, complete: false, authenticate: true },
+} satisfies RecoveryPage;
+
+type Scenario = 'ready' | 'unavailable' | 'retry' | 'interrupted';
+type Observation = { adviceReads: number; syntheticSubmissions: boolean[] };
+const observations = new WeakMap<Element, Observation>();
+
+function installStepUpResponses(scenario: Scenario, observation: Observation) {
+  const previous = globalThis.fetch;
+  const receive: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    if (url.origin !== window.location.origin || method !== 'POST') return previous(input, init);
+    if (url.pathname === '/recovery/page') {
+      const request = new Request(input instanceof Request ? input : url, init);
+      const payload = (await request.json()) as { stage?: string };
+      if (payload?.stage !== 'step-up') return Response.json({ error: 'invalid_request' }, { status: 400 });
+      observation.adviceReads++;
+      if (scenario === 'unavailable' || (scenario === 'retry' && observation.adviceReads === 1))
+        return Response.json({ error: 'unavailable' }, { status: 503 });
+      return Response.json(advice);
+    }
+    if (url.pathname === '/signin') {
+      const request = new Request(input instanceof Request ? input : url, init);
+      const payload = (await request.json()) as { email?: string; password?: string };
+      // Keep only the match result for play assertions. No submitted credentials leave the canvas.
+      observation.syntheticSubmissions.push(payload?.email === sampleEmail && payload?.password === samplePassword);
+      if (scenario === 'interrupted') throw new TypeError('The fixture withheld the acknowledgement.');
+      return Response.json({ error: 'authentication_denied' }, { status: 401 });
+    }
+    return previous(input, init);
+  };
+  globalThis.fetch = receive;
+  return () => {
+    if (globalThis.fetch === receive) globalThis.fetch = previous;
+  };
+}
+
+function StepUpEntry({ scenario }: { scenario: Scenario }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [installed, setInstalled] = useState(false);
+  const [router] = useState(() => {
+    const root = createRootRoute({
+      component: () => (
+        <AuthShell>
+          <Outlet />
+        </AuthShell>
+      ),
+    });
+    const stepUp = createRoute({ getParentRoute: () => root, path: '/step-up', component: Route.options.component! });
+    return createRouter({
+      history: createMemoryHistory({ initialEntries: ['/step-up'] }),
+      routeTree: root.addChildren([stepUp]),
+    });
+  });
+  useLayoutEffect(() => {
+    const element = frame.current!;
+    const observation: Observation = { adviceReads: 0, syntheticSubmissions: [] };
+    observations.set(element, observation);
+    const restore = installStepUpResponses(scenario, observation);
+    setInstalled(true);
+    return () => {
+      restore();
+      observations.delete(element);
+    };
+  }, [scenario]);
+  return (
+    <div ref={frame} data-step-up-fixture>
+      {installed ? <RouterProvider router={router} /> : null}
+    </div>
+  );
+}
+
+export default {
+  title: 'Account/Security/Step-up Page',
+  id: 'pages-account-step-up',
+  parameters: {
+    ...reviewParameters,
+    docs: {
+      description: {
+        component: 'The installed identity confirmation page with synthetic private advice and password outcomes.',
+      },
+    },
+  },
+  decorators: [authLocale],
+};
+
+type Interaction = { canvasElement: HTMLElement };
+
+function observed(canvas: HTMLElement): Observation {
+  const element = canvas.querySelector('[data-step-up-fixture]');
+  const observation = element && observations.get(element);
+  if (!observation) throw new Error('Step-up fixture did not mount.');
+  return observation;
+}
+
+function confirmation(canvas: HTMLElement) {
+  return button(canvas, m.auth_step_up_heading());
+}
+
+function ready(canvas: HTMLElement) {
+  return waitFor(() => {
+    const submit = confirmation(canvas);
+    return submit && !submit.disabled && submit;
+  });
+}
+
+async function submitPassword(canvas: HTMLElement, notice: () => string, message: () => string): Promise<void> {
+  const submit = await ready(canvas);
+  const email = await waitFor(() => canvas.querySelector<HTMLInputElement>('input[name="email"]'));
+  const password = await waitFor(() => canvas.querySelector<HTMLInputElement>('input[name="password"]'));
+  fill(email, sampleEmail);
+  fill(password, samplePassword);
+  await waitFor(() => email.value === sampleEmail && password.value === samplePassword);
+  submit.click();
+  await waitFor(
+    () =>
+      canvas.textContent?.includes(notice()) &&
+      canvas.querySelector('[role="alert"]')?.textContent?.includes(message()),
+  );
+  await waitFor(() => password.value === '' && !submit.disabled);
+  const { syntheticSubmissions } = observed(canvas);
+  if (syntheticSubmissions.length !== 1 || syntheticSubmissions[0] !== true)
+    throw new Error('Expected exactly one submission with the synthetic credentials.');
+}
+
+export const SignedIn = {
+  render: () => <StepUpEntry scenario="ready" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await ready(canvasElement);
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_step_up_review_required()));
+    if (observed(canvasElement).syntheticSubmissions.length !== 0)
+      throw new Error('Inspecting the current advice must leave authentication unsent.');
+  },
+};
+
+export const AdviceUnavailable = {
+  render: () => <StepUpEntry scenario="unavailable" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await waitFor(() =>
+      canvasElement.querySelector('[role="alert"]')?.textContent?.includes(m.auth_failure_unavailable()),
+    );
+    if (!confirmation(canvasElement)?.disabled || observed(canvasElement).syntheticSubmissions.length !== 0)
+      throw new Error('Unavailable advice must withhold authentication.');
+  },
+};
+
+export const AdviceRetry = {
+  tags: ['!dev'],
+  render: () => <StepUpEntry scenario="retry" />,
+  play: async ({ canvasElement }: Interaction) => {
+    const retry = await waitFor(() => button(canvasElement, m.auth_login_retry()));
+    if (!confirmation(canvasElement)?.disabled) throw new Error('Wait for current advice before confirming.');
+    const beforeRetry = observed(canvasElement).adviceReads;
+    retry.click();
+    await ready(canvasElement);
+    const { adviceReads, syntheticSubmissions } = observed(canvasElement);
+    if (adviceReads <= beforeRetry || syntheticSubmissions.length !== 0)
+      throw new Error('Retry must read fresh advice without submitting credentials.');
+  },
+};
+
+export const CredentialRefusal = {
+  tags: ['!dev'],
+  render: () => <StepUpEntry scenario="ready" />,
+  play: async ({ canvasElement }: Interaction) =>
+    submitPassword(canvasElement, m.auth_step_up_return_refused, m.auth_login_invalid_credentials),
+};
+
+export const InterruptedConfirmation = {
+  tags: ['!dev'],
+  render: () => <StepUpEntry scenario="interrupted" />,
+  play: async ({ canvasElement }: Interaction) =>
+    submitPassword(canvasElement, m.auth_step_up_return_unknown, m.auth_failure_unavailable),
+};

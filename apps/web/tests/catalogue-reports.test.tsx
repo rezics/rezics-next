@@ -277,7 +277,7 @@ test('dismissal and Subject visibility adapters expose only native confirmed rec
   expect(JSON.parse(requests[1]!.body)).toEqual({ reason: 'The public entry exposes personal data.' });
 });
 
-test('mounted queue forwards the exact next cursor and retries an uncertain dismissal with the same command key', async () => {
+test('mounted queue can dismiss a pending report with an unavailable Subject and retry the exact command', async () => {
   const { cache, origin } = await privateCache();
   const initial = await preparedPage(cache, origin, [report], 'native-cursor / exact');
   const calls: Array<Parameters<typeof sendCatalogueReportAction>[1]> = [];
@@ -292,12 +292,14 @@ test('mounted queue forwards the exact next cursor and retries an uncertain dism
     readSubject: async (id) => ({
       subjectId: id,
       readerOrigin: origin,
-      result: { state: 'loaded', subject: { id, label: 'Readable Subject', description: null, type: 'schema:Thing' } },
+      result: { state: 'unavailable' },
     }),
     action,
     next: (cursor) => (continued = cursor),
   });
   try {
+    expect(mounted.host.textContent).toContain(m.moderation_target_unavailable());
+    expect(button(mounted.host, m.catalogue_reports_hide_subject())).toBeUndefined();
     await act(async () => button(mounted.host, m.threads_next_page())?.click());
     expect(continued).toBe('native-cursor / exact');
     await act(async () => button(mounted.host, m.moderation_dismiss())?.click());
@@ -305,6 +307,7 @@ test('mounted queue forwards the exact next cursor and retries an uncertain dism
     await act(async () => button(mounted.host, m.moderation_queue_retry_action())?.click());
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual(calls[0]);
+    expect(calls[0]).toMatchObject({ action: 'dismiss', reportId, subjectId });
     expect(calls[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/iu);
     expect(mounted.host.textContent).toContain(m.moderation_dismissed());
   } finally {
@@ -395,7 +398,9 @@ test('restoring current Subject visibility leaves an actioned report actioned', 
     },
   });
   journey.changeReason('The current entry can be restored.');
-  journey.act('restore');
+  journey.act('restore', id(402));
+  expect(command).toBeUndefined();
+  journey.act('restore', reportId);
   await act(async () => Promise.resolve());
   expect(command?.action).toBe('restore');
   expect(journey.snapshot()).toMatchObject({

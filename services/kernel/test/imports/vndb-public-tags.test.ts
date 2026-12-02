@@ -166,16 +166,16 @@ async function openPublicTagWorld() {
       propose.results.every((result) => result.status === 201),
       JSON.stringify(propose.results),
     ).toBe(true);
-    async function candidates(subjectId: string, property: string) {
+    async function candidates(subjectId: string, property: string, target?: string) {
       const page = await editor.http(
-        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100' })}`,
+        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100', ...(target ? { target } : {}) })}`,
       );
       expect(page.status).toBe(200);
       return page.body as { candidates: Candidate[]; adoption: { head: number } | null };
     }
-    async function acceptAdopt(subjectId: string, property: string) {
-      await runtime.acceptAndAdopt(subjectId, property);
-      return candidates(subjectId, property);
+    async function acceptAdopt(subjectId: string, property: string, target?: string) {
+      await runtime.acceptAndAdopt(subjectId, property, target);
+      return candidates(subjectId, property, target);
     }
     for (const [id, property] of [
       [contScheme, 'schema:url'],
@@ -242,7 +242,7 @@ test('production operator publishes authored VNDB public tags through ordinary a
     expect(work).toBeTruthy();
     const workId = (work!.subject as { subject?: { id: string } }).subject?.id ?? (work!.subject as { id?: string }).id;
     expect(workId).toBeTruthy();
-    await acceptAdopt(workId!, 'schema:genre');
+    for (const target of [contId, eroId, techId]) await acceptAdopt(workId!, 'schema:genre', target);
     const read = await editor.http(`/v1/subjects/${workId}?context=${globalContext}`);
     expect(read.status).toBe(200);
     const current = read.body as {
@@ -268,7 +268,7 @@ test('production operator publishes authored VNDB public tags through ordinary a
     expect(JSON.stringify(current.subject.statements)).not.toContain('u9001');
     const ballotsAfter = await runtime.pool.query('SELECT count(*)::text AS n FROM rating.vote');
     expect(ballotsAfter.rows[0]?.n).toBe(ballotsBefore.rows[0]?.n);
-    const original = await candidates(workId!, 'schema:genre');
+    const original = await candidates(workId!, 'schema:genre', contId);
     const originalKeys = original.candidates.map((item) => item.id).sort();
     const again = await importVndbPublicTags({
       tables: tables(),
@@ -278,7 +278,7 @@ test('production operator publishes authored VNDB public tags through ordinary a
       destination: { origin: 'https://kernel.import.test' },
     });
     expect(again.readings.map((row) => row.externalId)).toEqual(['v410']);
-    const unchanged = await candidates(workId!, 'schema:genre');
+    const unchanged = await candidates(workId!, 'schema:genre', contId);
     expect(unchanged.candidates.map((item) => item.id).sort()).toEqual(originalKeys);
     const changed = [...baseAssociations];
     changed[0] = '2026-10-24\tg311\tv410\tu9001\t3\t1\tf\tf\tprivate note';
@@ -289,7 +289,7 @@ test('production operator publishes authored VNDB public tags through ordinary a
       bindings,
       destination: { origin: 'https://kernel.import.test' },
     });
-    const afterChange = await candidates(workId!, 'schema:genre');
+    const afterChange = await candidates(workId!, 'schema:genre', contId);
     expect(afterChange.candidates.map((item) => item.id).sort()).not.toEqual(originalKeys);
     expect(originalKeys.every((id) => afterChange.candidates.some((item) => item.id === id))).toBe(true);
     const eroUrl = (await candidates(eroId, 'schema:url')).candidates.find((item) => item.source)!;
@@ -304,7 +304,7 @@ test('production operator publishes authored VNDB public tags through ordinary a
       bindings: withheld,
       destination: { origin: 'https://kernel.import.test' },
     });
-    const afterRetract = await candidates(workId!, 'schema:genre');
+    const afterRetract = await candidates(workId!, 'schema:genre', eroId);
     expect(
       afterRetract.candidates.filter((item) => !item.retracted && item.statement.value.content === eroId).length,
     ).toBeLessThanOrEqual(1);
@@ -568,7 +568,7 @@ test('selected Kana weights publish independently, reopen exactly, refresh and p
       },
     });
     expect(editorial.status).toBe(201);
-    await acceptAdopt(work.subjectId, 'schema:genre');
+    await acceptAdopt(work.subjectId, 'schema:genre', concepts[0]!.id);
     const changed = new TextDecoder()
       .decode(response)
       .replace(/("id"\s*:\s*"g105"[^}]*"rating"\s*:\s*)[0-9.]+/u, (_match, prefix) => `${prefix}1.5000`);
@@ -605,7 +605,7 @@ test('selected Kana weights publish independently, reopen exactly, refresh and p
     ];
     expect(JSON.stringify(unavailableGenres)).not.toContain('rezics:sourceTagWeight');
     expect(JSON.stringify(unavailableGenres)).toContain(concepts[0]!.id);
-    const beforeFence = (await candidates(work.subjectId, 'schema:genre')).adoption;
+    const beforeFence = (await candidates(work.subjectId, 'schema:genre', concepts[0]!.id)).adoption;
     const fence = await editor.http('/v1/sourceFences:takedown', {
       source: crossMediaAliases.vndb,
       externalId: 'v2002',
@@ -617,7 +617,7 @@ test('selected Kana weights publish independently, reopen exactly, refresh and p
     imported = await seed();
     const fenced = await publish();
     expect(fenced.omissions).toContainEqual({ provider: 'vndb', sourceKey: 'v2002', code: 'tag-weight-fenced' });
-    expect((await candidates(work.subjectId, 'schema:genre')).adoption).toEqual(beforeFence);
+    expect((await candidates(work.subjectId, 'schema:genre', concepts[0]!.id)).adoption).toEqual(beforeFence);
   } finally {
     journal.close();
     await runtime.close();
