@@ -1,4 +1,5 @@
 import type { GeoLocation, GeoWindow, Position } from '@rezics/geo-contract';
+import { createHash } from 'node:crypto';
 import type { Actor } from '../request/access.ts';
 import { geoMaximumRadiusBoxes, geoRadiusCenterCells } from './geo-subscription-candidates.ts';
 import type { GeoSubscriptionTransition } from './geo-subscription-delivery.ts';
@@ -38,6 +39,11 @@ function points(locations: readonly GeoLocation[]): Position[] {
   return locations.flatMap(({ geometry }) => (geometry.type === 'Point' ? [geometry.coordinates] : []));
 }
 
+function locationWitness(locations: readonly GeoLocation[]): string {
+  const pins = locations.map(({ subjectId, versionId }) => [subjectId, versionId]);
+  return createHash('sha256').update(JSON.stringify(pins)).digest('base64url');
+}
+
 export function createGeoSubscriptionSources(data: GeoSubscriptionData) {
   async function resolveWindow(
     condition: GeoSubscriptionCondition,
@@ -75,6 +81,7 @@ export function createGeoSubscriptionSources(data: GeoSubscriptionData) {
             versionId: afterVersionId,
             targetKind: 'activity',
             currentLocationKnown: true,
+            witness: locationWitness(after),
             before: [],
             after,
           },
@@ -92,6 +99,7 @@ export function createGeoSubscriptionSources(data: GeoSubscriptionData) {
           versionId: after.versionId,
           targetKind: 'place',
           currentLocationKnown: true,
+          witness: locationWitness(before ? [before, after] : [after]),
           before: before === null ? [] : [before],
           after: [after],
         },
@@ -158,6 +166,8 @@ export function createGeoSubscriptionSources(data: GeoSubscriptionData) {
       const latest = await data.readActivityPlaces(targetId, versionId, viewer, deadline);
       if (latest === null || latest.length !== placeIds.length || latest.some((id, i) => id !== placeIds[i]))
         return null;
+      const reselected = await data.readLocations([targetId, ...placeIds], viewer, deadline);
+      if (locationWitness(reselected) !== locationWitness(locations)) return null;
     } else {
       const [current] = await data.readLocations([targetId], viewer, deadline);
       if (current?.versionId !== versionId) return null;
