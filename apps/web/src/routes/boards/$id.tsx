@@ -187,7 +187,6 @@ function BoardReadingPage({ page }: { page: BoardPageLoadResult }) {
                 advice={page.actions.createThread}
                 viewer={page.viewer}
                 returnTo={returnTo}
-                {...(search.returnTo ? { preparedReturnTo: search.returnTo } : {})}
               />
             )}
             overflow={

@@ -1,6 +1,23 @@
 !include "getProcessInfo.nsh"
 Var pid
 
+!define RELEASE_ACTIVATION_SCHEME "rezics-install"
+!define RELEASE_ACTIVATION_KEY "Software\Classes\${RELEASE_ACTIVATION_SCHEME}"
+!define RELEASE_ACTIVATION_COMMAND "$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" -- $\"%1$\""
+
+!macro customInstall
+  WriteRegStr SHCTX "${RELEASE_ACTIVATION_KEY}" "" "URL:REZICS Launcher release"
+  WriteRegStr SHCTX "${RELEASE_ACTIVATION_KEY}" "URL Protocol" ""
+  WriteRegStr SHCTX "${RELEASE_ACTIVATION_KEY}\shell\open\command" "" "${RELEASE_ACTIVATION_COMMAND}"
+!macroend
+
+!macro customUnInstall
+  ReadRegStr $0 SHCTX "${RELEASE_ACTIVATION_KEY}\shell\open\command" ""
+  ${if} $0 == "${RELEASE_ACTIVATION_COMMAND}"
+    DeleteRegKey SHCTX "${RELEASE_ACTIVATION_KEY}"
+  ${endIf}
+!macroend
+
 !macro customCheckAppRunning
   Var /GLOBAL IsPowerShellAvailable
 

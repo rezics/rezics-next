@@ -173,6 +173,10 @@ export class Instances {
     return stored;
   }
 
+  findActiveInstallation(id: string, signal?: AbortSignal) {
+    return this.mutate(id, () => this.read(this.directory(id), id), signal);
+  }
+
   async write(record: StoredInstance) {
     await instanceFolder(this.root, true);
     const home = this.directory(record.id);
@@ -593,6 +597,7 @@ export class Instances {
     openSource: ManagedGameRelease,
     populate: (executable: string) => Promise<void>,
     control?: PackageInstallControl,
+    expectedSubject?: string,
   ) {
     const signal = control?.signal;
     return this.mutate(
@@ -607,7 +612,9 @@ export class Instances {
         ) {
           if (
             active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
-            active.openSource.artifact.size !== openSource.artifact.size
+            active.openSource.artifact.size !== openSource.artifact.size ||
+            (expectedSubject !== undefined &&
+              (active.subjectId !== expectedSubject || active.openSource.version !== openSource.version))
           ) {
             throw new Error('The published build differs from the installed release.');
           }
