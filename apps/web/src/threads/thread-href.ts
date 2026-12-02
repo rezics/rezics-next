@@ -1,4 +1,5 @@
 import { slug } from '@rezics/definitions/slug';
+import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { admittedBoardReturn } from './board-navigation';
 import { parseHistoryReturnToken } from './revision-return/history-return';
 
@@ -27,6 +28,7 @@ export function threadLocation(
   post?: string,
   historyReturn?: { token?: string; revisionId?: string },
   boardReturn?: string,
+  pollReturn?: string,
 ): string {
   // With no title projection, use the ID route so its normal reader can canonicalize after reading.
   const route =
@@ -39,13 +41,16 @@ export function threadLocation(
   if (post !== undefined) search.push(`post=${encodeURIComponent(post)}`);
   const origin = admittedBoardReturn(boardReturn);
   if (origin) search.push(`boardReturn=${encodeURIComponent(origin)}`);
+  const pollOrigin = admittedPollDirectoryReturn(pollReturn);
+  if (pollOrigin) search.push(`pollReturn=${encodeURIComponent(pollOrigin)}`);
   const token = parseHistoryReturnToken(historyReturn?.token);
   const revisionId = historyReturn?.revisionId;
   if (token && revisionId && revisionId.length <= 128) {
     search.push(`historyReturn=${encodeURIComponent(token)}`);
     search.push(`historyRevision=${encodeURIComponent(revisionId)}`);
   }
-  return `${path}${search.length ? `?${search.join('&')}` : ''}${post === undefined ? '' : `#post-${encodeURIComponent(post)}`}`;
+  const hash = post !== undefined ? `#post-${encodeURIComponent(post)}` : pollOrigin ? `#${pollDirectoryAnchor}` : '';
+  return `${path}${search.length ? `?${search.join('&')}` : ''}${hash}`;
 }
 
 export function threadSearch(search: Record<string, unknown>): {
@@ -54,10 +59,13 @@ export function threadSearch(search: Record<string, unknown>): {
   historyReturn?: string;
   historyRevision?: string;
   boardReturn?: string;
+  pollReturn?: string;
 } {
   const boardReturn = admittedBoardReturn(search.boardReturn);
+  const pollReturn = admittedPollDirectoryReturn(search.pollReturn);
   return {
     ...(boardReturn ? { boardReturn } : {}),
+    ...(pollReturn ? { pollReturn } : {}),
     ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),
     ...(typeof search.post === 'string' && search.post.length <= 128 ? { post: search.post } : {}),
     ...(parseHistoryReturnToken(search.historyReturn)

@@ -18,7 +18,7 @@ import { changeRatingOrder } from './rating-order-state';
 export function searchSortHref(
   locale: string,
   state: SearchLoaderDeps & { ratingPopulation?: string | undefined },
-  sort: 'relevance' | 'rating',
+  sort: 'relevance' | 'rating' | 'distance',
   ratingPopulation?: string | null,
 ): string {
   const next = changeRatingOrder(state, sort, ratingPopulation);
@@ -44,7 +44,7 @@ export function SearchSort({
   hrefForState,
   onNavigate,
 }: {
-  sort: 'relevance' | 'rating';
+  sort: 'relevance' | 'rating' | 'distance';
   locale: string;
   query: string;
   type?: string | undefined;
@@ -71,7 +71,7 @@ export function SearchSort({
     type,
     facets,
     cursor: undefined,
-    sort: sort === 'rating' ? ('rating' as const) : undefined,
+    sort: sort === 'relevance' ? undefined : sort,
     ratingPopulation,
   };
   return (
@@ -97,9 +97,10 @@ export function SearchSort({
               if (disabled) return;
               const params = new FormData(event.currentTarget);
               const population = params.get(RATING_POPULATION_FIELD);
+              const selected = params.get('sort');
               const next = changeRatingOrder(
                 firstPage,
-                params.get('sort') === 'rating' ? 'rating' : 'relevance',
+                selected === 'rating' || selected === 'distance' ? selected : 'relevance',
                 typeof population === 'string' ? population || null : undefined,
               );
               onNavigate(hrefForState({ ...firstPage, ...next, ratingPopulation: next.ratingPopulation }));
@@ -120,28 +121,36 @@ export function SearchSort({
           name={disabled ? undefined : 'sort'}
           disabled={disabled}
           className="w-full"
-          defaultValue={sort === 'rating' ? 'rating' : ''}
+          defaultValue={sort === 'relevance' ? '' : sort}
         >
           <NativeSelectOption value="">{m.search_sort_relevance({}, messageLocale)}</NativeSelectOption>
-          <NativeSelectOption value="rating">{m.search_sort_rating({}, messageLocale)}</NativeSelectOption>
+          {(!state?.geo || sort === 'rating') && (
+            <NativeSelectOption value="rating">{m.search_sort_rating({}, messageLocale)}</NativeSelectOption>
+          )}
+          {(state?.geo?.window.kind === 'radius' || sort === 'distance') && (
+            <NativeSelectOption value="distance">{m.search_sort_distance({}, messageLocale)}</NativeSelectOption>
+          )}
         </NativeSelect>
       </Field>
-      <RatingPopulationControl
-        locale={locale}
-        helpId={populationHelpId}
-        populations={ratingPopulations}
-        selectedPopulationId={ratingPopulation}
-        readiness={ratingReadiness}
-        restartHref={hrefForState?.(firstPage) ?? searchSortHref(locale, firstPage, sort, ratingPopulation)}
-        disabled={disabled}
-      />
-      {disabled && sort === 'rating' && <input type="hidden" name="sort" value="rating" />}
+      {!state?.geo && (
+        <RatingPopulationControl
+          locale={locale}
+          helpId={populationHelpId}
+          populations={ratingPopulations}
+          selectedPopulationId={ratingPopulation}
+          readiness={ratingReadiness}
+          restartHref={hrefForState?.(firstPage) ?? searchSortHref(locale, firstPage, sort, ratingPopulation)}
+          disabled={disabled}
+        />
+      )}
+      {disabled && sort !== 'relevance' && <input type="hidden" name="sort" value={sort} />}
       {state &&
         searchFormFields({
           syntax: state.syntax,
           kinds: state.kinds,
           language: state.languages,
           filter: state.filter,
+          geo: state.geo ? JSON.stringify(state.geo) : undefined,
           resourceScope: state.resourceScope,
           condition: state.condition ? JSON.stringify(state.condition) : undefined,
           ...Object.fromEntries(
@@ -165,19 +174,21 @@ export function SearchSort({
       >
         {m.search_sort_submit_button({}, messageLocale)}
       </Button>
-      <details className="min-w-0 self-center text-sm text-muted-foreground open:col-span-2 sm:col-span-3">
-        <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-          {m.search_reader_rating_help_title({}, messageLocale)}
-        </NativeDisclosureSummary>
-        <p id={populationHelpId} className="mt-2 max-w-prose px-2">
-          {m.search_population_help({}, messageLocale)}
-        </p>
-        <p className="mt-1 max-w-prose px-2 text-muted-foreground">
-          {ratingPopulation
-            ? m.search_population_order_help({}, messageLocale)
-            : m.rating_public_ordering({}, messageLocale)}
-        </p>
-      </details>
+      {!state?.geo && (
+        <details className="min-w-0 self-center text-sm text-muted-foreground open:col-span-2 sm:col-span-3">
+          <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            {m.search_reader_rating_help_title({}, messageLocale)}
+          </NativeDisclosureSummary>
+          <p id={populationHelpId} className="mt-2 max-w-prose px-2">
+            {m.search_population_help({}, messageLocale)}
+          </p>
+          <p className="mt-1 max-w-prose px-2 text-muted-foreground">
+            {ratingPopulation
+              ? m.search_population_order_help({}, messageLocale)
+              : m.rating_public_ordering({}, messageLocale)}
+          </p>
+        </details>
+      )}
     </form>
   );
 }

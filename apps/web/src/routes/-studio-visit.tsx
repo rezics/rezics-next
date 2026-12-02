@@ -36,6 +36,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource, type HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
+import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
 import { hostedOwnerBookHref } from '../studio/hosted-inventory';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 import type { StudioSearch } from './studio';
@@ -65,6 +66,7 @@ export default function StudioVisit({
         append={search.append === '1'}
         points={search.points === '1'}
         prepare={search.prepare === '1'}
+        importing={search.import === '1'}
         stageId={search.stageId ?? null}
         owner={owner}
         source={source}
@@ -322,14 +324,17 @@ function BookStudioEntry({
   append,
   points,
   prepare,
+  importing,
   stageId,
   ...props
 }: Parameters<typeof BookStudioVisit>[0] & {
   append: boolean;
   points: boolean;
   prepare: boolean;
+  importing: boolean;
   stageId: string | null;
 }) {
+  if (importing) return <HostedBookImportEntry {...props} />;
   if (prepare)
     return <HostedReleasePreparationEntry {...props} stageId={stageId} activation={hostedReleaseActivationTransport} />;
   if (points) return <HostedDraftPointEntry {...props} />;
@@ -340,6 +345,7 @@ function BookStudioEntry({
 function BookPublicationTools({ owner, locale }: { owner: HostedOwnedBook; locale: Locale }) {
   return (
     <nav className="studio-action-row">
+      <HostedBookImportLink owner={owner} locale={locale} />
       <a
         className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         href={localizeHref(`${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1`, { locale: locale })}
