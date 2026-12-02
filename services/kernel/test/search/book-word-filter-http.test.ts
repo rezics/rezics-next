@@ -397,30 +397,42 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await until('Normally created Book never reached the selected physical view', 30_000, async () =>
       (await visibleOn(selected.index, [newBook.id])) === 1 ? true : undefined,
     );
+    const publicationRestarts: { label: string; restarts: number }[] = [];
     async function afterPublication(label: string, expected: string[], previous?: string[]) {
       console.info('Book publication convergence', label);
-      let restartAvailable = true;
-      return until(label, 30_000, async () => {
+      const start = performance.now();
+      let attempts = 0;
+      let restarts = 0;
+      const settled = await until(label, 30_000, async () => {
+        attempts++;
         const result = await send(10);
-        if (result.response.status === 503 || (result.response.status === 409 && restartAvailable)) {
+        if (result.response.status === 503 || result.response.status === 409) {
           const changed = result.response.status === 409;
           expect(result.body.code, result.detail).toBe(changed ? 'search_restart_required' : 'index_not_ready');
           expect(result.body.hits).toBeUndefined();
           expect(result.body.next).toBeUndefined();
-          // A publication move can invalidate an observation in flight. Open a fresh first page once.
-          if (changed) restartAvailable = false;
+          // Continue observing the transition. The journey still grades repeated restarts.
+          if (changed) restarts++;
+          console.info('Book publication attempt', JSON.stringify({ label, attempts, status: result.response.status }));
           return undefined;
         }
         const current = page(result, selected.generation);
         const actual = current.hits.map(({ key }) => key.id);
         if (previous && actual.length === previous.length) {
           expect(actual).toEqual(previous);
+          console.info('Book publication attempt', JSON.stringify({ label, attempts, status: 'previous' }));
           return undefined;
         }
         exactHits(current.hits, expected);
         expect(current.next).toBeNull();
         return current;
       });
+      console.info(
+        'Book publication settled',
+        JSON.stringify({ label, attempts, restarts, elapsedMs: performance.now() - start }),
+      );
+      publicationRestarts.push({ label, restarts });
+      return settled;
     }
     const withNewBook = [...ordered, newBook.id].sort();
     await afterPublication('Fresh rank never included the normally created Book', withNewBook, ordered);
@@ -483,6 +495,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       }),
     );
     expect(first.ms, 'First correct visitor page after the Book view was ready').toBeLessThan(1000);
+    for (const { label, restarts } of publicationRestarts) expect(restarts, label).toBeLessThanOrEqual(1);
   } finally {
     await fixture.close();
   }

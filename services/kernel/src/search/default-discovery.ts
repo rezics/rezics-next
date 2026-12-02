@@ -45,6 +45,7 @@ import {
   type RetainedDiscoveryRead,
   type RetainedDiscoverySearch,
 } from './discovery-service.ts';
+import type { DiscoverySubjectRefusal } from './discovery-current.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
 import { isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntimeConfig } from './public-runtime.ts';
@@ -77,7 +78,7 @@ export type DiscoveryServingObservation = Readonly<{
   captureRole?: 'enrollment' | 'serving';
   witness?: PublicFilterCaptureWitness | undefined;
   remainingAtStartMs?: number;
-  stage: 'allocation' | 'capture' | 'query' | 'repair' | 'capability' | 'final';
+  stage: 'allocation' | 'capture' | 'query' | 'current' | 'presentation' | 'repair' | 'capability' | 'final';
   result:
     | 'no_active_generation'
     | 'active'
@@ -89,7 +90,10 @@ export type DiscoveryServingObservation = Readonly<{
     | 'preparing'
     | 'capability_changed'
     | 'published_space_reader_missing'
+    | 'list_facts_changed'
+    | 'public_figures_changed'
     | 'finished'
+    | DiscoverySubjectRefusal
     | PublicFilterConsumerUnavailable['reason'];
 }>;
 
@@ -215,7 +219,10 @@ async function enrichDiscoveryPage(
       spaceEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
   });
   const presentation = await visit.finish();
-  if (!presentation) throw new ProblemError('search_restart_required');
+  if (!presentation) {
+    config.observeServing?.({ generation: null, stage: 'presentation', result: 'list_facts_changed' });
+    throw new ProblemError('search_restart_required');
+  }
   const facts = subjects.map((hit) => {
     const value = presentation.get(hit.key.id);
     if (!value) throw new SearchUnavailableError('Current Search facts are incomplete');
@@ -503,6 +510,7 @@ export function createDefaultDiscoverySearch(
         resolve: async () => ({ ...current, registry }),
         currentTextMatches,
         currentTextProjection: 'terms',
+        ...(book && config.observeServing && { observeSubjectRefusal: (reason) => observe('current', reason) }),
         async prepare(job) {
           // Enqueue on the existing durable default-worker path. No executor is launched by a request.
           work ??= createWorkClient(config.pool.options.connectionString ?? '', config.pool);
@@ -651,7 +659,10 @@ export function createDefaultDiscoverySearch(
           const finalFigures = enriched.figureIds.length
             ? await readDiscoveryFigures(config, enriched.figureIds, context.deadline)
             : enriched.figures;
-          if (!isDeepStrictEqual(enriched.figures, finalFigures)) throw new ProblemError('search_restart_required');
+          if (!isDeepStrictEqual(enriched.figures, finalFigures)) {
+            config.observeServing?.({ generation: null, stage: 'presentation', result: 'public_figures_changed' });
+            throw new ProblemError('search_restart_required');
+          }
           const targets = enriched.page.hits.flatMap((hit) => {
             if (hit.summary.kind !== 'collection') return [];
             const card = hit.summary.value.card;

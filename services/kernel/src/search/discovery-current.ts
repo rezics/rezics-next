@@ -379,12 +379,19 @@ export async function currentDiscoveryPrimaryCandidates(
   );
 }
 
+export type DiscoverySubjectRefusal =
+  | 'relation_unproven'
+  | 'text_unproven'
+  | 'subject_home_position_changed'
+  | 'subject_anchor_changed';
+
 /** Membership/summary checking only. Whole-query exclusion/order safety must bracket this operation
  * through the canonical native Source and consumer; returned candidates alone never certify a page.
  */
 type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
   allowDefiniteRelationNonmatches?: true;
+  observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
 };
 
 type CurrentCandidateInput<Candidate extends DiscoveryCandidate | DiscoveryEngineHit> = Readonly<{
@@ -562,7 +569,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       });
       // A changed credit cut retires this window; unavailable proof removes its candidate, never a positive match.
       if (creditChanged) throw new SearchOperationError('search_restart_required');
-      if (checked.relationRejected || checked.textRejected) throw new SearchOperationError('index_not_ready');
+      if (checked.relationRejected || checked.textRejected) {
+        context.observeSubjectRefusal?.(checked.relationRejected ? 'relation_unproven' : 'text_unproven');
+        throw new SearchOperationError('index_not_ready');
+      }
       for (const { hit, subject } of checked.passed)
         if (subject.type === hit.candidate.key.kind) checkedSubjects.set(hit.candidate, subject);
     }
@@ -665,7 +675,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
             : await readSubjectHome(source, partition, ids);
           const baseline = snapshots.get(partition)!;
-          if (position !== baseline.position) throw new SearchOperationError('search_restart_required');
+          if (position !== baseline.position) {
+            context.observeSubjectRefusal?.('subject_home_position_changed');
+            throw new SearchOperationError('search_restart_required');
+          }
           const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
           for (const id of ids) {
             const previous = previousRows.get(id);
@@ -677,8 +690,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
               current.redirect !== null ||
               current.securityRevision !== previous.securityRevision ||
               current.type !== previous.type
-            )
+            ) {
+              context.observeSubjectRefusal?.('subject_anchor_changed');
               throw new SearchOperationError('search_restart_required');
+            }
           }
         },
         input.admitHomeRead,

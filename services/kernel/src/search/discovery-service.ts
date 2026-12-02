@@ -21,7 +21,11 @@ import type { PublicFilterSource } from '../semantic/index.ts';
 import type { SpaceSubjectPopulation } from '../content/feed-subject-scope.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from './cursor.ts';
-import { currentDiscoveryCandidates, currentDiscoveryPrimaryCandidates } from './discovery-current.ts';
+import {
+  currentDiscoveryCandidates,
+  currentDiscoveryPrimaryCandidates,
+  type DiscoverySubjectRefusal,
+} from './discovery-current.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { admitDiscoveryPage } from './discovery-http.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
@@ -175,6 +179,7 @@ type DiscoveryConfiguration = {
   ): Promise<ConceptFilterExecution | undefined>;
   /** The installed text matcher only consumes public names, aliases and descriptions. */
   currentTextProjection?: 'terms';
+  observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
   currentTextMatches?: (
     physicalTarget: string,
     subject: IndexedSubject,
@@ -583,6 +588,7 @@ function executeDiscoverySearch(
             ...currentContext,
             ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
             ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches: true }),
+            ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
           },
           config.disclosure,
         );
