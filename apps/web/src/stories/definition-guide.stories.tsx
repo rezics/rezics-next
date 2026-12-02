@@ -62,7 +62,11 @@ export const PinnedField: Story = {
   args: { scenario: 'pinned' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByText(m.guide_pinned()));
+    const summary = (await canvas.findByText(m.guide_pinned())).closest('summary')!;
+    summary.focus();
+    await expect(summary).toHaveFocus();
+    await expect(getComputedStyle(summary).listStyleType).toBe('none');
+    await userEvent.click(summary);
     expect(await canvas.findByText(/sha256:eb8bc8b/)).toBeVisible();
     expect(canvas.getByText(m.guide_integer())).toBeVisible();
     expect(canvas.getByText('min')).toBeVisible();
@@ -129,7 +133,7 @@ export const UnavailableRetry: Story = {
     await expect(releaseSummary.parentElement).toHaveAttribute('open');
     await expect(canvas.getByText(definitions.digest)).toBeVisible();
     await phoneGeometry();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(releaseSummary);
     await expect(releaseSummary.parentElement).not.toHaveAttribute('open');
     await chooseSelectValue(canvas.getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Recipe');
     const name = definitionText(definitions.release.properties['schema:cookTime'].labels, getLocale()).text;

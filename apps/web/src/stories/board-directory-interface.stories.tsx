@@ -199,9 +199,8 @@ export const LongReviewTitles: Story = {
 
 export const LongSubjectContext: Story = {
   async play({ canvasElement, args }) {
-    await observeContribution(canvasElement, 'reviews');
     const canvas = within(canvasElement);
-    const summary = canvas.getByText(m.literary_reader_read_more()).closest('summary')!;
+    const summary = (await canvas.findByText(m.literary_reader_read_more())).closest('summary')!;
     const details = summary.parentElement!;
     const preview = details.previousElementSibling!;
     const full = within(details).getByText(m.board_directory_subject({ title: contribution.subjectTitle }));
@@ -209,6 +208,7 @@ export const LongSubjectContext: Story = {
     await expect(full).not.toBeVisible();
     summary.focus();
     await expect(summary).toHaveFocus();
+    await expect(getComputedStyle(summary).listStyleType).toBe('none');
     await userEvent.click(summary);
     await expect(summary).toHaveAccessibleName(m.literary_reader_show_less());
     await expect(summary).toHaveFocus();

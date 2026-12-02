@@ -179,9 +179,10 @@ export const LongReceiptUnavailableAccess: Story = {
     );
   },
   async play(context) {
-    await currentReceiptReady(() => m.order_entitlement_unavailable())(context);
     const canvas = await orderMain(context.canvasElement);
-    const summary = canvas.getByText(m.literary_reader_read_more()).closest('summary')!;
+    await canvas.findByRole('heading', { name: m.order_paid(), level: 1 });
+    await canvas.findByText(m.order_entitlement_unavailable());
+    const summary = (await canvas.findByText(m.literary_reader_read_more())).closest('summary')!;
     const details = summary.parentElement!;
     const preview = details.previousElementSibling!;
     const full = details.querySelector('p')!;
