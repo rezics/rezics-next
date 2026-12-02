@@ -20,9 +20,8 @@ export function BookOverviewAuthor({ node }: { node: string }) {
   const state = useOverview(node);
   if (!state) return null;
   const { section, value } = state;
-  const items = statementItems(section, 'schema:author', Infinity, value)?.items;
-  const author = items?.find((item) => !item.gated && !!item.label.text);
-  if (!author) return null;
+  const author = statementItems(section, 'schema:author', 1, value)?.items[0];
+  if (!author || author.gated || !author.label.text) return null;
   return <AuthorSection key={author.id} author={author} node={node} value={value} />;
 }
 
