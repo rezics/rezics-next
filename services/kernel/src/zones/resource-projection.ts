@@ -63,7 +63,7 @@ export function publicDocument(row: ZoneHead, index: number): CompositionDocumen
       const path = `${pointer}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
       if (zoneWithheld(row, path)) {
         if (path === appearance || path.startsWith(`${appearance}/`)) Reflect.deleteProperty(value, key);
-        else if (typeof child === 'string') Reflect.set(value, key, '');
+        else if (typeof child === 'string' && !/\/props\/geo\//.test(path)) Reflect.set(value, key, '');
         else throw new ProblemError('not_found');
       } else if (child !== null && typeof child === 'object') redact(child, path);
     }

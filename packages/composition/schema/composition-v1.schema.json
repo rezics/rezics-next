@@ -105,6 +105,9 @@
           "$ref": "#/$defs/Stack"
         },
         {
+          "$ref": "#/$defs/Section"
+        },
+        {
           "$ref": "#/$defs/Columns"
         },
         {
@@ -225,6 +228,65 @@
                   "const": "lg"
                 }
               ]
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "props"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "Section"
+        },
+        "props": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "title", "children"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])"
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                  },
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*(?![\\s\\S])"
+                  },
+                  "minProperties": 1,
+                  "maxProperties": 16
+                }
+              ]
+            },
+            "moreRoute": {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
             },
             "children": {
               "type": "array",
@@ -2093,6 +2155,232 @@
                 }
               ]
             },
+            "geo": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "viewport"
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            }
+                          ],
+                          "minItems": 4,
+                          "maxItems": 4,
+                          "items": false
+                        }
+                      },
+                      "required": ["kind", "bbox"]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "radius"
+                        },
+                        "center": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": false
+                        },
+                        "radiusMeters": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        }
+                      },
+                      "required": ["kind", "center", "radiusMeters"]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "contains"
+                        },
+                        "point": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": false
+                        }
+                      },
+                      "required": ["kind", "point"]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "intersects"
+                        },
+                        "geometry": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "Polygon"
+                                },
+                                "coordinates": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "array",
+                                      "prefixItems": [
+                                        {
+                                          "type": "number",
+                                          "minimum": -180,
+                                          "maximum": 180
+                                        },
+                                        {
+                                          "type": "number",
+                                          "minimum": -90,
+                                          "maximum": 90
+                                        }
+                                      ],
+                                      "minItems": 2,
+                                      "maxItems": 2,
+                                      "items": false
+                                    },
+                                    "minItems": 4,
+                                    "maxItems": 4096
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 1024
+                                }
+                              },
+                              "required": ["type", "coordinates"]
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "MultiPolygon"
+                                },
+                                "coordinates": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                          {
+                                            "type": "number",
+                                            "minimum": -180,
+                                            "maximum": 180
+                                          },
+                                          {
+                                            "type": "number",
+                                            "minimum": -90,
+                                            "maximum": 90
+                                          }
+                                        ],
+                                        "minItems": 2,
+                                        "maxItems": 2,
+                                        "items": false
+                                      },
+                                      "minItems": 4,
+                                      "maxItems": 4096
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 1024
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 1024
+                                }
+                              },
+                              "required": ["type", "coordinates"]
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["kind", "geometry"]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "administrativeArea"
+                        },
+                        "subjectId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[78][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+                        }
+                      },
+                      "required": ["kind", "subjectId"]
+                    }
+                  ]
+                }
+              },
+              "required": ["window"]
+            },
             "paged": {
               "type": "boolean"
             },
@@ -2105,6 +2393,10 @@
                 {
                   "type": "string",
                   "const": "collections"
+                },
+                {
+                  "type": "string",
+                  "const": "distance"
                 }
               ]
             },

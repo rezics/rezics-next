@@ -5,7 +5,7 @@ WITH input AS NOT MATERIALIZED (
   SELECT c.curator_account_id::text AS "accountId",
          c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text AS incarnation,
          c.source_generation::text AS generation, c.state, c.membership_kind AS kind, c.builtin_kind AS builtin,
-         c.visibility, (c.rule_filter IS NOT NULL AND c.rule_sort = 'id' AND c.rule_release_digest IS NOT NULL) AS "ruleReady"
+         c.visibility, (c.rule_filter IS NOT NULL AND c.rule_geo IS NULL AND c.rule_sort = 'id' AND c.rule_release_digest IS NOT NULL) AS "ruleReady"
   FROM library.collection c CROSS JOIN input i
   WHERE c.route = i.route AND c.collection_id = i.collection_id
     AND c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text = i.incarnation

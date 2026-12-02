@@ -189,7 +189,7 @@ export function SearchResultsRegion({
               type,
               facets: selectedFacets,
               cursor: undefined,
-              sort: data.sort === 'rating' ? 'rating' : undefined,
+              sort: data.queryState?.sort ?? (data.sort === 'relevance' ? undefined : data.sort),
             })}
           >
             {m.search_facet_retry({}, options)}
