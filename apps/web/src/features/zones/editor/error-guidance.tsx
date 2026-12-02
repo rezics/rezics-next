@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   MAX_ZONE_INTRODUCTION_LENGTH,
   UI_LOCALES,
@@ -185,7 +186,9 @@ export function TechnicalDetails({
   const options = { locale: locale as never };
   return (
     <details className="min-w-0">
-      <summary className="cursor-pointer font-medium">{m.zone_recovery_details({}, options)}</summary>
+      <NativeDisclosureSummary className="cursor-pointer font-medium">
+        {m.zone_recovery_details({}, options)}
+      </NativeDisclosureSummary>
       {failure ? (
         <p className="break-words">
           <code>

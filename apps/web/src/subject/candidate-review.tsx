@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
@@ -1193,9 +1194,9 @@ function CandidateProvenance({
       </p>
       {source && 'source' in source && (
         <details>
-          <summary className="min-h-7 cursor-pointer whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="min-h-7 cursor-pointer whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.candidate_provenance({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           <dl className="min-w-0 space-y-2 py-2">
             <div>
               <dt>{m.candidate_record({}, options)}</dt>

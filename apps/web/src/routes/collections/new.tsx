@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CollectionPresentationSummary } from '../../library/showcase-collection/presentation';
 import { useCollectionDraftNavigation } from '../../library/collection-draft-navigation';
 import { collectionTextIssue } from '../../library/collection-text-input';
@@ -241,9 +242,9 @@ export function NewCollectionForm({
             className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
             data-collection-presentation-settings
           >
-            <summary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.collection_choice_heading()}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="pt-3">
               <CollectionPresentationFields
                 types={types}

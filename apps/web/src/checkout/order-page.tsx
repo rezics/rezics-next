@@ -1,5 +1,4 @@
-import { ChevronDown } from 'lucide-react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { createPurchaseReaderOrigin, purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { Exposure } from '../kernel/exposure';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
@@ -357,14 +356,15 @@ function OrderLifetime({
               <SubjectCover data={order.subject} size="xs" priority />
               <div className="min-w-0 space-y-2">
                 {order.subject.subject.title.length > 140 ? (
-                  <details className="group">
-                    <summary className="flex cursor-pointer items-start gap-2 rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-                      <span className="line-clamp-3 min-w-0 break-words group-open:line-clamp-none">
-                        {order.subject.subject.title}
-                      </span>
-                      <ChevronDown aria-hidden="true" className="mt-1 size-4 shrink-0 group-open:rotate-180" />
-                    </summary>
-                  </details>
+                  <NativeTextDisclosure
+                    moreLabel={m.literary_reader_read_more()}
+                    lessLabel={m.literary_reader_show_less()}
+                    preview={
+                      <p className="line-clamp-3 min-w-0 break-words font-medium">{order.subject.subject.title}</p>
+                    }
+                  >
+                    <p className="min-w-0 break-words font-medium">{order.subject.subject.title}</p>
+                  </NativeTextDisclosure>
                 ) : (
                   <p className="min-w-0 break-words text-lg font-medium">{order.subject.subject.title}</p>
                 )}

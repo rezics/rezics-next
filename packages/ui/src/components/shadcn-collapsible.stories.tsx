@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ChevronsUpDownIcon } from 'lucide-react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { withSurface } from '../stories/support.tsx';
@@ -20,13 +20,11 @@ const Editions = ({
   ...props
 }: { heading?: string; editions?: string[] } & React.ComponentProps<typeof Collapsible>) => (
   <Collapsible className="flex w-80 flex-col gap-2" {...props}>
-    <div className="flex items-center justify-between gap-2">
-      <h4 className="text-sm font-medium">{heading}</h4>
-      <CollapsibleTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Toggle editions" />}>
-        <ChevronsUpDownIcon />
-      </CollapsibleTrigger>
-    </div>
+    <h4 className="text-sm font-medium">{heading}</h4>
     <div className="rounded-xl border px-3 py-2 text-sm">{editions[0]}</div>
+    <CollapsibleTrigger render={<Button variant="link" size="sm" className="w-fit" />}>
+      <DisclosureLabels moreLabel="Show more" lessLabel="Show less" />
+    </CollapsibleTrigger>
     <CollapsibleContent className="flex flex-col gap-2">
       {editions.slice(1).map((edition) => (
         <div key={edition} className="rounded-xl border px-3 py-2 text-sm">
@@ -41,10 +39,11 @@ export const Default: Story = {
   render: () => <Editions />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const trigger = canvas.getByRole('button', { name: 'Toggle editions' });
+    const trigger = canvas.getByRole('button', { name: 'Show more' });
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(trigger);
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+    await expect(trigger).toHaveAccessibleName('Show less');
     await expect(await canvas.findByText('Ace, 1990')).toBeVisible();
     await userEvent.click(trigger);
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
@@ -55,7 +54,7 @@ export const OpenByDefault: Story = {
   render: () => <Editions defaultOpen />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Toggle editions' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
     await expect(canvas.getByText('Ace, 2019')).toBeVisible();
   },
 };
@@ -69,7 +68,7 @@ export const KeyboardAndDisabled: Story = {
   ),
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const [first, second] = canvas.getAllByRole('button', { name: 'Toggle editions' });
+    const [first, second] = canvas.getAllByRole('button', { name: 'Show more' });
     await userEvent.tab();
     await expect(first).toHaveFocus();
     await userEvent.keyboard('{Enter}');

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { CreateSubjectLifetime, CreateSubjectProfileDraft, hasInitialDraft } from './create-subject-lifetime';
 import { LiteraryProfileEntry } from './literary-profile-entry';
@@ -1194,9 +1195,9 @@ function CreateSubjectFormLive({
                 </FieldDescription>
                 {type ? (
                   <details className="min-w-0 text-sm">
-                    <summary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       {m.catalogue_creation_technical_details({}, options)}
-                    </summary>
+                    </NativeDisclosureSummary>
                     <dl className="flex min-w-0 flex-col gap-1 py-2">
                       <dt>{m.catalogue_creation_type_id({}, options)}</dt>
                       <dd>
@@ -1330,9 +1331,9 @@ function CreateSubjectFormLive({
                             locale={locale}
                           />
                           <details className="min-w-0 text-sm">
-                            <summary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                            <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                               {m.catalogue_creation_technical_details({}, options)}
-                            </summary>
+                            </NativeDisclosureSummary>
                             {fieldErrors.map((error, index) => (
                               <dl key={index} className="flex min-w-0 flex-col gap-1 py-2">
                                 <dt>{m.catalogue_creation_pointer({}, options)}</dt>
@@ -1391,9 +1392,9 @@ function CreateSubjectFormLive({
           )}
           {!profile && (
             <details className="rounded-xl border border-border p-4">
-              <summary className="cursor-pointer content-center font-medium">
+              <NativeDisclosureSummary className="cursor-pointer content-center font-medium">
                 {m.facts_other_editors({}, options)}
-              </summary>
+              </NativeDisclosureSummary>
               <nav
                 aria-label={m.facts_other_editors({}, options)}
                 className="mt-3 flex flex-wrap gap-2 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal"

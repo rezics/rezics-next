@@ -2896,6 +2896,8 @@
   "dependency_unavailable_heading": "서비스를 일시적으로 사용할 수 없습니다",
   "dependency_unavailable_message": "REZICS의 이 기능을 일시적으로 사용할 수 없습니다. 안전하게 다시 시도하거나 이전 페이지 또는 홈으로 돌아갈 수 있습니다.",
   "dependency_unavailable_return": "이전 페이지로 돌아가기",
+  "disclosure_show_less": "접기",
+  "disclosure_show_more": "더 보기",
   "discovery_account_automated": "자동화된 계정",
   "discovery_account_bio_absent": "공개 소개 없음",
   "discovery_account_bio_truncated": "소개가 축약됨",

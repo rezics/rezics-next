@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
@@ -434,9 +435,9 @@ export function AuthoringRecoveryExample({ kind = 'reply' }: { kind?: RecoveryKi
           />
         )}
         <details className="min-w-0">
-          <summary className="cursor-pointer focus-visible:ring-3 focus-visible:ring-ring/30">
+          <NativeDisclosureSummary className="cursor-pointer focus-visible:ring-3 focus-visible:ring-ring/30">
             Prepared request operands
-          </summary>
+          </NativeDisclosureSummary>
           <pre className="max-h-64 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
             {JSON.stringify(commands, null, 2)}
           </pre>

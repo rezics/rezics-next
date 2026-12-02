@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { PageHeading } from '../shell/page-heading';
@@ -347,9 +348,9 @@ function ReviewPageViewContent({
                           </ContentSectionHeader>
                           <ContentSectionBody className="space-y-5">
                             <details className="space-y-4">
-                              <summary className="cursor-pointer py-2 font-medium text-primary">
+                              <NativeDisclosureSummary className="cursor-pointer py-2 font-medium text-primary">
                                 {m.av_evidence()}
-                              </summary>
+                              </NativeDisclosureSummary>
                               <Evidence request={request} showState={false} />
                               {request.state === 'pending' && actions.length > 0 && (
                                 <OperationForm

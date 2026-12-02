@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import type { LiteraryWindow } from './model';
@@ -83,9 +84,9 @@ export function LiteraryStreams({
       {candidates.length > 1 &&
         (compact ? (
           <details>
-            <summary className="w-fit cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+            <NativeDisclosureSummary className="w-fit cursor-pointer text-sm text-muted-foreground hover:text-foreground">
               {m.subject_more_views({}, o)}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="pt-3">{navigation}</div>
           </details>
         ) : (

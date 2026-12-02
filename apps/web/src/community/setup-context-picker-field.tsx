@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { Check, Search } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -479,9 +480,9 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
         open={referenceOpen}
         onToggle={(event) => setReferenceOpen(event.currentTarget.open)}
       >
-        <summary className="max-w-full cursor-pointer content-center text-start text-sm font-medium whitespace-normal">
+        <NativeDisclosureSummary className="max-w-full cursor-pointer content-center text-start text-sm font-medium whitespace-normal">
           {m.space_setup_load_existing()}
-        </summary>
+        </NativeDisclosureSummary>
         <div className="mt-3 flex min-w-0 flex-col gap-3">
           <FieldDescription className="text-start" id={`${id}-reference-hint`}>
             {m.space_setup_reference_hint()}
