@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
@@ -192,13 +193,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         { kind: 'remove-range', property: 'schema:wordCount' },
       ],
     };
-    async function send(limit: number, cursor?: string) {
+    const authoredFilter = { and: [request.filter] } satisfies DiscoveryFilterDocument;
+    async function send(limit: number, cursor?: string, filter: DiscoveryFilterDocument = request.filter) {
       const before = observations.length;
       const start = performance.now();
       const response = await fetch(new URL('/v1/subjects:search', origin), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...request, limit, ...(cursor ? { cursor } : {}) }),
+        body: JSON.stringify({ ...request, filter, limit, ...(cursor ? { cursor } : {}) }),
       });
       const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string } = await response.json();
       const ms = performance.now() - start;
@@ -254,9 +256,17 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
-    const split = page(await send(1), predecessor.generation);
+    const split = page(await send(1, undefined, authoredFilter), predecessor.generation);
     expect(split.hits).toEqual(first.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
+    const { rows: groupedProof } = await fixture.inspect<{ eligible: boolean }>(
+      `SELECT semantic.discovery_book_view_capture(capture) AS eligible
+       FROM semantic.public_filter_read_definition
+       WHERE partition_no=0 AND release_digest=$1
+         AND semantic.public_filter_native_json(capture::jsonb)->'filterDocument'=$2::jsonb`,
+      [fixture.release.digest, JSON.stringify(authoredFilter)],
+    );
+    expect(groupedProof).toContainEqual({ eligible: true });
     await until(
       'Subject setup never published its separate alias',
       30_000,
@@ -285,7 +295,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const shared = await engine.request('GET', '/_alias/' + alias);
       expect(Object.keys(shared.body as object)).toEqual([discoveryIndexName(prefix, replacement.generation)]);
       expect(await bookView()).toEqual(predecessor);
-      const last = page(await send(1, split.next!), predecessor.generation);
+      const last = page(await send(1, split.next!, authoredFilter), predecessor.generation);
       expect(last.hits).toEqual(first.hits.slice(1));
       expect(last.next).toBeNull();
       const during = page(await send(1), predecessor.generation);
