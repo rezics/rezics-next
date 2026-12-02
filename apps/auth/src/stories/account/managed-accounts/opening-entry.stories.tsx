@@ -1,0 +1,185 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { AuthShell } from '../../../frame';
+import { m } from '../../../paraglide/messages.js';
+import { Route } from '../../../routes/automated.open';
+import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+import { installOpeningFixture, openingIdentity, type OpeningObservation } from './opening-fixture';
+
+const observations = new WeakMap<Element, OpeningObservation>();
+
+function OpeningEntry({ failFirstReview = false }: { failFirstReview?: boolean }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [installed, setInstalled] = useState(false);
+  const [router] = useState(() => {
+    const root = createRootRoute({
+      component: () => (
+        <AuthShell>
+          <Outlet />
+        </AuthShell>
+      ),
+    });
+    const opening = createRoute({
+      getParentRoute: () => root,
+      path: '/automated/open',
+      component: Route.options.component,
+    });
+    return createRouter({
+      history: createMemoryHistory({ initialEntries: ['/automated/open'] }),
+      routeTree: root.addChildren([opening]),
+    });
+  });
+  useLayoutEffect(() => {
+    const element = frame.current!;
+    const observation: OpeningObservation = {
+      sessionReads: 0,
+      reviewedSelection: [],
+      approvedSelection: [],
+      issuanceRequests: 0,
+    };
+    observations.set(element, observation);
+    const release = installOpeningFixture(observation, failFirstReview);
+    setInstalled(true);
+    return () => {
+      release();
+      observations.delete(element);
+    };
+  }, [failFirstReview]);
+
+  return (
+    <div ref={frame} data-opening-fixture>
+      {installed ? <RouterProvider router={router} /> : null}
+    </div>
+  );
+}
+
+export default {
+  title: 'Account/Managed Accounts/Open Operated Session',
+  id: 'pages-account-operator-opening',
+  parameters: {
+    ...reviewParameters,
+    docs: {
+      story: { inline: false },
+      description: {
+        component: 'Review an operated session opening with synthetic current identity and issuer advice.',
+      },
+    },
+  },
+  decorators: [authLocale],
+};
+
+type Interaction = { canvasElement: HTMLElement };
+
+function observed(canvas: HTMLElement) {
+  const element = canvas.querySelector('[data-opening-fixture]');
+  const observation = element && observations.get(element);
+  if (!observation) throw new Error('The opening fixture did not mount.');
+  return observation;
+}
+
+function assertNoOpeningCommands(canvas: HTMLElement) {
+  const { approvedSelection, issuanceRequests } = observed(canvas);
+  if (approvedSelection.length || issuanceRequests)
+    throw new Error('The private review must not request approval or session issuance.');
+}
+
+function ready(canvas: HTMLElement) {
+  return waitFor(() => {
+    const review = button(canvas, m.auth_opening_review());
+    return review && !review.disabled && review;
+  });
+}
+
+async function reviewSelection(canvas: HTMLElement) {
+  const review = await ready(canvas);
+  fill(await waitFor(() => canvas.querySelector<HTMLInputElement>('#opening-subject')), openingIdentity.subject);
+  fill(await waitFor(() => canvas.querySelector<HTMLInputElement>('#opening-operator')), openingIdentity.operator);
+  review.click();
+}
+
+async function privateConfirmation(canvas: HTMLElement) {
+  await waitFor(() => canvas.querySelector('#opening-confirmation'));
+  const accounts = [...canvas.querySelectorAll('form[action="/operator-sessions/open"] dl code')].map(
+    (key) => key.textContent,
+  );
+  if (accounts.join(',') !== [openingIdentity.human, openingIdentity.subject, openingIdentity.operator].join(','))
+    throw new Error('The review must identify the exact human, operated actor and current operator.');
+  if (
+    !canvas.textContent?.includes(m.auth_opening_identity_undisclosed()) ||
+    !canvas.textContent.includes(m.auth_opening_consequences()) ||
+    canvas.textContent.includes(openingIdentity.reservation)
+  )
+    throw new Error('The review must disclose the consequences without showing the private relation identifier.');
+  const confirm = await waitFor(() => canvas.querySelector<HTMLInputElement>('#opening-confirm'));
+  const submit = await waitFor(() => button(canvas, m.auth_opening_submit()));
+  if (confirm.checked || !submit.disabled) throw new Error('The transition must require explicit confirmation.');
+  assertNoOpeningCommands(canvas);
+  return { confirm, submit };
+}
+
+export const Ready = {
+  render: () => <OpeningEntry />,
+  play: async ({ canvasElement }: Interaction) => {
+    await ready(canvasElement);
+    if (!observed(canvasElement).sessionReads || observed(canvasElement).reviewedSelection.length)
+      throw new Error('The entry must observe the current human session before reading any selection.');
+    assertNoOpeningCommands(canvasElement);
+  },
+};
+
+export const PrivateReview = {
+  render: () => <OpeningEntry />,
+  play: async ({ canvasElement }: Interaction) => {
+    await reviewSelection(canvasElement);
+    await privateConfirmation(canvasElement);
+  },
+};
+
+export const ReviewRetry = {
+  tags: ['!dev'],
+  render: () => <OpeningEntry failFirstReview />,
+  play: async ({ canvasElement }: Interaction) => {
+    await reviewSelection(canvasElement);
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_opening_unavailable()));
+    if (button(canvasElement, m.auth_opening_submit()))
+      throw new Error('Unavailable advice must withhold confirmation.');
+    assertNoOpeningCommands(canvasElement);
+    (await waitFor(() => button(canvasElement, m.auth_account_identity_retry()))).click();
+    await privateConfirmation(canvasElement);
+    const { reviewedSelection } = observed(canvasElement);
+    if (reviewedSelection.length !== 2 || !reviewedSelection.every(Boolean))
+      throw new Error('Review recovery must reread the same selected identities.');
+  },
+};
+
+export const ApprovalRefused = {
+  tags: ['!dev'],
+  render: () => <OpeningEntry />,
+  play: async ({ canvasElement }: Interaction) => {
+    await reviewSelection(canvasElement);
+    const { confirm, submit } = await privateConfirmation(canvasElement);
+    confirm.click();
+    await waitFor(() => !submit.disabled);
+    assertNoOpeningCommands(canvasElement);
+    submit.click();
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_opening_refused()));
+    const { reviewedSelection, approvedSelection, issuanceRequests } = observed(canvasElement);
+    if (
+      reviewedSelection.length !== 2 ||
+      !reviewedSelection.every(Boolean) ||
+      approvedSelection.length !== 1 ||
+      !approvedSelection[0] ||
+      issuanceRequests
+    )
+      throw new Error(
+        'Confirming must reread and request approval for the reviewed identities without issuing a refused session.',
+      );
+  },
+};

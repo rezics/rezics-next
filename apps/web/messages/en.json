@@ -11677,6 +11677,7 @@
   "search_result_kind": "Result type",
   "search_result_kinds": "Result types",
   "search_result_kinds_help": "Choose exact types, including accounts. All types are included until you choose one. More choices may be on another page.",
+  "search_open_geo_results": "Open these results on the map",
   "search_results": "Results",
   "search_review_historical_question_unavailable": "The historical question label and scale are unavailable. This is the recorded citation, not a current rating.",
   "search_share_action": "Share this search",

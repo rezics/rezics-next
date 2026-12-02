@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useGeoAdmission } from '../features/geography/admission';
-import { geoSearch, type GeoSearch } from '../features/geography/model';
+import { geoAddress, geoSearch, type GeoSearch } from '../features/geography/model';
+import { geoSearchVisitFromAddress } from '../features/geography/search-handoff';
 import { createGeoReaderPort } from '../features/geography/transport';
 import { GeographyWorkspace } from '../features/geography/workspace';
 import { operationIsAdmitted } from '../kernel/exposure';
@@ -19,6 +20,12 @@ export const Route = createFileRoute('/geography')({
   beforeLoad: requireSignedIn,
   staticData: { sessionReread: true },
   validateSearch: (raw) => {
+    if (raw.searchVisit !== undefined) {
+      const visit = geoSearchVisitFromAddress(raw);
+      if (!visit) throw notFound();
+      return visit;
+    }
+    if (raw.mapCursor !== undefined) throw notFound();
     const search = geoSearch(raw);
     for (const key of ['subject', 'area', 'zone'] as const) {
       if (raw[key] !== undefined && !search[key]) throw notFound();
@@ -33,7 +40,7 @@ export const Route = createFileRoute('/geography')({
 
 function GeographyRoute() {
   const search = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const router = useRouter();
   const locale = getLocale();
   const client = useQueryClient();
   const admission = useGeoAdmission();
@@ -64,9 +71,9 @@ function GeographyRoute() {
   const onSearch = useCallback(
     (next: GeoSearch, replace = false) => {
       if (!isAdmitted?.() || blocked.current === observation) return;
-      void navigate({ search: next, replace, resetScroll: false });
+      void router.navigate({ href: geoAddress(next, locale), replace, resetScroll: false });
     },
-    [isAdmitted, navigate, observation],
+    [isAdmitted, locale, observation, router],
   );
 
   async function checkAccess() {

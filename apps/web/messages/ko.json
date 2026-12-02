@@ -11378,6 +11378,7 @@
   "search_result_kind": "결과 유형",
   "search_result_kinds": "결과 유형",
   "search_result_kinds_help": "계정을 포함해 정확한 유형을 선택하세요. 하나를 선택할 때까지 모든 유형이 포함됩니다. 다른 페이지에 선택 항목이 더 있을 수 있습니다.",
+  "search_open_geo_results": "이 검색 결과를 지도에서 보기",
   "search_results": "검색 결과",
   "search_review_historical_question_unavailable": "당시 질문 이름과 척도를 확인할 수 없습니다. 현재 평점이 아니라 기록된 인용입니다.",
   "search_share_action": "이 검색 공유",

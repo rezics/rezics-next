@@ -43,6 +43,25 @@ rank, replay and bounded work. Gazetteer verifies ambiguous names, citations and
 basemaps verify desktop, mobile, text fallback and layer clearing. Spatial and events verify frame separation,
 native target disclosure and delivery-time rechecks. Record evidence on its tested revision.
 
+### Integrated location witness
+
+[The native journey](../../services/kernel/test/geo/platform-journey.test.ts) takes the pinned Wikidata records for
+Hachiōji and Tokyo Dome through proposal, adoption, the real Geo Work consumer, PostGIS HTTP transport, SDK lookup,
+Zone lists, Subject access and clustering. It asserts separate import and management admission, native Subject
+disclosure loss while the geometry is still projected, and denial of an old cursor, batch and cluster after the
+direct account grant is revoked. It checks viewer-specific OpenAPI discovery and private no-store responses.
+
+Use a migrated isolated Kernel test database (`DATABASE_URL`), its managed Search test endpoint
+(`OPENSEARCH_URL`) and a separate PostgreSQL test template on a PostGIS-capable server (`GEO_TEST_DATABASE_URL`).
+The test clones the templates it needs and provisions its own Geo loopback server and native Work consumer.
+Run `bun test test/geo/platform-journey.test.ts` from `services/kernel` in that prepared environment.
+A result with the journey skipped does not prove this outcome.
+
+Qualify static and dynamic map delivery with the [managed basemap and dynamic layer walk](../../tools/geo-basemap/README.md).
+Record the exact revision, grants and observed map/list selection before and after revocation. Verify that a
+late protected response cannot restore an overlay, and that the independent licensed basemap continues to serve
+its versioned asset. Record the scoped cluster journey and production OpenAPI declaration generation separately.
+
 ## External conditions
 
 Use rights-reviewed real location fixtures and basemaps. Use isolated or managed database and browser

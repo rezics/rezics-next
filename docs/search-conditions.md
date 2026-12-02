@@ -211,6 +211,8 @@ two raw prefixes of up to 100 points or geometries. A completed turn may rehydra
 locators. Preparation expires after 15 minutes. A reader can hold up to 32 unfinished page records. Retried
 requests reobserve the covered physical Search cut, the effective Geo validity cut, and the reader's current
 Subject authorization. Current geometry disclosure and the explicit Geo grant still apply at output.
+The Geo basis includes the latest effective location validity boundary. Passage of time can change eligible
+locations without a projection write. Ranked cursors and retained checkpoints start a new cut after that change.
 
 #### Scoped map clusters
 

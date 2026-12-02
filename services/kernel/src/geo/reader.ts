@@ -38,7 +38,7 @@ export interface GeoProjection {
 }
 
 export type GeoSpatialProjection = GeoProjection & {
-  observe(deadline: number): Promise<Marker>;
+  observe(deadline: number): Promise<Marker & { validityBoundary: string | null }>;
   query(input: GeoQuery, subjectIds: readonly string[], deadline: number): Promise<GeoQueryPage>;
   evaluate(
     input: { window: GeoWindow; location: Pick<GeoLocation, 'geometry'> },

@@ -1,0 +1,100 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import {
+  settingsWatchesFixture,
+  watchSettingsAccount,
+  watchedBoard,
+  watchedThread,
+} from '../../../kernel/fake/settings-watches';
+import { m } from '../../../paraglide/messages.js';
+import { PageStory } from '../../page';
+
+function loadWatches(loseRemovalResponse = false) {
+  const { install, attempts, reads } = settingsWatchesFixture(loseRemovalResponse);
+  function prepare() {
+    const releaseRequests = prepareStoryServerRequests();
+    const releaseFixture = install();
+    return () => {
+      releaseFixture();
+      releaseRequests();
+    };
+  }
+  return { prepare, attempts, reads };
+}
+
+type WatchesFixture = ReturnType<typeof loadWatches>;
+const meta = {
+  title: 'Account/Preferences/Watch Management',
+  id: 'pages-account-settings-watch-management',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component: 'The signed-in Watches section with synthetic owned subscriptions to existing story targets.',
+      },
+    },
+  },
+  loaders: [() => ({ fixture: loadWatches() })],
+  render: (_, { loaded }) => (
+    <PageStory
+      visitor="Signed In"
+      accountId={watchSettingsAccount}
+      credentialMode="session"
+      path="/settings?reading-state=default#watches"
+      prepareFixture={(loaded.fixture as WatchesFixture).prepare}
+    />
+  ),
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Inventory: Story = {
+  name: 'Switch between thread and board watches',
+  play: async ({ canvas, loaded, userEvent }) => {
+    const fixture = loaded.fixture as WatchesFixture;
+    const watches = within(await canvas.findByRole('region', { name: m.settings_watches_heading() }));
+    const thread = watches.getByRole('button', { name: m.settings_watches_thread() });
+    const board = watches.getByRole('button', { name: m.settings_watches_board() });
+    await expect(await watches.findByRole('link', { name: watchedThread.title })).toBeVisible();
+    await expect(thread).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(board);
+    await expect(await watches.findByText(watchedBoard.title, { exact: true })).toBeVisible();
+    await expect(watches.getByText(m.board_directory_global(), { exact: true })).toBeVisible();
+    await expect(board).toHaveAttribute('aria-pressed', 'true');
+    await expect(watches.queryByRole('link', { name: watchedThread.title })).not.toBeInTheDocument();
+    await expect(fixture.reads).toEqual(['thread', 'board']);
+    await expect(fixture.attempts).toHaveLength(0);
+  },
+};
+
+export const RetryRemoval: Story = {
+  name: 'Retry the same watch removal',
+  tags: ['!dev', 'interaction'],
+  loaders: [() => ({ fixture: loadWatches(true) })],
+  play: async ({ canvas, loaded, userEvent }) => {
+    const fixture = loaded.fixture as WatchesFixture;
+    const watches = within(await canvas.findByRole('region', { name: m.settings_watches_heading() }));
+    await userEvent.click(await watches.findByRole('button', { name: m.settings_watches_stop() }));
+    await expect(await watches.findByText(m.settings_watches_uncertain_text())).toBeVisible();
+    await expect(fixture.attempts).toHaveLength(1);
+    const [original] = fixture.attempts;
+    await expect(original).toMatchObject({
+      path: `/v1/accounts/${watchSettingsAccount}/watches/${watchedThread.id}`,
+      kind: 'thread',
+      body: { expectedRevision: watchedThread.revision },
+    });
+    await expect(original?.key).toMatch(/^"[0-9a-f-]{36}"$/i);
+
+    await userEvent.click(watches.getByRole('button', { name: m.settings_watches_refresh() }));
+    await expect(await watches.findByText(m.settings_watches_empty())).toBeVisible();
+    const retry = watches.getByRole('button', { name: m.settings_watches_retry_original() });
+    await expect(retry).toBeEnabled();
+    await userEvent.click(retry);
+    await expect(await watches.findByText(m.settings_watches_removed())).toBeVisible();
+    await expect(watches.queryByRole('link', { name: watchedThread.title })).not.toBeInTheDocument();
+    await expect(fixture.reads).toEqual(['thread', 'thread']);
+    await expect(fixture.attempts).toEqual([original, original]);
+  },
+};

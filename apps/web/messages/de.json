@@ -11378,6 +11378,7 @@
   "search_result_kind": "Ergebnistyp",
   "search_result_kinds": "Ergebnistypen",
   "search_result_kinds_help": "Wähle exakte Typen, einschließlich Konten. Bis du einen wählst, sind alle Typen enthalten. Weitere Auswahlmöglichkeiten können auf einer anderen Seite stehen.",
+  "search_open_geo_results": "Diese Ergebnisse auf der Karte anzeigen",
   "search_results": "Ergebnisse",
   "search_review_historical_question_unavailable": "Die damalige Fragenbezeichnung und die Skala sind nicht verfügbar. Dies ist das erfasste Zitat, keine aktuelle Bewertung.",
   "search_share_action": "Diese Suche teilen",

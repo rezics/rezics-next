@@ -11,9 +11,13 @@ import { typeListGeoMatch } from '@rezics/composition';
 import type { GeoLocation } from '@rezics/geo-contract';
 import { kernelClient, type SessionEnv } from '../../kernel/client';
 import { requestLanguages } from '../../kernel/languages';
+import { realmSearchRequest } from '../../search/search-request';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow } from './model';
+import { readGeoSearchVisit } from './search-handoff';
 import type { WebGeoRequest, WebGeoResult } from './transport';
+
+type SearchBody = Parameters<KernelClient['subjects']['$search']['post']>[0];
 
 type GeoFailure = Exclude<GeoReply<never>, { state: 'ready' }>;
 type ConcreteLayer = Exclude<GeoLayer, 'all' | 'other'>;
@@ -125,12 +129,17 @@ async function searchFeatures(read: Read, query: GeoQuery): Promise<GeoReply<Geo
     ...(window.kind === 'radius' ? { sort: 'distance' as const } : {}),
     ...(query.cursor ? { cursor: query.cursor } : {}),
   };
+  return readSearchFeatures(read, body);
+}
+
+async function readSearchFeatures(read: Read, body: SearchBody): Promise<GeoReply<GeoPage>> {
   const response = await read.client.subjects.$search.post(body, { fetch: read.fetch });
   if (response.status !== 200 || !response.data || !('subjects' in response.data)) return failed(response.status);
   const { subjects, next } = response.data;
   const subjectIds = subjects.map(({ id }) => id);
   if (!subjectIds.length) return ready({ items: [], next });
-  if (subjectIds.length > pageSize || new Set(subjectIds).size !== subjectIds.length) return unavailable;
+  if (subjectIds.length > (body.limit ?? pageSize) || new Set(subjectIds).size !== subjectIds.length)
+    return unavailable;
   const locations = await readBatch(read, subjectIds);
   if (locations.state !== 'ready') return locations;
   const items: GeoRow[] = [];
@@ -148,6 +157,12 @@ async function searchFeatures(read: Read, query: GeoQuery): Promise<GeoReply<Geo
 }
 
 async function readPage(read: Read, query: GeoQuery): Promise<GeoReply<GeoPage>> {
+  if (query.searchVisit !== undefined) {
+    const visit = readGeoSearchVisit(query.searchVisit);
+    if (!visit) return unavailable;
+    const request = realmSearchRequest({ ...visit, cursor: query.cursor }, requestLanguages(read.locale));
+    return readSearchFeatures(read, request);
+  }
   const { subject, zone, area, q, layer } = query.search;
   if (zone && !subject) return unavailable;
   if (subject) {

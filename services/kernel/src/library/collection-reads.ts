@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
 import outputHeadForRetention from './collection-source-output-head.sql';
 import type { ReadMemberViewerFacts } from './contract/builtin-presentation.ts';
@@ -1481,6 +1482,9 @@ export function createCollectionReads(
               throw new ProblemError('stale_cursor');
             throw error;
           });
+      } catch (error) {
+        if (saved.geo && error instanceof GrantDeniedError) throw notFound();
+        throw error;
       } finally {
         releaseOperationalTime(time);
       }
