@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -17,6 +18,10 @@ import { createReleasedDiscoveryFixture, discoveryKey, discoveryStatement } from
 // Cold Source enrollment is measured separately from the first ordinary HTTP response.
 const generationWaitMs = 360_000;
 const bookCutoverWaitMs = 180_000;
+const readWithdrawalEvidence = readFileSync(
+  new URL('../../src/semantic/public-filter-discovery-book-withdrawal-evidence.sql', import.meta.url),
+  'utf8',
+);
 
 async function until<T>(label: string, budgetMs: number, check: () => Promise<T | undefined>): Promise<T> {
   const deadline = performance.now() + budgetMs;
@@ -461,6 +466,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     };
     const parentBeforeWithdrawal = await readSelectedParent();
     expect(parentBeforeWithdrawal).toBeDefined();
+    const beforeWithdrawal = page(await send(1), selected.generation);
+    exactHits(beforeWithdrawal.hits, expanded.slice(0, 1));
+    expect(beforeWithdrawal.next).toEqual(expect.any(String));
+    const withdrawalEvidence = () =>
+      fixture.inspect<{ source_home: number; position: string; command_position: string }>(readWithdrawalEvidence, [
+        prefix,
+        selected.generation,
+        parentBeforeWithdrawal!.bootstrap,
+      ]);
     const survivors = expanded.filter((id) => id !== edge.id);
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
     // A worker shutdown closes its dependency gates. Restart through normal worker boot.
@@ -476,6 +490,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(hidden.status, JSON.stringify(hidden.body)).toBe(200);
       await detail(edge.id, 404);
       expect(await visibleOn(selected.index, [edge.id])).toBe(1);
+      expect((await withdrawalEvidence()).rows).toEqual([]);
       const current = await send(10);
       if (current.response.status === 200) {
         exactHits(page(current, selected.generation).hits, survivors);
@@ -494,6 +509,13 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       await afterPublication('Normal publication never restored the complete current page', survivors);
       expect(await readSelectedParent()).toEqual(parentBeforeWithdrawal);
       exactHits(page(await send(10, undefined, 'editor'), selected.generation).hits, survivors);
+      const stale = await send(1, beforeWithdrawal.next!);
+      expect([
+        [409, 'search_restart_required'],
+        [503, 'index_not_ready'],
+      ]).toContainEqual([stale.response.status, stale.body.code]);
+      expect(stale.body.hits).toBeUndefined();
+      expect(stale.body.next).toBeUndefined();
     } catch (error) {
       try {
         await diagnosePublication('withdrawal');
@@ -541,6 +563,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           'Book withdrawal recovery observation',
           JSON.stringify({
             hiddenOnPhysicalTarget: await visibleOn(selected.index, [edge.id]),
+            localWithdrawal: (await withdrawalEvidence()).rows.map(({ source_home, position, command_position }) => ({
+              home: source_home,
+              position,
+              commandPosition: command_position,
+            })),
             pending: pending.rows,
             parent: parent.rows,
             repair: repair.rows,
