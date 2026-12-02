@@ -189,9 +189,10 @@ Native execution is pending for the source batch.
 
 **Web evidence.** The installed sign-in and Security stories are
 [sign-in entry](../../apps/auth/src/stories/account/sign-in/sign-in-entry.stories.tsx) and
-[Account Security](../../apps/auth/src/stories/account/security/account-security.stories.tsx). Review the authenticator
-and backup challenge, setup QR and manual key, one-time backup reveal, rotation, and the signed return from step-up on
-desktop and phone.
+[Account Security](../../apps/auth/src/stories/account/security/account-security.stories.tsx). Sign-in exports
+`AuthenticatorChallenge` and `BackupCodeChallenge`. Security exports `AuthenticatorSetup`,
+`AuthenticatorBackupCodes`, `AuthenticatorEnabled` and `AuthenticatorStepUp`. Review the QR and manual key, one-time
+backup reveal, rotation and the signed return from step-up on desktop and phone.
 
 ## credential-session-consent
 

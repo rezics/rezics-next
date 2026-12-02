@@ -3273,7 +3273,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           await clientFor(selected.clientId);
           const response = await nativeAuthenticatorTransaction(selected.clientId, async (connection) => {
             const assertion = body.response as PasskeyAssertion;
-            if (typeof assertion.id !== 'string' || assertion.id.length > 1024) throw new Denied(400);
+            if (typeof assertion.id !== 'string' || !assertion.id) throw new Denied(400);
             const identified = (
               await connection.query<{ userId: string }>('SELECT "userId" FROM passkey WHERE "credentialID"=$1', [
                 assertion.id,

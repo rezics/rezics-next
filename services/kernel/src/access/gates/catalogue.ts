@@ -244,7 +244,7 @@ export function createExposureCommands(config: { pool: Pool; clock: () => Date }
     if (
       context.pool !== config.pool ||
       !isExposureGroup(group) ||
-      (operation === 'open' && isGeoExposureGroup(group)) ||
+      (operation === 'open' && (isGeoExposureGroup(group) || group === ACCOUNT_AUTHENTICATOR_GATE)) ||
       typeof key !== 'string' ||
       key.length < 1 ||
       key.length > 255 ||
