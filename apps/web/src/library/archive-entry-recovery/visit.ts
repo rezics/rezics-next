@@ -18,7 +18,7 @@ export type RecoveryBinding = Readonly<{
   exposure: string;
 }>;
 
-type Channel = 'upload' | 'page' | 'review' | 'apply' | 'results' | 'cancel';
+type Channel = 'upload' | 'page' | 'preflight' | 'review' | 'apply' | 'results' | 'cancel';
 export type RecoveryReadDirection = 'first' | 'previous' | 'next' | 'refresh';
 export type RecoveryReadTarget = Readonly<{
   after: number;
@@ -104,7 +104,7 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
   #resultsPath = emptyReaderPath();
   #originalSelection: readonly RecoveryChoice<Choice>[] | null = null;
   #resultSelection: readonly RecoveryChoice<Choice>[] = [];
-  #review: Readonly<{ revision: number; operand: Confirm }> | null = null;
+  #review: Readonly<{ revision: number; operand: Confirm; ordinals?: readonly number[] }> | null = null;
   #original: Confirm | null = null;
   #cancelNeedsCheckpoint = false;
   #cancelCheckpointed = false;
@@ -166,7 +166,8 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
     if (!this.#live()) return false;
     const pending = this.#pending.get(channel);
     if (!pending || pending.request !== request || request.signal.aborted) return false;
-    if (channel === 'review' && pending.selectionRevision !== this.#selection.revision) return false;
+    if ((channel === 'preflight' || channel === 'review') && pending.selectionRevision !== this.#selection.revision)
+      return false;
     this.#pending.delete(channel);
     return true;
   }
@@ -301,6 +302,7 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
   }
 
   #invalidateReview() {
+    this.#abort('preflight');
     this.#abort('review');
     this.#review = null;
     this.#phase = 'idle';
@@ -318,6 +320,20 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
     this.#invalidateReview();
   }
 
+  changeInspection(): void {
+    this.#edit();
+    this.#invalidateReview();
+  }
+
+  startPreflight(): RecoveryRequest {
+    this.#edit();
+    return this.#begin('preflight');
+  }
+
+  settlePreflight(request: RecoveryRequest): boolean {
+    return this.#accept('preflight', request);
+  }
+
   startReview(): RecoveryRequest {
     this.#edit();
     if (this.#selection.choices.length === 0) throw new Error('selection_required');
@@ -326,9 +342,13 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
     return this.#begin('review');
   }
 
-  admitReview(request: RecoveryRequest, operand: Confirm): boolean {
+  admitReview(request: RecoveryRequest, operand: Confirm, ordinals?: readonly number[]): boolean {
     if (!this.#accept('review', request)) return false;
-    this.#review = ownRecoveryValue({ revision: this.#selection.revision, operand });
+    this.#review = ownRecoveryValue({
+      revision: this.#selection.revision,
+      operand,
+      ...(ordinals ? { ordinals } : {}),
+    });
     this.#phase = 'reviewed';
     return true;
   }
@@ -340,7 +360,10 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
       this.#phase === 'cancelling' && this.#cancelNeedsCheckpoint && !this.#cancelCheckpointed;
     if (this.#phase === 'reviewed' && this.#review?.revision === this.#selection.revision) {
       this.#original = this.#review.operand;
-      this.#originalSelection = this.#selection.choices.map((choice) => ({ ...choice }));
+      const ordinals = this.#review.ordinals;
+      this.#originalSelection = this.#selection.choices
+        .filter(({ ordinal }) => !ordinals || ordinals.includes(ordinal))
+        .map((choice) => ({ ...choice }));
     } else if (!retainsOriginal(this.#phase) && !reconcilingCancellation) {
       throw new Error('fresh_review_required');
     }
@@ -422,6 +445,7 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
     if (this.#cancelNeedsCheckpoint) {
       // The claimed command may already have committed; keep its request and replay identity alive.
       this.#abort('page');
+      this.#abort('preflight');
       this.#abort('review');
       this.#abort('results');
       this.#discardRead(this.#pagePath);

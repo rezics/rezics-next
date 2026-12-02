@@ -8,14 +8,21 @@ import {
   geoPlaceGet,
   geoPlacePropose,
   geoPlaceReverse,
+  geoPlaceRetire,
   geoPlaceSearch,
   geoSearchClusters,
   geoZoneClusters,
 } from '@rezics/client';
-import { createGeoHttpHandler, createPostgresGeoPort, initializeGeoDatabase } from '@rezics/geo';
+import {
+  GeoQueryUnavailableError,
+  createGeoHttpHandler,
+  createPostgresGeoPort,
+  initializeGeoDatabase,
+} from '@rezics/geo';
 import { PROFILE_FORMAT } from '@rezics/composition';
 import type {
   GeoBatchPage,
+  GeoClusterPage,
   GeoPlaceAdoption,
   GeoPlaceSnapshot,
   GeoQuery,
@@ -76,7 +83,10 @@ async function ready<T>(read: () => Promise<T>, complete: (value: T) => boolean)
 }
 
 type ZoneVisit = {
-  reads: Record<string, { status: number; body: { subjects: { id: string; geo?: { versionId: string } }[] } }>;
+  reads: Record<
+    string,
+    { status: number; body: { subjects: { id: string; geo?: { versionId: string } }[]; next: string | null } }
+  >;
 };
 
 // This native journey needs the migrated Kernel and Search hosts plus a separate PostGIS fixture template.
@@ -87,6 +97,7 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
     const db = new SQL({ adapter: 'postgres', url: database.url, max: 4 });
     let transport: ReturnType<typeof Bun.serve> | undefined;
     let driver: SemanticOutcomeDriver | undefined;
+    let heldInvalidation: { subjectId: string; attempts: number } | undefined;
     try {
       await initializeGeoDatabase(db);
       const core = createPostgresGeoPort(db);
@@ -94,7 +105,20 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       transport = Bun.serve({
         hostname: '127.0.0.1',
         port: 0,
-        fetch: createGeoHttpHandler({ port: core, token }),
+        fetch: createGeoHttpHandler({
+          token,
+          port: {
+            ...core,
+            async invalidate(input) {
+              const held = heldInvalidation;
+              if (held && input.subjectId === held.subjectId) {
+                held.attempts++;
+                throw new GeoQueryUnavailableError('The fixture is holding this City invalidation.');
+              }
+              return core.invalidate(input);
+            },
+          },
+        }),
       });
       const geo = { baseUrl: transport.url.origin, token };
       const projection = createGeoProjection(geo);
@@ -285,6 +309,7 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       const venues = await createZone(venueZone);
       const zoneTarget = { target: { route: '' }, languages: ['en'] };
       const zone = (id: string) => post(reader, `/v1/zones/${id}:readPage`, zoneTarget);
+      const citySearch = { geo: { window: viewport.window }, filter: { type: { in: ['schema:City'] } } };
       const searchCells = () =>
         geoSearchClusters(geography, {
           geo: { window: viewport.window },
@@ -310,6 +335,7 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       };
       expect((await zoneCells(venues.id, venues.unpublishedRevision)).status).toBe(412);
       await expectCellCount(searchCells, 1);
+      await expectCellCount(() => geoSearchClusters(geography, { ...citySearch, geoClusters: cells }), 1);
       await expectCellCount(() => zoneCells(cities.id, cities.revision), 1);
       await expectCellCount(() => zoneCells(venues.id, venues.revision), 1);
       const readyZone = (id: string) =>
@@ -366,6 +392,77 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       const protectedZone = privateStatus<ZoneVisit>(await readyZone(venues.id), 200);
       expect(protectedZone.reads.r0?.body.subjects).toEqual([]);
       await expectCellCount(() => zoneCells(venues.id, venues.revision), 0);
+
+      const held = { subjectId: hachioji.id, attempts: 0 };
+      heldInvalidation = held;
+      try {
+        expect(
+          success(
+            await geoPlaceRetire(
+              operator,
+              {
+                subjectId: hachioji.id,
+                expectedVersionId: cityVersion.versionId,
+                transition: { kind: 'withdrawal' },
+              },
+              command(),
+            ),
+            200,
+          ),
+        ).toEqual({ subjectId: hachioji.id, retiredVersionId: cityVersion.versionId });
+        await ready(
+          async () => held.attempts,
+          (attempts) => attempts > 0,
+        );
+
+        // The City remains readable after its selected Gazetteer geometry has been retired.
+        status(await fixtures.send(manager, 'GET', `/v1/subjects/${hachioji.id}`), 200);
+        const retiredBatch = await geoBatchGet(geography, { subjectIds: [hachioji.id] });
+        expect(retiredBatch.headers?.get('cache-control')).toBe('private, no-store');
+        expect(success(retiredBatch, 200)).toEqual({ locations: [] });
+
+        function retirementPending(response: HttpResponse) {
+          if (response.status !== 503) return false;
+          const body = privateStatus(response, 503);
+          expect(['index_not_ready', 'semantic_not_ready', 'dependency_unavailable']).toContain(String(body.code));
+          for (const field of ['items', 'subjects', 'hits', 'reads', 'locations', 'next', 'count', 'total'])
+            expect(body).not.toHaveProperty(field);
+          return true;
+        }
+        const searchClusters = () => post(reader, '/v1/subjects:search', { ...citySearch, geoClusters: cells });
+        const zoneClusters = () =>
+          fixtures.send(
+            reader,
+            'POST',
+            `/v1/zones/${cities.id}:readPage`,
+            { ...zoneTarget, geoClusters: cells },
+            { 'if-match': JSON.stringify(cities.revision) },
+          );
+        for (const read of [searchClusters, zoneClusters]) {
+          const response = await ready(read, (reply) => !retirementPending(reply));
+          expect(privateStatus<GeoClusterPage>(response, 200)).toEqual({ items: [], next: null });
+        }
+
+        const searchList = await post(reader, '/v1/subjects:search', citySearch);
+        if (!retirementPending(searchList))
+          expect(privateStatus(searchList, 200)).toMatchObject({ subjects: [], next: null });
+        const zoneList = await zone(cities.id);
+        if (!retirementPending(zoneList)) {
+          const slot = privateStatus<ZoneVisit>(zoneList, 200).reads.r0;
+          expect(slot?.status).toBe(200);
+          expect(slot?.body).toMatchObject({ subjects: [], next: null });
+        }
+
+        expect((await core.readMany({ subjectIds: [hachioji.id] })).locations[0]?.versionId).toBe(
+          cityLocation!.versionId,
+        );
+      } finally {
+        heldInvalidation = undefined;
+      }
+      await ready(
+        () => core.readMany({ subjectIds: [hachioji.id] }),
+        ({ locations }) => locations.length === 0,
+      );
 
       status(
         await post(fixtures.governor, '/v1/grants:revoke', {

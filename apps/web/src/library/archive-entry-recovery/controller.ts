@@ -2,20 +2,23 @@ import { archiveBytesBase64 } from '../private-export/archive-bytes';
 import {
   archiveUploadBytes,
   type ArchiveConfirmation,
+  type ArchivePreflightItem,
   type ArchiveRecoveryPort,
   type ArchiveReply,
   type ArchiveReviewItem,
   type ArchiveRow,
+  type NativeArchivePreflight,
   type NativeArchivePreview,
   type NativeArchiveReview,
   type NativeArchiveStatus,
 } from './native';
 import { selectedArchiveRecoveryResults } from './results';
-import { type RecoverySection } from './selection';
+import { ownRecoveryValue, recoverySelectionLimit, type RecoverySection } from './selection';
 import { ArchiveRecoveryVisit, type RecoveryBinding, type RecoveryReadDirection, type RecoveryRequest } from './visit';
 
 type ResultPage = ReturnType<typeof selectedArchiveRecoveryResults>;
 type Confirmation = { uploadId: string; body: ArchiveConfirmation };
+type InspectedRow = Readonly<{ ordinal: number; section: string }>;
 type Visit = ArchiveRecoveryVisit<
   NativeArchiveStatus,
   ArchiveRow,
@@ -52,6 +55,10 @@ export class ArchiveEntryRecoveryJourney {
   #busy = false;
   #notice = '';
   #reviewed: NativeArchiveReview['reviewed'] = [];
+  #inspectionOnly = new Map<number, InspectedRow>();
+  #preflight: NativeArchivePreflight | null = null;
+  #preflightUnavailable = false;
+  #reviewPreflight: NativeArchivePreflight | null = null;
   #readback: { ordinal: number; value: unknown } | null = null;
   #cancelRequest: RecoveryRequest | null = null;
   #cancelAcknowledged = false;
@@ -77,11 +84,20 @@ export class ArchiveEntryRecoveryJourney {
   }
   snapshot() {
     const state = this.visit.state;
+    const activeEvidence = state?.upload && !['cancelling', 'cancelled'].includes(state.phase);
+    const preflight = activeEvidence ? this.#preflight : null;
+    const inspectionOnly = activeEvidence ? [...this.#inspectionOnly.values()] : [];
     return {
       state,
       busy: this.#busy,
       notice: this.#notice,
       reviewed: state?.review ? this.#reviewed : [],
+      selectedCount: (state?.choices.length ?? 0) + inspectionOnly.length,
+      inspectionOnly,
+      preflight,
+      preflightUnavailable: !!activeEvidence && this.#preflightUnavailable,
+      canReview: !!state && !!preflight && this.#reviewChoices(state.choices, preflight).length > 0,
+      reviewCurrent: !!state?.review && !!preflight && this.#reviewPreflight === preflight,
       readback: state ? this.#readback : null,
       uploadUncertain: this.#pendingUpload !== null,
       hasOriginalArchive: this.#originalBytes !== null,
@@ -99,11 +115,38 @@ export class ArchiveEntryRecoveryJourney {
     this.#originalName = 'library.json';
     this.#pendingUpload = null;
     this.#reviewed = [];
+    this.#clearInspection();
     this.#readback = null;
     this.#listeners.clear();
   }
   #current() {
     return !this.#retired && this.visit.state !== null;
+  }
+  #invalidatePreflight() {
+    this.#preflight = null;
+    this.#reviewPreflight = null;
+    this.#preflightUnavailable = false;
+  }
+  #clearInspection() {
+    this.#inspectionOnly.clear();
+    this.#invalidatePreflight();
+  }
+  #reviewChoices(
+    choices: readonly { ordinal: number; choice: ArchiveReviewItem }[],
+    preflight: NativeArchivePreflight,
+  ) {
+    const eligible = new Set(
+      preflight.records
+        .filter(
+          ({ classification, reasons }) =>
+            classification !== 'unsupported' &&
+            classification !== 'unbound' &&
+            !reasons.includes('target-not-canonical') &&
+            !reasons.includes('label-name-in-use'),
+        )
+        .map(({ ordinal }) => ordinal),
+    );
+    return choices.filter(({ ordinal }) => eligible.has(ordinal));
   }
   #feedback(reply: ArchiveReply<unknown>) {
     this.#notice =
@@ -152,6 +195,7 @@ export class ArchiveEntryRecoveryJourney {
     this.#cancelNeedsReconcile = false;
     this.#readback = null;
     this.#reviewed = [];
+    this.#clearInspection();
     await this.#run(async () => {
       let bytes: Uint8Array;
       try {
@@ -187,6 +231,7 @@ export class ArchiveEntryRecoveryJourney {
         void this.visit.state;
         this.#readback = null;
         this.#reviewed = [];
+        this.#clearInspection();
         this.#emit();
       },
       Math.max(0, Date.parse(status.expiresAt) - Date.now()),
@@ -224,31 +269,115 @@ export class ArchiveEntryRecoveryJourney {
     } else this.visit.failPage(request);
   }
   choose(choice: ArchiveReviewItem) {
+    const snapshot = this.snapshot();
+    if (
+      snapshot.selectedCount >= recoverySelectionLimit &&
+      !snapshot.state?.choices.some(({ ordinal }) => ordinal === choice.ordinal) &&
+      !this.#inspectionOnly.has(choice.ordinal)
+    )
+      throw new Error('selection_limit');
     this.visit.choose(choice.ordinal, sectionOf(choice), choice);
+    this.#inspectionOnly.delete(choice.ordinal);
+    this.#invalidatePreflight();
     this.#reviewed = [];
     this.#emit();
   }
-  unselect(ordinal: number) {
-    this.visit.unselect(ordinal);
+  inspect(row: ArchiveRow) {
+    const state = this.visit.state;
+    if (
+      !state?.upload ||
+      !state.page?.rows.includes(row) ||
+      state.choices.some(({ ordinal }) => ordinal === row.ordinal) ||
+      this.#inspectionOnly.has(row.ordinal)
+    )
+      return;
+    if (state.choices.length + this.#inspectionOnly.size >= recoverySelectionLimit) throw new Error('selection_limit');
+    this.visit.changeInspection();
+    this.#inspectionOnly.set(row.ordinal, Object.freeze({ ordinal: row.ordinal, section: row.section }));
+    this.#invalidatePreflight();
     this.#emit();
   }
+  unselect(ordinal: number) {
+    if (this.#inspectionOnly.has(ordinal)) {
+      this.visit.changeInspection();
+      this.#inspectionOnly.delete(ordinal);
+    } else this.visit.unselect(ordinal);
+    this.#invalidatePreflight();
+    this.#emit();
+  }
+  async preflight() {
+    const state = this.visit.state;
+    if (!state?.upload || this.#busy) return;
+    const selection = [
+      ...state.choices.map(({ ordinal, section, choice }) => ({ ordinal, section, item: choice })),
+      ...[...this.#inspectionOnly.values()].map(({ ordinal, section }) => ({ ordinal, section, item: { ordinal } })),
+    ] satisfies Array<InspectedRow & { item: ArchivePreflightItem }>;
+    if (!selection.length) return;
+    const uploadId = state.upload.id;
+    const request = this.visit.startPreflight();
+    this.#invalidatePreflight();
+    await this.#run(async () => {
+      const reply = await this.#port
+        .preflight(
+          uploadId,
+          selection.map(({ item }) => item),
+          request.signal,
+        )
+        .catch(() => null);
+      if (!this.#current() || this.visit.state?.upload?.id !== uploadId || !this.visit.settlePreflight(request)) return;
+      if (
+        reply?.kind === 'ok' &&
+        reply.value.uploadId === uploadId &&
+        reply.value.records.length === selection.length &&
+        reply.value.records.every(({ ordinal, section }, index) => {
+          const expected = selection[index]!;
+          return ordinal === expected.ordinal && section === expected.section;
+        })
+      ) {
+        this.#preflight = ownRecoveryValue(reply.value);
+      } else this.#preflightUnavailable = true;
+    });
+  }
   async review() {
+    const state = this.visit.state;
+    const preflight = this.#preflight;
+    if (!state?.upload || !preflight || this.#busy) return;
+    const choices = this.#reviewChoices(state.choices, preflight);
+    if (!choices.length) return;
     const request = this.visit.startReview();
-    const state = this.visit.state!;
+    this.#reviewPreflight = null;
+    const uploadId = state.upload.id;
     await this.#run(async () => {
       const reply = await this.#port.review(
-        state.upload!.id,
-        state.choices.map(({ choice }) => choice),
+        uploadId,
+        choices.map(({ choice }) => choice),
         request.signal,
       );
-      if (!this.#current() || request.signal.aborted) return;
+      if (!this.#current() || request.signal.aborted || this.#preflight !== preflight) return;
       this.#feedback(reply);
       if (reply.kind !== 'ok') return;
+      const ordinals = choices.map(({ ordinal }) => ordinal);
+      if (
+        reply.value.uploadId !== uploadId ||
+        reply.value.reviewed.length !== ordinals.length ||
+        reply.value.reviewed.some(({ ordinal }, index) => ordinal !== ordinals[index])
+      ) {
+        this.#notice = 'invalid_reply';
+        return;
+      }
+      if (
+        !this.visit.admitReview(
+          request,
+          {
+            uploadId,
+            body: { items: reply.value.reviewed.map(({ ordinal, reviewRevision }) => ({ ordinal, reviewRevision })) },
+          },
+          ordinals,
+        )
+      )
+        return;
       this.#reviewed = reply.value.reviewed;
-      this.visit.admitReview(request, {
-        uploadId: state.upload!.id,
-        body: { items: reply.value.reviewed.map(({ ordinal, reviewRevision }) => ({ ordinal, reviewRevision })) },
-      });
+      this.#reviewPreflight = preflight;
       // Replace only the displayed native page, including its exact immutable review and conflicts.
       const currentAfter = state.pageNavigation.current;
       if (currentAfter !== null) await this.#page(currentAfter, 'refresh');
@@ -256,7 +385,10 @@ export class ArchiveEntryRecoveryJourney {
   }
   async apply() {
     const replaying = ['uncertain', 'recoverable', 'cancelling'].includes(this.visit.state!.phase);
+    if (!replaying && this.visit.state?.phase === 'reviewed' && !this.snapshot().reviewCurrent)
+      throw new Error('fresh_preflight_required');
     const original = this.visit.startApply();
+    this.#invalidatePreflight();
     await this.#run(async () => {
       const reply = await this.#port.apply(original.operand.uploadId, original.operand.body, original.request.signal);
       if (!this.#current() || original.request.signal.aborted) return;
@@ -271,17 +403,18 @@ export class ArchiveEntryRecoveryJourney {
         return;
       }
       const state = this.visit.state!;
+      const selection = state.resultSelection;
       const results = selectedArchiveRecoveryResults(
         {
           uploadId: reply.value.uploadId,
           state: cancelling ? 'cancelled' : 'ready',
           results: reply.value.applied.map((row) => ({
             ...row,
-            section: state.choices.find((choice) => choice.ordinal === row.ordinal)!.section,
+            section: selection.find((choice) => choice.ordinal === row.ordinal)!.section,
           })),
           next: null,
         },
-        state.choices,
+        selection,
       );
       const unresolved = reply.value.applied.some((row) => row.status === 'applying');
       const changed = reply.value.applied.some((row) =>
@@ -291,10 +424,7 @@ export class ArchiveEntryRecoveryJourney {
       this.visit.settleApply(
         original.request,
         unresolved ? 'recoverable' : changed && !cancelling ? 'stale' : 'complete',
-        this.#retainAcknowledged(
-          results,
-          state.choices.map(({ ordinal, section }) => ({ ordinal, section })),
-        ),
+        this.#retainAcknowledged(results, selection),
       );
       if (unresolved) this.#notice = 'uncertain';
       if (this.#cancelRequest && this.#cancelAcknowledged) this.visit.admitCancel(this.#cancelRequest);
@@ -347,6 +477,7 @@ export class ArchiveEntryRecoveryJourney {
     if (!this.#cancelRequest)
       this.#cancelNeedsReconcile = ['applying', 'uncertain', 'recoverable'].includes(this.visit.state!.phase);
     const request = this.#cancelRequest ?? this.visit.startCancel();
+    this.#clearInspection();
     this.#cancelRequest = request;
     const id = this.visit.state!.upload!.id;
     // Cancellation can overlap an apply. It does not abort the claimed native command.
@@ -399,6 +530,7 @@ export class ArchiveEntryRecoveryJourney {
     if (this.#busy || this.snapshot().retryOriginal) return;
     this.#reviewed = [];
     this.#readback = null;
+    this.#clearInspection();
     this.#pendingUpload = null;
     this.#notice = '';
     this.#evidenceId = null;

@@ -229,6 +229,29 @@ independently admitted list and exact pins. The problem body exposes no membersh
 A successful private response contains only cells and their continuation. Aggregation uses admitted
 immutable location versions and rechecks current authority before publication.
 
+#### Evidence for retained cluster preparation
+
+A Search Scope checkpoint binds the normalized member request, selected release and Zone, physical Search
+coverage, Semantic identity basis, current reader, and Geo projection validity. A command that changes
+Gazetteer adoption, source fences, or Subject disclosure advances the native outbox in the same commit.
+A home can become unavailable with its outbox position unchanged. Reobserve the Semantic identity basis
+before saving progress and before disclosing an aggregate or a terminal limit. Check current native pins,
+including source and Subject authority, even while Core still contains the retired geometry. Search
+coverage does not identify the Core relay's applied position. An adoption whose immutable geometry
+version has yet to reach Core requires a separate projection acknowledgement to prove inclusion.
+
+Keep CAS progress and its covered frontier on the existing Search Scope writer. A later capacity profile
+must show that earlier admitted and excluded windows remain valid under one current owner cut, or replay
+those windows with bounded private evidence before claiming exhaustion. A positive locator remains subject
+to current disclosure. A denied or unresolved candidate provides no reusable decision. A changed cut
+restarts from the original query; a signed cell continuation on an obsolete cut requires a restart.
+
+Before increasing capacity, exercise a saved frontier across an earlier positive withdrawal, an earlier
+negative becoming readable, and a source or Subject home changing ownership without incrementing its
+outbox position. Hold the Geo relay across a native retirement and check the old projection with current
+native authority. Race two same-cut completion attempts against the same CAS revision and require complete
+membership or readiness. Keep the current cap until the cases establish both completeness and bounded work.
+
 ## Text and order
 
 Keep actual `body.text` and [parseText](../services/kernel/src/search/text.ts): 512 UTF-8 bytes, group depth 4,

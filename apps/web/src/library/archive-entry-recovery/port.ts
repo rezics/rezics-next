@@ -23,6 +23,7 @@ export async function browserArchiveRecoveryPort(expected: ExpectedReader): Prom
     upload: (text, key) => call('upload', [text, key]),
     status: (id) => call('status', [id]),
     preview: (id, after) => call('preview', [id, after]),
+    preflight: (id, items) => call('preflight', [id, items]),
     review: (id, items) => call('review', [id, items]),
     apply: (id, confirmation) => call('apply', [id, confirmation]),
     results: (id, after) => call('results', [id, after]),

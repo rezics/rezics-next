@@ -17,7 +17,7 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
-import { accessCheck } from './access-port.ts';
+import { accessCheck, lockKnowledgeRevisionAccounts } from './access-port.ts';
 import { prepareKnowledgeSubjectDisclosure } from './knowledge-subject-disclosure.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { RevisionPreconditionError, ContentForbiddenError } from './commands.ts';
@@ -1193,8 +1193,19 @@ export async function reviseKnowledgeDocument(
   input = structuredClone(input);
   const owner = await knowledgeOwner(deps.pool, documentId, context.deadline);
   if (!owner || (collaboration && owner.notebook_id !== collaboration.notebookId)) throw new KnowledgeNotFoundError();
+  const base =
+    collaboration?.authorization ?? (await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context));
+  const authorId = accountId(actor);
   const authorization = fenceKnowledgeAuthorization(
-    collaboration?.authorization ?? (await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context)),
+    {
+      ...base,
+      async authorize(tx, attempt, evidence) {
+        const accounts = await lockKnowledgeRevisionAccounts(tx, authorId, owner.owner_account_id, owner.route);
+        if (accounts === 'owner_unavailable') throw new KnowledgeNotFoundError();
+        if (accounts === 'author_unavailable') throw base.denied();
+        return base.authorize(tx, attempt, evidence);
+      },
+    },
     owner.route,
     owner.notebook_id,
     owner.owner_account_id,
@@ -1242,7 +1253,7 @@ export async function reviseKnowledgeDocument(
           document.sha256,
           document.licence,
           document.subjectIds,
-          accountId(actor),
+          authorId,
           transactionId,
           authoritativeTimeValue(time),
           JSON.stringify(document.references),

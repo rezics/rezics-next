@@ -8,6 +8,7 @@ import type {
   ArchiveRecoveryPort,
   ArchiveReviewItem,
   ArchiveRow,
+  NativeArchivePreflight,
   NativeArchiveStatus,
 } from '../library/archive-entry-recovery/native';
 import { m } from '../paraglide/messages.js';
@@ -121,6 +122,30 @@ function EntryStory({ stage }: { stage: EntryStage }) {
           next: stage === 'sparse' && (after ?? -1) === -1 ? 12 : null,
         },
       }),
+      preflight: async (_id, items) => {
+        const records: NativeArchivePreflight['records'] = [];
+        for (const item of items) {
+          const row = rows.find(({ ordinal }) => item.ordinal === ordinal);
+          if (!row) return { kind: 'refused', status: 404, code: 'not_found' };
+          const address = { ordinal: row.ordinal, section: row.section };
+          if (row.section === 'holdings') {
+            records.push({ ...address, classification: 'unsupported', reasons: ['section-retained-as-evidence'] });
+          } else if (!('kind' in item)) {
+            records.push({ ...address, classification: 'unbound', reasons: ['mapping-required'] });
+          } else if (item.kind === 'label' && row.section === 'labels') {
+            records.push(
+              item.target.mode === 'create'
+                ? { ...address, classification: 'new', reasons: [] }
+                : { ...address, classification: 'unbound', reasons: ['target-unavailable'] },
+            );
+          } else if (item.kind === 'annotation' && row.section === 'annotations') {
+            records.push({ ...address, classification: 'conflict', reasons: ['note', 'priority'] });
+          } else if (item.kind === 'journal' && row.section === 'journals') {
+            records.push({ ...address, classification: 'conflict', reasons: ['reflection'] });
+          } else return { kind: 'refused', status: 400, code: 'invalid_request' };
+        }
+        return { kind: 'ok', value: { uploadId, records } };
+      },
       review: async (_id, selected) => {
         choices = selected;
         reviewRevision++;

@@ -5,6 +5,7 @@ import {
   type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
+import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { accessCheck } from './access-port.ts';
@@ -30,7 +31,7 @@ import {
   parseKnowledgeRestoreDocument,
   remapKnowledgeRestore,
 } from './knowledge-restore-portable.ts';
-import { knowledgeOutlineChildrenPage, knowledgePrivateRow } from './knowledge-store.ts';
+import { knowledgePrivateRow } from './knowledge-store.ts';
 import { snapshot } from './reads.ts';
 
 const BACKUP_PLACEMENT_SCAN_LIMIT = 128;
@@ -180,26 +181,38 @@ export async function backupKnowledgeNotebook(
   context: KnowledgeReadContext,
 ) {
   return readOwnedNotebook(deps, accountId, notebookId, context, async (tx, route, notebook) => {
-    // Explore only active paths; a trashed parent never enters the queue. Check a finite sibling
-    // prefix with one lookahead and reject overflow before returning a misleading partial archive.
+    // Cap raw placements before filtering trash. A live placement must have a readable
+    // head in this same snapshot before it or any of its descendants can be archived.
     const parents: (string | null)[] = [null];
     const documents: { placementId: string; parentPlacementId: string | null; document: KnowledgeExport }[] = [];
     let examined = 0;
     let bytes = 0;
     for (const parentId of parents) {
-      const page = await knowledgeOutlineChildrenPage(
-        tx,
-        route,
-        notebookId,
-        parentId,
-        null,
-        BACKUP_PLACEMENT_SCAN_LIMIT - examined + 1,
+      const { rows: page } = await tx.query<{ placement_id: string; document_id: string; excluded: boolean }>(
+        `WITH page AS MATERIALIZED (
+           SELECT route,notebook_id,placement_id,document_id,position
+           FROM content.knowledge_placement
+           WHERE route=$1 AND notebook_id=$2 AND ${parentId === null ? 'parent_id IS NULL' : 'parent_id=$4'}
+           ORDER BY parent_id,position,placement_id LIMIT $3
+         )
+         SELECT page.placement_id,page.document_id,
+           (d.deleted_at IS NOT NULL OR d.purge_started_at IS NOT NULL OR d.purge_completed OR d.account_erased) AS excluded
+         FROM page JOIN LATERAL (
+           SELECT source.deleted_at,source.purge_started_at,source.purge_completed,source.account_erased
+           FROM content.knowledge_document source
+           WHERE (source.route,source.notebook_id,source.document_id)=(page.route,page.notebook_id,page.document_id)
+           LIMIT 1
+         ) d ON true
+         ORDER BY page.position,page.placement_id`,
+        [route, notebookId, BACKUP_PLACEMENT_SCAN_LIMIT - examined + 1, ...(parentId === null ? [] : [parentId])],
       );
       examined += page.length;
       if (examined > BACKUP_PLACEMENT_SCAN_LIMIT) throw new DocumentTooLargeError();
       for (const placement of page) {
+        if (placement.excluded) continue;
         const current = await knowledgePrivateRow(tx, route, notebookId, placement.document_id);
-        if (!current) continue;
+        if (!current)
+          throw new ProblemError('dependency_unavailable', { detail: 'A saved draft in this notebook is unavailable' });
         bytes += current.canonical_bytes.byteLength;
         if (documents.length >= KNOWLEDGE_BACKUP_DOCUMENT_LIMIT || bytes > KNOWLEDGE_BACKUP_BYTE_LIMIT)
           throw new DocumentTooLargeError();
