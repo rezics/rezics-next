@@ -41,8 +41,9 @@ allowlist and cursor.
 
 The existing Tags visit takes `tag`, `tagCursor` and `threadCursor`. Its native producer is scoped to the mounted
 Realm and current account grant. Selecting a tag uses the native discussion filter and preserves the directory
-coordinate. Tags whose topic count is unavailable still support exact selection. The same presentation renders the
-Realm Storybook observation when one is supplied for that Realm. The Catalogue and its Search return are independent.
+coordinate. The native directory displays the confirmed minimum number of matching topics and orders tags by name.
+The same presentation renders the Realm Storybook observation when one is supplied for that Realm. The Catalogue
+and its Search return are independent.
 
 ## Rating meaning and unavailable seams
 

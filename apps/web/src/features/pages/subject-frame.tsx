@@ -85,6 +85,7 @@ export function SubjectFrame({
   tabLabels,
   view,
   base: tabBase,
+  geographyZone,
   realm,
   returnTo,
   context,
@@ -108,6 +109,8 @@ export function SubjectFrame({
   library?: ReactNode;
   /** The page-view address when this subject is embedded in a routed Zone. */
   base?: string;
+  /** Zone identity from the admitted Zone page, when this Subject is read inside one. */
+  geographyZone?: string | undefined;
   realm?: string | undefined;
   returnTo?: string | undefined;
   /** A companion review route may select a Context independently of its public overview read. */
@@ -318,6 +321,7 @@ export function SubjectFrame({
             subjectType={frame.type}
             label={title}
             locale={locale}
+            geographyZone={geographyZone}
             context={observedContext}
             realm={realm}
             returnTo={returnTo}
