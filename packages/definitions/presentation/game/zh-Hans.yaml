@@ -3,6 +3,14 @@ types:
   wd:Q20631656: '版本'
   wd:Q209163: '追加内容'
 properties:
+  rezics:gameMinimumSystemRequirements: "最低系统要求"
+  rezics:gameRecommendedSystemRequirements: "推荐系统要求"
+  rezics:gameRequirementOperatingSystem: "操作系统"
+  rezics:gameRequirementArchitecture: "架构"
+  rezics:gameRequirementProcessor: "处理器"
+  rezics:gameRequirementGraphics: "图形"
+  rezics:gameRequirementMemory: "内存"
+  rezics:gameRequirementStorage: "存储空间"
   schema:gamePlatform: 游戏平台
   schema:gtin: GTIN
   wdt:P2899: 最低年龄

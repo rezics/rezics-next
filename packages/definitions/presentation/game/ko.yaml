@@ -3,6 +3,14 @@ types:
   wd:Q20631656: '릴리스'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  rezics:gameMinimumSystemRequirements: "최소 시스템 요구 사항"
+  rezics:gameRecommendedSystemRequirements: "권장 시스템 요구 사항"
+  rezics:gameRequirementOperatingSystem: "운영 체제"
+  rezics:gameRequirementArchitecture: "아키텍처"
+  rezics:gameRequirementProcessor: "프로세서"
+  rezics:gameRequirementGraphics: "그래픽"
+  rezics:gameRequirementMemory: "메모리"
+  rezics:gameRequirementStorage: "저장 공간"
   schema:gamePlatform: 게임 플랫폼
   schema:gtin: GTIN
   wdt:P2899: 이용할 수 있는 최소 연령

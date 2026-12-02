@@ -1956,6 +1956,32 @@ missing requested metadata remains unavailable. At 64/512/4096 unrelated objects
 adds one request, at most that response ceiling, no citation bytes, and one retained image. Focused composition
 tests exercise the real client/reader boundary; they do not claim native SQL growth or mounted native seed success.
 
+## Gallery, system requirements and software releases
+
+The current definition release determines where the Gallery, System requirements and Releases tabs are available.
+The ordinary Subject route retains its canonical address and selected Context. A matching published presentation
+view takes precedence over the built-in document. Each built-in view has its own bounded read plan.
+
+Gallery collects explicitly selected images and external videos. Screenshots use the image role and trailers use the
+video role. Game, screen and software subjects share the same Gallery. The selector applies the reader's spoiler
+setting before showing entries. Selecting an image uses the existing native Artwork read, its suitability reveal and
+its image credit. Selecting a video shows its disclosed caption and attribution. Choosing Load video opens the
+privacy-enhanced YouTube player for supported addresses. A provider error or timeout leaves a retry and a labeled
+link to the source. Other admitted HTTPS sources open through their labeled outbound link. Gallery retains one
+selected image or player and releases it when the selection changes.
+
+An exact Game release supplies its own minimum and recommended requirements for each named platform. Each statement
+carries its component facts and citation together. The release view filters by platform. A Game or add-on work
+shows the current twelve-row window of its disclosed release links, with platform filters wherever the current
+release cards disclose those facts. The reader opens the exact release's System requirements tab and can continue
+through the native relation cursor. See [Game system requirements](../apps/web/src/features/catalogue/game-requirements/README.md).
+
+The Software application shows its own cited license and an explicit current release after About. The overview
+checks the current selection against one exact visible release and its application association. The Releases tab
+uses the same native twelve-row continuation as other Subject relation views. An exact upstream release shows its
+version, application, publication date and its own cited license. Each license appears with the evidence for that
+Subject. See [Software releases](../apps/web/src/features/catalogue/software-releases/README.md).
+
 ## Relations, characters and credits on pages
 
 Decision: ordinary relation readers and Subject history share one exact node, property, direction and cursor selection on retry and return. Omitted native counts stay unknown. Franchise navigation stays with the existing franchise journey.

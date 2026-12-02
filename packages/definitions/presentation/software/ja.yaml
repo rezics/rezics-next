@@ -1,0 +1,9 @@
+types:
+  rezics:SoftwareRelease: 'ソフトウェアリリース'
+properties:
+  rezics:releaseOfSoftware: 'アプリケーション'
+  rezics:currentSoftwareRelease: '現在のリリース'
+  schema:softwareVersion: 'ソフトウェアのバージョン'
+  rezics:softwareLicense: 'ソフトウェアのライセンス'
+inverseProperties:
+  rezics:releaseOfSoftware: 'リリース履歴'

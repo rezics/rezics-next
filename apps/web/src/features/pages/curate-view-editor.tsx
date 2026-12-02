@@ -138,6 +138,9 @@ export function presentationViewNames(locale?: string): Record<View, string> {
   const options = presentationMessageOptions(locale);
   return {
     overview: m.subject_overview({}, options),
+    gallery: m.subject_gallery({}, options),
+    requirements: m.subject_requirements({}, options),
+    releases: m.subject_releases({}, options),
     editions: m.subject_editions({}, options),
     contents: m.subject_contents({}, options),
     characters: m.subject_characters({}, options),

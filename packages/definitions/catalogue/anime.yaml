@@ -14,6 +14,7 @@ default_range: string
 imports:
   - linkml:types
   - core
+  - gallery
   - classification
 classes:
   AnimeRelease:
@@ -80,6 +81,8 @@ classes:
     exact_mappings:
       - wd:Q5398426
     slots:
+      - galleryImage
+      - galleryVideo
       - bangumiSubjectId
       - abstract
       - alternateName
@@ -151,6 +154,8 @@ classes:
     exact_mappings:
       - wd:Q11424
     slots:
+      - galleryImage
+      - galleryVideo
       - bangumiSubjectId
       - alternateName
       - datePublished
@@ -214,6 +219,8 @@ classes:
     exact_mappings:
       - wd:Q3464665
     slots:
+      - galleryImage
+      - galleryVideo
       - bangumiSubjectId
       - datePublished
       - startDate
@@ -276,6 +283,8 @@ classes:
     exact_mappings:
       - wd:Q1983062
     slots:
+      - galleryImage
+      - galleryVideo
       - translator
       - publisher
       - developer

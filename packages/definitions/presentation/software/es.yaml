@@ -1,0 +1,9 @@
+types:
+  rezics:SoftwareRelease: 'lanzamiento de software'
+properties:
+  rezics:releaseOfSoftware: 'Aplicación'
+  rezics:currentSoftwareRelease: 'Lanzamiento actual'
+  schema:softwareVersion: 'Versión del software'
+  rezics:softwareLicense: 'Licencia del software'
+inverseProperties:
+  rezics:releaseOfSoftware: 'Historial de lanzamientos'

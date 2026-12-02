@@ -1,0 +1,9 @@
+types:
+  rezics:SoftwareRelease: '软件发行版'
+properties:
+  rezics:releaseOfSoftware: '应用程序'
+  rezics:currentSoftwareRelease: '当前发行版'
+  schema:softwareVersion: '软件版本'
+  rezics:softwareLicense: '软件许可证'
+inverseProperties:
+  rezics:releaseOfSoftware: '发行历史'

@@ -25,6 +25,9 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
   const styleSource = allowsInlineStyles(url.pathname)
     ? "style-src 'self' 'unsafe-inline'"
     : `style-src 'self' 'nonce-${nonce}'`;
+  // Gallery tabs are document links. The player is mounted only after the reader chooses to load it.
+  const gallery = /^\/(?:[^/]+\/)?subjects\/[^/]+\/[^/]+\/gallery\/?$/u.test(url.pathname);
+  const frameSource = `frame-src https://challenges.cloudflare.com${gallery ? ' https://www.youtube-nocookie.com' : ''}`;
   const policy = [
     "default-src 'self'",
     `script-src 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com`,
@@ -32,7 +35,7 @@ export function securityHeaders(request: Request, nonce: string, issuer: string,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data:",
     `connect-src 'self'${development ? ` ${websocket.origin}` : ''}`,
-    'frame-src https://challenges.cloudflare.com',
+    frameSource,
     `form-action 'self'${authOrigin}`,
     "base-uri 'none'",
     "object-src 'none'",

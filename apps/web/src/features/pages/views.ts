@@ -247,7 +247,7 @@ function accountProfile(page: {
 }
 
 /** Views that are always offered when a template defines them. */
-const ALWAYS: ReadonlySet<View> = new Set(['overview', 'details']);
+const ALWAYS: ReadonlySet<View> = new Set(['overview', 'gallery', 'requirements', 'releases', 'details']);
 const OPEN_READ_VIEWS: ReadonlySet<View> = new Set(['reviews', 'discussion']);
 
 function* walk(nodes: readonly unknown[]): Generator<Node> {

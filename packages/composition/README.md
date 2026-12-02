@@ -507,8 +507,8 @@ release, nearest first, bounded by its class depth. A page read never scans the 
 
 ## Subject views
 
-A subject page is a set of views from a closed list (`VIEWS`: overview, editions, contents, characters, appearances,
-credits, works, relations, posts, reviews, discussion, lists, collections, details), which is also the order a page offers them. A template
+A subject page is a set of views from a closed list (`VIEWS`: overview, gallery, requirements, releases, editions, contents, characters, appearances,
+credits, works, relations, posts, reviews, discussion, lists, collections, details). This is also the order a page offers them. A template
 entry (`generic`, a base, a type) holds one document per view it supports:
 
 ```json

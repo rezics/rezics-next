@@ -1,0 +1,14 @@
+properties:
+  rezics:galleryImage: 'Galeriebild'
+  rezics:galleryVideo: 'Galerievideo'
+  rezics:galleryImagePurpose: 'Bildzweck'
+  rezics:galleryVideoPurpose: 'Videozweck'
+  rezics:galleryCaption: 'Bild- oder Videobeschreibung'
+  rezics:galleryCredit: 'Videoquellenangabe'
+propertyDescriptions:
+  rezics:galleryImage: 'Ein hochgeladenes Bild für diese Galerie. Quellenangabe und Lizenz stehen im Medieneintrag.'
+  rezics:galleryVideo: 'Die öffentliche Wiedergabeadresse eines externen Videos in dieser Galerie.'
+  rezics:galleryImagePurpose: 'Wähle screenshot für ein Bild des Bildschirminhalts.'
+  rezics:galleryVideoPurpose: 'Wähle trailer, wenn das Video eine Vorschau auf das Werk ist.'
+  rezics:galleryCaption: 'Eine kurze Beschreibung des Mediums in der angegebenen Sprache.'
+  rezics:galleryCredit: 'Die Quellenangabe für das externe Video. Belege gehören in die Referenzen der Aussage.'

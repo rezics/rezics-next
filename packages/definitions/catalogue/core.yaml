@@ -154,15 +154,6 @@ classes:
     description: A substance consumed to provide nutritional support for the body.
     annotations:
       schema_org_type: https://schema.org/Thing
-  SoftwareApplication:
-    is_a: Thing
-    class_uri: schema:SoftwareApplication
-    description: A software application.
-    exact_mappings:
-      - wd:Q166142
-    annotations:
-      cover_ratio: 5:7
-      schema_org_type: https://schema.org/SoftwareApplication
   DeviceModel:
     is_a: Thing
     class_uri: schema:ProductModel

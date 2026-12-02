@@ -49,6 +49,7 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
 import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shared';
 import { SubjectPage } from './subject';
+import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { ViewTabs, type ViewTabLabels } from './view-tabs';
 import type { ViewTab } from './views';
 import { contextHref } from './context-navigation';
@@ -379,6 +380,7 @@ type SubjectViewPageProps = Omit<ComponentProps<typeof SubjectPage>, 'heading' |
 };
 
 export function SubjectViewPage({ frame, label, actions, nextHref, ...page }: SubjectViewPageProps) {
+  const catalogueDetail = catalogueDetailView(page.page, page.view);
   // Full-page stream leaves already own their title and continuation. Multi-group documents still need a page title.
   const streams: { type: string; props: Record<string, unknown> }[] = [];
   function visit(nodes: readonly unknown[]) {
@@ -409,17 +411,19 @@ export function SubjectViewPage({ frame, label, actions, nextHref, ...page }: Su
     page.view === 'contents' &&
     type !== undefined &&
     (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
-  const ownHeading = visibleStreams.length === 1 && !bookContents;
-  const ownContinuation = streams.length > 0;
+  const ownHeading = visibleStreams.length === 1 && !bookContents && !catalogueDetail;
+  const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
     <div className="flex w-full min-w-0 flex-col gap-8">
       {frame}
-      <SubjectStreamDirectory
-        streams={page.page.streams}
-        document={page.page.document}
-        locale={page.locale}
-        relations={page.relations}
-      />
+      {!catalogueDetail && (
+        <SubjectStreamDirectory
+          streams={page.page.streams}
+          document={page.page.document}
+          locale={page.locale}
+          relations={page.relations}
+        />
+      )}
       {ownHeading ? (
         actions ? (
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere">
@@ -429,9 +433,21 @@ export function SubjectViewPage({ frame, label, actions, nextHref, ...page }: Su
       ) : (
         <ViewHeadingActions label={label} actions={actions} />
       )}
-      <PageStreamHeadingContext value={ownHeading ? String(visibleStreams[0]!.props.id) : undefined}>
-        <SubjectPage {...page} framed />
-      </PageStreamHeadingContext>
+      {catalogueDetail ? (
+        <SubjectCatalogueDetail
+          page={page.page}
+          view={catalogueDetail}
+          locale={page.locale}
+          reader={page.reader}
+          currentHref={page.currentHref}
+          cursor={page.selectedCursor}
+          realm={page.page.context?.population.kind === 'realm' ? page.page.context.population.id : undefined}
+        />
+      ) : (
+        <PageStreamHeadingContext value={ownHeading ? String(visibleStreams[0]!.props.id) : undefined}>
+          <SubjectPage {...page} framed />
+        </PageStreamHeadingContext>
+      )}
       {nextHref && !ownContinuation ? (
         <a
           data-slot="next-page"

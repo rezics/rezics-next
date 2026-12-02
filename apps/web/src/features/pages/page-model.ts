@@ -5,6 +5,7 @@ import type { NativePageBody } from './page-read-failure';
 import type { SubjectStreams } from './subject-streams';
 import type { SubjectCommunity } from './subject-community';
 import type { PageDocument } from './render';
+import type { SoftwareCurrent } from '../catalogue/software-releases/model';
 
 export type SubjectPageData = {
   /** Optional current Terms operation advice, independent of public names and subject-level actions. */
@@ -25,6 +26,7 @@ export type SubjectPageData = {
   continuation?: PageContinuation | undefined;
   streams?: SubjectStreams | undefined;
   community?: SubjectCommunity;
+  softwareCurrent?: SoftwareCurrent;
   profile: string;
   template: { scope: 'base' | 'generic' | 'route' | 'type'; key: string | null };
   document: PageDocument;

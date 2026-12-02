@@ -22,7 +22,7 @@ const cataloguePeopleTypes = ['schema:Person', 'schema:Organization'];
 const catalogueReleaseTypes = ['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656'];
 const catalogueLiteraryTypes = ['schema:Book', 'schema:BookSeries', 'bf:Instance'];
 const catalogueRecipeTypes = ['schema:Recipe'];
-const catalogueSoftwareTypes = ['schema:SoftwareApplication'];
+const catalogueSoftwareTypes = ['schema:SoftwareApplication', 'rezics:SoftwareRelease'];
 
 function typeIsA(release: CataloguePageDefinitions, type: string, base: string, seen = new Set<string>()): boolean {
   if (type === base) return true;

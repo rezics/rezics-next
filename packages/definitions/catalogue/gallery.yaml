@@ -1,0 +1,50 @@
+id: https://rezics.com/catalogue/gallery
+name: gallery
+version: 1.0.0
+description: Images and externally hosted video explicitly selected for a Subject gallery.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  rezics: https://rezics.com/vocab/
+default_range: string
+imports:
+  - linkml:types
+  - core
+slots:
+  galleryImage:
+    slot_uri: rezics:galleryImage
+    description: An uploaded image intentionally included in this Subject's gallery. Its media record owns the image credit and licence.
+    multivalued: true
+    annotations:
+      datatype: media
+      qualifiers: galleryImagePurpose galleryCaption position spoilerLevel
+  galleryVideo:
+    slot_uri: rezics:galleryVideo
+    description: The public watch URL for a video intentionally included in this Subject's gallery.
+    range: uri
+    multivalued: true
+    annotations:
+      datatype: url
+      qualifiers: galleryVideoPurpose galleryCaption galleryCredit position spoilerLevel
+  galleryImagePurpose:
+    slot_uri: rezics:galleryImagePurpose
+    description: The purpose of an image in a gallery.
+    pattern: '^screenshot$'
+    annotations:
+      datatype: string
+  galleryVideoPurpose:
+    slot_uri: rezics:galleryVideoPurpose
+    description: The purpose of a video in a gallery.
+    pattern: '^trailer$'
+    annotations:
+      datatype: string
+  galleryCaption:
+    slot_uri: rezics:galleryCaption
+    description: A short caption that identifies or describes the gallery image or video.
+    multivalued: true
+    annotations:
+      datatype: monolingualtext
+  galleryCredit:
+    slot_uri: rezics:galleryCredit
+    description: The attribution supplied for the external video. The statement references retain the evidence for attribution.
+    annotations:
+      datatype: string

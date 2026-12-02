@@ -2,6 +2,7 @@ import type { PropertyDefinition, Release } from './portable.ts';
 import { Compile } from 'typebox/schema';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import spdxLicenseIds from 'spdx-license-ids';
+import { checkGameRequirement } from './game-requirements-admission.ts';
 
 export type Violation = {
   pointer: string;
@@ -380,6 +381,12 @@ export function checkSubjectRelease(
   const type = catalogueOnly ? undefined : release.types![input.type as string]!;
   if (!record(input.statements)) return result;
 
+  const sourceUrl = (content: unknown, httpsOnly = false): boolean => {
+    if (typeof content !== 'string' || !/^https?:\/\//iu.test(content) || /[\u0000-\u0020\u007f-\u009f]/u.test(content))
+      return false;
+    const url = URL.parse(content);
+    return url !== null && !url.username && !url.password && (!httpsOnly || url.protocol === 'https:');
+  };
   const checkValue = (raw: Record<string, unknown>, property: PropertyDefinition, id: string, path: string) => {
     if (!record(raw.value) || raw.value.type !== 'value' || !Object.hasOwn(raw.value, 'content')) return;
     const content = raw.value.content;
@@ -398,6 +405,10 @@ export function checkSubjectRelease(
     if (!compiled.Check(content)) {
       const [, errors] = compiled.Errors(content);
       for (const error of errors) for (const field of issuePointers(error)) add(pointer + field.pointer, field.code);
+      return;
+    }
+    if (id === 'rezics:galleryVideo' && (!sourceUrl(content, true) || String(content).length > 1500)) {
+      add(pointer, 'invalid_format');
       return;
     }
     if (authored && record(content)) {
@@ -481,6 +492,25 @@ export function checkSubjectRelease(
       if (statement.rank === 'deprecated') add(`${pointer}/rank`, 'unsupported');
       if (!property.multivalued && index > 0) add(pointer, 'out_of_range');
       checkValue(statement, property, id, pointer);
+      checkGameRequirement(id, statement, pointer, add);
+      if (id === 'rezics:softwareLicense' && record(statement.value) && statement.value.type === 'value') {
+        const cited =
+          Array.isArray(statement.references) &&
+          statement.references.some(
+            (reference) =>
+              record(reference) &&
+              Array.isArray(reference.parts) &&
+              reference.parts.some(
+                (part) =>
+                  propertyId(part) === 'schema:url' &&
+                  record(part) &&
+                  record(part.value) &&
+                  part.value.type === 'value' &&
+                  sourceUrl(part.value.content),
+              ),
+          );
+        if (!cited) add(`${pointer}/references`, 'required');
+      }
       if (Array.isArray(statement.qualifiers))
         statement.qualifiers.forEach((qualifier, j) =>
           checkPart(qualifier, `${pointer}/qualifiers/${j}`, property.qualifiers),

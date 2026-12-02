@@ -1,0 +1,135 @@
+import { expect, test } from 'bun:test';
+import { createKernelClient, type SubjectRead } from '@rezics/client';
+import {
+  planReads,
+  platformRegistry,
+  resolveCatalogueSubjectView,
+  type PresentationProfile,
+} from '@rezics/composition';
+import profile from '@rezics/composition/profiles/platform.json' with { type: 'json' };
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { gameRequirementsExample } from '../src/features/catalogue/game-requirements/examples';
+import { softwareReleaseExample } from '../src/features/catalogue/software-releases/example';
+import { readSoftwareCurrentRelease } from '../src/features/catalogue/software-releases/model';
+import type { SubjectPageData } from '../src/features/pages/page-model';
+import { subjectPageMessages } from '../src/features/pages/route-support';
+import { SubjectViewPage as SubjectViewPageContent } from '../src/features/pages/subject-frame';
+import { SubjectPage as SubjectPageContent } from '../src/features/pages/subject';
+import { subjectTabs } from '../src/features/pages/views';
+import { subjectViewHref } from '../src/subject/subject-href';
+import { withPageVisitHost } from './helpers/subject-render';
+
+const SubjectViewPage = withPageVisitHost(SubjectViewPageContent);
+const SubjectPage = withPageVisitHost(SubjectPageContent);
+
+type View = 'gallery' | 'requirements' | 'releases';
+
+function page(body: SubjectRead, view: View | 'overview', links?: unknown): SubjectPageData {
+  const { id, type } = body.subject;
+  const { resolved, views } = resolveCatalogueSubjectView(profile as PresentationProfile, bundledRelease, type, view)!;
+  const plan = planReads(platformRegistry, resolved.document, { subject: id });
+  return {
+    subject: id,
+    profile: 'fixture',
+    document: resolved.document,
+    template: { scope: resolved.scope, key: resolved.key },
+    views,
+    catalogue: { type, state: 'released', digest: bundledDigest, definitions: bundledRelease },
+    reads: Object.fromEntries(
+      Object.entries(plan.reads).map(([key, read]) => [
+        key,
+        { status: 200, body: read.kind === 'subject' ? body : links },
+      ]),
+    ),
+  };
+}
+
+function markup(page: SubjectPageData, href: string, view: View) {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <SubjectViewPage
+        page={page}
+        currentHref={href}
+        frame={null}
+        label={view}
+        locale="en"
+        view={view}
+        messages={subjectPageMessages('en')}
+        renderJsonLd={false}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+test('the declared Gallery tab mounts the shared player with no external frame in its initial document', () => {
+  const { work } = gameRequirementsExample();
+  const video = 'rezics:galleryVideo';
+  const link = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
+  work.subject.statements[video] = [
+    {
+      id: '7d4360c6-45a1-4811-959a-7b634386a0e5',
+      property: { id: video, data_type: 'url' },
+      value: { type: 'value', content: link },
+      rank: 'normal',
+      qualifiers: [],
+      references: [],
+      rezics: { release: bundledDigest },
+    },
+  ] as SubjectRead['subject']['statements'][string];
+  expect(subjectTabs(page(work, 'overview')).some(({ view }) => view === 'gallery')).toBeTrue();
+  const html = markup(page(work, 'gallery'), '/en/subjects/fixture/harbour/gallery', 'gallery');
+  expect(html).toContain('data-slot="gallery"');
+  expect(html).toContain(`href="${link}"`);
+  expect(html).toContain('Load video');
+  expect(html).not.toContain('<iframe');
+});
+
+test('requirements uses the current composition window and links to the exact release requirements', () => {
+  const { work, exact, body } = gameRequirementsExample();
+  const current = subjectViewHref({ id: work.subject.id, label: work.subject.labels.en! }, 'en', 'requirements');
+  const works = markup(page(work, 'requirements', body), current, 'requirements');
+  const release = body.links[0]!.summary!;
+  const destination = subjectViewHref({ id: release.id, label: release.label!.value }, 'en', 'requirements');
+  expect(works).toContain(`${destination}?via=`);
+  expect(works).toContain('Harbour standalone release');
+  const exactRequirements = markup(page(exact, 'requirements'), destination, 'requirements');
+  expect(exactRequirements).toContain('data-slot="game-release-requirements"');
+  expect(exactRequirements).toContain('8 GiB');
+  expect(exactRequirements).not.toContain('rounded-md border border-border p-3');
+});
+
+test('software history keeps its opaque cursor on the current Subject view and its admitted relation node', () => {
+  const { application, history } = softwareReleaseExample();
+  const current = subjectViewHref({ id: application.subject.id, label: 'Drift Ledger' }, 'en', 'releases');
+  const html = markup(page(application, 'releases', { ...history, next: 'fixture-next' }), current, 'releases');
+  expect(html).toContain('data-slot="software-release-history"');
+  expect(html).toContain('Drift Ledger Tidepool');
+  expect(html).toContain(`${current}?node=software-releases&amp;cursor=fixture-next`);
+});
+
+test('the application Overview and an exact old release render each owner’s own cited license', async () => {
+  const { application, older, newer } = softwareReleaseExample();
+  const client = createKernelClient('https://kernel.example', {
+    fetch: (async () => Response.json(newer)) as typeof fetch,
+  });
+  const app = page(application, 'overview');
+  app.softwareCurrent = await readSoftwareCurrentRelease(client, application, bundledRelease, 'en');
+  const render = (current: SubjectPageData) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <SubjectPage page={current} locale="en" messages={subjectPageMessages('en')} />
+      </QueryClientProvider>,
+    );
+  const overview = render(app);
+  expect(overview).toContain('data-slot="software-application-facts"');
+  expect(overview).toContain('/drift-ledger/releases');
+  expect(overview).toContain('Drift Ledger Estuary');
+  expect(overview).toContain('Apache-2.0');
+  const release = render(page(older, 'overview'));
+  expect(release).toContain('data-slot="software-release-facts"');
+  expect(release).toContain('2025.11-stable');
+  expect(release).toContain('MIT');
+  expect(release).not.toContain('Apache-2.0');
+});
