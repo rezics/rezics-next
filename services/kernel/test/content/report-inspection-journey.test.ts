@@ -174,6 +174,77 @@ test('exact inspection conceals denied and unknown reports while reporter reads 
   expect((await call(moderator, 'GET', `/v1/reports/${newId(routeOf(targetId)!)}`)).status).toBe(404);
 });
 
+test('a moderator can dismiss a retained report after the author erases the reported reply', async () => {
+  const owner = nativeOperator(system);
+  const reporter = system.actors.author;
+  const moderator = system.actors.moderator;
+  const board = await provisionNativeDiscussionBoard(system.kernel, owner, {
+    label: 'Retained reply report',
+    creatorAccountId: owner.actor.accountId,
+    grantor: nativeGrantor(system),
+  });
+  const grant = (target: string, actor: ContentCredential, actions: string[]) =>
+    seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);
+  for (const person of [owner, reporter, moderator]) {
+    await installRealmMember(system.database.pool, board.realmId, person.actor.accountId);
+    await grant(board.id, person, ['board:read']);
+  }
+  await grant(board.id, owner, ['thread:create']);
+  const created = await call(owner, 'POST', '/v1/threads', {
+    boardId: board.id,
+    title: 'Retained report discussion',
+    body: fromPlainText('Original opening stays public'),
+    licence: 'MIT',
+    subjectIds: [],
+    visibility: 'published',
+  });
+  expect(created.status).toBe(201);
+  const thread = created.body.thread as { id: string; firstPost: { id: string } };
+  await grant(thread.id, owner, ['post:create']);
+  for (const person of [reporter, moderator]) {
+    await grant(thread.id, person, ['thread:read']);
+    await grant(thread.firstPost.id, person, ['post:read']);
+  }
+  const replyBody = 'Reply text that must disappear after author erasure';
+  const reply = await call(owner, 'POST', `/v1/threads/${thread.id}/posts`, {
+    body: fromPlainText(replyBody),
+    licence: 'MIT',
+    parentId: thread.firstPost.id,
+    visibility: 'published',
+  });
+  expect(reply.status).toBe(201);
+  const post = reply.body.post as { id: string; revisionId: string };
+  await grant(post.id, reporter, ['post:read', 'report:create']);
+  await grant(post.id, moderator, ['post:read', 'moderation:read_reports']);
+  const reported = await call(reporter, 'POST', '/v1/reports', {
+    target: { kind: 'post', id: post.id },
+    revisionId: post.revisionId,
+    reason: 'spam',
+    evidence: 'Exact reporter evidence remains available.',
+  });
+  expect(reported.status).toBe(201);
+  const path = `/v1/reports/${reported.body.reportId}`;
+  const erased = await call(owner, 'POST', `/v1/posts/${post.id}:erase`, { reason: 'Author erasure' });
+  expect(erased.status).toBe(200);
+
+  const readOnly = await call(moderator, 'GET', path);
+  expect(readOnly.status).toBe(200);
+  expect(readOnly.body.inspection.viewer).toEqual({ canDismiss: false, canTakeDown: false });
+
+  await grant(post.id, moderator, ['moderation:takedown']);
+  const review = await call(moderator, 'GET', path);
+  expect(review.status).toBe(200);
+  expect(review.body.report).toMatchObject({ outcome: null, evidence: 'Exact reporter evidence remains available.' });
+  expect(review.body.inspection).toMatchObject({
+    currentTarget: { state: 'erased', value: null, destination: null },
+    viewer: { canDismiss: true, canTakeDown: false },
+  });
+  expect(JSON.stringify(review.body)).not.toContain(replyBody);
+  expect((await call(moderator, 'POST', `${path}:dismiss`, {})).status).toBe(200);
+  const own = await call(reporter, 'GET', path);
+  expect(own.body.report).toMatchObject({ outcome: 'dismissed', targetAvailability: 'unavailable' });
+}, 60_000);
+
 test('a board-scoped moderator cannot inspect a catalogue report without current Global authority', async () => {
   const targetId = await catalogueSubject();
   const reporter = system.actors.author;

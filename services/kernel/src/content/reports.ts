@@ -983,10 +983,14 @@ export async function readReportTargetInspection(
           ? await readPost(readers, threadId, target.id, context)
           : null;
       const selected = target.kind === 'post' ? post?.value : thread.value;
+      const takenDown =
+        thread.value?.visibility === 'taken_down' ||
+        board?.value?.visibility === 'taken_down' ||
+        (selected && 'visibility' in selected && selected.visibility === 'taken_down');
       const status =
         selected?.availability === 'erased'
           ? 'erased'
-          : thread.value?.visibility === 'taken_down' || board?.value?.visibility === 'taken_down'
+          : takenDown
             ? 'taken-down'
             : selected?.availability === 'available' && board?.value?.availability === 'available'
               ? 'available'
@@ -1011,16 +1015,15 @@ export async function readReportTargetInspection(
   return { current, reportedRevision };
 }
 
-/** Advice is a current read only; dismiss and takedown writers reauthorize the
- * original report and target when their existing command is submitted. */
+/** Dismissal can settle an independently readable report after its target is
+ * concealed. Both commands still authorize their own writes. */
 export async function readReportActionAdvice(
   dependencies: ReportDependencies,
   report: ReportView,
   current: ReportTargetInspection,
   context: ReadContext,
 ): Promise<Readonly<{ dismiss: boolean; takeDown: boolean }>> {
-  if (report.outcome !== null || current.state !== 'available' || context.actor.kind !== 'account')
-    return { dismiss: false, takeDown: false };
+  if (report.outcome !== null || context.actor.kind !== 'account') return { dismiss: false, takeDown: false };
   const target = report.target;
   const targetResource =
     target.kind === 'subject' ? globalContextAnchor.resource : { route: route(target.id), id: target.id };
@@ -1037,7 +1040,7 @@ export async function readReportActionAdvice(
   );
   return {
     dismiss: allowed.value,
-    takeDown: allowed.value && ['board', 'thread', 'post'].includes(target.kind),
+    takeDown: allowed.value && current.state === 'available' && ['board', 'thread', 'post'].includes(target.kind),
   };
 }
 
