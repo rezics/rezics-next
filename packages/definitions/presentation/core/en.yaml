@@ -8,6 +8,8 @@ types:
   rezics:ReleaseGroup: 'release group'
   schema:Place: 'place'
   schema:AdministrativeArea: 'administrative area'
+  schema:City: 'city'
+  schema:Country: 'country'
   schema:Event: 'event'
 properties:
   wdt:P6942: 'animator'
@@ -202,4 +204,6 @@ typeDescriptions:
   rezics:ReleaseGroup: 'An AniDB source group linked to the files it releases. Its identity remains separate from each file and publication release.'
   schema:Place: 'A specific geographic or constructed place, distinct from events held there.'
   schema:AdministrativeArea: 'A named administrative region represented as a place, distinct from a venue within it.'
+  schema:City: 'A city with a distinct name and identity in the geographic catalogue.'
+  schema:Country: 'A named country represented as an administrative place.'
   schema:Event: 'A bounded occurrence with its own identity, distinct from its venue and participants.'

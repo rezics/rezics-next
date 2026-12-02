@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import type { LibraryProfile } from '@rezics/definitions';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
+import { parseGeoSearchCriteria, type GeoSearchCriteria } from '@rezics/geo-contract';
 import { conditionMetadata, type ConditionMetadata } from '../search/condition-editor-model';
 import type { Release } from '../subject/definitions';
 import type { SessionEnv } from '../session/client';
@@ -9,8 +10,9 @@ import { validateRuleLabelPage } from './collection-rule-label-input';
 import type { SavedQuerySource } from './saved-query-editor/selection';
 
 export type SavedRule = {
-  filter: FilterDocument;
-  sort: 'id';
+  filter?: FilterDocument;
+  geo?: GeoSearchCriteria;
+  sort: 'id' | 'distance';
   source?: SavedQuerySource;
   revision: number;
   collectionRevision: number;
@@ -161,7 +163,7 @@ export async function loadCollectionRule(
       };
     const response = await client.collections({ collectionId: id }).rule.get({ headers: { authorization } });
     if (response.error || !response.data) return { state: response.status < 500 ? 'denied' : 'unavailable' };
-    const rule = response.data.rule;
+    const { filter, geo, ...rule } = response.data.rule;
     const collection = await client.collections({ collectionId: id }).get({ headers: { authorization } });
     if (collection.error || !collection.data) return { state: 'unavailable' };
     const choices = await loadRuleChoices(client, authorization);
@@ -171,7 +173,11 @@ export async function loadCollectionRule(
       address: { collectionId: id },
       id,
       title: collection.data.collection.title ?? id,
-      rule: { ...rule, filter: parseFilter(rule.filter) },
+      rule: {
+        ...rule,
+        ...(filter === undefined ? {} : { filter: parseFilter(filter) }),
+        ...(geo === undefined ? {} : { geo: parseGeoSearchCriteria(geo) }),
+      },
       accepted: await loadRuleMeaning(client, authorization, rule.releaseDigest, choices),
       choices,
       intent: crypto.randomUUID(),

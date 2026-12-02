@@ -120,6 +120,12 @@
       "zh-Hans": "以地点表示的具名行政区域，与其中的活动场所分别识别。",
       "zh-Hant": "以地點表示的具名行政區域，與其中的活動場所分別識別。"
     },
+    "schema:City": {
+      "en": "A city with a distinct name and identity in the geographic catalogue."
+    },
+    "schema:Country": {
+      "en": "A named country represented as an administrative place."
+    },
     "schema:Event": {
       "de": "Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.",
       "en": "A bounded occurrence with its own identity, distinct from its venue and participants.",

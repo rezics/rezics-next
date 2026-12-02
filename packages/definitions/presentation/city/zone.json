@@ -1,0 +1,46 @@
+{
+  "labels": {
+    "en": "Cities",
+    "zh-Hant": "城市",
+    "zh-Hans": "城市",
+    "ja": "都市",
+    "ko": "도시",
+    "de": "Städte",
+    "fr": "Villes",
+    "es": "Ciudades"
+  },
+  "pages": [
+    {
+      "route": "",
+      "document": {
+        "root": {
+          "props": {}
+        },
+        "content": [
+          {
+            "type": "TypeList",
+            "props": {
+              "id": "cities",
+              "title": {
+                "en": "Cities around Tokyo",
+                "zh-Hant": "東京周邊城市",
+                "zh-Hans": "东京周边城市",
+                "ja": "東京周辺の都市",
+                "ko": "도쿄 주변 도시",
+                "de": "Städte rund um Tokio",
+                "fr": "Villes autour de Tokyo",
+                "es": "Ciudades cerca de Tokio"
+              },
+              "types": ["schema:City"],
+              "geo": { "window": { "kind": "viewport", "bbox": [139.2, 35.5, 139.9, 35.85] } },
+              "sort": "name",
+              "limit": 12,
+              "paged": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scope": ["geo/cities"]
+}
