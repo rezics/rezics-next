@@ -9,6 +9,7 @@ import {
 import { createHash } from 'node:crypto';
 import { accessCheck } from './access-port.ts';
 import { prepareKnowledgeSubjectDisclosure } from './knowledge-subject-disclosure.ts';
+import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import { ContentNotFoundError } from './reads.ts';
@@ -45,6 +46,9 @@ import {
 import { admitsKnowledgeAncestorPath } from './knowledge-tree.ts';
 import { readKnowledgeOrderPage } from './knowledge-order.ts';
 import { readKnowledgeOwnedSubjectNotebookPage } from './knowledge-subject-notebooks.ts';
+
+/** Prepared for one viewer and one addressed notebook by the gated collaboration routes. */
+export type KnowledgeNotebookReadCheck = (client: AccessClient) => Promise<boolean>;
 
 function route(id: string): number {
   const value = routeOf(id);
@@ -211,25 +215,28 @@ export async function readKnowledgePrivateRevision(
   context: ReadContext,
   revisionId?: string,
   action: 'account:read' | 'account:update' = 'account:read',
+  notebookRead?: KnowledgeNotebookReadCheck,
 ) {
   const readContext = { actor: context.actor, deadline: context.deadline };
   const sourceRoute = route(documentId);
   if (
     (revisionId !== undefined && route(revisionId) !== sourceRoute) ||
     readContext.actor.kind !== 'account' ||
-    readContext.actor.accountId !== accountId ||
+    (!notebookRead && readContext.actor.accountId !== accountId) ||
     route(accountId) !== sourceRoute ||
     route(notebookId) !== sourceRoute
   )
     throw new KnowledgeNotFoundError();
 
-  const check = await accessCheck(
-    deps.access,
-    readContext.actor,
-    action,
-    { route: sourceRoute, id: accountId },
-    { pool: deps.pool, deadline: readContext.deadline },
-  );
+  const check =
+    notebookRead ??
+    (await accessCheck(
+      deps.access,
+      readContext.actor,
+      action,
+      { route: sourceRoute, id: accountId },
+      { pool: deps.pool, deadline: readContext.deadline },
+    ));
   const result = await snapshot(deps, documentId, readContext, async (client) => {
     if (!(await check(client))) return null;
     const row = await knowledgePrivateRow(client, sourceRoute, notebookId, documentId, revisionId ?? null);
@@ -252,12 +259,23 @@ export async function readKnowledgePrivateDocument(
   documentId: string,
   context: ReadContext,
   revisionId?: string,
+  notebookRead?: KnowledgeNotebookReadCheck,
 ) {
-  const result = await readKnowledgePrivateRevision(deps, accountId, notebookId, documentId, context, revisionId);
+  const result = await readKnowledgePrivateRevision(
+    deps,
+    accountId,
+    notebookId,
+    documentId,
+    context,
+    revisionId,
+    'account:read',
+    notebookRead,
+  );
   return {
     value: {
       document: {
         ...baseDocument(result.value),
+        ...(notebookRead ? { provenance: null } : {}),
         notebookId: result.value.notebook_id,
         publicationId: result.value.current_publication_id,
         placement: {
@@ -370,23 +388,26 @@ export async function readKnowledgeNotebookMetadata(
   accountId: string,
   notebookId: string,
   context: KnowledgeReadContext,
+  notebookRead?: KnowledgeNotebookReadCheck,
 ) {
   const { actor, deadline } = context;
   const sourceRoute = routeOf(notebookId);
   if (
     sourceRoute === null ||
     actor.kind !== 'account' ||
-    actor.accountId !== accountId ||
+    (!notebookRead && actor.accountId !== accountId) ||
     routeOf(accountId) !== sourceRoute
   )
     throw new KnowledgeNotFoundError();
-  const check = await accessCheck(
-    deps.access,
-    actor,
-    'account:read',
-    { route: sourceRoute, id: accountId },
-    { pool: deps.pool, deadline },
-  );
+  const check =
+    notebookRead ??
+    (await accessCheck(
+      deps.access,
+      actor,
+      'account:read',
+      { route: sourceRoute, id: accountId },
+      { pool: deps.pool, deadline },
+    ));
   const result = await snapshot(deps, notebookId, context, async (client) => {
     if (!(await check(client))) return null;
     const metadata = await client.query<{ title: string; subject_id: string; metadata_revision_id: string }>(
@@ -411,6 +432,7 @@ export async function readKnowledgeOutline(
   notebookId: string,
   query: KnowledgeOutlinePageInput,
   context: ReadContext,
+  notebookRead?: KnowledgeNotebookReadCheck,
 ) {
   const page = {
     limit: query.limit ?? KNOWLEDGE_PAGE_LIMIT,
@@ -422,7 +444,7 @@ export async function readKnowledgeOutline(
   const accountRoute = route(accountId);
   if (
     readContext.actor.kind !== 'account' ||
-    readContext.actor.accountId !== accountId ||
+    (!notebookRead && readContext.actor.accountId !== accountId) ||
     accountRoute !== sourceRoute ||
     (page.parentPlacementId !== undefined && route(page.parentPlacementId) !== sourceRoute)
   )
@@ -431,8 +453,10 @@ export async function readKnowledgeOutline(
   const limit = page.limit;
   const appliedSubjectId = query.appliedSubjectId;
   const binding = knowledgeCursorBinding(
-    'GET /v1/accounts/:accountId/knowledge/notebooks/:notebookId/outline',
-    accountId,
+    notebookRead
+      ? 'GET /v1/knowledge/notebooks/:notebookId/collaboration/outline'
+      : 'GET /v1/accounts/:accountId/knowledge/notebooks/:notebookId/outline',
+    readContext.actor.accountId,
     { limit, notebookId, parentPlacementId: parentId, ...(appliedSubjectId ? { appliedSubjectId } : {}) },
   );
   const cursor = await readCursor(deps, binding, page.cursor);
@@ -445,13 +469,15 @@ export async function readKnowledgeOutline(
   )
     invalidCursor();
   const after = cursor?.after as readonly string[] | undefined;
-  const check = await accessCheck(
-    deps.access,
-    readContext.actor,
-    'account:read',
-    { route: sourceRoute, id: accountId },
-    { pool: deps.pool, deadline: readContext.deadline },
-  );
+  const check =
+    notebookRead ??
+    (await accessCheck(
+      deps.access,
+      readContext.actor,
+      'account:read',
+      { route: sourceRoute, id: accountId },
+      { pool: deps.pool, deadline: readContext.deadline },
+    ));
   const verifyAppliedSubject = appliedSubjectId
     ? await prepareKnowledgeSubjectDisclosure(deps, [appliedSubjectId], readContext)
     : undefined;
@@ -857,6 +883,7 @@ function exactPrivateRevisions(
   after: Readonly<{ createdAt: string; revisionId: string }> | null,
   limit: number,
   context: ReadContext,
+  notebookRead?: KnowledgeNotebookReadCheck,
 ): Promise<Anchored<PrivateRevisionSelection<PrivateRevisionHistoryRow>>>;
 function exactPrivateRevisions(
   deps: KnowledgeDependencies,
@@ -867,6 +894,7 @@ function exactPrivateRevisions(
   after: null,
   limit: number,
   context: ReadContext,
+  notebookRead?: KnowledgeNotebookReadCheck,
 ): Promise<Anchored<PrivateRevisionSelection<PrivateRevisionBodyRow>>>;
 async function exactPrivateRevisions(
   deps: KnowledgeDependencies,
@@ -877,6 +905,7 @@ async function exactPrivateRevisions(
   after: Readonly<{ createdAt: string; revisionId: string }> | null,
   limit: number,
   context: ReadContext,
+  notebookRead?: KnowledgeNotebookReadCheck,
 ): Promise<Anchored<PrivateRevisionSelection<PrivateRevisionHistoryRow | PrivateRevisionBodyRow>>> {
   const selectedRevisionIds = revisionIds === null ? null : [...revisionIds];
   const selectedAfter = after === null ? null : { createdAt: after.createdAt, revisionId: after.revisionId };
@@ -884,19 +913,21 @@ async function exactPrivateRevisions(
   const sourceRoute = route(documentId);
   if (
     readContext.actor.kind !== 'account' ||
-    readContext.actor.accountId !== accountId ||
+    (!notebookRead && readContext.actor.accountId !== accountId) ||
     route(accountId) !== sourceRoute ||
     route(notebookId) !== sourceRoute ||
     selectedRevisionIds?.some((revisionId) => route(revisionId) !== sourceRoute)
   )
     throw new KnowledgeNotFoundError();
-  const check = await accessCheck(
-    deps.access,
-    readContext.actor,
-    'account:read',
-    { route: sourceRoute, id: accountId },
-    { pool: deps.pool, deadline: readContext.deadline },
-  );
+  const check =
+    notebookRead ??
+    (await accessCheck(
+      deps.access,
+      readContext.actor,
+      'account:read',
+      { route: sourceRoute, id: accountId },
+      { pool: deps.pool, deadline: readContext.deadline },
+    ));
   return snapshot(deps, documentId, readContext, async (client) => {
     if (!(await check(client))) return null;
     const identity = await client.query<{ subject_id: string; placement_id: string }>(
@@ -1056,6 +1087,7 @@ export async function readKnowledgeDocumentCompare(
   documentId: string,
   revisionIds: readonly [string, string],
   context: ReadContext,
+  notebookRead?: KnowledgeNotebookReadCheck,
 ) {
   const selectedRevisionIds: readonly [string, string] = [revisionIds[0], revisionIds[1]];
   const readContext = { actor: context.actor, deadline: context.deadline };
@@ -1069,6 +1101,7 @@ export async function readKnowledgeDocumentCompare(
     null,
     2,
     readContext,
+    notebookRead,
   );
   if (!first.value || first.value.revisions.length !== 2) throw new KnowledgeNotFoundError();
   const byId = new Map(first.value.revisions.map((row) => [row.revision_id, row]));
@@ -1088,14 +1121,15 @@ export async function readKnowledgeDocumentCompare(
     null,
     2,
     readContext,
+    notebookRead,
   );
   if (!second.value || !(await verifySubjects())) throw new KnowledgeNotFoundError();
   if (first.anchor.epoch !== second.anchor.epoch) throw new KnowledgeStaleCursorError();
   return {
     value: {
       documentId,
-      left: baseDocument(left),
-      right: baseDocument(right),
+      left: { ...baseDocument(left), ...(notebookRead ? { provenance: null } : {}) },
+      right: { ...baseDocument(right), ...(notebookRead ? { provenance: null } : {}) },
     },
     anchors: [first.anchor, second.anchor],
   };
