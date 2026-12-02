@@ -153,7 +153,7 @@ test('sealed activation growth separates target censuses from bounded authority 
         target: exactTargets[0]!,
       }));
       let { revisionId: head } = await command<{ revisionId: string }>(
-        path,
+        '/v1/hostedCatalogues',
         { postId: catalogueId, threadId, placements: [chapters[0]] },
         201,
       );
