@@ -21,6 +21,7 @@ import {
   bookRealm,
   bookShowcaseDefinitions,
   bookSparse,
+  bookShort,
   bookSubjectMap,
   bookSubjects,
   bookSubjectRead,
@@ -40,7 +41,7 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const { digest, release } = bookShowcaseDefinitions;
-export type BookScenario = 'rich' | 'sparse' | 'failure' | 'limited' | 'long';
+export type BookScenario = 'rich' | 'sparse' | 'failure' | 'limited' | 'long' | 'short';
 function createBookVisit(scenario: BookScenario) {
   const votes = new Map<string, { units: number; revision: number }>();
   const libraryEntries = new Map<string, { state: string; revision: number }>();
@@ -68,7 +69,9 @@ export function prepareBookShowcase(next: BookScenario = 'rich'): () => void {
   };
 }
 export const bookStorySubject = (state: BookScenario) =>
-  state === 'sparse' ? bookSparse : state === 'long' ? bookLong : book;
+  state === 'sparse' ? bookSparse : state === 'long' ? bookLong : state === 'short' ? bookShort : book;
+
+const emptyCommunity = (id: string) => id === bookSparse.id || id === bookShort.id || isCatalogueStressSubject(id);
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 type BookCursor = { scope: string; node: string; offset: number };
@@ -276,7 +279,7 @@ export function bookShowcasePage(
       qualifiers: [],
     });
   }
-  const sparse = id === bookSparse.id || isCatalogueStressSubject(id);
+  const sparse = emptyCommunity(id);
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
@@ -452,11 +455,7 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       if (!isBookShowcase(match?.[1])) return;
       const figure =
-        ratingsFixtures[
-          match![1] === bookSparse.id || isCatalogueStressSubject(match![1]!)
-            ? 'subject-ratings-empty'
-            : 'subject-ratings-global'
-        ].aggregate;
+        ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'subject-ratings-global'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
       return {
         status: 200,
@@ -484,7 +483,7 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       if (!isBookShowcase(match?.[1])) return;
       const page = windowOf(
-        match?.[1] === bookSparse.id || isCatalogueStressSubject(match![1]!) ? [] : collections(match![1]!),
+        emptyCommunity(match![1]!) ? [] : collections(match![1]!),
         6,
         'lists',
         new URL(request.url).searchParams.get('cursor') ?? undefined,
@@ -501,7 +500,7 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind') as 'review' | 'discussion';
       const page = windowOf(
-        match![1] === bookSparse.id || isCatalogueStressSubject(match![1]!) || (query.get('place') ?? GLOBAL) !== GLOBAL
+        emptyCommunity(match![1]!) || (query.get('place') ?? GLOBAL) !== GLOBAL
           ? []
           : threadRows(kind, match![1]!, request.headers.has('authorization')),
         Number(query.get('limit') ?? 6),

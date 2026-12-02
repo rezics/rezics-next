@@ -47,7 +47,7 @@ export function BookStory({
       accountId={member ? accounts.accounts[0]!.id : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
       path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
-      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+      ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'subject-ratings-global'}
     />
   );
 }
@@ -82,8 +82,12 @@ export async function bookReady(context: Context) {
     expect(image?.naturalWidth).toBeGreaterThan(0);
     expect(image?.currentSrc).toContain(`/media/${bookSummary(book.id, getLocale()).cover?.media}/webp-`);
   });
-  const facts = context.canvasElement.querySelector('[data-slot="subject-facts"]');
-  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.author!}$`, 'im'));
-  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.position!}$`, 'im'));
+  const facts = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-facts"]')!);
+  await expect(
+    facts.getByText(new RegExp(`^${bookStoryLabels.author!}$`, 'i'), { selector: 'dt' }),
+  ).toBeInTheDocument();
+  await expect(
+    facts.getAllByText(new RegExp(`^${bookStoryLabels.position!}$`, 'i'), { selector: 'dt' }).length,
+  ).toBeGreaterThan(0);
   await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
 }

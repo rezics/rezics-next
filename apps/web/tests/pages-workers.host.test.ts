@@ -63,7 +63,8 @@ test('the real Workers SSR path renders the Puck composition before client JavaS
     expect(header!).toMatch(/<h1\b[^>]*>The Little Prince<\/h1>/);
     expect(header!).toContain('data-slot="subject-creators"');
     expect(header!).toMatch(/<button\b[^>]*aria-label="More actions"[^>]*>/);
-    expect(header!).not.toContain(page.reads.r0.body.subject.descriptions.en);
+    expect(header!).toContain('data-slot="book-cover-rail"');
+    expect(header!).toContain('data-slot="book-reading-lead"');
     expect(main).toContain(
       'A pilot stranded in the Sahara meets a small prince who has left his asteroid, and learns from him what matters.',
     );
@@ -76,11 +77,12 @@ test('the real Workers SSR path renders the Puck composition before client JavaS
       '<h1',
       'data-slot="subject-creators"',
       'aria-label="More actions"',
-      '</header>',
       'data-slot="subject-summary"',
       'A pilot stranded in the Sahara meets a small prince',
       '<dl data-slot="subject-facts"',
       '>Editions</h2>',
+      '</header>',
+      'data-slot="view-tabs"',
     ];
     let previous = -1;
     for (const landmark of landmarks) {
