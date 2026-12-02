@@ -1,25 +1,46 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import accounts from '../../../kernel/recorded/accounts.json';
-import { game, gameSparse, gameRelated, gameReleases, gameSummary } from '../../../kernel/fixtures/game-showcase';
-import { selectGameShowcase, type GameShowcaseState } from '../../../kernel/fake/game-showcase';
+import {
+  game,
+  gameAddOns,
+  gameSparse,
+  gameRelated,
+  gameReleases,
+  gameSummary,
+} from '../../../kernel/fixtures/game-showcase';
+import {
+  gameReviewTitles,
+  harbourShowcaseReviewId,
+  prepareGameShowcase,
+  type GameShowcaseState,
+} from '../../../kernel/fake/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
 import type { View } from '@rezics/composition';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
+import {
+  GameDemoBundlesContext,
+  type GameDemoBundles,
+} from '../../../features/catalogue/game-reader/reading/demo-bundles';
+import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
+import { SubjectReviewProfileStory } from '../../support/subject-review-profile-story';
 
 function GameShowcase({
   state = 'rich',
   entry = 'work',
   view = 'overview',
+  artwork = 'show',
 }: {
   state?: GameShowcaseState;
   entry?: 'work' | 'release' | 'short';
   view?: View;
+  artwork?: 'show' | 'blur';
 }) {
   const locale = getLocale();
-  useMemo(() => selectGameShowcase(state), [state, entry, locale]);
+
   const id =
     entry === 'release'
       ? gameReleases[1]!.id
@@ -31,20 +52,66 @@ function GameShowcase({
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
   const signedIn = state !== 'sparse';
-  return (
-    <PageStory
-      key={`${state}:${entry}:${view}:${locale}`}
-      visitor={signedIn ? 'Signed In' : 'Signed Out'}
-      {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
-      credentialMode={signedIn ? 'session' : 'anonymous'}
-      previewNewTabs
-      path={
-        entry === 'release' && view === 'overview'
-          ? subjectUrlForView(address, 'release')
-          : subjectUrlForView(address, view)
-      }
-      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-    />
+  const configure = useMemo(
+    () => () => prepareGameShowcase(state, signedIn ? artwork : undefined),
+    [state, signedIn, artwork],
+  );
+  const demo = useMemo<GameDemoBundles>(() => {
+    const items = [...gameReleases.slice(0, 5), ...gameAddOns].map(({ id, labels }) => ({
+      id,
+      label: labels.en!,
+    }));
+    return {
+      work: game.id,
+      basePrice: { original: 20, current: 18 },
+      bundles: [
+        {
+          title: 'Harbour Routes',
+          edition: gameReleases[1]!.id,
+          items: items.slice(0, 11),
+          price: { original: 48, current: 36 },
+        },
+        {
+          title: 'Keeper’s Archive',
+          edition: gameReleases[2]!.id,
+          items: items.slice(0, 22),
+          price: { original: 75, current: 48 },
+        },
+        { title: 'North Quay Collection', edition: gameReleases[3]!.id, items, price: { original: 180, current: 108 } },
+      ],
+    };
+  }, []);
+
+  const page = (
+    <GameDemoBundlesContext.Provider value={state === 'rich' ? demo : null}>
+      <PageStory
+        key={`${state}:${entry}:${view}:${locale}`}
+        visitor={signedIn ? 'Signed In' : 'Signed Out'}
+        {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
+        credentialMode={signedIn ? 'session' : 'anonymous'}
+        previewNewTabs
+        path={
+          entry === 'release' && view === 'overview'
+            ? subjectUrlForView(address, 'release')
+            : subjectUrlForView(address, view)
+        }
+        ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+        prepareFixture={configure}
+      />
+    </GameDemoBundlesContext.Provider>
+  );
+  return state === 'rich' && entry === 'work' ? (
+    <SubjectReviewProfileStory
+      threadId={harbourShowcaseReviewId}
+      reviewer={harbourShowcaseReviewer}
+      reviewCount={27}
+      followerCount={89}
+      tags={['Environmental puzzles', 'Sound design']}
+    >
+      {page}
+    </SubjectReviewProfileStory>
+  ) : (
+    page
   );
 }
 
@@ -57,7 +124,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Canonical Game product visit through PageStory’s generated application route tree, shell and providers. Harbour Lights, its catalogue, reviews and local cover illustrations are synthetic CC0 examples, not provider recordings or native acceptance. All installed tabs and linked release, creator, character, related-work, review and collection destinations use the ordinary loaders. Personal library and score changes read back for the mounted visit. New-tab destinations stay in this preview’s existing router so work/release return and browser history can be reviewed manually. These entries stay at their named state; theme, locale and viewport remain global controls. The original [Game work and exact release URL](?path=/story/pages-catalogue-game-reader--work-and-exact-release) shows the same work with public reads and a signed-in shell. Both start with Editions and evidence closed. Isolated reader example: [Game work facts](?path=/story/pages-catalogue-game-reader--reader-work-facts). Existing interaction examples: [Game recovery](?path=/story/pages-catalogue-game-reader-recovery--inspect-and-revisit) and [current assertion](?path=/story/pages-catalogue-game-current-assertion-visit--selected-current-evidence). Mounted, keyboard, responsive and deployed acceptance runs separately in the dev verifier.',
+          'Canonical Game product visit through PageStory’s generated application route tree, shell and providers. Harbour Lights, its catalogue, reviews and local cover illustrations are synthetic CC0 examples, not provider recordings or native acceptance. All installed tabs and linked release, creator, character, related-work, review and collection destinations use the ordinary loaders. Personal library and score changes read back for the mounted visit. New-tab destinations stay in this preview’s existing router so work/release return and browser history can be reviewed manually. These entries stay at their named state; theme, locale and viewport remain global controls. The original [Game work and exact release URL](?path=/story/pages-catalogue-game-reader--work-and-exact-release) shows the same work with public reads and a signed-in shell. Both start with Editions and evidence closed. Reviewer totals, tags and following are local Storybook samples. Isolated reader example: [Game work facts](?path=/story/pages-catalogue-game-reader--reader-work-facts). Existing interaction examples: [Game recovery](?path=/story/pages-catalogue-game-reader-recovery--inspect-and-revisit) and [current assertion](?path=/story/pages-catalogue-game-current-assertion-visit--selected-current-evidence). Mounted, keyboard, responsive and deployed acceptance runs separately in the dev verifier.',
       },
     },
   },
@@ -67,11 +134,29 @@ type Story = StoryObj<typeof meta>;
 
 export const Main: Story = {
   name: 'Work Overview',
+  play: async ({ canvasElement }) => {
+    const heading = await within(canvasElement).findByRole('link', { name: gameReviewTitles[0]! }, { timeout: 15_000 });
+    const row = heading.closest('article')!;
+    const content = within(row);
+    await expect(row.querySelector('details[open]')).toBeNull();
+    await expect(content.getByText(m.subject_summary_expand(), { exact: true })).toBeVisible();
+    const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
+    await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
+    await expect(
+      within(profile).getByRole('button', { name: `${m.library_follow()}: ${harbourShowcaseReviewer.displayName}` }),
+    ).toBeVisible();
+    await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
+    const menu = await content.findByRole('button', { name: m.report_more() });
+    const bar = menu.closest('[data-slot="feed-action-bar"]');
+    const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
+    await expect(reactions!.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(row.querySelector('[data-slot="subject-review-metadata"] time')).toBeVisible();
+  },
   parameters: {
     docs: {
       description: {
         story:
-          'Browse the cover, rating, linked companies, short description and long About document. Open Editions to inspect a specific release, or use the subject tabs for the complete Editions, Credits, Relations and Reviews views.',
+          'Select artwork in the overview, follow complete catalogue tabs, or add an edition to the local demo library. Bundle amounts are fictional and the buttons only change the story’s local state. Native edition links open exact releases.',
       },
     },
   },
@@ -101,6 +186,7 @@ export const SubjectTabJourney: Story = {
     }
   },
 };
+export const ArtworkConsent: Story = { args: { artwork: 'blur' } };
 export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const Requirements: Story = { args: { view: 'requirements' } };

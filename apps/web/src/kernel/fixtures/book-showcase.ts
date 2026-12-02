@@ -2,6 +2,7 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import synopsis from './book-synopsis.json';
 import { catalogueStressSubjects, isCatalogueStressSubject } from './book-catalogue-stress';
+import { atlasAuthorBiography, atlasAuthorBookCount, atlasSimilarBooks } from './book-overview-atlas';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
 /** Invented bibliography shared by the real-page showcase and its transport. */
@@ -9,6 +10,8 @@ export const bookId = (n: number) => `0193b000-0000-7000-8000-${String(n).padSta
 export const book = { id: bookId(1), label: 'The Atlas of Borrowed Days' };
 export const bookSeries = { id: bookId(2), label: 'The Tide Archive' };
 export const bookAuthor = { id: bookId(3), label: 'Nao Mizuno' };
+export const atlasBiographyDocumentId = bookId(92);
+const atlasBiographyDigest = '942c8a3a16332ebd35b81d5455da3f235848b58a02c95f78460351304775d8cc';
 export const bookCoauthor = { id: bookId(4), label: 'Elian Vale' };
 export const bookIllustrator = { id: bookId(5), label: 'Leila Haddad' };
 export const bookPublisher = { id: bookId(6), label: 'Lantern Quay Press' };
@@ -110,6 +113,7 @@ const primary = subject(book.id, 'schema:Book', book.label, [
   bookStatement('schema:keywords', bookId(21)),
   bookStatement('wdt:P179', bookSeries.id, position(1)),
   bookStatement('schema:abstract', { language: 'en', document: bookId(90), digest: synopsis.digest }),
+  ...atlasSimilarBooks.map(({ ordinal }) => bookStatement('rezics:bangumiRelatedTo', bookId(ordinal))),
 ]);
 primary.labels = {
   en: book.label,
@@ -219,7 +223,13 @@ const series = subject(bookSeries.id, 'schema:BookSeries', bookSeries.label, [
 ]);
 series.descriptions = { en: 'Four novels set around the same changing harbour, in publication order.' };
 const people = [
-  subject(bookAuthor.id, 'schema:Person', bookAuthor.label),
+  subject(bookAuthor.id, 'schema:Person', bookAuthor.label, [
+    bookStatement('schema:abstract', {
+      language: 'en',
+      document: atlasBiographyDocumentId,
+      digest: atlasBiographyDigest,
+    }),
+  ]),
   subject(bookCoauthor.id, 'schema:Person', bookCoauthor.label),
   subject(bookIllustrator.id, 'schema:Person', bookIllustrator.label),
   subject(bookPublisher.id, 'schema:Organization', bookPublisher.label),
@@ -325,6 +335,26 @@ export const bookSubjects: Subject[] = [
   subject(illustratorRole, 'skos:Concept', 'Illustrator'),
   ...catalogueStressSubjects(digest),
 ];
+const similarIds = new Set(atlasSimilarBooks.map(({ ordinal }) => bookId(ordinal)));
+atlasSimilarBooks.forEach(({ ordinal, title }, index) => {
+  bookSubjects.push(
+    subject(bookId(ordinal), 'schema:Book', title, [bookStatement('schema:author', people[5 + (index % 10)]!.id)]),
+  );
+});
+const authoredBooks = bookSubjects.filter(
+  (book) =>
+    book.type === 'schema:Book' &&
+    book.statements['schema:author']?.some(
+      (credit) => credit.value.type === 'value' && credit.value.content === bookAuthor.id,
+    ),
+);
+for (let index = authoredBooks.length; index < atlasAuthorBookCount; index += 1) {
+  bookSubjects.push(
+    subject(bookId(7000 + index), 'schema:Book', `River notebooks · Volume ${index - authoredBooks.length + 1}`, [
+      bookStatement('schema:author', bookAuthor.id),
+    ]),
+  );
+}
 export const bookSubjectMap = new Map(bookSubjects.map((item) => [item.id, item]));
 /** Keep Book page property and qualifier names available through the page's existing related-label fallback. */
 const bookPropertyRelated: SubjectRead['related'] = (() => {
@@ -367,7 +397,11 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     label: { value: item.labels[language]!, language },
     creativeWork,
     cover:
-      creativeWork && id !== bookSparse.id && id !== bookShort.id && !isCatalogueStressSubject(id)
+      creativeWork &&
+      !similarIds.has(id) &&
+      id !== bookSparse.id &&
+      id !== bookShort.id &&
+      !isCatalogueStressSubject(id)
         ? {
             media: bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
             width: 640,
@@ -418,6 +452,23 @@ export function bookSubjectRead(
 type AuthoredDocument = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['documents']>['get']>>['data']
 >['document'];
+export function atlasBiographyDocument(): AuthoredDocument {
+  const candidate = people[0]!.statements['schema:abstract']![0]!;
+  return {
+    id: atlasBiographyDocumentId,
+    subjectId: bookAuthor.id,
+    candidateId: candidate.id,
+    revision: 1,
+    origin: 'account',
+    author: bookAuthor.id,
+    licence: 'CC0-1.0',
+    language: 'en',
+    digest: atlasBiographyDigest,
+    availability: 'available',
+    body: atlasAuthorBiography as NonNullable<AuthoredDocument['body']>,
+  };
+}
+
 export function bookSynopsisDocument(id: string): AuthoredDocument {
   const candidate = bookSubjectMap.get(id)!.statements['schema:abstract']![0]!;
   return {

@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectViewHref } from '../../../../subject/subject-href';
@@ -6,18 +7,24 @@ import { spoilerLevel } from '../../../pages/shared';
 import { readGameRequirementEditions } from '../../game-requirements/read';
 import type { GameReaderField, GameReaderReady } from '../model';
 import { GameDestination } from './presentation';
+import { GameDemoBundlesContext, GameDemoEditionPanels } from './demo-bundles';
 
 export function GameEditionPreview({
   page,
   locale,
   realm,
+  href,
 }: {
   page: GameReaderReady;
   locale: string;
   realm?: string | undefined;
+  href?: string | undefined;
 }) {
+  const demo = useContext(GameDemoBundlesContext);
   const editions = readGameRequirementEditions(page).slice(0, 4);
   if (!editions.length) return null;
+  if (demo?.work === page.public.subject.id)
+    return <GameDemoEditionPanels data={demo} editions={editions} locale={locale} realm={realm} href={href} />;
   return (
     <ul className="min-w-0 divide-y divide-border" data-slot="game-edition-preview">
       {editions.map((edition) => (
@@ -63,7 +70,7 @@ export function GameExpansionPreview({
   if (entries.size === 0) return null;
   const observedCount = page.public.subject.relationCounts?.[field.property];
   return (
-    <section data-slot="game-expansions" className="min-w-0 space-y-1 border-t border-border pt-4">
+    <section data-slot="game-expansions" className="min-w-0 space-y-1 border-t border-border pt-3">
       <h2 lang={field.label.lang ?? undefined} className="text-xl font-semibold">
         {title}
         {observedCount === entries.size ? (
@@ -78,6 +85,7 @@ export function GameExpansionPreview({
             <GameDestination
               href={contextHref(subjectHref({ id, label: label.text }, locale).href, realm)}
               lang={label.lang ?? undefined}
+              className="md:min-h-7 md:py-1"
             >
               {label.text}
             </GameDestination>

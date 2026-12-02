@@ -55,8 +55,10 @@ A standalone content preview with its own heading and destination can use a sepa
 A parental guide preview is one example.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
-omits that section, community navigation can still expose an admitted Reviews view. Discussion and Lists keep
-their own navigation on either overview.
+omits that section, community navigation can still expose an admitted Reviews view. Subject review rows place
+reviewer identity beside the content on desktop and above it on phone. Score and date precede the title and
+excerpt. Long excerpts expand in place. The native review menu follows the reaction controls when the row admits
+it. Discussion and Lists keep their own navigation on either overview.
 
 The page projection uses already planned composition slots and preserves native reads, ids, order within a stream,
 counts, Context, historical evidence and bounded return addresses. Game and Screen link to existing secondary credit
@@ -200,9 +202,12 @@ and public collections. More → Book language offers admitted synopsis language
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
 excerpt. Book Overview links to the canonical Reviews view after the window. Review title search opens that view and
-starts a fresh review window in the current place. Reviews use unboxed rows, a linked title, and the shared feed
-engagement bar. The bar reads reactions and comment counts from the same native card. Write controls follow that card's
-current advice.
+starts a fresh review window in the current place. When an admitted rating criterion is available, Filters uses its
+native query and retains any title search. The review card supplies author identity, media and permitted actions.
+Reviewer totals, a follow target and reader-assigned review tags are outside that card read. Atlas and Harbour Lights
+supply those examples as local Storybook data. Following in those demos updates the shown follower count for the visit.
+Reviews use unboxed rows, a linked title, and the shared feed engagement bar. The bar reads reactions and comment
+counts from the same native card. Write controls follow that card's current advice.
 
 The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
 stay grouped. Sharing, reactions, following, reporting and footprint recording open from More actions.

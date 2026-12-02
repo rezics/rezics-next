@@ -118,7 +118,7 @@ primary.labels = {
 };
 primary.aliases = { en: ['Harbor Lights', 'North Quay Stories: Harbour Lights'], ja: ['みなとのあかり'] };
 primary.descriptions = {
-  en: 'Keep the lighthouse shining. Explore a coastal town, mend its lamp and learn why the night ferry has stopped calling.',
+  en: 'Keep the lighthouse shining in a town that only comes together at low tide. As apprentice keeper Iona, mend the lamp, read the harbour charts, and trace the missing evening ferry. Walk the coast at your own pace, solve small environmental puzzles, and learn who still watches for the light.',
   ja: '灯台の明かりを守り、潮の満ち引きとともに変わる港町を歩く物語。見習い灯台守イオナが、島々を巡り、住人たちの声に耳を傾けます。',
   'zh-Hant':
     '讓燈塔繼續發光。回到北碼頭，修復舊路、探索島嶼，在潮汐之間聆聽居民的故事。沒有戰鬥，也沒有倒數；錯過的對話會在下一次潮水回來。',
@@ -206,7 +206,7 @@ export const gameAddon = subject(
   'A separate add-on story following Tariq on the winter ferry route. Requires the base game.',
 );
 const locations = ['Jetty', 'Boathouse', 'Cliff', 'Old Quarry', 'Market', 'Workshop', 'Salt Marsh', 'Signal Station'];
-const addOns = [
+export const gameAddOns = [
   gameAddon,
   ...Array.from({ length: 57 }, (_, index) => {
     const location = locations[index % locations.length]!;
@@ -229,7 +229,7 @@ const addOns = [
     );
   }),
 ];
-primary.statements['rezics:expansionCounterpart'] = addOns.map(({ id }) =>
+primary.statements['rezics:expansionCounterpart'] = gameAddOns.map(({ id }) =>
   gameStatement('rezics:expansionCounterpart', id),
 );
 export const gameRelated = [
@@ -383,7 +383,7 @@ export const gameSubjects = [
   ...concepts,
   ...gameCharacters,
   ...gameContents,
-  ...addOns,
+  ...gameAddOns,
   ...gameRelated,
   ...gameReleases,
   subject(7, 'wd:Q7725310', gameSeries.label, [], 'Independent stories set around North Quay.'),
@@ -402,7 +402,8 @@ export function gameSummary(id: string, locale = 'en'): Summary {
   const creativeWork = ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(
     item.type,
   );
-  const media = gameId(item.type === 'wd:Q20631656' ? 81 : item.id === gameAddon.id ? 82 : 80);
+  const promo = id === game.id;
+  const media = gameId(promo ? 2080 : item.type === 'wd:Q20631656' ? 81 : item.id === gameAddon.id ? 82 : 80);
   return {
     id,
     type: item.type,
@@ -413,12 +414,13 @@ export function gameSummary(id: string, locale = 'en'): Summary {
       creativeWork && id !== gameSparse.id
         ? {
             media,
-            width: 640,
-            height: 896,
+            width: promo ? 960 : 640,
+            height: promo ? 448 : 896,
             placeholder: { thumbhash: '', color: '#173e4c' },
             variants: [
               { format: 'webp', width: 320 },
               { format: 'webp', width: 640 },
+              ...(promo ? [{ format: 'webp' as const, width: 960 }] : []),
             ],
             focalPoint: null,
             credit: {
@@ -426,7 +428,9 @@ export function gameSummary(id: string, locale = 'en'): Summary {
               license: 'CC0-1.0',
               obligations: [],
               via: {
-                name: 'Original Harbour Lights cover illustration',
+                name: promo
+                  ? 'Original Harbour Lights landscape title art'
+                  : 'Original Harbour Lights cover illustration',
                 url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
               },
             },

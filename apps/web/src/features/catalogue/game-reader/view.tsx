@@ -374,7 +374,7 @@ function GameWindow({
       {community ? (
         <>
           <h2 className="text-xl font-semibold">{m.subject_editions({}, o)}</h2>
-          <GameEditionPreview page={page} locale={locale} realm={realm} />
+          <GameEditionPreview page={page} locale={locale} realm={realm} href={destinations?.editions} />
         </>
       ) : null}
       {destinations?.editions ? (
@@ -553,7 +553,7 @@ function GameWindow({
       <div
         className={cn(
           'min-w-0 space-y-6',
-          community && 'lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)] lg:items-start lg:gap-6 lg:space-y-0',
+          community && 'lg:grid lg:grid-cols-[minmax(0,1.97fr)_minmax(15rem,1fr)] lg:items-start lg:gap-4 lg:space-y-0',
         )}
       >
         <div className="min-w-0 space-y-6">
@@ -591,7 +591,7 @@ function GameWindow({
               spoiler={spoiler}
               link={Link}
               slot="game-capabilities"
-              properties={['schema:numberOfPlayers', 'wdt:P408', 'schema:inLanguage']}
+              properties={['schema:gamePlatform', 'schema:numberOfPlayers', 'wdt:P408', 'schema:inLanguage']}
             />
             <nav aria-label={m.subject_details({}, o)} className="min-w-0 divide-y divide-border">
               {destinations?.details ? (

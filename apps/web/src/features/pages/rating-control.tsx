@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { m } from '../../paraglide/messages.js';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
+import { BookRatingStars, bookStarUnits } from './book-rating-stars';
 import { sessionQueryKey, type BrowserSession } from '../../session';
 import {
   personalScoreWriteCommand,
@@ -128,6 +129,7 @@ export function RatingControlView({
   hideValue = false,
   preserveDraft = false,
   hideQuestionLabel = false,
+  bookStars = false,
 }: {
   question: RatingQuestion;
   subjectId: string;
@@ -143,6 +145,7 @@ export function RatingControlView({
   hideValue?: boolean;
   preserveDraft?: boolean;
   hideQuestionLabel?: boolean;
+  bookStars?: boolean;
 }) {
   const options = { locale: locale as never };
   const formId = useId();
@@ -164,6 +167,29 @@ export function RatingControlView({
   useEffect(() => {
     if (!editing.current && !pending && !preserveDraft) setDraft(state.kind === 'ready' ? state.units : null);
   }, [pending, preserveDraft, state.kind, state.kind === 'ready' ? state.units : null]);
+
+  const starChoices = bookStars ? bookStarUnits(question) : undefined;
+  if (starChoices)
+    return (
+      <div aria-busy={pending} className="min-w-0 space-y-2" data-slot="rating-control-reserved">
+        <BookRatingStars
+          choices={starChoices}
+          nativeMin={question.scale.min}
+          state={state}
+          locked={pending || recovering}
+          locale={locale}
+          returnTo={returnTo}
+          onSet={onSet}
+          onClear={onClear}
+        />
+        {failure !== null && (
+          <p className="text-sm" role="status">
+            {failure}
+          </p>
+        )}
+        {state.kind !== 'unavailable' && fallback}
+      </div>
+    );
 
   if (state.kind !== 'ready')
     return (
@@ -555,6 +581,7 @@ type SubjectRatingControlProps = {
   initialResult?: SubjectRatingFormHint;
   initialFailure?: boolean;
   hideQuestionLabel?: boolean;
+  bookStars?: boolean;
   write?: RatingWrite;
 };
 
@@ -584,6 +611,7 @@ function MountedSubjectRatingControl({
   initialResult,
   initialFailure = false,
   hideQuestionLabel = false,
+  bookStars = false,
   write,
 }: SubjectRatingControlProps) {
   const queryClient = useQueryClient();
@@ -725,6 +753,7 @@ function MountedSubjectRatingControl({
       <RatingControlView
         question={question}
         hideQuestionLabel={hideQuestionLabel}
+        bookStars={bookStars}
         failure={original ? null : failure}
         locale={locale}
         onClear={() => change(null)}

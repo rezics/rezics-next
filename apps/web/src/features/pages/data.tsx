@@ -44,8 +44,8 @@ import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from
 import { GameLeadLayout } from '../catalogue/game-reader/reading/lead';
 import { GameLeadFacts } from '../catalogue/game-reader/reading/presentation';
 import {
+  SoftwareDeveloperLine,
   SoftwareOverview,
-  SoftwareOverviewLead,
   SoftwareProjectAction,
   SoftwareSecondaryActions,
 } from '../catalogue/software-overview/view';
@@ -435,7 +435,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
   };
-  const cover = (size: 'sm' | 'md' | 'lg') => (
+  const cover = (size: 'sm' | 'md' | 'lg' | 'fill', ratio?: CoverRatio) => (
     <SubjectPageCover
       subject={coverFor}
       cover={coverOf(summary)}
@@ -448,8 +448,8 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       openLabel={m.subject_cover_open({ title }, { locale: options.locale as never })}
       closeLabel={m.subject_cover_close({}, { locale: options.locale as never })}
       locale={options.locale}
-      ratio={software ? '1:1' : (options.frame.ratio ?? '5:7')}
-      {...(software || size === 'lg' ? { priority: true } : { decorative: true })}
+      ratio={ratio ?? (software ? '1:1' : (options.frame.ratio ?? '5:7'))}
+      {...(software || size === 'lg' || size === 'fill' ? { priority: true } : { decorative: true })}
     />
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
@@ -498,22 +498,67 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       </BookOverviewLead>
     );
   }
-  if (subject.type === 'schema:VideoGame' && options.subject === subject.id && !software) {
+  if (software) {
+    return (
+      <header
+        id="subject-identity"
+        data-slot="subject-header"
+        data-subject-family="software"
+        className="mx-auto flex w-[90%] min-w-0 flex-wrap items-center justify-center gap-4 py-6 sm:flex-none! sm:justify-start sm:gap-6 sm:py-8 2xl:w-[min(100%,64rem)]"
+      >
+        {coverOf(summary) && <div className="size-24 shrink-0 sm:m-2 sm:size-32">{cover('fill')}</div>}
+        <div
+          data-slot="subject-identity"
+          className="min-w-0 basis-full space-y-2 text-center sm:flex-1 sm:basis-64 sm:text-start"
+        >
+          <h1
+            lang={label.lang}
+            className="font-sans text-3xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-4xl"
+          >
+            {title}
+          </h1>
+          <SoftwareDeveloperLine subject={subject.id}>
+            {creators.length > 0
+              ? creators.map((creator, index) => (
+                  <span key={creator.id}>
+                    {index > 0 && ', '}
+                    {creator.node}
+                  </span>
+                ))
+              : null}
+          </SoftwareDeveloperLine>
+          <SoftwareSecondaryActions locale={options.locale}>
+            {options.headerActions}
+            {options.subject === subject.id && (
+              <SubjectPurchaseSlot
+                context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+                region="both"
+              />
+            )}
+          </SoftwareSecondaryActions>
+        </div>
+        <div
+          data-slot="subject-primary-actions"
+          className="flex w-full min-w-0 flex-wrap items-center justify-center gap-3 sm:ms-auto sm:w-auto sm:max-w-full"
+        >
+          <SoftwareProjectAction reading={software} locale={options.locale} />
+        </div>
+      </header>
+    );
+  }
+  if (subject.type === 'schema:VideoGame' && options.subject === subject.id) {
     return (
       <GameLeadLayout
         title={
-          <h1 lang={label.lang} className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 lang={label.lang} className="text-xl font-semibold tracking-tight md:text-[1.625rem]">
             {title}
           </h1>
         }
-        portrait={cover('sm')}
-        identity={
-          <>
-            <WorkRatingHeadline locale={options.locale} />
-            {gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
-            <GameLeadFacts />
-          </>
-        }
+        portrait={cover('fill', '15:7')}
+        fallbackPortrait={cover('sm')}
+        identity={<GameLeadFacts />}
+        summary={gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
+        rating={<WorkRatingHeadline locale={options.locale} />}
         actions={options.headerActions}
       />
     );
@@ -531,18 +576,11 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         className={cn(
           'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:gap-x-6',
           literary && 'gap-y-5 sm:gap-x-8 lg:gap-x-10',
-          software && 'lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)]',
         )}
       >
         <div className={cn('shrink-0 sm:row-span-2', literary && 'sm:pt-1')}>
-          {software ? (
-            cover('sm')
-          ) : (
-            <>
-              <div className="sm:hidden">{cover('sm')}</div>
-              <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
-            </>
-          )}
+          <div className="sm:hidden">{cover('sm')}</div>
+          <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
         </div>
         <div
           data-slot="subject-identity"
@@ -592,7 +630,6 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
               {gameLead.text}
             </p>
           )}
-          {software && <SoftwareOverviewLead reading={software} />}
           <GameLeadFacts />
         </div>
         <div
@@ -600,17 +637,9 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
           className={cn(
             'col-span-full flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2',
             literary && 'items-start border-t border-border/80 pt-4',
-            software && 'lg:col-start-3 lg:row-start-1 lg:items-end',
           )}
         >
-          {software ? (
-            <>
-              <SoftwareProjectAction reading={software} locale={options.locale} />
-              <SoftwareSecondaryActions locale={options.locale}>{options.headerActions}</SoftwareSecondaryActions>
-            </>
-          ) : (
-            options.headerActions
-          )}
+          {options.headerActions}
         </div>
         {aliases.length > 0 && !literary && (
           <dl
@@ -1452,7 +1481,6 @@ function SubjectSummary(props: Record<string, unknown>) {
     return <overview.Summary {...props} descriptionLead={gameLead.text} />;
   if (!software || software.summaryId !== props.id) return <overview.Summary {...props} />;
   const { reading, related, reader, detailsHref, afterAbout } = software;
-  const lead = reading.description.text.trim().split(/\r?\n\s*\r?\n/, 1)[0];
   return (
     <SoftwareOverview
       reading={reading}
@@ -1462,7 +1490,7 @@ function SubjectSummary(props: Record<string, unknown>) {
       detailsHref={detailsHref}
       afterAbout={afterAbout}
     >
-      <overview.Summary {...props} descriptionLead={lead && lead.length <= 160 ? lead : undefined} />
+      <overview.Summary {...props} />
     </SoftwareOverview>
   );
 }

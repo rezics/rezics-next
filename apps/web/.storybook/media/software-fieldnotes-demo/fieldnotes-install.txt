@@ -1,0 +1,8 @@
+Fieldnotes installation sample
+
+This file is an inert Storybook fixture. It does not contain a program or an installer.
+
+Application: Fieldnotes
+Version: 2.4.0
+Package identity: example.tidemark.Fieldnotes
+Source: Tidemark Workshop demo catalogue

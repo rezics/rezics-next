@@ -1,4 +1,5 @@
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
+import './detail-layout.css';
 import { TopBar, ShellTopActions } from './top-bar';
 import { SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
@@ -187,7 +188,11 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
   const nonce = useShellStyleNonce();
   return (
     <noscript>
-      <nav aria-label={m.shell_navigation()} className="border-b border-border/60 px-3 py-2 md:hidden">
+      <nav
+        aria-label={m.shell_navigation()}
+        className="border-b border-border/60 px-3 py-2 md:hidden"
+        data-shell-script-free-navigation
+      >
         <GlobalNavigationLinks visit={visit} session={session} surface="script-free" />
       </nav>
       <style nonce={nonce}>{'[data-open-navigation]{display:none!important}'}</style>
@@ -205,9 +210,7 @@ export function NavigationToggle({
 }) {
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
-  const { isMobile } = useSidebar();
   const communities = useSideNavCommunities();
-  if (!isMobile) return null;
   const navigation = (
     <nav aria-label={m.shell_navigation()} className="grid gap-3">
       <GlobalNavigationLinks visit={visit} session={session} surface="phone" />
@@ -601,6 +604,7 @@ function ShellContent({
                   className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 py-6 pb-[calc(var(--bottom-nav-height)+1.5rem)] outline-none md:p-6"
                 >
                   <div
+                    data-shell-page
                     className={cn(
                       'mx-auto w-full min-w-0',
                       navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/studio', 'prefix')

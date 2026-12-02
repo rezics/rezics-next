@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react';
 import { platformRegistry } from '@rezics/composition';
-import { m } from '../../paraglide/messages.js';
-import { CoverList } from './cover-list';
-import { statementItems } from './overview';
-import { OverviewSection, useOverview } from './overview-section';
 import type { PageDocument } from './render';
+export { BookOverviewAuthor } from './book-overview-author';
 import { projectReadingDocument, readingOverviewDocument } from './reading-overview';
 
 // Retain the installed Book consumer contract while all reading domains use the same presentation policy.
@@ -46,22 +43,30 @@ function bookReadingNodes(document: PageDocument, includes: (node: ReadingNode) 
   });
 }
 
-function authorCreditNode(content: readonly ReadingNode[]): string | undefined {
+function findReadingNode(content: readonly ReadingNode[], matches: (node: ReadingNode) => boolean): string | undefined {
   for (const node of content) {
-    if (node.type === 'Credits' && node.props.property === 'schema:author') return node.props.id;
+    if (matches(node)) return node.props.id;
     const slots = platformRegistry.components.find(({ type }) => type === node.type)?.slots ?? [];
     for (const slot of slots) {
       const children = node.props[slot] as ReadingNode[] | undefined;
-      const author = children && authorCreditNode(children);
-      if (author !== undefined) return author;
+      const match = children && findReadingNode(children, matches);
+      if (match !== undefined) return match;
     }
   }
 }
 
 /** Rearrange only leaves already requested by the mounted composition. */
 export function bookOverviewParts(document: PageDocument, edition: boolean) {
+  const similarNode = findReadingNode(
+    document.content,
+    (node) => node.type === 'OutgoingRelations' && node.props.property === 'rezics:bangumiRelatedTo',
+  );
   return {
-    authorNode: authorCreditNode(document.content),
+    similarNode,
+    authorNode: findReadingNode(
+      document.content,
+      (node) => node.type === 'Credits' && node.props.property === 'schema:author',
+    ),
     editions: bookReadingNodes(
       document,
       (node) =>
@@ -72,24 +77,11 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
       document,
       (node) =>
         node.type === 'RelationGroups' ||
-        (node.type === 'OutgoingRelations' && node.props.property !== 'schema:exampleOfWork'),
+        (node.type === 'OutgoingRelations' &&
+          node.props.property !== 'schema:exampleOfWork' &&
+          node.props.id !== similarNode),
     ),
   };
-}
-
-export function BookOverviewAuthor({ node }: { node: string }) {
-  const state = useOverview(node);
-  if (!state) return null;
-  const { section, value } = state;
-  const items = statementItems(section, 'schema:author', Number.POSITIVE_INFINITY, value)?.items;
-  const author = items?.find((item) => !item.gated && !!item.label.text);
-  if (!author) return null;
-  const title = m.subject_about_author({}, { locale: value.locale as never });
-  return (
-    <OverviewSection id={node} data-slot="book-about-author" headingId={`${node}-title`} title={title}>
-      <CoverList items={[author]} value={value} label={title} preview />
-    </OverviewSection>
-  );
 }
 
 export function BookOverviewLead({

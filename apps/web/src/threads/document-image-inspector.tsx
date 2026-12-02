@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { Maximize } from 'lucide-react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Dialog,
   DialogClose,
@@ -19,11 +20,15 @@ export function DocumentImageInspector({
   alt,
   locale,
   onUnavailable,
+  stage = false,
+  stageImage,
 }: {
   image: DocumentImagePresentation;
   alt: string;
   locale: string;
   onUnavailable: () => void;
+  stage?: boolean;
+  stageImage?: ReactNode;
 }) {
   const options = { locale: locale as never };
   const [open, setOpen] = useState(false);
@@ -50,10 +55,25 @@ export function DocumentImageInspector({
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
+      {stageImage && (
+        <DialogTrigger
+          aria-label={m.document_image_inspection_title({}, options)}
+          className="block size-full cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {stageImage}
+        </DialogTrigger>
+      )}
       <DialogTrigger
-        render={<Button type="button" variant="link" size="sm" className="h-auto min-h-6 whitespace-normal" />}
+        aria-label={stage ? m.document_image_inspect({}, options) : undefined}
+        render={
+          stage ? (
+            <Button type="button" variant="secondary" size="icon" className="absolute end-0 bottom-0 size-12" />
+          ) : (
+            <Button type="button" variant="link" size="sm" className="h-auto min-h-6 whitespace-normal" />
+          )
+        }
       >
-        {m.document_image_inspect({}, options)}
+        {stage ? <Maximize aria-hidden="true" /> : m.document_image_inspect({}, options)}
       </DialogTrigger>
       {open && variant ? (
         <DialogContent

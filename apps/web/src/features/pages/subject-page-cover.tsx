@@ -32,7 +32,7 @@ export function SubjectPageCover({
 }: {
   subject: CoverSubject;
   cover: CoverSummary | null;
-  size: 'sm' | 'md' | 'lg';
+  size: 'sm' | 'md' | 'lg' | 'fill';
   src: (media: string, format: 'avif' | 'webp', width: number) => string;
   suitability: Reader['suitability'];
   labels: Partial<CoverLabels>;
