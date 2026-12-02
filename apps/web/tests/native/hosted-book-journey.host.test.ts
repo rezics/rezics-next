@@ -37,6 +37,12 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
     'governor',
   );
   if (progress.status !== 200) throw new Error(`Opening native reading progress returned HTTP ${progress.status}`);
+  const personalLibrary = await stack.kernel(
+    '/v1/platform/exposure/personal_library:open',
+    { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+    'governor',
+  );
+  expect(personalLibrary.status, 'Enable personal Library in the isolated native fixture').toBe(200);
   auth = await startAuthStack(stack);
 });
 
@@ -214,7 +220,11 @@ async function hostedSignIn(persona: 'alice' | 'bob', returnTo?: string) {
   });
 }
 
-async function saveBookAndOpenChooser(page: Page, control: HostedReaderControl, locale: Locale) {
+async function saveBookAndOpenChooser(
+  page: Page,
+  control: Pick<HostedBookJourneySeed, 'subjectId' | 'subjectTitle' | 'author' | 'member'>,
+  locale: Locale,
+) {
   const profileId = bundledRelease.types['schema:Book']?.library?.profileId;
   const planned = profileId
     ? bundledRelease.libraryProfiles[profileId]?.entryStateSet?.states.find(({ role }) => role === 'planned')
@@ -267,12 +277,6 @@ nativeTest(
   300_000,
   async () => {
     const discussionThread = new StageJournal();
-    const personalLibrary = await stack.kernel(
-      '/v1/platform/exposure/personal_library:open',
-      { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
-      'governor',
-    );
-    expect(personalLibrary.status, 'Enable personal Library in the isolated native fixture').toBe(200);
     const control = await createPrepublishedReaderControl(stack);
     const directPost = await control.member.posts({ id: control.chapter.postId }).get();
     expect(directPost.status, 'The member can read this chapter only through its Book').toBe(404);
@@ -1721,14 +1725,8 @@ nativeTest(
             await page.waitForFunction(() => new URL(location.href).searchParams.has('stageId'));
             stageId = new URL(page.url()).searchParams.get('stageId') ?? undefined;
             if (!stageId) throw new Error('Selected preparation did not retain its stage locator in the URL');
-            await page.reload({ waitUntil: 'domcontentloaded' });
-            await hydrate(page);
-            await page.getByRole('region', { name: 'Selected draft placements', exact: true }).waitFor({
-              state: 'visible',
-              timeout: 90_000,
-            });
-            expect(new URL(page.url()).searchParams.get('stageId')).toBe(stageId);
             const selection = page.getByRole('region', { name: 'Selected draft placements', exact: true });
+            await selection.waitFor({ state: 'visible', timeout: 90_000 });
             const selected = selection.getByRole('checkbox', { name: new RegExp(chapterOneTitle!) });
             const excluded = selection.getByRole('checkbox', { name: new RegExp(chapterTwoTitle ?? 'The Ferry Map') });
             const excludedPart = selection.getByRole('checkbox', {
@@ -1745,6 +1743,10 @@ nativeTest(
               .locator('xpath=following-sibling::dd[1]')
               .filter({ hasText: /^1$/u });
             await acknowledged.waitFor({ state: 'visible' });
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await hydrate(page);
+            await acknowledged.waitFor({ state: 'visible', timeout: 90_000 });
+            expect(new URL(page.url()).searchParams.get('stageId')).toBe(stageId);
             await selection.getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
             await page.getByRole('button', { name: 'Resume preparation', exact: true }).waitFor({
               state: 'visible',
@@ -1796,7 +1798,7 @@ nativeTest(
             expect(sealed.data).toMatchObject({
               catalogueId,
               stageId,
-              stage: { state: 'sealed' },
+              stage: { state: 'sealed', inputCount: '1', inputVersion: '1' },
               candidateReady: true,
               candidate: { sealed: true, chapterCount: '1' },
             });
@@ -1812,7 +1814,7 @@ nativeTest(
               value: stageId,
               observation:
                 preparationOperands +
-                ' candidateReady=true candidateChapters=1 currentPublication=null memberUnselectedPost=' +
+                ' resumedAcknowledgedInputs=1 inputVersion=1 candidateReady=true candidateChapters=1 currentPublication=null memberUnselectedPost=' +
                 omittedDraft.status,
             };
           },
@@ -2132,7 +2134,7 @@ nativeTest(
 
           if (frenchExactHref)
             await journal.run(
-              'member discovers the selected release and resumes its exact French chapter through Library Continue',
+              'member saves the published Book to Library and resumes its exact French chapter through Library Continue',
               async () => {
                 const { title } = await findCurrentCatalogue(
                   seed!.member,
@@ -2142,8 +2144,9 @@ nativeTest(
                 );
                 expect(title).toBe(seed!.opening.title);
                 const discoveryPath = `/en/books/${encodeURIComponent(seed!.subjectId)}/read?view=catalogues`;
-                const member = await hostedSignIn('bob', discoveryPath);
+                const member = await hostedSignIn('bob');
                 const reader = pageFrom(member);
+                await saveBookAndOpenChooser(reader, seed!, 'en');
                 await hydrate(reader);
                 const chooserUrl = new URL(reader.url());
                 expect(chooserUrl.pathname + chooserUrl.search).toBe(discoveryPath);
@@ -2249,13 +2252,13 @@ nativeTest(
                 expect(await reader.locator('article.book-reading-display').innerText()).toContain(frenchText);
                 return {
                   value: current.data,
-                  observation: `subject=${seed!.subjectId} catalogue=${catalogueId} release=${authorRelease} occurrence=${chapterOneOccurrence} savedLanguage=fr savedRevision=${chapterFrench!.revisionId} block=${blockId} EnglishOffsetReuse=false resumed/Continue=fr`,
+                  observation: `subject=${seed!.subjectId} catalogue=${catalogueId} release=${authorRelease} memberLibrary=planned authorLibrary=absent occurrence=${chapterOneOccurrence} savedLanguage=fr savedRevision=${chapterFrench!.revisionId} block=${blockId} EnglishOffsetReuse=false resumed/Continue=fr`,
                 };
               },
             );
           else
             journal.unreached(
-              'member French checkpoint and Continue',
+              'member Book Library save, French checkpoint and Continue',
               'The anonymous exact French reader was not admitted',
             );
         } else
@@ -2289,7 +2292,7 @@ nativeTest(
         'activate the selected private candidate through mounted checks and explicit publication',
         'later private French edits do not change either frozen published language',
         'anonymous reader chooses a published French body, Automatic and exact browser history without changing interface locale',
-        'member discovers the selected release and resumes its exact French chapter through Library Continue',
+        'member saves the published Book to Library and resumes its exact French chapter through Library Continue',
       ])
         journal.unreached(label, 'Generated private fixture setup did not complete');
     }
