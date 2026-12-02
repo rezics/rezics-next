@@ -193,6 +193,11 @@ export const Film: Story = {
     await expect(await page.findByText(/the night bus driver finds an unstamped letter/)).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="summary-disclosure"]')).toBeNull();
     await expect(await page.findByText('A city caught between stops')).toBeVisible();
+    const showCover = await page.findByRole('button', { name: m.subject_cover_open({ title: animeSpecial.label }) });
+    await userEvent.click(showCover);
+    const coverViewer = await page.findByRole('dialog');
+    await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
+    await expect(showCover).toHaveFocus();
     const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;
     await expect(facts.querySelector('[data-screen-field="schema:duration"]')).toBeVisible();
     const official = within(facts as HTMLElement).getByRole('link', {
@@ -293,13 +298,14 @@ export const FailedEpisodeRetry: Story = {
   render: () => <AnimeStory scenario="failed-episodes" />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
-    const region = await page.findByRole('region', { name: m.screen_episode_reader_title() });
-    const episodes = within(region);
+    const region = { name: m.screen_episode_reader_title() };
+    const episodes = within(await page.findByRole('region', region));
     await expect(await episodes.findByRole('alert')).toHaveTextContent(m.screen_reader_unavailable());
-    await userEvent.click(episodes.getByRole('button', { name: m.correction_retry() }));
-    await expect(
-      await episodes.findByRole('link', { name: animeSummary(animeSeasons[0]!.id, getLocale()).label.value }),
-    ).toBeVisible();
+    await userEvent.click(episodes.getByRole('button', { name: m.status_retry() }));
+    const firstSeason = animeSummary(animeSeasons[0]!.id, getLocale()).label.value;
+    await waitFor(() =>
+      expect(within(page.getByRole('region', region)).getByRole('link', { name: firstSeason })).toBeVisible(),
+    );
   },
 };
 export const EpisodesWithheld: Story = {
