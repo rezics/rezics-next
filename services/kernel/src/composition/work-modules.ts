@@ -1,3 +1,4 @@
+import { geoWorkModule } from './geo-runtime.ts';
 import { composeRatingDependencies } from './rating.ts';
 import { installRatingVoteSemantic } from './rating-votes.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
@@ -150,6 +151,7 @@ export function createKernelWorkModules(
     economyOwnerWorkModule,
     economyTestFundingWorkModule,
     libraryWorkModule,
+    geoWorkModule,
     community.work,
     semanticWorkModule,
     searchWorkModule,

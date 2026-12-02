@@ -39,7 +39,19 @@ export {
   withPlatformClosedRecognition,
 } from './platform-closed.ts';
 
-export { geoBatchGet, geoQuery, type GeoReadOptions } from './geo.ts';
+export {
+  geoBatchGet,
+  geoQuery,
+  geoPlaceGet,
+  geoPlaceSearch,
+  geoPlaceReverse,
+  geoPlaceCandidate,
+  geoPlaceAdopt,
+  geoPlacePropose,
+  geoPlaceRetire,
+  type GeoCommandOptions,
+  type GeoReadOptions,
+} from './geo.ts';
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
 export type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
