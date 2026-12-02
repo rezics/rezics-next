@@ -125,6 +125,13 @@ export type SourceBindingGenerationResult =
     }>
   | SourceBindingFailure;
 
+/** Search bytes from an exact replay. Source must compare them to live custody when attaching a cut. */
+export type SourceBindingBookRegistrationReplay = Readonly<{
+  registration: Readonly<{ partition: number; id: string }>;
+  registeredDefinition: string;
+  bookWithdrawalReadyPlacement?: boolean;
+}>;
+
 export type SourceBindingSettlementResult =
   | Readonly<{
       status: 'settled';

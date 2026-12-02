@@ -402,6 +402,17 @@ function encodeInstalledDefinition(definition: CustodyDefinition<PublicCanonical
   requireValue(Buffer.byteLength(encoded) <= 1_048_576);
   return encoded;
 }
+function bookWithdrawalPlacementHint(target: string, incarnation: string, release: string): string {
+  return `CASE WHEN EXISTS (
+    SELECT 1 FROM search.discovery_book_view b
+    JOIN search.public_filter_registration parent ON (parent.partition_no,parent.id)=(0,b.registration)
+      AND parent.state='active' AND parent.physical_target=${target}
+      AND parent.coverage_generation=b.withdrawal_generation
+    WHERE b.prefix=regexp_replace(${target},'discovery-g[1-9][0-9]*$','')
+      AND b.prefix||'discovery-g'||b.generation::text=${target} AND b.index_uuid=${incarnation}
+      AND b.release_digest=${release} AND b.settled_withdrawal IS NOT NULL
+  ) THEN (SELECT ready FROM core.partition_coverage WHERE singleton) END`;
+}
 async function engine<T>(
   search: OpenSearch,
   meter: Meter,
@@ -1813,7 +1824,10 @@ export function createPublicFilterCustody(
                      SELECT EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=$4)
                          OR EXISTS (SELECT FROM semantic.release_composite WHERE digest=$4) AS installed
                    )
-                   SELECT a.installed,r.id,r.consumer_work,r.consumer_bootstrap FROM authority a
+                   SELECT a.installed,r.id,r.consumer_work,r.consumer_bootstrap,
+                     CASE WHEN r.id IS NOT NULL THEN ${bookWithdrawalPlacementHint('$3', '$5', '$4')}
+                     END AS book_withdrawal_ready_placement
+                   FROM authority a
                    LEFT JOIN LATERAL (
                      SELECT r.id,r.consumer_work,r.consumer_bootstrap
                      FROM search.public_filter_registration r
@@ -1830,6 +1844,7 @@ export function createPublicFilterCustody(
                     encodedConsumer,
                     installedDefinition,
                   ],
+                  { points: 4, keys: 10, writes: 0 },
                 )
               ).rows[0]!;
         const installed =
@@ -1850,6 +1865,16 @@ export function createPublicFilterCustody(
             registration: identity,
             consumer,
             ...work,
+            ...(bookReplay?.installed &&
+              installedDefinition !== undefined && {
+                bookRegistrationReplay: {
+                  registration: identity,
+                  registeredDefinition: installedDefinition,
+                  ...(typeof bookReplay.book_withdrawal_ready_placement === 'boolean' && {
+                    bookWithdrawalReadyPlacement: bookReplay.book_withdrawal_ready_placement,
+                  }),
+                },
+              }),
             cost: meter,
           };
         }
@@ -3967,16 +3992,6 @@ export async function readGenerationPublicationCustody(
     const population = recovery === 'population' && observation === undefined;
     const discoveryBook = recovery === 'discovery-book-registration';
     const registrationOnly = discoveryBook || recovery === 'registration';
-    const bookPlacementHint = `CASE WHEN EXISTS (
-      SELECT 1 FROM search.discovery_book_view b
-      JOIN search.public_filter_registration parent ON (parent.partition_no,parent.id)=(0,b.registration)
-        AND parent.state='active' AND parent.physical_target=$2
-        AND parent.coverage_generation=b.withdrawal_generation
-      WHERE b.prefix=regexp_replace($2,'discovery-g[1-9][0-9]*$','')
-        AND b.prefix||'discovery-g'||b.generation::text=$2 AND b.index_uuid=$4
-        AND b.release_digest=(semantic.public_filter_native_json(($3::text)::jsonb)->>'meaningDigest')
-        AND b.settled_withdrawal IS NOT NULL
-    ) THEN (SELECT ready FROM core.partition_coverage WHERE singleton) END AS book_withdrawal_ready_placement`;
     if (discoveryBook) {
       // The bounded plan can visit the named view, its receiver and Core placement.
       meter.inputKeys += 3;
@@ -3987,7 +4002,10 @@ export async function readGenerationPublicationCustody(
       pool,
       meter,
       `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${population ? ',r.consumer_work AS registration_work' : ''}${
-        discoveryBook ? ', ' + bookPlacementHint : ''
+        discoveryBook
+          ? `, ${bookWithdrawalPlacementHint('$2', '$4', "(semantic.public_filter_native_json(($3::text)::jsonb)->>'meaningDigest')")}
+              AS book_withdrawal_ready_placement`
+          : ''
       }
        FROM search.public_filter_registration r
        JOIN search.public_filter_target t USING(partition_no,physical_target)

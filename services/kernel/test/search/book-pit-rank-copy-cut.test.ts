@@ -20,8 +20,9 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
     physicalTarget: `book-register-${crypto.randomUUID().slice(0, 8)}-discovery-g1`,
     consumerGeneration: 'fixture',
     projectionGeneration: 'fixture',
-    bookReplayIncarnation: 'expected-native-uuid',
   };
+  const bookReplayIncarnation = 'expected-native-uuid';
+  const replayInput = { ...input, bookReplayIncarnation };
   const bookType = bundledRelease.types['schema:Book']!;
   const release = {
     ...bundledRelease,
@@ -47,7 +48,7 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
     capture,
     dependencyKeys: compileDiscoveryConsumerCapture(capture, meaning, undefined).dependencyKeys,
   };
-  let engineUuid = input.bookReplayIncarnation;
+  let engineUuid: string = bookReplayIncarnation;
   let checks = 0;
   const engine: OpenSearch = {
     async request<T>(method: string, path: string) {
@@ -66,23 +67,27 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
       'INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id) VALUES(0,$1,$2,$3)',
       [meaning.digest, release, crypto.randomUUID()],
     );
-    const first = await custody.register({ ...input, definition }, engine, context());
+    const first = await custody.register({ ...replayInput, definition }, engine, context());
     assert.equal(first.status, 'registered', JSON.stringify(first));
     assert.equal(checks, 1);
     if (first.status !== 'registered') throw new Error('Expected a native registration');
 
-    const baseline = await custody.register(
-      { ...input, definition, bookReplayIncarnation: undefined },
-      engine,
-      context(),
-    );
-    const repeated = await custody.register({ ...input, definition }, engine, context());
+    const baseline = await custody.register({ ...input, definition }, engine, context());
+    const repeated = await custody.register({ ...replayInput, definition }, engine, context());
     assert.equal(baseline.status, 'registered');
     assert.equal(repeated.status, 'registered');
     assert.ok(baseline.cost.statements >= 2);
     assert.equal(repeated.cost.statements, 1);
     assert.deepEqual(repeated.registration, baseline.registration);
     assert.deepEqual(repeated.consumer, baseline.consumer);
+    assert.deepEqual(repeated.bookRegistrationReplay, {
+      registration: repeated.registration,
+      registeredDefinition: (
+        await pool.query('SELECT definition FROM search.public_filter_registration WHERE (partition_no,id)=(0,$1)', [
+          repeated.registration.id,
+        ])
+      ).rows[0]?.definition,
+    });
     assert.equal(checks, 2, 'the same registered definition must reuse the already observed UUID');
     assert.equal(repeated.cost.frontierWrites, 0);
 
@@ -100,14 +105,14 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
     assert.equal(checks, 3, 'the changed index must refuse before a physical PIT is opened');
 
     const miss = await custody.register(
-      { ...input, definition: { ...definition, readDefinition: crypto.randomUUID() } },
+      { ...replayInput, definition: { ...definition, readDefinition: crypto.randomUUID() } },
       engine,
       context(),
     );
     assert.ok('reason' in miss && miss.reason === 'binding_mismatch');
     assert.equal(checks, 4);
 
-    engineUuid = input.bookReplayIncarnation;
+    engineUuid = bookReplayIncarnation;
     await withConnection(pool, async (client) => {
       await client.query('BEGIN');
       try {
@@ -119,7 +124,7 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
         throw error;
       }
     });
-    const missingAuthority = await custody.register({ ...input, definition }, engine, context());
+    const missingAuthority = await custody.register({ ...replayInput, definition }, engine, context());
     assert.ok('reason' in missingAuthority && missingAuthority.reason === 'binding_mismatch');
     const stored = await pool.query(
       `SELECT t.incarnation,r.id FROM search.public_filter_target t
@@ -127,7 +132,7 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
       WHERE (t.partition_no,t.physical_target)=(0,$1)`,
       [input.physicalTarget],
     );
-    assert.deepEqual(stored.rows, [{ incarnation: input.bookReplayIncarnation, id: first.registration.id }]);
+    assert.deepEqual(stored.rows, [{ incarnation: bookReplayIncarnation, id: first.registration.id }]);
   } finally {
     await custody.close();
     await pool.end();

@@ -3550,6 +3550,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         snapshot === 'pit' &&
         !publication &&
         config.discoveryPreparation === undefined;
+      const bookRegistrationReplay = discoveryBookPit ? registered.bookRegistrationReplay : undefined;
       const availablePreparationInputs = () =>
         Math.max(0, m.inputLimit - m.cost.inputKeys - PUBLIC_FILTER_PREPARATION_INPUT_RESERVE);
       if (page && snapshot === 'pit' && !publication && 'bookTypeList' in canonical && canonical.bookTypeList)
@@ -3574,6 +3575,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 definition: resolved.definition,
                 inputLimit: availablePreparationInputs(),
                 usePublishedCoverage: 'discovery-book-attach-only',
+                ...(bookRegistrationReplay && { bookRegistrationReplay }),
               },
               context,
             )
@@ -3723,6 +3725,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           {
             ...preparation,
             definition: resolved.definition,
+            ...(bookRegistrationReplay && { bookRegistrationReplay }),
             ...(!publication &&
             ('representation' in canonical
               ? Boolean(config.discoveryTarget)

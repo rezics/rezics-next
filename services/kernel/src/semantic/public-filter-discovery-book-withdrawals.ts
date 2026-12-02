@@ -144,20 +144,50 @@ export function currentDiscoveryBookWithdrawalCoverage(
     );
 }
 
+/** Verify the exact active child and the scalar custody owner's uniqueness at attachment. */
+function discoveryBookCaptureRegistration(
+  registration: string,
+  target: string,
+  incarnation: string,
+  consumer: string,
+  definition: string,
+): string {
+  return `SELECT 1 FROM search.public_filter_registration r
+    JOIN search.public_filter_target t ON (t.partition_no,t.physical_target,t.incarnation)=(0,${target},${incarnation})
+    WHERE (r.partition_no,r.id,r.physical_target)=(0,${registration},${target})
+      AND r.consumer=${consumer} AND r.definition=${definition} AND r.state='active'
+      AND NOT EXISTS (SELECT FROM search.public_filter_registration other
+        WHERE other.partition_no=0 AND other.physical_target=r.physical_target AND other.state='active'
+          AND md5(other.consumer)=md5(r.consumer) AND other.consumer=r.consumer AND other.id<>r.id)`;
+}
+
+export const attachDiscoveryBookPit = readStatement('./public-filter-discovery-book-attach.sql').replace(
+  '/* discovery-book-guest-registration */',
+  () => discoveryBookCaptureRegistration('$10', '$1', '$2', '$12', '$13'),
+);
+
 /** Persist the immutable Source cut and its exact Search claim together. */
 const capture = readStatement('./public-filter-discovery-book-withdrawal-capture.sql');
-export const captureDiscoveryBookWithdrawals = capture.replace('/* discovery-book-withdrawal-scope */', () =>
-  discoveryBookWithdrawalScope('i.target', 'i.incarnation', 'i.read_definition', 'NULL::uuid', 'i.search_consumer'),
-);
-export const captureDiscoveryBookWithdrawalsOnReadyPlacement = capture.replace(
-  '/* discovery-book-withdrawal-scope */',
-  () =>
-    discoveryBookWithdrawalScope(
-      'i.target',
-      'i.incarnation',
-      'i.read_definition',
-      'NULL::uuid',
-      'i.search_consumer',
-      true,
-    ),
-);
+function withdrawalCapture(ready: boolean) {
+  const guest = discoveryBookCaptureRegistration(
+    'i.registration',
+    'i.target',
+    'i.incarnation',
+    'i.search_consumer',
+    '$10::text',
+  );
+  return capture
+    .replace('/* discovery-book-guest-registration */', () => `JOIN LATERAL (${guest}) guest ON true`)
+    .replace('/* discovery-book-withdrawal-scope */', () =>
+      discoveryBookWithdrawalScope(
+        'i.target',
+        'i.incarnation',
+        'i.read_definition',
+        'NULL::uuid',
+        'i.search_consumer',
+        ready,
+      ),
+    );
+}
+export const captureDiscoveryBookWithdrawals = withdrawalCapture(false);
+export const captureDiscoveryBookWithdrawalsOnReadyPlacement = withdrawalCapture(true);

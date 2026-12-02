@@ -35,6 +35,7 @@ import lookupDefinition from './public-filter-source-binding-lookup.sql';
 import readDefinition from './public-filter-source-binding-definition.sql';
 import captureBookWithdrawals from './public-filter-book-withdrawals.sql';
 import {
+  attachDiscoveryBookPit,
   captureDiscoveryBookWithdrawals,
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
@@ -132,6 +133,7 @@ import type {
   PublicFilterConsumerContext,
   PublicFilterConsumerUnavailable,
   PublicFilterQueriedObservation,
+  SourceBindingBookRegistrationReplay,
   SourceBindingRetainedDefinition,
   SourceBindingCustodyDefinition,
   SourceBindingCustodyExecution,
@@ -733,6 +735,7 @@ type NativePreparationInput =
         inputLimit?: number;
         usePublishedCoverage?: PublishedCoverageMode;
         definition?: PublicFilterSourceDefinition;
+        bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
       }>)
   | Readonly<{
       bootstrap: string;
@@ -3553,7 +3556,8 @@ export function createNativePublicFilterSourceBinding(
     answer: PromiseWithResolvers<BookCutReply>;
   };
   async function beginRetained(
-    request: Parameters<PublicFilterSourceBootstrapBinding['begin']>[0],
+    request: Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] &
+      Readonly<{ bookRegistrationReplay?: SourceBindingBookRegistrationReplay }>,
     context: PublicFilterConsumerContext,
     existing?: Awaited<ReturnType<typeof loadBootstrap>> & {
       enrollmentRegistration?: { partition: number; id: string };
@@ -3595,10 +3599,20 @@ export function createNativePublicFilterSourceBinding(
     readers.set(resolved.definition.source.id, request.source);
     return run({ deadline }, async (cost, db) => {
       addCost(cost, resolved.cost);
+      const replay = discoveryBook && !existing && definition ? request.bookRegistrationReplay : undefined;
+      if (replay && replay.registration.partition !== 0) throw new BindingError('binding_mismatch');
+      const retained = replay
+        ? ports.search.decodeState<{ digest: string; data: SourceBindingRetainedDefinition }>(
+            replay.registeredDefinition,
+          )
+        : undefined;
+      if (retained && retained.digest !== hash(ports.search.encodeState(retained.data)))
+        throw new BindingError('binding_mismatch');
       // A new cut depends on the physical registration. Its earlier pages may have expired.
       // Recovery below the binding resolves observations by their original bootstrap.
       const registration =
         bookRegistration ??
+        (replay && retained && { ...replay, definition: retained.data, cost: publicFilterBindingCost() }) ??
         (await ports.search.readGenerationPublicationCustody(
           pool,
           consumer,
@@ -4017,8 +4031,10 @@ export function createNativePublicFilterSourceBinding(
           const bookFilter =
             'representation' in resolved.definition.capture ? resolved.definition.capture.filterDocument : undefined;
           const captureWithdrawal = async (ready: boolean, preferred = false) => {
-            const points = discoveryBookWithdrawalCaptureCost(bookFilter, ready);
-            if (inputLimit - cost.inputKeys < points + 2) {
+            // The existing guest visit now compares the definition. Also price
+            // the current target and competing active registration lookup.
+            const points = discoveryBookWithdrawalCaptureCost(bookFilter, ready) + 2;
+            if (inputLimit - cost.inputKeys < points + 3) {
               if (preferred) return;
               throw new BindingError('owner_unavailable');
             }
@@ -4031,8 +4047,8 @@ export function createNativePublicFilterSourceBinding(
                   withdrawn_ids: string[];
                 }
               >({
-                name: `semantic_capture_discovery_book_withdrawals_v5_${ready ? 'ready' : 'direct'}_${points}`,
-                text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${query}`,
+                name: `semantic_capture_discovery_book_withdrawals_v6_${ready ? 'ready' : 'direct'}_${points}`,
+                text: `/* semantic.native-keyed:${points}:${points + 3}:2 */\n${query}`,
                 values: [
                   consumer.physicalTarget,
                   consumer.incarnation,
@@ -4043,6 +4059,7 @@ export function createNativePublicFilterSourceBinding(
                   resolved.definition.source.epoch,
                   registration.registration.id,
                   deadline,
+                  registration.registeredDefinition,
                 ],
               })
             ).rows;
@@ -4057,18 +4074,20 @@ export function createNativePublicFilterSourceBinding(
           if (preferred?.delta?.bootstrap)
             return attachedCut(preferred.delta.bootstrap, preferred.delta, preferred.delta.withdrawn_ids);
           const statement = {
-            name: independent
-              ? mixed
-                ? discoveryBook
-                  ? 'semantic_attach_discovery_book_request_pit_v1'
-                  : 'semantic_attach_mixed_request_pit_v1'
-                : 'semantic_attach_request_pit_v3'
-              : mixed
-                ? 'semantic_attach_mixed_coverage_v1'
-                : bookList
-                  ? 'semantic_attach_book_coverage_v1'
-                  : 'semantic_attach_subject_coverage_v1',
-            text: `/* semantic.native-keyed:${discoveryBook ? '22:31:2' : independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
+            name: discoveryBook
+              ? 'semantic_attach_discovery_book_request_pit_v2'
+              : independent
+                ? mixed
+                  ? 'semantic_attach_mixed_request_pit_v1'
+                  : 'semantic_attach_request_pit_v3'
+                : mixed
+                  ? 'semantic_attach_mixed_coverage_v1'
+                  : bookList
+                    ? 'semantic_attach_book_coverage_v1'
+                    : 'semantic_attach_subject_coverage_v1',
+            text: discoveryBook
+              ? `/* semantic.native-keyed:25:35:2 */\n${attachDiscoveryBookPit}`
+              : `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
            WITH parent AS MATERIALIZED (
              SELECT * FROM ${coverage}
            ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)${independent ? ', attached AS (' : ''}
@@ -4097,13 +4116,7 @@ export function createNativePublicFilterSourceBinding(
                INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
                SELECT 0,$10,bootstrap,$11,regexp_replace($1,'(subjects|discovery)-g[1-9][0-9]*$',''),$11 FROM attached
                RETURNING bootstrap
-             ) SELECT b.*${discoveryBook ? ',NULL::boolean AS ready_placement' : ''} FROM attached b JOIN claimed USING(bootstrap)${
-               discoveryBook
-                 ? ` UNION ALL SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,
-                       (SELECT ready FROM core.partition_coverage WHERE singleton)
-                       WHERE NOT EXISTS (SELECT FROM claimed)`
-                 : ''
-             }`
+             ) SELECT b.* FROM attached b JOIN claimed USING(bootstrap)`
                : '::text'
            }`,
             values: [
@@ -4118,20 +4131,24 @@ export function createNativePublicFilterSourceBinding(
               resolved.definition.source.epoch,
               ...(independent ? [registration.registration.id, deadline] : []),
               ...(mixed ? [ports.search.encodeConsumer(consumer)] : []),
+              ...(discoveryBook ? [registration.registeredDefinition] : []),
             ],
           };
           if (independent) {
             // The claim and its exact Source cut are returned by the same native statement.
             const [row] = (
               await db.query<
-                (CutWitness & { bootstrap: string }) | { bootstrap: null; ready_placement: boolean | null }
+                | (CutWitness & { bootstrap: string })
+                | { bootstrap: null; ready_placement: boolean | null; registration_bound: boolean }
               >(statement)
             ).rows;
             if (row?.bootstrap) return attachedCut(row.bootstrap, row);
             if (discoveryBook) {
+              if (!row || !('registration_bound' in row) || !row.registration_bound)
+                throw new BindingError('definition_missing');
               // The hint chooses the reservation. The discounted statement
               // independently proves ready placement in its own snapshot.
-              const ready = row != null && 'ready_placement' in row && row.ready_placement === true;
+              const ready = row.ready_placement === true;
               const captured = ready && preferred ? preferred : await captureWithdrawal(ready);
               const delta = captured?.delta;
               if (delta?.bootstrap) return attachedCut(delta.bootstrap, delta, delta.withdrawn_ids);
@@ -4153,6 +4170,25 @@ export function createNativePublicFilterSourceBinding(
           }
         }
         if (usePublishedCoverage === 'discovery-book-attach-only') throw new BindingError('owner_unavailable');
+        if (replay) {
+          // A proved absence of attachable coverage can enter ordinary recovery.
+          // Reacquire scalar custody before taking that path.
+          const current = await ports.search.readGenerationPublicationCustody(
+            pool,
+            consumer,
+            0,
+            { deadline },
+            undefined,
+            'registration',
+          );
+          addCost(cost, current.cost);
+          if (!('definition' in current)) return { ...current, cost };
+          if (
+            current.registeredDefinition !== replay.registeredDefinition ||
+            !isDeepStrictEqual(current.registration, replay.registration)
+          )
+            throw new BindingError('definition_missing');
+        }
         if (mixed) {
           // A second read must not replace the baseline while its original repair
           // is scanning, verifying writers or acknowledging the receiver homes. The

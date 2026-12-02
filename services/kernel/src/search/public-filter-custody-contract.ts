@@ -11,6 +11,7 @@ import type {
   PublicFilterCost,
   PublicFilterDependencyKey,
   PublicFilterProjectionMeaning,
+  SourceBindingBookRegistrationReplay,
 } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
@@ -174,6 +175,7 @@ export interface PublicFilterCustody {
         status: 'registered';
         consumerWork?: string | null;
         consumerBootstrap?: string | null;
+        bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         registration: CustodyRegistration;
         consumer: PublicFilterConsumer;
         cost: CustodyCost;

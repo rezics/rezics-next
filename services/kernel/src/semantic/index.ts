@@ -190,6 +190,7 @@ export type {
   PublicFilterSearchBindingPort,
   SourceBindingApplication,
   SourceBindingApplicationPorts,
+  SourceBindingBookRegistrationReplay,
   SourceBindingCaptureInput,
   SourceBindingConfiguration,
   SourceBindingCustodyDefinition,

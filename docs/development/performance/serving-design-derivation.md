@@ -1025,13 +1025,20 @@ independent observations. Whole-route elapsed time and throughput remain open.
 [Runtime control](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts) ·
 [Registration and physical-change controls](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
-Source attachment still rereads the same exact Search registration and its withdrawal placement
-hint before creating the PIT claim. The next paired opening should move that registration
-comparison into the native attachment. The claim must still refuse a registration or target
-changed after replay. Let the attachment read the current placement when it needs the withdrawal
-fallback, with the existing recovery path for unmatched or legacy registration bytes.
+Exact compact Book replay now passes the registered definition bytes and the withdrawal placement
+hint from the Search read into Source. The clean and settled-withdrawal attachment statements
+compare the child registration, active state, consumer, definition, physical target and index UUID
+in the snapshot that creates the Source cut and the PIT claim. They refuse a second active
+registration for the same consumer. The placement hint only chooses the first query. Its discounted
+query still verifies placement. This skips the separate custody read on a successful warm
+attachment. An observed absence of published coverage rechecks scalar custody before returning
+to ordinary recovery. An uncertain statement reply still leaves the original claim to its owner.
+The PostgreSQL control attaches clean and withdrawal cuts, then confirms that changed definition
+bytes, a moved target and competing registrations cannot leave a new cut or claim. Installed
+HTTP timing, the latest wide-page work totals and the ordinary positive rank guard remain open.
 [Source attachment](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
-[Search registration custody](../../../services/kernel/src/search/public-filter-custody.ts)
+[Search registration custody](../../../services/kernel/src/search/public-filter-custody.ts) ·
+[Native controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
 An ordinary Book PIT now checks the published allocation and latest release in the statement
 that seals its retained page. The same statement either seals the exact completed raw prefix

@@ -24,6 +24,7 @@ import {
   publicFilterCoverageKeys,
 } from '../../src/semantic/public-filter-coverage-pending.ts';
 import {
+  attachDiscoveryBookPit,
   captureDiscoveryBookWithdrawals,
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
@@ -222,7 +223,37 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         epoch,
         consumerRegistration,
         9999999999999,
+        'fixture',
       );
+    const cleanAttach = (id: string) =>
+      q(
+        attachDiscoveryBookPit,
+        physicalTarget,
+        target.uuid,
+        childId,
+        [],
+        id,
+        'pit:' + id,
+        clauses(childId),
+        'pit',
+        epoch,
+        childId,
+        9999999999999,
+        clauses(childId),
+        'fixture',
+      );
+    const addCompetingRegistration = () =>
+      q(
+        `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
+         VALUES(0,$1,$2,$3,'fixture','active')`,
+        uid(),
+        physicalTarget,
+        clauses(childId),
+      );
+    const assertNoAttachment = async (id: string) => {
+      assert.equal((await q('SELECT FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', id)).rowCount, 0);
+      assert.equal((await q('SELECT FROM search.public_filter_pit_claim WHERE bootstrap=$1', id)).rowCount, 0);
+    };
     const published = async () =>
       (
         await q(
@@ -303,6 +334,43 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       parent,
       root,
     );
+    await q('SAVEPOINT clean_book_registration');
+    await q(
+      `UPDATE search.public_filter_coverage_home
+       SET behind=false,relevant_position=acknowledged_position WHERE (partition_no,registration,source_home)=(0,$1,0)`,
+      registration,
+    );
+    const clean = uid();
+    assert.equal((await cleanAttach(clean)).rows[0]?.bootstrap, clean);
+    assert.equal(
+      (await q('SELECT registration FROM search.public_filter_pit_claim WHERE bootstrap=$1', clean)).rows[0]
+        ?.registration,
+      childId,
+    );
+    await q('SAVEPOINT changed_book_registration');
+    await q(
+      `UPDATE search.public_filter_registration SET definition='superseded' WHERE (partition_no,id)=(0,$1)`,
+      childId,
+    );
+    const wrongDefinition = uid();
+    assert.equal((await cleanAttach(wrongDefinition)).rows[0]?.registration_bound, false);
+    await assertNoAttachment(wrongDefinition);
+    await q('ROLLBACK TO changed_book_registration');
+    await q('SAVEPOINT changed_book_target');
+    await q(
+      `UPDATE search.public_filter_target SET incarnation='replacement' WHERE (partition_no,physical_target)=(0,$1)`,
+      physicalTarget,
+    );
+    const movedTarget = uid();
+    assert.equal((await cleanAttach(movedTarget)).rows[0]?.registration_bound, false);
+    await assertNoAttachment(movedTarget);
+    await q('ROLLBACK TO changed_book_target');
+    await addCompetingRegistration();
+    const competingClean = uid();
+    assert.equal((await cleanAttach(competingClean)).rows[0]?.registration_bound, false);
+    await assertNoAttachment(competingClean);
+    await q('ROLLBACK TO clean_book_registration');
+
     await q(
       "INSERT INTO editorial.write_basis(partition_no,transaction_id,epoch,position,principal_id,principal_kind) VALUES(0,$1,$2,2,'00000000-0000-0000-0000-000000000000','anonymous')",
       transaction,
@@ -418,6 +486,13 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     const wrong = uid();
     assert.equal((await attach(childId, wrong, wideId, epoch)).rows[0]?.bootstrap, null);
     assert.equal((await q('SELECT 1 FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', wrong)).rowCount, 0);
+    await q('SAVEPOINT competing_withdrawal_registration');
+    await addCompetingRegistration();
+    assert.equal((await read(childId, true))[0]?.status, 'settled');
+    const competingWithdrawal = uid();
+    assert.equal((await attach(childId, competingWithdrawal, childId, epoch, true)).rows[0]?.bootstrap, null);
+    await assertNoAttachment(competingWithdrawal);
+    await q('ROLLBACK TO competing_withdrawal_registration');
     let lastReceipt: unknown;
     for (const child of [childId, wideId]) {
       const lease = uid();

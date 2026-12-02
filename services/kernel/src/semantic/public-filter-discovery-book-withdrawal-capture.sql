@@ -14,8 +14,7 @@ WITH input AS (
     pg_current_snapshot(),owner.epoch,owner.position,'begun',proof.generation,proof.job,proof.withdrawals
   FROM proof CROSS JOIN input i
   JOIN core.partition owner ON owner.partition_no=0 AND owner.write_state='active' AND owner.epoch=i.owner_epoch
-  JOIN search.public_filter_registration guest ON (guest.partition_no,guest.id)=(0,i.registration)
-    AND (guest.physical_target,guest.consumer)=(i.target,i.search_consumer) AND guest.state='active'
+  /* discovery-book-guest-registration */
   WHERE proof.status='settled'
     AND semantic.public_filter_native_json(i.source_consumer::jsonb)=
         semantic.public_filter_native_json(i.search_consumer::jsonb)
