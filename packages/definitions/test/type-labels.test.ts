@@ -17,6 +17,8 @@ const labels = {
   'schema:Organization': ['组织', '組織', '組織'],
   'schema:Person': ['人物', '人物', '人物'],
   'schema:SoftwareApplication': ['软件应用程序', '軟體應用程式', 'ソフトウェアアプリケーション'],
+  'rezics:SoftwareRelease': ['软件发行版', '軟體發行版', 'ソフトウェアリリース'],
+  'schema:ProductModel': ['设备型号', '裝置型號', '機器モデル'],
   'schema:VideoGame': ['电子游戏', '電子遊戲', 'コンピュータゲーム'],
   'wd:Q209163': ['追加内容', '追加內容', '追加コンテンツ'],
   'wd:Q20631656': ['版本', '版本', 'リリース'],
