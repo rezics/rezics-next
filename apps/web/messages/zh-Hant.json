@@ -9926,6 +9926,8 @@
   "profile_contribution_actions_unavailable": "私人操作暫時無法使用。你仍可開啟各筆貢獻內容。",
   "profile_contribution_context_unavailable": "原始脈絡無法使用。請開啟這則貢獻，以閱讀目前的脈絡。",
   "profile_contribution_historical_citation": "此引用記錄的是發布時的評分，不是目前的評分。",
+  "profile_contribution_open_post": "開啟「{title}」中的貼文",
+  "profile_contribution_open_thread": "開啟討論「{title}」",
   "profile_contribution_return_recovered": "原始貢獻或目的地已不在此頁。請從目前的貢獻繼續瀏覽。",
   "profile_reader_page_incomplete": "{label} 的這一頁不是完整清單。",
   "profile_reading_closed": "個人閱讀偏好目前已關閉。會套用謹慎的預設值。",

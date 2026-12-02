@@ -9903,6 +9903,8 @@
   "profile_contribution_actions_unavailable": "非公開の操作は利用できません。各投稿は引き続き開けます。",
   "profile_contribution_context_unavailable": "元の文脈を表示できません。投稿を開くと現在の文脈を確認できます。",
   "profile_contribution_historical_citation": "この引用は公開時の評価を記録したもので、現在の評価ではありません。",
+  "profile_contribution_open_post": "「{title}」の投稿を開く",
+  "profile_contribution_open_thread": "スレッド「{title}」を開く",
   "profile_contribution_return_recovered": "元の投稿または移動先はこのページにありません。現在の投稿から閲覧を続けてください。",
   "profile_reader_page_incomplete": "{label} のこのページは一覧の全体ではありません。",
   "profile_reading_closed": "個人の閲覧設定は現在閉じられています。慎重な初期設定が適用されます。",

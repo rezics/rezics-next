@@ -9903,6 +9903,8 @@
   "profile_contribution_actions_unavailable": "Les actions privées sont indisponibles. Vous pouvez toujours ouvrir chaque contribution.",
   "profile_contribution_context_unavailable": "Le contexte d’origine est indisponible. Ouvrez la contribution pour lire son contexte actuel.",
   "profile_contribution_historical_citation": "Cette citation conserve la note au moment de la publication ; ce n’est pas une note actuelle.",
+  "profile_contribution_open_post": "Ouvrir le message dans « {title} »",
+  "profile_contribution_open_thread": "Ouvrir la discussion « {title} »",
   "profile_contribution_return_recovered": "La contribution d’origine ou sa destination n’est plus sur cette page. Continuez avec les contributions actuelles.",
   "profile_reader_page_incomplete": "Cette page de {label} n’est pas la liste complète.",
   "profile_reading_closed": "Les préférences de lecture personnelles sont actuellement fermées. Des réglages prudents sont appliqués.",

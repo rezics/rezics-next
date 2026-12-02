@@ -9926,6 +9926,8 @@
   "profile_contribution_actions_unavailable": "私人操作不可用。你仍可打开每条贡献。",
   "profile_contribution_context_unavailable": "原始上下文不可用。请打开该贡献，以查看其当前上下文。",
   "profile_contribution_historical_citation": "此引用记录发布时的评分，并非当前评分。",
+  "profile_contribution_open_post": "打开“{title}”中的帖子",
+  "profile_contribution_open_thread": "打开讨论“{title}”",
   "profile_contribution_return_recovered": "原始贡献或目的地已不在此页面。请从当前的贡献继续浏览。",
   "profile_reader_page_incomplete": "{label} 的这一页不是完整列表。",
   "profile_reading_closed": "个人阅读偏好目前已关闭。使用谨慎的默认设置。",

@@ -9903,6 +9903,8 @@
   "profile_contribution_actions_unavailable": "Private Aktionen sind nicht verfügbar. Du kannst jeden Beitrag weiterhin öffnen.",
   "profile_contribution_context_unavailable": "Der ursprüngliche Kontext ist nicht verfügbar. Öffne den Beitrag, um seinen aktuellen Kontext zu lesen.",
   "profile_contribution_historical_citation": "Dieses Zitat hält die Bewertung bei Veröffentlichung fest; es ist keine aktuelle Bewertung.",
+  "profile_contribution_open_post": "Beitrag in „{title}“ öffnen",
+  "profile_contribution_open_thread": "Diskussion „{title}“ öffnen",
   "profile_contribution_return_recovered": "Der ursprüngliche Beitrag oder sein Ziel ist nicht mehr auf dieser Seite. Fahre mit den aktuellen Beiträgen fort.",
   "profile_reader_page_incomplete": "Diese Seite von {label} ist nicht die vollständige Liste.",
   "profile_reading_closed": "Persönliche Leseeinstellungen sind derzeit geschlossen. Es gelten vorsichtige Vorgaben.",

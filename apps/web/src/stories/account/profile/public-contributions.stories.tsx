@@ -2,7 +2,7 @@ import { defaultReader } from '../../../subject/reader';
 import type { ProfileReading } from '../../../accounts/public-profile/reader-presentation/adapter';
 import preferences from '../../../kernel/recorded/settings-preferences.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
 import { storyAccountProfileBinding } from './public-profile-binding';
 import { isRecord } from '../../../features/pages/shared';
@@ -14,7 +14,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { threadHref } from '../../../threads/thread-href';
-import { PageStory, PatternStory } from '../../page';
+import { PageStory, PatternStory, type PageStoryContext } from '../../page';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import {
   clippedContributionPage,
@@ -145,17 +145,39 @@ function contributionRows(canvasElement: HTMLElement, slot: string) {
   return Array.from(list.children) as HTMLElement[];
 }
 
-async function titleDestination(row: HTMLElement, title: string, href: string) {
+async function titleDestination(row: HTMLElement, title: string, href: string, primaryName = title) {
   const view = within(row);
   const heading = view.getByRole('heading', { level: 3, name: title });
   await expect(heading).toBeVisible();
   await expect(heading).toHaveAttribute('data-content-item-slot', 'title');
   await expect(view.getAllByRole('heading', { level: 3 })).toHaveLength(1);
-  const primary = await view.findByRole('link', { name: title });
+  const primary = await view.findByRole('link', { name: primaryName, exact: true });
   await expect(primary).toHaveAttribute('href', href);
-  await expect(primary).toHaveAttribute('aria-labelledby', heading.id);
+  if (primaryName === title) await expect(primary).toHaveAttribute('aria-labelledby', heading.id);
   await expect(primary.querySelector('a, button')).toBeNull();
   return primary;
+}
+
+async function postDestinations(
+  row: HTMLElement,
+  post: { id: string; threadId: string; thread: { title: string | null } },
+  threadTitle = post.thread.title,
+) {
+  const title = threadTitle || m.threads_untitled();
+  const thread = `/${encodeURIComponent(getLocale())}${threadHref({ id: post.threadId, title: threadTitle })}`;
+  const postId = encodeURIComponent(post.id);
+  const primary = await titleDestination(
+    row,
+    title,
+    `${thread}?post=${postId}#post-${postId}`,
+    m.profile_contribution_open_post({ title }),
+  );
+  const conversation = within(row).getByRole('link', {
+    name: m.profile_contribution_open_thread({ title }),
+    exact: true,
+  });
+  await expect(conversation).toHaveAttribute('href', thread);
+  return { primary, conversation };
 }
 
 async function contributionsReady(canvasElement: HTMLElement) {
@@ -174,18 +196,30 @@ export const RecordedContributions: Story = {
     await expect(posts).toHaveLength(recording.reads.r11.body.posts.length);
     for (const [index, post] of recording.reads.r11.body.posts.entries()) {
       const row = posts[index]!;
-      await titleDestination(
-        row,
-        post.thread.title || m.threads_untitled(),
-        `${prefix}${threadHref({ id: post.threadId, title: post.thread.title })}`,
-      );
+      const { primary, conversation } = await postDestinations(row, post);
       await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
         dates.format(new Date(post.createdAt)),
       );
       await expect(row.querySelector('[data-content-item-slot="preview"] [data-slot="excerpt"]')).toHaveTextContent(
         post.body.doc.content[0]!.content[0]!.text,
       );
-      await expect(within(row).getAllByRole('link')).toHaveLength(1);
+      await expect(within(row).getAllByRole('link')).toHaveLength(3);
+      if (index === 0) {
+        const author = within(row).getByRole('link', { name: 'Mira Okabe', exact: true });
+        primary.focus();
+        const openPost = fn((event: Event) => event.preventDefault());
+        primary.addEventListener('click', openPost, { once: true });
+        await userEvent.keyboard('{Enter}');
+        await expect(openPost).toHaveBeenCalledOnce();
+        await userEvent.tab();
+        await expect(author).toHaveFocus();
+        await userEvent.tab();
+        await expect(conversation).toHaveFocus();
+        const openConversation = fn((event: Event) => event.preventDefault());
+        conversation.addEventListener('click', openConversation, { once: true });
+        await userEvent.keyboard('{Enter}');
+        await expect(openConversation).toHaveBeenCalledOnce();
+      }
     }
     const reviews = contributionRows(canvasElement, 'account-reviews');
     await expect(reviews).toHaveLength(recording.reads.r12.body.threads.length);
@@ -225,12 +259,8 @@ export const TitleFallbacksAndWithheldCollections: Story = {
     const prefix = `/${encodeURIComponent(getLocale())}`;
     const posts = contributionRows(canvasElement, 'account-posts');
     // Both a supplied empty title and the recording's null title retain the canonical fallback slug.
-    for (const index of [0, 2])
-      await titleDestination(
-        posts[index]!,
-        m.threads_untitled(),
-        `${prefix}/threads/${recording.reads.r11.body.posts[index]!.threadId}/thread`,
-      );
+    await postDestinations(posts[0]!, recording.reads.r11.body.posts[0]!, '');
+    await postDestinations(posts[2]!, recording.reads.r11.body.posts[2]!);
     const reviews = contributionRows(canvasElement, 'account-reviews');
     for (const [index, thread] of recording.reads.r12.body.threads.entries())
       await titleDestination(reviews[index]!, m.threads_untitled(), `${prefix}/threads/${thread.id}/thread`);
@@ -279,13 +309,10 @@ export const DiscussionAndIndependentExcerpts: Story = {
     for (const slot of ['account-posts', 'account-threads']) {
       const rows = contributionRows(canvasElement, slot);
       const row = rows[0]!;
-      const thread =
-        slot === 'account-posts' ? recording.reads.r11.body.posts[0]!.thread : recording.reads.r12.body.threads[0]!;
-      const primary = await titleDestination(
-        row,
-        thread.title!,
-        `/${encodeURIComponent(getLocale())}${threadHref(thread)}`,
-      );
+      const thread = recording.reads.r12.body.threads[0]!;
+      const post = slot === 'account-posts' ? await postDestinations(row, recording.reads.r11.body.posts[0]!) : null;
+      const primary =
+        post?.primary ?? (await titleDestination(row, thread.title, `/${getLocale()}${threadHref(thread)}`));
       const excerpt = row.querySelector<HTMLElement>('[data-content-item-slot="preview"] [data-slot="excerpt"]')!;
       const link = within(excerpt).getByRole('link', { name: 'The asteroid' });
       await expect(link).toHaveAttribute('href', 'https://example.com/b612');
@@ -293,7 +320,8 @@ export const DiscussionAndIndependentExcerpts: Story = {
       await expect(getComputedStyle(link).zIndex).toBe('10');
       await expect(excerpt.closest('[data-slot="list-row-control"]')).toBeNull();
       await expect(primary.contains(link)).toBe(false);
-      primary.focus();
+      const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe', exact: true });
+      beforeExcerpt.focus();
       await userEvent.tab();
       await expect(link).toHaveFocus();
       const openReference = fn((event: Event) => event.preventDefault());
@@ -324,13 +352,18 @@ async function independentClippedExcerpts(canvasElement: HTMLElement, threadSlot
   for (const slot of ['account-posts', threadSlot]) {
     const rows = contributionRows(canvasElement, slot);
     const row = rows[0]!;
-    const source =
-      slot === 'account-posts' ? recording.reads.r11.body.posts[0]!.thread : recording.reads.r12.body.threads[0]!;
-    const primary = await titleDestination(
-      row,
-      contributionLongTitle,
-      `/${encodeURIComponent(getLocale())}${threadHref({ id: source.id, title: contributionLongTitle })}`,
-    );
+    const source = recording.reads.r12.body.threads[0]!;
+    const post =
+      slot === 'account-posts'
+        ? await postDestinations(row, recording.reads.r11.body.posts[0]!, contributionLongTitle)
+        : null;
+    const primary =
+      post?.primary ??
+      (await titleDestination(
+        row,
+        contributionLongTitle,
+        `/${getLocale()}${threadHref({ id: source.id, title: contributionLongTitle })}`,
+      ));
     const excerpt = row.querySelector<HTMLElement>('[data-slot="excerpt"]')!;
     await expect(excerpt).toHaveClass('max-h-40', 'overflow-hidden');
     await expect(excerpt.scrollHeight).toBeGreaterThan(excerpt.clientHeight);
@@ -341,7 +374,8 @@ async function independentClippedExcerpts(canvasElement: HTMLElement, threadSlot
     await expect(getComputedStyle(reference).position).toBe('relative');
     await expect(getComputedStyle(reference).zIndex).toBe('10');
     await expect(primary.contains(reference)).toBe(false);
-    primary.focus();
+    const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe', exact: true });
+    beforeExcerpt.focus();
     await userEvent.tab();
     await expect(reference).toHaveFocus();
     const openReference = fn((event: Event) => event.preventDefault());
@@ -521,9 +555,23 @@ function installLargeProfileCollectionsFixture() {
   };
 }
 
-function LargeProfileCollectionsPage() {
+let collectionsContext: PageStoryContext | undefined;
+
+function captureCollectionsContext(context: PageStoryContext) {
+  collectionsContext = context;
+  return () => {
+    if (collectionsContext === context) collectionsContext = undefined;
+  };
+}
+
+function LargeProfileCollectionsPage({ onReady }: { onReady?: typeof captureCollectionsContext } = {}) {
   return (
-    <PageStory visitor="Signed Out" path="/@mira/collections" prepareFixture={installLargeProfileCollectionsFixture} />
+    <PageStory
+      visitor="Signed Out"
+      path="/@mira/collections"
+      prepareFixture={installLargeProfileCollectionsFixture}
+      {...(onReady ? { onReady } : {})}
+    />
   );
 }
 
@@ -546,19 +594,69 @@ export const LargeCollections: Story = {
 
 export const LargeCollectionsPagination: Story = {
   tags: ['!dev'],
-  render: () => <LargeProfileCollectionsPage />,
+  render: () => <LargeProfileCollectionsPage onReady={captureCollectionsContext} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const first = largeProfileCollections(null)!;
     const second = largeProfileCollections(first.next)!;
     const initialTitle = first.collections[0]!.title;
+    const secondTitle = second.collections[0]!.title;
+    const nextName = m.threads_next_page();
+    const previousName = m.prq_previous();
+    const section = () => within(canvasElement.querySelector<HTMLElement>('[data-slot="account-collections"]')!);
+    const next = async () => {
+      const link = await section().findByRole('link', { name: nextName, exact: true });
+      await waitFor(() => expect(link).not.toHaveAttribute('aria-disabled', 'true'));
+      return link;
+    };
+    const useKeyboard = async (link: HTMLElement) => {
+      link.focus();
+      await userEvent.keyboard('{Enter}');
+    };
     await view.findByRole('heading', { name: initialTitle });
-    await userEvent.click(view.getByRole('link', { name: m.threads_next_page() }));
-    await view.findByRole('heading', { name: second.collections[0]!.title });
+    const firstNext = await next();
+    const { router, queryClient } = collectionsContext!;
+    const currentCursor = () =>
+      new URL(router.state.location.publicHref, 'https://rezics.invalid').searchParams.get('cursor');
+    const collectionHeading = () => section().getByRole('heading', { level: 2, name: m.subject_collections() });
+    await expect(currentCursor()).toBeNull();
+    await expect(firstNext).toHaveAttribute('href', `?cursor=${encodeURIComponent(first.next!)}`);
+    await expect(section().queryByRole('link', { name: previousName, exact: true })).toBeNull();
+    await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(largeCollectionPageSize);
+    await useKeyboard(firstNext);
+    await view.findByRole('heading', { name: secondTitle });
+    await expect(currentCursor()).toBe(first.next);
     await expect(view.queryByRole('heading', { name: initialTitle })).toBeNull();
-    await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(first.collections.length);
-    await userEvent.click(view.getByRole('link', { name: m.prq_previous() }));
+    await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(largeCollectionPageSize);
+    await waitFor(() => expect(collectionHeading()).toHaveFocus());
+    const previous = await section().findByRole('link', { name: previousName, exact: true });
+    await expect(previous).toHaveAttribute('href', '?');
+    await useKeyboard(previous);
     await view.findByRole('heading', { name: initialTitle });
-    await expect(view.queryByRole('heading', { name: second.collections[0]!.title })).toBeNull();
+    await expect(currentCursor()).toBeNull();
+    await expect(view.queryByRole('heading', { name: secondTitle })).toBeNull();
+    await waitFor(() => expect(collectionHeading()).toHaveFocus());
+
+    await useKeyboard(await next());
+    await view.findByRole('heading', { name: secondTitle });
+    await section().findByRole('link', { name: previousName, exact: true });
+    const exposureKey = ['exposure', 'anonymous'];
+    const exposure = queryClient.getQueryData<{ state: 'ready'; admitted: string[] }>(exposureKey)!;
+    await expect(exposure.admitted).toContain('collections');
+    queryClient.setQueryData(exposureKey, {
+      ...exposure,
+      admitted: exposure.admitted.filter((group) => group !== 'collections'),
+    });
+    try {
+      await waitFor(async () => {
+        await expect(section().queryByRole('link', { name: nextName, exact: true })).toBeNull();
+        await expect(section().queryByRole('link', { name: previousName, exact: true })).toBeNull();
+      });
+    } finally {
+      queryClient.setQueryData(exposureKey, exposure);
+    }
+    await next();
+    await expect(currentCursor()).toBe(first.next);
+    await expect(section().queryByRole('link', { name: previousName, exact: true })).toBeNull();
   },
 };
