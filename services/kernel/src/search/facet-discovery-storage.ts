@@ -324,7 +324,7 @@ export function createFacetDiscoveryStorage(
     queried: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
     meter: Meter,
-    textObservation?: PublicFilterQueriedObservation,
+    readTextObservation?: () => Promise<PublicFilterQueriedObservation | undefined>,
     execution?: Readonly<{ start: PrivacyReductionStart; execution: string }>,
   ) {
     check(context);
@@ -517,6 +517,7 @@ export function createFacetDiscoveryStorage(
           let textMatches = true;
           if (plan.text) {
             // The shared lifecycle supplies its actual immutable PIT. A prepared locator is never a PIT.
+            const textObservation = await readTextObservation?.();
             if (!textObservation || textObservation.snapshot.kind !== 'pit') return false;
             const textBinding = await join(plan, textObservation, context, meter);
             if (
