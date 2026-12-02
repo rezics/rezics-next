@@ -208,6 +208,54 @@ type InstalledHostedCatalogueRoutes = SharedRoutes<
   Routes['hostedCatalogues'] & HostedActivationRoutes,
   Routes['hostedCatalogues']
 >;
+type ProfileContributionSearchBinding = {
+  ':accountId': {
+    $searchContributions: {
+      post: {
+        body: {
+          handle: string;
+          view: 'posts' | 'comments' | 'discussion';
+          text?: string;
+          realmId?: string;
+          limit?: number;
+          cursor?: string;
+        };
+        params: { accountId: string };
+        query: unknown;
+        headers: unknown;
+        response: {
+          200: {
+            hits: {
+              id: string;
+              threadId: string;
+              postId: string;
+              revisionId: string;
+              kind: 'post' | 'comment' | 'discussion';
+              title: string | null;
+              createdAt: string;
+              placeId: string;
+            }[];
+            next: string | null;
+          };
+          400: unknown;
+          401: unknown;
+          403: unknown;
+          404: unknown;
+          409: unknown;
+          503: unknown;
+        };
+        error: never;
+      };
+    };
+  };
+};
+// Prefer the native declaration after the Kernel client producer publishes this operation.
+type InstalledAccountRoutes = '$searchContributions' extends keyof KnowledgeCollaboratorRoutes[':accountId']
+  ? KnowledgeCollaboratorRoutes
+  : KnowledgeCollaboratorRoutes & ProfileContributionSearchBinding;
+type ProfileContributionSearchCall = InstalledAccountRoutes[':accountId']['$searchContributions']['post'];
+export type ProfileContributionSearchPage = ProfileContributionSearchCall['response'][200];
+export type ProfileContributionSearchHit = ProfileContributionSearchPage['hits'][number];
 /** Producer `ImportedPreview` from kernel definition-import; SharedRoutes yields to generated emission. */
 export type ImportedPreview = {
   kind: PublicationDocumentKind;
@@ -273,7 +321,7 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgeCollaborationRoutes;
-          accounts: KnowledgeCollaboratorRoutes;
+          accounts: InstalledAccountRoutes;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

@@ -112,3 +112,16 @@ projection for that occurrence when a section becomes unavailable, while current
 The existing native owner alone offers deliberate exact retry/discard. A replacement lease receives fresh advice
 and no retained intent. Exact profile view/cursor/query/hash and surviving occurrence focus remain owned by
 `contributions/navigation.ts`; changed or missing occurrences use its existing recovery notice.
+
+## Search the profile’s activity
+
+The canonical Posts and Discussion views mount the shared search form only with the explicit `profile_search`
+platform grant and the profile's public Posts choice. The Posts view can select Comments. The address carries
+`q`, `activity=comments`, and the separate `searchCursor`. A new query or a different contribution type starts
+at the first page. Changing the account's canonical handle preserves the original address fields through the
+existing rename redirect. An invalidated continuation offers a restart with the same query and contribution type.
+
+The private browser read sends the exact account ID and current canonical handle from the profile, using the
+installed Search client and current reader. The native search response supplies links to the original thread or
+post and its date. Search displays no aggregate. Opening a result and using Back restores the original address and
+focuses the surviving contribution when its identity, revision, and destination still agree.
