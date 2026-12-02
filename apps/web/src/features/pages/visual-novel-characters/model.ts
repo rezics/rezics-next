@@ -24,7 +24,9 @@ export type CharacterProfileExcerpt = {
 
 const fieldLabels: Record<string, string> = {
   'schema:alternateName': 'Aliases',
-  'schema:birthDate': 'Birthday',
+  'schema:birthDate': 'Birth date',
+  'rezics:characterBirthday': 'Birthday',
+  'rezics:characterAge': 'Stated age',
   'schema:gender': 'Gender',
   'schema:height': 'Height',
   'schema:weight': 'Weight',
@@ -55,6 +57,18 @@ function characterFact(part: Stmt, read: SubjectRead, locale: string): ProfileFa
   const level = spoilerLevel(part);
   if (level > 2) return;
   const content = part.value.content;
+  if (part.property.id === 'rezics:characterBirthday') {
+    if (part.property.data_type !== 'string' || typeof content !== 'string' || !/^--[0-9]{2}-[0-9]{2}$/u.test(content))
+      return;
+    // A leap year supplies a format-only calendar anchor for February 29.
+    const monthDay = content.slice(2);
+    const date = new Date(`2000-${monthDay}T00:00:00Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(5, 10) !== monthDay) return;
+    return {
+      text: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(date),
+      level,
+    };
+  }
   if (part.property.data_type === 'wikibase-item' && typeof content === 'string') {
     const related = Object.hasOwn(read.related, content) ? read.related[content] : undefined;
     const label = pickText(related?.labels ?? {}, locale);
