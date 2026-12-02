@@ -441,7 +441,8 @@ type Dependencies = { pool: Pool; access: Access; clock?: KernelClock };
 type PrivateRead = { action: string; group: string };
 
 /** Native family list authority, including branches whose truth could otherwise short circuit. */
-export function collectionMemberPrivateReads(filter: FilterDocument): PrivateRead[] {
+export function collectionMemberPrivateReads(filter: FilterDocument | undefined): PrivateRead[] {
+  if (!filter) return [];
   const reads = new Map<string, PrivateRead>();
   const add = (action: string, group: string) => reads.set(action, { action, group });
   for (const node of walkFilter(filter)) {
@@ -555,7 +556,8 @@ export async function admitSavedCollectionMemberQuery(
   if (options.filter !== undefined) {
     try {
       // The combined document still pays the shared expansion/size limits and uses one accepted meaning.
-      filter = admitFilter(parseFilter({ and: [rule.filter, parseStrictJson(options.filter)] }), release, {
+      const submitted = parseStrictJson(options.filter);
+      filter = admitFilter(parseFilter(rule.filter ? { and: [rule.filter, submitted] } : submitted), release, {
         owner: true,
       });
     } catch (error) {

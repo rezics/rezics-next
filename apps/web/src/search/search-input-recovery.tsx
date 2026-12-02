@@ -45,6 +45,7 @@ function fieldName(issue: SearchInputIssue, options: MessageOptions) {
   if (key === 'language') return m.search_input_field_languages({}, options);
   if (key === 'condition') return m.search_input_field_condition({}, options);
   if (key === 'filter') return m.search_input_field_filter({}, options);
+  if (key === 'geo') return m.search_input_field_geo({}, options);
   if (key === RATING_POPULATION_FIELD) return m.search_input_field_population({}, options);
   if (key.startsWith('r.')) return m.search_input_field_range({ property: key.slice(2) }, options);
   if (key.startsWith('f.')) return m.search_input_field_facet({ property: key.slice(2) }, options);
@@ -70,6 +71,7 @@ function reasonText(issue: SearchInputIssue, field: string, options: MessageOpti
     case 'invalid-cursor':
       return m.search_input_reason_cursor({ field }, options);
     case 'invalid-condition':
+    case 'invalid-geo':
     case 'invalid-filter':
     case 'invalid-range':
       return m.search_input_reason_structured({ field }, options);

@@ -30,7 +30,7 @@ export async function executeCatalogueSearch(input: {
   await searchHttpExecute(body, () =>
     search.search(searchHttpPrincipal(actor), body, input.now, active, {
       ...context,
-      ...(actor.kind === 'account' && hasPublicBookSearchShape(body)
+      ...(actor.kind === 'account' && (hasPublicBookSearchShape(body) || body.geo !== undefined)
         ? {
             bookViewer: {
               actor,

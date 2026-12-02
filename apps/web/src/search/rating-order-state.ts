@@ -1,7 +1,7 @@
 import type { SearchLoaderDeps } from './search-params';
 import { canonicalRealmRatingPopulationId } from './rating-population';
 
-export type RatingOrder = 'relevance' | 'rating';
+export type RatingOrder = 'relevance' | 'rating' | 'distance';
 export type RatingOrderState = Pick<SearchLoaderDeps, 'cursor' | 'sort'> & {
   ratingPopulation?: string | undefined;
 };
@@ -19,7 +19,7 @@ export function changeRatingOrder(
       : populationId === null
         ? undefined
         : canonicalRealmRatingPopulationId(populationId);
-  const nextSort = order === 'rating' ? 'rating' : undefined;
+  const nextSort = order === 'relevance' ? undefined : order;
   const basisChanged = state.sort !== nextSort || currentPopulation !== nextPopulation;
   return {
     sort: nextSort,
