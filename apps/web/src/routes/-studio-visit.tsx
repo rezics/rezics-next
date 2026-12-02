@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createPostDocumentPort,
@@ -35,6 +35,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource, type HistoricalReaderSource } from '../threads/historical-reader-provenance';
+import { hostedOutlineWindowNative } from '../studio/hosted-actions';
+import { hostedReleaseTransport } from '../studio/hosted-release-preparation-actions';
 import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
 import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
 import { hostedOwnerBookHref } from '../studio/hosted-inventory';
@@ -335,11 +337,37 @@ function BookStudioEntry({
   stageId: string | null;
 }) {
   if (importing) return <HostedBookImportEntry {...props} />;
-  if (prepare)
-    return <HostedReleasePreparationEntry {...props} stageId={stageId} activation={hostedReleaseActivationTransport} />;
+  if (prepare) return <BookPreparationRoute {...props} stageId={stageId} />;
   if (points) return <HostedDraftPointEntry {...props} />;
   if (append) return <HostedRootAppendEntry {...props} />;
   return <BookStudioVisit {...props} />;
+}
+
+function preparationEntryKey(location: ParsedLocation) {
+  const url = new URL(location.publicHref, 'https://site.invalid');
+  url.searchParams.delete('stageId');
+  return JSON.stringify([location.state.__TSR_key, url.pathname, url.search, url.hash]);
+}
+
+function BookPreparationRoute(props: Parameters<typeof BookStudioVisit>[0] & { stageId: string | null }) {
+  const history = useRouter().history;
+  const entryKey = useRouterState({
+    select: ({ location, resolvedLocation }) => {
+      const key = preparationEntryKey(location);
+      return resolvedLocation && preparationEntryKey(resolvedLocation) !== key ? null : key;
+    },
+  });
+  if (entryKey === null) return <StudioPreparing />;
+  return (
+    <HostedReleasePreparationEntry
+      key={entryKey}
+      {...props}
+      history={history}
+      native={hostedReleaseTransport}
+      selectionNative={hostedOutlineWindowNative}
+      activation={hostedReleaseActivationTransport}
+    />
+  );
 }
 
 function BookPublicationTools({ owner, locale }: { owner: HostedOwnedBook; locale: Locale }) {

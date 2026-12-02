@@ -7,12 +7,12 @@ type StoryGlobals = typeof globalThis & { __rezicsStoryContext?: StoryContext };
 
 const defaultCsrfToken = 'story-csrf-token';
 const serverRequestCsrfToken = 'AAAAAAAAAAAAAAAAAAAAAA';
-let simulateServerRequests: object | undefined;
+let simulateServerRequests: { fallbackRequest: (() => Request) | undefined } | undefined;
 let activeServerRequest: Request | undefined;
 
 /** Opt in to the browser request method, headers and CSRF session for a mounted page fixture. */
-export function prepareStoryServerRequests(): () => void {
-  const fixture = {};
+export function prepareStoryServerRequests(fallbackRequest?: () => Request): () => void {
+  const fixture = { fallbackRequest };
   simulateServerRequests = fixture;
   return () => {
     if (simulateServerRequests === fixture) simulateServerRequests = undefined;
@@ -172,7 +172,8 @@ export function createIsomorphicFn() {
 }
 
 export function getRequest(): Request {
-  return activeServerRequest ?? requestForStory();
+  // Some application handlers read the browser fixture after asynchronous preparation.
+  return activeServerRequest ?? simulateServerRequests?.fallbackRequest?.() ?? requestForStory();
 }
 
 export function getRequestHeader(name: string): string | null {

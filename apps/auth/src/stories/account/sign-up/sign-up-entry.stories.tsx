@@ -1,116 +1,183 @@
-import { useRef, useState } from 'react';
-import { AuthPage, AuthShell } from '../../../frame';
-import { AuthActions, AuthHelp, AuthNotice, AuthTask } from '../../../auth-task-view';
-import { AuthButton } from '../../../button';
-import { ErrorAlert } from '../../../alert';
-import { SignupCredentials, type SignupCredentialErrors } from '../../../signup-credentials';
-import { requirements } from './fixtures';
-import type { SignupDraft } from '../../../signup-attempt';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, fill, reviewParameters, waitFor } from '../../support/auth-story';
-import '../../../styles.css';
+import { Route } from '../../../routes/signup';
+import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+import { installSignupFixture, syntheticSignup, type SignupObservation, type SignupScenario } from './route-fixture';
+
+const observations = new WeakMap<Element, SignupObservation>();
+
+function SignupEntry({ scenario }: { scenario: SignupScenario }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [installed, setInstalled] = useState(false);
+  const [router] = useState(() => {
+    const root = createRootRoute({
+      component: () => (
+        <AuthShell>
+          <Outlet />
+        </AuthShell>
+      ),
+    });
+    const signup = createRoute({ getParentRoute: () => root, path: '/signup', component: Route.options.component! });
+    return createRouter({
+      history: createMemoryHistory({ initialEntries: ['/signup'] }),
+      routeTree: root.addChildren([signup]),
+    });
+  });
+
+  useLayoutEffect(() => {
+    const element = frame.current!;
+    const observation: SignupObservation = { adviceReads: 0, verificationReady: false, registrations: [], signIns: 0 };
+    observations.set(element, observation);
+    const release = installSignupFixture(scenario, observation);
+    setInstalled(true);
+    return () => {
+      release();
+      observations.delete(element);
+    };
+  }, [scenario]);
+
+  return (
+    <div ref={frame} data-signup-fixture>
+      {installed ? <RouterProvider router={router} /> : null}
+    </div>
+  );
+}
 
 export default {
   title: 'Account/Sign Up/Sign-up Page',
   id: 'pages-account-sign-up',
-  parameters: reviewParameters,
+  parameters: {
+    ...reviewParameters,
+    docs: {
+      story: { inline: false },
+      description: {
+        component: 'The installed sign-up route with synthetic issuer responses and a local verification provider.',
+      },
+    },
+  },
   decorators: [authLocale],
 };
 
-// Approved presentation states reuse the route's credential fields. They run no registration or verification.
-function Credentials({ mode = 'ready' }: { mode?: 'ready' | 'errors' | 'pending' | 'verification-failed' }) {
-  const email = useRef<HTMLInputElement>(null);
-  const [values, setValues] = useState<SignupDraft>({
-    handle: mode === 'ready' ? '' : 'reader_1',
-    email: mode === 'ready' ? '' : 'international-reading-community@shared-library.example.test',
-    password: mode === 'pending' ? 'story-password' : '',
-    confirmation: mode === 'pending' ? 'story-password' : '',
-  });
-  const [errors, setErrors] = useState<SignupCredentialErrors>(() => ({
-    handle: mode === 'errors' ? m.auth_signup_handle_invalid() : '',
-    email: mode === 'errors' ? m.auth_form_email_invalid() : '',
-    password: mode === 'errors' ? m.auth_form_required() : '',
-    confirmation: mode === 'errors' ? m.auth_signup_password_mismatch() : '',
-  }));
-  const pending = mode === 'pending';
-  const [verificationFailed, setVerificationFailed] = useState(mode === 'verification-failed');
-  return (
-    <AuthShell>
-      <AuthPage heading={m.auth_signup_heading()}>
-        <AuthTask>
-          <form
-            className="grid min-w-0 gap-5"
-            aria-busy={pending}
-            noValidate
-            onSubmit={(event) => event.preventDefault()}
-          >
-            <SignupCredentials
-              values={values}
-              requirements={requirements}
-              errors={errors}
-              readOnly={pending}
-              emailRef={email}
-              onChange={(field, value) => {
-                setValues((current) => ({ ...current, [field]: value }));
-                setErrors((current) => ({ ...current, [field]: '' }));
-              }}
-            />
-            <div className="grid gap-3 rounded-lg bg-muted/40 p-4">
-              <p className="text-sm text-muted-foreground">{m.auth_signup_turnstile_required()}</p>
-              {verificationFailed ? (
-                <>
-                  <ErrorAlert>{m.auth_signup_turnstile_failed()}</ErrorAlert>
-                  <AuthButton variant="outline" onClick={() => setVerificationFailed(false)}>
-                    {m.auth_signup_turnstile_retry()}
-                  </AuthButton>
-                </>
-              ) : !pending ? (
-                <p role="status">{m.auth_signup_turnstile_loading()}</p>
-              ) : null}
-            </div>
-            {pending ? (
-              <AuthNotice role="status">{m.auth_signup_creating()}</AuthNotice>
-            ) : (
-              <AuthActions>
-                <AuthButton type="submit">{m.auth_signup_heading()}</AuthButton>
-              </AuthActions>
-            )}
-          </form>
-          <AuthHelp aria-label={m.auth_signup_sign_in()}>
-            <a href="/login">{m.auth_signup_sign_in()}</a>
-          </AuthHelp>
-        </AuthTask>
-      </AuthPage>
-    </AuthShell>
-  );
+type Interaction = { canvasElement: HTMLElement };
+
+function observed(canvas: HTMLElement): SignupObservation {
+  const element = canvas.querySelector('[data-signup-fixture]');
+  const observation = element && observations.get(element);
+  if (!observation) throw new Error('Signup fixture did not mount.');
+  return observation;
 }
 
-export const Ready = { render: () => <Credentials /> };
-export const FieldErrors = {
-  render: () => <Credentials mode="errors" />,
-  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    const email = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#signup-email'));
-    const descriptions = email.getAttribute('aria-describedby')?.split(' ') ?? [];
-    if (!descriptions.includes('signup-email-hint') || !descriptions.includes('signup-email-error'))
-      throw new Error('Email needs both its limit and error description');
-    fill(email, 'reader@example.test');
-    await waitFor(() => !canvasElement.querySelector('#signup-email-error'));
-    if (!email.getAttribute('aria-describedby')?.includes('signup-email-hint'))
-      throw new Error('Correcting an error must keep the field requirement');
+const credential = (canvas: HTMLElement, name: string) =>
+  waitFor(() => canvas.querySelector<HTMLInputElement>(`input[name="${name}"]`));
+
+const createAccount = (canvas: HTMLElement) => waitFor(() => button(canvas, m.auth_signup_heading()));
+
+async function beginRegistration(canvas: HTMLElement) {
+  const submit = await createAccount(canvas);
+  await waitFor(() => observed(canvas).verificationReady);
+  const fields = await Promise.all([
+    credential(canvas, 'handle'),
+    credential(canvas, 'email'),
+    credential(canvas, 'password'),
+    credential(canvas, 'confirm'),
+  ]);
+  const inputs = [syntheticSignup.handle, syntheticSignup.email, syntheticSignup.password, syntheticSignup.password];
+  fields.forEach((field, index) => fill(field, inputs[index]!));
+  submit.click();
+  await waitFor(() => observed(canvas).registrations.length === 1);
+  if (!observed(canvas).registrations[0])
+    throw new Error('The registration must carry the synthetic values and token.');
+}
+
+export const Ready = {
+  render: () => <SignupEntry scenario="ready" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await createAccount(canvasElement);
+    await waitFor(() => observed(canvasElement).verificationReady);
+    const { adviceReads, registrations } = observed(canvasElement);
+    if (adviceReads === 0 || registrations.length !== 0)
+      throw new Error('The ready form must come from advice and leave registration unsent.');
   },
 };
-export const CreationPending = { render: () => <Credentials mode="pending" /> };
+
+export const FieldErrors = {
+  render: () => <SignupEntry scenario="ready" />,
+  play: async ({ canvasElement }: Interaction) => {
+    const email = await credential(canvasElement, 'email');
+    fill(email, 'invalid email');
+    (await createAccount(canvasElement)).click();
+    const descriptions = await waitFor(() => {
+      const ids = email.getAttribute('aria-describedby')?.split(' ') ?? [];
+      return ids.includes('signup-email-error') && ids;
+    });
+    if (!descriptions.includes('signup-email-hint')) throw new Error('Email must retain its limit description.');
+    fill(email, syntheticSignup.email);
+    await waitFor(() => !canvasElement.querySelector('#signup-email-error'));
+    if (!email.getAttribute('aria-describedby')?.includes('signup-email-hint'))
+      throw new Error('Correcting a field must keep its requirement.');
+    if (observed(canvasElement).registrations.length !== 0)
+      throw new Error('Invalid fields must not send registration.');
+  },
+};
+
+export const CreationPending = {
+  render: () => <SignupEntry scenario="pending" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await beginRegistration(canvasElement);
+    await waitFor(() => canvasElement.querySelector('form[aria-busy="true"]'));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_signup_creating()));
+    if (!(await credential(canvasElement, 'handle')).readOnly || observed(canvasElement).signIns !== 0)
+      throw new Error('The pending request must keep the draft read-only and wait for creation before signing in.');
+  },
+};
 
 export const VerificationFailure = {
-  render: () => <Credentials mode="verification-failed" />,
-  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    const email = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#signup-email'));
-    const previousEmail = email.value;
-    const retry = [...canvasElement.querySelectorAll('button')].find(
-      (item) => item.textContent === m.auth_signup_turnstile_retry(),
-    )!;
+  render: () => <SignupEntry scenario="verification-failure" />,
+  play: async ({ canvasElement }: Interaction) => {
+    const email = await credential(canvasElement, 'email');
+    const retry = await waitFor(() => button(canvasElement, m.auth_signup_turnstile_retry()));
+    fill(email, syntheticSignup.email);
     retry.click();
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_signup_turnstile_loading()));
-    if (email.value !== previousEmail) throw new Error('Verification retry must preserve entered credentials');
+    await waitFor(() => observed(canvasElement).verificationReady);
+    await waitFor(() => !button(canvasElement, m.auth_signup_turnstile_retry()));
+    if (email.value !== syntheticSignup.email || observed(canvasElement).registrations.length !== 0)
+      throw new Error('Verification retry must retain the draft and leave registration unsent.');
+  },
+};
+
+export const CreationAcknowledged = {
+  tags: ['!dev'],
+  render: () => <SignupEntry scenario="ready" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await beginRegistration(canvasElement);
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_signup_created()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_login_invalid_credentials()));
+    const { registrations, signIns } = observed(canvasElement);
+    if (registrations.length !== 1 || signIns !== 1)
+      throw new Error('The acknowledged registration must be followed by one independent sign-in.');
+  },
+};
+
+export const AdviceRetry = {
+  tags: ['!dev'],
+  render: () => <SignupEntry scenario="advice-retry" />,
+  play: async ({ canvasElement }: Interaction) => {
+    const retry = await waitFor(() => button(canvasElement, m.auth_signup_retry()));
+    if (canvasElement.querySelector('form#signup-form')) throw new Error('Unavailable advice must withhold the form.');
+    const previousReads = observed(canvasElement).adviceReads;
+    retry.click();
+    await createAccount(canvasElement);
+    const { adviceReads, registrations } = observed(canvasElement);
+    if (adviceReads <= previousReads || registrations.length !== 0)
+      throw new Error('Recovery must read fresh advice without submitting registration.');
   },
 };
