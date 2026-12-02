@@ -22,6 +22,8 @@ import { ScreenProfileOverview } from '../catalogue/screen-profile-reader';
 import { CatalogueFileReaderOverview, CatalogueFileReturnLink } from '../catalogue/catalogue-file-reader/reader';
 import { catalogueFileSourceId, fileEvidenceAt } from '../catalogue/catalogue-file-reader/navigation';
 import { isScreenType } from '../catalogue/screen-profile';
+import { softwareOverviewReading } from '../catalogue/software-overview/model';
+import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { MusicAlbumOverview } from '../catalogue/music-reader-view';
 import { MusicReleaseOverview } from '../catalogue/music-release-reader/entry';
@@ -859,6 +861,8 @@ export function SubjectPage({
       ? editionTranslatorScope(literarySubject, page.catalogue, realm, page.context)
       : undefined;
   const publicationReader = reader ?? defaultReader;
+  const software =
+    overview && !framed && read ? softwareOverviewReading(page, read, locale, publicationReader) : undefined;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
       ? recipePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
@@ -869,9 +873,10 @@ export function SubjectPage({
   const gameReading = read
     ? gamePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
     : undefined;
-  const agentReading = read
-    ? agentPublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
-    : undefined;
+  const agentReading =
+    read && !software
+      ? agentPublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
+      : undefined;
   const gameInitial =
     read && releasedDefinitions && page.catalogue?.digest
       ? gameOverviewInitial(
@@ -1402,6 +1407,7 @@ export function SubjectPage({
                 editionTranslator={editionTranslator}
                 locale={locale}
                 readingView={view}
+                software={software}
                 {...(contentLanguage ? { contentLanguage } : {})}
                 subject={page.subject}
                 {...(currentHref !== undefined ? { currentHref } : {})}
@@ -1736,6 +1742,9 @@ export function SubjectPage({
                       value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
                     >
                       <SubjectCommunityVerificationContext.Provider value={verification}>
+                        {software && read && !placesType(composition.remaining.content, 'Summary') && (
+                          <SoftwareOverview reading={software} locale={locale} related={read.related} reader={reader} />
+                        )}
                         {peopleFamily ? (
                           <div
                             data-slot="people-overview"

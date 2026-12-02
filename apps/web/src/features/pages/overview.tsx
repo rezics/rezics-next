@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { DisclosureSummary } from './disclosure-summary';
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ReadingDomainContext } from './reading-overview';
 import { BookOverviewContext, BOOK_REVIEW_PREVIEW_LIMIT } from './book-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -1060,11 +1060,13 @@ function SummaryContent({
   value,
   section,
   read,
+  descriptionLead,
 }: {
   id: string;
   value: OverviewValue;
   section: Section;
   read: SubjectRead;
+  descriptionLead?: string | undefined;
 }) {
   const literary = useContext(ReadingDomainContext) === 'book';
   const title = m.subject_about({}, { locale: value.locale as never });
@@ -1294,6 +1296,9 @@ function SummaryContent({
   const description = selectedDocument
     ? undefined
     : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
+  const paragraphs = descriptionLead && description?.text.trim().split(/\r?\n\s*\r?\n/);
+  const descriptionText =
+    paragraphs && paragraphs[0] === descriptionLead ? paragraphs.slice(1).join('\n\n') : description?.text;
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1306,7 +1311,7 @@ function SummaryContent({
     !legacyUnavailable &&
     !noSynopsis &&
     !selectorUnavailable &&
-    !description?.text &&
+    !descriptionText &&
     !facts &&
     !tags
   )
@@ -1609,12 +1614,12 @@ function SummaryContent({
             </>
           ))}
       </div>
-      {description?.text && (
+      {description && descriptionText && (
         <div className="space-y-1">
           <p className="text-sm font-medium">{m.subject_short_description({}, options)}</p>
           <DescriptionPassage
             key={`${read.subject.id}/${value.locale}/${read.subject.context}/${description.lang}`}
-            text={description.text}
+            text={descriptionText}
             language={description.lang}
             locale={value.locale}
           />
@@ -1668,7 +1673,15 @@ export function Summary(props: Record<string, unknown>) {
         locale={value.locale}
       />
     );
-  return <SummaryContent id={id} value={value} section={section} read={read} />;
+  return (
+    <SummaryContent
+      id={id}
+      value={value}
+      section={section}
+      read={read}
+      descriptionLead={typeof props.descriptionLead === 'string' ? props.descriptionLead : undefined}
+    />
+  );
 }
 
 export function RatingSummary(props: Record<string, unknown>) {

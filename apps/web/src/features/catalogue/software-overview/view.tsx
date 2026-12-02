@@ -56,10 +56,7 @@ export function SoftwareOverview({
   const imagesTitle = m.thread_inspection_images_unit({}, options);
   const imageLabel = artwork.label.text || imagesTitle;
   return (
-    <div
-      data-slot="software-overview"
-      className="min-w-0 space-y-8 [&_[data-slot=summary-disclosure]>summary]:list-none [&_[data-slot=summary-disclosure]>summary::-webkit-details-marker]:hidden"
-    >
+    <div data-slot="software-overview" className="min-w-0 space-y-8">
       {artwork.statements.length > 0 && (
         <OverviewSection headingId={`${id}-artwork`} title={imagesTitle}>
           <ul className="grid min-w-0 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">

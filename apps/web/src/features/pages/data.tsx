@@ -39,6 +39,8 @@ import { ScreenReadingBinding } from './screen-reading-binding';
 import { CharacterReadingBinding } from './character-reading-binding';
 import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
+import { SoftwareOverview, SoftwareOverviewLead } from '../catalogue/software-overview/view';
+import type { SoftwareOverviewReading } from '../catalogue/software-overview/model';
 import { CharacterRelationshipsSlot, SubjectPurchaseSlot } from './subject-slots';
 import { StatementCorrectionLink } from '../catalogue/statement-editor-link';
 import {
@@ -128,6 +130,7 @@ type Options = {
   overview?: boolean;
   naturalDates?: boolean;
   literaryOverview?: boolean;
+  software?: SoftwareOverviewReading | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
 };
@@ -164,6 +167,12 @@ const PageContext = createContext<{
   agentHeader: boolean;
   sources: Sources | null;
   link: PageLink;
+  software?: {
+    reading: SoftwareOverviewReading;
+    summaryId: string;
+    related: Related;
+    reader: Reader;
+  };
 }>({
   locale: 'en',
   messages: {
@@ -277,6 +286,7 @@ function foldName(text: string): string {
 
 function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, options: Options) {
   const { subject, summary } = read;
+  const software = options.software?.subject === subject.id ? options.software : undefined;
   const original = originalLanguage(subject);
   const selected = options.contentLanguage ? pickText(subject.labels, options.contentLanguage, original) : undefined;
   const label = selected?.text
@@ -314,8 +324,8 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       openLabel={m.subject_cover_open({ title }, { locale: options.locale as never })}
       closeLabel={m.subject_cover_close({}, { locale: options.locale as never })}
       locale={options.locale}
-      ratio={options.frame.ratio ?? '5:7'}
-      {...(size === 'lg' ? { priority: true } : { decorative: true })}
+      ratio={software ? '1:1' : (options.frame.ratio ?? '5:7')}
+      {...(software || size === 'lg' ? { priority: true } : { decorative: true })}
     />
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
@@ -336,8 +346,14 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         )}
       >
         <div className={cn('shrink-0 sm:row-span-2', literary && 'sm:pt-1')}>
-          <div className="sm:hidden">{cover('sm')}</div>
-          <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
+          {software ? (
+            cover('sm')
+          ) : (
+            <>
+              <div className="sm:hidden">{cover('sm')}</div>
+              <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
+            </>
+          )}
         </div>
         <div
           data-slot="subject-identity"
@@ -382,6 +398,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
             </p>
           )}
           {options.subject === subject.id && <WorkRatingHeadline locale={options.locale} />}
+          {software && <SoftwareOverviewLead reading={software} locale={options.locale} />}
         </div>
         <div
           data-slot="subject-primary-actions"
@@ -859,6 +876,7 @@ export function PageData({
   directions,
   headerActions,
   readingView,
+  software,
   contentLanguage,
   artworkSource,
   children,
@@ -908,6 +926,7 @@ export function PageData({
   contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
+  software?: SoftwareOverviewReading | undefined;
   /** The authentic caller source retires non-cover image state even when metadata is identical. */
   artworkSource?: object;
   children?: ReactNode;
@@ -946,6 +965,7 @@ export function PageData({
     overview: readingView === 'overview',
     naturalDates: readingDomain !== undefined,
     literaryOverview: readingDomain === 'book',
+    software,
     ...(headerActions ? { headerActions } : {}),
   };
   const prepared = new Map<string, PreparedRead>();
@@ -1020,11 +1040,10 @@ export function PageData({
   )[0];
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
   const firstStatements = nodesOfType(composition.content, 'Statements')[0];
+  const firstSummary = nodesOfType(composition.content, 'Summary')[0];
   const aboutRead = firstStatements ? nodes.get(firstStatements.id) : undefined;
   const about =
-    (!readingDomain || readingDomain === 'book') &&
-    firstStatements &&
-    nodesOfType(composition.content, 'Summary').length > 0
+    (!readingDomain || readingDomain === 'book') && firstStatements && firstSummary
       ? {
           statements: firstStatements.id,
           facts: statementList(
@@ -1140,6 +1159,9 @@ export function PageData({
                   agentHeader: profile !== undefined,
                   sources,
                   link,
+                  ...(software && firstSummary && overviewRelated
+                    ? { software: { reading: software, summaryId: firstSummary.id, related: overviewRelated, reader } }
+                    : {}),
                   ...(zoneRatio ? { ratio: zoneRatio } : {}),
                 }}
               >
@@ -1186,6 +1208,18 @@ function SubjectHeader(props: Record<string, unknown>) {
   return useContext(PageContext).agentHeader ? null : (read?.header ?? null);
 }
 
+function SubjectSummary(props: Record<string, unknown>) {
+  const { software, locale } = useContext(PageContext);
+  if (!software || software.summaryId !== props.id) return <overview.Summary {...props} />;
+  const { reading, related, reader } = software;
+  const lead = reading.description.text.trim().split(/\r?\n\s*\r?\n/, 1)[0];
+  return (
+    <SoftwareOverview reading={reading} locale={locale} related={related} reader={reader}>
+      <overview.Summary {...props} descriptionLead={lead && lead.length <= 160 ? lead : undefined} />
+    </SoftwareOverview>
+  );
+}
+
 /** The rows of the named properties the subject holds, in the order the template names them. */
 function statementList(read: PreparedRead | undefined, properties: unknown, slot: string): ReactNode {
   const named = Array.isArray(properties) ? properties : [];
@@ -1218,7 +1252,7 @@ export const dataComponents = {
   AccountPosts: accounts.AccountPosts,
   AccountThreads: accounts.AccountThreads,
   AccountCollections: accounts.AccountCollections,
-  Summary: overview.Summary,
+  Summary: SubjectSummary,
   RelationGroups: overview.RelationGroups,
   OutgoingRelations: overview.OutgoingRelations,
   Appearances: overview.Appearances,
