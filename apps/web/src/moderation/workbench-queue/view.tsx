@@ -1,6 +1,7 @@
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useId, type MouseEvent } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
@@ -12,6 +13,7 @@ import { openWorkbenchHistory, returnFromWorkbenchHistory, WorkbenchHistory } fr
 import { WorkbenchReportSelect, WorkbenchSelection } from '../workbench-selection';
 import { WorkbenchTriageSummary, WorkbenchTriageDetails, workbenchTriageIdentity } from '../workbench-triage';
 import { ModerationScope, moderationControl } from '../presentation';
+import { boardPublicationSignalsHref } from '../publication-signals/model';
 import {
   workbenchDirectorySearch,
   workbenchCaseHref,
@@ -176,6 +178,7 @@ export function WorkbenchView({
   onReturnAppeal,
 }: WorkbenchViewProps) {
   const filterId = useId();
+  const router = useRouter({ warn: false });
   const departure = useAuthoringDeparture(
     false,
     false,
@@ -388,6 +391,35 @@ export function WorkbenchView({
                 >
                   {m.moderation_workbench_history()}
                 </Button>
+              ) : null}
+              {scope.kind === 'board' && page.state === 'ready' && isCurrent?.() !== false ? (
+                <a
+                  className={buttonVariants({
+                    variant: 'ghost',
+                    className: `${control} w-full justify-start text-left`,
+                  })}
+                  href={localizeHref(boardPublicationSignalsHref(scope.boardId))}
+                  onClick={(event) => {
+                    if (isCurrent?.() === false) {
+                      event.preventDefault();
+                      return;
+                    }
+                    if (
+                      !router ||
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
+                    event.preventDefault();
+                    const href = localizeHref(boardPublicationSignalsHref(scope.boardId));
+                    departure.requestNavigation(() => void router.navigate({ href }));
+                  }}
+                >
+                  {m.moderation_signals_title()}
+                </a>
               ) : null}
             </nav>
             {!search.history &&
