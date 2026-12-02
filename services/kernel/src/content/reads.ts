@@ -2145,6 +2145,7 @@ export async function readThreadOpeningMetadata(
   dependencies: ContentReadDependencies,
   threadId: ThreadId,
   context: ReadContext,
+  retain?: RetainContentRead<NativePostMetadata>,
 ): Promise<NativePostMetadata | null> {
   const observed = await withRealmDisclosureScope(() =>
     disclose(
@@ -2159,6 +2160,9 @@ export async function readThreadOpeningMetadata(
       true,
       undefined,
       'opening',
+      retain as unknown as
+        | RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>
+        | undefined,
     ),
   );
   const value = observed.value;

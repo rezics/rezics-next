@@ -27,3 +27,30 @@ owns status eligibility and filter scope.
 
 The supplied opening row arrays retain duplicate occurrence metadata beside the compatibility identity
 map. Pin curation, reader leases, cache observation and command authorization remain in their existing owners.
+
+## Return after starting a thread
+
+The signed-in New thread link carries the mounted Board's prepared `boardReturn` without a row anchor.
+The composer admits an origin for its Board and locale. Its Board return and the published Thread's Back
+to this board link reopen the same Board request. Existing authoring `returnTo` links retain their Subject
+or Realm destination for direct composer entries. The visit keeps its admitted return during loader
+refresh and retry. The return address carries navigation only, and native admission governs reads,
+cursor validity and posting.
+
+Use a published discussion Board with an authorized author, two distinguishable native result windows in
+the New order, and an admitted parent link. Record the opaque cursor returned by the first window, the
+first visible row in the second window and the parent href before leaving the Board.
+
+- **Desktop** Enter the Board from a Subject's community under a selected Realm. Select New, choose Next,
+  open New thread and type a title. Use the editor's Board return, choose Stay and verify the draft is
+  intact, then use the same return and confirm Leave. Verify the Board requests New with the
+  exact recorded cursor and shows the recorded second-window row. Follow its parent link and verify it
+  opens the same Subject community with the same selected Realm and original position.
+- **390px** Enter the Board from a selected Realm reading page. Select New, choose Next, open New thread
+  and publish an ordinary discussion. Verify the new Thread opens at its canonical address. Use Back to
+  this board and verify the same New cursor, second-window row and parent href. The Board return URL is
+  anchorless. Follow the parent link to the same Realm reading page and position.
+- **Invalid origins and frontiers** Supply an external URL or a Board URL for another Board or locale as
+  the editor's `boardReturn`. The editor and an acknowledged publication continue with the destination
+  Board's ordinary fallback. Expire a valid second-window cursor before returning. The Board shows its
+  existing restart state, and Restart keeps New and the parent href while dropping the cursor.

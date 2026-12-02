@@ -49,8 +49,9 @@ export async function minimizeHistoryOutbox(
   classifyEvent(row.type);
   if (row.payload_state === 'present') {
     if (record) {
-      // This actual closed event has no projection subscriber. Effects still close independently.
-      if (row.type !== 'com.rezics.library.entry.purged.v1') return 'outbox-record-consumer-proof-unavailable';
+      // These events have no projection subscribers. Effects still close independently.
+      if (row.type !== 'com.rezics.library.entry.purged.v1' && row.type !== 'com.rezics.content.favorite.changed.v1')
+        return 'outbox-record-consumer-proof-unavailable';
     } else {
       const owner = registry?.owner('outbox-event/v1', row.type);
       if (!owner || !barrier) return 'outbox-owner-consumer-proof-unavailable';

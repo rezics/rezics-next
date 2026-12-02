@@ -12,7 +12,7 @@ import { partitionOf, routeOf, newId } from '../route/route.ts';
 import { readAccount } from './account-data.ts';
 import credentialRead from './auth-barriers-credential-read.sql';
 import credentialAdvance from './auth-barriers-credential-advance.sql';
-import websiteAdvance from './auth-barriers-website-advance.sql';
+import sessionAdvance from './auth-barriers-website-advance.sql';
 import type { BarrierProofPort, TrustedAccessPorts } from '@rezics/auth-contract';
 import type { AuthBindingCapabilities } from './auth-bindings.ts';
 import { AuthBindingDeniedError } from './auth-bindings.ts';
@@ -181,30 +181,41 @@ export function createAuthBarrierCapabilities({
   return { ...capabilities, trustedAccess };
 }
 
-/** The Website protocol can retire its authenticated session's token floor.
+/** Each protocol can retire its own authenticated session's token floor.
  * Consent, recovery and account-wide revocation retain their separate fences.
  */
-export function createWebsiteSessionInvalidation(config: {
+export function createProtocolSessionInvalidation(config: {
   pool: Pool;
   access: Access;
+  protocol: 'website' | 'device';
   verify(input: unknown): boolean;
 }): NonNullable<TrustedAccessPorts['invalidateAccount']> {
+  const device = config.protocol === 'device';
+  const operation = device ? 'device-session-floor' : 'website-session-floor';
+  const event = device
+    ? 'com.rezics.access.device-session-floor-advanced.v1'
+    : 'com.rezics.access.website-session-floor-advanced.v1';
   return async (input) => {
-    const { accountId, previousEpoch, reason, websiteSessionId } = input;
+    const { accountId, previousEpoch, reason, websiteSessionId, deviceSessionId } = input;
+    const sessionId = device ? deviceSessionId : websiteSessionId;
+    const reasonAllowed = device
+      ? reason === 'session-revocation'
+      : ['session-revocation', 'logout', 'refresh-replay'].includes(reason);
     const route = routeOf(accountId);
     allowed(
       route !== null &&
         Number.isSafeInteger(previousEpoch) &&
         previousEpoch > 0 &&
         previousEpoch < 2147483647 &&
-        ['session-revocation', 'logout', 'refresh-replay'].includes(reason) &&
-        typeof websiteSessionId === 'string' &&
-        websiteSessionId.length > 0 &&
-        websiteSessionId.length <= 1024 &&
+        reasonAllowed &&
+        (device ? websiteSessionId === undefined : deviceSessionId === undefined) &&
+        typeof sessionId === 'string' &&
+        sessionId.length > 0 &&
+        sessionId.length <= 1024 &&
         config.verify(input),
     );
     const digest = createHash('sha256')
-      .update(JSON.stringify(['website-session-floor-v1', accountId, websiteSessionId, previousEpoch]))
+      .update(JSON.stringify([`${operation}-v1`, accountId, sessionId, previousEpoch]))
       .digest();
     const result = await runCommand(
       config.pool,
@@ -213,7 +224,7 @@ export function createWebsiteSessionInvalidation(config: {
         clock: accessClock(config.access),
         deadline: deadlineFor(AUTH_BARRIER_BUDGET_MS),
         authorization: {
-          action: 'website-session-floor',
+          action: operation,
           resource: { route, id: accountId },
           denied: () => new AuthBindingDeniedError(),
           prepare: async () => config.verify(input),
@@ -229,13 +240,13 @@ export function createWebsiteSessionInvalidation(config: {
         },
         receipt: {
           actorAccountId: accountId,
-          kind: 'access.website-session-floor',
+          kind: `access.${operation}`,
           key: `${route}:${digest.toString('hex')}`,
           digest,
         },
       },
       async (tx, command) => {
-        const advanced = await websiteAdvance.run(tx, {
+        const advanced = await sessionAdvance.run(tx, {
           route,
           account_id: accountId,
           previous_floor: previousEpoch,
@@ -244,9 +255,7 @@ export function createWebsiteSessionInvalidation(config: {
         allowed(advanced);
         return {
           value: { accountId, receiptId: newId(route), minimumAuthnEpoch: Number(advanced.minimumAuthnEpoch) },
-          events: [
-            { type: 'com.rezics.access.website-session-floor-advanced.v1', subject: accountId, data: { accountId } },
-          ],
+          events: [{ type: event, subject: accountId, data: { accountId } }],
         };
       },
     );
