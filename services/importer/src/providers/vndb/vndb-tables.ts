@@ -190,8 +190,8 @@ export const VNDB_PUBLIC_TAG_COLUMNS = Object.freeze({
 export type VndbPublicTagTable = keyof typeof VNDB_PUBLIC_TAG_COLUMNS;
 export const vndbPublicTagLimits = Object.freeze({
   dictionary: 512,
-  associations: 256,
-  perWork: 64,
+  associations: 1024,
+  perWork: 256,
   parents: 1024,
   closureDepth: 8,
 });

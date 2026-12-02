@@ -1,6 +1,13 @@
 {
   "reports": [
     {
+      "path": "docs/research/inbox-notice-continuation-astra.md",
+      "topic": "inbox-notice-continuation",
+      "researcher": "gpt-6.2-astra",
+      "state": "adopted",
+      "decision": "apps/web/src/inbox/README.md#completing-an-exact-notice"
+    },
+    {
       "path": "docs/research/book-discovery-return-astra.md",
       "topic": "book-discovery-return",
       "researcher": "gpt-6.2-astra",

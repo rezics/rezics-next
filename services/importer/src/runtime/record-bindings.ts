@@ -1,7 +1,13 @@
 import type { Database, SQLQueryBindings, Statement } from 'bun:sqlite';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual, types } from 'node:util';
-import { FIELD_GROUPS, type BatchWriteRequest, type BatchWriteResult, type FieldGroup } from '@rezics/definitions/bulk';
+import {
+  BATCH_LIMIT,
+  FIELD_GROUPS,
+  type BatchWriteRequest,
+  type BatchWriteResult,
+  type FieldGroup,
+} from '@rezics/definitions/bulk';
 import {
   checkMediaImportStatus,
   MediaImportAcceptedSchema,
@@ -15,6 +21,8 @@ import {
   type ImportSourceRecordMetadataCommand,
   type ImportSourceRecordMetadataResult,
 } from '../api/import-contract.ts';
+
+import { SOURCE_FACT_CANDIDATE_LIMIT, SOURCE_RECORD_CANDIDATE_LIMIT } from './record-limits.ts';
 
 const { Errors } = createRequire(import.meta.resolve('@rezics/definitions/media-import'))('typebox/schema') as {
   Errors(schema: unknown, input: unknown): [unknown, Iterable<unknown>];
@@ -423,14 +431,15 @@ export class RecordBindings {
         ensure(binding?.state === 'bound' && command.subject === binding.subject);
         const group = command.source.field_group;
         if (command.op === 'propose') {
-          ensure(binding.candidate_count < 300);
+          ensure(binding.candidate_count < SOURCE_RECORD_CANDIDATE_LIMIT);
           const reserved = this.run(
             `INSERT INTO binding_groups (source, external_id, field_group, candidate_count) VALUES (?, ?, ?, 1)
             ON CONFLICT(source,external_id,field_group) DO UPDATE SET candidate_count=candidate_count+1
-            WHERE candidate_count<100`,
+            WHERE candidate_count<?`,
             o.source,
             o.external_id,
             group,
+            group === 'facts' ? SOURCE_FACT_CANDIDATE_LIMIT : BATCH_LIMIT,
           );
           ensure(reserved.changes === 1);
           this.run(
