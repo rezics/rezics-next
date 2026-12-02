@@ -5,6 +5,7 @@ import {
   platformRegistry,
   profileDigest,
   resolveView,
+  resolveCatalogueSubjectView,
   type PageRead,
   type PresentationProfile,
 } from '@rezics/composition';
@@ -1091,7 +1092,16 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
           type: payload!.subject.type,
           ...(definition ? { bases: definition.bases } : {}),
         };
-  const resolved = resolveView(platformProfile, templateTarget, requestedView);
+  const catalogueView =
+    !account && payload
+      ? resolveCatalogueSubjectView(
+          platformProfile,
+          definitionsReleaseRecording.release,
+          payload.subject.type,
+          requestedView,
+        )
+      : undefined;
+  const resolved = catalogueView?.resolved ?? resolveView(platformProfile, templateTarget, requestedView);
   if (!resolved) return notFound();
   const pageAccount = account ? { id: account.id, handle: account.handle } : null;
   const plan = planReads(platformRegistry, resolved.document, {
@@ -1140,7 +1150,7 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
     profile: platformDigest,
     template: { scope: resolved.scope, key: resolved.key },
     document: resolved.document,
-    ...(payload ? { views: definedViews(platformProfile, templateTarget) } : {}),
+    ...(payload ? { views: catalogueView?.views ?? definedViews(platformProfile, templateTarget) } : {}),
     reads,
   });
 }

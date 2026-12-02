@@ -9,6 +9,7 @@ import {
   profileDigest,
   readCost,
   resolveTemplate,
+  resolveCatalogueSubjectView,
   resolveView,
   definedViews,
   type PageDocumentRead,
@@ -291,7 +292,9 @@ export function semanticPageView(
   release: Release | undefined,
   type: string,
   view: View = 'overview',
+  independentSubject = true,
 ) {
+  if (independentSubject) return resolveCatalogueSubjectView(profile, release, type, view);
   const definition = release?.types[type];
   const target = { type, ...(definition === undefined ? {} : { bases: definition.bases }) };
   const resolved = resolveView(profile, target, view);
@@ -1219,7 +1222,13 @@ async function readConfiguredPage(
     const type =
       subject?.type ??
       (kind === 'organization' ? 'schema:Organization' : automated ? 'schema:SoftwareApplication' : 'schema:Person');
-    const page = application.semanticPageView(active.profile, release?.release, type, target.view ?? 'overview');
+    const page = application.semanticPageView(
+      active.profile,
+      release?.release,
+      type,
+      target.view ?? 'overview',
+      'subject' in target,
+    );
     if (page === null) throw new ProblemError('not_found');
     resolved = page.resolved;
     views = page.views;

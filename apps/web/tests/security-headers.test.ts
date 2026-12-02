@@ -11,6 +11,7 @@ import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
 import { download } from '../src/media/download.ts';
 import type { MediaEnv } from '../src/media/index.ts';
+import { securityHeaders } from '../src/security/headers.ts';
 
 type Messages = Record<string, string>;
 
@@ -503,6 +504,21 @@ test(
   },
   timeout,
 );
+
+test('only the Subject Gallery document permits the privacy-enhanced video frame', () => {
+  const base = 'https://rezics.test';
+  const subject = '/subjects/7d4360c6-45a1-4811-959a-7b634386a0e5/sample-game';
+  for (const path of [`${subject}/gallery`, `/en${subject}/gallery`, `/zh-Hant${subject}/gallery`]) {
+    const policy = securityHeaders(new Request(base + path), 'nonce', '').get('content-security-policy');
+    expect(policy).toContain('frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com;');
+    expect(policy).not.toContain('https://www.youtube.com');
+  }
+  for (const path of [`/en${subject}`, `/en${subject}/requirements`, '/en/gallery']) {
+    const policy = securityHeaders(new Request(base + path), 'nonce', '').get('content-security-policy');
+    expect(policy).toContain('frame-src https://challenges.cloudflare.com;');
+    expect(policy).not.toContain('youtube');
+  }
+});
 
 test('media downloads keep their own sandbox policy', async () => {
   const object = { size: 5, body: new Blob(['hello']).stream() };
