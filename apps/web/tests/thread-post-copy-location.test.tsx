@@ -19,7 +19,11 @@ test('copies a later-page post locator with canonical identity, locale, and enco
   setLocale('zh-Hant');
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
-    value: { location: new URL('https://site.test/zh-Hant/threads/old-title?cursor=after-first-page') },
+    value: {
+      location: new URL(
+        'https://site.test/zh-Hant/threads/old-title?cursor=after-first-page&boardReturn=old-board&pollReturn=old-polls',
+      ),
+    },
   });
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
@@ -32,8 +36,11 @@ test('copies a later-page post locator with canonical identity, locale, and enco
       },
     },
   });
-  await copyThreadPostLink({ id: 'later/post + exact', threadId: 'thread/id + opaque' });
+  const post = { id: 'later/post + exact', threadId: 'thread/id + opaque' };
+  await copyThreadPostLink(post);
+  await copyThreadPostLink(post, 'Current canonical discussion');
   expect(copied).toEqual([
     'https://site.test/zh-Hant/threads/thread%2Fid%20%2B%20opaque?post=later%2Fpost%20%2B%20exact#post-later%2Fpost%20%2B%20exact',
+    'https://site.test/zh-Hant/threads/thread%2Fid%20%2B%20opaque/current-canonical-discussion?post=later%2Fpost%20%2B%20exact#post-later%2Fpost%20%2B%20exact',
   ]);
 });

@@ -630,12 +630,14 @@ export async function writeKnowledgeDocument(
   const identity = newKnowledgeDocumentIdentity(route, notebookId);
   let document: StoredBody;
   let provenance: KnowledgeProvenance | null;
+  let privateBasis: KnowledgePrivateBasis | undefined;
   const authorization: CommandAuthorization = {
     ...destinationAuthorization,
     async prepare(attempt) {
       const selected = await prepare(identity);
       document = storedBody(selected.input);
       provenance = selected.provenance;
+      privateBasis = selected.privateBasis;
       // Foreign source reads can outlast Access evidence; prepare this attempt's destination proof afterward.
       return destinationAuthorization.prepare!(attempt);
     },
@@ -679,11 +681,17 @@ export async function writeKnowledgeDocument(
       identity,
       document,
       provenance,
+      privateBasis,
     );
   });
 }
 
-type KnowledgeDocumentPreparation = Readonly<{ input: KnowledgeDocumentInput; provenance: KnowledgeProvenance | null }>;
+type KnowledgePrivateBasis = Readonly<{ documentId: string; revisionId: string }>;
+type KnowledgeDocumentPreparation = Readonly<{
+  input: KnowledgeDocumentInput;
+  provenance: KnowledgeProvenance | null;
+  privateBasis?: KnowledgePrivateBasis;
+}>;
 
 function newKnowledgeDocumentIdentity(route: number, notebookId: string): KnowledgeWrittenDocument {
   return {
@@ -709,6 +717,7 @@ async function appendKnowledgeDocument(
   identity: KnowledgeWrittenDocument,
   document: StoredBody,
   provenance: KnowledgeProvenance | null,
+  privateBasis?: KnowledgePrivateBasis,
 ) {
   const { notebookId, documentId, revisionId, placementId, structureRevisionId } = identity;
   const { parentId, parentPath, subtreeHeight = 0 } = placement;
@@ -746,8 +755,9 @@ async function appendKnowledgeDocument(
   );
   await tx.query(
     `INSERT INTO content.knowledge_revision
-      (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids,
+       private_basis_known,private_basis_document_id,private_basis_revision_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,true,$16,$17)`,
     [
       route,
       documentId,
@@ -764,6 +774,8 @@ async function appendKnowledgeDocument(
       JSON.stringify(document.references),
       provenance === null ? null : JSON.stringify(provenance),
       document.mediaIds,
+      privateBasis?.documentId ?? null,
+      privateBasis?.revisionId ?? null,
     ],
   );
   await tx.query(
@@ -1215,9 +1227,11 @@ export async function reviseKnowledgeDocument(
       }
       await tx.query(
         `INSERT INTO content.knowledge_revision
-          (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids)
+          (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids,
+           private_basis_known,private_basis_document_id,private_basis_revision_id)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
-           (SELECT copy_provenance FROM content.knowledge_revision WHERE route=$1 AND document_id=$2 AND revision_id=$14),$15)`,
+           (SELECT copy_provenance FROM content.knowledge_revision WHERE route=$1 AND document_id=$2 AND revision_id=$14),$15,
+           true,$2,$14)`,
         [
           owner.route,
           documentId,

@@ -17,6 +17,7 @@ import {
   accessCommandAuthorization,
   commandAccessContext,
   isActiveKnowledgeAccount,
+  lockKnowledgeCollaboratorAccount,
   prepareKnowledgeCollaboratorRecipient,
   readKnowledgeCollaborationRolePage,
   replaceKnowledgeCollaborationRole,
@@ -83,6 +84,7 @@ export async function knowledgeCollaborationWriteAuthorization(
   return {
     ...authorization,
     async authorize(tx, attempt, evidence) {
+      if (!(await lockKnowledgeCollaboratorAccount(tx, actor.accountId, route))) throw authorization.denied();
       await lockKnowledgeNotebook(tx, route, notebookId, ownerId);
       if (!(await isActiveKnowledgeAccount(tx, route, ownerId))) throw new KnowledgeNotFoundError();
       return authorization.authorize(tx, attempt, evidence);

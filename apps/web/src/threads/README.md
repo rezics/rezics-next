@@ -436,9 +436,19 @@ The up/score/down pill uses the same `ThreadReactions` serialized one-slot queue
 remain available. Compact reaction controls expose exact admitted counts and signed score through their accessible
 names. Dense replies use the plain pill. The detail host retains its original reaction refresh callback, current-reader
 source lifetime, reply intent, author edit/erasure commands, history, licence and provenance.
-Copy/share destinations use the existing post locator, including posts outside the first page. Report stays in the
-existing author/report overflow ceremony. `PostActions.extraEntries` adds the shared unavailable mute/hide entries
-without changing report submission, verification, session retirement or copy recovery.
+Reply copy menus and the signed-in Share action use the current canonical Thread address with the exact `post`
+locator and matching fragment. The shared address contains only public navigation operands. The recipient's
+[native post locator](../../../../services/kernel/src/content/README.md#linked-post-location) admits the reply
+and binds any required page cursor to that reader. Report uses the existing overflow ceremony and
+`PostActions.extraEntries` supplies the shared unavailable mute and hide entries.
+
+For browser acceptance, use a published ordinary discussion and a configured Q&A Board, each with a
+distinctive reply beyond page one. Copy the reply from More actions as its author and as a second account.
+Both links carry the current Thread address, the reply ID in `post` and the matching fragment. The query
+contains only `post`. Open each link cold in a fresh tab under the other account with an empty client cache.
+The reader reaches the exact reply without manual paging. After withdrawal, reopen the same link as the
+non-author and verify the unavailable-reply message and the link to the discussion's readable beginning.
+The separate accepted-answer card continues to open the selected exact revision.
 
 Decision: an uncertain report keeps its original body, sender, credential and idempotency key in the `PostActions`
 owner; its recovery region offers deliberate retry or discard without echoing the private report text.

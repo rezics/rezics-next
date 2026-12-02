@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { checkInSubject, ineligibleCheckInSubject, prepareCheckInFixture } from '../../../kernel/fake/check-in';
-import { interfaceRealmTitle } from '../../../kernel/fake/realm-home-interface';
+import { interfaceRealmTitle, interfaceSpaceId } from '../../../kernel/fake/realm-home-interface';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, type PreparePageFixture } from '../../page';
@@ -96,9 +96,10 @@ export const SiteAndSpace: Story = {
     await userEvent.click(await global.findByRole('button', { name: m.checkin_history() }));
     await expect(await global.findByText(m.checkin_history_empty())).toBeVisible();
 
-    await userEvent.selectOptions(await canvas.findByRole('combobox', { name: m.checkin_space_label() }), {
-      label: interfaceRealmTitle,
-    });
+    await userEvent.selectOptions(
+      await canvas.findByRole('combobox', { name: m.checkin_space_label() }),
+      interfaceSpaceId,
+    );
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
     await userEvent.click(await space.findByRole('button', { name: m.checkin_action() }));
     await expect(await space.findByRole('button', { name: m.checkin_complete() })).toBeDisabled();
@@ -123,9 +124,10 @@ export const Denied: Story = {
   play: async ({ canvas, userEvent }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
     await expect(await global.findByText(m.checkin_denied())).toBeVisible();
-    await userEvent.selectOptions(await canvas.findByRole('combobox', { name: m.checkin_space_label() }), {
-      label: interfaceRealmTitle,
-    });
+    await userEvent.selectOptions(
+      await canvas.findByRole('combobox', { name: m.checkin_space_label() }),
+      interfaceSpaceId,
+    );
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
     await expect(await space.findByText(m.checkin_denied())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.checkin_action() })).toBeNull();
@@ -139,9 +141,10 @@ export const SpaceXpNotGranted: Story = {
   play: async ({ canvas, userEvent }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
     await expect(await global.findByRole('button', { name: m.checkin_history() })).toBeVisible();
-    await userEvent.selectOptions(await canvas.findByRole('combobox', { name: m.checkin_space_label() }), {
-      label: interfaceRealmTitle,
-    });
+    await userEvent.selectOptions(
+      await canvas.findByRole('combobox', { name: m.checkin_space_label() }),
+      interfaceSpaceId,
+    );
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
     await userEvent.click(await space.findByRole('button', { name: m.checkin_action() }));
     await expect(await space.findByRole('button', { name: m.checkin_complete() })).toBeDisabled();

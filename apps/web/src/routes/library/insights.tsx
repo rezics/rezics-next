@@ -12,13 +12,17 @@ export const Route = createFileRoute('/library/insights')({
     preparePrivatePage();
     await requireSignedIn(context);
   },
-  validateSearch: insightsSearch,
+  validateSearch: (search: Record<string, unknown>) => {
+    // Preserve the year as a URL operand through navigation validation and serialization.
+    const { year } = insightsSearch(search);
+    return year === undefined ? {} : { year: String(year) };
+  },
   staleTime: 0,
   gcTime: 0,
   head: ({ match }) =>
     pageHead({ title: m.library_insights_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: function InsightsRoute() {
-    const search = Route.useSearch();
+    const search = insightsSearch(Route.useSearch());
     const navigate = Route.useNavigate();
     const year = search.year === 'invalid' ? undefined : (search.year ?? new Date().getUTCFullYear());
     const locale = getLocale();
@@ -27,7 +31,7 @@ export const Route = createFileRoute('/library/insights')({
         key={`${locale}:${year}`}
         year={year}
         onYear={(selected) => {
-          void navigate({ search: { year: selected } });
+          void navigate({ search: { year: String(selected) } });
         }}
       />
     );
