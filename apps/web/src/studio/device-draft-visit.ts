@@ -221,7 +221,12 @@ export class DeviceDraftVisit {
 
   connect() {
     const releaseFence = this.controller.bindDeviceSaveFence(this.beforeSave);
-    this.observe();
+    const retainedCurrent = this.entry?.draft.current;
+    if (retainedCurrent && sameExact(retainedCurrent.exact, this.current.exact)) {
+      this.selected = this.controller.snapshot().selected;
+    } else {
+      this.observe();
+    }
     const stopQuarantine = subscribeStudioDeviceDraftQuarantine(this.scope, this.retire);
     const stopViewer = observeDeviceDraftViewerChange(() => {
       if (!deviceDraftViewerMatches(this.scope.accountId, this.scope.authorizationEpoch)) this.retire();
