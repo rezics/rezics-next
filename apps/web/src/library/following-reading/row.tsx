@@ -49,7 +49,6 @@ export function FollowingReadingRow({
       className={`px-3 sm:px-4 ${selected ? 'bg-accent/40' : ''}`}
       title={title.text}
       {...(title.lang ? { titleLang: title.lang } : {})}
-      headingLevel={3}
       {...(href ? { href } : {})}
       onClickCapture={(event) => {
         if (event.target instanceof Element && event.target.closest('a'))

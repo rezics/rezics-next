@@ -103,9 +103,9 @@ test('unavailable kind retires inspection and destinations without presenting an
   const view = await mountFollowing(page(row));
   try {
     await view.inspect(row.targetId);
-    expect(view.host.querySelector('h3')?.textContent).toBe('space title');
+    expect(view.host.querySelector('h2')?.textContent).toBe('space title');
     await view.replace({ signedIn: true, follows: [], next: null, kindUnavailable: true });
-    expect(view.host.querySelector('h3')).toBeNull();
+    expect(view.host.querySelector('h2')).toBeNull();
     expect(view.host.querySelector('a[href*="/spaces/"]')).toBeNull();
     expect(view.host.querySelector('[role="alert"]')?.textContent).toContain('currently unavailable');
     expect(view.host.textContent).not.toContain('You aren’t following');
