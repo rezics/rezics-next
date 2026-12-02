@@ -271,8 +271,8 @@ function PrivacyCorrectionField({
     { value: 'absent', label: m.library_rich_source_not_supplied() },
   ];
   return (
-    <fieldset className="space-y-3 rounded-md border p-3" aria-describedby={issue ? errorId : undefined}>
-      <legend className="px-1 font-semibold">{m.library_rich_entry_privacy()}</legend>
+    <fieldset className="min-w-0 space-y-3 pb-3 last:pb-0" aria-describedby={issue ? errorId : undefined}>
+      <legend className="font-semibold">{m.library_rich_entry_privacy()}</legend>
       <p className="text-sm text-muted-foreground">{m.library_rich_entry_privacy_correction_help()}</p>
       <p className="text-sm">
         <span className="font-medium">{m.library_rich_entry_current_value()}</span> {privacyFactText(before)}
@@ -374,8 +374,8 @@ function TimestampCorrectionField({
     { value: 'absent', label: m.library_rich_source_not_supplied() },
   ];
   return (
-    <fieldset className="space-y-3 rounded-md border p-3" aria-describedby={issue ? errorId : undefined}>
-      <legend className="px-1 font-semibold">{title}</legend>
+    <fieldset className="min-w-0 space-y-3 pb-3 last:pb-0" aria-describedby={issue ? errorId : undefined}>
+      <legend className="font-semibold">{title}</legend>
       <p className="text-sm text-muted-foreground">{m.library_rich_entry_timestamp_correction_help()}</p>
       <p className="text-sm">
         <span className="font-medium">{m.library_rich_entry_current_value()}</span> {timestampFactText(before)}
@@ -655,7 +655,7 @@ export function SourceCorrectionEditor({
         </section>
       ) : null}
 
-      <div className="grid gap-3">
+      <div className="grid min-w-0 gap-3 divide-y divide-border">
         <PrivacyCorrectionField
           draft={draft.privacy}
           before={baseline.privacy}
