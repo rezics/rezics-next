@@ -164,7 +164,7 @@ export function SubjectReviewRow({
 }) {
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
-    author?.handle && author.state !== 'deleted' && author.id === suppliedProfile?.authorId
+    author && author.state !== 'deleted' && author.handle && author.id === suppliedProfile?.authorId
       ? suppliedProfile
       : undefined;
   const options = { locale: locale as never };
