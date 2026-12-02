@@ -39,9 +39,25 @@ import {
 import { displayLibraryTitle } from './title';
 import { mutateSubjectLabelAction } from './subject-slot-actions';
 import type { LibraryLabelSummary } from './subject-labels.ts';
+import type { ShelfSearch } from './shelf-params';
 import { useSession } from '../session';
 import { readShelfLabelAssignment } from './labels-actions';
-import { captureShelfLabelEntry, executeShelfLabelRequest, type ShelfLabelKind } from './shelf-label-request';
+import {
+  captureShelfLabelEntry,
+  executeShelfLabelRequest,
+  matchesShelfLabelEntry,
+  reviewShelfLabelTargets,
+  type ShelfLabelKind,
+} from './shelf-label-request';
+import {
+  createShelfLabelWork,
+  emptyShelfLabelSelection,
+  PersonalShelfLabelSelection,
+  watchEmptyShelfLabelSelection,
+  type ShelfLabelOperation,
+  type ShelfLabelTarget,
+} from './shelf-label-selection';
+import { readShelfLabelReviewPage, samePersonalLibraryAddress } from './personal-library-server';
 import { ShelfSummaryAcknowledgement } from './shelf-summary-current';
 import { PersonalShelfOrigin } from './personal-shelf-origin';
 import {
@@ -71,6 +87,21 @@ export type ShelfRow = {
   unknownRemove?: ShelfRemoveCommand | undefined;
   unknownLabelIntent?: ShelfLabelIntent;
 };
+
+function shelfRow(entry: PersonalLibraryEntry, pending?: ShelfLabelIntent): ShelfRow {
+  return {
+    entry,
+    conflict: false,
+    failure: null,
+    ...(pending?.input.subjectId === entry.subjectId ? { unknownLabelIntent: pending } : {}),
+  };
+}
+
+function selectedShelfPageIds(rows: readonly ShelfRow[], targets: readonly ShelfLabelTarget[]): string[] {
+  return rows
+    .filter(({ entry }) => entry.subject && targets.some((target) => matchesShelfLabelEntry(target.entry, entry)))
+    .map(({ entry }) => entry.subjectId);
+}
 
 type BulkStatusReview = {
   manifest: BulkStatusManifest;
@@ -127,20 +158,32 @@ export function useShelfRows(
   locale: string,
   busy: ShelfMutationLease,
   originatingCurrent?: () => boolean,
+  cursor: string | null = null,
 ) {
   const shelfOrigin = useContext(PersonalShelfOrigin);
+  const labelContext = useContext(PersonalShelfLabelSelection);
+  const labelSelection = labelContext?.selection;
+  const [localLabelWork] = useState(createShelfLabelWork);
+  const labelWork = labelContext?.work ?? localLabelWork;
+  const labelView = useSyncExternalStore(labelWork.watch, labelWork.snapshot, labelWork.server);
+  const labelOperation = labelWork.operation;
+  const retainedSelection = useSyncExternalStore(
+    labelSelection?.watch ?? watchEmptyShelfLabelSelection,
+    labelSelection?.snapshot ?? emptyShelfLabelSelection,
+    emptyShelfLabelSelection,
+  );
   const summaryAcknowledged = useContext(ShelfSummaryAcknowledgement);
   const session = useSession();
   const currentViewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
   const [rows, setRows] = useState<ShelfRow[]>(() =>
-    initial.map((entry) => ({ entry, conflict: false, failure: null })),
+    initial.map((entry) => shelfRow(entry, labelOperation.current?.pending)),
   );
   const currentRows = useRef(rows);
   const mounted = useRef(true);
   const currentLocale = useRef(locale);
   currentLocale.current = locale;
   const queuedUndo = useRef<(() => void) | null>(null);
-  const pending = useSyncExternalStore(
+  const pagePending = useSyncExternalStore(
     useCallback(
       (listener: () => void) => {
         busy.listeners.add(listener);
@@ -153,8 +196,15 @@ export function useShelfRows(
     () => busy.current,
     () => false,
   );
-  const [selected, setSelectedState] = useState<string[]>([]);
-  const currentSelection = useRef(selected);
+  const pending = pagePending || labelView.running;
+  const [localSelected, setSelectedState] = useState<string[]>([]);
+  const currentSelection = useRef(localSelected);
+  const currentPageSelection = useCallback(
+    () =>
+      labelSelection ? selectedShelfPageIds(currentRows.current, labelSelection.snapshot()) : currentSelection.current,
+    [labelSelection],
+  );
+  const selected = labelSelection ? selectedShelfPageIds(rows, retainedSelection) : localSelected;
   const [bulkStatusReviewState, setBulkStatusReviewState] = useState<BulkStatusReview | null>(null);
   const bulkStatusReview = useRef(bulkStatusReviewState);
   const [bulkStatusReviewChanged, setBulkStatusReviewChanged] = useState(false);
@@ -187,17 +237,10 @@ export function useShelfRows(
     },
     [invalidateBulkStatusReview],
   );
-  const labelOperation = useRef<{ id: string; running: boolean } | null>(null);
   const [outcomes, setOutcomes] = useState<ShelfOutcome[]>([]);
   const stateCommands = useRef(
     new WeakMap<ShelfStateIntent, { headers: Headers; send: typeof savePersonalLibraryEntry }>(),
   );
-  const labelCommands = useRef(
-    new WeakMap<ShelfLabelIntent, { headers: Headers; send: typeof mutateSubjectLabelAction }>(),
-  );
-  const [labelOutcomes, setLabelOutcomes] = useState<ShelfLabelOutcome[]>([]);
-  const [assignedLabelName, setAssignedLabelName] = useState('');
-  const [labelKind, setLabelKind] = useState<ShelfLabelKind>('assign');
   const [removing, setRemoving] = useState<string | null>(null);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
   const restoreIntent = useRef<{
@@ -300,7 +343,7 @@ export function useShelfRows(
   ];
   const previousVersions = useRef(versions);
   if (versions.some((version, i) => version !== previousVersions.current[i])) {
-    const [state, label, remove, bulk] = versions.map((version, i) => version !== previousVersions.current[i]);
+    const [state, , remove, bulk] = versions.map((version, i) => version !== previousVersions.current[i]);
     previousVersions.current = versions;
     // Fresh commands get new keys after retirement; uncertain native commands keep their exact input.
     const next = currentRows.current.map((row) => {
@@ -319,12 +362,16 @@ export function useShelfRows(
       setOutcomes([]);
     }
     if (bulk) invalidateBulkStatusReview(false);
-    if (label && !currentRows.current.some((row) => row.unknownLabelIntent)) {
-      setLabelOutcomes([]);
-      setAssignedLabelName('');
-    }
     if (remove) setRemoving(null);
   }
+  const labelVersion = versions[1];
+  const previousLabelVersion = useRef(labelVersion);
+  useLayoutEffect(() => {
+    if (previousLabelVersion.current === labelVersion) return;
+    previousLabelVersion.current = labelVersion;
+    if (!labelWork.operation.current?.pending && !labelWork.snapshot().running)
+      labelWork.update((view) => ({ ...view, outcomes: [], name: '' }));
+  }, [labelVersion, labelWork]);
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
@@ -353,8 +400,8 @@ export function useShelfRows(
     );
     const next = initial.map((entry) => {
       const retained = unresolved.find((row) => row.entry.subjectId === entry.subjectId);
-      if (!retained) return { entry, conflict: false, failure: null };
-      return retained.unknownLabelIntent || labelOperation.current?.running ? { ...retained, entry } : retained;
+      if (!retained) return shelfRow(entry, labelOperation.current?.pending);
+      return retained.unknownLabelIntent || labelWork.snapshot().running ? { ...retained, entry } : retained;
     });
     for (const row of unresolved)
       if (!next.some((item) => item.entry.subjectId === row.entry.subjectId)) next.push(row);
@@ -363,12 +410,13 @@ export function useShelfRows(
     const review = bulkStatusReview.current;
     if (
       review &&
-      review.signature !== bulkStatusSelectionSignature(bulkStatusItems(next, currentSelection.current), review.state)
+      review.signature !== bulkStatusSelectionSignature(bulkStatusItems(next, currentPageSelection()), review.state)
     )
       invalidateBulkStatusReview();
-    setSelected((current) =>
-      current.filter((id) => next.some((row) => row.entry.subjectId === id && row.entry.subject !== null)),
-    );
+    if (!labelSelection)
+      setSelected((current) =>
+        current.filter((id) => next.some((row) => row.entry.subjectId === id && row.entry.subject !== null)),
+      );
   }
 
   // Update the imperative snapshot together with React state, so a sequence never reads a previous render's rows.
@@ -381,14 +429,15 @@ export function useShelfRows(
       const review = bulkStatusReview.current;
       if (
         review &&
-        review.signature !== bulkStatusSelectionSignature(bulkStatusItems(next, currentSelection.current), review.state)
+        review.signature !== bulkStatusSelectionSignature(bulkStatusItems(next, currentPageSelection()), review.state)
       )
         invalidateBulkStatusReview();
-      setSelected((current) =>
-        current.filter((id) => next.some((row) => row.entry.subjectId === id && row.entry.subject !== null)),
-      );
+      if (!labelSelection)
+        setSelected((current) =>
+          current.filter((id) => next.some((row) => row.entry.subjectId === id && row.entry.subject !== null)),
+        );
     },
-    [isCurrent],
+    [currentPageSelection, invalidateBulkStatusReview, isCurrent, labelSelection, setSelected],
   );
   const patch = useCallback(
     (subjectId: string, change: (row: ShelfRow) => ShelfRow | null) =>
@@ -402,7 +451,7 @@ export function useShelfRows(
     [updateRows],
   );
   const lock = (current: () => boolean) => {
-    if (!current() || busy.current) return undefined;
+    if (!current() || busy.current || labelWork.snapshot().running) return undefined;
     const owner = Symbol();
     busy.owner = owner;
     busy.current = true;
@@ -505,28 +554,41 @@ export function useShelfRows(
   const eligible = rows.filter((row) => selectable(row.entry));
   const selectedRows = rows.filter((row) => selected.includes(row.entry.subjectId) && selectable(row.entry));
   const commonStates = commonShelfStates(selectedRows.map((row) => row.entry));
+  const captureTarget = (entry: PersonalLibraryEntry): ShelfLabelTarget => ({
+    entry: captureShelfLabelEntry(entry),
+    title: entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable(),
+    cursor,
+  });
+  const removeSelection = (subjectId: string) => {
+    if (labelSelection) {
+      labelSelection.remove(subjectId);
+      invalidateBulkStatusReview();
+    } else setSelected((current) => current.filter((id) => id !== subjectId));
+  };
   const select = (subjectId: string, value: boolean) => {
-    if (
-      !isCurrent() ||
-      (busy.current && !labelOperation.current?.running) ||
-      !eligible.some((row) => row.entry.subjectId === subjectId)
-    )
-      return;
-    setSelected((current) =>
-      value
-        ? current.includes(subjectId) || current.length >= shelfSelectionLimit
-          ? current
-          : [...current, subjectId]
-        : current.filter((id) => id !== subjectId),
-    );
+    const entry = currentRows.current.find((row) => row.entry.subjectId === subjectId)?.entry;
+    if (!isCurrent() || (busy.current && !labelWork.snapshot().running) || !entry || !selectable(entry)) return false;
+    if (!value) {
+      removeSelection(subjectId);
+      return false;
+    }
+    if (labelSelection) {
+      const before = labelSelection.snapshot();
+      const overflow = labelSelection.add([captureTarget(entry)]);
+      if (before !== labelSelection.snapshot()) invalidateBulkStatusReview();
+      return overflow;
+    }
+    if (currentSelection.current.includes(subjectId)) return false;
+    if (currentSelection.current.length >= shelfSelectionLimit) return true;
+    setSelected((current) => [...current, subjectId]);
+    return false;
   };
   const record = (subjectId: string, status: ShelfOutcome['status']) => {
     if (!isCurrent() || !stateCurrent()) return;
     setOutcomes((current) =>
       current.map((outcome) => (outcome.subjectId === subjectId ? { ...outcome, status } : outcome)),
     );
-    if (status === 'changed' || status === 'unchanged')
-      setSelected((current) => current.filter((id) => id !== subjectId));
+    if (status === 'changed' || status === 'unchanged') removeSelection(subjectId);
   };
   const changeState = async (subjectId: string, value: string) => {
     const row = currentRows.current.find((item) => item.entry.subjectId === subjectId);
@@ -571,14 +633,16 @@ export function useShelfRows(
       release();
     }
   };
-  const selectedBulkRows = () =>
-    currentRows.current.filter((row) => currentSelection.current.includes(row.entry.subjectId));
+  const selectedBulkRows = () => {
+    const ids = new Set(currentPageSelection());
+    return currentRows.current.filter((row) => ids.has(row.entry.subjectId));
+  };
   const bulkSignature = (state: string) =>
-    bulkStatusSelectionSignature(bulkStatusItems(currentRows.current, currentSelection.current), state);
+    bulkStatusSelectionSignature(bulkStatusItems(currentRows.current, currentPageSelection()), state);
   const bulkReviewIsCurrent = (review: BulkStatusReview) =>
     bulkStatusReviewMatches(
       review.signature,
-      bulkStatusItems(currentRows.current, currentSelection.current),
+      bulkStatusItems(currentRows.current, currentPageSelection()),
       review.state,
       review.locale,
       currentLocale.current,
@@ -728,37 +792,64 @@ export function useShelfRows(
   };
 
   const renderedLabelOperation = labelOperation.current?.id;
+  const labelCommandEntry = (operation: ShelfLabelOperation, subjectId: string) => {
+    const row = currentRows.current.find((item) => item.entry.subjectId === subjectId);
+    if (row && (row.unknownIntent || row.unknownRemove || !row.entry.subject)) return undefined;
+    if (!operation.reviewed) return row?.entry;
+    const reviewed = operation.reviewed.get(subjectId);
+    return reviewed && (!row || (row.entry.subject?.id === subjectId && matchesShelfLabelEntry(reviewed, row.entry)))
+      ? reviewed
+      : undefined;
+  };
   const recordLabel = (
     operationId: string,
     subjectId: string,
     result: Pick<ShelfLabelOutcome, 'status' | 'reason'>,
   ) => {
     if (!isCurrent() || labelOperation.current?.id !== operationId) return;
-    setLabelOutcomes((current) =>
-      current.map((outcome) =>
+    labelWork.update((view) => ({
+      ...view,
+      outcomes: view.outcomes.map((outcome) =>
         outcome.subjectId === subjectId ? { subjectId, title: outcome.title, ...result } : outcome,
       ),
-    );
+    }));
   };
   const mutateLabel = async (intent: ShelfLabelIntent): Promise<Pick<ShelfLabelOutcome, 'status' | 'reason'>> => {
+    const operation = labelOperation.current;
     const current = () =>
       isCurrent() &&
       labelKindCurrent(intent.input.intent === 'assign' ? 'assign' : 'unassign') &&
-      labelOperation.current?.id === intent.operationId;
-    const row = currentRows.current.find((item) => item.entry.subjectId === intent.input.subjectId);
-    if (!current() || !row || row.unknownIntent || row.unknownRemove) return { status: 'not-attempted' };
+      labelOperation.current === operation &&
+      operation?.id === intent.operationId;
+    if (!operation || !current()) return { status: 'not-attempted' };
+    const subjectId = intent.input.subjectId;
+    const row = currentRows.current.find((item) => item.entry.subjectId === subjectId);
+    if (row?.unknownIntent || row?.unknownRemove) return { status: 'not-attempted' };
+    const retry = operation.pending === intent;
+    if (operation.pending && !retry) return { status: 'not-attempted' };
     // A recovery replays the original label command, even after an entry-state refresh. It never adopts new CAS.
-    if (!row.unknownLabelIntent && !matchesShelfLabelIntent(row.entry, intent)) return { status: 'conflicted' };
-    if (row.unknownLabelIntent && row.unknownLabelIntent !== intent) return { status: 'not-attempted' };
-    let command = labelCommands.current.get(intent);
+    if (!retry) {
+      const entry = labelCommandEntry(operation, subjectId);
+      if (!entry || !matchesShelfLabelIntent(entry, intent)) return { status: 'conflicted' };
+    }
+    let command = labelWork.commands.get(intent);
     if (!command) {
       const requestHeaders = captureMutationHeaders();
       if (!requestHeaders) return { status: 'not-attempted' };
       command = { headers: requestHeaders, send: mutateSubjectLabelAction };
-      labelCommands.current.set(intent, command);
+      labelWork.commands.set(intent, command);
     }
-    patch(intent.input.subjectId, (value) => ({ ...value, unknownLabelIntent: intent }));
-    recordLabel(intent.operationId, intent.input.subjectId, { status: 'unknown' });
+    operation.pending = intent;
+    patch(subjectId, (value) => ({ ...value, unknownLabelIntent: intent }));
+    recordLabel(intent.operationId, subjectId, { status: 'unknown' });
+    const settled = () => {
+      delete operation.pending;
+      patch(subjectId, (value) => {
+        const next = { ...value };
+        delete next.unknownLabelIntent;
+        return next;
+      });
+    };
     try {
       const result = await command.send({ data: intent.input, headers: new Headers(command.headers) });
       if (!current()) return { status: 'unknown' };
@@ -769,21 +860,13 @@ export function useShelfRows(
         result.assignment.revision > 0 &&
         (intent.input.intent === 'assign' || result.assignment.id === intent.input.assignmentId)
       ) {
-        patch(intent.input.subjectId, (value) => {
-          const next = { ...value };
-          delete next.unknownLabelIntent;
-          return next;
-        });
+        settled();
         return { status: intent.input.intent === 'assign' ? 'assigned' : 'removed' };
       }
       if (!result.ok && ['capacity', 'closed', 'signed-out', 'conflict'].includes(result.reason)) {
         // A refusal during recovery cannot establish what happened to the original uncertain command.
-        if (row.unknownLabelIntent) return { status: 'unknown' };
-        patch(intent.input.subjectId, (value) => {
-          const next = { ...value };
-          delete next.unknownLabelIntent;
-          return next;
-        });
+        if (retry) return { status: 'unknown' };
+        settled();
         if (result.reason === 'conflict') return { status: 'conflicted' };
         if (result.reason === 'capacity' || result.reason === 'closed' || result.reason === 'signed-out')
           return { status: 'failed', reason: result.reason };
@@ -793,100 +876,160 @@ export function useShelfRows(
     }
     return { status: 'unknown' };
   };
-  const selectionIdentity = (entries: ShelfRow[], ids: string[]) =>
-    JSON.stringify(
-      entries.filter((row) => ids.includes(row.entry.subjectId)).map((row) => captureShelfLabelEntry(row.entry)),
-    );
-  const labelSelectionIdentity = selectionIdentity(rows, selected);
+  const currentLabelTargets = () =>
+    labelSelection?.snapshot() ?? selectedBulkRows().map(({ entry }) => captureTarget(entry));
+  const selectionIdentity = (targets: readonly ShelfLabelTarget[]) =>
+    JSON.stringify(targets.map(({ entry, cursor }) => [entry, cursor]));
+  const visibleLabelTargets = labelSelection
+    ? retainedSelection
+    : selectedRows.map(({ entry }) => captureTarget(entry));
+  const labelSelectionIdentity = labelSelection
+    ? String(labelSelection.revision())
+    : selectionIdentity(visibleLabelTargets);
   const captureLabel = (kind: ShelfLabelKind = 'assign') => {
-    const expected = labelSelectionIdentity;
     return () =>
-      labelKindCurrent(kind) && expected === selectionIdentity(currentRows.current, currentSelection.current);
+      labelKindCurrent(kind) &&
+      (labelSelection
+        ? labelSelection.current() && labelSelection.snapshot() === retainedSelection
+        : labelSelectionIdentity === selectionIdentity(currentLabelTargets()));
   };
-  const assignSelectedLabel = async (label: LibraryLabelSummary, kind: ShelfLabelKind = 'assign') => {
-    if (!captureLabel(kind)()) return;
-    const targets = currentRows.current.filter((row) => currentSelection.current.includes(row.entry.subjectId));
+  const recheckLabelTargets = (targets: readonly ShelfLabelTarget[], current: () => boolean) => {
+    const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
+    if (!labelSelection || !viewer || !current()) return Promise.resolve(undefined);
+    const { type, state, orderBy, direction } = labelSelection.address;
+    return reviewShelfLabelTargets(targets, current, async (cursor) => {
+      const requested = { ...labelSelection.address, cursor };
+      const search: ShelfSearch = {
+        orderBy,
+        direction,
+        ...(type ? { type } : {}),
+        ...(state ? { state } : {}),
+        ...(cursor ? { cursor } : {}),
+      };
+      const page = await readShelfLabelReviewPage({ data: { search, viewer } });
+      return page?.sessionSubject === viewer && samePersonalLibraryAddress(page.requested, requested)
+        ? page.entries
+        : null;
+    });
+  };
+  const reviewSelectedLabel = (kind: ShelfLabelKind = 'assign') =>
+    recheckLabelTargets(currentLabelTargets(), captureLabel(kind));
+
+  const assignSelectedLabel = async (
+    label: LibraryLabelSummary,
+    kind: ShelfLabelKind = 'assign',
+    reviewed?: readonly string[],
+  ) => {
+    const selectionCurrent = captureLabel(kind);
+    if (!selectionCurrent() || (labelSelection && !reviewed?.length)) return;
+    const targets = currentLabelTargets();
+    const targetIds = new Set(targets.map(({ entry }) => entry.subjectId));
     if (
       !targets.length ||
       targets.length > shelfSelectionLimit ||
-      currentRows.current.some((row) => row.unknownLabelIntent) ||
-      targets.some((row) => row.unknownIntent || row.unknownRemove || row.entry.subject === null)
+      labelOperation.current?.pending ||
+      (!labelSelection &&
+        currentRows.current.some(
+          (row) =>
+            targetIds.has(row.entry.subjectId) &&
+            (row.unknownIntent || row.unknownRemove || row.entry.subject === null),
+        ))
     )
       return;
     const release = lock(() => labelKindCurrent(kind));
     if (!release) return;
-    const operation = { id: crypto.randomUUID(), running: true };
+    const operation: ShelfLabelOperation = { id: crypto.randomUUID() };
     labelOperation.current = operation;
     const request = {
       id: operation.id,
       kind,
       label: { id: label.id, name: label.name },
-      targets: targets.map(({ entry }) => ({
-        entry: captureShelfLabelEntry(entry),
-        title: entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable(),
-      })),
+      targets,
     };
-    const current = () => labelOperation.current === operation && isCurrent() && labelKindCurrent(kind);
-    setAssignedLabelName(request.label.name);
-    setLabelKind(kind);
-    setLabelOutcomes(
-      request.targets.map(({ entry, title }) => ({ subjectId: entry.subjectId, title, status: 'not-attempted' })),
-    );
+    const current = () =>
+      labelOperation.current === operation && (labelSelection?.current() ?? true) && labelKindCurrent(kind);
+    labelWork.update(() => ({
+      name: request.label.name,
+      kind,
+      running: true,
+      outcomes: request.targets.map(({ entry, title }) => ({
+        subjectId: entry.subjectId,
+        title,
+        status: 'not-attempted',
+      })),
+    }));
     try {
-      await executeShelfLabelRequest(request, {
-        isCurrent: current,
-        entry: (id) => currentRows.current.find((row) => row.entry.subjectId === id)?.entry,
-        readAssignment: async (subjectId, labelId) => {
-          try {
-            const read = await readShelfLabelAssignment({ data: { subjectId, labelId } });
-            const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
-            if (read.state === 'signed-out') return { ok: false, reason: 'signed-out' };
-            if (
-              !current() ||
-              read.state !== 'loaded' ||
-              read.provenance.viewer !== viewer ||
-              read.provenance.subjectId !== subjectId ||
-              read.provenance.labelId !== labelId ||
-              (read.assignment !== null &&
-                (!read.assignment.id ||
-                  !Number.isSafeInteger(read.assignment.revision) ||
-                  read.assignment.revision < 1))
-            )
+      let chosen = request.targets;
+      if (labelSelection) {
+        const fresh = await recheckLabelTargets(targets, () => current() && selectionCurrent());
+        if (!fresh || !current() || !selectionCurrent()) return;
+        const ready = new Set(fresh);
+        chosen = targets.filter(({ entry }) => reviewed?.includes(entry.subjectId) && ready.has(entry.subjectId));
+        operation.reviewed = new Map(chosen.map(({ entry }) => [entry.subjectId, entry]));
+        chosen = chosen.filter(({ entry }) => labelCommandEntry(operation, entry.subjectId));
+        const confirmed = new Set(chosen.map(({ entry }) => entry.subjectId));
+        labelWork.update((view) => ({
+          ...view,
+          outcomes: view.outcomes.map((outcome) =>
+            confirmed.has(outcome.subjectId) ? outcome : { ...outcome, status: 'invalid' },
+          ),
+        }));
+      }
+      await executeShelfLabelRequest(
+        { ...request, targets: chosen },
+        {
+          isCurrent: current,
+          entry: (id) => labelCommandEntry(operation, id),
+          readAssignment: async (subjectId, labelId) => {
+            try {
+              const read = await readShelfLabelAssignment({ data: { subjectId, labelId } });
+              const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
+              if (read.state === 'signed-out') return { ok: false, reason: 'signed-out' };
+              if (
+                !current() ||
+                read.state !== 'loaded' ||
+                read.provenance.viewer !== viewer ||
+                read.provenance.subjectId !== subjectId ||
+                read.provenance.labelId !== labelId ||
+                (read.assignment !== null &&
+                  (!read.assignment.id ||
+                    !Number.isSafeInteger(read.assignment.revision) ||
+                    read.assignment.revision < 1))
+              )
+                return { ok: false, reason: 'unavailable' };
+              return { ok: true, assignment: read.assignment };
+            } catch {
               return { ok: false, reason: 'unavailable' };
-            return { ok: true, assignment: read.assignment };
-          } catch {
-            return { ok: false, reason: 'unavailable' };
-          }
+            }
+          },
+          mutate: mutateLabel,
+          record: (id, result) => recordLabel(request.id, id, result),
         },
-        mutate: mutateLabel,
-        record: (id, result) => recordLabel(request.id, id, result),
-      });
+      );
     } finally {
-      operation.running = false;
+      labelWork.update((view) => ({ ...view, running: false }));
       release();
     }
   };
   const retryLabel = async (subjectId: string) => {
-    const row = currentRows.current.find((item) => item.entry.subjectId === subjectId);
-    const intent = row?.unknownLabelIntent;
+    const operation = labelOperation.current;
+    const intent = operation?.pending;
     if (
-      !row ||
+      !operation ||
       !intent ||
-      row.unknownIntent ||
-      row.unknownRemove ||
+      intent.input.subjectId !== subjectId ||
       renderedLabelOperation !== intent.operationId ||
-      labelOperation.current?.id !== intent.operationId
+      operation.id !== intent.operationId
     )
       return;
     const kind = intent.input.intent === 'assign' ? 'assign' : 'unassign';
     const release = lock(() => labelKindCurrent(kind));
     if (!release) return;
-    const operation = labelOperation.current;
-    operation.running = true;
+    labelWork.update((view) => ({ ...view, running: true }));
     try {
       recordLabel(intent.operationId, subjectId, await mutateLabel(intent));
     } finally {
-      operation.running = false;
+      labelWork.update((view) => ({ ...view, running: false }));
       release();
     }
   };
@@ -1049,20 +1192,18 @@ export function useShelfRows(
     retryBulkStatusPreview,
     confirmSelectedState,
     recoverBulkStatus,
-    labelOutcomes,
-    assignedLabelName,
-    labelKind,
+    labelOutcomes: labelKindCurrent(labelView.kind) ? labelView.outcomes : [],
+    assignedLabelName: labelView.name,
+    labelKind: labelView.kind,
     labelSelectionIdentity,
-    selectionPending: pending && !labelOperation.current?.running,
+    labelTargets: visibleLabelTargets.map(({ entry, title }) => ({ subjectId: entry.subjectId, title })),
+    labelReviewRequired: !!labelSelection,
+    reviewSelectedLabel,
+    selectionPending: pending && !labelView.running,
     labelRemoveAdmitted: labelRemoveCurrent(),
     labelWriteAdmitted: labelCurrent(),
     captureLabel,
-    labelVersion: shelfOrigin?.version(
-      'library_label.assign',
-      'library_label.list',
-      'library_label.unassign',
-      'library_label.assignment_list',
-    ),
+    labelVersion,
     labelEpoch: shelfOrigin?.epoch?.(
       'library_entry.list',
       'progress_session.list',
@@ -1073,21 +1214,29 @@ export function useShelfRows(
     ),
     assignSelectedLabel,
     retryLabel,
-    canRetryLabel: (subjectId: string) => {
-      const row = rows.find((item) => item.entry.subjectId === subjectId);
-      return !!row?.unknownLabelIntent && row.unknownLabelIntent.operationId === renderedLabelOperation;
-    },
+    canRetryLabel: (subjectId: string) =>
+      labelOperation.current?.pending?.input.subjectId === subjectId && !!renderedLabelOperation,
     labelSelectionBlocked:
-      selectedRows.some((row) => !!row.unknownIntent || !!row.unknownRemove) ||
-      rows.some((row) => !!row.unknownLabelIntent),
+      selectedRows.some((row) => !!row.unknownIntent || !!row.unknownRemove) || !!labelOperation.current?.pending,
     select,
     selectable,
     selectPage: () => {
-      if (isCurrent() && (!busy.current || labelOperation.current?.running))
-        setSelected(eligible.slice(0, shelfSelectionLimit).map((row) => row.entry.subjectId));
+      if (!isCurrent() || (busy.current && !labelWork.snapshot().running)) return false;
+      if (labelSelection) {
+        const before = labelSelection.snapshot();
+        const overflow = labelSelection.add(eligible.map(({ entry }) => captureTarget(entry)));
+        if (before !== labelSelection.snapshot()) invalidateBulkStatusReview();
+        return overflow;
+      }
+      setSelected(eligible.slice(0, shelfSelectionLimit).map((row) => row.entry.subjectId));
+      return eligible.length > shelfSelectionLimit;
     },
     clearSelection: () => {
-      if (isCurrent() && (!busy.current || labelOperation.current?.running)) setSelected([]);
+      if (!isCurrent() || (busy.current && !labelWork.snapshot().running)) return;
+      if (labelSelection) {
+        labelSelection.clear();
+        invalidateBulkStatusReview();
+      } else setSelected([]);
     },
     retryState,
     canRetryState: (subjectId: string) => !!recoverableState(subjectId),

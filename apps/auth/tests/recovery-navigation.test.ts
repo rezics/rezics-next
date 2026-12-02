@@ -1,0 +1,67 @@
+import { expect, test } from 'bun:test';
+import {
+  recoveryContinuation,
+  recoveryEntryHref,
+  recoveryRestartHref,
+  recoverySignInHref,
+} from '../src/recovery-navigation';
+
+const origin = 'https://web.rezics.test';
+const website = () =>
+  new URLSearchParams({
+    response_type: 'code',
+    client_id: 'rezics-website',
+    redirect_uri: `${origin}/auth/callback`,
+    scope: 'openid offline_access',
+    resource: 'https://kernel.rezics.test',
+    state: 's'.repeat(43),
+    nonce: 'n'.repeat(43),
+    code_challenge: 'c'.repeat(43),
+    code_challenge_method: 'S256',
+  });
+
+test('a standard Website sign-in offers only the fixed recovery marker', () => {
+  const fields = website();
+  fields.set('sig', 'issuer-signature');
+  fields.set('exp', '2000000000');
+  expect(recoveryEntryHref(fields.toString(), origin)).toBe('/recovery?continue=website');
+  expect(recoveryEntryHref(fields.toString(), `${origin}/`)).toBe('/recovery?continue=website');
+});
+
+test('local, device, ambiguous, and unconfigured sign-in queries use bare recovery', () => {
+  expect(recoveryEntryHref('', origin)).toBe('/recovery');
+  expect(recoveryEntryHref('?return_to=%2Fdevice', origin)).toBe('/recovery');
+  expect(recoveryEntryHref(website().toString(), undefined)).toBe('/recovery');
+  expect(recoveryEntryHref(website().toString(), 'https://different.test')).toBe('/recovery');
+  for (const [key, value] of [
+    ['client_id', 'another-client'],
+    ['redirect_uri', `${origin}/auth/callback?next=https://outside.test`],
+    ['response_type', 'token'],
+    ['code_challenge_method', 'plain'],
+    ['code_challenge', 'too-short'],
+    ['state', 'not/safely-encoded'],
+    ['nonce', ''],
+    ['return_to', '/device'],
+  ] as const) {
+    const fields = website();
+    fields.set(key, value);
+    expect(recoveryEntryHref(fields.toString(), origin)).toBe('/recovery');
+  }
+  const ambiguous = website();
+  ambiguous.append('state', 's'.repeat(43));
+  expect(recoveryEntryHref(ambiguous.toString(), origin)).toBe('/recovery');
+});
+
+test('mail and restart accept one fixed marker and select only configured Website sign-in', () => {
+  const continuation = recoveryContinuation('?continue=website');
+  expect(continuation).toBe('website');
+  expect(recoveryRestartHref(continuation)).toBe('/recovery?continue=website');
+  expect(recoverySignInHref(continuation, origin)).toBe(`${origin}/auth/sign-in?resume_recovery=1`);
+  expect(recoverySignInHref(continuation, `${origin}/path`)).toBe('/login');
+  for (const search of ['', '?continue=web', '?continue=website&continue=website', '?continue=website&return_to=%2F']) {
+    const ignored = recoveryContinuation(search);
+    expect(ignored).toBeUndefined();
+    expect(recoveryRestartHref(ignored)).toBe('/recovery');
+    expect(recoverySignInHref(ignored, origin)).toBe('/login');
+  }
+});

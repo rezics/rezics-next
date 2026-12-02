@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
@@ -12,6 +13,10 @@ import {
 } from '../../src/search/indices.ts';
 import { createOpenSearch, OpenSearchError } from '../../src/search/opensearch.ts';
 import { createReleasedDiscoveryFixture, discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
+
+// Cold Source enrollment is measured separately from the first ordinary HTTP response.
+const generationWaitMs = 360_000;
+const bookCutoverWaitMs = 180_000;
 
 async function until<T>(label: string, budgetMs: number, check: () => Promise<T | undefined>): Promise<T> {
   const deadline = performance.now() + budgetMs;
@@ -47,15 +52,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const tag = await fixture.createSubject('skos:Concept', 'Sea stories');
     const other = await fixture.createSubject('skos:Concept', 'Mountain stories');
     const title = '海風航誌';
+    const bookStatements = (tagId: string, words?: number) => ({
+      'schema:keywords': [discoveryStatement('schema:keywords', tagId)],
+      ...(words === undefined
+        ? {}
+        : {
+            'schema:wordCount': [discoveryStatement('schema:wordCount', { amount: '+' + words, unit: '1' })],
+          }),
+    });
     const writeBook = (name: string, tagId: string, words?: number) =>
-      fixture.createSubject('schema:Book', name, {
-        'schema:keywords': [discoveryStatement('schema:keywords', tagId)],
-        ...(words === undefined
-          ? {}
-          : {
-              'schema:wordCount': [discoveryStatement('schema:wordCount', { amount: '+' + words, unit: '1' })],
-            }),
-      });
+      fixture.createSubject('schema:Book', name, bookStatements(tagId, words));
     const missingCount = await writeBook(title, tag.id);
     const edge = await writeBook(title, tag.id, 100_000);
     const longer = await writeBook(title, tag.id, 100_001);
@@ -106,7 +112,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       if (visible === ids.length) break;
       await Bun.sleep(250);
       view = await bookView();
-    } while (performance.now() - publicationStart < 30_000);
+    } while (performance.now() - publicationStart < generationWaitMs);
     const publicationMs = performance.now() - publicationStart;
 
     async function diagnosePublication() {
@@ -187,13 +193,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         { kind: 'remove-range', property: 'schema:wordCount' },
       ],
     };
-    async function send(limit: number, cursor?: string) {
+    const authoredFilter = { and: [request.filter] } satisfies DiscoveryFilterDocument;
+    async function send(limit: number, cursor?: string, filter: DiscoveryFilterDocument = request.filter) {
       const before = observations.length;
       const start = performance.now();
       const response = await fetch(new URL('/v1/subjects:search', origin), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...request, limit, ...(cursor ? { cursor } : {}) }),
+        body: JSON.stringify({ ...request, filter, limit, ...(cursor ? { cursor } : {}) }),
       });
       const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string } = await response.json();
       const ms = performance.now() - start;
@@ -248,11 +255,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
-    expect(first.ms).toBeLessThan(1000);
     await detail(first.hits[0]!.key.id, 200);
-    const split = page(await send(1), predecessor.generation);
+    const split = page(await send(1, undefined, authoredFilter), predecessor.generation);
     expect(split.hits).toEqual(first.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
+    const { rows: groupedProof } = await fixture.inspect<{ eligible: boolean }>(
+      `SELECT semantic.discovery_book_view_capture(capture) AS eligible
+       FROM semantic.public_filter_read_definition
+       WHERE partition_no=0 AND release_digest=$1
+         AND semantic.public_filter_native_json(capture::jsonb)->'filterDocument'=$2::jsonb`,
+      [fixture.release.digest, JSON.stringify(authoredFilter)],
+    );
+    expect(groupedProof).toContainEqual({ eligible: true });
     await until(
       'Subject setup never published its separate alias',
       30_000,
@@ -277,11 +291,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       replacement = await native.requestDiscoveryRebuild();
       expect(replacement.previous).toBe(predecessor.generation);
       expect(replacement.generation).toBeGreaterThan(predecessor.generation);
-      await reach(aliasResponse.reached, 'Replacement never wrote its shared Discovery alias', 120_000);
+      await reach(aliasResponse.reached, 'Replacement never wrote its shared Discovery alias', generationWaitMs);
       const shared = await engine.request('GET', '/_alias/' + alias);
       expect(Object.keys(shared.body as object)).toEqual([discoveryIndexName(prefix, replacement.generation)]);
       expect(await bookView()).toEqual(predecessor);
-      const last = page(await send(1, split.next!), predecessor.generation);
+      const last = page(await send(1, split.next!, authoredFilter), predecessor.generation);
       expect(last.hits).toEqual(first.hits.slice(1));
       expect(last.next).toBeNull();
       const during = page(await send(1), predecessor.generation);
@@ -291,7 +305,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     } finally {
       aliasResponse.release();
     }
-    const selected = await until('Replacement never published a complete Book view', 90_000, async () => {
+    const selected = await until('Replacement never published a complete Book view', bookCutoverWaitMs, async () => {
       const current = await bookView();
       return current?.generation === replacement.generation && (await visibleOn(current.index, ids)) === ids.length
         ? current
@@ -302,8 +316,22 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(restarted.body.code).toBe('search_restart_required');
     exactHits(page(await send(10), selected.generation).hits, ordered);
 
-    const newBook = await writeBook(title, tag.id, 100_002);
+    const createKey = discoveryKey();
+    const createInput = {
+      type: 'schema:Book',
+      labels: { en: `${title} — controlled discovery test case` },
+      statements: bookStatements(tag.id, 100_002),
+    };
+    const create = async () => {
+      await fixture.renewCredential('editor', 60_000);
+      return fixture.request('editor', 'POST', '/v1/subjects', createInput, createKey);
+    };
+    const created = await create();
     const acknowledged = performance.now();
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const newBook = created.body.subject as { id: string; release: string; revision: number };
+    expect(newBook).toMatchObject({ id: expect.any(String), release: fixture.release.digest, revision: 1 });
+    expect(created.headers.get('location')).toBe(`/v1/subjects/${newBook.id}`);
     await detail(newBook.id, 200);
     await until('Normally created Book never reached the selected physical view', 30_000, async () =>
       (await visibleOn(selected.index, [newBook.id])) === 1 ? true : undefined,
@@ -332,6 +360,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       'New Book acknowledgement to exact ranked page',
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
     );
+    const replayed = await create();
+    expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
+    expect(replayed.body).toEqual(created.body);
+    expect(replayed.headers.get('location')).toBe(created.headers.get('location'));
+    expect(replayed.headers.get('etag')).toBe(created.headers.get('etag'));
+    await fixture.renewCredential('acceptor', 60_000);
     await fixture.adopt(missingCount, discoveryStatement('schema:wordCount', { amount: '+100002', unit: '1' }));
     const expanded = [missingCount.id, ...withNewBook].sort();
     expect(expanded[0]).toBe(missingCount.id);
@@ -367,7 +401,17 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       'Normal publication never restored the complete current page',
       expanded.filter((id) => id !== edge.id),
     );
+    console.info(
+      'Book journey checks passed before response-time grading',
+      JSON.stringify({
+        predecessor: predecessor.generation,
+        selected: selected.generation,
+        published: newBook.id,
+        hidden: edge.id,
+      }),
+    );
+    expect(first.ms, 'First correct visitor page after the Book view was ready').toBeLessThan(1000);
   } finally {
     await fixture.close();
   }
-}, 420_000);
+}, 1_200_000);

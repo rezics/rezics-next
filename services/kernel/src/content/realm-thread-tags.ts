@@ -20,6 +20,7 @@ import tagKeys from './realm-thread-tag-keys.sql';
 import tagThreads from './realm-thread-tag-threads.sql';
 import {
   REALM_TAGGED_THREAD_LIMIT,
+  REALM_THREAD_TAG_COUNT_WITNESS_LIMIT,
   REALM_THREAD_TAG_LIMIT,
   type RealmThreadTagsQuerySchema,
   type RealmThreadTagsResponseSchema,
@@ -27,7 +28,7 @@ import {
 
 const zero = '00000000-0000-0000-0000-000000000000';
 const directoryCandidates = 8;
-const countCandidates = 6;
+const selectionAnchorCandidates = 6;
 const anonymous = { kind: 'anonymous' } as const;
 
 type Query = Static<typeof RealmThreadTagsQuerySchema>;
@@ -96,12 +97,14 @@ export async function readRealmThreadTags(
     const find = (tag: string, afterThread: string, limit: number) =>
       tagThreads.run(client, { route, realm_id: realmId, tag, after_thread: afterThread, limit });
     for (const { tag } of keys.slice(0, directoryCandidates))
-      associations.set(tag, await find(tag, zero, countCandidates + 1));
+      associations.set(tag, await find(tag, zero, REALM_THREAD_TAG_COUNT_WITNESS_LIMIT));
     const threads =
       query.tag === undefined ? [] : await find(query.tag, threadAfter?.id ?? zero, REALM_TAGGED_THREAD_LIMIT + 1);
     // A resumed selection can be empty. A current association is still required to disclose its label.
     const first =
-      query.tag !== undefined && threadAfter !== null ? await find(query.tag, zero, countCandidates) : threads;
+      query.tag !== undefined && threadAfter !== null
+        ? await find(query.tag, zero, selectionAnchorCandidates)
+        : threads;
     return { keys, associations, threads, first };
   });
   if ([tagAfter, threadAfter].some((after) => after !== null && after.epoch !== selected.anchor.epoch))
@@ -119,7 +122,7 @@ export async function readRealmThreadTags(
   const tagSelected = query.tag !== undefined && name(query.tag) !== null;
   const candidates = [
     ...prefixes.flatMap(([, rows]) => rows),
-    ...(tagSelected ? [...threads, ...first.slice(0, countCandidates)] : []),
+    ...(tagSelected ? [...threads, ...first.slice(0, selectionAnchorCandidates)] : []),
   ];
   const boards = await observeBoardRecords(dependencies, [...new Set(candidates.map((row) => row.board_id))], context);
   const visibleBoards = new Set(
@@ -169,9 +172,9 @@ export async function readRealmThreadTags(
     const rows = associations.get(tag)!;
     const label = name(tag);
     if (!label) continue;
-    const topicCount = rows.filter((row) => admitted(tag, row)).length;
-    if (topicCount === 0) continue;
-    visibleTags.push({ id: tag, name: label, ...(rows.length <= countCandidates ? { topicCount } : {}) });
+    const minimumTopicCount = rows.filter((row) => admitted(tag, row)).length;
+    if (minimumTopicCount === 0) continue;
+    visibleTags.push({ id: tag, name: label, minimumTopicCount });
   }
   const tags = visibleTags.slice(0, REALM_THREAD_TAG_LIMIT);
   const nextTagCursor = visibleTags.length > tags.length ? await frontier(directoryBinding, tags.at(-1)!.id) : null;

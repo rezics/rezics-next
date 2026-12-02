@@ -43,6 +43,7 @@ import {
 import { LoginAccountChoiceView } from '../login-account-choice-view';
 import { selectAccountOperationStepUp } from '../account-operation-step-up';
 import { selectOrganizationDeleteStepUp } from '../organization-delete-step-up';
+import { recoveryEntryHref } from '../recovery-navigation';
 
 const emailId = 'login-email';
 const passwordId = 'login-password';
@@ -633,7 +634,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
             </div>
           ) : null}
           <AuthHelp aria-label={m.auth_login_help()}>
-            <a href="/recovery" onClick={navigate}>
+            <a href={recoveryEntryHref(query, import.meta.env.PUBLIC_ORIGIN)} onClick={navigate}>
               {m.auth_login_recovery()}
             </a>
             <a href={`/signup${query}`} onClick={navigate}>

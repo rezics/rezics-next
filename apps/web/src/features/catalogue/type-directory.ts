@@ -1,5 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
+import { relationHasTargetSlot } from '../../subject/relation-candidates';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient, requestLocale } from '../../kernel/client';
@@ -138,8 +139,7 @@ export async function readRelationTypeDescriptor(typeId: string, locale: string)
   const missing = new Set<string>();
   for (const id of descriptor.definition.properties) {
     const property = descriptor.properties[id];
-    if (!property?.relation || property.relation.group === 'classification' || !Array.isArray(property.qualifiers))
-      continue;
+    if (!property || !relationHasTargetSlot(id, property.relation) || !Array.isArray(property.qualifiers)) continue;
     for (const qualifier of property.qualifiers) {
       if (!Object.hasOwn(descriptor.properties, qualifier)) missing.add(qualifier);
     }

@@ -12,8 +12,22 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
 
   expect(operation.operationId).toBe('subject_threads.list');
   expect(response.additionalProperties).toBe(false);
-  expect(response.required).toEqual(['threads', 'next', 'reactionsAsOf', 'context']);
-  expect(Object.keys(fields).sort()).toEqual(['context', 'next', 'reactionsAsOf', 'threads']);
+  expect(response.required).toEqual(['entry', 'threads', 'next', 'reactionsAsOf', 'context']);
+  expect(Object.keys(fields).sort()).toEqual([
+    'context',
+    'entry',
+    'next',
+    'reactionsAsOf',
+    'reviewQuery',
+    'reviewTotal',
+    'threads',
+  ]);
+  expect(operation.parameters).toContainEqual(
+    expect.objectContaining({ name: 'reviewTotal', in: 'query', required: false }),
+  );
+  expect(fields.reviewTotal.anyOf).toHaveLength(2);
+  expect(fields.reviewTotal.anyOf[0].required).toEqual(['state', 'value']);
+  expect(fields.reviewTotal.anyOf[1].required).toEqual(['state']);
   expect(context.additionalProperties).toBe(false);
   expect(context.required).toEqual(['subject', 'place', 'kind']);
   expect(entry.additionalProperties).toBe(false);

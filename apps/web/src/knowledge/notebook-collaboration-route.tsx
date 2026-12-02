@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useOperationAdmission } from '../kernel/exposure';
+import { operationIsAdmitted, useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -28,6 +28,10 @@ import {
   reviseKnowledgeCollaborativeHead,
 } from './private-server';
 
+const collaborationOperation = 'knowledge_notebook.collaboration';
+const reviseOperation = 'knowledge_document.collaboration_revise';
+const compareOperation = 'knowledge_document.collaboration_compare';
+
 function headers(csrfToken: string) {
   return { 'X-CSRF-Token': csrfToken };
 }
@@ -39,36 +43,38 @@ function useCollaborationVisit(notebookId: string) {
   const sessionRevision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const lifetime = viewerExposureLifetime(queryClient);
   const exposure = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
-  const admission = useOperationAdmission('knowledge_notebook.collaboration');
+  const admission = useOperationAdmission(collaborationOperation);
+  const reviseAllowed = useOperationAdmission(reviseOperation) === 'available';
+  const compareAllowed = useOperationAdmission(compareOperation) === 'available';
   const locale = getLocale();
   const viewer = session.state === 'signed-in' ? session.subject : null;
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   const observation =
     exposure.state === 'signed-in' && exposure.observation.subject === viewer ? exposure.observation : null;
-  const exposureKey = observation ? viewerExposureQuery(observation).queryKey : undefined;
-  function version() {
-    const state = exposureKey ? queryClient.getQueryState(exposureKey) : undefined;
-    return JSON.stringify([
-      observation?.id,
-      state?.status,
-      state?.dataUpdateCount,
-      state?.dataUpdatedAt,
-      state?.isInvalidated,
-    ]);
-  }
-  const exposureRevision = version();
   const visit = useMemo(() => {
     if (admission !== 'available' || !isKnowledgeId(viewer) || !csrfToken || !observation) return null;
     const expected = { viewer, csrfToken };
-    const binding = knowledgeNavigationBinding(viewer, csrfToken, sessionRevision, exposureRevision, locale);
+    const binding = knowledgeNavigationBinding(viewer, csrfToken, sessionRevision, String(observation.id), locale);
+    const exposureKey = viewerExposureQuery(observation).queryKey;
+    const admittedOperations = () => {
+      const cached = queryClient.getQueryState(exposureKey);
+      const proof = cached?.data;
+      return cached?.status === 'success' &&
+        proof?.subject === viewer &&
+        proof.state !== 'denied' &&
+        proof.state !== 'unavailable'
+        ? proof.admitted
+        : undefined;
+    };
     const current = () => {
       const present = lifetime.getSnapshot();
+      // Focus refreshes can update unrelated operations while keeping this visit admitted.
       return (
         source.snapshot() === sessionRevision &&
         present.state === 'signed-in' &&
         present.observation.id === observation.id &&
         present.observation.subject === viewer &&
-        version() === exposureRevision &&
+        operationIsAdmitted(collaborationOperation, admittedOperations()) &&
         getLocale() === locale
       );
     };
@@ -84,11 +90,20 @@ function useCollaborationVisit(notebookId: string) {
       check();
       return () => unsubscribe.forEach((stop) => stop());
     };
-    return { expected, binding, current, subscribeRetirement, notebookId };
-  }, [admission, viewer, csrfToken, sessionRevision, exposureRevision, locale, notebookId]);
-  const [checked, setChecked] = useState<{ visit: NonNullable<typeof visit>; read: KnowledgeCollaborationRead } | null>(
-    null,
-  );
+    return {
+      expected,
+      binding,
+      current,
+      subscribeRetirement,
+      canRevise: () => operationIsAdmitted(reviseOperation, admittedOperations()),
+      notebookId,
+    };
+  }, [admission, viewer, csrfToken, sessionRevision, observation, queryClient, source, lifetime, locale, notebookId]);
+  const [checked, setChecked] = useState<{
+    visit: NonNullable<typeof visit>;
+    reviseAllowed: boolean;
+    read: KnowledgeCollaborationRead;
+  } | null>(null);
   useEffect(() => {
     if (!visit) {
       setChecked(null);
@@ -96,7 +111,7 @@ function useCollaborationVisit(notebookId: string) {
     }
     let live = true;
     const accept = (read: KnowledgeCollaborationRead) => {
-      if (live && visit.current()) setChecked({ visit, read });
+      if (live && visit.current() && visit.canRevise() === reviseAllowed) setChecked({ visit, reviseAllowed, read });
     };
     void readKnowledgeCollaborationVisit({
       data: { notebookId, expected: visit.expected },
@@ -105,13 +120,13 @@ function useCollaborationVisit(notebookId: string) {
     return () => {
       live = false;
     };
-  }, [visit, notebookId]);
-  return {
-    visit,
-    locale,
-    pending: !!visit && checked?.visit !== visit,
-    read: checked?.visit === visit ? checked?.read : undefined,
-  };
+  }, [visit, notebookId, reviseAllowed]);
+  const observed = checked?.visit === visit ? checked?.read : undefined;
+  const read =
+    observed?.state === 'ready' && observed.role === 'editor' && (!reviseAllowed || !checked?.reviseAllowed)
+      ? { ...observed, role: 'reader' as const }
+      : observed;
+  return { visit, locale, pending: !!visit && !observed, read, compareAllowed };
 }
 
 type Visit = NonNullable<ReturnType<typeof useCollaborationVisit>['visit']>;
@@ -233,7 +248,7 @@ export function KnowledgeCollaborationNotebookRoute({ notebookId }: { notebookId
 }
 
 export function KnowledgeCollaborationDocumentRoute({ address }: { address: KnowledgePrivateAddress }) {
-  const { visit, pending, read, locale } = useCollaborationVisit(address.notebookId);
+  const { visit, pending, read, locale, compareAllowed } = useCollaborationVisit(address.notebookId);
   const operations = useMemo(() => privateCollaboratorOperations(address.notebookId), [address.notebookId]);
   const resume = { kind: 'resume', ...address } as const;
   if (pending) return <KnowledgePrivateAccessEntry address={resume} locale={locale} access={{ state: 'preparing' }} />;
@@ -254,7 +269,7 @@ export function KnowledgeCollaborationDocumentRoute({ address }: { address: Know
         read: 'available',
         readOutline: 'available',
         revise: read.role === 'editor' ? 'available' : 'denied',
-        compare: read.role === 'editor' ? 'available' : 'denied',
+        compare: read.role === 'editor' && compareAllowed ? 'available' : 'denied',
         createNotebook: 'denied',
         listNotebooks: 'denied',
         createDocument: 'denied',

@@ -52,12 +52,11 @@ function projectKnowledgeRestoreSnapshot(snapshot: DocumentSnapshot): DocumentSn
 
 function previewRestorableSnapshot(document: KnowledgeExport): DocumentSnapshot {
   const projected = projectKnowledgeRestoreSnapshot(document.snapshot);
-  // UUIDs can expand short source IDs, including fragment links. Count the rewritten shape using
-  // equally sized IDs so the preview respects the canonical body limit at the destination.
+  // Use UUID-width preview IDs so the returned body matches the size and fragment links after restore.
   let next = 0;
   const remapped = remapKnowledgeCopy(projected, document.references, () => String(++next).padStart(36, '0'));
   if (Buffer.byteLength(serializeDocument(remapped.snapshot)) > MAX_DOCUMENT_BYTES) throw new DocumentTooLargeError();
-  return projected;
+  return remapped.snapshot;
 }
 
 function ownerRoute(actor: Actor, ownerId: string): number {
@@ -109,7 +108,7 @@ function preparedRestoreDocuments(
       document,
       documentId: destinations[index]!.documentId,
       revisionId: destinations[index]!.revisionId,
-      snapshot: previewRestorableSnapshot(document),
+      snapshot: projectKnowledgeRestoreSnapshot(document.snapshot),
     })),
   );
   return documents.map((document, index) => ({
@@ -143,7 +142,7 @@ export async function previewKnowledgeDocumentRestore(
       title: document.title,
       language: document.language,
       licence: document.licence,
-      snapshot: projectKnowledgeRestoreSnapshot(document.snapshot),
+      snapshot: previewRestorableSnapshot(document),
       referenceCount: document.references.length,
     },
     anchors: result.anchors,

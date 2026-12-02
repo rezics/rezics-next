@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
@@ -27,6 +28,7 @@ const audience = 'https://authenticator.api.test';
 const password = 'authenticator fixture password';
 const security = managementOperationProfile('security');
 const gate = 'gate:account_authenticator';
+const beforeAuthenticatorAdmission = new AsyncLocalStorage<(accountId: string) => Promise<void>>();
 const platformId = '00000000-0000-8000-8000-000000000000';
 const nativeMfa = ['pwd', 'otp', 'mfa'];
 const websiteCallback = issuer + '/website/callback';
@@ -91,6 +93,14 @@ beforeAll(async () => {
       barriers: createBarrierProofVerifier({ database: authPool }),
     },
   });
+  const authenticator = bindings.trustedAccess.authenticator!;
+  bindings.trustedAccess.authenticator = {
+    ...authenticator,
+    async admit(accountId, epoch, deadline) {
+      await beforeAuthenticatorAdmission.getStore()?.(accountId);
+      return authenticator.admit(accountId, epoch, deadline);
+    },
+  };
   const key = { ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)), kid: 'mfa' };
   host = await createAuthHost({
     database: authPool,
@@ -166,6 +176,14 @@ async function person(granted = true): Promise<Person> {
   await installIdentityGrants(kernelPool, accountId, accountId, ['account:manage']);
   if (granted) await installIdentityGrants(kernelPool, platformId, accountId, [gate]);
   return { accountId, email };
+}
+
+async function revokeAuthenticatorGrant(accountId: string) {
+  await kernelPool.query(
+    `DELETE FROM access.resource_grant
+     WHERE route=0 AND resource_id=$1 AND subject_kind='identity' AND subject_id=$2 AND subject_role='' AND action=$3`,
+    [platformId, accountId, gate],
+  );
 }
 
 function signin(person: Person, cookie = '', peer?: string) {
@@ -318,28 +336,50 @@ async function signinTotp(subject: Person, secret: string, peer?: string) {
 
 test('only a person with the exact platform grant can enroll, and enrollment revokes both old sessions and tokens', async () => {
   const subject = await person(false);
-  const first = sessionCookie(await signin(subject));
+  const ordinary = sessionCookie(
+    await request('/signin', { client_id: 'login', scope: [], email: subject.email, password }),
+  );
   const second = sessionCookie(await signin(subject));
+  const review = { reviewed_account_id: subject.accountId, factor_id: null };
+
+  // Unadmitted sessions and broad grants do not expose the authenticator.
+  expect((await request('/authenticator/status', {}, ordinary)).status).toBe(403);
+  expect((await request('/authenticator/status', {}, second)).status).toBe(403);
+  await installIdentityGrants(kernelPool, platformId, subject.accountId, ['gate:any']);
+  expect((await request('/authenticator/status', {}, ordinary)).status).toBe(403);
+  const needsGrant = await request('/authenticator/setup', review, second);
+  expect(needsGrant.status).toBe(403);
+  expect(await needsGrant.json()).toMatchObject({ error: 'platform_closed' });
+  await installIdentityGrants(kernelPool, platformId, subject.accountId, [gate]);
+
+  // An admitted ordinary session learns only how to enter its own security step-up.
+  const { rows: ordinarySessions } = await authPool.query<{ id: string }>(
+    'SELECT id FROM session WHERE "userId"=$1 AND "clientId"=$2',
+    [subject.accountId, 'login'],
+  );
+  expect(ordinarySessions).toHaveLength(1);
+  const advice = await request('/authenticator/status', {}, ordinary);
+  expect(advice.status).toBe(200);
+  expect(advice.headers.get('cache-control')).toBe('no-store');
+  expect(await advice.json()).toEqual({
+    account_id: subject.accountId,
+    session_id: ordinarySessions[0]!.id,
+    step_up_required: true,
+  });
+  expect((await request('/authenticator/setup', review, ordinary)).status).toBe(403);
+
+  const first = sessionCookie(await signin(subject, ordinary));
   const firstBearer = await token(first);
   const secondBearer = await token(second);
   expect(await authenticate(firstBearer)).toMatchObject({ accountId: subject.accountId });
   expect(await authenticate(secondBearer)).toMatchObject({ accountId: subject.accountId });
-  const review = { reviewed_account_id: subject.accountId, factor_id: null };
-
-  // An ordinary session and a broad platform grant each leave enrollment closed.
-  expect((await request('/authenticator/status', {}, first)).status).toBe(403);
-  await installIdentityGrants(kernelPool, platformId, subject.accountId, ['gate:any']);
-  const needsGrant = await request('/authenticator/setup', review, first);
-  expect(needsGrant.status).toBe(403);
-  expect(await needsGrant.json()).toMatchObject({ error: 'platform_closed' });
-  await installIdentityGrants(kernelPool, platformId, subject.accountId, [gate]);
   expect(await status(first)).toMatchObject({ enabled: false, factor_id: null, step_up_required: false });
 
   // An unconfirmed phone leaves the other password session unchanged.
   const { setup, confirm } = await enrollment(subject, first);
   expect((await status(second)).enabled).toBe(false);
   expect((await request('/session', undefined, second)).status).toBe(200);
-  expect((await request('/authenticator/confirm', confirm, second)).status).toBe(401);
+  expect((await request('/authenticator/confirm', confirm, second)).status).toBe(409);
   expect((await status(second)).enabled).toBe(false);
   const result = await backupCodes(await request('/authenticator/confirm', confirm, first));
   expect(result.reauthenticate).toBe(true);
@@ -425,6 +465,45 @@ test('authenticator step-up refreshes its bound session after its own proof and 
   expect((await request('/session', undefined, first)).status).toBe(401);
   expect(await (await request('/session', undefined, second)).json()).toEqual(secondBefore);
   expect((await status(second)).step_up_required).toBe(true);
+}, 120_000);
+
+test('a final Access refusal rolls back the new session, backup code and bound step-up challenge', async () => {
+  const subject = await person();
+  const { secret, codes } = await enable(subject, sessionCookie(await signin(subject)));
+  const original = await signinTotp(subject, secret);
+  const originalProof = await (await request('/session', undefined, original)).json();
+  const sessionRows = () =>
+    authPool.query<{ id: string }>('SELECT id FROM session WHERE "userId"=$1 ORDER BY id', [subject.accountId]);
+  const before = (await sessionRows()).rows;
+  expect(before).toHaveLength(1);
+
+  milliseconds += 601_000;
+  expect((await status(original)).step_up_required).toBe(true);
+  const pending = await challenge(await signin(subject, original));
+  let admissions = 0;
+  const refused = await beforeAuthenticatorAdmission.run(
+    async (accountId) => {
+      if (accountId === subject.accountId && ++admissions === 2) await revokeAuthenticatorGrant(accountId);
+    },
+    () => factor(pending, 'backup_code', codes[0], original),
+  );
+  expect(admissions).toBe(2);
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({ error: 'platform_closed' });
+  expect(refused.headers.getSetCookie()).toEqual([]);
+  expect((await sessionRows()).rows).toEqual(before);
+  const preserved = await request('/session', undefined, original);
+  expect(preserved.status).toBe(200);
+  expect(await preserved.json()).toEqual(originalProof);
+
+  await installIdentityGrants(kernelPool, platformId, subject.accountId, [gate]);
+  const completed = await factor(pending, 'backup_code', codes[0], original);
+  const renewed = sessionCookie(completed);
+  expect(await completed.json()).toMatchObject({ auth_time: Math.floor(milliseconds / 1000), amr: nativeMfa });
+  expect((await status(renewed)).step_up_required).toBe(false);
+  expect((await request('/session', undefined, original)).status).toBe(401);
+  const other = await challenge(await signin(subject));
+  expect((await factor(other, 'backup_code', codes[0])).status).toBe(401);
 }, 120_000);
 
 test('rotating backup codes makes old codes unusable while the new set signs in', async () => {
@@ -535,11 +614,7 @@ test('revoking the exact grant closes settings for an enrolled actor without cle
   const cookie = await signinTotp(subject, secret);
   const factorBeforeRevocation = await status(cookie);
   const pending = await challenge(await signin(subject));
-  await kernelPool.query(
-    `DELETE FROM access.resource_grant
-     WHERE route=0 AND resource_id=$1 AND subject_kind='identity' AND subject_id=$2 AND subject_role='' AND action=$3`,
-    [platformId, subject.accountId, gate],
-  );
+  await revokeAuthenticatorGrant(subject.accountId);
   expect((await request('/authenticator/status', {}, cookie)).status).toBe(403);
   nextStep();
   const rotation = await request(

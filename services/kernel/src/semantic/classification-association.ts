@@ -104,12 +104,7 @@ export async function readCurrentClassificationAssociation(input: {
           subject_id: input.subjectId,
           candidate_id: input.associationId,
         });
-        if (
-          !candidate ||
-          candidate.candidateId !== input.associationId ||
-          candidate.relation ||
-          typeof candidate.property !== 'string'
-        )
+        if (!candidate || candidate.candidateId !== input.associationId || typeof candidate.property !== 'string')
           return reject();
         const revision = Number(candidate.revision);
         if (!Number.isSafeInteger(revision) || revision < 1 || typeof candidate.release !== 'string') return reject();

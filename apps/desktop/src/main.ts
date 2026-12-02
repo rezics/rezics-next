@@ -652,7 +652,10 @@ function start(): (route?: LaunchRoute) => void {
     window.on('move', saveGeometry);
     window.on('maximize', saveGeometry);
     window.on('unmaximize', saveGeometry);
-    window.on('focus', updateVisibleView);
+    window.on('focus', () => {
+      offlineBooks.checkExpiration();
+      updateVisibleView();
+    });
     window.on('close', () => {
       saveGeometry();
       clearTimeout(checkpointTimer);

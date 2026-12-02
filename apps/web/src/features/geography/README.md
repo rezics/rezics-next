@@ -1,0 +1,34 @@
+# Geography in Web
+
+[Geo](../../../../../docs/geo.md) owns coordinate spaces, native disclosure, adopted versions and query meaning.
+The signed-in Geography route uses the shared native exposure observation. Subject and Zone pages mount the same
+Subject map entry after one exact admitted location read. The route requests a fresh page for the current viewer.
+Changing viewer retires the visit. A grant denial clears the map and list and rechecks native exposure.
+
+Each page of the result list is the overlay's data source. Native geographic windows supply the default and nearby
+results. Search owns text, layer and administrative-area filtering and supplies the exact admitted location version
+for each ordered result. The batch join must return that version. Zone composition supplies its own admitted cohort
+for configured map views. An exact Zone Subject link also rechecks the Zone's native page admission.
+
+Map navigation writes its camera, exact selected location version and native page position to the address.
+Copied map links omit the viewer-bound continuation. A new viewport query starts
+when the reader chooses **Search this area**. Subject links use normal route history, so going back reopens the
+same address and reauthorizes the result. MapLibre and its same-origin Worker load inside the admitted workspace.
+The background uses the installed [regional basemap](../../../../../tools/geo-basemap/README.md) with its licensed
+attribution. Map movement selects a released region by viewport. An uncovered viewport can still show native
+result geometry, and the list remains available when the renderer fails.
+
+Nearby uses the map center or asks the browser once after the reader chooses **Use device location**.
+Device coordinates live in the POST body for that query. The client keeps them out of the route, copied links,
+browser storage, browser query cache, basemap, and saved subscriptions. A late fix is ignored after a viewer or
+visit change. The map may center on an admitted result. Area subscriptions open their own native surface from an
+exact administrative area. The hosted Android WebView uses its system location prompt after the same control.
+Electron uses the same map-center and text queries under its current location policy.
+
+Location source links use the current place record whose geometry version matches the selected placement.
+Candidate review has its own management grant. It reads an exact proposal receipt and displays the source,
+recorded names/address, offered points and parent claims. Adoption pins the expected current version and keeps
+the same idempotency key and selections for an explicit retry when the result is unavailable.
+
+The shared Storybook journeys exercise the browser workspace with controlled transport. Native access, installed
+basemap, and hosted desktop/mobile shell verification require separate installed fixtures.
