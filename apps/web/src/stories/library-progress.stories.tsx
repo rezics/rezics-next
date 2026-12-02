@@ -15,6 +15,7 @@ import {
   libraryProgressStoryLongSubjectLabel,
   libraryProgressStoryNextCursor,
   libraryProgressStoryRequestCursor,
+  originalHistorySessionId,
   setLibraryProgressStoryMode,
   type LibraryProgressStoryMode,
 } from '../kernel/fake/library-progress-story';
@@ -36,8 +37,24 @@ function ProgressStory(mode: LibraryProgressStoryMode, path: string = pagePaths[
 }
 export const SignedIn: Story = {
   name: 'Owner',
-  play: libraryProgressReady,
-  render: () => ProgressStory('recorded'),
+  beforeEach: () => () => setLibraryProgressStoryMode('recorded'),
+  render: () => ProgressStory('owner-index'),
+  play: async (context) => {
+    await libraryProgressReady(context);
+    const view = within(context.canvasElement);
+    const row = context.canvasElement.querySelector<HTMLElement>(
+      `[data-progress-session-id="${originalHistorySessionId}"]`,
+    )!;
+    const link = within(row).getByRole('link', { name: 'Kokoro', exact: true });
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/library/progress/${originalHistorySessionId}`);
+    await expect(context.canvasElement.querySelectorAll('[data-progress-session-id]')).toHaveLength(1);
+    await userEvent.click(link);
+    await expect(await view.findByRole('button', { name: m.library_journal_edit_entry() })).toBeVisible();
+    const history = await view.findByRole('region', { name: m.library_progress_changes() });
+    await expect(within(history).getByText('Part 2, chapter 14')).toBeVisible();
+    await userEvent.click(await view.findByRole('link', { name: m.library_progress_return_to_progress() }));
+    await view.findByRole('link', { name: 'Kokoro', exact: true });
+  },
 };
 
 export const ExposureOpen: Story = exposureStory(pagePaths['library-progress']);
