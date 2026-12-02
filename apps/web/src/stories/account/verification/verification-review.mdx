@@ -1,0 +1,16 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import * as Review from './verification-review.stories';
+
+<Meta of={Review} />
+
+# Verification review
+
+Open the [pending review](?path=/story/pages-account-verification-review--pending), then open the evidence to
+read the supplied claim. Starting a decision brings up a confirmation before the request is sent. Choose a
+different queue response in Controls to inspect loading, an empty queue, platform preparation, access denial
+or a read error. The catalogue supplies these responses through the existing fake kernel.
+
+Follow **Verification status** in the canvas to inspect the same request's account status. The
+[separate Verification Status example](?path=/story/pages-account-verification-status--pending) opens its own
+fixture. [Resume Decision](?path=/story/pages-account-verification-review--resume-decision) opens with a locally
+saved decision ready for explicit review and retry.
