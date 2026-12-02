@@ -903,6 +903,7 @@ export function CopyForm({
 }
 
 export function CopyRow({
+  as = 'li',
   copy,
   onEdit,
   ratio,
@@ -910,6 +911,7 @@ export function CopyRow({
   showReadingContext = true,
   comparison,
 }: {
+  as?: 'li' | 'div';
   copy: CopyItem;
   onEdit?: (launcher: HTMLButtonElement | null) => void;
   ratio: CoverRatio;
@@ -941,6 +943,7 @@ export function CopyRow({
     '';
   return (
     <ContentItem
+      as={as}
       title={title}
       {...(localizedTitle?.lang === undefined ? {} : { titleLang: localizedTitle.lang })}
       {...(href ? { href } : {})}

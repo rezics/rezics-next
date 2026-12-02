@@ -76,6 +76,7 @@ Browser acceptance is pending.
 | Route and journey | CSF exports | Story IDs |
 | --- | --- | --- |
 | Auth `/signup`, registration advice, field validation, pending submission, verification retry and acknowledged creation | apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#Ready, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#FieldErrors, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#CreationPending, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#VerificationFailure, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#CreationAcknowledged, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#AdviceRetry | `pages-account-sign-up--ready`, `pages-account-sign-up--field-errors`, `pages-account-sign-up--creation-pending`, `pages-account-sign-up--verification-failure`, `pages-account-sign-up--creation-acknowledged`, `pages-account-sign-up--advice-retry` |
+| Auth `/signup`, preserve the authorized continuation and account-switch addresses for a viewer who already has a session | apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#AlreadySignedIn | `pages-account-sign-up--already-signed-in` |
 | Web `/drafts`, private inventory, empty, exact resume retry and viewer mismatch | apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#Inventory, apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#Empty, apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#ResumeRecovery, apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#ViewerMismatch | `pages-community-own-drafts--inventory`, `pages-community-own-drafts--empty`, `pages-community-own-drafts--resume-recovery`, `pages-community-own-drafts--viewer-mismatch` |
 | Shared `/settings#display`, Library type discovery and unsaved layout draft | apps/web/src/stories/account/preferences/settings-shelf-defaults.stories.tsx#TypeLayoutDraft | `pages-account-settings-shelf-defaults--type-layout-draft` |
 | Web `/books/$id/read`, direct publication selection and resuming an exact member checkpoint | apps/web/src/stories/book/reader/installed-reader.stories.tsx#PublicationSelection, apps/web/src/stories/book/reader/installed-reader.stories.tsx#ContinueReading | `pages-book-installed-reader--publication-selection`, `pages-book-installed-reader--continue-reading` |
@@ -113,12 +114,14 @@ new entries and retained the seven Check-in IDs. Browser acceptance is pending.
 
 | Route and journey | CSF exports | Story IDs |
 | --- | --- | --- |
+| Web `/collections/$id`, share the selected occurrence from the ordinary public Collection and open the copied address | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#ShareFromCollection | `pages-collection-exact-member-share--share-from-collection` |
 | Web `/collections/$id/members/$memberId`, copy and return to one occurrence among duplicates, with concealed missing and restricted addresses | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#ReadExactOccurrence, apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#MissingOccurrence, apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#RestrictedCollection | `pages-collection-exact-member-share--read-exact-occurrence`, `pages-collection-exact-member-share--missing-occurrence`, `pages-collection-exact-member-share--restricted-collection` |
 | Shared `/settings#account`, recover the initial session read and recheck the session after an unconfirmed sign-out POST | apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#RetryInitialSession, apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#ReviewSessionAfterSignOutPost | `pages-account-settings-installed-recovery--retry-initial-session`, `pages-account-settings-installed-recovery--review-session-after-sign-out-post` |
 
 Collection requests use a synthetic fixture at the anonymous point-read boundary. Settings uses the installed
-session guard and recovery control. The sign-out story captures the native form submission in the iframe.
-Browser acceptance, including the full sign-out redirect, is pending.
+session guard and recovery control. The initial session retry passed in Chromium at `desktop1280` and
+`phone390` on the published `757b0a88dd44` build. The sign-out story captures the native form submission in
+the iframe. The full sign-out redirect requires a product browser check.
 
 ## Subject Sources visit
 
