@@ -1,5 +1,6 @@
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
+import type { RealmThreadTagRoutes } from './realm-thread-tags.ts';
 import type {
   ActivationReconciliation,
   EditorialHead,
@@ -39,6 +40,7 @@ export {
   withPlatformClosedRecognition,
 } from './platform-closed.ts';
 
+export type { RealmThreadTagPage, RealmThreadTagQuery } from './realm-thread-tags.ts';
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
 export type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
@@ -186,6 +188,7 @@ type SharedRoutes<Mounted, Original> = Original extends { body: unknown; respons
 
 // Many modules inherit subjectRoutes. Intersecting their repeated anonymous 422 unions grows exponentially.
 type SubjectRoutes = SharedRoutes<Routes['subjects'], ReturnType<typeof subjectRoutes>['~Routes']['v1']['subjects']>;
+type InstalledRealmRoutes = SharedRoutes<Routes['realms'] & RealmThreadTagRoutes, Routes['realms']>;
 type InstalledZoneRoutes = SharedRoutes<Routes['zones'] & ZoneSubjectListRoutes, Routes['zones']>;
 // Fill only missing hosted methods from the emitted owner factory; mounted declarations always take precedence.
 type HostedActivationRoutes = ReturnType<typeof hostedPublicationActivationRoutes>['~Routes']['v1']['hostedCatalogues'];
@@ -241,8 +244,9 @@ type ClientApp = Elysia<
   DefaultMetadata,
   {
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
-      ? Omit<Routes, 'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues'> & {
+      ? Omit<Routes, 'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues' | 'realms'> & {
           subjects: SubjectRoutes;
+          realms: InstalledRealmRoutes;
           zones: InstalledZoneRoutes;
           definitions: InstalledDefinitionRoutes;
           feedItems: InstalledFeedRoutes;
