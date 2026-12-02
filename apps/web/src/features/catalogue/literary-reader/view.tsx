@@ -139,7 +139,7 @@ export function LiteraryReader({
     view === 'contents' ? m.subject_contents({}, o) : view === 'editions' ? m.subject_editions({}, o) : undefined;
   const headingText = retired
     ? m.literary_reader_title({}, o)
-    : composed
+    : composed && !compactContents
       ? (viewLabel ?? m.literary_reader_title({}, o))
       : title;
   return (
@@ -159,7 +159,7 @@ export function LiteraryReader({
           ref={heading}
           id="literary-reader-title"
           tabIndex={-1}
-          lang={!composed && !retired ? identity.title.lang : undefined}
+          lang={(!composed || compactContents) && !retired ? identity.title.lang : undefined}
           className={compactContents && !retired ? 'sr-only focus:not-sr-only' : style.heading}
         >
           {headingText}

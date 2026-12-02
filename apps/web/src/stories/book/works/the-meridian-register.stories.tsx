@@ -188,7 +188,7 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
   tags: ['interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
   play: async (context) => {
-    await catalogueStoryReady(context, novelCatalogueStress, 'contents');
+    await atView(context, 'contents');
     const { canvasElement } = context;
     const canvas = within(canvasElement);
     const firstVolume = catalogueStressVolumeSubject(novelCatalogueStress, 1);
@@ -240,7 +240,7 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
     await expect(readerReturn).toHaveAttribute('href', returnAddress);
     await userEvent.click(readerReturn);
 
-    await catalogueStoryReady(context, novelCatalogueStress, 'contents');
+    await atView(context, 'contents');
     const returned = await canvas.findByRole('link', { name: volume.label, exact: true });
     await expect(returned).toHaveAttribute('id', originalRow.id);
     await expect(volumeOrder(canvasElement)).toEqual(ranked);
