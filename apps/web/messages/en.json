@@ -4120,6 +4120,8 @@
   "geography_basemap_unavailable": "No basemap is available for this view.",
   "geography_check_access": "Check access again",
   "geography_cities": "Cities",
+  "geography_cluster_results": "{count} matching locations",
+  "geography_cluster_scope": "Groups summarize all matching locations in this map view.",
   "geography_clear": "Clear filters",
   "geography_copy_link": "Copy map link",
   "geography_details_failed": "Could not load location details.",
