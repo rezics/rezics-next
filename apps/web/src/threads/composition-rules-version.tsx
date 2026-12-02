@@ -24,7 +24,7 @@ export function CompositionRulesVersionNotice({
     return null;
 
   return (
-    <div role="status" className="space-y-2 rounded-xl border border-border bg-muted/50 p-3">
+    <div role="status" className="space-y-2 rounded-xl bg-muted/50 p-3">
       <p className="text-sm text-muted-foreground">{m.composition_destination_rules_changed()}</p>
       <Button
         ref={triggerRef}

@@ -120,7 +120,7 @@ export function KnowledgeTransferEntry({
         {m.knowledge_transfer_heading({}, options)}
       </h2>
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)]">
-        <section className="min-w-0 space-y-4 rounded-md border border-border p-4 sm:p-5">
+        <section className="min-w-0 space-y-4">
           <div className="min-w-0 space-y-2">
             <p className="text-sm font-medium">
               {source.representation === 'public'
@@ -175,7 +175,7 @@ export function KnowledgeTransferEntry({
             tabIndex={-1}
             aria-labelledby={`${heading}-destination`}
             aria-busy={busy}
-            className="min-w-0 space-y-4 rounded-md border border-border p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-5"
+            className="min-w-0 space-y-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
             <div className="min-w-0 space-y-3">
               <h3 id={`${heading}-destination`} className="break-words font-semibold">

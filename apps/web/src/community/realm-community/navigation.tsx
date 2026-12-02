@@ -23,7 +23,7 @@ export function CommunitySectionNavigation({
     <nav
       aria-labelledby={headingId}
       data-slot="community-section-navigation"
-      className="grid min-w-0 gap-2 rounded-xl border border-border bg-muted/30 p-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)] sm:items-start sm:gap-4 sm:p-4"
+      className="grid min-w-0 gap-2 rounded-xl bg-muted/40 p-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)] sm:items-start sm:gap-4 sm:p-4"
     >
       <p id={headingId} className="min-w-0 text-xs font-semibold text-muted-foreground">
         {m.community_page_navigation()}

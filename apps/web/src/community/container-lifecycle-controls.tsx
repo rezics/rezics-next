@@ -351,7 +351,7 @@ function LifecycleControlsView({
             </ContentItemHeading>
             {recovery ? null : <p className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">{title}</p>}
           </div>
-          <div className="min-w-0 space-y-2 rounded-xl border bg-muted/40 p-4">
+          <div className="min-w-0 space-y-2 rounded-xl bg-muted/40 p-4">
             <p ref={readStatusRef} tabIndex={-1} role="status" className="text-sm font-medium [overflow-wrap:anywhere]">
               {readMessage(state)}
             </p>
@@ -409,7 +409,7 @@ function LifecycleControlsView({
               </div>
             ) : null}
             {state.outcome === 'uncertain' ? (
-              <div role="alert" className="space-y-1 rounded-xl border border-border p-4 text-sm">
+              <div role="alert" className="space-y-1 rounded-xl bg-muted/40 p-4 text-sm">
                 {state.intent ? (
                   <p className="font-medium [overflow-wrap:anywhere]">
                     {state.intent.action === 'remove'
@@ -422,7 +422,7 @@ function LifecycleControlsView({
               </div>
             ) : null}
             {state.outcome === 'conflict' ? (
-              <div role="alert" className="space-y-1 rounded-xl border border-border p-4 text-sm">
+              <div role="alert" className="space-y-1 rounded-xl bg-muted/40 p-4 text-sm">
                 {state.intent ? (
                   <p className="font-medium [overflow-wrap:anywhere]">
                     {state.intent.action === 'remove'
@@ -463,7 +463,7 @@ function LifecycleControlsView({
           </div>
         ) : null}
         {presentation.canRetry ? (
-          <div className="space-y-2 rounded-xl border p-4">
+          <div className="space-y-2">
             {state.intent ? (
               <p className="text-sm font-medium [overflow-wrap:anywhere]">
                 {state.intent.action === 'remove' ? m.container_lifecycle_remove() : m.container_lifecycle_restore()} ·{' '}
@@ -492,7 +492,7 @@ function LifecycleControlsView({
           </div>
         ) : null}
         {showFreshActions ? (
-          <div className="min-w-0 space-y-4 rounded-xl border p-4">
+          <div className="min-w-0 space-y-4">
             {actions.includes('remove') ? (
               <Field>
                 <FieldLabel htmlFor={`${id}-reason`}>{m.container_lifecycle_reason()}</FieldLabel>

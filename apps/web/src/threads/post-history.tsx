@@ -507,7 +507,7 @@ function HistoryDisclosure({
         hidden={!open}
         role="region"
         aria-label={m.thread_history_heading()}
-        className="order-last mt-3 min-w-0 basis-full space-y-4 rounded-xl border border-border/70 bg-card p-4 [overflow-wrap:anywhere] sm:p-5"
+        className="order-last mt-3 min-w-0 basis-full space-y-4 rounded-xl bg-muted/40 p-4 [overflow-wrap:anywhere] sm:p-5"
       >
         <ContentItemHeading level={3} className="text-base font-semibold">
           {m.thread_history_heading()}

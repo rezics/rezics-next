@@ -1053,7 +1053,7 @@ function RealmBansVisit({
         </p>
       ) : null}
       {view.state !== 'ready' ? (
-        <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+        <div className="space-y-3 rounded-xl bg-muted/40 p-4">
           <p role="status" className="text-sm text-muted-foreground">
             {readMessage(view.state)}
           </p>
@@ -1082,7 +1082,7 @@ function RealmBansVisit({
             {view.page.items.length === 0 ? (
               <p className="text-sm text-muted-foreground">{m.realm_bans_empty()}</p>
             ) : (
-              <ul aria-label={m.realm_bans_current()} className="min-w-0 rounded-xl border px-3 sm:px-1">
+              <ul role="list" aria-label={m.realm_bans_current()} className="min-w-0">
                 {view.page.items.map((ban) => (
                   <ManagementRow
                     key={ban.accountId}
@@ -1222,7 +1222,7 @@ function RealmBansVisit({
               <p className="text-sm text-muted-foreground">{m.realm_bans_history_discarded()}</p>
             ) : null}
           </section>
-          <details className="min-w-0 rounded-xl border px-4 py-3">
+          <details className="min-w-0 border-t border-border pt-3">
             <NativeDisclosureSummary
               id={`${id}-authoring-context`}
               className="cursor-pointer content-center whitespace-normal wrap-anywhere font-semibold"
@@ -1403,7 +1403,7 @@ function RealmBansVisit({
               </form>
             </section>
           </details>
-          <details className="min-w-0 rounded-xl border px-4 py-3">
+          <details className="min-w-0 border-t border-border pt-3">
             <NativeDisclosureSummary className="cursor-pointer content-center whitespace-normal wrap-anywhere font-semibold">
               {m.realm_bans_inspect_heading()}
             </NativeDisclosureSummary>
@@ -1447,7 +1447,7 @@ function RealmBansVisit({
           {selectedMember && selectedMember.realmId === realmId ? (
             <section
               aria-labelledby={`${id}-selected-member-heading`}
-              className="min-w-0 space-y-3 rounded-xl border p-4"
+              className="min-w-0 space-y-3 rounded-xl bg-muted/40 p-4"
             >
               <h3 id={`${id}-selected-member-heading`} className="font-semibold">
                 {m.realm_members_inspection()}

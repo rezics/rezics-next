@@ -54,7 +54,7 @@ export function ThreadReplyComposer({
       replyContext={
         parentId === null || !canSubmit ? null : (
           <div
-            className="mb-4 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]"
+            className="mb-4 flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-muted/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
             role="status"
             aria-atomic="true"
           >

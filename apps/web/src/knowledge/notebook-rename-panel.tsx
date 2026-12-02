@@ -225,7 +225,7 @@ function NotebookRenameVisit({
   const canClose = state.stage !== 'sending' && state.stage !== 'uncertain';
   const draftLabel = m.knowledge_private_notebook_title({}, options);
   return (
-    <section aria-labelledby={headingId} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
+    <section aria-labelledby={headingId} className="min-w-0 space-y-3">
       <h2 id={headingId} ref={heading} tabIndex={-1} className="text-base font-semibold">
         {m.knowledge_notebook_rename_open({}, options)}
       </h2>

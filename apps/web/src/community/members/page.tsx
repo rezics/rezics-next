@@ -230,10 +230,7 @@ export function RealmMembersPage({
         </ManagementNotice>
       ) : null}
       {read.kind === 'ready' && !selection ? (
-        <form
-          className="flex max-w-2xl flex-wrap items-end gap-3 rounded-xl border bg-muted/20 p-4"
-          onSubmit={inspectAccount}
-        >
+        <form className="flex max-w-2xl flex-wrap items-end gap-3" onSubmit={inspectAccount}>
           <div className="min-w-0 flex-1 basis-64 space-y-2">
             <label htmlFor={`${id}-account`} className="text-sm font-medium">
               {m.realm_bans_inspect_account()}
@@ -265,7 +262,7 @@ export function RealmMembersPage({
       {selection && selected ? (
         <section
           aria-labelledby={`${id}-inspection`}
-          className="space-y-5 rounded-xl border p-4"
+          className="space-y-5"
           onKeyDown={(event) => {
             if (event.key === 'Escape' && !snapshot.removing) {
               event.preventDefault();
@@ -393,7 +390,7 @@ export function RealmMembersPage({
       ) : read.kind === 'ready' ? (
         <section aria-labelledby={id} className="space-y-5">
           {read.page.rows.length ? (
-            <ul className="min-w-0 rounded-xl border px-3 sm:px-1">
+            <ul role="list" className="min-w-0">
               {read.page.rows.map((row, index) => (
                 <ManagementRow
                   key={row.kind === 'concealed' ? `concealed-${index}` : row.identity.accountId}

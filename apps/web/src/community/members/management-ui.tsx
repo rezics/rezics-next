@@ -104,7 +104,7 @@ export function ManagementNotice({ children, role = 'status', ...props }: Compon
     <div
       role={role}
       {...props}
-      className={`min-w-0 space-y-3 rounded-lg border bg-muted/20 p-4 text-sm leading-6 ${props.className ?? ''}`}
+      className={`min-w-0 space-y-3 rounded-lg bg-muted/40 p-4 text-sm leading-6 ${props.className ?? ''}`}
     >
       {children}
     </div>
@@ -128,7 +128,7 @@ export function ManagementReview({
       role="group"
       aria-label={title}
       {...props}
-      className={`min-w-0 space-y-4 rounded-xl border bg-background p-4 sm:p-5 ${destructive ? 'border-destructive/40' : ''} ${props.className ?? ''}`}
+      className={`min-w-0 space-y-4 rounded-xl bg-muted/40 p-4 sm:p-5 ${destructive ? 'border border-destructive/40' : ''} ${props.className ?? ''}`}
     >
       {!props['aria-labelledby'] ? <p className="font-semibold leading-6">{title}</p> : null}
       <div className="min-w-0 space-y-3 text-sm leading-6">{children}</div>

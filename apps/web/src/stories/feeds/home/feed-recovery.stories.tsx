@@ -67,7 +67,7 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
   return (
     <QueryClientProvider client={client}>
       <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-8">
-        <aside aria-label="Prepared recovery scenarios" className="space-y-3 rounded-lg border border-border p-3">
+        <aside aria-label="Prepared recovery scenarios" className="space-y-3">
           <p>Prepared feed recovery scenarios. No native requests or native acceptance evidence.</p>
           <label className="grid gap-1 text-sm">
             Prepared state

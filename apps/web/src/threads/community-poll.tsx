@@ -188,11 +188,7 @@ export function CommunityPoll({
     : null;
 
   return (
-    <section
-      aria-labelledby={heading}
-      aria-busy={busy}
-      className="space-y-3 rounded-xl border border-border/70 bg-card p-4"
-    >
+    <section aria-labelledby={heading} aria-busy={busy} className="min-w-0 space-y-3">
       <div className="space-y-1">
         <h2 id={heading} className="font-semibold">
           {poll.question}
@@ -205,12 +201,9 @@ export function CommunityPoll({
       </div>
       <fieldset disabled={!ballot || busy || retry}>
         <legend className="sr-only">{m.thread_poll_heading()}</legend>
-        <ul className="space-y-2" aria-label={m.thread_poll_results()}>
+        <ul role="list" className="divide-y divide-border" aria-label={m.thread_poll_results()}>
           {poll.options.map((option) => (
-            <li
-              key={option.id}
-              className="flex min-w-0 items-center gap-3 rounded-md border border-border/70 px-3 py-2"
-            >
+            <li key={option.id} className="flex min-w-0 items-center gap-3 py-2">
               {ballot ? (
                 <input
                   className="shrink-0 accent-primary"

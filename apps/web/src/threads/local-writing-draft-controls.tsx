@@ -141,7 +141,7 @@ export function LocalWritingDraftControls({
   return (
     <div
       ref={host}
-      className="mt-5 min-w-0 space-y-3 rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"
+      className="mt-5 min-w-0 space-y-3 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]"
       aria-label={m.thread_draft_heading()}
     >
       <h3 className="font-medium">{m.thread_draft_heading()}</h3>

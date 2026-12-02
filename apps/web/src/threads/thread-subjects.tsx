@@ -49,7 +49,7 @@ export function ThreadSubjects({ subjects }: { subjects: readonly ThreadSubject[
   return titled.length <= 4 ? (
     list
   ) : (
-    <details className="min-w-0 rounded-lg border border-border px-3">
+    <details className="min-w-0">
       <NativeDisclosureSummary className="cursor-pointer py-3 text-sm font-medium focus-visible:outline-ring">
         {m.thread_subjects_heading()} ({titled.length})
       </NativeDisclosureSummary>

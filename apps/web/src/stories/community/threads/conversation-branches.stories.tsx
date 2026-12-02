@@ -77,7 +77,7 @@ function PreparedReading({ boundaryStates = false }: { boundaryStates?: boolean 
   const supplied = boundaryStates ? boundaries : page;
   return (
     <div className="min-h-screen bg-background p-3 text-foreground sm:p-6">
-      <p className="mx-auto mb-4 max-w-3xl rounded-lg border p-3 text-sm">
+      <p className="mx-auto mb-4 max-w-3xl text-sm text-muted-foreground">
         Prepared reply-branch fixture — supplied rows only
       </p>
       <ThreadReading

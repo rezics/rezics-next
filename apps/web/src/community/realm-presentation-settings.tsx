@@ -82,7 +82,7 @@ function ImagePreview({
   return (
     <div className="space-y-2">
       <div
-        className={`flex items-center justify-center overflow-hidden border bg-muted text-2xl font-semibold text-muted-foreground ${banner ? 'aspect-[3/1] w-full rounded-xl' : 'size-20 rounded-2xl'}`}
+        className={`flex items-center justify-center overflow-hidden bg-muted text-2xl font-semibold text-muted-foreground ${banner ? 'aspect-[3/1] w-full rounded-xl' : 'size-20 rounded-2xl'}`}
         style={value?.placeholder ? { backgroundColor: value.placeholder.color } : undefined}
       >
         {src ? (
@@ -487,7 +487,7 @@ export function RealmAppearanceSettings({
   if (read.kind === 'hidden') {
     return withDeparture(
       state.draft ? (
-        <section aria-labelledby={`${ids}-heading`} className="space-y-4 rounded-2xl border p-4 sm:p-6">
+        <section aria-labelledby={`${ids}-heading`} className="space-y-4">
           {heading}
           <p role="alert">{m.community_management_denied()}</p>
           <Button
@@ -507,7 +507,7 @@ export function RealmAppearanceSettings({
     return withDeparture(null);
   if (read.kind !== 'ready' || !state.draft)
     return withDeparture(
-      <section aria-labelledby={`${ids}-heading`} className="space-y-4 rounded-2xl border p-4 sm:p-6">
+      <section aria-labelledby={`${ids}-heading`} className="space-y-4">
         {heading}
         <p role="status">{m.realm_appearance_unavailable()}</p>
         <Button
@@ -600,11 +600,7 @@ export function RealmAppearanceSettings({
   function referenceEditor(slot: RealmImageSlot | 'rules') {
     if (!selection || selection.slot !== slot) return null;
     return (
-      <fieldset
-        className="min-w-0 space-y-4 rounded-xl border p-4"
-        aria-busy={selection.busy}
-        data-appearance-selection={slot}
-      >
+      <fieldset className="min-w-0 space-y-4" aria-busy={selection.busy} data-appearance-selection={slot}>
         <legend className="max-w-full px-2 font-medium [overflow-wrap:anywhere]">{appearanceLabel(slot)}</legend>
         <p className="text-sm text-muted-foreground">
           {m.realm_appearance_selection_for({ slot: appearanceLabel(slot), realm: snapshot.title })}
@@ -808,7 +804,7 @@ export function RealmAppearanceSettings({
         key={slot}
         role="group"
         aria-labelledby={ids + '-' + slot + '-heading'}
-        className="min-w-0 space-y-4 rounded-xl border p-4"
+        className="min-w-0 space-y-4"
         data-appearance-slot={slot}
       >
         <h3 id={ids + '-' + slot + '-heading'} className="font-medium">
@@ -897,7 +893,7 @@ export function RealmAppearanceSettings({
       <div
         role="group"
         aria-labelledby={ids + '-rules-heading'}
-        className="min-w-0 space-y-4 rounded-xl border p-4 sm:col-span-2"
+        className="min-w-0 space-y-4 sm:col-span-2"
         data-appearance-slot="rules"
       >
         <h3 id={ids + '-rules-heading'} className="font-medium">
@@ -956,11 +952,7 @@ export function RealmAppearanceSettings({
   }
   const hasDraftWork = realmAppearanceHasUnsavedChanges(state, departureBaseline);
   return withDeparture(
-    <section
-      aria-labelledby={ids + '-heading'}
-      className="space-y-6 rounded-2xl border p-4 sm:p-6"
-      data-appearance-workspace
-    >
+    <section aria-labelledby={ids + '-heading'} className="space-y-6" data-appearance-workspace>
       {heading}
       <p className="text-sm text-muted-foreground">
         {snapshot.canManage ? m.realm_appearance_intro() : m.realm_appearance_readonly()}
@@ -973,8 +965,8 @@ export function RealmAppearanceSettings({
       <section
         aria-labelledby={ids + '-save-heading'}
         className={
-          'min-w-0 space-y-4 rounded-xl border p-4 sm:p-5 ' +
-          (hasDraftWork ? 'border-primary/50 bg-primary/5' : 'bg-muted/20')
+          'min-w-0 space-y-4 rounded-xl p-4 sm:p-5 ' +
+          (hasDraftWork ? 'border border-primary/50 bg-primary/5' : 'bg-muted/40')
         }
         data-appearance-save
         data-dirty={hasDraftWork}
@@ -1019,7 +1011,7 @@ export function RealmAppearanceSettings({
                 <div className="grid min-w-0 gap-4 md:grid-cols-2">
                   <section
                     aria-labelledby={ids + '-conflict-current'}
-                    className="min-w-0 space-y-3 rounded-lg border p-3"
+                    className="min-w-0 space-y-3 border-t border-border pt-3"
                     data-conflict-current
                   >
                     <h5 id={ids + '-conflict-current'} className="font-medium">
@@ -1040,7 +1032,7 @@ export function RealmAppearanceSettings({
                   </section>
                   <section
                     aria-labelledby={ids + '-conflict-draft'}
-                    className="min-w-0 space-y-3 rounded-lg border p-3"
+                    className="min-w-0 space-y-3 border-t border-border pt-3"
                     data-conflict-draft
                   >
                     <h5 id={ids + '-conflict-draft'} className="font-medium">

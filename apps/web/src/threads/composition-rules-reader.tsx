@@ -53,7 +53,7 @@ export function CompositionRulesReader({
       id={id}
       aria-labelledby={headingId}
       onKeyDown={handleKeyDown}
-      className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+      className="min-w-0 space-y-5 rounded-xl bg-card p-4 sm:p-6 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
       data-slot="composition-rules-reader"
     >
       <header className="flex min-w-0 items-start justify-between gap-3">

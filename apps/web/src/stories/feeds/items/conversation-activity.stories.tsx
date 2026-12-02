@@ -46,7 +46,7 @@ function ConversationActivityCards({ state }: { state: State }) {
         </p>
       </header>
       <div className="grid min-w-0 gap-6 lg:grid-cols-2">
-        <section aria-label="Home discussion" className="min-w-0 rounded-lg border p-4">
+        <section aria-label="Home discussion" className="min-w-0 border-t border-border pt-4">
           <FeedResults
             regionLabel="Home"
             itemHeadingLevel={2}
@@ -76,7 +76,7 @@ function ConversationActivityCards({ state }: { state: State }) {
             })}
           />
         </section>
-        <section aria-label="Subject discussion" className="min-w-0 rounded-lg border p-4">
+        <section aria-label="Subject discussion" className="min-w-0 border-t border-border pt-4">
           <article className="min-w-0 space-y-3">
             <h2 className="break-words text-lg font-semibold">
               <a className="text-primary underline underline-offset-4" href={destination}>

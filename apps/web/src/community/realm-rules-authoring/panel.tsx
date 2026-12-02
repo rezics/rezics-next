@@ -124,7 +124,7 @@ function CurrentRules({
       </dl>
       <div
         lang={current.language ?? undefined}
-        className="max-h-96 min-w-0 overflow-auto break-words rounded-lg border bg-background p-3"
+        className="max-h-96 min-w-0 overflow-auto break-words rounded-lg bg-muted/40 p-3"
       >
         <DocumentBody
           document={current.body}
@@ -402,7 +402,7 @@ export function RealmRulesAuthoringPanel({
   const candidateReference = published ? { postId: published.postId, revisionId: published.revisionId } : null;
 
   return (
-    <section className="space-y-3 rounded-xl border p-4" aria-labelledby={ids + '-heading'} data-rules-authoring>
+    <section className="space-y-3" aria-labelledby={ids + '-heading'} data-rules-authoring>
       <h3 id={ids + '-heading'} className="font-medium">
         {m.realm_rules_authoring_open()}
       </h3>
@@ -479,7 +479,7 @@ export function RealmRulesAuthoringPanel({
           ) : null}
 
           {mode === 'create' ? (
-            <section className="min-w-0 space-y-4 rounded-xl border p-4" aria-labelledby={ids + '-create-title'}>
+            <section className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={ids + '-create-title'}>
               <h4 id={ids + '-create-title'} className="font-medium">
                 {m.board_start_thread()}
               </h4>
@@ -525,7 +525,7 @@ export function RealmRulesAuthoringPanel({
                   {chosenDestination && !canCreate ? m.thread_write_forbidden() : null}
                 </p>
               </Field>
-              <fieldset className="min-w-0 space-y-3 rounded-lg border p-3" aria-describedby={ids + '-rules-help'}>
+              <fieldset className="min-w-0 space-y-3" aria-describedby={ids + '-rules-help'}>
                 <legend className="px-1 font-medium">{m.thread_history_licence()}</legend>
                 <Field className="space-y-2">
                   <FieldLabel htmlFor={ids + '-licence'}>{m.thread_history_licence()}</FieldLabel>
@@ -628,7 +628,7 @@ export function RealmRulesAuthoringPanel({
           ) : null}
 
           {mode === 'edit' && current?.state === 'available' ? (
-            <section className="min-w-0 space-y-3 rounded-xl border p-4" aria-labelledby={ids + '-edit-title'}>
+            <section className="min-w-0 space-y-3 border-t border-border pt-4" aria-labelledby={ids + '-edit-title'}>
               <h4 id={ids + '-edit-title'} className="font-medium">
                 {m.thread_content_edit()}
               </h4>
@@ -696,7 +696,7 @@ export function RealmRulesAuthoringPanel({
               role="alertdialog"
               aria-labelledby={ids + '-exit-title'}
               aria-describedby={ids + '-exit-copy'}
-              className="space-y-3 rounded-xl border p-4"
+              className="space-y-3 border-t border-border pt-4"
             >
               <h4 id={ids + '-exit-title'} className="font-medium">
                 {m.thread_authoring_discard_title()}
@@ -720,7 +720,7 @@ export function RealmRulesAuthoringPanel({
           ) : null}
 
           {mode === 'review' && published ? (
-            <section className="min-w-0 space-y-3 rounded-xl border p-4" aria-labelledby={ids + '-review-title'}>
+            <section className="min-w-0 space-y-3 border-t border-border pt-4" aria-labelledby={ids + '-review-title'}>
               <h4
                 ref={reviewHeading}
                 id={ids + '-review-title'}
@@ -742,7 +742,7 @@ export function RealmRulesAuthoringPanel({
                 <div role="alert" className="space-y-3">
                   <p>{m.realm_rules_authoring_attach_conflict()}</p>
                   <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                    <div className="min-w-0 rounded-lg border p-3">
+                    <div className="min-w-0 rounded-lg bg-muted/40 p-3">
                       <h5 className="font-medium">{m.realm_appearance_current()}</h5>
                       {state.read.kind === 'ready' ? (
                         <ReferenceIds reference={attachedReference} />
@@ -754,7 +754,7 @@ export function RealmRulesAuthoringPanel({
                         </p>
                       )}
                     </div>
-                    <div className="min-w-0 rounded-lg border p-3">
+                    <div className="min-w-0 rounded-lg bg-muted/40 p-3">
                       <h5 className="font-medium">{m.realm_rules_authoring_published()}</h5>
                       <ReferenceIds reference={candidateReference} />
                     </div>
@@ -817,7 +817,10 @@ export function RealmRulesAuthoringPanel({
           ) : null}
 
           {mode === 'closed' && published ? (
-            <section className="min-w-0 space-y-3 rounded-xl border p-4" aria-labelledby={ids + '-candidate-title'}>
+            <section
+              className="min-w-0 space-y-3 border-t border-border pt-4"
+              aria-labelledby={ids + '-candidate-title'}
+            >
               <h4 id={ids + '-candidate-title'} className="font-medium">
                 {m.realm_rules_authoring_review()}
               </h4>
@@ -834,7 +837,7 @@ export function RealmRulesAuthoringPanel({
                 <div role="alert" className="space-y-3">
                   <p>{m.realm_rules_authoring_attach_conflict()}</p>
                   <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                    <div className="min-w-0 rounded-lg border p-3">
+                    <div className="min-w-0 rounded-lg bg-muted/40 p-3">
                       <h5 className="font-medium">{m.realm_appearance_current()}</h5>
                       {state.read.kind === 'ready' ? (
                         <ReferenceIds reference={attachedReference} />
@@ -846,7 +849,7 @@ export function RealmRulesAuthoringPanel({
                         </p>
                       )}
                     </div>
-                    <div className="min-w-0 rounded-lg border p-3">
+                    <div className="min-w-0 rounded-lg bg-muted/40 p-3">
                       <h5 className="font-medium">{m.realm_rules_authoring_published()}</h5>
                       <ReferenceIds reference={candidateReference} />
                     </div>
@@ -901,7 +904,7 @@ export function RealmRulesAuthoringPanel({
         </div>
 
         <aside className="min-w-0 space-y-3" data-supporting-reading>
-          <details className="min-w-0 rounded-xl border p-4">
+          <details className="min-w-0 border-t border-border pt-4">
             <NativeDisclosureSummary className="cursor-pointer font-medium">
               {m.realm_appearance_current()}
             </NativeDisclosureSummary>
@@ -909,7 +912,7 @@ export function RealmRulesAuthoringPanel({
           </details>
           {published ? (
             <details
-              className="min-w-0 rounded-xl border p-4"
+              className="min-w-0 border-t border-border pt-4"
               open={candidateReadingOpen}
               onToggle={(event) => setCandidateReadingOpen(event.currentTarget.open)}
             >
@@ -936,7 +939,7 @@ export function RealmRulesAuthoringPanel({
                 </dl>
                 <div
                   lang={published.language ?? undefined}
-                  className="max-h-96 min-w-0 overflow-auto break-words rounded-lg border bg-background p-3"
+                  className="max-h-96 min-w-0 overflow-auto break-words rounded-lg bg-muted/40 p-3"
                 >
                   <DocumentBody
                     document={published.body}

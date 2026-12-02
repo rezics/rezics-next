@@ -33,7 +33,7 @@ export function PostReadingFrame({
       <ContentItemFrame
         as="article"
         data-slot="content-item-frame"
-        className="min-w-0 rounded-xl border border-border/60 bg-card px-4 py-5 sm:px-6 sm:py-6"
+        className="min-w-0 rounded-xl px-1 py-4 sm:px-2 sm:py-5"
       >
         <header data-slot="post-reading-identity" className="post-reading-header mb-5 min-w-0 [overflow-wrap:anywhere]">
           {byline}
@@ -48,7 +48,7 @@ export function PostReadingFrame({
         </div>
         <div
           data-slot="post-conversation-actions"
-          className="mt-5 min-w-0 max-w-full border-t border-border/60 pt-3 [overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]]:flex-wrap [&_[data-slot=feed-action-bar]]:justify-start [&_[data-slot=feed-action-bar]_button]:whitespace-normal [&_[data-slot=feed-action-bar]_button]:[overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]_a]:whitespace-normal [&_[data-slot=feed-action-bar]_a]:[overflow-wrap:anywhere]"
+          className="mt-5 min-w-0 max-w-full [overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]]:flex-wrap [&_[data-slot=feed-action-bar]]:justify-start [&_[data-slot=feed-action-bar]_button]:whitespace-normal [&_[data-slot=feed-action-bar]_button]:[overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]_a]:whitespace-normal [&_[data-slot=feed-action-bar]_a]:[overflow-wrap:anywhere]"
         >
           {actions}
         </div>

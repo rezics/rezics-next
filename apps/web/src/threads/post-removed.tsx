@@ -69,7 +69,7 @@ export function RemovedPost({
         <ContentItemFrame
           as="div"
           data-slot="content-item-frame"
-          className="min-w-0 rounded-xl px-4 py-5 before:inset-0 sm:px-6"
+          className="min-w-0 rounded-xl px-1 py-4 before:inset-0 sm:px-2 sm:py-5"
         >
           {'createdAt' in post && typeof post.createdAt === 'string' ? (
             <div className="mb-3 flex items-start justify-between gap-3">
@@ -104,7 +104,7 @@ export function RemovedPost({
       <ContentItemFrame
         as="div"
         data-slot="content-item-frame"
-        className="min-w-0 rounded-xl px-4 py-5 before:inset-0 sm:px-6"
+        className="min-w-0 rounded-xl px-1 py-4 before:inset-0 sm:px-2 sm:py-5"
       >
         {children}
         <div className="relative">

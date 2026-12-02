@@ -553,7 +553,7 @@ export function BoardPinThreadControls({
             role: 'group',
             'aria-labelledby': `${confirmationId}-title`,
             'aria-describedby': `${confirmationId}-description`,
-            className: 'min-w-0 max-w-full basis-full space-y-2 rounded-md border p-3 [overflow-wrap:anywhere]',
+            className: 'min-w-0 max-w-full basis-full space-y-2 rounded-md bg-muted/40 p-3 [overflow-wrap:anywhere]',
           },
           createElement('h4', { id: `${confirmationId}-title`, className: 'font-medium' }, confirmTitle),
           createElement(

@@ -269,7 +269,7 @@ function RealmClaimControlsContent({
           ) : null}
         </header>
         {orphan ? (
-          <section aria-labelledby={`${id}-episode`} className="min-w-0 space-y-3 rounded-xl border bg-muted/20 p-4">
+          <section aria-labelledby={`${id}-episode`} className="min-w-0 space-y-3 rounded-xl bg-muted/40 p-4">
             <ContentItemHeading level={3} id={`${id}-episode`} className="text-base font-semibold">
               {m.realm_claim_orphaned()}
             </ContentItemHeading>
@@ -292,7 +292,7 @@ function RealmClaimControlsContent({
             ) : null}
           </section>
         ) : null}
-        <section aria-label={m.realm_claim_request()} className="min-w-0 space-y-4 rounded-xl border p-4">
+        <section aria-label={m.realm_claim_request()} className="min-w-0 space-y-4">
           {current?.admission === 'unavailable' ? (
             <p role="status" className="text-sm">
               {m.realm_claim_admission_unavailable()}

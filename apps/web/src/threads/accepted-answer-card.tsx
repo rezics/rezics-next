@@ -29,7 +29,7 @@ export function AcceptedAnswerCard({
     <aside
       aria-labelledby={headingId}
       data-slot="thread-accepted-answer"
-      className="space-y-2 rounded-xl border border-border p-4 [overflow-wrap:anywhere]"
+      className="space-y-2 rounded-xl bg-muted/40 p-4 [overflow-wrap:anywhere]"
     >
       <ContentItemHeading level={2} id={headingId} className="text-sm font-semibold">
         {labels.heading}

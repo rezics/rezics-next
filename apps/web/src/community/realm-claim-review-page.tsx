@@ -355,7 +355,7 @@ function RealmClaimReviewContent({
               <div
                 ref={state.outcome === 'conflict' ? undefined : setRecoveryBoundary}
                 tabIndex={-1}
-                className="space-y-3 rounded-xl border bg-muted/20 p-4 text-sm leading-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="space-y-3 rounded-xl bg-muted/40 p-4 text-sm leading-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <p>
                   {state.busy
@@ -375,7 +375,7 @@ function RealmClaimReviewContent({
           {page ? (
             <>
               {page.claimRequests.length ? (
-                <ul aria-labelledby={`${id}-queue`} className="min-w-0 rounded-xl border px-3 sm:px-1">
+                <ul role="list" aria-labelledby={`${id}-queue`} className="min-w-0">
                   {page.claimRequests.map((request) => (
                     <ManagementRow
                       key={request.requestId}
@@ -515,13 +515,17 @@ function RealmClaimReviewContent({
               ref={setRecoveryBoundary}
               tabIndex={-1}
               role="alert"
-              className="rounded-xl border p-4 text-sm leading-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="rounded-xl bg-muted/40 p-4 text-sm leading-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {m.realm_review_conflict()}
             </p>
           ) : null}
           {state.outcome === 'uncertain' && !denied ? (
-            <div ref={setRecoveryBoundary} role="alert" className="space-y-3 rounded-xl border p-4 text-sm leading-6">
+            <div
+              ref={setRecoveryBoundary}
+              role="alert"
+              className="space-y-3 rounded-xl bg-muted/40 p-4 text-sm leading-6"
+            >
               <p>{m.realm_review_uncertain()}</p>
               {state.busy ? <p role="status">{m.realm_review_working()}</p> : null}
               <Button
@@ -631,7 +635,7 @@ function RealmClaimReviewContent({
             <ReferenceDetails realmId={receipt.realmId} requestId={receipt.requestId} />
           </ContentItemFrame>
           {state.intent ? (
-            <section aria-labelledby={`${id}-original-request`} className="space-y-3 rounded-xl border bg-muted/20 p-4">
+            <section aria-labelledby={`${id}-original-request`} className="space-y-3 rounded-xl bg-muted/40 p-4">
               <ContentItemHeading level={3} id={`${id}-original-request`} className="text-base font-semibold">
                 {m.realm_claim_request()}
               </ContentItemHeading>
@@ -650,7 +654,7 @@ function RealmClaimReviewContent({
               ref={state.outcome === 'conflict' ? undefined : setRecoveryBoundary}
               tabIndex={-1}
               role="status"
-              className="space-y-3 rounded-xl border bg-muted/20 p-4 text-sm leading-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="space-y-3 rounded-xl bg-muted/40 p-4 text-sm leading-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <p>
                 {state.busy

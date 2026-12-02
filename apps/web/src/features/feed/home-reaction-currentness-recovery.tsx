@@ -134,13 +134,17 @@ export function HomeReactionRecovery({
 }) {
   const options = { locale: locale as Locale };
   return scope.entries.length ? (
-    <section aria-label={m.reaction_reactions({}, options)} className="space-y-2" data-slot="home-reaction-recovery">
+    <section
+      aria-label={m.reaction_reactions({}, options)}
+      className="divide-y divide-border"
+      data-slot="home-reaction-recovery"
+    >
       {scope.entries.map((entry) => (
         <div
           key={entry.command.key}
           data-reaction-occurrence={scope.canRetry(entry.command) ? entry.occurrence : undefined}
           aria-busy={entry.phase === 'pending'}
-          className="flex flex-wrap items-center gap-2 rounded-lg border p-3"
+          className="flex flex-wrap items-center gap-2 py-3"
         >
           <p role="status" className="basis-full text-sm">
             {entry.phase === 'pending' ? m.reaction_pending({}, options) : m.reaction_uncertain({}, options)}

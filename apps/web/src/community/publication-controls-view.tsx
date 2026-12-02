@@ -698,7 +698,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
           ) : null}
           {open && selected && preparation ? (
             <div className="min-w-0 max-w-xl space-y-2">
-              <details className="min-w-0 rounded-md border border-border px-3">
+              <details className="min-w-0">
                 <NativeDisclosureSummary className="flex cursor-pointer items-center font-medium">
                   {m.realm_publication_original_subject()}
                 </NativeDisclosureSummary>
@@ -723,7 +723,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                 </section>
               </details>
               {preparation.subject.currentId !== preparation.subject.originalId ? (
-                <details className="min-w-0 rounded-md border border-border px-3">
+                <details className="min-w-0">
                   <NativeDisclosureSummary className="flex cursor-pointer items-center font-medium">
                     {m.realm_publication_terminal_subject()}
                   </NativeDisclosureSummary>

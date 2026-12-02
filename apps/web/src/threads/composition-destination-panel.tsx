@@ -47,7 +47,7 @@ export function CompositionDestinationPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 [overflow-wrap:anywhere] sm:p-5"
+      className="min-w-0 space-y-4 rounded-xl bg-muted/40 p-4 [overflow-wrap:anywhere] sm:p-5"
       data-slot="composition-destination"
     >
       <h2 id={headingId} className="break-words text-lg leading-snug font-semibold [overflow-wrap:anywhere]">

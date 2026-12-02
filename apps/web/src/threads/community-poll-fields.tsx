@@ -54,7 +54,7 @@ export function CommunityPollFields({
     update({ ...value, options: value.options.map((row) => (row.key === option.key ? option : row)) });
   };
   return (
-    <fieldset className="min-w-0 space-y-4 rounded-xl border border-border/70 bg-card p-5" disabled={disabled}>
+    <fieldset className="min-w-0 space-y-4" disabled={disabled}>
       <legend className="px-1 text-sm font-semibold">{m.thread_poll_heading()}</legend>
       <div className="space-y-1.5">
         <Label htmlFor={`${field}-question`}>{m.thread_poll_question()}</Label>

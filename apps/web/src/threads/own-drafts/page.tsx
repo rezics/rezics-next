@@ -119,11 +119,7 @@ function OwnDraftCommandFeedback({
         : m.own_drafts_ack_erase({}, { locale });
   const readback = feedback.state === 'readback' && typeof feedback.readback === 'object' ? feedback.readback : null;
   return (
-    <section
-      id={id}
-      tabIndex={-1}
-      className="min-w-0 space-y-4 rounded-lg border border-border p-4 [overflow-wrap:anywhere]"
-    >
+    <section id={id} tabIndex={-1} className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]">
       <header className="space-y-2">
         <h2 className="text-lg font-semibold">{feedback.submitted.title ?? m.own_drafts_no_title({}, { locale })}</h2>
         <p className="text-sm font-medium">{m.own_drafts_submitted_context({}, { locale })}</p>
@@ -159,7 +155,7 @@ function OwnDraftCommandFeedback({
       ) : null}
       {readback?.state === 'available' ? (
         <article
-          className="min-w-0 space-y-3 rounded-md border border-border/60 p-3"
+          className="min-w-0 space-y-3 rounded-md bg-muted/40 p-3"
           aria-label={m.own_drafts_readback_heading({}, { locale })}
         >
           <h3 className="font-medium">{m.own_drafts_readback_heading({}, { locale })}</h3>
@@ -872,7 +868,7 @@ function BoundOwnDraftsPage({
         id={`${controlId}-command-result`}
         tabIndex={-1}
         aria-labelledby={`${controlId}-erase-recovery`}
-        className="space-y-2 rounded-lg border border-border p-4"
+        className="space-y-2 rounded-lg bg-muted/40 p-4"
       >
         <h2 id={`${controlId}-erase-recovery`} className="font-semibold [overflow-wrap:anywhere]">
           {m.own_drafts_erase({}, { locale })}
@@ -1030,7 +1026,7 @@ function BoundOwnDraftsPage({
                   <p className="text-sm text-muted-foreground">{m.own_drafts_body_choice_hint({}, { locale })}</p>
                 </header>
                 <article
-                  className="min-w-0 space-y-4 rounded-lg border border-border p-4 [overflow-wrap:anywhere]"
+                  className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
                   aria-labelledby={`${controlId}-server-heading`}
                 >
                   <h3 id={`${controlId}-server-heading`} className="font-semibold">
@@ -1111,7 +1107,7 @@ function BoundOwnDraftsPage({
                 ) : null}
                 {localWriting?.state === 'ready' ? (
                   <section
-                    className="min-w-0 space-y-3 rounded-lg border border-border bg-muted/40 p-4 [overflow-wrap:anywhere]"
+                    className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-4 [overflow-wrap:anywhere]"
                     aria-labelledby={`${controlId}-browser-heading`}
                   >
                     <header className="space-y-1">
@@ -1278,9 +1274,9 @@ function BoundOwnDraftsPage({
             <p>{m.own_drafts_empty({}, { locale })}</p>
           ) : null}
           {page.index.rows.length ? (
-            <ol className="space-y-3" aria-label={m.own_drafts_title({}, { locale })}>
+            <ol role="list" className="divide-y divide-border" aria-label={m.own_drafts_title({}, { locale })}>
               {page.index.rows.map((entry) => (
-                <li key={entry.id} className="min-w-0 rounded-lg border border-border p-4 [overflow-wrap:anywhere]">
+                <li key={entry.id} className="min-w-0 py-4 wrap-anywhere">
                   <h2 className="text-lg font-medium">
                     <a
                       className="underline"

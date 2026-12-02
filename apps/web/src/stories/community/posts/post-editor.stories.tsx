@@ -393,7 +393,7 @@ export function AuthoringRecoveryExample({ kind = 'reply' }: { kind?: RecoveryKi
   return (
     <QueryClientProvider client={client}>
       <main className="mx-auto min-w-0 max-w-4xl space-y-4 p-4 sm:p-8">
-        <p className="rounded-lg border border-border p-3 text-sm">
+        <p className="text-sm text-muted-foreground">
           Prepared transport: the first response is lost. Original retry waits for the supplied acknowledgement or
           refusal below. The command reader and working editor are real; no native request is sent.
         </p>

@@ -50,7 +50,7 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
   return (
     <QueryClientProvider client={client}>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <aside className="space-y-2 rounded-xl border p-3" aria-label="Prepared filter fixture">
+        <aside className="space-y-2" aria-label="Prepared filter fixture">
           <p>Prepared Home selections. Illustrative metadata and feed responses, not native acceptance.</p>
           <div className="flex flex-wrap gap-2">
             <label className="grid gap-1">

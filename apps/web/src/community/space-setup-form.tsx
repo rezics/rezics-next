@@ -234,7 +234,7 @@ function Choice({
       ) : (
         <FieldDescription>{m.space_setup_picker_unavailable()}</FieldDescription>
       )}
-      <details className="rounded-xl border border-border p-3" open={value ? undefined : true}>
+      <details open={value ? undefined : true}>
         <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
           {m.space_setup_load_existing()}
         </NativeDisclosureSummary>
@@ -745,7 +745,7 @@ function SpaceSetupFormVisit({
     : m.space_setup_not_saved();
   if (callerRetired)
     return (
-      <div role="status" className="rounded-xl border border-border bg-muted p-4 text-sm text-muted-foreground">
+      <div role="status" className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
         {m.space_setup_unavailable()}
       </div>
     );

@@ -65,7 +65,7 @@ export function RealmHomeHeader({
       data-slot="realm-home-presentation"
     >
       {distinctSpace ? (
-        <aside className="min-w-0 space-y-1 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
+        <aside className="min-w-0 space-y-1 rounded-xl bg-muted/40 px-4 py-3 sm:px-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <h1 className="min-w-0 max-w-full text-base leading-snug font-semibold">{space.title}</h1>
             {spaceActions}
@@ -105,7 +105,7 @@ export function RealmHomeHeader({
           {participation ? (
             <aside
               data-slot="realm-home-participation"
-              className="min-w-0 max-w-full rounded-xl border border-border bg-background/70 p-3 sm:p-4 [&>*]:min-w-0 [&>*]:max-w-full [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal"
+              className="min-w-0 max-w-full space-y-3 [&>*]:min-w-0 [&>*]:max-w-full [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal"
             >
               {participation}
             </aside>
@@ -114,7 +114,7 @@ export function RealmHomeHeader({
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(15rem,0.75fr)]">
         <section
-          className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal"
+          className="min-w-0 space-y-3 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal"
           aria-labelledby={rulesHeadingId}
         >
           <RulesHeading id={rulesHeadingId} className="text-base font-semibold">
@@ -123,7 +123,7 @@ export function RealmHomeHeader({
           <CommunityRules rules={community?.rules} />
         </section>
         {community && hasPresentationDetails ? (
-          <aside className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5 [&_a]:max-w-full [&_a]:whitespace-normal">
+          <aside className="min-w-0 space-y-3 [&_a]:max-w-full [&_a]:whitespace-normal">
             <dl className="flex min-w-0 flex-col gap-2 text-xs text-muted-foreground [&>div]:min-w-0 [&>div]:max-w-full">
               {(['avatar', 'banner'] as const).map((slot) =>
                 community[slot].state !== 'available' ? (

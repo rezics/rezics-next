@@ -172,7 +172,7 @@ export function KnowledgeBacklinksPanel({
   const roleCopy = referenceCopy(locale);
   const page = view.state === 'ready' ? view.page : null;
   return (
-    <section id={region} aria-labelledby={heading} className="min-w-0 space-y-4 rounded-md border border-border p-4">
+    <section id={region} aria-labelledby={heading} className="min-w-0 space-y-4 border-t border-border pt-4">
       <h4 id={heading} className="font-semibold">
         {m.knowledge_backlinks_heading({}, options)}
       </h4>

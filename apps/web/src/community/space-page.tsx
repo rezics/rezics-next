@@ -762,7 +762,7 @@ function SpaceHome({
             {participation ? (
               <aside
                 data-slot="space-home-participation"
-                className="min-w-0 max-w-full rounded-xl border border-border bg-card p-3 sm:p-4 [&>*]:min-w-0 [&>*]:max-w-full [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal"
+                className="min-w-0 max-w-full rounded-xl bg-muted/40 p-3 sm:p-4 [&>*]:min-w-0 [&>*]:max-w-full [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal"
               >
                 {participation}
               </aside>
@@ -770,7 +770,7 @@ function SpaceHome({
           </>
         )}
         {spaceRemoved || realmRemoved || orphaned ? (
-          <p role="status" className="rounded-xl border p-4 text-sm">
+          <p role="status" className="text-sm text-muted-foreground">
             {spaceRemoved || realmRemoved ? m.container_lifecycle_removed_state() : m.container_lifecycle_orphaned()}
           </p>
         ) : null}
@@ -817,11 +817,7 @@ function SpaceHome({
         />
       ) : null}
       {admitted ? (
-        <section
-          data-slot="community-management-entry"
-          className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5"
-          aria-label={m.community_manage()}
-        >
+        <section data-slot="community-management-entry" className="min-w-0 space-y-3" aria-label={m.community_manage()}>
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.community_manage_description()}
           </p>
@@ -844,7 +840,7 @@ function SpaceHome({
           aria-labelledby={managementHeadingId}
           hidden={!entered}
           inert={!entered}
-          className="min-w-0 space-y-8 rounded-2xl border border-border bg-card p-4 sm:p-6 [&_button]:max-w-full [&_button]:whitespace-normal"
+          className="min-w-0 space-y-8 border-t border-border pt-5 [&_button]:max-w-full [&_button]:whitespace-normal"
         >
           {entered ? (
             <header className="flex flex-wrap items-center justify-between gap-3">

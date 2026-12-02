@@ -111,10 +111,7 @@ export function RealmBanCurrentControl({
   }
 
   return (
-    <section
-      aria-labelledby={`${id}-heading`}
-      className="min-w-0 space-y-3 rounded-xl border bg-muted/20 p-4 wrap-anywhere"
-    >
+    <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 rounded-xl bg-muted/40 p-4 wrap-anywhere">
       <h3 id={`${id}-heading`} className="font-semibold">
         {m.realm_bans_inspect_heading()}
       </h3>

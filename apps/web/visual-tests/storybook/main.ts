@@ -5,7 +5,7 @@ import web from '../../.storybook/main.ts';
 const directory = fileURLToPath(new URL('../../.storybook/', import.meta.url));
 const config: StorybookConfig = {
   ...web,
-  stories: ['../../src/stories/board-feed-media.stories.tsx'],
+  stories: ['../../src/stories/feeds/boards/board-feed-media.stories.tsx'],
   staticDirs: (Array.isArray(web.staticDirs) ? web.staticDirs : []).map((entry) =>
     typeof entry === 'string' ? `${directory}${entry}` : { ...entry, from: `${directory}${entry.from}` },
   ),
