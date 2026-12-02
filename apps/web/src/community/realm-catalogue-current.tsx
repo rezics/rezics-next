@@ -128,6 +128,7 @@ export function RealmCatalogueCurrent({
           key={`catalogue-${source.serial}`}
           realmId={entry.realmId}
           locale={locale}
+          enabled={readerCurrent && isCurrentSource?.() !== false}
           isCurrent={isCurrent}
         />
       ) : null}
