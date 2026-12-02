@@ -1,0 +1,344 @@
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { localizeHref } from '../paraglide/runtime.js';
+import { m } from '../paraglide/messages.js';
+import {
+  isKnowledgeCollaboratorRole,
+  normalizeKnowledgeCollaboratorHandle,
+  type KnowledgeCollaborator,
+  type KnowledgeCollaboratorChange,
+  type KnowledgeCollaboratorChangeResult,
+  type KnowledgeCollaboratorLookup,
+  type KnowledgeCollaboratorRole,
+  type KnowledgeCollaboratorsRead,
+  type KnowledgeCollaborationIdentity,
+} from './notebook-collaboration';
+import { knowledgeControl } from './workspace';
+
+export type KnowledgeNotebookCollaborationOperations = {
+  read: (cursor: string | null) => Promise<KnowledgeCollaboratorsRead>;
+  lookup: (handle: string) => Promise<KnowledgeCollaboratorLookup>;
+  change: (intent: KnowledgeCollaboratorChange) => Promise<KnowledgeCollaboratorChangeResult>;
+  current: () => boolean;
+  subscribeRetirement: (retire: () => void) => () => void;
+};
+
+type Review = { accountId: string; label: string; role: KnowledgeCollaboratorRole | null };
+
+function label(account: KnowledgeCollaborator | KnowledgeCollaborationIdentity) {
+  const identity = 'handle' in account ? account : account.identity;
+  if (!identity) return account.accountId;
+  return identity.displayName ? `${identity.displayName} (@${identity.handle})` : `@${identity.handle}`;
+}
+
+/** The list and each reviewed change belong to one owner visit. */
+export function KnowledgeNotebookCollaborationPanel({
+  notebookId,
+  locale,
+  operations,
+}: {
+  notebookId: string;
+  locale: string;
+  operations: KnowledgeNotebookCollaborationOperations;
+}) {
+  const id = useId();
+  const options = { locale: locale as never };
+  const [open, setOpen] = useState(false);
+  const [listing, setListing] = useState<KnowledgeCollaboratorsRead | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [retired, setRetired] = useState(false);
+  const [handle, setHandle] = useState('');
+  const [role, setRole] = useState<KnowledgeCollaboratorRole>('reader');
+  const [lookup, setLookup] = useState<KnowledgeCollaboratorLookup | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [retry, setRetry] = useState<KnowledgeCollaboratorChange | null>(null);
+  const [result, setResult] = useState<KnowledgeCollaboratorChangeResult['state'] | null>(null);
+  const [busy, setBusy] = useState<'read' | 'lookup' | 'change' | null>(null);
+  const [link, setLink] = useState<string | true | null>(null);
+  const lifetime = useRef(0);
+  const inFlight = useRef(false);
+  const current = (started: number) => started === lifetime.current && operations.current();
+  const normalized = normalizeKnowledgeCollaboratorHandle(handle);
+  const locked = !!busy || !!review;
+  const roster = listing?.state === 'ready' ? listing : null;
+
+  function retire() {
+    lifetime.current++;
+    setRetired(true);
+    setListing(null);
+    setHandle('');
+    setLookup(null);
+    setReview(null);
+    setRetry(null);
+    setLink(null);
+  }
+
+  useLayoutEffect(() => {
+    const stop = operations.subscribeRetirement(retire);
+    return () => {
+      lifetime.current++;
+      stop();
+    };
+  }, [operations]);
+
+  function closed(state: string) {
+    if (state !== 'denied' && state !== 'signed-out' && state !== 'retired') return false;
+    retire();
+    return true;
+  }
+
+  async function run<T>(kind: NonNullable<typeof busy>, action: (owns: () => boolean) => Promise<T>) {
+    if (inFlight.current || retired || !operations.current()) return;
+    const started = lifetime.current;
+    inFlight.current = true;
+    setBusy(kind);
+    const owns = () => current(started);
+    try {
+      await action(owns);
+    } finally {
+      inFlight.current = false;
+      if (owns()) setBusy(null);
+    }
+  }
+
+  async function read(nextCursor: string | null, owns: () => boolean) {
+    setCursor(nextCursor);
+    setListing(null);
+    const next = await operations.read(nextCursor).catch(() => ({ state: 'unavailable' as const }));
+    if (owns() && !closed(next.state)) setListing(next);
+  }
+
+  function findAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!normalized || locked || !roster) return;
+    void run('lookup', async (owns) => {
+      setLookup(null);
+      setResult(null);
+      const next = await operations.lookup(normalized).catch(() => ({ state: 'unavailable' as const }));
+      if (owns() && !closed(next.state)) setLookup(next);
+    });
+  }
+
+  function startReview(account: KnowledgeCollaborator | KnowledgeCollaborationIdentity, nextRole: Review['role']) {
+    if (locked || inFlight.current || retired || !operations.current()) return;
+    setReview({ accountId: account.accountId, label: label(account), role: nextRole });
+    setResult(null);
+  }
+
+  function submit() {
+    if (!review || !roster) return;
+    void run('change', async (owns) => {
+      const intent = retry ?? {
+        accountId: review.accountId,
+        role: review.role,
+        credential: roster.credential,
+        idempotencyKey: crypto.randomUUID(),
+      };
+      setRetry(intent);
+      const changed = await operations.change(intent).catch(() => ({ state: 'uncertain' as const }));
+      if (!owns() || closed(changed.state)) return;
+      setResult(changed.state);
+      if (changed.state === 'uncertain') return;
+      setRetry(null);
+      setReview(null);
+      if (changed.state !== 'acknowledged') return;
+      setHandle('');
+      setLookup(null);
+      await read(null, owns);
+    });
+  }
+
+  async function copyLink() {
+    const started = lifetime.current;
+    const path = localizeHref(`/knowledge/notebooks/${notebookId}`, { locale: options.locale });
+    const url = new URL(path, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (current(started)) setLink(true);
+    } catch {
+      if (current(started)) setLink(url);
+    }
+  }
+
+  if (retired) return null;
+  const roleLabel = (value: KnowledgeCollaboratorRole) =>
+    value === 'reader' ? m.knowledge_collaboration_reader({}, options) : m.knowledge_collaboration_editor({}, options);
+
+  if (!open) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        className={knowledgeControl}
+        onClick={() => {
+          setOpen(true);
+          void run('read', (owns) => read(null, owns));
+        }}
+      >
+        {m.knowledge_collaboration_manage({}, options)}
+      </Button>
+    );
+  }
+
+  return (
+    <section className="min-w-0 space-y-4 border-t border-border py-4" aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`} className="font-semibold">
+        {m.knowledge_collaboration_manage({}, options)}
+      </h2>
+      {busy === 'read' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
+      {listing && !roster && (
+        <div className="space-y-2" role="alert">
+          <p>{m.knowledge_collaboration_unavailable({}, options)}</p>
+          <Button type="button" variant="outline" onClick={() => void run('read', (owns) => read(cursor, owns))}>
+            {m.knowledge_navigation_retry({}, options)}
+          </Button>
+        </div>
+      )}
+      {result === 'acknowledged' && <p role="status">{m.knowledge_collaboration_saved({}, options)}</p>}
+      {(result === 'unavailable' || result === 'rejected' || result === 'missing') && (
+        <p role="alert">{m.knowledge_collaboration_change_failed({}, options)}</p>
+      )}
+      {roster && (
+        <>
+          <div className="min-w-0 space-y-2">
+            <Button type="button" variant="outline" onClick={() => void copyLink()} className={knowledgeControl}>
+              {m.knowledge_collaboration_copy_link({}, options)}
+            </Button>
+            {link === true && <p role="status">{m.knowledge_collaboration_link_copied({}, options)}</p>}
+            {typeof link === 'string' && (
+              <Field>
+                <FieldLabel htmlFor={`${id}-link`}>{m.knowledge_collaboration_notebook_link({}, options)}</FieldLabel>
+                <Input id={`${id}-link`} readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
+              </Field>
+            )}
+          </div>
+          <form className="min-w-0 space-y-3" onSubmit={findAccount}>
+            <Field>
+              <FieldLabel htmlFor={`${id}-handle`}>{m.knowledge_collaboration_account_handle({}, options)}</FieldLabel>
+              <Input
+                id={`${id}-handle`}
+                value={handle}
+                maxLength={65}
+                placeholder="@handle"
+                autoComplete="off"
+                disabled={locked}
+                onChange={(event) => {
+                  setHandle(event.currentTarget.value);
+                  setLookup(null);
+                }}
+              />
+            </Field>
+            <Button disabled={!normalized || locked} type="submit" variant="outline" className={knowledgeControl}>
+              {m.realm_bans_target_lookup({}, options)}
+            </Button>
+            {busy === 'lookup' && <p role="status">{m.realm_bans_target_pending({}, options)}</p>}
+            {lookup?.state === 'missing' && (
+              <p role="alert">{m.knowledge_collaboration_account_missing({}, options)}</p>
+            )}
+            {lookup?.state === 'unavailable' && <p role="alert">{m.realm_bans_target_unavailable({}, options)}</p>}
+            {lookup?.state === 'ready' && (
+              <div className="space-y-2">
+                <p role="status">
+                  <bdi>{label(lookup.identity)}</bdi>
+                </p>
+                <Field>
+                  <FieldLabel htmlFor={`${id}-role`}>{m.knowledge_collaboration_role({}, options)}</FieldLabel>
+                  <NativeSelect
+                    id={`${id}-role`}
+                    value={role}
+                    disabled={locked}
+                    onChange={(event) => {
+                      if (isKnowledgeCollaboratorRole(event.currentTarget.value)) setRole(event.currentTarget.value);
+                    }}
+                  >
+                    <NativeSelectOption value="reader">{roleLabel('reader')}</NativeSelectOption>
+                    <NativeSelectOption value="editor">{roleLabel('editor')}</NativeSelectOption>
+                  </NativeSelect>
+                </Field>
+                <Button type="button" disabled={locked} onClick={() => startReview(lookup.identity, role)}>
+                  {m.knowledge_collaboration_review_invite({}, options)}
+                </Button>
+              </div>
+            )}
+          </form>
+          {review && (
+            <section className="space-y-3 rounded-md border border-border p-4" aria-labelledby={`${id}-review`}>
+              <h3 id={`${id}-review`} className="font-medium">
+                {m.knowledge_collaboration_review({}, options)}
+              </h3>
+              <p>
+                <bdi>{review.label}</bdi> ·{' '}
+                {review.role ? roleLabel(review.role) : m.knowledge_collaboration_revoke({}, options)}
+              </p>
+              {result === 'uncertain' && <p role="alert">{m.knowledge_private_uncertain({}, options)}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" disabled={!!busy} onClick={submit}>
+                  {busy === 'change'
+                    ? m.knowledge_collaboration_saving({}, options)
+                    : retry
+                      ? m.knowledge_private_retry_exact({}, options)
+                      : review.role
+                        ? m.knowledge_collaboration_confirm_role({}, options)
+                        : m.knowledge_collaboration_confirm_revoke({}, options)}
+                </Button>
+                {!retry && (
+                  <Button type="button" variant="outline" onClick={() => setReview(null)}>
+                    {m.action_cancel({}, options)}
+                  </Button>
+                )}
+              </div>
+            </section>
+          )}
+          <ul className="min-w-0 divide-y divide-border" aria-label={m.knowledge_collaboration_members({}, options)}>
+            {roster.page.collaborators.map((row) => (
+              <li key={row.accountId} className="space-y-2 py-3 [overflow-wrap:anywhere]">
+                <p>
+                  <bdi>{label(row)}</bdi> · {roleLabel(row.role)}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={locked}
+                    onClick={() => startReview(row, row.role === 'reader' ? 'editor' : 'reader')}
+                  >
+                    {m.knowledge_collaboration_change_role({}, options)}
+                  </Button>
+                  <Button type="button" variant="outline" disabled={locked} onClick={() => startReview(row, null)}>
+                    {m.knowledge_collaboration_revoke({}, options)}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {roster.page.collaborators.length === 0 && <p>{m.knowledge_collaboration_empty({}, options)}</p>}
+          <div className="flex flex-wrap gap-2">
+            {cursor !== null && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={locked}
+                onClick={() => void run('read', (owns) => read(null, owns))}
+              >
+                {m.knowledge_collaboration_first_page({}, options)}
+              </Button>
+            )}
+            {roster.page.next && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={locked}
+                onClick={() => void run('read', (owns) => read(roster.page.next, owns))}
+              >
+                {m.knowledge_navigation_more({}, options)}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
