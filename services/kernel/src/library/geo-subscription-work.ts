@@ -2,6 +2,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createHash } from 'node:crypto';
 import { Value } from 'typebox/value';
 import type { PoolClient } from 'pg';
+import { COMMUNITY_EVENTS } from '../community/events.ts';
 import { jsonParameter } from '../database/json.ts';
 import type { NativeEffect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
@@ -18,6 +19,7 @@ import {
 
 const WORKFLOW = 'library.geoSubscriptionReconcile';
 const QUEUE = 'delivery';
+const PUBLICATION_ADOPTED = 'com.rezics.community.publication.adopted.v1';
 export const GEO_SUBSCRIPTION_WORK_PAGE_SIZE = 20;
 const MAX_CURSOR_BYTES = 512;
 
@@ -39,7 +41,10 @@ type SourceChange = Readonly<{ kind: 'place' | 'activity'; targetId: string }> &
       }
   );
 type Enrollment = Readonly<{ subscriptionId: string; revision: number }>;
-type Source = SourceChange & { readonly source: GeoSubscriptionSourcePosition };
+type Source = SourceChange & {
+  readonly source: GeoSubscriptionSourcePosition;
+  readonly realmId?: string;
+};
 type PageCursor = { readonly after: string | null };
 type PageBounds = Readonly<{ limit: number; deadline: number }>;
 
@@ -193,6 +198,44 @@ export function createGeoSubscriptionWorkEffects(
         await enqueue(
           tx,
           workflowIntent({ scope: 'enrollment', enrollment: { subscriptionId, revision }, after: null }),
+        );
+      },
+    },
+    {
+      name: 'library_geo_subscription_publication',
+      types: [PUBLICATION_ADOPTED],
+      delivery: 'native',
+      async admit(tx, event) {
+        if (event.type !== PUBLICATION_ADOPTED || !Value.Check(COMMUNITY_EVENTS()[PUBLICATION_ADOPTED], event.data))
+          throw new TypeError('Invalid Work publication event');
+        const { realmId, subjectId, publicationId } = event.data;
+        const route = routeOf(realmId);
+        if (event.subject !== realmId || route === null || routeOf(publicationId) !== route)
+          throw new TypeError('Work publication event identity mismatch');
+        const source = await readSource(tx, event, realmId);
+        if (!source) return;
+        // The Realm partition owns this proof. Use the relay's current checkout for
+        // the same exact decision seek as the Community publication consumer.
+        const decision = await tx.query<{ adopted: boolean }>(
+          `SELECT true AS adopted FROM community.publication
+           WHERE route=$1 AND publication_id=$2 AND realm_id=$3 AND subject_id=$4 AND verdict='adopt'`,
+          [route, publicationId, realmId, subjectId],
+        );
+        if (!decision.rows[0]?.adopted) return;
+        await enqueue(
+          tx,
+          workflowIntent({
+            scope: 'source',
+            source: {
+              kind: 'activity',
+              targetId: subjectId,
+              realmId,
+              beforeVersionId: null,
+              afterVersionId: publicationId,
+              source,
+            },
+            after: null,
+          }),
         );
       },
     },

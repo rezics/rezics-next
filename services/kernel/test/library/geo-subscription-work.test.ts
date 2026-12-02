@@ -33,12 +33,12 @@ function sourceEvent(changes: Partial<CloudEvent> = {}): CloudEvent {
   };
 }
 
-function nativeOutbox(result: Record<string, unknown>) {
+function nativeOutbox(result: Record<string, unknown>, adopted = false) {
   const queries: unknown[][] = [];
   const tx = {
-    async query(_sql: string, parameters: unknown[]) {
+    async query(sql: string, parameters: unknown[]) {
       queries.push(parameters);
-      return { rows: [result] };
+      return { rows: sql.includes('FROM community.publication') ? (adopted ? [{ adopted }] : []) : [result] };
     },
   } as unknown as PoolClient;
   return { tx, queries };
@@ -150,4 +150,50 @@ test('enrollment work checks one bounded page at a time and rejects a stalled co
   await expect(
     runGeoSubscriptionWorkPage({ ...ports, enrollmentPage: async () => 'page-2' }, next!, deadline),
   ).rejects.toThrow('invalid continuation');
+});
+
+test('Work publication proves the Realm adoption and schedules the Work Subject with its exact publication ID', async () => {
+  const realmId = target;
+  const subjectId = 'dddddddd-1111-7222-8333-0024456789ab';
+  const publicationId = 'eeeeeeee-1111-7222-8333-0023456789ab';
+  const event = sourceEvent({
+    type: 'com.rezics.community.publication.adopted.v1',
+    subject: realmId,
+    data: {
+      realmId,
+      subjectId,
+      publicationId,
+      verdict: 'adopt',
+      predecessor: null,
+      subjectRevisionId: null,
+      publishedAt: '2026-12-02 05:00:00.000231+00',
+    },
+  });
+  const { tx, queries } = nativeOutbox(present, true);
+  const missing = nativeOutbox(present);
+  const intents: WorkIntent[] = [];
+  const [, , publication] = createGeoSubscriptionWorkEffects(async (connection, intent) => {
+    expect(connection).toBe(tx);
+    intents.push(intent);
+  });
+  await publication!.admit(missing.tx, event);
+  expect(intents).toHaveLength(0);
+  await publication!.admit(tx, event);
+  expect(queries[1]).toEqual([35, publicationId, realmId, subjectId]);
+  expect(publication!.types).toEqual(['com.rezics.community.publication.adopted.v1']);
+  expect(intents[0]?.workflowId).toBe('geo-subscription:source:2.4.7.2:start');
+  expect(intents[0]?.arguments).toEqual([
+    {
+      scope: 'source',
+      after: null,
+      source: {
+        kind: 'activity',
+        targetId: subjectId,
+        realmId,
+        beforeVersionId: null,
+        afterVersionId: publicationId,
+        source: { partition: 2, epoch: 4, position: '7', eventIndex: 2, eventId, recordedAt: time },
+      },
+    },
+  ]);
 });
