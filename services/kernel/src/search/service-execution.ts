@@ -997,12 +997,26 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const sort = admission.sort === 'distance' ? 'id' : admission.sort;
       const geoReader = readContext?.scope;
       const geographicSource = geoCriteria ? geoSource?.() : undefined;
+      async function readGeoCut<T>(read: () => Promise<T>): Promise<T> {
+        try {
+          return await read();
+        } catch (error) {
+          if (
+            clusterRead &&
+            clusterRead.request.cursor === undefined &&
+            error instanceof ProblemError &&
+            error.code === 'search_restart_required'
+          )
+            throw indexNotReady();
+          throw error;
+        }
+      }
       if (geoCriteria && (!geoReader || !geographicSource)) throw indexNotReady();
       if (geoCriteria && (geoReader?.actor?.kind !== 'account' || principal !== `account:${geoReader.actor.accountId}`))
         throw new ProblemError('platform_closed');
       const geo =
         geoCriteria && geoReader && geographicSource
-          ? await sourceRequest(() => geographicSource.observe(geoCriteria, geoReader))
+          ? await readGeoCut(() => sourceRequest(() => geographicSource.observe(geoCriteria, geoReader)))
           : undefined;
       if (clusterRead && !geo?.clusters) throw indexNotReady();
       // One lookup serves filter admission and the requested properties.
@@ -1324,7 +1338,6 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             ? cursor!.after.slice(2)
             : undefined
           : cursor?.after;
-      const geographicCohort = geo && !distanceOrder ? await sourceRequest(() => searchGeoCohort(geo)) : undefined;
       const directGeo = geo !== undefined;
 
       const cursorIndexUuid = cursor?.ok ? cursor.indexUuid : undefined;
@@ -1430,6 +1443,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (directIndexUuid !== undefined && (await readDirectIndex()) !== directIndexUuid)
           throw new ProblemError('search_restart_required');
       };
+      // The Search cut must cover the native changes that could alter this early spatial restriction.
+      const geographicCohort =
+        geo && !distanceOrder ? await readGeoCut(() => sourceRequest(() => searchGeoCohort(geo))) : undefined;
       const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
       const format = await (bookPage ? (bookPage.sortFormat ??= readFormat()) : readFormat());
       if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
@@ -1960,7 +1976,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             ? createHash('sha256')
                 .update(
                   canonicalize({
-                    kind: clusterRead ? 'geo-clusters' : 'geo-page',
+                    kind: clusterRead ? 'geo-clusters-v2' : 'geo-page',
                     request: binding.request,
                     geo: geo.basis,
                     index: directIndexUuid,
@@ -1971,6 +1987,13 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 .digest('hex')
             : undefined;
         let settleGeoPage: (() => Promise<void>) | undefined;
+        async function assertCurrentGeoAuthority() {
+          if (!geo) return;
+          // A home can become unreadable without moving the indexed outbox position.
+          // A retained frontier also covers exclusions that this request has not read again.
+          if ((await executedIdentity(deadline)) !== identityEpoch || !(await sourceRequest(() => geo.current())))
+            throw new ProblemError('search_restart_required');
+        }
         type NativeGeoPage = {
           exhausted: boolean;
           values: IndexedSubject[];
@@ -1988,9 +2011,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             const page = await run({
               ...(record ? { progress: record.progress } : {}),
               async saveProgress(progress) {
+                if (clusterRead && overflow) throw indexNotReady();
                 await assertDirectIndex();
                 await assertCurrentRelease();
-                if (!(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
+                await assertCurrentGeoAuthority();
                 const owner = createHash('sha256').update(principal).digest('hex');
                 const saved = await sourceRequest(() =>
                   scopePreparation.saveGeoPage(geoScope, owner, record, progress, deadline),
@@ -2033,34 +2057,65 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           const checked = await checkGeoCandidates(page.hits);
           return new Map([...checked].map(([hit, value]) => [hit.id, value]));
         };
-        const geographicPage = !geo
-          ? undefined
-          : distanceOrder
-            ? await prepareGeoPage<string>((preparation) =>
-                readGeoDistancePage({
-                  ...preparation,
-                  geo,
-                  limit,
-                  ...(geoOpeningAfter === undefined ? {} : { after: geoOpeningAfter }),
-                  readCandidates: readGeoCandidates,
-                }),
-              )
-            : await prepareGeoPage<readonly SearchSortValue[]>((preparation) =>
-                readGeoRankPage({
-                  ...preparation,
-                  limit,
-                  ...(geoOpeningAfter === undefined ? {} : { after: geoOpeningAfter }),
-                  readCandidates: readGeoCandidates,
-                  async read(after, size) {
-                    const page = await readGeoHits(geographicCohort, after, size);
-                    const checked = await checkGeoCandidates(page.hits);
-                    return page.hits.map((hit) => ({ subjectId: hit.id, after: hit.sort, value: checked.get(hit) }));
-                  },
-                }),
-              );
+        const geographicPage = await readGeoCut(async () =>
+          !geo
+            ? undefined
+            : distanceOrder
+              ? await prepareGeoPage<string>((preparation) =>
+                  readGeoDistancePage({
+                    ...preparation,
+                    geo,
+                    limit,
+                    ...(geoOpeningAfter === undefined ? {} : { after: geoOpeningAfter }),
+                    readCandidates: readGeoCandidates,
+                  }),
+                )
+              : await prepareGeoPage<readonly SearchSortValue[]>((preparation) =>
+                  readGeoRankPage({
+                    ...preparation,
+                    limit,
+                    ...(geoOpeningAfter === undefined ? {} : { after: geoOpeningAfter }),
+                    readCandidates: readGeoCandidates,
+                    async read(after, size) {
+                      const page = await readGeoHits(geographicCohort, after, size);
+                      const checked = await checkGeoCandidates(page.hits);
+                      return page.hits.map((hit) => ({ subjectId: hit.id, after: hit.sort, value: checked.get(hit) }));
+                    },
+                  }),
+                ),
+        );
         if (clusterRead) {
-          if (!clusterPage || !geo?.clusters || !geographicPage?.exhausted || overflow) throw indexNotReady();
+          if (!clusterPage || !geo?.clusters || !geographicPage || overflow) throw indexNotReady();
           const readClusters = geo.clusters.bind(geo);
+          const completed: PublicSearchPage = { subjects: [], next: null, as_of: new Date(now).toISOString() };
+          const proveCurrentCohort = () =>
+            readGeoCut(async () => {
+              await requestStep(async () => readContext?.complete(completed));
+              for (const { hits, checked } of clusterDecisions) {
+                const current = await checkCandidates(hits);
+                if (
+                  current.size !== checked.size ||
+                  hits.some((hit) => !isDeepStrictEqual(current.get(hit), checked.get(hit)))
+                )
+                  throw new ProblemError('search_restart_required');
+              }
+              if (overflow) throw indexNotReady();
+              if ((await indexRequest(freshAliasGeneration)) !== generation)
+                throw new ProblemError('search_restart_required');
+              await assertDirectIndex();
+              await assertCurrentRelease();
+              if (settleGeoPage) await sourceRequest(settleGeoPage);
+              await assertCurrentGeoAuthority();
+            });
+          // A filled window witnesses one additional admitted hit. Its full checked batch,
+          // including the lookahead and any retained locators, participates in the final proof.
+          if (!geographicPage.exhausted) {
+            await proveCurrentCohort();
+            // A continuation could only have been issued for a smaller, complete population.
+            throw new ProblemError(
+              clusterRead.request.cursor === undefined ? 'geo_cohort_limit' : 'search_restart_required',
+            );
+          }
           const ids = geographicPage.values.map(({ id }) => id);
           const pins = [...new Set(ids)].sort().map((subjectId) => {
             const match = geographicMatches.get(subjectId);
@@ -2068,25 +2123,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             return { subjectId, versionId: match.versionId };
           });
           if (pins.length !== ids.length) throw indexNotReady();
-          const cells = await sourceRequest(() => readClusters(clusterRead.request, pins));
+          const cells = await readGeoCut(() => sourceRequest(() => readClusters(clusterRead.request, pins)));
           const clusters = await clusterPage(pins, cells);
-          const completed: PublicSearchPage = { subjects: [], next: null, as_of: new Date(now).toISOString() };
-          await requestStep(async () => readContext?.complete(completed));
-          for (const { hits, checked } of clusterDecisions) {
-            const current = await checkCandidates(hits);
-            if (
-              current.size !== checked.size ||
-              hits.some((hit) => !isDeepStrictEqual(current.get(hit), checked.get(hit)))
-            )
-              throw new ProblemError('search_restart_required');
-          }
-          if (overflow) throw indexNotReady();
-          if ((await indexRequest(freshAliasGeneration)) !== generation)
-            throw new ProblemError('search_restart_required');
-          await assertDirectIndex();
-          await assertCurrentRelease();
-          if (settleGeoPage) await sourceRequest(settleGeoPage);
-          if (!(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
+          await proveCurrentCohort();
           clusterRead.complete(clusters);
           return completed;
         }
@@ -2318,7 +2357,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           composedBookCurrent('releaseCurrent', bookPage, JSON.stringify(releaseBinding), assertCurrentRelease)) ??
           assertCurrentRelease());
         if (settleGeoPage) await sourceRequest(settleGeoPage);
-        if (geo && !(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
+        await assertCurrentGeoAuthority();
         if (terminal && !(await sourceRequest(terminal.finish))) throw indexNotReady();
         published = true;
         return response;

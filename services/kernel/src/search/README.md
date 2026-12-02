@@ -221,11 +221,13 @@ frontier. The continuation runtime deliberately admits prepared snapshots only; 
 Missing native composition returns `503 index_not_ready` with `Retry-After: 1`, never preview values.
 
 `createFacetDiscoveryStorage` in `facet-discovery-storage.ts` implements Search's derived value preparation/storage.
-Its `prepareFacetStep(plan,queried,context,meter,textObservation?,execution)` consumes the actual Source binding and finite
+Its `prepareFacetStep(plan,queried,context,meter,readTextObservation?,execution)` consumes the actual Source binding and finite
 population, exhausts complete projections, folds the shared three-valued predicate, canonicalizes item targets,
 stages and indexes distinct native keys, and commits effects/frontier by version CAS. Text preparation requires
 the shared lifecycle's actual immutable PIT, checked through the same Source definition and native version;
-there is no local string matcher. One building/current generation, deadline leases, 24-hour idle expiration and
+there is no local string matcher. An unscoped ordinary title facet opens the PIT only when its builder evaluates
+text membership. A ready generation still passes the exact prepared Source execution and page START/FINAL.
+One building/current generation, deadline leases, 24-hour idle expiration and
 bounded retired-row cleanup survive process loss. No caller can turn these derived rows into Source coverage.
 
 `readFacetCandidates(read,context)` returns private ordered candidates and their original/terminal support rows;

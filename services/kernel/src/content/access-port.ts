@@ -26,7 +26,7 @@ export interface ContentAccessPort {
   readonly durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
   readonly initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
   readonly isActiveKnowledgeAccount: typeof NativeAccess.isActiveKnowledgeAccount;
-  readonly lockKnowledgeCollaboratorAccount: typeof NativeAccess.lockKnowledgeCollaboratorAccount;
+  readonly lockKnowledgeRevisionAccounts: typeof NativeAccess.lockKnowledgeRevisionAccounts;
   readonly ensureStandingParentGrant: typeof NativeAccess.ensureStandingParentGrant;
   readonly installStandingParentGrant: typeof NativeAccess.installStandingParentGrant;
   readonly notificationAllowed: typeof NativeAccess.notificationAllowed;
@@ -93,7 +93,7 @@ export const deadlineClient = forward('deadlineClient');
 export const durableInitiatorCommitment = forward('durableInitiatorCommitment');
 export const initializeResourceGrants = forward('initializeResourceGrants');
 export const isActiveKnowledgeAccount = forward('isActiveKnowledgeAccount');
-export const lockKnowledgeCollaboratorAccount = forward('lockKnowledgeCollaboratorAccount');
+export const lockKnowledgeRevisionAccounts = forward('lockKnowledgeRevisionAccounts');
 export const ensureStandingParentGrant = forward('ensureStandingParentGrant');
 export const installStandingParentGrant = forward('installStandingParentGrant');
 export const notificationAllowed = forward('notificationAllowed');

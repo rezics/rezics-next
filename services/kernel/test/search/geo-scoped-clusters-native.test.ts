@@ -73,6 +73,7 @@ async function clusterFixture() {
   let rows: Row[] = [];
   let generation = 1;
   let complete = true;
+  let tailAtRecheck: { subjectId: string; reads: number; revoked: boolean } | undefined;
   const marker = () => ({ generation: String(generation), asOf: '2026-10-31T00:00:00.000Z', validityBoundary: null });
   const clusterReads: { viewport: BoundingBox; versions: SelectedLocation[] }[] = [];
 
@@ -163,16 +164,25 @@ async function clusterFixture() {
             clock,
             routeKey: reader.routeKey,
             async readSelection(_actor, locations) {
-              return new Set(
-                locations
-                  .filter(({ subjectId, versionId }) =>
-                    rows.some(
-                      ({ selected, location }) =>
-                        selected && location.subjectId === subjectId && location.versionId === versionId,
-                    ),
+              const allowed = new Set<string>();
+              for (const { subjectId, versionId } of locations) {
+                if (tailAtRecheck?.subjectId === subjectId) {
+                  // Admit the raw prefix and exact match, then lose this selection on the native recheck.
+                  tailAtRecheck.reads++;
+                  if (tailAtRecheck.reads > 2) {
+                    tailAtRecheck.revoked = true;
+                    continue;
+                  }
+                }
+                if (
+                  rows.some(
+                    ({ selected, location }) =>
+                      selected && location.subjectId === subjectId && location.versionId === versionId,
                   )
-                  .map(({ subjectId }) => subjectId),
-              );
+                )
+                  allowed.add(subjectId);
+              }
+              return allowed;
             },
           },
           reader.actor,
@@ -215,7 +225,16 @@ async function clusterFixture() {
       setSnapshot(next: Row[], exhausted: boolean) {
         rows = [...next].sort((a, b) => a.distanceMeters - b.distanceMeters || comparePin(pin(a), pin(b)));
         complete = exhausted;
+        tailAtRecheck = undefined;
         generation++;
+      },
+      admitSelection(subjectId: string) {
+        rows = rows.map((row) => (row.location.subjectId === subjectId ? { ...row, selected: true } : row));
+      },
+      revokeOnRecheck(subjectId: string) {
+        const tail = { subjectId, reads: 0, revoked: false };
+        tailAtRecheck = tail;
+        return () => tail.revoked;
       },
     };
   } catch (error) {
@@ -391,6 +410,67 @@ test('mounted Search and Geo Zone aggregate only the complete current native coh
     const moved = { geoClusters: { ...wide, cursor: clusterCursor } };
     opaque(await search(moved), 409, 'search_restart_required');
     opaque(await zone({ geoClusters: { ...wide, cursor: zoneCursor } }), 409, 'stale_cursor');
+
+    // The native Search cohort must prove its 101st currently readable member before declaring the limit.
+    const extraVenues: Row[] = [];
+    for (let ordinal = 0; ordinal < 99; ordinal++) {
+      extraVenues.push(
+        await place(`Tokyo cohort venue ${ordinal + 1}`, [139.77 + ordinal / 100_000, 35.676], 8_000 + ordinal),
+      );
+    }
+    const extraIds = extraVenues.map(({ location }) => location.subjectId).sort();
+    const convergenceDeadline = performance.now() + 60_000;
+    for (;;) {
+      const result = await fixtures.send(null, 'POST', searchPath, {
+        text: JSON.stringify('Tokyo cohort venue'),
+        limit: 100,
+      });
+      if (result.status === 200) {
+        const ids = (result.body.subjects as { id: string }[]).map(({ id }) => id).sort();
+        if (ids.join(',') === extraIds.join(',')) break;
+      } else if (
+        result.status !== 503 ||
+        !['index_not_ready', 'semantic_not_ready'].includes(String(result.body.code))
+      ) {
+        throw new Error(`Unexpected native cohort query: ${result.status} ${JSON.stringify(result.body)}`);
+      }
+      if (performance.now() >= convergenceDeadline) throw new Error('Geo venues did not converge as one Search cohort');
+      await Bun.sleep(50);
+    }
+    await fixtures.renewCredential(reader, 60_000);
+
+    const fullCohort = [theater, dome, ...extraVenues];
+    const exactCohort = fullCohort.slice(0, 100);
+    const lookahead = fullCohort[100]!;
+    const clusterInput = { geoClusters: { ...wide, zoom: 8 } };
+    const cell = { ...fixtureCluster(theater, clusterInput.geoClusters.zoom), count: exactCohort.length };
+    for (const [send, restartCode] of [
+      [search, 'search_restart_required'],
+      [zone, 'stale_cursor'],
+    ] as const) {
+      f.setSnapshot([...exactCohort, { ...lookahead, selected: false }], true);
+      expect(clustered(await send(clusterInput), [cell])).toBeNull();
+      expect(f.clusterReads.at(-1)?.versions).toEqual(exactCohort.map(pin).sort(comparePin));
+
+      const exactCursor = clustered(await send({ geoClusters: wide }), [first]);
+      expect(exactCursor).toBeString();
+      f.admitSelection(lookahead.location.subjectId);
+      const beforeLimit = f.clusterReads.length;
+      opaque(await send({ geoClusters: { ...wide, cursor: exactCursor } }), 409, restartCode);
+      const limited = await send(clusterInput);
+      opaque(limited, 422, 'geo_cohort_limit');
+      expect(limited.body.retryable).toBe(false);
+      expect(limited.headers.get('retry-after')).toBeNull();
+      expect(f.clusterReads).toHaveLength(beforeLimit);
+
+      const revoked = f.revokeOnRecheck(lookahead.location.subjectId);
+      const changed = await send(clusterInput);
+      expect(revoked()).toBe(true);
+      opaque(changed, 503, 'index_not_ready');
+      expect(changed.body.retryable).toBe(true);
+      expect(changed.headers.get('retry-after')).toBeString();
+      expect(f.clusterReads).toHaveLength(beforeLimit);
+    }
 
     const beforeRevocation = f.clusterReads.length;
     const governor = fixtures.governor;
