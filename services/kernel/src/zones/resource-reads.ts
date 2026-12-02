@@ -258,7 +258,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
       ports,
     );
   }
-  async function page(actor: ZoneActor, id: string, route: string | null, deadline: number) {
+  async function page(actor: ZoneActor, id: string, route: string | null, deadline: number, expectedRevision?: string) {
     const identity = zoneIdentity(id);
     const check = await ports.checkAction(
       access,
@@ -281,6 +281,8 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
           }
           throw new ProblemError('not_found');
         }
+        if (expectedRevision !== undefined && row.revision !== expectedRevision)
+          throw new ProblemError('precondition_failed');
         // Direct targets prove Zone authority here; runtime admits source execution separately.
         const index = row.configuration.pages.findIndex((page) => page.route === route);
         if (

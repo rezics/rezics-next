@@ -1,7 +1,9 @@
-import type { GeoSearchCriteria } from '@rezics/geo-contract';
+import type { GeoCluster, GeoLocation, GeoScopedClusterRequest, GeoSearchCriteria } from '@rezics/geo-contract';
 import type { LeafOptions } from '../semantic/scope-leaf-evidence.ts';
 
 export type SearchGeoCriteria = GeoSearchCriteria;
+
+export type SearchGeoPin = Pick<GeoLocation, 'subjectId' | 'versionId'>;
 
 export type SearchGeoMatch = Readonly<{ versionId: string; distanceMeters?: number }>;
 
@@ -28,6 +30,8 @@ export interface SearchGeoObservation {
   prefix?(after: string | null, limit: number): Promise<SearchGeoPrefix>;
   /** Call only with Subjects approved by the caller's native disclosure. */
   match(subjectIds: readonly string[]): Promise<ReadonlyMap<string, SearchGeoMatch>>;
+  /** Read all cells of a render viewport over the caller-proved exact selected versions. */
+  clusters?(request: Pick<GeoScopedClusterRequest, 'viewport' | 'zoom'>, pins: SearchGeoPin[]): Promise<GeoCluster[]>;
   /** Revalidates the native platform grant and answers whether the observation remains current. */
   current(): Promise<boolean>;
 }

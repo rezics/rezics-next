@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { spawn, spawnSync } from 'node:child_process';
-import { lstat, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { readdirSync } from 'node:fs';
+import { lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { KERNEL_CHECK_NONCE_LABEL, startPostgresContainer } from '../../../services/kernel/scripts/check.ts';
 import {
   createOwnedPostgresSocketDirectory,
   isolatedOwnedPostgresUrl,
@@ -11,8 +13,39 @@ import {
   listenOwnedPostgresSocketProxy,
   nativeOwnedPostgresIsolated,
   networkInterfaceNames,
+  OwnedPostgresAttempts,
   ownedPostgresIsolated,
 } from './native/owned-postgres.ts';
+
+test('both native PostgreSQL attempts are retained before Docker can create a volume', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'native-pg-attempts-test-'));
+  const seen: string[] = [];
+  try {
+    const container = startPostgresContainer(
+      (args) => {
+        if (args[0] === 'volume' && args[1] === 'create') {
+          const prefix = `${KERNEL_CHECK_NONCE_LABEL}=`;
+          const nonce = args.find((arg) => arg.startsWith(prefix))!.slice(prefix.length);
+          expect(readdirSync(directory)).toContain(nonce);
+          seen.push(nonce);
+          return args.at(-1)!;
+        }
+        if (args[0] === 'run') {
+          if (seen.length === 1) throw Object.assign(new Error('simulated Docker timeout'), { code: 'ETIMEDOUT' });
+          return 'owned-container';
+        }
+        // The timed-out attempt's mocked Docker listings confirm absence before the retry.
+        return '';
+      },
+      { attemptNonces: new OwnedPostgresAttempts(directory) },
+    );
+    expect(container).toBe('owned-container');
+    expect(new Set(seen).size).toBe(2);
+    expect((await readdir(directory)).sort()).toEqual(seen.toSorted());
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test('a loopback-only netns is isolated from published PostgreSQL host ports', () => {
   expect(
