@@ -18,6 +18,8 @@ export type RelationFacetProbe = {
   qualifiers?: readonly FilterQualifier[];
   /** Journey policy: voice credits also need permitted appearances of their own characters. */
   spoilerThreshold?: SpoilerThreshold;
+  /** Request a current absence proof for a positive, unqualified Book keyword. */
+  proveAbsence?: true;
 };
 
 /** `true` and `false` are definitive; `not_proven` is bounded witness uncertainty and never `false`. */
