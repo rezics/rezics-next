@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OfflineBookStore, type OfflineBookOwner } from '../src/offline-book-store';
@@ -231,6 +231,39 @@ test('omits corrupt metadata and body records and reuses a damaged slot without 
     expect((await store.list(firstOwner)).chapters).toHaveLength(7);
   });
 });
+
+test.skipIf(process.platform === 'win32' || !process.geteuid?.())(
+  'skips an unreadable chapter without blocking other chapters or reusing its slot',
+  async () => {
+    await withStore(async (root) => {
+      const first = fixture(1);
+      const second = fixture(2);
+      const third = fixture(3);
+      const store = new OfflineBookStore(root);
+      await store.store(firstOwner, first.href, first.manifest);
+      await store.store(firstOwner, second.href, second.manifest);
+
+      const unreadable = filename(root, firstOwner);
+      await chmod(unreadable, 0o000);
+      try {
+        await expect(readFile(unreadable)).rejects.toMatchObject({ code: 'EACCES' });
+        expect(await store.list(firstOwner)).toEqual({ chapters: [second.entry] });
+        expect(await store.read(firstOwner, first.href)).toBeNull();
+        expect(await store.read(firstOwner, second.href)).toEqual(second.manifest);
+
+        await store.store(firstOwner, third.href, third.manifest);
+        await store.remove(firstOwner, second.href);
+        expect(await store.read(firstOwner, second.href)).toBeNull();
+        expect(await store.list(firstOwner)).toEqual({ chapters: [third.entry] });
+      } finally {
+        await chmod(unreadable, 0o600);
+      }
+
+      expect(await store.read(firstOwner, first.href)).toEqual(first.manifest);
+      expect(await store.read(firstOwner, third.href)).toEqual(third.manifest);
+    });
+  },
+);
 
 test.skipIf(process.platform === 'win32')('does not follow linked records or scope directories', async () => {
   await withStore(async (root) => {
