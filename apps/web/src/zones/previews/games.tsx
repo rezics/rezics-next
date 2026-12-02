@@ -163,7 +163,7 @@ function GamesTopics(visit: SampleVisit) {
 }
 
 const pages = new Map<string, SamplePage>([
-  ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
+  ['', { title: home.title, render: (visit, zone) => <DiscoveryHome data={zone.home} visit={visit} /> }],
   [
     catalogue.path,
     { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
@@ -182,4 +182,4 @@ for (const tab of tabs) {
   );
 }
 
-export const gamesPreview: SampleZone = { name: 'Games', slug: 'games', menu, pages };
+export const gamesPreview: SampleZone = { name: 'Games', slug: 'games', home, menu, pages };
