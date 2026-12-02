@@ -1,6 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { routeOf } from '../route/contract.ts';
-import type { KeyRing } from '../tokens/seal.ts';
 
 const VERSION = 1;
 const PURPOSE = 'rezics/messaging/delivery-cursor/v1';
@@ -13,6 +12,8 @@ const MAX_POSITION = 9_223_372_036_854_775_807n;
 
 export const MESSAGING_DELIVERY_CURSOR_LENGTH = Math.ceil((TOKEN_BYTES * 4) / 3);
 
+export type MessagingDeliveryKeys = Readonly<{ current: number; keys: ReadonlyMap<number, Uint8Array> }>;
+
 function associatedData(header: Uint8Array, accountId: string): Buffer {
   return Buffer.concat([header, Buffer.from(`${PURPOSE}\0${accountId}`, 'utf8')]);
 }
@@ -22,7 +23,7 @@ function encryptionKey(key: Uint8Array): Buffer {
 }
 
 /** An account's scanned position can cover undisclosed changes, so keep it confidential. */
-export function sealMessagingDeliveryCursor(keys: KeyRing, accountId: string, position: string): string {
+export function sealMessagingDeliveryCursor(keys: MessagingDeliveryKeys, accountId: string, position: string): string {
   if (routeOf(accountId) === null) throw new TypeError('Invalid Messaging cursor account');
   if (typeof position !== 'string' || !/^(?:0|[1-9][0-9]{0,18})$/.test(position))
     throw new TypeError('Invalid Messaging cursor position');
@@ -45,7 +46,11 @@ export function sealMessagingDeliveryCursor(keys: KeyRing, accountId: string, po
   );
 }
 
-export function openMessagingDeliveryCursor(keys: KeyRing, accountId: string, cursor: string): string | null {
+export function openMessagingDeliveryCursor(
+  keys: MessagingDeliveryKeys,
+  accountId: string,
+  cursor: string,
+): string | null {
   if (
     routeOf(accountId) === null ||
     typeof cursor !== 'string' ||

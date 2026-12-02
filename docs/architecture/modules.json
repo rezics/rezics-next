@@ -1061,7 +1061,7 @@
         "services/kernel/src/messaging/retention.ts",
         "services/kernel/src/messaging/store.ts"
       ],
-      "allowedDependencies": [],
+      "allowedDependencies": ["kernel-route-contract"],
       "capabilities": ["site-messaging"],
       "postgresPaths": ["services/kernel/src/messaging/**"]
     },

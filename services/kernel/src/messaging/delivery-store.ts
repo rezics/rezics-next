@@ -1,7 +1,10 @@
 import type { PoolClient } from 'pg';
-import type { KeyRing } from '../tokens/seal.ts';
 import { MESSAGING_MEMBER_LIMIT, type MessagingSignal } from './contract.ts';
-import { openMessagingDeliveryCursor, sealMessagingDeliveryCursor } from './delivery-cursor.ts';
+import {
+  openMessagingDeliveryCursor,
+  sealMessagingDeliveryCursor,
+  type MessagingDeliveryKeys,
+} from './delivery-cursor.ts';
 import appendDelivery from './delivery-append.sql';
 import readDelivery from './delivery-read.sql';
 import setDeliveryNotifications from './delivery-notifications-set.sql';
@@ -38,7 +41,7 @@ export type NativeMessagingDeliveryPage = Omit<MessagingDeliveryPage, 'changes' 
 
 export async function readMessagingDelivery(
   client: Client,
-  keys: KeyRing,
+  keys: MessagingDeliveryKeys,
   accountId: string,
   after: string | undefined,
 ): Promise<NativeMessagingDeliveryPage> {
@@ -51,7 +54,7 @@ export async function readMessagingDelivery(
     page_limit: MESSAGING_DELIVERY_PAGE_SIZE,
   });
   const head = rows[0];
-  if (!head) throw new Error('Messaging delivery query omitted the recipient head');
+  if (!head || head.head_position === null) throw new Error('Messaging delivery query omitted the recipient head');
   const headPosition = head.head_position;
   const reset =
     afterPosition !== null &&
@@ -68,7 +71,7 @@ export async function readMessagingDelivery(
         kind: 'message',
         conversationId: row.conversation_id,
         messageId: row.message_id,
-        notify: row.notify,
+        notify: row.notify === true,
       });
   }
   return {
@@ -77,7 +80,7 @@ export async function readMessagingDelivery(
     changes,
     hasMore: cursorPosition !== headPosition,
     reset,
-    notificationsEnabled: head.notification_enabled,
+    notificationsEnabled: head.notification_enabled === true,
   };
 }
 
@@ -88,7 +91,7 @@ export async function setMessagingDeliveryNotifications(
 ): Promise<boolean> {
   const row = await setDeliveryNotifications.run(client, { account_id: accountId, enabled });
   if (!row) throw new Error('Messaging notification preference was not written');
-  return row.notify;
+  return row.notify === true;
 }
 
 export async function eraseMessagingDelivery(client: Client, accountId: string): Promise<void> {
