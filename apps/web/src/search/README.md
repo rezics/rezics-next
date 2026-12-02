@@ -37,6 +37,9 @@ New header text queries use that preference on routes that accept Search syntax.
 history and authored text presets carry their existing syntax. Structured route filters and scopes remain independent.
 Ordinary prefixes keep their admitted suggestions in either mode. An operator expression skips the plain-text
 prefix loader, and unsuccessful submission shows the shared grammar diagnosis beside the query.
+An unscoped draft with one exact Book catalogue type sends that type as a native suggestion filter through the
+same reader-bound BFF. Extra predicates, repeated types and types outside the Book catalogue skip this typed
+prefix path. The existing owner retires suggestions when the type or the reader changes.
 
 Native suggestion pages are admitted whole before BFF truncation or type-label enrichment; invalid native data is
 dependency-unavailable, with no partial ready page. Header suggestion ownership follows query, locale, the full value of
