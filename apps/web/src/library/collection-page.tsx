@@ -1503,7 +1503,7 @@ function CollectionPageLifetime({
   const shareMembers =
     page.publicMemberWindow && visibleVisibility === 'public' && readPageReady && !readingMembers
       ? {
-          pageHref: collectionViewAddress(page.id, layout, page.firstPage ? undefined : page.cursor),
+          pageHref: collectionViewAddress(page.id, layout, undefined),
           copy: writeCurrentLink,
         }
       : undefined;

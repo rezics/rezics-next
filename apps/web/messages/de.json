@@ -3866,6 +3866,8 @@
   "geography_basemap_unavailable": "Für diese Ansicht ist keine Grundkarte verfügbar.",
   "geography_check_access": "Zugriff erneut prüfen",
   "geography_cities": "Städte",
+  "geography_cluster_results": "{count} passende Orte",
+  "geography_cluster_scope": "Die Gruppen fassen alle passenden Orte in diesem Kartenausschnitt zusammen.",
   "geography_clear": "Filter zurücksetzen",
   "geography_copy_link": "Kartenlink kopieren",
   "geography_details_failed": "Die Details zum Ort konnten nicht geladen werden.",

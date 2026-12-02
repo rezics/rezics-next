@@ -1,6 +1,13 @@
-import type { BoundingBox, EarthGeometry, GeoWindow as NativeGeoWindow, Position } from '@rezics/geo-contract';
+import type {
+  BoundingBox,
+  EarthGeometry,
+  GeoWindow as NativeGeoWindow,
+  GeoScopedClusterRequest,
+  Position,
+} from '@rezics/geo-contract';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
 import type { GeoMapCamera, MapCanvasProps } from './map-canvas';
+import type { GeoClusterReply } from './use-scoped-geo-clusters';
 
 export const geoLayers = ['all', 'cities', 'areas', 'places', 'events', 'other'] as const;
 export type GeoLayer = (typeof geoLayers)[number];
@@ -51,6 +58,7 @@ export type GeoReply<T> = { state: 'ready'; data: T } | { state: 'denied' | 'una
 
 export type GeoReaderPort = {
   query: (query: GeoQuery, signal: AbortSignal) => Promise<GeoReply<GeoPage>>;
+  clusters?: (query: GeoQuery, criteria: GeoScopedClusterRequest, signal: AbortSignal) => Promise<GeoClusterReply>;
   details: (row: GeoRow, signal: AbortSignal, zone?: string) => Promise<GeoReply<GeoDetails>>;
   basemap: (signal: AbortSignal, selection?: GeoBasemapViewport) => Promise<Exclude<MapCanvasProps['style'], string>>;
 };

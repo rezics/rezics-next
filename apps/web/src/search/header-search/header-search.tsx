@@ -42,6 +42,7 @@ import {
 } from './state';
 import {
   HEADER_SUGGESTION_LIMIT,
+  admittedBookSuggestionType,
   loadGlobalHeaderSuggestions,
   loadScopedHeaderSuggestions,
   type HeaderSuggestionLoader,
@@ -908,11 +909,12 @@ function HeaderSearchController({
   if (advanced) searchFields.push(['syntax', 'advanced']);
   const suggestionFieldsKey = JSON.stringify(headerSearchFields(searchFields, requestScope, action));
   const suggestionFields = useMemo(() => JSON.parse(suggestionFieldsKey) as [string, string][], [suggestionFieldsKey]);
-  // The native prefix endpoint carries scope and language. Search owns the rest of the full query.
+  // Prefix suggestions require the available endpoint to carry the full context of a typed query.
   const scopedPrefix = requestScope?.kind === 'Realm' || requestScope?.kind === 'Collection';
-  const prefixHasFullContext =
-    draftKey === undefined ||
-    suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
+  const prefixHasFullContext = suggestionFields.some(([key]) => key === 'type')
+    ? !requestScope && admittedBookSuggestionType(suggestionFields) !== undefined
+    : draftKey === undefined ||
+      suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
   const showSuggestions = !overlayOpen || requestState.query !== initialQuery || requestScopeKey !== suppliedScopeKey;
   const currentPages = requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(

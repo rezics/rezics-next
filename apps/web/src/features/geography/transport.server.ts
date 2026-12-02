@@ -2,19 +2,24 @@ import {
   geoBatchGet,
   geoPlaceGet,
   geoQuery,
+  geoSearchClusters,
+  geoZoneClusters,
   isPlatformClosedError,
   zoneReadPage,
+  type GeoScopedClusterResult,
   type KernelClient,
 } from '@rezics/client';
 import { env } from 'cloudflare:workers';
 import { typeListGeoMatch } from '@rezics/composition';
-import type { GeoLocation } from '@rezics/geo-contract';
+import type { GeoClusterPage, GeoLocation, GeoScopedClusterRequest, GeoSearchCriteria } from '@rezics/geo-contract';
 import { kernelClient, type SessionEnv } from '../../kernel/client';
 import { requestLanguages } from '../../kernel/languages';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { realmSearchRequest } from '../../search/search-request';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow } from './model';
 import { readGeoSearchVisit } from './search-handoff';
+import type { GeoClusterReply } from './use-scoped-geo-clusters';
 import type { WebGeoRequest, WebGeoResult } from './transport';
 
 type SearchBody = Parameters<KernelClient['subjects']['$search']['post']>[0];
@@ -22,6 +27,7 @@ type SearchBody = Parameters<KernelClient['subjects']['$search']['post']>[0];
 type GeoFailure = Exclude<GeoReply<never>, { state: 'ready' }>;
 type ConcreteLayer = Exclude<GeoLayer, 'all' | 'other'>;
 type Read = {
+  authorization: string;
   client: KernelClient;
   locale: string;
   fetch: { signal: AbortSignal; cache: 'no-store'; redirect: 'manual' };
@@ -116,11 +122,18 @@ function layerFilter(layer: GeoLayer | undefined) {
   return { type: { in: layerTypes[layer] } };
 }
 
-async function searchFeatures(read: Read, query: GeoQuery): Promise<GeoReply<GeoPage>> {
-  const { area, layer, q } = query.search;
+function geographicSearchRequest(read: Read, query: GeoQuery): (SearchBody & { geo: GeoSearchCriteria }) | undefined {
+  if (query.searchVisit !== undefined) {
+    const visit = readGeoSearchVisit(query.searchVisit);
+    if (!visit?.geo) return;
+    return { ...realmSearchRequest({ ...visit, cursor: query.cursor }, requestLanguages(read.locale)), geo: visit.geo };
+  }
+  const { area, layer, q, subject, zone } = query.search;
+  if (subject || zone || (!area && !q && (!layer || layer === 'all'))) return;
+
   const filter = layerFilter(layer);
   const window = area ? { kind: 'administrativeArea' as const, subjectId: area } : query.window;
-  const body = {
+  return {
     geo: { window },
     languages: [read.locale],
     limit: pageSize,
@@ -129,7 +142,88 @@ async function searchFeatures(read: Read, query: GeoQuery): Promise<GeoReply<Geo
     ...(window.kind === 'radius' ? { sort: 'distance' as const } : {}),
     ...(query.cursor ? { cursor: query.cursor } : {}),
   };
-  return readSearchFeatures(read, body);
+}
+
+function validClusterPage(page: GeoClusterPage | null): page is GeoClusterPage {
+  if (
+    !page ||
+    !Array.isArray(page.items) ||
+    page.items.length > 100 ||
+    (page.next !== null && (typeof page.next !== 'string' || page.next.length === 0))
+  )
+    return false;
+  const cells = new Set<string>();
+  for (const cluster of page.items) {
+    if (
+      cluster?.kind !== 'cluster' ||
+      typeof cluster.cellId !== 'string' ||
+      !cluster.cellId ||
+      cells.has(cluster.cellId) ||
+      !Number.isSafeInteger(cluster.count) ||
+      cluster.count < 1 ||
+      !Array.isArray(cluster.center) ||
+      cluster.center.length !== 2
+    )
+      return false;
+    const [longitude, latitude] = cluster.center;
+    if (
+      !Number.isFinite(longitude) ||
+      Math.abs(longitude) > 180 ||
+      !Number.isFinite(latitude) ||
+      Math.abs(latitude) > 90
+    )
+      return false;
+    cells.add(cluster.cellId);
+  }
+  return true;
+}
+
+function receiveClusters(response: GeoScopedClusterResult): GeoClusterReply {
+  if (response.status === 200 && validClusterPage(response.data)) return ready(response.data);
+  if (response.status === 503) {
+    const now = Date.now();
+    const retryAt = parseRetryAfterDeadline(
+      response.headers?.get('retry-after') ?? response.response?.headers.get('retry-after') ?? null,
+      now,
+    );
+    if (retryAt !== undefined && retryAt - now <= 30_000)
+      return { state: 'preparing', retryAfterMs: Math.max(250, retryAt - now) };
+  }
+  return failed(response.status);
+}
+
+async function readScopedSearchClusters(
+  read: Read,
+  query: GeoQuery,
+  criteria: GeoScopedClusterRequest,
+): Promise<GeoClusterReply> {
+  const search = geographicSearchRequest(read, query);
+  if (!search || query.cursor !== undefined || query.window.kind !== 'viewport') return unavailable;
+  const { geo, filter, text, sort, languages, spoilerThreshold } = search;
+  const body = {
+    geo,
+    geoClusters: criteria,
+    ...(filter !== undefined ? { filter } : {}),
+    ...(text !== undefined ? { text } : {}),
+    ...(sort !== undefined ? { sort } : {}),
+    ...(languages !== undefined ? { languages } : {}),
+    ...(spoilerThreshold !== undefined ? { spoilerThreshold } : {}),
+  };
+  return receiveClusters(await geoSearchClusters(read.client, body, { fetch: read.fetch }));
+}
+
+async function readScopedZoneClusters(
+  read: Read,
+  input: Extract<WebGeoRequest, { kind: 'zone-clusters' }>,
+): Promise<GeoClusterReply> {
+  return receiveClusters(
+    await geoZoneClusters(
+      read.client,
+      input.zone,
+      { target: input.target, languages: [read.locale], geoClusters: input.criteria },
+      { fetch: read.fetch, headers: { authorization: read.authorization, 'if-match': JSON.stringify(input.revision) } },
+    ),
+  );
 }
 
 async function readSearchFeatures(read: Read, body: SearchBody): Promise<GeoReply<GeoPage>> {
@@ -158,10 +252,8 @@ async function readSearchFeatures(read: Read, body: SearchBody): Promise<GeoRepl
 
 async function readPage(read: Read, query: GeoQuery): Promise<GeoReply<GeoPage>> {
   if (query.searchVisit !== undefined) {
-    const visit = readGeoSearchVisit(query.searchVisit);
-    if (!visit) return unavailable;
-    const request = realmSearchRequest({ ...visit, cursor: query.cursor }, requestLanguages(read.locale));
-    return readSearchFeatures(read, request);
+    const request = geographicSearchRequest(read, query);
+    return request ? readSearchFeatures(read, request) : unavailable;
   }
   const { subject, zone, area, q, layer } = query.search;
   if (zone && !subject) return unavailable;
@@ -179,14 +271,9 @@ async function readPage(read: Read, query: GeoQuery): Promise<GeoReply<GeoPage>>
       return ready(emptyPage);
     return ready({ items: [row], next: null });
   }
-  if (area) {
-    if (query.window.kind !== 'viewport') return unavailable;
-    const exact = await readExact(read, area);
-    if (exact.state !== 'ready') return exact;
-    const areaType = exact.data?.subject?.type;
-    if (!areaType || !['cities', 'areas'].includes(displayLayer(areaType))) return ready(emptyPage);
-  }
-  return q || area || (layer && layer !== 'all') ? searchFeatures(read, query) : readFeatures(read, query);
+  if (area && query.window.kind !== 'viewport') return unavailable;
+  const request = geographicSearchRequest(read, query);
+  return request ? readSearchFeatures(read, request) : readFeatures(read, query);
 }
 
 async function readSubject(read: Read, subjectId: string, zone?: string): Promise<GeoReply<boolean>> {
@@ -264,6 +351,7 @@ export async function loadWebGeo(data: WebGeoRequest, request: Request): Promise
     const authorization = viewerCredential(request);
     if (!authorization || sessionSubject(request) !== data.expectedReader) return { kind: data.kind, reply: denied };
     const read: Read = {
+      authorization,
       client: kernelClient(data.locale, authorization),
       locale: data.locale,
       fetch: { signal: request.signal, cache: 'no-store', redirect: 'manual' },
@@ -271,6 +359,10 @@ export async function loadWebGeo(data: WebGeoRequest, request: Request): Promise
     switch (data.kind) {
       case 'query':
         return { kind: data.kind, reply: await readPage(read, data.query) };
+      case 'clusters':
+        return { kind: data.kind, reply: await readScopedSearchClusters(read, data.query, data.criteria) };
+      case 'zone-clusters':
+        return { kind: data.kind, reply: await readScopedZoneClusters(read, data) };
       case 'subject':
         return { kind: data.kind, reply: await readSubject(read, data.subjectId, data.zone) };
       case 'placements': {

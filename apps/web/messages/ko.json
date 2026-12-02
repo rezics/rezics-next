@@ -3866,6 +3866,8 @@
   "geography_basemap_unavailable": "이 뷰에서 사용할 수 있는 배경 지도가 없습니다.",
   "geography_check_access": "접근 권한 다시 확인",
   "geography_cities": "도시",
+  "geography_cluster_results": "조건에 맞는 위치 {count}개",
+  "geography_cluster_scope": "그룹에는 이 지도 범위에서 조건에 맞는 모든 위치가 포함됩니다.",
   "geography_clear": "필터 해제",
   "geography_copy_link": "지도 링크 복사",
   "geography_details_failed": "위치 세부 정보를 불러오지 못했습니다.",
