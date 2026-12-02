@@ -355,6 +355,8 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.library.entry.source-observation.admitted.v1': personal('owner'),
   'com.rezics.library.entry.source-observation.corrected.v1': personal('owner'),
   'com.rezics.library.follow.updated.v1': personal('owner', 'subject'),
+  'com.rezics.library.geo-subscription.changed.v1': personal('owner'),
+  'com.rezics.geo.subscription.source.changed.v1': nonPersonal,
   'com.rezics.library.label.changed.v1': personal('subject'),
   'com.rezics.library.label.consolidation.changed.v1': personal('subject'),
   'com.rezics.library.label.retention-purged.v1': personal('subject'),
