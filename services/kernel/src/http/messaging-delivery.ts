@@ -76,14 +76,15 @@ export function messagingDeliveryRoutes(app: ReturnType<typeof createApp>, { poo
     if (route === null) throw new ProblemError('forbidden');
     const accessContext = { pool, deadline: job.deadline, signal: request.signal };
     const action = mutation ? 'account:update' : 'account:read';
+    const nativeAccess = access();
+    const current = refresh
+      ? await admission.verify(job, true, () => actorOf(nativeAccess, request, accessContext))
+      : actor;
+    if (current.kind !== 'account' || current.accountId !== accountId)
+      throw new AuthenticationError(401, 'Bearer error="invalid_token"');
+    if (!current.scopes.includes(action)) throw new ProblemError('forbidden');
 
     return admission.run('normal', job, async (permit) => {
-      const nativeAccess = access();
-      const current = refresh ? await actorOf(nativeAccess, request, accessContext) : actor;
-      if (current.kind !== 'account' || current.accountId !== accountId)
-        throw new AuthenticationError(401, 'Bearer error="invalid_token"');
-      if (!current.scopes.includes(action)) throw new ProblemError('forbidden');
-
       const allowed = await admission.prepare(
         job,
         () => accessCheck(nativeAccess, current, action, { route, id: accountId }, accessContext),
