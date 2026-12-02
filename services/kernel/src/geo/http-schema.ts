@@ -6,6 +6,7 @@ import {
   GEO_PAGE_LIMIT,
   GEO_RADIUS_LIMIT_METERS,
   type GeoQuery,
+  type GeoScopedClusterRequest,
 } from '@rezics/geo-contract';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
 
@@ -90,6 +91,38 @@ const location = t.Object(
   closed,
 );
 
+const cluster = t.Object(
+  {
+    kind: t.Literal('cluster'),
+    cellId: t.String({ minLength: 1, maxLength: 256 }),
+    center: position,
+    count: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+  },
+  closed,
+);
+
+export const geoScopedClusterRequestSchema = t.Object(
+  {
+    viewport: bbox,
+    zoom: t.Integer({ minimum: 0, maximum: GEO_MAX_ZOOM }),
+    limit: t.Optional(t.Integer({ minimum: 1, maximum: GEO_PAGE_LIMIT })),
+    cursor: t.Optional(cursor),
+  },
+  closed,
+);
+
+export const geoClusterPageSchema = t.Object(
+  {
+    items: t.Array(cluster, { maxItems: GEO_PAGE_LIMIT }),
+    next: t.Union([cursor, t.Null()]),
+  },
+  closed,
+);
+
+export function validateGeoScopedClusterRequest({ viewport }: GeoScopedClusterRequest): void {
+  validateViewport(viewport, '/geoClusters/viewport');
+}
+
 export const geoQueryResponse = t.Object(
   {
     items: t.Array(
@@ -98,15 +131,7 @@ export const geoQueryResponse = t.Object(
           { kind: t.Literal('feature'), location, distanceMeters: t.Optional(t.Number({ minimum: 0 })) },
           closed,
         ),
-        t.Object(
-          {
-            kind: t.Literal('cluster'),
-            cellId: t.String({ minLength: 1, maxLength: 256 }),
-            center: position,
-            count: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
-          },
-          closed,
-        ),
+        cluster,
       ]),
       { maxItems: GEO_PAGE_LIMIT },
     ),
@@ -122,6 +147,10 @@ function invalidQuery(pointer: string, code: FieldErrorCode): never {
   throw new ProblemError('invalid_request', { errors: [{ pointer, code }], effectStatus: 'not_applicable' });
 }
 
+function validateViewport([west, south, east, north]: GeoScopedClusterRequest['viewport'], pointer: string) {
+  if (south >= north || west === east || (west === 180 && east === -180)) invalidQuery(pointer, 'out_of_range');
+}
+
 /** Validate constraints that span JSON Schema fields or coordinate arrays. */
 export function validateGeoQuery({ window, mode, zoom }: GeoQuery): void {
   if (mode === 'clusters') {
@@ -130,12 +159,7 @@ export function validateGeoQuery({ window, mode, zoom }: GeoQuery): void {
     if (!Number.isInteger(zoom)) invalidQuery('/zoom', 'invalid_format');
   }
 
-  if (window.kind === 'viewport') {
-    const [west, south, east, north] = window.bbox;
-    if (south >= north || west === east || (west === 180 && east === -180)) {
-      invalidQuery('/window/bbox', 'out_of_range');
-    }
-  }
+  if (window.kind === 'viewport') validateViewport(window.bbox, '/window/bbox');
 
   if (window.kind === 'intersects') {
     const { geometry } = window;

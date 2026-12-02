@@ -22,7 +22,8 @@ function status(response: HttpResponse, expected: number) {
 export async function acceptGeoConfiguredZones(f: {
   driver: SemanticOutcomeDriver;
   native: ReleasedDiscoveryRuntime;
-  select(ids: readonly string[]): void;
+  select(ids: readonly string[], options?: { distinctDistances: boolean }): void;
+  takePrefixPositions(): (string | null)[];
 }) {
   const { fixtures } = f.driver;
   await bootstrapProfile(fixtures.pool, {
@@ -71,6 +72,7 @@ export async function acceptGeoConfiguredZones(f: {
   function closed(response: HttpResponse) {
     const body = status(response, 403);
     expect(body.code).toBe('platform_closed');
+    expect(response.headers.get('cache-control')).toContain('no-store');
     expect(body).not.toHaveProperty('document');
     expect(body).not.toHaveProperty('next');
   }
@@ -87,10 +89,12 @@ export async function acceptGeoConfiguredZones(f: {
   const tokyo = await place('schema:AdministrativeArea', 'Tokyo');
   const theater = await place('schema:MusicVenue', 'Nippon Seinenkan');
   const stadium = await place('schema:MusicVenue', 'Tokyo Dome');
-  await f.native.converge([hachioji, tokyo, theater, stadium]);
+  const otherPlaces: CreatedSubject[] = [];
+  for (let i = 1; i <= 18; i++) otherPlaces.push(await place('schema:Place', `Other Tokyo place ${i}`));
+  await f.native.converge([hachioji, tokyo, theater, stadium, ...otherPlaces]);
   f.select([theater.id, hachioji.id, stadium.id, tokyo.id]);
 
-  function page(response: HttpResponse, expected: readonly string[]) {
+  function page(response: HttpResponse, expected: readonly string[], distances?: readonly number[]) {
     const body = status(response, 200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(body.zone).not.toHaveProperty('scope');
@@ -98,13 +102,23 @@ export async function acceptGeoConfiguredZones(f: {
     const slot = (
       body.reads as Record<
         string,
-        { status: number; body: { subjects: { id: string; geo?: { versionId: string } }[]; next: string | null } }
+        {
+          status: number;
+          body: {
+            subjects: { id: string; geo?: { versionId: string; distanceMeters?: number } }[];
+            next: string | null;
+          };
+        }
       >
     ).r0!;
     expect(slot.status).toBe(200);
     expect(slot.body.subjects.map(({ id }) => id)).toEqual([...expected]);
     for (const { geo } of slot.body.subjects)
       expect(geo?.versionId).toMatch(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    if (distances)
+      expect(slot.body.subjects.map(({ geo }) => [geo?.versionId, geo?.distanceMeters])).toEqual(
+        expected.map((id, index) => [id, distances[index]]),
+      );
     return { document: body.document, next: slot.body.next };
   }
   expect(page(await read(citiesId), [hachioji.id])).toEqual({ document: city.pages[0]!.document, next: null });
@@ -118,18 +132,65 @@ export async function acceptGeoConfiguredZones(f: {
   expect([400, 409]).toContain(rebound.status);
   expect(rebound.body).not.toHaveProperty('reads');
 
-  const revoke = await fixtures.send(
-    fixtures.governor,
-    'POST',
-    '/v1/grants:revoke',
-    {
-      resource: PLATFORM_RESOURCE,
-      subject: { kind: 'account', id: viewer.accountId },
-      actions: geoGrant,
-      valid: '(,)',
-    },
-    key(),
-  );
-  status(revoke, 200);
-  closed(await read(venuesId, first.next!));
+  async function revokeGeoGrant() {
+    await fixtures.renewCredential(fixtures.governor, 60_000);
+    status(
+      await fixtures.send(
+        fixtures.governor,
+        'POST',
+        '/v1/grants:revoke',
+        {
+          resource: PLATFORM_RESOURCE,
+          subject: { kind: 'account', id: viewer.accountId },
+          actions: geoGrant,
+          valid: '(,)',
+        },
+        key(),
+      ),
+      200,
+    );
+  }
+
+  function checkpoint(response: HttpResponse) {
+    const body = status(response, 202);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(Object.keys(body)).toEqual(['next']);
+    expect(body.next).toBeString();
+    expect(body.next).not.toBe('');
+    return body.next as string;
+  }
+
+  // The complete venue page needs an authorized lookahead beyond two bounded turns of non-venue candidates.
+  f.select([theater.id, ...otherPlaces.map(({ id }) => id), stadium.id], { distinctDistances: true });
+  f.takePrefixPositions();
+  const pending = checkpoint(await read(venuesId));
+  expect(f.takePrefixPositions()).toEqual([null, '2', '5']);
+  const advanced = checkpoint(await read(venuesId, pending));
+  expect(advanced).not.toBe(pending);
+  expect(f.takePrefixPositions()).toEqual(['8', '11', '14']);
+  await revokeGeoGrant();
+  closed(await read(venuesId, advanced));
+  expect(f.takePrefixPositions()).toEqual([]);
+
+  await fixtures.grantAccount(viewer, geoGrant);
+  const settle = async (cursor?: string) => {
+    let answer = await read(venuesId, cursor);
+    const seen = new Set(cursor ? [cursor] : []);
+    for (let turn = 0; answer.status === 202 && turn < 3; turn++) {
+      const next = checkpoint(answer);
+      expect(seen.has(next)).toBe(false);
+      seen.add(next);
+      answer = await read(venuesId, next);
+    }
+    return answer;
+  };
+  const reopened = page(await settle(), [theater.id], [1]);
+  expect(reopened.document).toEqual(venueConfiguration.pages[0]!.document);
+  expect(reopened.next).toBeString();
+  const eofDistance = [otherPlaces.length + 2];
+  expect(page(await settle(reopened.next!), [stadium.id], eofDistance).next).toBeNull();
+  expect(page(await settle(reopened.next!), [stadium.id], eofDistance).next).toBeNull();
+
+  await revokeGeoGrant();
+  closed(await read(venuesId, reopened.next!));
 }

@@ -1,6 +1,7 @@
 import type {
   GeoBatchPage,
   GeoBatchQuery,
+  GeoClusterPage,
   GeoPlaceAdoption,
   GeoPlaceBoundaryCandidate,
   GeoPlaceBoundaryCandidateRef,
@@ -18,8 +19,11 @@ import type {
   GeoPlaceSelection,
   GeoQuery,
   GeoQueryPage,
+  GeoScopedClusterRequest,
+  GeoSearchCriteria,
 } from '@rezics/geo-contract';
 import type { KernelClient } from './index.ts';
+import type { ZoneReadPageBody } from './zones.ts';
 
 export type GeoReadOptions = {
   headers?: Record<string, string>;
@@ -29,7 +33,13 @@ export type GeoReadOptions = {
 export type GeoCommandOptions = GeoReadOptions & { headers: { 'idempotency-key': string } };
 
 type Options = Omit<GeoReadOptions, 'fetch'> & { fetch: GeoReadOptions['fetch'] & { cache: 'no-store' } };
-type Result<T> = Promise<{ data: T | null; error?: unknown; status: number }>;
+type Result<T> = Promise<{
+  data: T | null;
+  error?: unknown;
+  status: number;
+  response?: Response;
+  headers?: Headers;
+}>;
 type ReadEndpoint<Body, Page> = { post(body: Body, options: Options): Result<Page> };
 
 type GeoReadClient = {
@@ -134,4 +144,39 @@ export function geoPlaceProposeBoundary(
   options: GeoCommandOptions,
 ): Result<GeoPlaceBoundaryCandidateRef> {
   return geoReads(client).places.$proposeBoundary.post(body, readOptions(options));
+}
+
+type SubjectSearchBody = Parameters<KernelClient['subjects']['$search']['post']>[0];
+export type GeoScopedSearchBody = Pick<SubjectSearchBody, 'filter' | 'text' | 'languages' | 'spoilerThreshold'> & {
+  geo: GeoSearchCriteria;
+  geoClusters: GeoScopedClusterRequest;
+  sort?: SubjectSearchBody['sort'] | 'distance';
+};
+
+export type GeoScopedZoneBody = Omit<ZoneReadPageBody, 'geoClusters'> & {
+  geoClusters: GeoScopedClusterRequest;
+};
+
+/** The caller supplies the quoted revision from its current native Zone head. */
+export type GeoScopedZoneOptions = GeoReadOptions & { headers: { 'if-match': string } };
+
+export type GeoScopedClusterResult = Awaited<Result<GeoClusterPage>>;
+
+export function geoSearchClusters(
+  client: KernelClient,
+  body: GeoScopedSearchBody,
+  options?: GeoReadOptions,
+): Promise<GeoScopedClusterResult> {
+  const endpoint = client.subjects.$search as unknown as ReadEndpoint<GeoScopedSearchBody, GeoClusterPage>;
+  return endpoint.post(body, readOptions(options));
+}
+
+export function geoZoneClusters(
+  client: KernelClient,
+  zoneId: string,
+  body: GeoScopedZoneBody,
+  options: GeoScopedZoneOptions,
+): Promise<GeoScopedClusterResult> {
+  const endpoint = client.zones({ id: zoneId }).$readPage as unknown as ReadEndpoint<GeoScopedZoneBody, GeoClusterPage>;
+  return endpoint.post(body, readOptions(options));
 }

@@ -1,6 +1,6 @@
 import { fork, type ChildProcess } from 'node:child_process';
-import { readFileSync, readlinkSync } from 'node:fs';
-import { mkdtemp } from 'node:fs/promises';
+import { readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { mkdtemp, readdir, unlink } from 'node:fs/promises';
 import { connect as connectUnix, createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +8,82 @@ import { fileURLToPath } from 'node:url';
 
 const postgresSocketName = '.s.PGSQL.5432';
 const postgresSocketDirectoryPrefix = 'native-owned-pg-';
+const postgresCleanupTimeoutMs = 8_000;
+
+function isOwnedAttempt(owner: string, attempt: string): boolean {
+  return /^[1-9]\d*$/u.test(owner) && attempt.startsWith(`${owner}-`) && /^[\w-]+$/u.test(attempt);
+}
+
+/** Kernel registers each attempt here before asking Docker to create either resource. */
+export class OwnedPostgresAttempts extends Set<string> {
+  constructor(private readonly directory: string) {
+    super();
+  }
+
+  override add(attempt: string): this {
+    if (!isOwnedAttempt(String(process.pid), attempt)) throw new Error('Invalid owned PostgreSQL create attempt');
+    if (!this.has(attempt)) writeFileSync(join(this.directory, attempt), '', { flag: 'wx', mode: 0o600 });
+    return super.add(attempt);
+  }
+}
+
+export async function settleOwnedPostgresAttempts(ownerPid: number, directory: string): Promise<void> {
+  const owner = String(ownerPid);
+  const attempts = await readdir(directory, { withFileTypes: true });
+  if (!attempts.length) return;
+  // Kernel can make one initial create and one timeout retry.
+  if (attempts.length > 2 || attempts.some((entry) => !entry.isFile() || !isOwnedAttempt(owner, entry.name)))
+    throw new Error('Invalid native PostgreSQL attempt evidence');
+  const names = attempts.map(({ name }) => name);
+  // The shared Docker settlement API is synchronous. Keep it outside either stack event loop.
+  const child = Bun.spawn([process.execPath, fileURLToPath(import.meta.url), '--settle', owner, ...names], {
+    env: process.env,
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'pipe',
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const result = await Promise.race([
+    Promise.all([child.exited, new Response(child.stderr).text()]),
+    new Promise<undefined>((resolve) => {
+      timer = setTimeout(resolve, postgresCleanupTimeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer));
+  if (!result) {
+    if (child.exitCode === null) child.kill('SIGKILL');
+    const reaped = await Promise.race([child.exited.then(() => true), Bun.sleep(1_000).then(() => false)]);
+    if (!reaped) throw new Error('Owned PostgreSQL cleanup process survived SIGKILL');
+    throw new Error('Owned PostgreSQL cleanup timed out');
+  }
+  const [code, stderr] = result;
+  if (code !== 0) throw new Error(`Owned PostgreSQL cleanup failed (${code}): ${stderr}`);
+  await Promise.all(names.map((name) => unlink(join(directory, name))));
+}
+
+async function settlePostgresInProcess(owner: string, attempts: readonly string[]) {
+  const deadline = performance.now() + postgresCleanupTimeoutMs - 1_000;
+  const { runDocker, settleDockerAttempt } = await import('../../../../scripts/compiler-database.ts');
+  const { KERNEL_CHECK_NONCE_LABEL, KERNEL_CHECK_PID_LABEL } =
+    await import('../../../../services/kernel/scripts/check.ts');
+  const failures: Error[] = [];
+  for (const attempt of attempts) {
+    const result = settleDockerAttempt(
+      KERNEL_CHECK_NONCE_LABEL,
+      attempt,
+      [
+        { name: KERNEL_CHECK_PID_LABEL, value: owner },
+        { name: KERNEL_CHECK_NONCE_LABEL, value: attempt },
+      ],
+      (args) => {
+        const timeout = Math.floor(deadline - performance.now());
+        if (timeout <= 0) throw new Error('Native PostgreSQL cleanup deadline expired');
+        return runDocker(args, { timeout });
+      },
+    );
+    if (result.status === 'unsettled') failures.push(result.error);
+  }
+  if (failures.length) throw new AggregateError(failures, failures.map(({ message }) => message).join('\n'));
+}
 
 export type NativeOwnedPostgresIsolation = {
   pid: number;
@@ -175,12 +251,24 @@ export function ownedPostgresIsolated(): boolean {
 
 if (import.meta.main) {
   const directory = process.argv[2];
-  if (!directory) throw new Error('PostgreSQL socket proxy requires an absolute socket directory');
-  const proxy = await listenOwnedPostgresSocketProxyInProcess(directory);
-  process.send?.({ port: proxy.port });
-  const stop = () => {
-    void proxy.close().finally(() => process.exit(0));
-  };
-  process.on('SIGTERM', stop);
-  process.on('SIGINT', stop);
+  if (directory === '--settle') {
+    const [owner, ...attempts] = process.argv.slice(3);
+    if (
+      !owner ||
+      !attempts.length ||
+      attempts.length > 2 ||
+      attempts.some((attempt) => !isOwnedAttempt(owner, attempt))
+    )
+      throw new Error('Invalid native PostgreSQL attempt evidence');
+    await settlePostgresInProcess(owner, attempts);
+  } else {
+    if (!directory) throw new Error('PostgreSQL socket proxy requires an absolute socket directory');
+    const proxy = await listenOwnedPostgresSocketProxyInProcess(directory);
+    process.send?.({ port: proxy.port });
+    const stop = () => {
+      void proxy.close().finally(() => process.exit(0));
+    };
+    process.on('SIGTERM', stop);
+    process.on('SIGINT', stop);
+  }
 }

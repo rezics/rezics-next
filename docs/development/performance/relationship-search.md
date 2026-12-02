@@ -126,6 +126,21 @@ its separately paginated query in the editor's shape and checks the stored nativ
 [HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
 [Original C receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
 
+The Book type selector and the condition editor can express the same three predicates with different card fields.
+On the bundled release, a selected Book type requests author, genre and publication date. A Book type entered
+inside the editor requests publication, birth and start dates. The cursor binds these requested properties.
+The HTTP fixture now uses each form's own request, recovery actions and complete reference page for pagination.
+An in-memory comparison of the actual Web composer and the fixture's outbound JSON matched both requests.
+This comparison establishes request parity. Native ordering, card contents and elapsed time still need HTTP evidence.
+[Web composer](../../../apps/web/src/search/search-application.ts) · [Request comparison](../../../.temp/handoffs/performance-consolidation-2026-12-02/web-book-request.json)
+
+Time a browser navigation through release of the results page. When both refinement types were applicable in the
+same source check, the Web application awaited one further request for eight facet groups with ten values each.
+A simulated facet `503 index_not_ready` preserved the successful anonymous Search result. A simulated
+`409 search_restart_required` invalidated the page. Record the Search reply, facet reply and page release separately
+when pricing this journey. The source check supplies their order only.
+[Facet recovery](../../../apps/web/src/search/search-recovery.ts) · [Web request evidence](../../../.temp/handoffs/performance-consolidation-2026-12-02/web-book-request.json)
+
 The local PostgreSQL 19 and OpenSearch 3.10.1 correctness run reached the actual HTTP handler. After 30.2 s the
 second allocation still had no Book view. It had completed 128 of 20,480 owner/home frontiers with zero certified
 and one of six Books on its physical copy. All six Book homes already showed replay at head: the generation starts

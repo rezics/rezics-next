@@ -1,21 +1,34 @@
 import canonicalize from 'canonicalize';
-import type { GeoBatchPage, GeoLocation, GeoQuery, GeoQueryPage, GeoWindow } from '@rezics/geo-contract';
+import {
+  GEO_BATCH_LIMIT,
+  type GeoBatchPage,
+  type GeoLocation,
+  type GeoQuery,
+  type GeoQueryPage,
+  type GeoScopedClusterRequest,
+  type GeoWindow,
+} from '@rezics/geo-contract';
 import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import { boundedActiveRelease } from '../semantic/definitions.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import type { LeafOptions } from '../semantic/scope-leaf-evidence.ts';
 import type { AccountActor } from '../request/access.ts';
-import type { SearchGeoCandidate, SearchGeoMatch, SearchGeoObservation, SearchGeoSource } from './geo-contract.ts';
+import type {
+  SearchGeoCandidate,
+  SearchGeoMatch,
+  SearchGeoObservation,
+  SearchGeoPin,
+  SearchGeoSource,
+} from './geo-contract.ts';
 import { GEO_SEARCH_PREFIX_LIMIT } from './geo-execution.ts';
 
 type Marker = { generation: string; asOf: string };
-type LocationVersion = Pick<GeoLocation, 'subjectId' | 'versionId'>;
 type NativeCandidate = { location: GeoLocation; cursor: string };
 type GeoDisclosure = { admitted: ReadonlyMap<string, unknown>; verify(): Promise<void> };
 
 export interface SearchGeoProjection {
-  observe(deadline: number): Promise<Marker>;
+  observe(deadline: number): Promise<Marker & { validityBoundary: string | null }>;
   verify(marker: Marker, deadline: number): Promise<void>;
   candidates(
     input: GeoQuery,
@@ -28,6 +41,7 @@ export interface SearchGeoProjection {
   }>;
   query(input: GeoQuery, subjectIds: readonly string[], deadline: number): Promise<GeoQueryPage>;
   readMany(input: { subjectIds: string[] }, deadline: number): Promise<GeoBatchPage>;
+  clusters?(input: GeoQuery, versions: SearchGeoPin[], marker: Marker, deadline: number): Promise<GeoQueryPage>;
 }
 
 export type SearchGeoDependencies = {
@@ -35,10 +49,10 @@ export type SearchGeoDependencies = {
   projection: SearchGeoProjection;
   admit(reader: LeafOptions): Promise<void>;
   readerAuthority(reader: LeafOptions): Promise<{ basis: string } | null>;
-  disclose(reader: LeafOptions, versions: readonly LocationVersion[]): Promise<GeoDisclosure>;
+  disclose(reader: LeafOptions, versions: readonly SearchGeoPin[]): Promise<GeoDisclosure>;
   discloseAdministrative(
     reader: LeafOptions,
-    versions: readonly LocationVersion[],
+    versions: readonly SearchGeoPin[],
     administrativeArea: string,
   ): Promise<GeoDisclosure>;
   administrativeCandidates?(
@@ -134,7 +148,13 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
       if (!authority) throw indexNotReady();
       const administrative = window.kind === 'administrativeArea';
       const verifyArea = administrative ? await withArea(deps, reader, actor, window.subjectId) : undefined;
-      const marker = await project(() => projection.observe(deadline));
+      const { generation, asOf, validityBoundary } = await project(() => projection.observe(deadline));
+      if (
+        validityBoundary !== null &&
+        (typeof validityBoundary !== 'string' || !/^-?\d{1,16}(?:\.\d{1,6})?$/.test(validityBoundary))
+      )
+        throw indexNotReady();
+      const marker = { generation, asOf };
       const checks: (() => Promise<void>)[] = [];
       const markers = new Map([[marker.asOf, marker]]);
       const disclose = async (locations: readonly GeoLocation[]) => {
@@ -193,9 +213,11 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
         return { candidates, exhausted: false, frontier: JSON.stringify([position.marker.asOf, cursor]) };
       }
       const administrativeCandidates = deps.administrativeCandidates;
+      const projectClusters = projection.clusters?.bind(projection);
       const observation: SearchGeoObservation = {
         basis: canonicalize([
           marker.generation,
+          validityBoundary,
           actor.accountId,
           actor.requestedBy,
           actor.clientId,
@@ -228,6 +250,41 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
           }
           return matches;
         },
+        ...(projectClusters
+          ? {
+              async clusters(
+                { viewport, zoom }: Pick<GeoScopedClusterRequest, 'viewport' | 'zoom'>,
+                pins: SearchGeoPin[],
+              ) {
+                if (pins.length > GEO_BATCH_LIMIT) throw indexNotReady();
+                if (!pins.length) return [];
+                const page = await project(() =>
+                  projectClusters(
+                    { mode: 'clusters', window: { kind: 'viewport', bbox: viewport }, zoom, limit: GEO_BATCH_LIMIT },
+                    pins,
+                    marker,
+                    deadline,
+                  ),
+                );
+                if (page.next !== null || page.items.length > pins.length) throw indexNotReady();
+                const seen = new Set<string>();
+                let count = 0;
+                return page.items.map((item) => {
+                  if (
+                    item.kind !== 'cluster' ||
+                    seen.has(item.cellId) ||
+                    !Number.isSafeInteger(item.count) ||
+                    item.count <= 0
+                  )
+                    throw indexNotReady();
+                  seen.add(item.cellId);
+                  count += item.count;
+                  if (count > pins.length) throw indexNotReady();
+                  return { kind: item.kind, cellId: item.cellId, center: item.center, count: item.count };
+                });
+              },
+            }
+          : {}),
         async current() {
           for (const cut of markers.values()) await project(() => projection.verify(cut, deadline));
           if (verifyArea) await project(verifyArea);
