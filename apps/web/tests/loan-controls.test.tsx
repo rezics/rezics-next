@@ -8,7 +8,7 @@ import type { LoansAddress } from '../src/library/loans-query';
 import { loanVoidCopy } from '../src/library/loans-void-copy';
 import { illustrativeLoan, illustrativeLoanPage, loanStoryBoundary } from '../src/kernel/fake/loans';
 
-// Source-only acceptance. Execution, browser focus/geometry and native receipt proof are deferred.
+// Mounted control tests use a DOM fixture. Browser layout and native receipt proof are separate.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -402,7 +402,7 @@ test('void review is cancellable and its exact retry renders a voided receipt wi
   }
 });
 
-test('a delayed receipt preserves focus after closing the loan and moving elsewhere', async () => {
+test.each([false, true])('a delayed receipt preserves focus after leaving the loan controls', async (closeReview) => {
   const write = deferred<LoanWriteResult>();
   respond = () => write.promise;
   const view = await mount(
@@ -417,10 +417,11 @@ test('a delayed receipt preserves focus after closing the loan and moving elsewh
     await click(button(view.host, m.library_loans_return()));
     await submit(view.host);
     const row = view.host.querySelector('li')!;
-    await click(button(view.host, m.library_loans_close()));
-    expect(document.activeElement).toBe(review);
-    const later = button(view.host, 'Later destination');
-    await act(async () => later.focus());
+    const destination = closeReview ? review : button(view.host, 'Later destination');
+    if (closeReview) {
+      await click(button(view.host, m.library_loans_close()));
+    } else await act(async () => destination.focus());
+    expect(document.activeElement === destination).toBe(true);
     await act(async () => {
       write.resolve({
         ok: true,
@@ -430,8 +431,8 @@ test('a delayed receipt preserves focus after closing the loan and moving elsewh
       await Promise.resolve();
     });
     expect(row.textContent).toContain(m.library_loans_receipt());
-    expect(row.querySelector('section')?.hidden).toBe(true);
-    expect(document.activeElement).toBe(later);
+    expect(row.querySelector('section')?.hidden).toBe(closeReview);
+    expect(document.activeElement === destination).toBe(true);
   } finally {
     await view.close();
   }
@@ -502,7 +503,9 @@ test('returned and concealed context use supplied facts without new commands or 
 });
 
 test('create snapshots the supplied exact copy and response day without trimming the private name', async () => {
-  respond = async () => ({ ok: false, reason: 'unavailable' });
+  const first = deferred<LoanWriteResult>();
+  const retry = deferred<LoanWriteResult>();
+  respond = () => (calls.length === 1 ? first.promise : retry.promise);
   const view = await mount(
     <LoanControls
       copy={{ id: 'exact-copy', revision: 19 }}
@@ -522,8 +525,18 @@ test('create snapshots the supplied exact copy and response day without trimming
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
       input.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
+    const heading = view.host.querySelector(`${commandForm} h4`);
+    const save = button(view.host, m.library_loans_submit());
+    await act(async () => save.focus());
     await submit(view.host);
-    await click(button(view.host, m.library_loans_retry_exact()));
+    expect(save.isConnected).toBe(false);
+    expect(document.activeElement === heading).toBe(true);
+    await act(async () => first.resolve({ ok: false, reason: 'unavailable' }));
+    const retryButton = button(view.host, m.library_loans_retry_exact());
+    await act(async () => retryButton.focus());
+    await click(retryButton);
+    expect(retryButton.isConnected).toBe(false);
+    expect(document.activeElement === heading).toBe(true);
     expect(calls[0]!.data).toMatchObject({
       copyId: 'exact-copy',
       copyRevision: 19,
@@ -531,6 +544,14 @@ test('create snapshots the supplied exact copy and response day without trimming
       counterparty: { kind: 'name', name: '  Private name 雪  ' },
     });
     expect(calls[1]!.data).toEqual(calls[0]!.data);
+    await act(async () =>
+      retry.resolve({
+        ok: true,
+        loan: illustrativeLoan({ copyId: 'exact-copy' }),
+        boundary: loanStoryBoundary,
+      }),
+    );
+    expect(document.activeElement?.textContent).toBe(m.library_loans_receipt());
   } finally {
     await view.close();
   }

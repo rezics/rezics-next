@@ -101,6 +101,14 @@ export function LoanControls({
     if (state.phase === 'refused') machine.correct();
     setOperation(null);
   };
+  const prepareReceiptFocus = () => {
+    receiptFocus.current = true;
+    const heading = formHeading.current;
+    // Pending removes or disables the active control. Keep focus inside the form before that change.
+    if (heading && controls.current?.contains(heading.ownerDocument.activeElement)) {
+      heading.focus({ preventScroll: true });
+    }
+  };
   const voidCopy = loanVoidCopy(getLocale());
   const openLoan = loan && loan.state !== 'returned' && loan.state !== 'voided';
   const canUpdate = !exactRefresh || originating.isCurrent('copy.update');
@@ -281,7 +289,7 @@ export function LoanControls({
           onSubmit={(event) => {
             event.preventDefault();
             if (!canEdit || !machine.current()) return;
-            receiptFocus.current = true;
+            prepareReceiptFocus();
             if (operation === 'create' && copy)
               void machine.start({
                 operation,
@@ -383,7 +391,7 @@ export function LoanControls({
                 className="h-auto min-h-7 max-w-full whitespace-normal"
                 disabled={disabled}
                 onClick={() => {
-                  receiptFocus.current = true;
+                  prepareReceiptFocus();
                   void machine.retry();
                 }}
               >
