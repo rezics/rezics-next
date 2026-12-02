@@ -28,7 +28,7 @@ export async function seedHostedSerialDraft(
   placements: readonly HostedPlacement[],
 ): Promise<string> {
   const route = routeOf(catalogueId);
-  const [root, part, nested, ...rootChapters] = placements;
+  const [root, part, nested, ...otherChapters] = placements;
   if (
     route === null ||
     root?.kind !== 'part' ||
@@ -37,22 +37,34 @@ export async function seedHostedSerialDraft(
     part.parentId !== root.occurrenceId ||
     nested?.kind !== 'chapter' ||
     nested.parentId !== part.occurrenceId ||
-    rootChapters.some((chapter) => chapter.kind !== 'chapter' || chapter.parentId !== null)
+    otherChapters.some(
+      (chapter) => chapter.kind !== 'chapter' || (chapter.parentId !== null && chapter.parentId !== part.occurrenceId),
+    )
   )
-    throw new Error('The serial fixture requires one two-level part followed by root chapters');
+    throw new Error('The serial fixture requires one two-level part with chapters under it or at the root');
 
-  const occurrences = placements.map((placement) => {
+  const rootChapters = otherChapters.filter((chapter) => chapter.parentId === null);
+  const nestedChapters = [nested, ...otherChapters.filter((chapter) => chapter.parentId !== null)];
+  const preorder = [root, part, ...nestedChapters, ...rootChapters];
+  for (const siblings of [[root, ...rootChapters], [part], nestedChapters]) {
+    if (siblings.some((item, position) => item.position !== position))
+      throw new Error('The serial fixture requires dense ordered siblings');
+  }
+
+  const occurrences = preorder.map((placement) => {
     const subtreeHeight = placement === root ? 2 : placement === part ? 1 : 0;
+    const subtreeSize = placement.kind === 'part' ? nestedChapters.length + subtreeHeight : 1;
+    const chapterCount = placement.kind === 'part' ? nestedChapters.length : 1;
     return {
       occurrenceId: placement.occurrenceId,
       state: {
         parentOccurrenceId: placement.parentId,
-        subtreeSize: BigInt(subtreeHeight + 1),
+        subtreeSize: BigInt(subtreeSize),
         value: {
           kind: placement.kind,
           title: placement.title,
           subtreeHeight,
-          chapterCount: 1n,
+          chapterCount: BigInt(chapterCount),
           target: placement.kind === 'chapter' ? placement.target : null,
         } satisfies HostedVersionPointValue,
       },
@@ -89,13 +101,13 @@ export async function seedHostedSerialDraft(
   const siblingRoots = [
     { parentId: null, rootId: sequence([root, ...rootChapters], 'sibling') },
     { parentId: root.occurrenceId, rootId: sequence([part], 'sibling') },
-    { parentId: part.occurrenceId, rootId: sequence([nested], 'sibling') },
+    { parentId: part.occurrenceId, rootId: sequence(nestedChapters, 'sibling') },
   ];
   const roots = {
-    preorderRootId: sequence(placements, 'preorder'),
-    chapterRootId: sequence([nested, ...rootChapters], 'chapter'),
+    preorderRootId: sequence(preorder, 'preorder'),
+    chapterRootId: sequence([...nestedChapters, ...rootChapters], 'chapter'),
     placementCount: BigInt(placements.length),
-    chapterCount: BigInt(rootChapters.length + 1),
+    chapterCount: BigInt(rootChapters.length + nestedChapters.length),
   };
 
   const revisionId = newId(route);
@@ -105,7 +117,7 @@ export async function seedHostedSerialDraft(
     await ensureHostedOccurrenceIdentities(
       tx,
       catalogueId,
-      placements.map((placement, ordinal) => ({ ...placement, ordinal })),
+      preorder.map((placement, ordinal) => ({ ...placement, ordinal })),
     );
     const empty = await createHostedVersionGeneration(tx, catalogueId, newId(route), 'draft');
     const write = createHostedVersionWrite<HostedVersionPointValue>(tx, empty);

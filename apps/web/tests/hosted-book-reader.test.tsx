@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { act, StrictMode } from 'react';
+import { act, startTransition, StrictMode, Suspense, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
@@ -2424,6 +2424,56 @@ test('chooser coordinates bound exact predecessors, preserve pending traversal, 
   expect(() => parseHostedBookSearch({ catalogueReturn: 2 })).toThrow();
   expect(() => parseHostedBookSearch({ catalogueCursor: 'x'.repeat(4097) })).toThrow();
   expect(() => parseHostedBookSearch({ view: 'catalogues', cursor: 'x'.repeat(4097) })).toThrow();
+});
+
+test('the mounted chooser keeps its previous page when a different Subject navigation is abandoned', async () => {
+  const { HostedBookVisitView, createHostedBookNavigation, hostedBookSubjectHref } =
+    await import('../src/books/reader/route');
+  const navigation = createHostedBookNavigation();
+  const navigate = mock(() => {});
+  host = document.createElement('main');
+  document.body.append(host);
+  root = createRoot(host);
+  const render = (subjectId: string, cursor?: string, sibling?: ReactNode) => (
+    <StrictMode>
+      <Suspense fallback={null}>
+        <HostedBookVisitView
+          visit={{
+            state: 'catalogues',
+            page: { subjectId, items: [], nextCursor: cursor ? null : illustrativeBookCursor },
+          }}
+          location={{ catalogueId: subjectId, search: { view: 'catalogues', ...(cursor ? { cursor } : {}) } }}
+          locale="en"
+          navigation={navigation}
+          navigate={navigate}
+          reload={() => {}}
+        />
+        {sibling}
+      </Suspense>
+    </StrictMode>
+  );
+  const link = (label: string) =>
+    [...host.querySelectorAll('a')].find((anchor) => anchor.textContent?.trim() === label);
+  await act(async () => root!.render(render(ids.post)));
+  await click(link(m.book_reader_catalogues_more())!);
+  expect(navigate).toHaveBeenCalledWith(hostedBookSubjectHref(ids.post, 'en', illustrativeBookCursor));
+  await act(async () => root!.render(render(ids.post, illustrativeBookCursor)));
+  const previousHref = hostedBookSubjectHref(ids.post, 'en');
+  expect(link(m.book_reader_catalogues_previous())?.getAttribute('href')).toBe(previousHref);
+  const pending = new Promise<never>(() => {});
+  let suspended = false;
+  function PendingDestination(): never {
+    suspended = true;
+    throw pending;
+  }
+  await act(async () => {
+    startTransition(() => root!.render(render(ids.part, undefined, <PendingDestination />)));
+  });
+  expect(suspended).toBe(true);
+  await act(async () => root!.render(render(ids.post, illustrativeBookCursor)));
+  expect(link(m.book_reader_catalogues_previous())?.getAttribute('href')).toBe(previousHref);
+  await act(async () => root!.render(render(ids.part)));
+  expect(link(m.book_reader_catalogues_previous())).toBeUndefined();
 });
 
 test('the mounted chooser rereads exact sparse, previous, retry, first and selected-publication return addresses', async () => {

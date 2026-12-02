@@ -82,7 +82,7 @@ test('actual private account creator library and editor route families are disal
     locales: [],
   })!.text();
   for (const [directives, languages] of [
-    [body, locales],
+    [body, ['', ...locales]],
     [fallback, ['en']],
   ] as const) {
     for (const locale of languages) {
@@ -93,6 +93,15 @@ test('actual private account creator library and editor route families are disal
         '/review/account-verifications',
         '/access/resource',
         '/settings',
+        '/studio',
+        '/studio?catalogueId=book',
+        '/knowledge',
+        '/knowledge/',
+        '/knowledge/?from=account',
+        '/knowledge?from=account',
+        '/knowledge/new?subjectId=book',
+        '/knowledge/notebooks/notebook',
+        '/knowledge/notebooks/notebook/documents/draft',
         '/library/collections',
         '/library/progress/session',
         '/orders/order',
@@ -127,7 +136,7 @@ test('actual private account creator library and editor route families are disal
         '/subjects/book/a-book/statement-consent?property=title',
         '/subjects/book/a-book/context-review?context=editorial-context',
       ]) {
-        const localized = `/${locale}${path}`;
+        const localized = locale ? `/${locale}${path}` : path;
         expect({ path: localized, disallowed: disallowed(directives, localized) }).toEqual({
           path: localized,
           disallowed: true,
@@ -139,6 +148,9 @@ test('actual private account creator library and editor route families are disal
         '/subjects/book/a-book/relations',
         '/subjects/book/a-book/sources',
         '/subjects/book/a-book/changes',
+        '/books/book/read',
+        '/knowledge/documents/document',
+        '/knowledge/documents/document?revisionId=published',
         '/@reader',
         '/@studio/collections',
         '/boards',
@@ -158,7 +170,7 @@ test('actual private account creator library and editor route families are disal
         '/search?q=book&cursor=next',
         '/search/history',
       ]) {
-        const localized = `/${locale}${path}`;
+        const localized = locale ? `/${locale}${path}` : path;
         expect({ path: localized, disallowed: disallowed(directives, localized) }).toEqual({
           path: localized,
           disallowed: false,

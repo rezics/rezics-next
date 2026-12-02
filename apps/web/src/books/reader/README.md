@@ -367,7 +367,8 @@ of chapter/contents return operands, so ordinary and modified links can return t
 fresh native discovery read. The marker also distinguishes an admitted first-page origin from a direct Book link.
 Chooser memory survives selecting a publication and returning within the Book route, but session/viewer, locale,
 Subject replacement, pagehide or leaving that route retires it and pending focus. No catalogue rows, bodies or
-private reading positions enter the descriptor or history. One discovery request per explicit page, Retry or return;
+private reading positions enter the descriptor or history. The chooser records coordinates only after a visit commits,
+so a cancelled navigation preserves the last admitted window. One discovery request per explicit page, Retry or return;
 no prefetch, refill, point reads or catalogue scan. Keyboard traversal focuses the admitted chooser heading; return
 focuses the selected publication when present, otherwise the heading. Pointer traversal does not move focus.
 

@@ -120,16 +120,20 @@ export function KnowledgeDocumentCaller({
   const queryClient = useQueryClient();
   const source = readerSessionSource(queryClient);
   const sessionRevision = useSyncExternalStore(source.subscribe, source.publicReadSnapshot, source.serverSnapshot);
-  const owner = useRef<object | null>(null);
-  owner.current ??= {};
   const active = useRef<{ visit: KnowledgeDocumentVisit; request: KnowledgeReadRequest } | null>(null);
-  const previous = active.current;
-  if (previous && (previous.visit !== visit || !sameKnowledgeRequest(previous.request, request))) {
-    retireVisit(previous.visit);
-  }
-  active.current = { visit, request };
-  if (!sameKnowledgeRequest(visit.request, request) && !retiredVisits.has(visit)) retireVisit(visit);
-  if (visit.sessionRevision !== sessionRevision && !retiredVisits.has(visit)) retireVisit(visit);
+  useLayoutEffect(() => {
+    const previous = active.current;
+    if (previous && (previous.visit !== visit || !sameKnowledgeRequest(previous.request, request))) {
+      retireVisit(previous.visit);
+    }
+    active.current = { visit, request };
+    if (
+      !retiredVisits.has(visit) &&
+      (visit.sessionRevision !== sessionRevision || !sameKnowledgeRequest(visit.request, request))
+    ) {
+      retireVisit(visit);
+    }
+  }, [request, sessionRevision, visit]);
 
   const connection = useRef(0);
   useLayoutEffect(() => {
