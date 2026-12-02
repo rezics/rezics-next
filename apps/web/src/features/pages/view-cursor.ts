@@ -1,4 +1,5 @@
 import { notFound } from '@tanstack/react-router';
+import { parseSubjectReviewQuery, type SubjectReviewQuery, type View } from '@rezics/composition';
 
 export const SUBJECT_VIEW_CURSOR_LIMIT = 4096;
 
@@ -24,4 +25,17 @@ export function validatePageNode(value: unknown): string | undefined {
   if (value === undefined) return;
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value)) throw notFound();
   return value;
+}
+
+/** A filter belongs to one configured Subject Reviews read. */
+export function validateSubjectReviewQuery(value: unknown, view: View): SubjectReviewQuery | undefined {
+  if (value === undefined) return;
+  let query: SubjectReviewQuery | undefined;
+  try {
+    query = parseSubjectReviewQuery(value);
+  } catch {
+    throw notFound();
+  }
+  if (view !== 'reviews' || !query) throw notFound();
+  return query;
 }

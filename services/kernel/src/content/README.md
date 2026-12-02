@@ -2567,6 +2567,19 @@ for one Global Context or Realm and one kind. `limit` is 1–20, default 20. Res
 newest first, with the indexed thread id as a stable tie-breaker. The signed keyset cursor binds the subject, place,
 kind, viewer and subject partition epoch. It does not use an offset or a count.
 
+For `kind=review`, `q` searches the published review title by literal case-insensitive substring after Unicode
+normalization. It never reads post body text as a search operand. `ratingQuestionId` selects the exact viewer-visible
+criterion cited by the current published opening revision, including a secondary citation. The operands combine
+with AND. Content admits the question before enumeration and rechecks its authority and revision before returning.
+The result acknowledges the normalized filter as `reviewQuery`. The cursor binds the filter and selected question
+revision. Optional `board` continues to select creation
+advice for this Subject/place. Listing membership follows the Subject/place index.
+
+Matching uses the existing four-times-limit raw scan bound, so an empty window can have `next`. A returned window
+proves its displayed count only. Exact cross-page ranks or totals require a complete, stable population observed
+against current placement and audience authority. The live projection and activity cursor do not provide that
+observation. A body-search producer would additionally need a spoiler-aware text contract.
+
 The response retains `threads` and `next` and adds required `context: {subject, place, kind}`. Subject identity
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure
 `prepareEditionSubjectIdentities`; a readable Subject without a label carries `label: null`. The Subject's

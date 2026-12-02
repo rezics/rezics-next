@@ -95,3 +95,10 @@ export {
 } from './documents.ts';
 
 export { typeListFilter, parsePublicPageFilter, validateDocumentFilters } from './filter.ts';
+
+export {
+  normalizeReviewTitle,
+  parseSubjectReviewQuery,
+  SUBJECT_REVIEW_TITLE_LIMIT,
+  type SubjectReviewQuery,
+} from './subject-review-query.ts';

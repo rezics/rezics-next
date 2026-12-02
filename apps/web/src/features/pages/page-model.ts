@@ -1,5 +1,5 @@
 import type { TermsPageAuthority } from './semantic-render-port';
-import type { SelectedContext, PageContinuation, View } from '@rezics/composition';
+import type { SelectedContext, PageContinuation, SubjectReviewQuery, View } from '@rezics/composition';
 import type { Release, ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { NativePageBody } from './page-read-failure';
 import type { SubjectStreams } from './subject-streams';
@@ -21,6 +21,7 @@ export type SubjectPageData = {
   board?: string | undefined;
   /** Requested Board operand retained for reader-cache identity; it grants nothing. */
   requestedBoard?: string | undefined;
+  reviewQuery?: SubjectReviewQuery;
   /** BFF cache identity of this reading; never native read authority. */
   requestedReader?: string | null | undefined;
   continuation?: PageContinuation | undefined;
@@ -50,12 +51,15 @@ export type SubjectPageData = {
 };
 
 /** The context the page's reads are planned in. */
-export function pageContext(page: Pick<SubjectPageData, 'subject' | 'account' | 'context' | 'continuation' | 'board'>) {
+export function pageContext(
+  page: Pick<SubjectPageData, 'subject' | 'account' | 'context' | 'continuation' | 'board' | 'reviewQuery'>,
+) {
   return {
     subject: page.subject,
     account: page.account ?? null,
     ...(page.context ? { context: page.context } : {}),
     ...(page.board ? { board: page.board } : {}),
+    ...(page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
     ...(page.continuation ? { continuation: page.continuation } : {}),
   };
 }

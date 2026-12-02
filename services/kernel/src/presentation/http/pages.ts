@@ -5,6 +5,8 @@ import {
   PROFILE_ROUTE_MAX_LENGTH,
   PROFILE_ROUTE_PATTERN,
   isView,
+  parseSubjectReviewQuery,
+  type SubjectReviewQuery,
   type PageContinuation,
   type View,
 } from '@rezics/composition';
@@ -96,7 +98,8 @@ function targetOf(body: unknown): PageTarget {
       key !== 'account' &&
       key !== 'view' &&
       key !== 'realm' &&
-      key !== 'board'
+      key !== 'board' &&
+      key !== 'reviewQuery'
     )
       errors.push({ pointer: `/target/${segment(key)}`, code: 'unknown_field' });
   }
@@ -132,6 +135,19 @@ function targetOf(body: unknown): PageTarget {
       });
     else board = target.board;
   }
+  let reviewQuery: SubjectReviewQuery | undefined;
+  if (Object.hasOwn(target, 'reviewQuery')) {
+    if (named[0] !== 'subject' || view !== 'reviews')
+      errors.push({ pointer: '/target/reviewQuery', code: 'unsupported' });
+    else {
+      try {
+        reviewQuery = parseSubjectReviewQuery(target.reviewQuery);
+        if (!reviewQuery) errors.push({ pointer: '/target/reviewQuery', code: 'invalid_format' });
+      } catch {
+        errors.push({ pointer: '/target/reviewQuery', code: 'invalid_format' });
+      }
+    }
+  }
   if (named.length !== 1) {
     errors.push({ pointer: '/target', code: 'invalid_type' });
     reject(errors);
@@ -148,6 +164,7 @@ function targetOf(body: unknown): PageTarget {
         subject,
         ...(realm ? { realm } : {}),
         ...(board ? { board } : {}),
+        ...(reviewQuery ? { reviewQuery } : {}),
         ...(view ? { view } : {}),
       };
   } else if (named[0] === 'account') {

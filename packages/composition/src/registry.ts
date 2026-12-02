@@ -3,6 +3,7 @@ import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT } from './page-conte
 import Type, { type TSchema } from 'typebox';
 import type { FilterDocument } from '@rezics/filter';
 import { publicFilterProp, typeListFilter } from './filter.ts';
+import type { SubjectReviewQuery } from './subject-review-query.ts';
 
 import {
   CURIE_PATTERN,
@@ -33,6 +34,7 @@ export interface PageContext {
   context?: SelectedContext;
   /** A supplied Board operand; it selects an entry for the Subject threads reads and grants nothing. */
   board?: string;
+  reviewQuery?: SubjectReviewQuery;
   continuation?: PageContinuation;
   /** The account the page is for, resolved before planning. */
   account?: { id: string; handle: string } | null;
@@ -83,6 +85,7 @@ export type PageRead =
       place: string;
       threadKind: 'discussion' | 'review';
       board?: string;
+      reviewQuery?: SubjectReviewQuery;
       limit: number;
       cursor?: string;
     }
@@ -383,6 +386,7 @@ const readSubjectThreads =
           place: page.context?.population.kind === 'realm' ? page.context.population.id : PAGE_GLOBAL_CONTEXT,
           threadKind,
           ...(page.board === undefined ? {} : { board: page.board }),
+          ...(threadKind === 'review' && page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
           limit:
             threadKind === 'review' && page.literaryReviewPreview
               ? LITERARY_REVIEW_PREVIEW_LIMIT

@@ -5,6 +5,8 @@ import {
   MAX_PAGE_DOCUMENTS,
   pageDocumentReferences,
   parsePublicPageFilter,
+  parseSubjectReviewQuery,
+  type SubjectReviewQuery,
   readCost,
   type PageDocumentRead,
 } from '@rezics/composition';
@@ -239,7 +241,7 @@ function validateReads(reads: unknown): PreparedRead[] {
       unknownFields(
         descriptor,
         descriptor.kind === 'subjectThreads'
-          ? ['kind', 'id', 'place', 'board', 'threadKind', 'limit', 'cursor']
+          ? ['kind', 'id', 'place', 'board', 'threadKind', 'limit', 'cursor', 'reviewQuery']
           : ['kind', 'id', 'threadKind', 'limit'],
         pointer,
         errors,
@@ -259,6 +261,16 @@ function validateReads(reads: unknown): PreparedRead[] {
           limit: descriptor.limit as number,
         };
         if (descriptor.kind === 'subjectThreads') {
+          let reviewQuery: SubjectReviewQuery | undefined;
+          if (descriptor.reviewQuery !== undefined) {
+            try {
+              reviewQuery = parseSubjectReviewQuery(descriptor.reviewQuery);
+              if (descriptor.threadKind !== 'review' || !reviewQuery)
+                addError(errors, `${pointer}/reviewQuery`, 'unsupported');
+            } catch {
+              addError(errors, `${pointer}/reviewQuery`, 'invalid_format');
+            }
+          }
           if (typeof descriptor.place !== 'string' || !UUID_PATTERN.test(descriptor.place))
             addError(errors, `${pointer}/place`, 'invalid_format');
           else {
@@ -271,6 +283,7 @@ function validateReads(reads: unknown): PreparedRead[] {
                 kind: 'subjectThreads',
                 place: descriptor.place,
                 ...(board === undefined ? {} : { board }),
+                ...(reviewQuery ? { reviewQuery } : {}),
               };
           }
         }
@@ -442,6 +455,9 @@ function requestFor(url: URL, descriptor: PageRead, credentials: ForwardedCreden
     if (descriptor.kind === 'subjectThreads') {
       url.searchParams.set('place', descriptor.place);
       if (descriptor.board !== undefined) url.searchParams.set('board', descriptor.board);
+      if (descriptor.reviewQuery?.q !== undefined) url.searchParams.set('q', descriptor.reviewQuery.q);
+      if (descriptor.reviewQuery?.ratingQuestionId !== undefined)
+        url.searchParams.set('ratingQuestionId', descriptor.reviewQuery.ratingQuestionId);
     }
     url.searchParams.set('kind', descriptor.threadKind);
     url.searchParams.set('limit', String(descriptor.limit));

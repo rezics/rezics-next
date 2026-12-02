@@ -35,6 +35,7 @@ import {
   validatePageBoard,
   validatePageRealm,
   validatePageNode,
+  validateSubjectReviewQuery,
 } from '../../features/pages/view-cursor';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -169,6 +170,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       realm: validatePageRealm(search.realm),
       board: validatePageBoard(search.board),
       node,
+      q: search.q,
+      ratingQuestionId: search.ratingQuestionId,
       ...(typeof streamProperty === 'string' ? { streamProperty } : {}),
       ...(validatedStreamDirection ? { streamDirection: validatedStreamDirection } : {}),
       via: subjectVisitReturn(search.via, getLocale()),
@@ -179,6 +182,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     realm: search.realm,
     board: search.board,
     node: search.node,
+    q: search.q,
+    ratingQuestionId: search.ratingQuestionId,
     streamProperty: search.streamProperty,
     streamDirection: search.streamDirection,
     via: search.via,
@@ -191,6 +196,15 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     if (!isView(params.view) || params.view === 'overview') throw notFound();
     const view = params.view as View;
     const cursor = validateViewCursor(deps.cursor);
+    const rawSearch = new URL(location.publicHref, 'https://rezics.invalid').searchParams;
+    if (rawSearch.getAll('q').length > 1 || rawSearch.getAll('ratingQuestionId').length > 1) throw notFound();
+    const q = deps.q === undefined || typeof deps.q === 'string' ? deps.q : rawSearch.get('q'); // The router JSON-decodes literals such as a numeric title.
+    const reviewQuery = validateSubjectReviewQuery(
+      q === undefined && deps.ratingQuestionId === undefined
+        ? undefined
+        : { q, ratingQuestionId: deps.ratingQuestionId },
+      view,
+    );
     let canonical = await awaitSubjectRoute(signal, () =>
       readView({
         data: {
@@ -216,6 +230,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       deps.node,
       reader,
       deps.board,
+      reviewQuery,
     );
     const loaded = await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(communityQuery));
     signal.throwIfAborted();
@@ -367,7 +382,17 @@ function SubjectViewRoute() {
   const locale = getLocale();
   // The region checks this exact loader source. Observe it without starting a second read.
   useQuery({
-    ...subjectViewPagesQuery(page.subject!, locale, view, cursor, realm, node, initialReader, page.requestedBoard),
+    ...subjectViewPagesQuery(
+      page.subject!,
+      locale,
+      view,
+      cursor,
+      realm,
+      node,
+      initialReader,
+      page.requestedBoard,
+      page.reviewQuery,
+    ),
     enabled: false,
     notifyOnChangeProps: [],
   });
