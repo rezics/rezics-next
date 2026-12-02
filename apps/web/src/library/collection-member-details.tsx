@@ -4,7 +4,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { pageText } from '../features/pages/shared';
-import { collectionMemberReturnAddress } from '../subject/collection-return';
+import { collectionSharedMemberAddress } from '../subject/collection-return';
 import { libraryTitleValue } from './title';
 import {
   CollectionMemberDetails as CollectionSubjectDetails,
@@ -236,7 +236,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
 }) {
   const subject = member.subject;
   const shareHref =
-    share && subject && member.id ? collectionMemberReturnAddress(share.pageHref, member.id) : undefined;
+    share && subject && member.id ? collectionSharedMemberAddress(share.pageHref, member.id) : undefined;
   const title = subject?.label
     ? pageText(libraryTitleValue(subject.label), getLocale()).text
     : m.subject_value_unlabelled();

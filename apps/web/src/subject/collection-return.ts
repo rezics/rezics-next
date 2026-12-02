@@ -1,8 +1,33 @@
-import { savedQueryDirectoryReturn } from '../library/saved-query-results';
+import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../library/saved-query-management/return-to';
 
 const localOrigin = 'https://rezics.invalid';
 const locales = '(?:en|zh-Hant|zh-Hans|ja|ko|fr|de|es)';
 const collectionPath = new RegExp(`^/${locales}/collections/[0-9a-f-]{36}$`, 'i');
+const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const sharedMemberPath = new RegExp(`^/(${locales})/collections/(${uuid})/members/(${uuid})$`);
+
+/** The durable public address admits only the exact occurrence and the display layout. */
+export function sharedCollectionMemberReturn(url: URL, locale?: string): string | undefined {
+  const match = sharedMemberPath.exec(url.pathname);
+  if (!match || (locale !== undefined && match[1] !== locale)) return undefined;
+  const layouts = url.searchParams.getAll('layout');
+  if (layouts.length > 1) return undefined;
+  const layout = layouts[0];
+  const search = layout === 'grid' || layout === 'list' ? `?layout=${layout}` : '';
+  return `${url.pathname}${search}#collection-member-${match[3]}`;
+}
+
+export function collectionSharedMemberAddress(collectionHref: string, memberId: string): string | undefined {
+  if (!collectionHref.startsWith('/') || collectionHref.startsWith('//')) return undefined;
+  try {
+    const url = new URL(collectionHref, localOrigin);
+    if (url.origin !== localOrigin || !collectionPath.test(url.pathname)) return undefined;
+    url.pathname += `/members/${encodeURIComponent(memberId)}`;
+    return sharedCollectionMemberReturn(url);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Build the safe Collection visit return with the source address and exact occurrence fragment intact. */
 export function collectionMemberReturnAddress(currentHref: string, memberId?: string): string | undefined {
@@ -15,7 +40,10 @@ export function collectionMemberReturnAddress(currentHref: string, memberId?: st
     return undefined;
   try {
     const current = new URL(currentHref, localOrigin);
-    if (current.origin !== localOrigin || !collectionPath.test(current.pathname)) return undefined;
+    if (current.origin !== localOrigin) return undefined;
+    const shared = sharedCollectionMemberReturn(current);
+    if (shared) return memberId === undefined || shared.endsWith(`#collection-member-${memberId}`) ? shared : undefined;
+    if (!collectionPath.test(current.pathname)) return undefined;
     const locale = current.pathname.split('/')[1]!;
     const params = new URLSearchParams();
     const seen = new Set<string>();

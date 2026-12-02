@@ -125,6 +125,16 @@ Decision: Public ranked Collection reads preserve the current complete publicati
 description, covers and notes come from that same read, and row links return to the exact Collection address and
 occurrence fragment.
 
+Decision: Sharing from a public curated occurrence links to the Collection ID and exact occurrence ID in the path.
+The visit reads the current live occurrence and its Subject under anonymous admission. It then rechecks the Collection
+and exact member before returning the row. Each repeated Subject keeps its own link. The landing uses the existing
+member presentation and carries its exact address through Subject return. It reads one occurrence without paging
+or a retained cursor. The Collection title links to the ordinary list.
+
+Unlisting, withdrawal, deletion or lost Subject disclosure conceals the exact landing under the same anonymous
+policy for every reader. The response is private and no-store. A restored document repeats admission before showing
+the occurrence again.
+
 Decision: public Collection discovery keeps canonical filters and cursors in its address and delegates matching,
 ordering and pagination to Search; Commerce supplies only current publicly disclosed Collection summaries.
 
