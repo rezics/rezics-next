@@ -1,4 +1,4 @@
-import { ContentItem } from '@rezics/ui/content-item';
+import { ContentItem, type ContentItemHeadingLevel } from '@rezics/ui/content-item';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { coverSrc } from '../media/cover-src';
@@ -14,11 +14,13 @@ export function BookCard({
   book,
   href,
   layout = 'cover',
+  headingLevel = 3,
   note,
 }: {
   book: BookCardWork;
   href?: string | undefined;
   layout?: 'cover' | 'compact' | undefined;
+  headingLevel?: ContentItemHeadingLevel | undefined;
   note?: string | undefined;
 }) {
   const link = href === undefined ? {} : { href };
@@ -34,12 +36,21 @@ export function BookCard({
         as="div"
         {...link}
         title={book.title}
-        headingLevel={3}
+        headingLevel={headingLevel}
         visual={<Cover {...cover} size="xs" decorative />}
         metadata={book.author}
         preview={note}
       />
     );
   }
-  return <CoverCard {...link} cover={cover} density="large" title={book.title} secondary={book.author} />;
+  return (
+    <CoverCard
+      {...link}
+      cover={cover}
+      density="large"
+      title={book.title}
+      headingLevel={headingLevel}
+      secondary={book.author}
+    />
+  );
 }
