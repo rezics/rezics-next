@@ -383,16 +383,37 @@ nativeTest(
       parent.documentId,
       [404],
     );
-    const bobJourney = await fixture.auth.signIn('bob', { returnTo: fixture.liveHref(firstHead.documentId) });
+    const signedInReturn = new URL(fixture.exactHref(firstHead.documentId, selectedHead.revisionId), fixture.stack.web);
+    signedInReturn.searchParams.set('sha256', nativePublication.sourceSha256);
+    signedInReturn.searchParams.set('publicationId', publicationId);
+    const returnPath = signedInReturn.pathname + signedInReturn.search;
+    const bobContext = await fixture.auth.newContext('bob');
+    const bobJourney = await fixture.auth.signIn('bob', {
+      context: bobContext,
+      openSignIn: async (entry) => {
+        await fixture.open(entry, fixture.liveHref(firstHead.documentId));
+        await expect(entry.getByRole('main')).toContainText(text.selectedBody);
+        const reuse = entry.getByRole('region', { name: copy.reuseHeading, exact: true });
+        await expect(reuse.getByRole('button', { name: copy.copy, exact: true })).toHaveCount(0);
+        const signIn = reuse.getByRole('link', { name: copy.reuseSignIn, exact: true });
+        await expect(signIn).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent(returnPath)}`);
+        await signIn.click();
+        await entry.waitForURL((url) => url.origin === fixture.auth.origin && url.pathname === '/signin');
+      },
+    });
     const bobPage = bobJourney.continueOnPage();
     bobPage.setDefaultTimeout(60_000);
+    await expect(bobPage).toHaveURL(signedInReturn.href);
+    await expect(bobPage.getByText(copy.exactKind)).toBeVisible();
+    await expect(bobPage.getByRole('main')).toContainText(text.selectedBody);
+    await expectPrivateTextsAbsent(bobPage);
     await fixture.open(bobPage, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(bobPage.getByText(copy.privateDenied).or(bobPage.getByText(copy.privateNotFound))).toBeVisible();
     await expectPrivateTextsAbsent(bobPage, [text.selectedBody, text.selectedTitle]);
     await fixture.open(bobPage, fixture.liveHref(firstHead.documentId));
     await expect(bobPage.getByRole('main')).toContainText(text.selectedBody);
     await expectAbsent(bobPage, text.parentBody, text.firstBody, text.laterBody);
-    await bobPage.close();
+    await bobContext.close();
 
     page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
@@ -558,8 +579,10 @@ nativeTest(
     await fixture.waitStatus(page, copy.withdrawn);
     await page.close();
     publicPage = await newPublicPage();
-    await fixture.open(publicPage, fixture.exactHref(firstHead.documentId, selectedHead.revisionId));
+    await fixture.open(publicPage, returnPath);
+    await expect(publicPage.getByText(copy.notFound, { exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).not.toContainText(text.selectedBody);
+    await expect(publicPage.getByRole('region', { name: copy.reuseHeading, exact: true })).toHaveCount(0);
     await expect(publicPage.locator('img')).toHaveCount(0);
     await publicPage.close();
     const withdrawnBytes = await anonymous.request.get(publicImageUrl);
