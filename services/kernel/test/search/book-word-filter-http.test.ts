@@ -469,12 +469,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const beforeWithdrawal = page(await send(1), selected.generation);
     exactHits(beforeWithdrawal.hits, expanded.slice(0, 1));
     expect(beforeWithdrawal.next).toEqual(expect.any(String));
-    const withdrawalEvidence = () =>
-      fixture.inspect<{ source_home: number; position: string; command_position: string }>(readWithdrawalEvidence, [
-        prefix,
-        selected.generation,
-        parentBeforeWithdrawal!.bootstrap,
-      ]);
+    const withdrawalEvidence = async () => {
+      const {
+        rows: [evidence],
+      } = await fixture.inspect<{
+        status: 'unclassified' | 'awaiting' | 'settled';
+        withdrawals: { home: number; position: string; command: string }[];
+      }>(readWithdrawalEvidence, [prefix, selected.generation, parentBeforeWithdrawal!.bootstrap]);
+      return evidence!;
+    };
     const survivors = expanded.filter((id) => id !== edge.id);
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
     // A worker shutdown closes its dependency gates. Restart through normal worker boot.
@@ -490,7 +493,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(hidden.status, JSON.stringify(hidden.body)).toBe(200);
       await detail(edge.id, 404);
       expect(await visibleOn(selected.index, [edge.id])).toBe(1);
-      expect((await withdrawalEvidence()).rows).toEqual([]);
+      const evidence = await withdrawalEvidence();
+      expect(evidence.status).not.toBe('settled');
+      expect(evidence.withdrawals).toEqual([]);
       const current = await send(10);
       if (current.response.status === 200) {
         exactHits(page(current, selected.generation).hits, survivors);
@@ -559,15 +564,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
            ORDER BY book_view_registration DESC,r.id LIMIT 8`,
           [selected.index, prefix],
         );
+        const withdrawal = await withdrawalEvidence();
         console.info(
           'Book withdrawal recovery observation',
           JSON.stringify({
             hiddenOnPhysicalTarget: await visibleOn(selected.index, [edge.id]),
-            localWithdrawal: (await withdrawalEvidence()).rows.map(({ source_home, position, command_position }) => ({
-              home: source_home,
-              position,
-              commandPosition: command_position,
-            })),
+            localWithdrawal: {
+              status: withdrawal.status,
+              positions: withdrawal.withdrawals.map(({ home, position, command }) => ({ home, position, command })),
+            },
             pending: pending.rows,
             parent: parent.rows,
             repair: repair.rows,

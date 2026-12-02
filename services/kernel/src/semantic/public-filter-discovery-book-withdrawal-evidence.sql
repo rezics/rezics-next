@@ -74,13 +74,22 @@ WITH named AS MATERIALIZED (
   -- Ordinary Discovery marks this exact version settled after its validated
   -- refresh-visible delete under the physical generation writer's custody.
   WHERE copy.deleted AND copy.settled AND copy.position>=r.command_position
+), decision AS (
+  SELECT CASE
+    WHEN (SELECT steps FROM budget) IS DISTINCT FROM (SELECT count(*) FROM reductions) THEN 'unclassified'
+    WHEN (SELECT steps FROM budget) IS DISTINCT FROM (SELECT count(*) FROM settled)
+      OR EXISTS (
+        SELECT FROM named n JOIN semantic.public_filter_privacy_pending p ON p.live AND p.input_key=ANY(n.coverage_keys)
+      )
+      OR semantic.public_filter_population_is_fenced() THEN 'awaiting'
+    ELSE 'settled'
+  END AS status
 )
-SELECT source_home,source_epoch,position::text,route,subject_id::text,visibility,security_revision::text,
-  command_position::text
-FROM settled
-WHERE (SELECT steps FROM budget)=(SELECT count(*) FROM settled)
-  AND NOT EXISTS (
-    SELECT FROM named n JOIN semantic.public_filter_privacy_pending p ON p.live AND p.input_key=ANY(n.coverage_keys)
-  )
-  AND NOT semantic.public_filter_population_is_fenced()
-ORDER BY settled.source_home,settled.position;
+SELECT status,CASE WHEN status='settled' THEN (
+  SELECT jsonb_agg(jsonb_build_object(
+    'home',source_home,'epoch',source_epoch,'position',position::text,
+    'route',route,'id',subject_id,'visibility',visibility,'revision',security_revision::text,
+    'command',command_position::text
+  ) ORDER BY source_home,position) FROM settled
+) ELSE '[]'::jsonb END AS withdrawals
+FROM decision;
