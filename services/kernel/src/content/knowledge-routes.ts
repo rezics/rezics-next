@@ -3,7 +3,19 @@ import { readKnowledgePublicationPreview } from './knowledge-publication-preview
 import { changeKnowledgeLifecycle, readKnowledgeLifecycle } from './knowledge-lifecycle.ts';
 import { readKnowledgeNotebookTrash } from './knowledge-trash.ts';
 import { copyKnowledgeDocument, exportKnowledgeDocument, serializeKnowledgeExport } from './knowledge-transfer.ts';
-import { KnowledgeExportSchema } from './knowledge-portable.ts';
+import { KnowledgeExportSchema, canonicalKnowledgeJson } from './knowledge-portable.ts';
+import {
+  KNOWLEDGE_BACKUP_BYTE_LIMIT,
+  KNOWLEDGE_RESTORE_DOCUMENT_BYTE_LIMIT,
+  KnowledgeNotebookBackupSchema,
+} from './knowledge-restore-portable.ts';
+import {
+  backupKnowledgeNotebook,
+  previewKnowledgeDocumentRestore,
+  previewKnowledgeNotebookRestore,
+  restoreKnowledgeDocument,
+  restoreKnowledgeNotebook,
+} from './knowledge-restore.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
@@ -64,12 +76,20 @@ import {
   KnowledgeDocumentCreateSchema,
   KnowledgeDocumentHistorySchema,
   KnowledgeDocumentReviseSchema,
+  KnowledgeDocumentRestoreInputSchema,
+  KnowledgeDocumentRestorePreviewInputSchema,
+  KnowledgeDocumentRestorePreviewSchema,
+  KnowledgeDocumentRestoreReceiptSchema,
   KnowledgeExactReadQuerySchema,
   KnowledgeIdSchema,
   KnowledgeNotebookCreateSchema,
   KnowledgeNotebookMetadataSchema,
   KnowledgeNotebookRenameReceiptSchema,
   KnowledgeNotebookRenameSchema,
+  KnowledgeNotebookRestoreInputSchema,
+  KnowledgeNotebookRestorePreviewInputSchema,
+  KnowledgeNotebookRestorePreviewSchema,
+  KnowledgeNotebookRestoreReceiptSchema,
   KnowledgeOutlinePageQuerySchema,
   KnowledgeOutlineSchema,
   KnowledgeHistoricalOutlineSchema,
@@ -111,6 +131,19 @@ function notebookParams() {
 const readSecurity: Record<string, string[]>[] = [{}, { bearerAuth: [] }];
 const writeSecurity = [{ bearerAuth: [] }];
 const writeRate = () => defineRateLimit({ family: 'write', units: 1 });
+const PORTABILITY_BODY_HEADROOM = 65_536;
+function portabilityDetail(operationId: string, write: boolean, byteLimit?: number) {
+  return {
+    operationId,
+    'x-exposure': 'gate:knowledge_portability',
+    'x-action': write ? 'account:update' : 'account:read',
+    'x-authority-anchor': 'own-account',
+    'x-private-response': true,
+    ...(byteLimit === undefined ? {} : { 'x-body-limit': byteLimit + PORTABILITY_BODY_HEADROOM }),
+    ...(write ? { 'x-rate-limit': writeRate() } : {}),
+    security: writeSecurity,
+  };
+}
 const sessionComponent = (anchor: AnchoredPosition) => ({
   partition: anchor.partition.partitionNo,
   epoch: anchor.epoch,
@@ -719,6 +752,123 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
         return new Response(serializeKnowledgeExport(result.value), {
           headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
         });
+      },
+    )
+    .post(
+      customMethod('/v1/knowledge/notebooks/:id/documents', 'restorePreview'),
+      {
+        params: idParams(),
+        body: strictContentSchema(KnowledgeDocumentRestorePreviewInputSchema),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeDocumentRestorePreviewSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: portabilityDetail('knowledge_document.restore_preview', false, KNOWLEDGE_RESTORE_DOCUMENT_BYTE_LIMIT),
+      },
+      async ({ actor, params: { id }, body, admission, job, session }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            previewKnowledgeDocumentRestore(deps, id, body.document, { actor, deadline: job.deadline }),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        return result.value;
+      },
+    )
+    .post(
+      customMethod('/v1/knowledge/notebooks/:id/documents', 'restoreFromExport'),
+      {
+        params: idParams(),
+        headers,
+        body: strictContentSchema(KnowledgeDocumentRestoreInputSchema),
+        response: {
+          201: withHeaders(strictContentSchema(KnowledgeDocumentRestoreReceiptSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: portabilityDetail(
+          'knowledge_document.restore_from_export',
+          true,
+          KNOWLEDGE_RESTORE_DOCUMENT_BYTE_LIMIT,
+        ),
+      },
+      async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            restoreKnowledgeDocument(deps, actor, id, body, commandContext(request, job.deadline)),
+          ),
+        );
+        session.record(result);
+        set.status = 201;
+        return result.value;
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/knowledge/notebooks/:notebookId/backup',
+      {
+        params: notebookParams(),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeNotebookBackupSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: portabilityDetail('knowledge_notebook.backup', false),
+      },
+      async ({ params: { accountId, notebookId }, actor, admission, job, session }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            backupKnowledgeNotebook(deps, accountId, notebookId, { actor, deadline: job.deadline }),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        return new Response(canonicalKnowledgeJson(result.value), {
+          headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
+        });
+      },
+    )
+    .post(
+      customMethod('/v1/knowledge/notebooks', 'restorePreview'),
+      {
+        body: strictContentSchema(KnowledgeNotebookRestorePreviewInputSchema),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeNotebookRestorePreviewSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: portabilityDetail('knowledge_notebook.restore_preview', false, KNOWLEDGE_BACKUP_BYTE_LIMIT),
+      },
+      async ({ actor, body, admission, job, session }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            previewKnowledgeNotebookRestore(deps, body.backup, { actor, deadline: job.deadline }),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        return result.value;
+      },
+    )
+    .post(
+      customMethod('/v1/knowledge/notebooks', 'restoreFromBackup'),
+      {
+        headers,
+        body: strictContentSchema(KnowledgeNotebookRestoreInputSchema),
+        response: {
+          201: withHeaders(strictContentSchema(KnowledgeNotebookRestoreReceiptSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: portabilityDetail('knowledge_notebook.restore_from_backup', true, KNOWLEDGE_BACKUP_BYTE_LIMIT),
+      },
+      async ({ actor, body, request, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            restoreKnowledgeNotebook(deps, actor, body, commandContext(request, job.deadline)),
+          ),
+        );
+        session.record(result);
+        set.status = 201;
+        return result.value;
       },
     )
     .post(
