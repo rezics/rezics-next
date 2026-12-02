@@ -24,7 +24,7 @@ const largeFrontiers = Array.from(
 );
 
 type HeldDirectoryRead = {
-  withdrawnId: string;
+  withdrawnId: string | undefined;
   requested: () => void;
   response: Promise<void>;
 };
@@ -45,7 +45,7 @@ export function prepareLargeZoneDirectoryStory() {
   };
 }
 
-export function holdZoneDirectoryStoryRead(withdrawnId: string) {
+export function holdZoneDirectoryStoryRead(withdrawnId?: string) {
   const request = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const read: HeldDirectoryRead = { withdrawnId, requested: request.resolve, response: release.promise };

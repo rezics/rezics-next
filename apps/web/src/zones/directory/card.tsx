@@ -1,10 +1,11 @@
 import type { ZoneDirectoryEntry } from '@rezics/client';
 import { pickText, pickZoneName } from '@rezics/composition';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import { zoneRouteHref } from '../visit';
+import { rememberZoneDirectoryOpen } from './return-focus';
 
 export function ZoneDirectoryCard({
   zone,
@@ -13,6 +14,7 @@ export function ZoneDirectoryCard({
   zone: ZoneDirectoryEntry;
   locale: ReturnType<typeof getLocale>;
 }) {
+  const router = useRouter();
   const messages = { locale };
   const name = pickZoneName(zone, locale);
   const introduction = zone.introductions && pickZoneName({ ...zone, labels: zone.introductions }, locale);
@@ -32,7 +34,15 @@ export function ZoneDirectoryCard({
       {...(introduction ? { introduction } : {})}
       open={{
         label: m.zone_directory_open({}, messages),
-        link: <Link to="/zones/$id" params={{ id: zone.id }} preload={false} />,
+        link: (
+          <Link
+            to="/zones/$id"
+            params={{ id: zone.id }}
+            preload={false}
+            data-zone-directory-open={zone.id}
+            onClick={(event) => rememberZoneDirectoryOpen(router, zone.id, event)}
+          />
+        ),
       }}
       sections={{ label: m.zone_directory_sections({}, messages), links: sections }}
     />
