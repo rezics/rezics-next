@@ -93,28 +93,36 @@ with exact continuation and live authorization while durable creates run on host
 
 Open Library and Wellcome Collection are the closest references for catalogue reads. Open Library assembles
 Work, Edition, author and redirect inputs on its publication path and serves Work and Edition fields from
-Solr in the same page. The updater polls every 5 s and sends a batch at 100 updates or 60 s. Wellcome
-builds multilingual title and contributor fields in its pipeline, applies genre and date filters in the
-catalogue API, and reads live authenticated item status from the owning system. Their public pagination
-uses page numbers or offsets. The published contracts give no comparable latency percentile or guarantee
-of exact continuation across a withdrawal.
+Solr in the same page. Readers can combine a title, subject and edition page-count range. The updater polls
+every 5 s and sends a batch at 100 updates or 60 s. The production UI loads the facet sidebar independently
+after costly facets caused the entire results page to fail. Wellcome builds multilingual title and contributor
+fields in its pipeline, applies genre and date filters in the catalogue API, and reads live authenticated
+item status from the owning system. Their public pagination uses page numbers or offsets. The published
+contracts cover different pagination and withdrawal behavior from the REZICS cursor.
 [Open Library publishing](https://docs.openlibrary.org/advanced/solr.html#expected-behavior-and-timings) ·
-[Open Library Search API](https://openlibrary.org/dev/docs/api/search) ·
+[Open Library query fields](https://openlibrary.org/search/howto/more) ·
+[Open Library facet incident](https://blog.openlibrary.org/2025/09/12/open-library-search-balancing-high-impact-with-high-demand/) ·
 [Wellcome query structure](https://docs.wellcomecollection.org/catalogue-api/search/current_queries/works) ·
 [Wellcome API](https://developers.wellcomecollection.org/api/catalogue) ·
 [Wellcome current item status](https://github.com/wellcomecollection/catalogue-api#usage)
 
-Delivery Hero reports an end-to-end service p95 of about 100 ms for its production catalogue search after
-moving to OpenSearch. It keeps an indexed product catalogue for lexical retrieval and routes the
-separate vector retrieval by market. The reported boundary ends at the service, with browser time and
-REZICS's current authorization, exact cursor and Create commitments outside it.
+GoForj publishes a reproducible comparison across the same million-document synthetic catalogue. A title
+term with an exact partition filter, category facet counts and twenty hits took 3.031 ms p95 through
+Typesense, 4.101 ms through OpenSearch and 5.216 ms through Elasticsearch. This is a warmed,
+single-client driver path, with at most 1,024 matches per request and no concurrent writes. It gives
+an engine/API control for selective queries. Delivery Hero reports about 100 ms production service p95
+after moving to OpenSearch. It uses an indexed product catalogue and routes vector retrieval by market.
+Its service times exclude browser rendering. Use these boundaries separately when setting the REZICS
+journey budget, which includes current authorization, exact continuation and ordinary publication.
+[GoForj results](https://goforj.dev/search#performance) ·
+[Reproducible workload](https://github.com/goforj/search/blob/main/docs/bench/README.md) ·
 [Delivery Hero search report](https://aws.amazon.com/blogs/big-data/transforming-search-at-delivery-hero-a-migration-journey-to-opensearch-service-with-radial-search/)
 
 For the ordinary Book interaction, measure from the user's submitted title or filter edit to a complete,
-clickable, correctly ranked page. The initial engineering target is p95 at or below 200 ms for the first
-usable page in a near-region desktop browser with ordinary publication running. Also report the next
-page and open-to-readable Detail, warm and cold, guest and signed in. Include 503s, incorrect results
-and dropped work in the outcome counts. Keep the existing 100 ms public-read budget on its specified
+clickable, correctly ranked page. The initial engineering target is at least 95% of these actions
+delivering that page within 200 ms in a near-region desktop browser with ordinary publication running.
+Count 503s, incorrect results and dropped work in the original actions. Also report the next page and
+open-to-readable Detail, warm and cold, guest and signed in. Keep the existing 100 ms public-read budget on its specified
 workload and the single-A mix of 750 exact Detail, 150 exact Search, and 100 durable Create responses/s.
 Grade durable Create acknowledgement and acknowledgement-to-public-visibility separately, using the
 existing Search freshness requirements. A withdrawal must prevent disclosure immediately. Report time
@@ -338,21 +346,63 @@ engine dispatch. A separate cursor page restores its durable state, and FINAL re
 This removes two reread submissions from the local refill path. The prior coverage key ledger
 did not separately charge either reread. [Book refill](../../../services/kernel/src/search/public-filter-consumer.ts)
 
-To fund the wide sparse case, compare an owner-maintained Book point with the existing separate
-window identity and FINAL privacy reads. The point must include direct identity, selection,
-release and security revision as well as the current privacy position. It must prove every
-examined original, including rejected overflow, against the retained window and each live home
-baseline. Replacing the existing one identity and two FINAL input keys with one actual keyed
-read would remove 204 keys in the 102-original control. The resulting conditional bound is 972
-before further PIT and close work. Charge the owner writes needed to maintain it. In particular,
-force a missing privacy row or an original-to-redirect transition on an unselected raw candidate
-between reserve and FINAL. Reject a candidate design that emits the old prefix or cursor.
-
 An exhausted ordinary Book PIT now releases its finished page reference in the close barrier.
 This removes the separate reference-delete submission from the response path. A refused Book
 FINAL still uses failed-page disposal, and pages with a cursor keep their retained observation.
 [Completed Discovery cleanup](../../../services/kernel/src/search/discovery-service.ts) ·
 [Lifecycle controls](../../../services/kernel/test/search/discovery-service.test.ts)
+
+#### Selected repair and first decision gate
+
+The request pays for publisher readiness, native page custody and authority before it can return
+ranked hits. It then pays again to establish the current predicate and disclose the retained raw
+window. These are distinct from engine ranking. The wide sparse fixture bounds what a local
+optimization can buy. With 64 version-8 tags, a two-window page examines 102 originals, even
+when many of those originals never become visible cards.
+
+| Settled withdrawal control | FINAL owner inputs | Conditional request minimum through FINAL | Minimum with one keyed Book point |
+| --- | ---: | ---: | ---: |
+| 102 distinct originals in 50 homes | 412 | 1,176 | 972 |
+| 102 distinct originals in 102 homes | 516 | 1,280 | 1,076 |
+
+The request-wide limit is 1,000. The staged PostgreSQL control runs the existing custody statements
+with synthetic engine windows. Both current FINAL controls complete with the shown role costs and
+refuse a missing privacy row or a fenced home for a raw original outside the displayed page. The
+request minima are additions from the source ledger before PIT rotation and close. The one-point
+column assumes a single native input replaces the current identity input and two FINAL inputs for
+each original. Its implementation, write overhead and elapsed time are unmeasured. Even this optimistic
+saving leaves the wider admitted page above budget. A new per-Book mirror alone is insufficient.
+[50-home control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-catalogue-replan-pg19/stages-50-homes.log) ·
+[102-home control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-catalogue-replan-pg19/stages-102-homes.log) ·
+[Native home and subject proof](../../../services/kernel/src/semantic/public-filter-coverage-population.sql) ·
+[Request meter](../../../services/kernel/src/search/public-filter-consumer.ts)
+
+Advance the publisher-owned Book view as the serving boundary. Have the ordinary worker settle indexed
+title, exact tag membership and normalized word count on the existing mixed scoring corpus. Keep the
+immutable publication identity, release, placement and verified baseline with the PIT. Admission binds
+that ready view once. The primary ranked query applies the indexed filters and preserves native score,
+tie order, match evidence and continuation. One batched live check by the owners before response
+covers both the raw originals and intervening changes affecting the whole query, including newly
+eligible higher-ranked Books that the PIT cannot nominate. Reuse an immutable baseline only while its
+publication identity, release and physical copy match, with live placement and permission checked
+against it. Use the existing whole-query change check as the control. Record eligibility and
+authorization invalidation in the same native transaction as the authoritative change. An exact bounded
+suffix may prove unrelated changes disjoint. A gap or uncertain change sends the request to the existing
+exact path, as do unproved overflow candidates and unsupported predicates. Test the maximum width and normal
+publication together before expanding the read view or authoring an additional per-Book projection.
+[Whole-query and raw-window checks](../../../services/kernel/src/semantic/public-filter-coverage-population.sql) ·
+[Current relation evidence](../../../services/kernel/src/semantic/search-relations.ts)
+
+The decisive pair is the existing path and one publisher-owned cut on the same pinned compound page,
+through response and continuation. Require the complete correct page for the stable 102-home case
+within the request limit including PIT custody, and for an unrelated concurrent edit. An intervening
+withdrawal, redirect or higher-ranked eligibility change must produce the correct current result or a
+safe restart, with a subsequent fresh page after settlement. A global guard that restarts on every
+unrelated write fails this comparison. Match the actual browser request forms. If the page and cursor
+carry an independent authority proof, remove the facet sidebar from the clickable-page dependency while
+retaining session invalidation and cursor recovery. Review the serving path after this pair and before
+another round of local reductions. Keep the browser p95 and the useful mixed rates as distinct outcome
+measures. Use this evidence to qualify the complete path for release.
 
 #### Route measurement
 
