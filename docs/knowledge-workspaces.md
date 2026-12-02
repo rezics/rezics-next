@@ -468,7 +468,9 @@ handle, choose Reader or Editor, replace the role, and remove access. The owner 
 link for the recipient. Each viewer needs the exact platform `gate:knowledge_collaboration` there and for the native
 collaboration API. An Access grant on one notebook never admits another notebook or opens the platform gate.
 The share link opens the ordinary Web notebook address. Web discovers separate admission for opening the notebook,
-saving a draft and comparing revisions. When refreshed admission removes the edit scope, a current collaborator
+saving a draft and comparing revisions. Saving and comparison both require the notebook read and revise client
+scopes. Comparison checks both native notebook permissions in the private revision snapshot. When refreshed
+admission removes the edit scope, a current collaborator
 returns to Reader access if reading is still admitted. Changes to unrelated operations leave the editing visit mounted.
 
 A Reader can load the current outline and active draft. An Editor can also submit a whole-document revision against
