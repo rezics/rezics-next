@@ -1,7 +1,7 @@
-import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { browserObservation } from '../../session/observation';
+import { browserObservation, readerSessionSource } from '../../reader/lifetime';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ReactionCommandRecovery } from '../../threads/contract/reaction-recovery';
@@ -18,12 +18,20 @@ type Retained = Readonly<{
 function createRecovery() {
   let entries: readonly Retained[] = [];
   const listeners = new Set<() => void>();
-  const acceptedListeners = new Set<() => void>();
+  const acceptedListeners = new Set<(reader: string) => void>();
   const publish = (next: readonly Retained[]) => {
     entries = next;
     for (const listener of listeners) listener();
   };
-  const finish = (key: string) => publish(entries.filter((entry) => entry.command.key !== key));
+  const finish = (key: string) => {
+    const entry = entries.find((item) => item.command.key === key);
+    if (entry) publish(entries.filter((item) => item.command.key !== key));
+    return entry;
+  };
+  const accept = (key: string) => {
+    const reader = finish(key)?.command.reader;
+    if (reader) for (const listener of acceptedListeners) listener(reader);
+  };
   return {
     snapshot: () => entries,
     subscribe: (listener: () => void) => {
@@ -32,8 +40,7 @@ function createRecovery() {
         listeners.delete(listener);
       };
     },
-    pending: (occurrence: string) => entries.some((entry) => entry.occurrence === occurrence),
-    onAccepted(listener: () => void) {
+    onAccepted(listener: (reader: string) => void) {
       acceptedListeners.add(listener);
       return () => {
         acceptedListeners.delete(listener);
@@ -47,11 +54,7 @@ function createRecovery() {
         uncertain(key) {
           publish(entries.map((entry) => (entry.command.key === key ? { ...entry, phase: 'uncertain' } : entry)));
         },
-        accepted(key) {
-          if (!entries.some((entry) => entry.command.key === key)) return;
-          finish(key);
-          for (const listener of acceptedListeners) listener();
-        },
+        accepted: accept,
       };
     },
     discard: finish,
@@ -64,10 +67,8 @@ function createRecovery() {
       } catch {
         // A second lost acknowledgement retains exactly the same command.
       }
-      if (accepted) {
-        finish(entry.command.key);
-        for (const listener of acceptedListeners) listener();
-      } else
+      if (accepted) accept(entry.command.key);
+      else
         publish(
           entries.map((candidate) =>
             candidate.command.key === entry.command.key ? { ...candidate, phase: 'uncertain' } : candidate,
@@ -96,31 +97,44 @@ export function useHomeReactionRecovery(onRefresh?: (() => void) | undefined) {
   }, [client]);
   const refresh = useRef(onRefresh);
   refresh.current = onRefresh;
-  useEffect(() => recovery.onAccepted(() => refresh.current?.()), [recovery]);
   const entries = useSyncExternalStore(recovery.subscribe, recovery.snapshot, recovery.snapshot);
   const observation = useMemo(() => (client ? browserObservation(client) : undefined), [client]);
+  const source = readerSessionSource(client);
   useSyncExternalStore(
-    observation?.subscribeCache ?? noSubscribe,
+    observation?.subscribe ?? noSubscribe,
     observation?.getSnapshot ?? noSnapshot,
     observation?.getServerSnapshot ?? noSnapshot,
   );
-  const canRetry = (command: Command) => {
-    if (!client || !observation) return false;
-    const browser = observation.getSnapshot();
-    const state = client.getQueryState(['session']);
-    const session = client.getQueryData<{ state: string; subject?: string; csrfToken?: string }>(['session']);
-    return (
-      browser.state === 'signed-in' &&
-      state?.status === 'success' &&
-      state.fetchStatus === 'idle' &&
-      !state.isInvalidated &&
+  const currentSession = useCallback(() => {
+    const browser = observation?.getSnapshot();
+    const session = source.read();
+    return browser?.state === 'signed-in' &&
       session?.state === 'signed-in' &&
-      browser.observation.subject === command.reader &&
-      session.subject === command.reader &&
-      session.csrfToken === command.credential
-    );
+      browser.observation.subject === session.subject
+      ? session
+      : null;
+  }, [observation, source]);
+  useEffect(
+    () =>
+      recovery.onAccepted((reader) => {
+        if (reader === currentSession()?.subject) refresh.current?.();
+      }),
+    [recovery, currentSession],
+  );
+  const reader = currentSession()?.subject;
+  const visible = entries.filter(({ command }) => command.reader === reader);
+  const canReview = (command: Command) => currentSession()?.subject === command.reader;
+  const canRetry = (command: Command) => {
+    const session = currentSession();
+    return !!session && session.subject === command.reader && session.csrfToken === command.credential;
   };
-  return { recovery, entries, canRetry };
+  return {
+    recovery,
+    entries: visible,
+    canReview,
+    canRetry,
+    pending: (occurrence: string) => visible.some((entry) => entry.occurrence === occurrence),
+  };
 }
 
 export function HomeReactionRecovery({
@@ -172,7 +186,7 @@ export function HomeReactionRecovery({
             size="sm"
             disabled={entry.phase === 'pending'}
             onClick={() => {
-              if (entry.phase === 'pending') return;
+              if (entry.phase === 'pending' || !scope.canReview(entry.command)) return;
               scope.recovery.discard(entry.command.key);
               onRefresh?.();
             }}

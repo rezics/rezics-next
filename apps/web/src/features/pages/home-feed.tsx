@@ -240,7 +240,7 @@ export function HomeFeed({
                       reactions.retire();
                     },
                   }}
-                  reactionPending={recovery.recovery.pending(item.id)}
+                  reactionPending={recovery.pending(item.id)}
                   locale={locale}
                   signedIn={signedIn}
                   verification={verification}

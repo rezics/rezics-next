@@ -574,7 +574,7 @@ test('Home keeps an original uncertain command across retired advice, A/B/A and 
           presentation="vote"
           optimistic={false}
           settleWithRead={false}
-          personalReady={!scope.recovery.pending('original-occurrence')}
+          personalReady={!scope.pending('original-occurrence')}
           reactionOrigin={source.origin}
           commandRecovery={{
             ...scope.recovery.port('original-occurrence', '/en/threads/original?locate=exact'),
@@ -602,6 +602,15 @@ test('Home keeps an original uncertain command across retired advice, A/B/A and 
     await lost;
   });
   const recovery = () => host.querySelector('[data-slot="home-reaction-recovery"]')!;
+  expect(recovery().querySelector('a')?.getAttribute('href')).toBe('/en/threads/original?locate=exact');
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'signed-in', subject: 'other-reader', csrfToken: 'other-csrf' });
+  });
+  expect(recovery() === null).toBe(true);
+  expect(sent).toHaveLength(1);
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'signed-in', subject: 'reader', csrfToken: 'csrf' });
+  });
   expect(recovery().querySelector('a')?.getAttribute('href')).toBe('/en/threads/original?locate=exact');
   uncertain = false;
   await click([...recovery().querySelectorAll('button')].find((button) => button.textContent === m.editorial_retry())!);
