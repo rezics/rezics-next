@@ -106,6 +106,13 @@ contracts cover different pagination and withdrawal behavior from the REZICS cur
 [Wellcome API](https://developers.wellcomecollection.org/api/catalogue) ·
 [Wellcome current item status](https://github.com/wellcomecollection/catalogue-api#usage)
 
+Canals publishes indexed catalogue fields through an incremental enrichment pipeline and applies live
+stock, price and availability in the query's ranking stage. This provides a production example of
+preparing stable catalogue work once and joining a narrow set of live facts per query. REZICS also
+needs current disclosure and proof about eligible Books outside the returned window, so the live
+check must cover the original ranked prefix as well as the cards.
+[Canals production architecture](https://www.elastic.co/customers/canals)
+
 GoForj publishes a reproducible comparison across the same million-document synthetic catalogue. A title
 term with an exact partition filter, category facet counts and twenty hits took 3.031 ms p95 through
 Typesense, 4.101 ms through OpenSearch and 5.216 ms through Elasticsearch. This is a warmed,
@@ -495,6 +502,16 @@ prices the complete ranked path, including wide pages and PIT rotation.
 [PIT retention](../../../services/kernel/src/search/public-filter-custody-retain-serving.sql) ·
 [Bracket and rotation receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-pit-rank-cut-pg19/regression.log)
 
+The detached candidate would pay 18 metered keys for the optional bracket and 15 more to find an
+empty Book change interval at FINAL. On the existing two-window closure ledger, adding those
+fixed costs gives 1,006 keys with echoed PIT IDs, 1,024 with two rotations, and 1,033 with three
+rotations. All exceed the 1,000-key request limit before examining any changed Book. Keep the
+stamps and PIT binding available. Replace existing admission and FINAL work with the publisher's
+coverage proof before enabling a rank-change consumer. On the unchanged ledger the three-rotation
+control needs at least 33 fewer existing keys just to admit a stable page. The moved case needs
+additional space for the examined suffix and any required engine work.
+[Two-window closure ledger](#selected-repair-and-first-decision-gate)
+
 The Book publisher now stores the original epoch and privacy position for each home with the exact
 published view. FINAL can reuse that baseline after binding its root and continuity clock. It still
 reads current privacy heads, original and terminal privacy points and the whole-query change witness.
@@ -646,6 +663,34 @@ other interval stayed fixed, the first HTTP sample would still take 426.22 ms be
 Neither sample establishes today's percentile or a measured improvement.
 [Compound stage receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/continuation.md#measured-request-stages-and-an-immutable-release-read-removed) ·
 [Warm Search trace](relationship-search.md)
+
+Use that sample to screen the proposed repair. Reaching 200 ms in the browser would require at
+least 481.51 ms off the historical HTTP path even if network and rendering outside HTTP were free.
+Eliminating the entire 222.62 ms CAPTURE-to-QUERY interval would leave 458.89 ms. The historical
+150-arrival/s Search-only run independently needs more than 154.99 ms less mean permit residence
+even with every permit assigned to Search. Its 1,240 overloads stopped before ranking. The two
+controls give distinct constraints. Measure the removed admission and owner-read intervals on the
+same original; count savings in HTTP wall time and permit residence separately.
+[Permit and refusal evidence](single-a-work-bounds.md#which-work-was-present-at-150-offered-searchess)
+
+Compare the installed path with a reader that admits the named, already settled Book publication
+in the existing allocation or custody read and reuses its coverage baseline. Compare the
+live whole-query change proof within the existing FINAL owner observation. Keep the original
+mixed scorer, exact current authorization and raw-window anchors. Route only changed or
+unproved cases through the bounded exact recheck. Success requires fewer foreground dependency
+round trips and less permit residence, exact output on both Book query forms, and all keys through
+refill, rotation and close within budget. An unrelated write must preserve the page and cursor.
+A newly eligible predecessor on the same physical index must trigger the existing recovery
+outcome, and withdrawal must stop disclosure at once. Run the focused owner and staged ledgers
+before requesting any installed comparison window.
+
+The usual catalogue design also permits a simpler policy: hold positive membership fixed through a
+PIT traversal and expose new positives through a fresh search, while revocations still take effect
+immediately. That would remove the new-positive check from retained pages and leave ordinary
+publication freshness in force. It changes the adopted REZICS Book comparison above, so it
+requires agreement from Search and product before implementation.
+[OpenSearch PIT semantics](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/) ·
+[Shared freshness contract](../../filtered-lists.md#freshness)
 
 The first paired page should record registration and Source admission, PIT attach and engine wall time,
 owner candidate and card reads, final currentness and HTTP response separately. In the browser, use the
