@@ -69,7 +69,9 @@ function recipient(input: GrantRecipient) {
 
 function isDirectPlatformGateAction(action: string): boolean {
   return (
-    action === DEVICE_AUTHORIZATION_GATE_ACTION || (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
+    action === DEVICE_AUTHORIZATION_GATE_ACTION ||
+    action === 'gate:knowledge_collaboration' ||
+    (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
   );
 }
 
@@ -80,6 +82,11 @@ export function hasNativeRealmGrantCommands(value: unknown, pool: Pool, access: 
   if (typeof value !== 'object' || value === null) return false;
   const native = nativeRealmCommands.get(value);
   return native?.pool === pool && native.access === accessRoot(access);
+}
+
+/** Notebook sharing uses the native owner command and its notebook transaction fence. */
+function validDelegableActions(actions: readonly string[]): boolean {
+  return validActions(actions) && !actions.some((action) => action.startsWith('knowledge_notebook:'));
 }
 
 /** The composition root supplies the mounted catalogue's colon-form management
@@ -102,9 +109,10 @@ export function createGrantCommands(config: {
     if (
       !validResource(input.resource) ||
       !subject ||
-      !validActions(input.actions) ||
+      !validDelegableActions(input.actions) ||
       typeof input.valid !== 'string' ||
-      (operation === 'change' && (!previous || !validActions(previous.actions) || typeof previous.valid !== 'string'))
+      (operation === 'change' &&
+        (!previous || !validDelegableActions(previous.actions) || typeof previous.valid !== 'string'))
     )
       throw new GrantDeniedError();
     const actions = [...new Set(input.actions)].sort();
@@ -195,11 +203,11 @@ export function createGrantCommands(config: {
       !subject ||
       !validResource(input.resource) ||
       !actions ||
-      !validActions(actions) ||
+      !validDelegableActions(actions) ||
       (operation !== 'revoke' && actions.some(isDirectPlatformGateAction)) ||
       typeof input.valid !== 'string' ||
       (operation === 'change' && (!previous || !oldActions || typeof previous.valid !== 'string')) ||
-      (oldActions !== undefined && !validActions(oldActions)) ||
+      (oldActions !== undefined && !validDelegableActions(oldActions)) ||
       new Set([...actions, ...(oldActions ?? [])]).size > 1000
     )
       throw new GrantDeniedError();

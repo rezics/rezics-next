@@ -1,0 +1,266 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useOperationAdmission } from '../kernel/exposure';
+import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { readerSessionSource } from '../reader/lifetime';
+import { useSession } from '../session/query';
+import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from './navigation-page';
+import { KnowledgeNavigationRoute } from './navigation-route';
+import { knowledgeNavigationBinding } from './navigation-return';
+import { useKnowledgeNavigationReturn, KnowledgeNavigationReturnLink } from './navigation-return-link';
+import {
+  KnowledgeNotebookCollaborationPanel,
+  type KnowledgeNotebookCollaborationOperations,
+} from './notebook-collaboration-panel';
+import type { KnowledgeCollaborationRead } from './notebook-collaboration';
+import { isKnowledgeId, type KnowledgePrivateAddress } from './private-knowledge';
+import { KnowledgePrivateAccessEntry, KnowledgePrivatePage, type KnowledgePrivateOperations } from './private-page';
+import {
+  changeKnowledgeCollaborator,
+  lookupKnowledgeCollaborator,
+  readKnowledgeCollaborativeComparison,
+  readKnowledgeCollaborativeHead,
+  readKnowledgeCollaborativeOutline,
+  readKnowledgeCollaborationVisit,
+  readKnowledgeCollaboratorsVisit,
+  reviseKnowledgeCollaborativeHead,
+} from './private-server';
+
+function headers(csrfToken: string) {
+  return { 'X-CSRF-Token': csrfToken };
+}
+
+function useCollaborationVisit(notebookId: string) {
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const source = readerSessionSource(queryClient);
+  const sessionRevision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
+  const lifetime = viewerExposureLifetime(queryClient);
+  const exposure = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
+  const admission = useOperationAdmission('knowledge_notebook.collaboration');
+  const locale = getLocale();
+  const viewer = session.state === 'signed-in' ? session.subject : null;
+  const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
+  const observation =
+    exposure.state === 'signed-in' && exposure.observation.subject === viewer ? exposure.observation : null;
+  const exposureKey = observation ? viewerExposureQuery(observation).queryKey : undefined;
+  function version() {
+    const state = exposureKey ? queryClient.getQueryState(exposureKey) : undefined;
+    return JSON.stringify([
+      observation?.id,
+      state?.status,
+      state?.dataUpdateCount,
+      state?.dataUpdatedAt,
+      state?.isInvalidated,
+    ]);
+  }
+  const exposureRevision = version();
+  const visit = useMemo(() => {
+    if (admission !== 'available' || !isKnowledgeId(viewer) || !csrfToken || !observation) return null;
+    const expected = { viewer, csrfToken };
+    const binding = knowledgeNavigationBinding(viewer, csrfToken, sessionRevision, exposureRevision, locale);
+    const current = () => {
+      const present = lifetime.getSnapshot();
+      return (
+        source.snapshot() === sessionRevision &&
+        present.state === 'signed-in' &&
+        present.observation.id === observation.id &&
+        present.observation.subject === viewer &&
+        version() === exposureRevision &&
+        getLocale() === locale
+      );
+    };
+    const subscribeRetirement = (retire: () => void) => {
+      const check = () => {
+        if (!current()) retire();
+      };
+      const unsubscribe = [
+        source.subscribe(check),
+        lifetime.subscribe(check),
+        queryClient.getQueryCache().subscribe(check),
+      ];
+      check();
+      return () => unsubscribe.forEach((stop) => stop());
+    };
+    return { expected, binding, current, subscribeRetirement, notebookId };
+  }, [admission, viewer, csrfToken, sessionRevision, exposureRevision, locale, notebookId]);
+  const [checked, setChecked] = useState<{ visit: NonNullable<typeof visit>; read: KnowledgeCollaborationRead } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!visit) {
+      setChecked(null);
+      return;
+    }
+    let live = true;
+    const accept = (read: KnowledgeCollaborationRead) => {
+      if (live && visit.current()) setChecked({ visit, read });
+    };
+    void readKnowledgeCollaborationVisit({
+      data: { notebookId, expected: visit.expected },
+      headers: headers(visit.expected.csrfToken),
+    }).then(accept, () => accept({ state: 'unavailable' }));
+    return () => {
+      live = false;
+    };
+  }, [visit, notebookId]);
+  return {
+    visit,
+    locale,
+    pending: !!visit && checked?.visit !== visit,
+    read: checked?.visit === visit ? checked?.read : undefined,
+  };
+}
+
+type Visit = NonNullable<ReturnType<typeof useCollaborationVisit>['visit']>;
+
+const unavailable = async () => ({ state: 'unavailable' as const, status: 503 });
+
+function privateCollaboratorOperations(notebookId: string): KnowledgePrivateOperations {
+  return {
+    prepare: unavailable,
+    createNotebook: unavailable,
+    createDocument: unavailable,
+    listNotebooks: unavailable,
+    selectPublication: unavailable,
+    read: (address, expected) =>
+      readKnowledgeCollaborativeHead({ data: { address, expected }, headers: headers(expected.csrfToken) }),
+    readOutline: (input, expected) =>
+      readKnowledgeCollaborativeOutline({ data: { ...input, expected }, headers: headers(expected.csrfToken) }),
+    revise: (intent) =>
+      reviseKnowledgeCollaborativeHead({
+        data: { ...intent, ...intent.binding, notebookId },
+        headers: headers(intent.binding.csrfToken),
+      }),
+    history: {
+      read: unavailable,
+      compare: (address, pair, expected) =>
+        readKnowledgeCollaborativeComparison({
+          data: { address, pair, expected },
+          headers: headers(expected.csrfToken),
+        }),
+    },
+  };
+}
+
+function managementOperations(visit: Visit): KnowledgeNotebookCollaborationOperations {
+  const { expected, current, subscribeRetirement, notebookId } = visit;
+  const call = headers(expected.csrfToken);
+  return {
+    current,
+    subscribeRetirement,
+    read: (cursor) => readKnowledgeCollaboratorsVisit({ data: { notebookId, expected, cursor }, headers: call }),
+    lookup: (handle) => lookupKnowledgeCollaborator({ data: { expected, handle }, headers: call }),
+    change: (intent) => changeKnowledgeCollaborator({ data: { notebookId, ...expected, ...intent }, headers: call }),
+  };
+}
+
+function navigationOperations(visit: Visit): KnowledgeNavigationOperations {
+  return {
+    current: visit.current,
+    subscribeRetirement: visit.subscribeRetirement,
+    async read(request) {
+      if (request.kind !== 'outline') return { state: 'denied' };
+      const result = await readKnowledgeCollaborativeOutline({
+        data: { ...request, cursor: request.cursor ?? null, expected: visit.expected },
+        headers: headers(visit.expected.csrfToken),
+      });
+      if (result.state === 'ready') return { state: 'ready', page: { kind: 'outline', ...result.page } };
+      if (result.state === 'denied' || result.state === 'signed-out' || result.state === 'retired')
+        return { state: result.state };
+      if (result.state === 'stale' || result.state === 'not-found') return { state: 'changed' };
+      return { state: 'unavailable' };
+    },
+  };
+}
+
+export function KnowledgeCollaborationNotebookRoute({ notebookId }: { notebookId: string }) {
+  const { visit, pending, read, locale } = useCollaborationVisit(notebookId);
+  const returning = useKnowledgeNavigationReturn();
+  const management = useMemo(() => (visit ? managementOperations(visit) : null), [visit]);
+  const navigation = useMemo(() => (visit ? navigationOperations(visit) : null), [visit]);
+  const options = { locale };
+  if (pending && visit && navigation) {
+    return (
+      <KnowledgeNavigationEntry
+        address={{ kind: 'outline', notebookId, parentPlacementId: null }}
+        locale={locale}
+        binding={visit.binding}
+        access="preparing"
+        operations={navigation}
+      />
+    );
+  }
+  if (read?.state !== 'ready' || read.role === 'owner' || !visit || !navigation) {
+    return (
+      <KnowledgeNavigationRoute
+        notebookId={notebookId}
+        collaborationActions={
+          read?.state === 'ready' && read.role === 'owner' && visit && management ? (
+            <KnowledgeNotebookCollaborationPanel
+              key={JSON.stringify([visit.binding, notebookId])}
+              notebookId={notebookId}
+              locale={locale}
+              operations={management}
+            />
+          ) : undefined
+        }
+      />
+    );
+  }
+  return (
+    <KnowledgeNavigationEntry
+      address={{ kind: 'outline', notebookId, parentPlacementId: null }}
+      locale={locale}
+      binding={visit.binding}
+      access="available"
+      operations={navigation}
+      returning={returning}
+      actions={
+        <div className="space-y-1">
+          <h2 className="break-words text-base font-semibold">{read.title}</h2>
+          <p className="text-sm text-muted-foreground">
+            {read.role === 'reader'
+              ? m.knowledge_collaboration_read_only({}, options)
+              : m.knowledge_collaboration_editor({}, options)}
+          </p>
+        </div>
+      }
+    />
+  );
+}
+
+export function KnowledgeCollaborationDocumentRoute({ address }: { address: KnowledgePrivateAddress }) {
+  const { visit, pending, read, locale } = useCollaborationVisit(address.notebookId);
+  const operations = useMemo(() => privateCollaboratorOperations(address.notebookId), [address.notebookId]);
+  const resume = { kind: 'resume', ...address } as const;
+  if (pending) return <KnowledgePrivateAccessEntry address={resume} locale={locale} access={{ state: 'preparing' }} />;
+  if (!visit || read?.state !== 'ready' || read.role === 'owner')
+    return <KnowledgePrivatePage address={resume} locale={locale} />;
+  return (
+    <KnowledgePrivateAccessEntry
+      address={resume}
+      locale={locale}
+      operations={operations}
+      notebookReturn={
+        <KnowledgeNavigationReturnLink address={address} locale={locale} embedded binding={visit.binding} />
+      }
+      access={{
+        state: 'ready',
+        ...visit.expected,
+        owner: visit.binding,
+        read: 'available',
+        readOutline: 'available',
+        revise: read.role === 'editor' ? 'available' : 'denied',
+        compare: read.role === 'editor' ? 'available' : 'denied',
+        createNotebook: 'denied',
+        listNotebooks: 'denied',
+        createDocument: 'denied',
+        publication: 'denied',
+        collaborationRole: read.role,
+      }}
+    />
+  );
+}

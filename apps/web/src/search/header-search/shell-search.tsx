@@ -44,10 +44,11 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
   useEffect(() => {
     if (pageScope) history.remember('', pageScope);
   }, [pageScope, bucket]);
-  const overlay = hydrated ? searchOverlayAt(location.publicHref) : undefined;
+  const address = searchOverlayAt(location.publicHref);
+  const overlay = hydrated ? address : undefined;
   const host = location.publicHref.split('#')[0]!;
   const previousHost = useRef(host);
-  if (!overlay) previousHost.current = location.publicHref;
+  if (!address) previousHost.current = location.publicHref;
   const committed = Boolean(overlay || preset?.committed);
   const params = overlay
     ? location.publicHref.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT
