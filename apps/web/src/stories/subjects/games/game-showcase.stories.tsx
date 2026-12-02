@@ -5,15 +5,18 @@ import accounts from '../../../kernel/recorded/accounts.json';
 import { game, gameSparse, gameRelated, gameReleases, gameSummary } from '../../../kernel/fixtures/game-showcase';
 import { selectGameShowcase, type GameShowcaseState } from '../../../kernel/fake/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
+import type { View } from '@rezics/composition';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 
 function GameShowcase({
   state = 'rich',
   entry = 'work',
+  view = 'overview',
 }: {
   state?: GameShowcaseState;
   entry?: 'work' | 'release' | 'short';
+  view?: View;
 }) {
   const locale = getLocale();
   useMemo(() => selectGameShowcase(state), [state, entry, locale]);
@@ -30,12 +33,16 @@ function GameShowcase({
   const signedIn = state !== 'sparse';
   return (
     <PageStory
-      key={`${state}:${entry}:${locale}`}
+      key={`${state}:${entry}:${view}:${locale}`}
       visitor={signedIn ? 'Signed In' : 'Signed Out'}
       {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
       credentialMode={signedIn ? 'session' : 'anonymous'}
       previewNewTabs
-      path={entry === 'release' ? subjectUrlForView(address, 'release') : address.href}
+      path={
+        entry === 'release' && view === 'overview'
+          ? subjectUrlForView(address, 'release')
+          : subjectUrlForView(address, view)
+      }
       ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
     />
   );
@@ -84,7 +91,7 @@ export const SubjectTabJourney: Story = {
         { timeout: 15000 },
       );
     await expect(await tab('overview')).toHaveAttribute('aria-current', 'page');
-    for (const view of ['credits', 'editions', 'reviews', 'overview'] as const) {
+    for (const view of ['gallery', 'requirements', 'credits', 'editions', 'reviews', 'overview'] as const) {
       const link = await tab(view);
       const address = subjectHref({ id: game.id, label: gameSummary(game.id, getLocale()).label.value }, getLocale());
       await expect(link).toHaveAttribute('href', subjectUrlForView(address, view));
@@ -94,6 +101,10 @@ export const SubjectTabJourney: Story = {
     }
   },
 };
+export const Gallery: Story = { args: { view: 'gallery' } };
+export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
+export const Requirements: Story = { args: { view: 'requirements' } };
+export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
 export const ExactReleaseReturn: Story = {
   args: { entry: 'release' },
   parameters: {
