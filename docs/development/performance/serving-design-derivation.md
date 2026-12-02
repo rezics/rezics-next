@@ -434,11 +434,36 @@ continuations for that exact home. Stable homes need no outbox read. An epoch ch
 revision, erasure, incomplete interval or unknown event still refuses the old card window. This
 exception covers the interval of the home check. FINAL still runs against the original PIT and
 Source coverage. That coverage checks privacy reductions and recorded population changes.
-It does not establish that a first positive word-count adoption in an unreturned home records
-such a change. Exercise that case at the retained page's pre-FINAL rendezvous before broadening
-the exception. The two original 409 receipts still do not identify their advancing command.
+The two original 409 receipts still do not identify their advancing command.
 [Bounded interval proof](../../../services/kernel/src/semantic/search-candidate-page.ts) ·
 [Pre-FINAL rendezvous](../../../services/kernel/src/search/discovery-service.ts)
+
+The isolated PostgreSQL control first sealed an ordinary retained ranked window. A real editor
+then added the first qualifying Global word count to an earlier tied Book in another home.
+The current owner read observed the qualifying value. Core advanced from 3 to 4, privacy remained
+at 0, the receiver change generation remained at 3, and no live coverage input was enqueued.
+FINAL admitted the retained one-Book window. The ordinary Discovery projector then sent the
+new qualifying value on the same physical identity through a scripted complete refresh-visible
+bulk response. The copy was pending at writer revision 1 and settled at revision 2. FINAL still
+admitted the original window and reported no changed heads. The control exercises the actual
+commands, projector, copy custody, and PostgreSQL FINAL with scripted engine I/O. The existing
+native convergence receipt times a newly opened query seeing that positive change.
+[Cross-home receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-positive-final-pg19/identity.log) ·
+[Native fresh query convergence](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/continuation.md#L1404)
+
+Bind the Book ranking evidence to a publication interval around opening the actual PIT. The
+existing copy revision lanes and pending index can identify a stable interval and expose an
+ambiguous write. Their equality alone cannot sustain availability under ordinary publishing.
+On a moved interval, account for the complete bounded set of changed copies and prove their
+effect on the admitted predicate and order. Reject an ambiguous effect or a relevant predecessor
+using the existing restart or readiness outcome. Keep publication freshness from commit to
+searchable visibility independent from current withdrawal. The decisive engine control holds
+the original page through the positive update, demonstrates the predecessor in a new ranked
+search on the same UUID, and finishes the original page. Pair it with an unrelated write and
+immediate withdrawal. An ID lookup alone cannot establish this positive publication because
+the Book is already indexed before it matches the word range.
+[Physical copy authority](../../../services/kernel/db/search/schema.sql) ·
+[Catalogue freshness](../../filtered-lists.md#freshness)
 
 The Book publisher now stores the original epoch and privacy position for each home with the exact
 published view. FINAL can reuse that baseline after binding its root and continuity clock. It still
