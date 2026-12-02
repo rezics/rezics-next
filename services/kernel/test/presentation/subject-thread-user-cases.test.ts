@@ -76,9 +76,7 @@ async function board(conceptId: string, kind: Kind, visibility: 'published' | 'p
     visibility,
   });
   expect(result.status, JSON.stringify(result.body)).toBe(201);
-  const id = text(object(result.body.board).id);
-  await fixture.grant('steward', ['thread:create', 'board:read'], id);
-  return id;
+  return text(object(result.body.board).id);
 }
 async function contribution(
   boardId: string,
@@ -102,6 +100,7 @@ async function contribution(
 beforeAll(async () => {
   fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native', localShowcaseBoardCreation: true });
   await fixture.grant('steward', ['board:create'], PAGE_GLOBAL_CONTEXT);
+  await fixture.grant('steward', ['moderation:takedown', 'moderation:hide'], PAGE_GLOBAL_CONTEXT);
   subject = (await fixture.createSubject('schema:Book', 'Composed native discussion and review')).id;
   const concept = await fixture.createSubject('skos:Concept', 'Native community topic');
   const changes: { kind: 'board' | 'post'; id: string }[] = [];
@@ -144,14 +143,12 @@ beforeAll(async () => {
   }
   // Current point authority must conceal these immediately, independently of projection removal.
   for (const change of changes) {
-    await fixture.grant('steward', ['moderation:takedown'], change.id);
     const result = await write(`/v1/${change.kind === 'board' ? 'boards' : 'posts'}/${change.id}:takeDown`, {
       reason: 'Native current-disclosure control',
     });
     expect(result.status, JSON.stringify(result.body)).toBe(200);
   }
   hidden = (await fixture.createSubject('schema:Book', 'Hidden community subject')).id;
-  await fixture.grant('steward', ['moderation:hide'], hidden);
   expect((await write(`/v1/subjects/${hidden}:hide`, { reason: 'Native subject concealment control' })).status).toBe(
     200,
   );
