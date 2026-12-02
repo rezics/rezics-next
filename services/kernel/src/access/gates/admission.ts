@@ -7,11 +7,13 @@ import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { decideExposure } from '@rezics/access';
 import { authorizePlatformGate } from '../read-bindings.ts';
+import { parseDelegationReference } from '../delegation-read.ts';
 import type { Access, AccessClient, AccessContext, Actor } from '../../request/access.ts';
 import { actionLabelOfMountedRoute, type MountedRoute } from '../../http/request.ts';
 import {
   GLOBAL_CONTEXT,
   gateAuthorityActions,
+  isGeoExposureGroup,
   readExplicitExposureGrant,
   readExposure,
   requiresExplicitExposureGrant,
@@ -31,7 +33,16 @@ export async function authorizeExposureGroup(input: {
   const { access, actor, group, clientAction, context, at, client } = input;
   if (actor.kind !== 'account' || !actor.scopes.includes(clientAction)) return false;
   if (requiresExplicitExposureGrant(group)) {
-    const read = (connection: AccessClient) => readExplicitExposureGrant(connection, group, actor.accountId, at);
+    let principalId = actor.accountId;
+    if (isGeoExposureGroup(group) && actor.requestedBy !== null) {
+      const delegation = parseDelegationReference(actor.requestedBy);
+      if (!delegation) return false;
+      principalId = delegation.principalId;
+    }
+    const read = async (connection: AccessClient) => {
+      if (!(await readExplicitExposureGrant(connection, group, actor.accountId, at))) return false;
+      return principalId === actor.accountId || readExplicitExposureGrant(connection, group, principalId, at);
+    };
     const explicitlyAdmitted = client
       ? await read(client)
       : await withBoundedReadConnection(context.pool, context.deadline, read);
