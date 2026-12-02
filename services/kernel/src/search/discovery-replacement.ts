@@ -238,7 +238,7 @@ export async function publishDiscoveryBookView(
   if (renewal) {
     if (previous?.receiver_receipt === proof.receiver_receipt) return true;
     const renewed = await client.query(
-      `UPDATE search.discovery_book_view SET receiver_receipt=$10
+      `UPDATE search.discovery_book_view SET receiver_receipt=$10,withdrawal_generation=NULL,settled_withdrawal=NULL
        WHERE (partition_no,prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap)=
          (0,$1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid)`,
       [
@@ -270,7 +270,8 @@ export async function publishDiscoveryBookView(
      ON CONFLICT (prefix) DO UPDATE SET
        (generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)=
        (EXCLUDED.generation,EXCLUDED.index_uuid,EXCLUDED.incarnation,EXCLUDED.release_head,EXCLUDED.release_digest,
-        EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt)
+        EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt),
+       withdrawal_generation=NULL,settled_withdrawal=NULL
      WHERE search.discovery_book_view.generation <= EXCLUDED.generation
        AND search.discovery_book_view.release_head <= EXCLUDED.release_head`,
     [

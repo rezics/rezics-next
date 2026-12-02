@@ -274,6 +274,22 @@ first. Native route, browser and mixed-load measurements follow the maintainer's
 [Overflow candidate selection](../../../services/kernel/src/search/discovery-service.ts) ·
 [Content fence checks](../../../services/kernel/src/semantic/search-relations.ts)
 
+The one-withdrawal publisher now stores the qualified receipt on the exact named Book view
+after copy settlement. Replay rechecks the physical result before retrying publication. A new
+view or receiver receipt clears the stored withdrawal. Capture may reuse it once its native
+copy, owner head, and sole dirty receiver home still agree. Capture still qualifies the parent
+and requested tags. An unavailable receipt leaves the existing exact classification in place.
+[Publisher](../../../services/kernel/src/search/discovery-publish-book-withdrawal.sql) ·
+[Shared live withdrawal check](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-live.sql)
+
+The wide-page budget remains open. On a ready Core placement, one transactional placement row
+can replace individual active and unmoved home checks. A canonical requested literal then needs
+native Subject and latest-redirect points, plus an erasure point for version-8 identities.
+Dispatch this lower-cost plan only with the ready-placement guard in the same owner snapshot.
+Keep the general placement path with its actual charge. Include a separate all-version-8
+control before claiming the full admitted width. [Placement authority](../../../services/kernel/db/migrations/20261121034620_partition_coverage.sql) ·
+[Erasure overlay](../../../services/kernel/db/semantic/migrations/20261121110600_search_erased_account_agent.sql)
+
 #### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page

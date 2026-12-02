@@ -732,6 +732,8 @@ export function createDiscoveryProjection(options: {
           if (copy.settled && !repair) {
             // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
             await readDiscoveryRepairWinner(transport, index, action);
+            if (ordinaryHome !== undefined && key.kind === 'schema:Book' && action.op === 'delete')
+              withdrawals.set(action, key);
             continue;
           }
         }

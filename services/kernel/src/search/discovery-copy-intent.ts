@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import type { PoolClient } from 'pg';
+import { settledDiscoveryBookWithdrawalEvidence } from '../semantic/public-filter-discovery-book-withdrawals.ts';
 
 const settleBookWithdrawal = readFileSync(new URL('./discovery-settle-book-withdrawal.sql', import.meta.url), 'utf8');
+const publishBookWithdrawal = readFileSync(
+  new URL('./discovery-publish-book-withdrawal.sql', import.meta.url),
+  'utf8',
+).replace('/* discovery-book-withdrawal-evidence */', () => settledDiscoveryBookWithdrawalEvidence);
 
 /** Called under physical writer custody after the Book delete is search-visible. */
 export async function settleDiscoveryBookWithdrawal(
@@ -10,10 +15,16 @@ export async function settleDiscoveryBookWithdrawal(
   { prefix, generation, uuid, incarnation }: { prefix: string; generation: number; uuid: string; incarnation: string },
   position: bigint,
 ): Promise<void> {
+  const values = [route, id, prefix, generation, String(position), uuid, incarnation];
   await client.query({
     name: 'search_settle_discovery_book_withdrawal_v1',
     text: settleBookWithdrawal,
-    values: [route, id, prefix, generation, String(position), uuid, incarnation],
+    values,
+  });
+  await client.query({
+    name: 'search_publish_discovery_book_withdrawal_v1',
+    text: publishBookWithdrawal,
+    values,
   });
 }
 

@@ -175,6 +175,13 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         consumerRegistration,
         9999999999999,
       );
+    const published = async () =>
+      (
+        await q(
+          'SELECT withdrawal_generation::text,settled_withdrawal FROM search.discovery_book_view WHERE prefix=$1',
+          target.prefix,
+        )
+      ).rows[0];
     await q(
       "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state,consumer_bootstrap) VALUES(0,$1,$2,'fixture','fixture',9999999999999,'open',$1)",
       observation,
@@ -293,6 +300,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       repair: false,
     });
     assert.equal((await read())[0]?.status, 'awaiting');
+    assert.deepEqual(await published(), { withdrawal_generation: null, settled_withdrawal: null });
     const unready = uid();
     assert.equal((await attach(childId, unready, childId, epoch)).rows[0]?.bootstrap, null);
     assert.equal((await q('SELECT 1 FROM search.public_filter_pit_claim WHERE bootstrap=$1', unready)).rowCount, 0);
@@ -308,10 +316,34 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     assert.equal((await read())[0]?.status, 'unclassified');
     await q('ROLLBACK TO legacy_copy');
     await settleDiscoveryBookWithdrawal(client, { route, id: withdrawn }, target, 2n);
+    const ready = {
+      withdrawal_generation: '3',
+      settled_withdrawal: {
+        home,
+        epoch,
+        position: '1',
+        route,
+        id: withdrawn,
+        visibility: 'hidden',
+        revision: '1',
+        command: '2',
+      },
+    };
+    assert.deepEqual(await published(), ready);
+    // A lost reply after copy settlement can retry the independent publication.
+    await q(
+      'UPDATE search.discovery_book_view SET withdrawal_generation=NULL,settled_withdrawal=NULL WHERE prefix=$1',
+      target.prefix,
+    );
+    await settleDiscoveryBookWithdrawal(client, { route, id: withdrawn }, { ...target, incarnation: uid() }, 2n);
+    assert.deepEqual(await published(), { withdrawal_generation: null, settled_withdrawal: null });
+    await settleDiscoveryBookWithdrawal(client, { route, id: withdrawn }, target, 2n);
+    assert.deepEqual(await published(), ready);
     for (const id of [namedId, childId, wideId]) {
       const [proof] = await read(id);
       assert.equal(proof?.job, parent);
       assert.equal(proof.status, 'settled');
+      assert.equal(proof.from_publication, true);
       const tagCut = proof.withdrawals[0].tagCut;
       assert.match(tagCut.placement, /^[a-f0-9-]{36}$/);
       assert.equal(tagCut.revisions.length, 8);
@@ -360,6 +392,18 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       assert.equal((await readRetained(child, lastReceipt))[0]?.job, parent);
       assert.deepEqual(await readRetained(child, lastReceipt, 2), []);
     }
+    await q('SAVEPOINT changed_receiver');
+    await q(
+      'UPDATE search.public_filter_coverage_home SET native_enqueue_revision=native_enqueue_revision+1 WHERE partition_no=0 AND registration=$1 AND source_home=0',
+      registration,
+    );
+    assert.deepEqual(await published(), ready);
+    assert.equal((await read(wideId))[0]?.status, 'unclassified');
+    assert.deepEqual(await readRetained(wideId, lastReceipt), []);
+    const changed = uid();
+    assert.equal((await attach(wideId, changed, wideId, epoch)).rows[0]?.bootstrap, null);
+    assert.equal((await q('SELECT 1 FROM search.public_filter_pit_claim WHERE bootstrap=$1', changed)).rowCount, 0);
+    await q('ROLLBACK TO changed_receiver');
     const setRedirect = (id: string, sequence: number, target: string | null) =>
       q(
         'INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id) VALUES(1,$1,$2,$3,$4)',

@@ -2673,8 +2673,11 @@ CREATE TABLE search.discovery_book_view (
     definition uuid NOT NULL,
     bootstrap uuid NOT NULL,
     receiver_receipt text NOT NULL,
+    withdrawal_generation bigint,
+    settled_withdrawal jsonb,
     CONSTRAINT discovery_book_view_partition_no_check CHECK ((partition_no = 0)),
-    CONSTRAINT discovery_book_view_release_head_check CHECK ((release_head > 0))
+    CONSTRAINT discovery_book_view_release_head_check CHECK ((release_head > 0)),
+    CONSTRAINT discovery_book_view_settled_withdrawal_check CHECK ((((withdrawal_generation IS NULL) AND (settled_withdrawal IS NULL)) OR ((withdrawal_generation IS NOT NULL) AND (withdrawal_generation > 0) AND (jsonb_typeof(settled_withdrawal) = 'object'::text) AND (settled_withdrawal IS NOT NULL))))
 );
 
 

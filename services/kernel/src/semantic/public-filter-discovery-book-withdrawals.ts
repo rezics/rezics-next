@@ -7,15 +7,30 @@ function readStatement(name: string) {
     .replace(/;$/, '');
 }
 
-const evidence = readStatement('./public-filter-discovery-book-withdrawal-evidence.sql')
+export const settledDiscoveryBookWithdrawalEvidence = readStatement(
+  './public-filter-discovery-book-withdrawal-evidence.sql',
+)
+  .replace('/* withdrawal-home-limit */ 9', '2')
+  .replace('/* withdrawal-position-limit */ 8', '1')
   .replace(
     /\/\* discovery-withdrawal-parent \*\/[\s\S]*?\/\* end-discovery-withdrawal-parent \*\//,
-    'SELECT p.prefix,p.physical_generation AS generation,p.registration,p.bootstrap,p.coverage_keys',
-  )
-  .replace('/* withdrawal-home-limit */ 9', '2')
-  .replace('/* withdrawal-position-limit */ 8', '1');
+    'SELECT p.prefix,p.physical_generation AS generation,p.registration,p.bootstrap,p.coverage_keys /* book-withdrawal-classifier-guard */',
+  );
 const scope = readStatement('./public-filter-discovery-book-withdrawal-scope.sql');
 const current = readStatement('./public-filter-discovery-book-withdrawal-current.sql');
+const live = readStatement('./public-filter-discovery-book-withdrawal-live.sql');
+
+function liveWithdrawal(
+  receipt: string,
+  registration: string,
+  bootstrap: string,
+  prefix: string,
+  generation: string,
+  coverageKeys: string,
+): string {
+  const operands = [receipt, registration, bootstrap, prefix, generation, coverageKeys];
+  return live.replace(/\$([1-6])\b/g, (_, slot: string) => operands[Number(slot) - 1]!);
+}
 
 // Capture checks the placement clock and eight tag lanes alongside the literal
 // proofs. Later roles also reserve up to eight changed identities from those lanes.
@@ -45,7 +60,22 @@ export function discoveryBookWithdrawalScope(
   const columns = ['target', 'incarnation', 'definition', 'bootstrap', 'consumer'];
   const proof = scope
     .replace(/\$([1-5])\b/g, (_, slot: string) => `book_withdrawal_arguments.${columns[Number(slot) - 1]}`)
-    .replace('/* discovery-book-withdrawal-evidence */', () => evidence);
+    .replace('/* discovery-book-withdrawal-live */', () =>
+      liveWithdrawal(
+        'p.settled_withdrawal',
+        'p.registration',
+        'p.bootstrap',
+        'p.prefix',
+        'p.physical_generation',
+        'p.coverage_keys',
+      ),
+    )
+    .replace('/* discovery-book-withdrawal-evidence */', () =>
+      settledDiscoveryBookWithdrawalEvidence.replace(
+        '/* book-withdrawal-classifier-guard */',
+        'WHERE NOT EXISTS (SELECT FROM published)',
+      ),
+    );
   return `SELECT verified_scope.* FROM (
     SELECT ${target} AS target,${incarnation} AS incarnation,${definition} AS definition,
       ${bootstrap} AS bootstrap,${consumer} AS consumer
@@ -63,7 +93,11 @@ export function currentDiscoveryBookWithdrawalCoverage(
   generation: string,
 ): string {
   const operands = [target, incarnation, definition, bootstrap, consumer, receipt, generation];
-  return current.replace(/\$([1-7])\b/g, (_, slot: string) => operands[Number(slot) - 1]!);
+  return current
+    .replace(/\$([1-7])\b/g, (_, slot: string) => operands[Number(slot) - 1]!)
+    .replace('/* discovery-book-withdrawal-live */', () =>
+      liveWithdrawal('i.receipt->0', 'r.id', 'b.bootstrap', 'v.prefix', 'v.generation', 'd.coverage_keys'),
+    );
 }
 
 /** Persist the immutable Source cut and its exact Search claim together. */

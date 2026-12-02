@@ -38,7 +38,8 @@ WITH RECURSIVE child AS MATERIALIZED (
 ), parent AS MATERIALIZED (
   SELECT view.prefix,view.generation AS physical_generation,b.bootstrap AS job,b.bootstrap,r.id AS registration,
     d.read_definition AS definition,r.consumer,r.coverage_generation AS generation,
-    b.coverage_generation AS covered_generation,b.coverage_root,d.coverage_keys,view.release_head
+    b.coverage_generation AS covered_generation,b.coverage_root,d.coverage_keys,view.release_head,
+    view.withdrawal_generation,view.settled_withdrawal
   FROM child ca
   JOIN search.discovery_book_view view ON view.partition_no=0 AND view.release_digest=ca.release_digest
     AND view.prefix=regexp_replace($1,'discovery-g[1-9][0-9]*$','')
@@ -103,7 +104,7 @@ WITH RECURSIVE child AS MATERIALIZED (
     ON (tail.partition_no,tail.registration,tail.bootstrap,tail.source_home)=(0,r.id,b.bootstrap,4095) AND tail.root=c.root
 )
 SELECT p.job,p.bootstrap,p.registration,p.definition,p.consumer,p.generation,p.covered_generation,p.coverage_root,
-  p.coverage_keys,delta.status,
+  p.coverage_keys,delta.status,delta.from_publication,
   coalesce((
     SELECT jsonb_agg(receipt || jsonb_build_object(
       'family','discovery-book','releaseHead',p.release_head,
@@ -115,7 +116,19 @@ SELECT p.job,p.bootstrap,p.registration,p.definition,p.consumer,p.generation,p.c
 FROM parent p
 CROSS JOIN tag_cut
 CROSS JOIN LATERAL (
-  /* discovery-book-withdrawal-evidence */
+  WITH published AS MATERIALIZED (
+    SELECT 'settled'::text AS status,jsonb_build_array(p.settled_withdrawal) AS withdrawals,true AS from_publication
+    WHERE p.withdrawal_generation=p.generation
+      AND EXISTS (
+        /* discovery-book-withdrawal-live */
+      )
+  )
+  SELECT * FROM published
+  UNION ALL
+  SELECT previous.*,false AS from_publication FROM (
+    /* discovery-book-withdrawal-evidence */
+  ) previous
+  WHERE NOT EXISTS (SELECT FROM published)
 ) delta
 WHERE NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(p.registration,p.generation))
   AND (delta.status<>'settled' OR jsonb_array_length(delta.withdrawals)=1)
