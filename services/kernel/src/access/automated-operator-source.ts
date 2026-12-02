@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import {
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_MANAGEMENT_SCOPES,
+  isInteractiveAuthenticationMethods,
   type AuthSessionPort,
   type SessionProof,
 } from '@rezics/auth-contract';
@@ -223,8 +224,7 @@ export function createAutomatedOperatorAccess(deps: {
           actor.authnEpoch !== human.authn_epoch ||
           actor.requestedBy !== null ||
           JSON.stringify(actor.scopes) !== JSON.stringify(human.scope) ||
-          human.amr.length !== 1 ||
-          !['pwd', 'pop'].includes(human.amr[0]!)
+          !isInteractiveAuthenticationMethods(human.amr)
         )
           throw new AuthBindingDeniedError();
         const now = (deps.clock ?? accessClock(deps.access))().getTime() / 1000;

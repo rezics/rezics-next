@@ -257,12 +257,26 @@ export type AuthErasureProofPorts = {
 };
 
 /** Internal application ports. Never construct these results from HTTP fields. */
+export const ACCOUNT_AUTHENTICATOR_GATE = 'account_authenticator';
+export type AuthenticatorFloorRequest = Readonly<{
+  proof: SessionProof;
+  operationId: string;
+  deadline: number;
+}>;
+
+export interface AuthenticatorAccess {
+  admit(accountId: string, epoch: number, deadline: number): Promise<boolean>;
+  manage(proof: SessionProof, deadline: number): Promise<boolean>;
+  advance(input: AuthenticatorFloorRequest): Promise<InvalidationReceipt>;
+}
+
 interface SharedAccessPorts
   extends
     AuthErasureProofPorts,
     Partial<AuthErasureObligationPorts>,
     Partial<AuthReceivingClosurePorts>,
     Partial<EmailChangeAccessPorts> {
+  authenticator?: AuthenticatorAccess;
   /** Private attribution only, resolved before creating a new private copy. */
   readNativeCreationContext?: ReadNativeCreationContext;
   /** Private mechanical consumer only; never current user disclosure or authority. */

@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { retainLoginHistory, type LoginPhase, type LoginReturnRecord, type LoginReturnHistory } from './login-return';
 
-type Method = 'password' | 'passkey' | 'autofill' | 'continue';
+type Method = LoginReturnRecord['method'] | 'continue';
 
 // Browser ownership only: retiring a request cannot undo a server sign-in.
 export class LoginAttempt {
@@ -35,7 +35,10 @@ export class LoginAttempt {
     if (!this.active || !this.replaceable()) return null;
     this.cancel();
     this.pageGeneration += 1;
-    const token = { method, phase: (method === 'password' ? 'dispatched' : 'options') as LoginPhase };
+    const token = {
+      method,
+      phase: (method === 'password' || method === 'authenticator' ? 'dispatched' : 'options') as LoginPhase,
+    };
     const observe = (phase: LoginPhase) => {
       if (!isCurrent() || method === 'continue') return;
       token.phase = phase;
