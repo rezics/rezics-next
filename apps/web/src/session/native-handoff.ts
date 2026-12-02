@@ -7,6 +7,7 @@ import { parseSearch } from '../router-search';
 import { validId } from './cookies';
 
 export const nativeHandoffReturnPath = '/auth/mobile/return';
+export const nativeHandoffPreparePath = '/auth/mobile/prepare';
 export const nativeHandoffCompletePath = '/auth/mobile/complete';
 export const nativeHandoffSeconds = 60;
 
@@ -15,14 +16,18 @@ export type NativeLoginBinding = { attempt: string; challenge: string; origin: s
 const maximumReturnLength = 16_384;
 const maximumCompletionBytes = 512;
 const invalid = () => problem(400, 'invalid_request', 'Invalid Request');
+const subjectId = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const sharedSubjectId = new RegExp(`^${subjectId}$`, 'u');
+const sharedSubjectRealm = new RegExp(`^\\?realm=${subjectId}$`, 'u');
+const sharedCollectionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const sharedSubjectSlug = /^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*$/u;
 
 function nativeOrigin(url: URL, configuredOrigin: string | undefined): string {
   if (url.protocol !== 'https:' || url.username || url.password || url.origin !== configuredOrigin) throw invalid();
   return url.origin;
 }
 
-/** A native handoff may only reopen an exact publication in an existing localized reading route. */
-export function nativeHostedBookReturn(value: string, origin: string): string {
+function nativeTarget(value: string, origin: string): URL {
   if (value.length > maximumReturnLength || !value.startsWith('/') || /[\\#\u0000-\u0020\u007f]/u.test(value))
     throw invalid();
 
@@ -33,6 +38,11 @@ export function nativeHostedBookReturn(value: string, origin: string): string {
     throw invalid();
   }
   if (target.origin !== origin || value !== target.pathname + target.search) throw invalid();
+  return target;
+}
+
+/** A Book handoff reopens an exact publication in an existing localized reading route. */
+function hostedBookReturn(target: URL, value: string): string {
   const [, locale, kind, id, ...tail] = target.pathname.split('/');
   if (!locale || !locales.some((option) => option === locale) || !id) throw invalid();
 
@@ -54,7 +64,65 @@ export function nativeHostedBookReturn(value: string, origin: string): string {
   return value;
 }
 
-export function nativeLoginBinding(url: URL, configuredOrigin?: string): NativeLoginBinding | undefined {
+function sharedReturnMatches(target: URL): boolean {
+  const [, locale, kind, id, slug, ...tail] = target.pathname.split('/');
+  if (!locale || !locales.some((option) => option === locale) || !id || tail.length) return false;
+  if (kind === 'collections') {
+    return (
+      slug === undefined && sharedCollectionId.test(id) && ['', '?layout=grid', '?layout=list'].includes(target.search)
+    );
+  }
+  if (kind !== 'subjects' || !sharedSubjectId.test(id) || (target.search && !sharedSubjectRealm.test(target.search))) {
+    return false;
+  }
+  if (slug === undefined) return true;
+  try {
+    const decoded = decodeURIComponent(slug);
+    return [...decoded].length <= 60 && sharedSubjectSlug.test(decoded);
+  } catch {
+    return false;
+  }
+}
+
+export function nativeReturnTarget(value: string, origin: string, sharedLinksEnabled = false): string {
+  const target = nativeTarget(value, origin);
+  return sharedLinksEnabled && sharedReturnMatches(target) ? value : hostedBookReturn(target, value);
+}
+
+/** A shared destination may be concealed before sign-in. Redeem on a fixed same-origin document. */
+export function nativeHandoffPreparation(
+  request: Request,
+  configuredOrigin: string | undefined,
+  sharedLinksEnabled: boolean,
+): Response {
+  const url = new URL(request.url);
+  const headers = {
+    'cache-control': 'private, no-store',
+    // The navigation POST must keep its Origin header while withholding the Referer from other origins.
+    'referrer-policy': 'same-origin',
+    'content-security-policy': "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    'x-content-type-options': 'nosniff',
+  };
+  if (
+    !sharedLinksEnabled ||
+    request.method !== 'GET' ||
+    url.protocol !== 'https:' ||
+    url.origin !== configuredOrigin ||
+    url.href !== url.origin + nativeHandoffPreparePath
+  ) {
+    return new Response(null, { status: 404, headers });
+  }
+  return new Response(
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>REZICS</title><main data-native-sign-in-prepare>Completing sign-in.</main></html>',
+    { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } },
+  );
+}
+
+export function nativeLoginBinding(
+  url: URL,
+  configuredOrigin?: string,
+  sharedLinksEnabled = false,
+): NativeLoginBinding | undefined {
   const attempts = url.searchParams.getAll('native_attempt');
   const challenges = url.searchParams.getAll('native_challenge');
   if (!attempts.length && !challenges.length) return undefined;
@@ -72,7 +140,7 @@ export function nativeLoginBinding(url: URL, configuredOrigin?: string): NativeL
     throw invalid();
 
   const origin = nativeOrigin(url, configuredOrigin);
-  nativeHostedBookReturn(returns[0]!, origin);
+  nativeReturnTarget(returns[0]!, origin, sharedLinksEnabled);
   return { attempt, challenge, origin };
 }
 

@@ -27,6 +27,8 @@ const setup = {
 };
 const observedSetup = {
   id: 'seti_Test',
+  object: 'setup_intent',
+  payment_method_types: ['card'],
   customer: setup.customerId,
   livemode: false,
   usage: 'on_session',
@@ -60,7 +62,7 @@ test('exact durable attempt produces stable keys and never retries an expired or
 
 test('setup has affirmative on-session reuse and no charge or renewal fields', () => {
   const { params } = paymentProfileSetupRequest(setup, now);
-  expect(Object.keys(params).sort()).toEqual(['automatic_payment_methods', 'customer', 'metadata', 'usage']);
+  expect(Object.keys(params).sort()).toEqual(['customer', 'metadata', 'payment_method_types', 'usage']);
   expect(params.usage).toBe('on_session');
   expect(params.metadata).not.toHaveProperty('buyerAccountId');
   expect(() =>
@@ -72,6 +74,7 @@ test('setup has affirmative on-session reuse and no charge or renewal fields', (
 test('verified provider objects cannot be substituted by another mode, profile, customer or intent attempt', () => {
   const customer = {
     id: setup.customerId,
+    object: 'customer',
     livemode: false,
     metadata: paymentProfileCustomerRequest(scope, now).params.metadata,
   };
