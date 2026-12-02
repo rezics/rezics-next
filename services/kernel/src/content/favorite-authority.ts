@@ -32,7 +32,7 @@ async function ownerStillCurrent(client: AccessClient, owner: FavoriteOwner): Pr
   if (
     !current ||
     current.kind !== 'actor' ||
-    current.operatorId !== null ||
+    current.operatorAccountId !== null ||
     current.state !== 'active' ||
     current.fenced ||
     !Number.isSafeInteger(owner.actor.authnEpoch) ||
