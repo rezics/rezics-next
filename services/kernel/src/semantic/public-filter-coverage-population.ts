@@ -28,7 +28,6 @@ import { readBookRole } from './public-filter-book-role.ts';
 import {
   currentDiscoveryBookWithdrawalCoverage,
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
-  DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
 
 const statement = readFileSync(new URL('./public-filter-coverage-population.sql', import.meta.url), 'utf8');
@@ -58,8 +57,7 @@ const discoveryStatement = statement
   )
   .replace(
     '64+4*coalesce(jsonb_array_length(book_withdrawals),0)',
-    `64+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS}
-       +${DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS}*jsonb_array_length(book_withdrawals->0->'tags') END
+    `64+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS} END
        +4*coalesce(jsonb_array_length(book_withdrawals),0)`,
   );
 // A START has no execution or retained children. Its current population checks and
@@ -422,14 +420,8 @@ function populationResult(
   // The single population CTE checks the common withdrawals and reads the head
   // once. Births, keyed home controls and own Subjects are per retained window.
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
-  if (
-    Array.isArray(row.book_withdrawals) &&
-    withdrawals > 0 &&
-    /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget)
-  ) {
-    const tags: unknown = row.book_withdrawals[0]?.tags;
-    chargeDiscoveryBookWithdrawalRead(cost, Array.isArray(tags) ? tags.length : 64);
-  }
+  if (withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget))
+    chargeDiscoveryBookWithdrawalRead(cost);
   const headsRead = row.slot === 0 ? row.heads.length : 0;
   cost.inputKeys += 4 * withdrawals + 4 * row.own_births;
   cost.dependencyPoints += 3 * withdrawals + 2 * row.own_births;
@@ -475,8 +467,8 @@ function populationResult(
   };
 }
 
-function chargeDiscoveryBookWithdrawalRead(cost: Cost, tags: number) {
-  const points = DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS + DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS * tags;
+function chargeDiscoveryBookWithdrawalRead(cost: Cost) {
+  const points = DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS;
   cost.inputKeys += points;
   cost.dependencyPoints += points;
   cost.rows += points;
@@ -625,7 +617,7 @@ async function readPopulations(
           ? 'semantic_privacy_publication_final_v3'
           : 'semantic_privacy_published_page_final_v2'
         : discovery
-          ? `semantic_privacy_discovery_${role}_v6`
+          ? `semantic_privacy_discovery_${role}_v7`
           : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
@@ -642,7 +634,7 @@ async function readPopulations(
     );
     shared.bytes += search.encodedStateByteLength(result.rows);
     if (!result.rows.length) {
-      if (!publication && discovery) chargeDiscoveryBookWithdrawalRead(shared, 64);
+      if (!publication && discovery) chargeDiscoveryBookWithdrawalRead(shared);
       accounted = true;
       requireDeadline();
       return unready();

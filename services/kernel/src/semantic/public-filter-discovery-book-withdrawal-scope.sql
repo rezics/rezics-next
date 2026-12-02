@@ -28,6 +28,13 @@ WITH RECURSIVE child AS MATERIALIZED (
     ORDER BY sequence DESC LIMIT 1
   ) redirect ON true
   WHERE tags.value=s.subject_id::text AND redirect.target IS NULL
+), tag_cut AS MATERIALIZED (
+  SELECT jsonb_build_object('placement',p.generation,'revisions',clock.revisions) AS cut
+  FROM core.partition_coverage p
+  CROSS JOIN (
+    SELECT jsonb_agg(revision::text ORDER BY lane) AS revisions
+    FROM semantic.discovery_book_tag_revision HAVING count(*)=8
+  ) clock WHERE p.singleton
 ), parent AS MATERIALIZED (
   SELECT view.prefix,view.generation AS physical_generation,b.bootstrap AS job,b.bootstrap,r.id AS registration,
     d.read_definition AS definition,r.consumer,r.coverage_generation AS generation,
@@ -100,11 +107,13 @@ SELECT p.job,p.bootstrap,p.registration,p.definition,p.consumer,p.generation,p.c
   coalesce((
     SELECT jsonb_agg(receipt || jsonb_build_object(
       'family','discovery-book','releaseHead',p.release_head,
-      'tags',(SELECT jsonb_agg(subject_id ORDER BY subject_id) FROM direct_tags)
+      'tags',(SELECT jsonb_agg(subject_id ORDER BY subject_id) FROM direct_tags),
+      'tagCut',tag_cut.cut
     ) ORDER BY ordinal)
     FROM jsonb_array_elements(delta.withdrawals) WITH ORDINALITY w(receipt,ordinal)
   ),'[]'::jsonb) AS withdrawals
 FROM parent p
+CROSS JOIN tag_cut
 CROSS JOIN LATERAL (
   /* discovery-book-withdrawal-evidence */
 ) delta

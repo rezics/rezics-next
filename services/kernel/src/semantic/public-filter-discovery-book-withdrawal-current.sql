@@ -7,7 +7,7 @@ WITH point(target,incarnation,definition,bootstrap,consumer,receipt,generation) 
   FROM point
   CROSS JOIN LATERAL jsonb_to_record(point.receipt->0)
     w(family text,"releaseHead" integer,home integer,epoch integer,"position" bigint,
-      route integer,id uuid,visibility text,revision bigint,command bigint,tags jsonb)
+      route integer,id uuid,visibility text,revision bigint,command bigint,tags jsonb,"tagCut" jsonb)
   WHERE jsonb_array_length(point.receipt)=1 AND w.family='discovery-book'
     AND CASE WHEN jsonb_typeof(w.tags)='array' THEN jsonb_array_length(w.tags) BETWEEN 1 AND 64 ELSE false END
 )
@@ -56,16 +56,4 @@ WHERE (
   )
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(d.coverage_keys))
   AND NOT semantic.public_filter_population_is_fenced()
-  AND NOT EXISTS (
-    SELECT FROM jsonb_array_elements_text(i.tags) requested(id)
-    CROSS JOIN LATERAL (SELECT requested.id::uuid AS id OFFSET 0) tag
-    LEFT JOIN semantic.search_subject s ON (s.route,s.subject_id)=
-      (get_byte(uuid_send(tag.id),10)*256+get_byte(uuid_send(tag.id),11),tag.id)
-    LEFT JOIN core.partition p ON p.partition_no=s.route/16 AND p.write_state='active' AND p.moved_to IS NULL
-    LEFT JOIN LATERAL (
-      SELECT target FROM semantic.redirect WHERE (route,subject_id)=(s.route,s.subject_id)
-      ORDER BY sequence DESC LIMIT 1
-    ) redirect ON true
-    WHERE p.partition_no IS NULL OR s.visibility IS DISTINCT FROM 'visible'
-      OR s.type IS DISTINCT FROM 'skos:Concept' OR redirect.target IS NOT NULL
-  );
+  AND semantic.discovery_book_tag_cut_current(i."tagCut",i.tags);

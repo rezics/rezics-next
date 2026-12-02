@@ -6987,6 +6987,13 @@ CREATE TRIGGER current_resource_role_writer AFTER INSERT OR DELETE OR UPDATE ON 
 
 
 --
+-- Name: erasure discovery_book_tag_erasure; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_erasure AFTER INSERT OR UPDATE OF route, account_id ON access.erasure FOR EACH ROW EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+
+--
 -- Name: account_discovery_population discovery_home_membership; Type: TRIGGER; Schema: access; Owner: -
 --
 

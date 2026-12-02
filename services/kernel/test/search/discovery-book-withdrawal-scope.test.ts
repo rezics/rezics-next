@@ -31,13 +31,17 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     home = 0,
     tagged = newId(1),
     withdrawn = newId(route);
+  const account = newId(0);
+  const erasedTag: string = (await q('SELECT semantic.personal_agent_id($1) AS id', account)).rows[0].id;
+  const wideTags = [tagged, erasedTag, ...Array.from({ length: 62 }, (_, i) => newId((i + 2) * 16))];
+  const unrelatedTag = newId(1);
   const release = 'sha256:' + uid().replaceAll('-', '').repeat(2),
     root = 'b'.repeat(64),
     registration = uid();
-  const define = (label: string, grouped: boolean, pageSize = 2) => {
+  const define = (label: string, grouped: boolean, pageSize = 2, tags = [tagged]) => {
     const clauses = [
       { type: { in: ['schema:Book'] } },
-      { statement: { property: 'schema:keywords', in: [tagged] } },
+      { statement: { property: 'schema:keywords', in: tags } },
       { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
     ];
     return encode({
@@ -119,7 +123,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     for (const [id, capture, n] of [
       [namedId, define('book', false), 'a'],
       [childId, define('sea log', true), 'b'],
-      [wideId, define('ocean log', false, 50), 'c'],
+      [wideId, define('ocean log', false, 50, wideTags), 'c'],
     ]) {
       assert.equal((await q('SELECT semantic.discovery_book_view_capture($1) AS ok', capture)).rows[0].ok, true);
       await q(
@@ -250,10 +254,16 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       epoch,
     );
     await q(
-      "INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision) VALUES (0,$1,'schema:Book',$2,'hidden',1),(1,$3,'skos:Concept',$2,'visible',0)",
+      "INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision) VALUES (0,$1,'schema:Book',$2,'hidden',1)",
       withdrawn,
       transaction,
-      tagged,
+    );
+    await q(
+      `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id)
+       SELECT get_byte(uuid_send(id),10)*256+get_byte(uuid_send(id),11),id,'skos:Concept',$2
+       FROM unnest($1::uuid[]) tag(id)`,
+      [...wideTags, unrelatedTag],
+      transaction,
     );
     const affected = JSON.stringify([{ kind: 'subject', route, subject: withdrawn }]);
     await q(
@@ -302,6 +312,10 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       const [proof] = await read(id);
       assert.equal(proof?.job, parent);
       assert.equal(proof.status, 'settled');
+      const tagCut = proof.withdrawals[0].tagCut;
+      assert.match(tagCut.placement, /^[a-f0-9-]{36}$/);
+      assert.equal(tagCut.revisions.length, 8);
+      assert.ok(tagCut.revisions.every((value: unknown) => typeof value === 'string' && /^\d+$/.test(value)));
       assert.deepEqual(proof.withdrawals, [
         {
           home,
@@ -314,7 +328,8 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
           command: '2',
           family: 'discovery-book',
           releaseHead,
-          tags: [tagged],
+          tags: id === wideId ? wideTags.toSorted() : [tagged],
+          tagCut,
         },
       ]);
     }
@@ -345,6 +360,50 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       assert.equal((await readRetained(child, lastReceipt))[0]?.job, parent);
       assert.deepEqual(await readRetained(child, lastReceipt, 2), []);
     }
+    const setRedirect = (id: string, sequence: number, target: string | null) =>
+      q(
+        'INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id) VALUES(1,$1,$2,$3,$4)',
+        id,
+        sequence,
+        target,
+        transaction,
+      );
+    await q('SAVEPOINT unrelated_tag');
+    await setRedirect(unrelatedTag, 1, withdrawn);
+    assert.equal((await readRetained(wideId, lastReceipt))[0]?.job, parent);
+    await q('ROLLBACK TO unrelated_tag');
+
+    await q('SAVEPOINT v8_erasure');
+    await q(
+      "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES(0,$1,'actor','deleted',$1)",
+      account,
+    );
+    await q('INSERT INTO access.erasure(route,account_id,version,at) VALUES(0,$1,1,now())', account);
+    assert.equal(
+      (await q('SELECT visibility FROM semantic.search_subject WHERE route=0 AND subject_id=$1', erasedTag)).rows[0]
+        ?.visibility,
+      'hidden',
+    );
+    assert.deepEqual(await readRetained(wideId, lastReceipt), []);
+    await q('ROLLBACK TO v8_erasure');
+
+    await q('SAVEPOINT history_gap');
+    for (let sequence = 1; sequence <= 9; sequence++) await setRedirect(unrelatedTag, sequence, withdrawn);
+    assert.deepEqual(await readRetained(wideId, lastReceipt), []);
+    await q('ROLLBACK TO history_gap');
+
+    await q('SAVEPOINT changed_visibility');
+    await q(
+      "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=(1,$1)",
+      tagged,
+    );
+    assert.deepEqual(await readRetained(wideId, lastReceipt), []);
+    await q('ROLLBACK TO changed_visibility');
+
+    await q('SAVEPOINT moved_owner');
+    await q("UPDATE core.partition SET write_state='fenced' WHERE partition_no=2");
+    assert.deepEqual(await readRetained(wideId, lastReceipt), []);
+    await q('ROLLBACK TO moved_owner');
     // Exercise the release shape check independently of the pointer and identity checks.
     await q('SAVEPOINT item_qualifier');
     await q(
@@ -354,12 +413,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     );
     assert.deepEqual(await read(), []);
     await q('ROLLBACK TO item_qualifier');
-    await q(
-      'INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id) VALUES(1,$1,1,$2,$3)',
-      tagged,
-      withdrawn,
-      transaction,
-    );
+    await setRedirect(tagged, 1, withdrawn);
     assert.deepEqual(await read(), []);
     const redirected = uid();
     assert.equal((await attach(childId, redirected, childId, epoch)).rowCount, 0);

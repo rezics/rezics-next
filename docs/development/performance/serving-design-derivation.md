@@ -175,6 +175,18 @@ for the unrelated edit and a current proof or safe restart for the relevant one.
 that forces every reader to restart on every unrelated edit is a useful control for invalidation
 correctness and an inadequate steady-state serving design.
 
+The receipt now captures the ordinary Core placement generation and eight Semantic tag revision
+lanes in the same snapshot as direct tag validation. The tag writers record a loss of a visible
+Concept, a redirect-source change or a new erasure overlay in their own transaction. Ordinary Book
+births and edits leave the tag lanes alone. Each lane retains eight identities. Readers accept up
+to eight intervening changes across the cut when every identity is disjoint from the requested
+tags. Relevant changes, incomplete history and changed placement refuse that cut. The active
+Definitions and exact physical copy guards still apply. The four roles now reserve at most 661
+input keys at 64 tags, before other request roles. This fixes the 1,369-key subtotal, with full
+HTTP admission and elapsed time awaiting the ordinary journey check.
+[Tag authority migration](../../../services/kernel/db/semantic/migrations/20261202162500_discovery_book_tag_cut.sql) ·
+[Withdrawal scope control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+
 Separately compare the same complete warmed results through the physical engine, retained Kernel page
 and browser. Record non-overlapping intervals for admission and lease hold, PIT open, ranked query,
 candidate validation, detail composition and FINAL. A warm title trace made 109 PostgreSQL submissions

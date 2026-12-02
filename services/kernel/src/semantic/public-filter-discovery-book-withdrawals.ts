@@ -17,11 +17,11 @@ const evidence = readStatement('./public-filter-discovery-book-withdrawal-eviden
 const scope = readStatement('./public-filter-discovery-book-withdrawal-scope.sql');
 const current = readStatement('./public-filter-discovery-book-withdrawal-current.sql');
 
-// A single receipt binds one changed home and one copy. Each literal adds a
-// tag, its source owner, and its last redirect (and the search visibility check).
-export const DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS = 32;
+// Capture checks the placement clock and eight tag lanes alongside the literal
+// proofs. Later roles also reserve up to eight changed identities from those lanes.
+export const DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS = 32 + 1 + 8 + 8;
 export const DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS = 4;
-export const DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS = 64;
+export const DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS = 64 + 1 + 8;
 
 export function discoveryBookWithdrawalTagCount(filter: DiscoveryFilterDocument | undefined): number {
   const tags = new Set<string>();

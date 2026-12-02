@@ -1156,9 +1156,9 @@ const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_boots
   )}) population
   WHERE (b.partition_no,b.bootstrap)=(0,$7::uuid) AND b.coverage_publication=$4::uuid`;
 
-function discoveryBookWithdrawalReadCost(capture: PublicCanonicalCaptureInput, base: number) {
+function discoveryBookWithdrawalCaptureCost(capture: PublicCanonicalCaptureInput) {
   const tags = 'representation' in capture ? discoveryBookWithdrawalTagCount(capture.filterDocument) : 0;
-  return base + DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS * tags;
+  return DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS + DISCOVERY_BOOK_WITHDRAWAL_TAG_KEYS * tags;
 }
 const retireSplitObservations = readFileSync(
   new URL('./public-filter-source-retire-split.sql', import.meta.url),
@@ -1385,16 +1385,14 @@ export function createNativePublicFilterSourceBinding(
     const consumer = cut.bootstrap.consumer;
     const mixed = 'representation' in cut.definition.capture;
     const withdrawals = mixed && cut.row.withdrawal_digest !== null;
-    const points = withdrawals
-      ? discoveryBookWithdrawalReadCost(cut.definition.capture, DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS + 1)
-      : 0;
+    const points = withdrawals ? DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS + 1 : 0;
     const coverage = mixed
       ? 'semantic.public_filter_mixed_coverage($1,$2,$3,$4,$5::text)'
       : 'semantic.public_filter_published_coverage($1,$2,$3,$4,$5::text[])';
     // Reuse only the PostgreSQL plan. Each execution checks the current publication and cut.
     const current = await db.query({
       name: withdrawals
-        ? `semantic_serving_discovery_book_withdrawals_v2_${points}`
+        ? 'semantic_serving_discovery_book_withdrawals_v3'
         : mixed
           ? 'semantic_serving_mixed_coverage_v1'
           : 'semantic_serving_published_coverage_v1',
@@ -3664,9 +3662,7 @@ export function createNativePublicFilterSourceBinding(
           freeze(bootstrap);
           const definitionPayload = registration.registeredDefinition;
           const scopedWithdrawal = mixed && cut.row.withdrawal_digest !== null;
-          const receiptCost = scopedWithdrawal
-            ? discoveryBookWithdrawalReadCost(bootstrap.definition.capture, DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS)
-            : 0;
+          const receiptCost = scopedWithdrawal ? DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS : 0;
           const transfer: FreshPitTransfer = (queried, previousWork, adoptedWork) => {
             const q = structuredClone(queried);
             return run({ deadline }, async (cost, store) => {
@@ -3680,7 +3676,7 @@ export function createNativePublicFilterSourceBinding(
               // stored bytes from both owners before handing this exact physical receipt to its page.
               const result = await store.query({
                 name: scopedWithdrawal
-                  ? `semantic_discovery_book_withdrawal_pit_handoff_v2_${receiptCost}`
+                  ? 'semantic_discovery_book_withdrawal_pit_handoff_v3'
                   : 'semantic_fresh_serving_pit_handoff_v3',
                 text: scopedWithdrawal
                   ? handoffDiscoveryBookPit.replace('25:47:3', `${25 + receiptCost}:${47 + receiptCost}:3`)
@@ -4005,10 +4001,7 @@ export function createNativePublicFilterSourceBinding(
             const [row] = (await db.query<CutWitness & { bootstrap: string }>(statement)).rows;
             if (row) return attachedCut(row.bootstrap, row);
             if (discoveryBook) {
-              const points = discoveryBookWithdrawalReadCost(
-                resolved.definition.capture,
-                DISCOVERY_BOOK_WITHDRAWAL_CAPTURE_KEYS,
-              );
+              const points = discoveryBookWithdrawalCaptureCost(resolved.definition.capture);
               if (inputLimit - cost.inputKeys < points + 2) throw new BindingError('owner_unavailable');
               const [delta] = (
                 await db.query<
@@ -4018,7 +4011,7 @@ export function createNativePublicFilterSourceBinding(
                     withdrawn_ids: string[];
                   }
                 >({
-                  name: `semantic_capture_discovery_book_withdrawals_v2_${points}`,
+                  name: `semantic_capture_discovery_book_withdrawals_v3_${points}`,
                   text: `/* semantic.native-keyed:${points}:${points + 2}:2 */\n${captureDiscoveryBookWithdrawals}`,
                   values: [
                     consumer.physicalTarget,

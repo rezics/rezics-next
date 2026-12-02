@@ -1236,6 +1236,31 @@ END; $$;
 
 
 --
+-- Name: capture_discovery_book_tag_change(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.capture_discovery_book_tag_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='TRUNCATE' THEN
+    -- A cut before the reset cannot prove disjointness.
+    UPDATE semantic.discovery_book_tag_revision SET revision=revision+9,changes='{}';
+  ELSIF TG_TABLE_SCHEMA='access' THEN
+    PERFORM semantic.record_discovery_book_tag_change(ARRAY[semantic.personal_agent_id(NEW.account_id)]);
+  ELSIF TG_TABLE_NAME='subject' OR TG_OP='DELETE' THEN
+    PERFORM semantic.record_discovery_book_tag_change(ARRAY[OLD.subject_id]);
+  ELSIF TG_OP='INSERT' THEN
+    PERFORM semantic.record_discovery_book_tag_change(ARRAY[NEW.subject_id]);
+  ELSE
+    PERFORM semantic.record_discovery_book_tag_change(ARRAY[OLD.subject_id,NEW.subject_id]);
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+
+--
 -- Name: capture_erased_search_count(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -2702,6 +2727,33 @@ CREATE FUNCTION semantic.context_extension_head(p_route integer, p_context_id uu
   WHERE activation.route = p_route AND activation.context_id = p_context_id
   ORDER BY activation.head DESC
   LIMIT 1
+$$;
+
+
+--
+-- Name: discovery_book_tag_cut_current(jsonb, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.discovery_book_tag_cut_current(cut jsonb, tags jsonb) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $$
+WITH deltas AS MATERIALIZED (
+  SELECT r.revision-(cut->'revisions'->>r.lane)::bigint AS distance,r.changes
+  FROM semantic.discovery_book_tag_revision r
+), bounded AS MATERIALIZED (
+  SELECT d.*
+  FROM deltas d
+  WHERE (SELECT count(distance)=8 AND min(distance)>=0 AND sum(distance)<=8
+           AND bool_and(distance<=cardinality(changes)) FROM deltas)
+)
+SELECT EXISTS (
+  SELECT FROM core.partition_coverage p WHERE p.singleton AND p.generation::text=cut->>'placement'
+)
+  AND jsonb_array_length(cut->'revisions')=8 AND (SELECT count(*)=8 FROM bounded)
+  AND NOT EXISTS (
+    SELECT FROM bounded b CROSS JOIN LATERAL unnest(b.changes[1:b.distance::integer]) changed(id)
+    WHERE tags ? changed.id::text
+  )
 $$;
 
 
@@ -5505,6 +5557,28 @@ END; $$;
 
 
 --
+-- Name: record_discovery_book_tag_change(uuid[]); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.record_discovery_book_tag_change(ids uuid[]) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE changed record;
+BEGIN
+  FOR changed IN
+    SELECT DISTINCT get_byte(uuid_send(id),11) / 16 % 8 AS lane,id
+    FROM unnest(ids) AS input(id) WHERE id IS NOT NULL ORDER BY lane,id
+  LOOP
+    UPDATE semantic.discovery_book_tag_revision r
+    SET revision=r.revision+1,changes=array_prepend(changed.id,r.changes[1:7])
+    WHERE r.lane=changed.lane;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Book tag revision lane is missing'; END IF;
+  END LOOP;
+END
+$$;
+
+
+--
 -- Name: record_erasure_locator(integer, uuid, text, text, bigint, uuid, bigint); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -8198,6 +8272,20 @@ CREATE TABLE semantic.definition_type_property (
     id json NOT NULL,
     body json NOT NULL,
     CONSTRAINT definition_type_property_route_check CHECK ((route = 0))
+);
+
+
+--
+-- Name: discovery_book_tag_revision; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.discovery_book_tag_revision (
+    lane integer NOT NULL,
+    revision bigint DEFAULT 0 NOT NULL,
+    changes uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT discovery_book_tag_revision_changes_check CHECK ((cardinality(changes) <= 8)),
+    CONSTRAINT discovery_book_tag_revision_lane_check CHECK (((lane >= 0) AND (lane <= 7))),
+    CONSTRAINT discovery_book_tag_revision_revision_check CHECK ((revision >= 0))
 );
 
 
@@ -12733,6 +12821,14 @@ ALTER TABLE ONLY semantic.definition_type_property
 
 
 --
+-- Name: discovery_book_tag_revision discovery_book_tag_revision_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.discovery_book_tag_revision
+    ADD CONSTRAINT discovery_book_tag_revision_pkey PRIMARY KEY (lane);
+
+
+--
 -- Name: erasure_copy_role erasure_copy_role_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -16646,6 +16742,41 @@ CREATE CONSTRAINT TRIGGER definition_activation_erasure_capture AFTER INSERT OR 
 --
 
 CREATE CONSTRAINT TRIGGER definition_release_erasure_capture AFTER INSERT OR UPDATE ON semantic.definition_release DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_definition_release_erasure();
+
+
+--
+-- Name: subject discovery_book_tag_delete; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_delete AFTER DELETE ON semantic.subject FOR EACH ROW WHEN (((old.type = 'skos:Concept'::text) AND (old.visibility = 'visible'::text))) EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+
+--
+-- Name: redirect discovery_book_tag_redirect; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_redirect AFTER INSERT OR DELETE OR UPDATE OF route, subject_id, sequence, target ON semantic.redirect FOR EACH ROW EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+
+--
+-- Name: redirect discovery_book_tag_redirect_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_redirect_truncate AFTER TRUNCATE ON semantic.redirect FOR EACH STATEMENT EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+
+--
+-- Name: subject discovery_book_tag_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_truncate AFTER TRUNCATE ON semantic.subject FOR EACH STATEMENT EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+
+--
+-- Name: subject discovery_book_tag_update; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_update AFTER UPDATE OF route, subject_id, type, visibility ON semantic.subject FOR EACH ROW WHEN (((old.type = 'skos:Concept'::text) AND (old.visibility = 'visible'::text) AND ((((old.route IS DISTINCT FROM new.route) OR (old.subject_id IS DISTINCT FROM new.subject_id)) OR (old.type IS DISTINCT FROM new.type)) OR (old.visibility IS DISTINCT FROM new.visibility)))) EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
 
 
 --
