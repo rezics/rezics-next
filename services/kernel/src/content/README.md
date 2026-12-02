@@ -1141,9 +1141,16 @@ revision-only, thread-only and reply decisions supply no opening-post correction
 
 ## Notifications
 
-Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `board_activity` and `moderation_decision`, using the names
+Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `board_activity`, `geo_subscription` and `moderation_decision`, using the names
 in Accounts' notification catalogue (`src/access/notification-kinds.ts`). Accounts owns the preferences and
 `notificationAllowed`. There is no email delivery in this scope.
+
+Geographic subscription notices use the existing optional send finalization and Inbox. Geo supplies a routed
+transition identity for deduplication and checks current subscription enrollment in the recipient transaction.
+The notice retains only subscription, revision, transition, target and version identifiers. Its current disclosure
+port must admit the target for the actual Inbox viewer. A denied or withdrawn target is absent from the list,
+unread count and exact read. A disclosed item links to its current catalogue Subject or discussion and carries
+a generic transition summary. The notice follows the existing retention and erasure lifecycle.
 
 An authenticated reader uses `GET` and `PUT /v1/threads/{threadId}/watch` to read their own state and watch a thread;
 `DELETE` clears only their own watch and remains available after thread access is lost. Watching requires current

@@ -1,6 +1,6 @@
 import { localizeHref } from '../paraglide/runtime.js';
 
-const notificationPreferenceKinds = ['reply', 'mention', 'thread_watch', 'board_activity'] as const;
+const notificationPreferenceKinds = ['reply', 'mention', 'thread_watch', 'board_activity', 'geo_subscription'] as const;
 export type NotificationPreferenceKind = (typeof notificationPreferenceKinds)[number];
 
 /** The hash selects the Settings section. The query addresses its existing optional switch. */
