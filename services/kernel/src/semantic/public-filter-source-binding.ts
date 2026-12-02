@@ -3547,12 +3547,25 @@ export function createNativePublicFilterSourceBinding(
         throw new BindingError('binding_mismatch');
       if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
+        const currentCoverage = (allowBookWithdrawals: boolean, keys: string) => `
+           NOT EXISTS (
+             SELECT 1 FROM semantic.public_filter_effective_homes(
+               parent.registration,parent.bootstrap,NULL,${allowBookWithdrawals ? '9' : '1'}
+             ) h
+             ${allowBookWithdrawals ? 'WHERE semantic.public_filter_book_withdrawal_covers(h,parent.bootstrap,parent.withdrawals) IS NOT TRUE' : ''}
+           ) AND NOT EXISTS (
+             SELECT 1 FROM semantic.public_filter_privacy_pending k
+             WHERE k.live AND k.input_key=ANY(${keys})
+           ) AND NOT EXISTS (
+             SELECT 1 FROM semantic.public_filter_privacy_head h WHERE h.population_fenced
+           )`;
         if (mixed && usePublishedCoverage === 'reconcile') {
-          // A background caller needs only the original population job. A
-          // settled baseline is enough; the request owns any new serving cut.
+          // The exact-scope fallback can find a settled baseline with a home
+          // still behind. Leave it to serving only when it can open a cut now.
           const covered = await db.query(
-            `/* semantic.native-keyed:1:4 */
-             SELECT 1 FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4)`,
+            `/* semantic.native-keyed:18:24 */
+             SELECT 1 FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4) parent
+             WHERE ${currentCoverage(false, 'parent.coverage_keys')}`,
             [
               consumer.physicalTarget,
               consumer.incarnation,
@@ -3896,15 +3909,7 @@ export function createNativePublicFilterSourceBinding(
            SELECT 0,$5,$3,$6::text||':'||parent.job::text${bookList ? "||':'||parent.generation::text" : ''},$7,$8,pg_current_snapshot(),
                   p.epoch,p.position,'begun',parent.generation,parent.job,parent.withdrawals
            FROM cut parent JOIN core.partition p ON p.partition_no=0 AND p.write_state='active' AND p.epoch=$9
-           WHERE NOT EXISTS (
-             SELECT 1 FROM semantic.public_filter_effective_homes(parent.registration,parent.bootstrap,NULL,${bookList ? '9' : '1'}) h
-               ${bookList ? 'WHERE semantic.public_filter_book_withdrawal_covers(h,parent.bootstrap,parent.withdrawals) IS NOT TRUE' : ''}
-           ) AND NOT EXISTS (
-             SELECT 1 FROM semantic.public_filter_privacy_pending k
-             WHERE k.live AND k.input_key=ANY(parent.coverage_keys || $4::text[])
-           ) AND NOT EXISTS (
-             SELECT 1 FROM semantic.public_filter_privacy_head h WHERE h.population_fenced
-           )
+           WHERE ${currentCoverage(bookList, 'parent.coverage_keys || $4::text[]')}
            ON CONFLICT(partition_no,request_key) WHERE state='begun' AND coverage_publication IS NOT NULL
            DO UPDATE SET request_key=EXCLUDED.request_key RETURNING bootstrap${
              independent

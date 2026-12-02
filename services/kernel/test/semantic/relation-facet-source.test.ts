@@ -776,7 +776,7 @@ test('selected credits keep their historical definitions and honor active facet 
   const book = await create('schema:Book', {
     'schema:author': [statement('schema:author', person.id, [snak('wdt:P3831', role.id)])],
   });
-  await snapshot(book.id);
+  await snapshot(book.id, false);
   const probe: SharedRelationFacetProbe = {
     subject: book.id,
     property: 'schema:author',
