@@ -1,34 +1,50 @@
-import type { SubjectRead } from '@rezics/client';
+import type { SubjectLinksResponse, SubjectRead } from '@rezics/client';
 import {
-  definedViews,
   PAGE_GLOBAL_CONTEXT,
   pickText,
   planReads,
   platformRegistry,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
+  type PageContinuation,
   type PresentationProfile,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
-import type { Release } from '@rezics/definitions';
+import { bundledDigest as digest, bundledRelease as definitions } from '@rezics/definitions/bundled';
+import {
+  currentSoftwareRelease,
+  releaseOfSoftware,
+  softwareApplicationType,
+  softwareLicense,
+  softwareReleaseType,
+  softwareVersion,
+} from '../../features/catalogue/software-releases/model';
 import type { SubjectPageData } from '../../features/pages/page-model';
+import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import type { FakeRoute } from '../fake-modules';
-import recorded from '../recorded/definitions-release.json';
+import preferences from '../recorded/settings-preferences.json';
+import { storyAccountId } from './identities';
 import { communityThreadPage } from './subject-community';
 
 const profile = profileJson as PresentationProfile;
-const type = 'schema:SoftwareApplication';
-const definitions = recorded.release as Release;
-const digest = recorded.digest;
 const id = (number: number) => `0193e100-0000-7000-8000-${String(number).padStart(12, '0')}`;
 const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } };
 
 export const fieldnotes = { id: id(1), label: 'Fieldnotes' };
 export const paperClock = { id: id(2), label: 'Paper Clock' };
+export const fieldnotesCurrent = { id: id(3), label: 'Fieldnotes Winter Notes', version: '2.4.0', date: '2026-11-19' };
+const olderRelease = { id: id(4), label: 'Fieldnotes Ridge Walk', version: '2.3.1', date: '2026-08-07' };
 export const fieldnotesWebsite = 'https://fieldnotes.example/notebooks';
 export const fieldnotesIdentity = 'https://directory.example/software/fieldnotes';
+export const fieldnotesExternalLinks = [
+  fieldnotesWebsite,
+  fieldnotesIdentity,
+  'https://archive.example/apps/fieldnotes',
+  'https://catalogue.example/desktop/fieldnotes',
+  'https://projects.example/notebooks/fieldnotes',
+];
 export const fieldnotesIcon = id(10);
 export const fieldnotesIllustration = id(11);
 export const fieldnotesExcerpt = 'A desktop notebook for collecting observations from the field.';
@@ -36,88 +52,154 @@ export const fieldnotesLastParagraph =
   'Export a notebook as plain text when you want to share the record or keep a copy with your other working files.';
 
 const credit = {
-  rightsHolder: 'REZICS Software story fixture',
+  rightsHolder: 'REZICS software story fixture',
   license: 'CC0-1.0',
   via: { name: 'Fieldnotes illustration', url: 'https://fieldnotes.example/credits' },
   obligations: [],
 };
-const illustration: DocumentImagePresentation = {
-  id: fieldnotesIllustration,
+export const fieldnotesScreenshots: ReadonlyArray<DocumentImagePresentation & { caption: string }> = [
+  ['Weekend field log', fieldnotesIllustration, '01922a6693f9f0592cfac0c76dc4761fbc49c47cd239a600fe4b737a160358d2'],
+  ['Observation map', id(12), 'a15f98f7bb300ddc0deab4c4bf7e843a959f3c11803449706bac04fdac026fd8'],
+  ['Notebook archive', id(13), '704674deefcac71593f2f3bd7685efeb5b21cf4f37b670c9471e1f5eb153c3c2'],
+].map(([caption, media, hash]) => ({
+  caption: caption!,
+  id: media!,
   containerId: fieldnotes.id,
-  digest: '01922a6693f9f0592cfac0c76dc4761fbc49c47cd239a600fe4b737a160358d2',
+  digest: hash!,
   width: 960,
   height: 640,
   variants: [{ format: 'webp', width: 960, height: 640 }],
   placeholder: null,
   focalPoint: null,
-  credit,
-};
+  credit: { ...credit, via: { ...credit.via, name: caption! } },
+}));
 
 type Subject = SubjectRead['subject'];
 type Statement = Subject['statements'][string][number];
+type Snak = Statement['qualifiers'][number];
+type Item = typeof fieldnotes | typeof fieldnotesCurrent;
 
-function assertion(number: number, property: string, content: string): Statement {
+function snak(property: string, content: unknown): Snak {
+  return {
+    property: { id: property, data_type: definitions.properties[property]!.datatype },
+    value: { type: 'value', content },
+  };
+}
+
+function assertion(
+  number: number,
+  property: string,
+  content: unknown,
+  options?: { qualifiers?: Snak[]; source?: string },
+): Statement {
   return {
     id: id(number),
     rank: 'normal',
-    property: { id: property, data_type: definitions.properties[property]!.datatype },
-    value: { type: 'value', content },
-    qualifiers: [],
-    references: [],
+    ...snak(property, content),
+    qualifiers: options?.qualifiers ?? [],
+    references: options?.source ? [{ hash: `fieldnotes-${number}`, parts: [snak('schema:url', options.source)] }] : [],
     rezics: { release: digest, revision: 1 },
   };
 }
 
-function subjectRead(target: typeof fieldnotes, locale: string): SubjectRead {
+function subjectRead(target: Item, locale: string): SubjectRead {
   const rich = target.id === fieldnotes.id;
+  const release = 'version' in target ? target : undefined;
+  const type = release ? softwareReleaseType : softwareApplicationType;
   const labels = rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label };
   const label = pickText(labels, locale);
-  const subject: Subject = {
-    id: target.id,
-    type,
-    context: context.id,
-    release: digest,
-    revision: 1,
-    labels,
-    aliases: {},
-    descriptions: rich
-      ? {
-          en: [
-            fieldnotesExcerpt,
-            'Group entries into notebooks, add a location and date, and attach the photographs you want to keep with each observation. Notes can be sorted by the date they were written or browsed by the labels you give them.',
-            'The writing view leaves room for longer descriptions as well as short observations. Star useful entries to find them again the next time you open the notebook.',
-            fieldnotesLastParagraph,
-          ].join('\n\n'),
-          ja: '野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。',
-        }
-      : {},
-    statements: rich
-      ? {
-          'schema:image': [
-            assertion(20, 'schema:image', fieldnotesIcon),
-            assertion(21, 'schema:image', fieldnotesIllustration),
+  const base = 'https://fieldnotes.example';
+  const releaseSource = release ? `${base}/releases/${release.version}` : undefined;
+  const statements = rich
+    ? [
+        assertion(20, 'schema:image', fieldnotesIcon),
+        assertion(21, 'schema:url', fieldnotesWebsite),
+        ...fieldnotesExternalLinks.slice(1).map((url, index) => assertion(22 + index, 'schema:sameAs', url)),
+        ...fieldnotesScreenshots.map((image, index) =>
+          assertion(30 + index, 'rezics:galleryImage', image.id, {
+            qualifiers: [
+              snak('rezics:galleryImagePurpose', 'screenshot'),
+              snak('rezics:galleryCaption', { language: 'en', text: image.caption }),
+              snak('schema:position', String(index + 1)),
+            ],
+          }),
+        ),
+        assertion(34, 'rezics:galleryVideo', 'https://www.youtube.com/watch?v=FNPreview24', {
+          qualifiers: [
+            snak('rezics:galleryVideoPurpose', 'trailer'),
+            snak('rezics:galleryCaption', { language: 'en', text: 'Fieldnotes desktop walkthrough' }),
+            snak('rezics:galleryCredit', 'Fieldnotes story fixture'),
+            snak('schema:position', '4'),
           ],
-          'schema:url': [assertion(22, 'schema:url', fieldnotesWebsite)],
-          'schema:sameAs': [assertion(23, 'schema:sameAs', fieldnotesIdentity)],
-        }
-      : {},
-    relationCounts: {},
-    sourceRecords: [],
-    resolution: {},
-  };
+        }),
+        assertion(36, currentSoftwareRelease, fieldnotesCurrent.id, { source: `${base}/stable` }),
+        assertion(37, softwareLicense, 'MPL-2.0', { source: `${base}/license` }),
+      ]
+    : release && releaseSource
+      ? [
+          assertion(release === fieldnotesCurrent ? 40 : 50, releaseOfSoftware, fieldnotes.id, {
+            source: releaseSource,
+          }),
+          assertion(release === fieldnotesCurrent ? 41 : 51, softwareVersion, release.version, {
+            source: releaseSource,
+          }),
+          assertion(
+            release === fieldnotesCurrent ? 42 : 52,
+            softwareLicense,
+            release === fieldnotesCurrent ? 'MPL-2.0' : 'MIT',
+            { source: `${releaseSource}/license` },
+          ),
+          assertion(
+            release === fieldnotesCurrent ? 43 : 53,
+            'schema:datePublished',
+            {
+              time: `+${release.date}T00:00:00Z`,
+              precision: 11,
+              calendarmodel: GREGORIAN_CALENDAR,
+            },
+            { source: releaseSource },
+          ),
+        ]
+      : [];
   return {
-    subject,
+    subject: {
+      id: target.id,
+      type,
+      context: context.id,
+      release: digest,
+      revision: 1,
+      labels,
+      aliases: {},
+      descriptions: rich
+        ? {
+            en: [
+              fieldnotesExcerpt,
+              'Group entries into notebooks, add a location and date, and attach photographs to an observation. Find a place on the map when you want to revisit it, or browse entries by the labels you give them. The writing view has room for longer descriptions as well as quick observations.',
+              'Star useful entries to find them again, or start with the archive when you want to see the notebooks from an entire season.',
+              fieldnotesLastParagraph,
+            ].join('\n\n'),
+            ja: '野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。',
+          }
+        : {},
+      statements: Object.groupBy(statements, (statement) => statement.property.id) as Subject['statements'],
+      relationCounts: {},
+      sourceRecords: [],
+      resolution: {},
+    },
     account: null,
-    related: Object.fromEntries(
-      Object.keys(subject.statements).map((property) => [
-        property,
-        { labels: definitions.properties[property]!.labels },
-      ]),
-    ),
+    related: {
+      ...Object.fromEntries(
+        statements.map(({ property }) => [property.id, { labels: definitions.properties[property.id]!.labels }]),
+      ),
+      ...(rich
+        ? { [fieldnotesCurrent.id]: { type: softwareReleaseType, labels: { en: fieldnotesCurrent.label } } }
+        : {}),
+      ...(release ? { [fieldnotes.id]: { type: softwareApplicationType, labels: { en: fieldnotes.label } } } : {}),
+    },
     summary: {
       id: target.id,
       type,
-      types: [type, 'schema:Thing'],
+      types: [type, ...definitions.types[type]!.bases],
       label: { language: label.lang ?? 'en', value: label.text },
       creativeWork: false,
       cover: rich
@@ -135,31 +217,62 @@ function subjectRead(target: typeof fieldnotes, locale: string): SubjectRead {
   };
 }
 
-function item(id: string | undefined) {
-  if (id === fieldnotes.id) return fieldnotes;
-  if (id === paperClock.id) return paperClock;
-}
+const items = [fieldnotes, paperClock, fieldnotesCurrent, olderRelease];
+const historyRows = () =>
+  [fieldnotesCurrent, olderRelease].map((target): SubjectLinksResponse['links'][number] => {
+    const release = subjectRead(target, 'en');
+    const association = release.subject.statements[releaseOfSoftware]![0]!;
+    return {
+      subject: target.id,
+      property: releaseOfSoftware,
+      statement: association.id,
+      assertion: association,
+      type: release.subject.type,
+      label: target.label,
+      summary: release.summary!,
+    };
+  });
+const empty = { count: { value: 0, exact: true }, next: null };
+const history = (target: Item) => {
+  const links =
+    target.id === fieldnotes.id
+      ? historyRows().filter((row) => currentMode !== 'withheld' || row.subject !== fieldnotesCurrent.id)
+      : [];
+  return {
+    ...empty,
+    links,
+    count: { value: links.length, exact: true },
+    freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+  };
+};
 
-/** The examples open the released generic template and supply only its planned native-shaped reads. */
+/** Reuse the same released profile, exact Subject and native planned view as the ordinary route. */
 export function softwareShowcasePage(
-  target: typeof fieldnotes,
+  target: Item,
   locale = 'en',
   view: View = 'overview',
+  continuation?: PageContinuation,
 ): SubjectPageData {
-  const selector = { type, bases: definitions.types[type]!.bases };
-  const resolved = resolveView(profile, selector, view)!;
-  const plan = planReads(platformRegistry, resolved.document, { subject: target.id, context });
-  const empty = { count: { value: 0, exact: true }, next: null };
+  const data = subjectRead(target, locale);
+  const { type } = data.subject;
+  const { resolved, views } = resolveCatalogueSubjectView(profile, definitions, type, view)!;
+  const plan = planReads(platformRegistry, resolved.document, {
+    subject: target.id,
+    context,
+    ...(continuation ? { continuation } : {}),
+  });
   const reads: SubjectPageData['reads'] = {};
   for (const [key, read] of Object.entries(plan.reads)) {
     let body: unknown;
     switch (read.kind) {
       case 'subject':
-        body = subjectRead(target, locale);
+        body = data;
+        break;
+      case 'links':
+        body = read.property === releaseOfSoftware ? history(target) : { ...empty, links: [] };
         break;
       case 'relations':
-      case 'links':
-        body = { ...empty, [read.kind]: [] };
+        body = { ...empty, relations: [] };
         break;
       case 'subjectThreads':
         body = communityThreadPage(read.threadKind, target, [], null, read.place);
@@ -170,28 +283,51 @@ export function softwareShowcasePage(
     }
     if (body !== undefined) reads[key] = { status: 200, body };
   }
+  const softwareTypes = [
+    ...new Set([softwareApplicationType, softwareReleaseType, ...definitions.types[softwareApplicationType]!.bases]),
+  ];
+  const admittedTypes = softwareTypes.filter((id) => Object.hasOwn(definitions.types, id));
+  const propertyIds = new Set(admittedTypes.flatMap((id) => definitions.types[id]!.properties));
+  for (const id of propertyIds)
+    for (const qualifier of definitions.properties[id]!.qualifiers ?? []) propertyIds.add(qualifier);
   return {
     subject: target.id,
     context,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
     document: resolved.document,
-    views: definedViews(profile, selector),
+    views,
+    ...(continuation ? { continuation } : {}),
     catalogue: {
       state: 'released',
       type,
       digest,
-      definitions: { types: definitions.types, properties: definitions.properties },
+      definitions: {
+        types: Object.fromEntries(admittedTypes.map((id) => [id, definitions.types[id]!])),
+        properties: Object.fromEntries([...propertyIds].map((id) => [id, definitions.properties[id]!])),
+      },
     },
     reads,
   };
 }
 
 let failArtwork = false;
-export function prepareSoftwareArtworkRetry() {
-  failArtwork = true;
+let currentMode: 'available' | 'withheld' | 'unavailable' = 'available';
+let suitability: 'show' | 'blur' | undefined;
+export function prepareSoftwareShowcase(
+  settings: {
+    artworkRetry?: boolean;
+    current?: typeof currentMode;
+    suitability?: 'show' | 'blur';
+  } = {},
+) {
+  failArtwork = !!settings.artworkRetry;
+  currentMode = settings.current ?? 'available';
+  suitability = settings.suitability;
   return () => {
     failArtwork = false;
+    currentMode = 'available';
+    suitability = undefined;
   };
 }
 
@@ -200,34 +336,58 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/pages:read',
     story: async ({ request }) => {
-      const { target, languages } = (await request.json()) as {
+      const { target, languages, continuation } = (await request.json()) as {
         target?: { subject?: string; view?: View };
         languages?: string[];
+        continuation?: PageContinuation;
       };
-      const software = item(target?.subject);
-      if (software) return { status: 200, ...softwareShowcasePage(software, languages?.[0], target?.view) };
+      const software = items.find(({ id }) => id === target?.subject);
+      if (!software) return;
+      if (software === fieldnotesCurrent && currentMode === 'withheld') return { status: 404, code: 'not_found' };
+      return { status: 200, ...softwareShowcasePage(software, languages?.[0], target?.view, continuation) };
     },
   },
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)$/,
     story: ({ request, match }) => {
-      const target = item(match?.[1]);
+      const target = items.find(({ id }) => id === match?.[1]);
+      if (target === fieldnotesCurrent && currentMode !== 'available')
+        return currentMode === 'withheld'
+          ? { status: 404, code: 'not_found' }
+          : { status: 503, code: 'dependency_unavailable' };
       if (target)
         return { status: 200, ...subjectRead(target, request.headers.get('accept-language')?.split(',')[0] ?? 'en') };
     },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/accounts\/([^/]+)\/preferences$/,
+    story: ({ match }) =>
+      suitability === undefined || match?.[1] !== storyAccountId()
+        ? undefined
+        : {
+            ...preferences,
+            status: 200,
+            spoilerLevel: 0,
+            suitability,
+            reading: { ...preferences.reading, effective: { spoilerLevel: 0, suitability } },
+          },
   },
   {
     method: 'POST',
     path: '/v1/media/presentations',
     story: async ({ request }) => {
       const input: { ids?: string[] } = await request.json();
-      if (input.ids?.length !== 1 || input.ids[0] !== illustration.id) return;
+      const screenshot =
+        input.ids?.length === 1 ? fieldnotesScreenshots.find(({ id }) => id === input.ids?.[0]) : undefined;
+      if (!screenshot) return;
       if (failArtwork) {
         failArtwork = false;
         return { status: 503, code: 'dependency_unavailable' };
       }
-      return { status: 200, images: [illustration] };
+      const { caption: _caption, ...image } = screenshot;
+      return { status: 200, images: [image] };
     },
   },
 ];

@@ -13,6 +13,7 @@ fixture provides a dense view with all 1,000 chapters and a saved route with onl
 Preview links open the playable reader detour and Studio choice editing against local fixture state.
 
 - [Thousand-chapter atlas](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--thousand-chapter-atlas)
+- [The First Warning choice graph](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--first-warning)
 - [Every chapter](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--every-chapter)
 - [Revealed storm route](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--revealed-storm-route)
 - [Playable reader](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
@@ -23,10 +24,13 @@ Preview links open the playable reader detour and Studio choice editing against 
 - The Web owner wires the ordinary reader, exact interactive entry, account lifetime and native document rendering.
   The reader uses one online library per Narrata work and REZICS account. A saved cursor loads its exact retained
   artifact, including across release changes. The server rechecks the bound native publication on each request.
-- The Map owner uses the same React Flow node and details components for the confirmed reader route and the published
-  map's work, group and section views. Hover and focus reveal the full title and incident connections. Activation
-  opens persistent details with branch navigation and chapter links generated from admitted exact chapter metadata.
-  The reader projection reads one server-confirmed cursor and supplies no unvisited targets to this UI.
+- The confirmed reader route and bounded publication views lay out passages in horizontal layers derived from
+  directed connections. Arrows show where branches lead, with dashed paths for connections that return to earlier
+  layers. Large views draw the graph on canvas, replacing markers with chapter cards as the reader zooms in.
+  Readers can search titles with the keyboard in large views. Both views support pointer-centered wheel zoom, pinch,
+  and drag. Hover and focus reveal full titles and incident connections. Activation opens persistent details with
+  branch navigation and chapter links generated from admitted exact chapter metadata. The reader projection reads
+  one server-confirmed cursor and supplies no unvisited targets to this UI.
 - The Studio owner inserts and edits a stable `narrata-choice` marker in a native chapter draft. The active authoring
   binding must own checked, durable author revisions and staged labels. The published pilot can be read before that
   authoring dependency is available. [Studio choice contract](../studio/README.md#interactive-chapter-choices)
@@ -66,9 +70,9 @@ bounded disclosed chapter resolution before increasing the binding size.
 2. The map owner checks mouse hover, keyboard focus and Enter, a touch tap, detail navigation, and native chapter
    opening. The reader map check inspects the confirmed cursor and verifies that an unvisited branch title is absent.
    The complete map check exercises work, group and section navigation under the publisher's graph visibility.
-3. The map owner measures first paint, zoom, drag and selection using the checked 1,000-chapter fixture. React Flow
-   serves the reader and bounded tiled map. Evaluate Sigma for dense overviews using the same workload when
-   work-level interactions need a different renderer.
+3. The map owner measures first paint, zoom, drag and selection with the backend-free 1,000-chapter, 1,853-edge
+   Storybook fixture. Check both the whole-book canvas and the bounded First Warning section, including a choice,
+   convergence, return, loop and ending. Check the same gestures at desktop and phone sizes.
 4. Narrata and Studio add a durable source revision, exact passage ranges and revisioned option labels, then connect
    Studio's authoring port. Stage the checked Narrata artifact and graph against selected native chapter revisions.
    Verify readiness and reject changed revisions before the Content owner changes the current playable release.

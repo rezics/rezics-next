@@ -2,6 +2,7 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { releaseDigest } from '@rezics/definitions';
 import synopsis from './anime-synopsis.json';
+import filmSynopsis from './anime-film-synopsis.json';
 
 /** One invented production, shared by every routed showcase entry and locale. */
 export const animeId = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -193,20 +194,91 @@ export const animeEpisodes = episodeTitles.map((title, index) => {
   };
   return item;
 });
+const filmGivenNames = [
+  'Elia',
+  'Mara',
+  'Soren',
+  'Tess',
+  'Niko',
+  'Iona',
+  'Kaito',
+  'Amina',
+  'Luz',
+  'Ivo',
+  'Mina',
+  'Neri',
+];
+const filmFamilyNames = ['Bay', 'Reed', 'Sato', 'Fen', 'Vale', 'Ishii', 'Lin', 'Bello', 'Solis'];
+const filmRoles = [
+  'Station clerk',
+  'Early passenger',
+  'Harbor worker',
+  'Bakery assistant',
+  'Depot mechanic',
+  'Coastal resident',
+  'Dispatch voice',
+  'Ferry crew',
+  'Night shopper',
+];
+const filmPeople = filmFamilyNames.flatMap((family, group) =>
+  filmGivenNames.map((given, index) => {
+    const ordinal = group * filmGivenNames.length + index;
+    return {
+      person: subject(animeId(2000 + ordinal), 'schema:Person', `${given} ${family}`),
+      role: subject(animeId(2200 + ordinal), 'wd:Q95074', `${filmRoles[group]} ${index + 1}`),
+    };
+  }),
+);
+export const filmCastSize = 1 + filmPeople.length;
+export const filmStills = [
+  'First stop on the seawall',
+  'Lights across the harbor',
+  'The morning star',
+  'A letter left on the last seat',
+  'Morning at the end of the route',
+].map((title, index) => ({ id: animeId(75 + index), title }));
+export const filmClips = Array.from({ length: 6 }, (_, index) => ({
+  title: `External sample clip ${index + 1}`,
+  href: `https://developer.mozilla.org/shared-assets/videos/flower.mp4#t=${index / 2},${index / 2 + 1}`,
+}));
+
 const special = subject(animeSpecial.id, 'schema:Movie', animeSpecial.label, [
   animeStatement('rezics:sideStoryOf', anime.id),
   animeStatement('schema:datePublished', date('2024-08-00', 10)),
   animeStatement('schema:duration', { amount: '+4560', unit: 'http://www.wikidata.org/entity/Q11574' }),
-  animeStatement('schema:inLanguage', 'ja'),
+  ...['ja', 'en', 'ko', 'tl'].map((language) => animeStatement('schema:inLanguage', language)),
   animeStatement('schema:genre', animeId(22)),
+  animeStatement('schema:copyrightNotice', 'Studio Blue Hour, 2024'),
+  animeStatement('wdt:P7937', animeId(24)),
   animeStatement('schema:url', 'https://blue-hour.example/observatory/letter'),
+  animeStatement('schema:abstract', { language: 'en', document: animeId(94), digest: filmSynopsis.digest }),
   ...productionCredits(),
+  animeStatement('schema:director', animeCoDirector.id, position('2')),
+  ...filmPeople.map(({ person, role }, index) =>
+    animeStatement('wdt:P725', person.id, [...position(String(index + 2)), snak('wdt:P453', role.id)]),
+  ),
   animeStatement('schema:character', animeCharacter.id),
+  ...filmStills.map(({ id, title }, index) =>
+    animeStatement('rezics:galleryImage', id, [
+      ...position(String(index + 1)),
+      snak('rezics:galleryImagePurpose', 'screenshot'),
+      snak('rezics:galleryCaption', { language: 'en', text: title }),
+    ]),
+  ),
+  ...filmClips.map(({ href, title }, index) =>
+    animeStatement('rezics:galleryVideo', href, [
+      ...position(String(index + 1)),
+      snak('rezics:galleryVideoPurpose', 'trailer'),
+      snak('rezics:galleryCaption', { language: 'en', text: title }),
+      snak('rezics:galleryCredit', 'MDN video example · placeholder footage'),
+    ]),
+  ),
 ]);
 special.descriptions = {
   en: 'During the observatory’s summer closure, the night bus driver finds an unstamped letter on the last seat and spends a single shift looking for its owner.',
 };
 special.aliases = { en: ['The Last Seat'] };
+special.relationCounts['wdt:P725'] = filmCastSize;
 special.sourceRecords = [
   { name: 'Blue Hour film programme', url: 'https://blue-hour.example/observatory/letter', licence: { id: 'CC0-1.0' } },
 ];
@@ -229,6 +301,7 @@ characters[1]!.descriptions = { en: 'A letter carrier who takes the long way hom
 const concepts = [
   subject(animeId(22), 'skos:Concept', 'Coming of age'),
   subject(animeId(23), 'skos:Concept', 'Astronomy'),
+  subject(animeId(24), 'skos:Concept', 'Animated feature'),
 ];
 export const animeSubjects = [
   series,
@@ -236,6 +309,7 @@ export const animeSubjects = [
   ...animeEpisodes,
   special,
   ...people,
+  ...filmPeople.flatMap(({ person, role }) => [person, role]),
   ...characters,
   ...concepts,
 ];
@@ -249,7 +323,7 @@ export function animeSummary(id: string, locale = 'en'): LabelledSummary {
   const creativeWork = item.type === 'schema:TVSeries' || type.bases.includes('schema:CreativeWork');
   const seasonIndex = animeSeasons.findIndex((season) => season.id === id);
   const isEpisode = item.type === 'schema:Episode';
-  const media = animeId(isEpisode ? 74 : seasonIndex >= 0 ? 71 + seasonIndex : 70);
+  const media = animeId(id === animeSpecial.id ? 73 : isEpisode ? 74 : seasonIndex >= 0 ? 71 + seasonIndex : 70);
   const sparse = id === animeSeasons[2]!.id;
   return {
     id,
@@ -282,51 +356,57 @@ export function animeSummary(id: string, locale = 'en'): LabelledSummary {
         : null,
   };
 }
+export function animeRelated(statements: readonly Statement[], locale: string): SubjectRead['related'] {
+  return Object.fromEntries(
+    statements.flatMap((statement) => {
+      const parts = [statement, ...statement.qualifiers];
+      return parts.flatMap((part) =>
+        part.value.type === 'value' && typeof part.value.content === 'string' && animeSubjectMap.has(part.value.content)
+          ? [
+              [
+                part.value.content,
+                {
+                  ...animeSummary(part.value.content, locale),
+                  labels: animeSubjectMap.get(part.value.content)!.labels,
+                },
+              ],
+            ]
+          : [],
+      );
+    }),
+  );
+}
+
 export function animeSubjectRead(id: string, locale = 'en', context = animeGlobal): SubjectRead {
   const item = animeSubjectMap.get(id)!;
-  const related = Object.fromEntries(
-    Object.values(item.statements)
-      .flat()
-      .flatMap((statement) => {
-        const parts = [statement, ...statement.qualifiers];
-        return parts.flatMap((part) =>
-          part.value.type === 'value' &&
-          typeof part.value.content === 'string' &&
-          animeSubjectMap.has(part.value.content)
-            ? [
-                [
-                  part.value.content,
-                  {
-                    ...animeSummary(part.value.content, locale),
-                    labels: animeSubjectMap.get(part.value.content)!.labels,
-                  },
-                ],
-              ]
-            : [],
-        );
-      }),
-  );
-  return { subject: { ...item, context }, summary: animeSummary(id, locale), related, account: null };
+  const statements =
+    id === animeSpecial.id
+      ? { ...item.statements, 'wdt:P725': item.statements['wdt:P725']!.slice(0, 12) }
+      : item.statements;
+  const related = animeRelated(Object.values(statements).flat(), locale);
+  return { subject: { ...item, context, statements }, summary: animeSummary(id, locale), related, account: null };
 }
-export function animeSynopsisDocument(): AnimeDocument {
-  const statement = series.statements['schema:abstract']![0]!;
+export function animeSynopsisDocument(id = anime.id): AnimeDocument {
+  const isFilm = id === animeSpecial.id;
+  const authored = isFilm ? filmSynopsis : synopsis;
+  const statement = (isFilm ? special : series).statements['schema:abstract']![0]!;
   return {
-    id: animeId(90),
-    subjectId: anime.id,
+    id: animeId(isFilm ? 94 : 90),
+    subjectId: id,
     candidateId: statement.id,
     revision: 1,
     origin: 'account',
     author: '01a17a3a-20f5-72aa-9f14-f4cc56678188',
     licence: 'CC0-1.0',
     language: 'en',
-    digest: synopsis.digest,
+    digest: authored.digest,
     availability: 'available',
-    body: synopsis.body as NonNullable<AnimeDocument['body']>,
+    body: authored.body as NonNullable<AnimeDocument['body']>,
   };
 }
 export function animePageSubjectRead(id: string, locale: string, context: string) {
   const read = animeSubjectRead(id, locale, context);
-  if (id !== anime.id) return read;
-  const document = animeSynopsisDocument();
+  if (id !== anime.id && id !== animeSpecial.id) return read;
+  const document = animeSynopsisDocument(id);
   return { ...read, documents: { [document.candidateId]: document } };
 }

@@ -80,6 +80,7 @@ export function ScreenFactRows({
           <FactRow
             key={field.property}
             data-screen-field={field.property}
+            className="grid-cols-[minmax(0,2fr)_minmax(0,3fr)] pe-7 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]"
             label={label.text}
             labelLang={label.lang}
             href={href}

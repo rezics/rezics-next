@@ -3,7 +3,10 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
-import { timePresentation } from '../../../subject/time-presentation';
+import { ReadingDate } from '../../pages/reading-date';
+import { useId } from 'react';
+import { OverviewSection } from '../../pages/overview-section';
+import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { contextHref } from '../../pages/context-navigation';
 import { workReadingSectionClass } from '../work-reading-port';
 import type { SoftwareCurrent, SoftwareDestination, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
@@ -22,15 +25,12 @@ function SubjectLink({ destination, locale, realm }: Reading & { destination: So
   );
 }
 
-function FactRow({ label, children }: { label: Text; children: ReactNode }) {
+function SoftwareFactRow({ label, children }: { label: Text; children: ReactNode }) {
   if (!label.text) return null;
   return (
-    <div className="min-w-0 space-y-1.5 border-b border-border py-3 last:border-b-0 sm:grid sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4 sm:space-y-0">
-      <dt className="font-medium [overflow-wrap:anywhere]" lang={label.lang ?? undefined}>
-        {label.text}
-      </dt>
-      <dd className="min-w-0 space-y-2 [overflow-wrap:anywhere]">{children}</dd>
-    </div>
+    <FactRow label={label.text} labelLang={label.lang ?? undefined}>
+      <FactValue className="space-y-2">{children}</FactValue>
+    </FactRow>
   );
 }
 
@@ -64,7 +64,7 @@ function StringValue({ fact, locale }: { fact: SoftwareFact; locale: string }) {
 function Licenses({ fields, locale }: { fields: SoftwareFacts; locale: string }) {
   if (!fields.licenses.length) return null;
   return (
-    <FactRow label={fields.labels.license}>
+    <SoftwareFactRow label={fields.labels.license}>
       <ul className="space-y-2">
         {fields.licenses.map((fact) => (
           <li key={fact.id} className="space-y-2">
@@ -83,7 +83,7 @@ function Licenses({ fields, locale }: { fields: SoftwareFacts; locale: string })
           </li>
         ))}
       </ul>
-    </FactRow>
+    </SoftwareFactRow>
   );
 }
 
@@ -94,16 +94,17 @@ export function SoftwareApplicationFacts({
   locale,
   realm,
 }: Reading & { fields: SoftwareFacts; current?: SoftwareCurrent | undefined; historyHref?: string | undefined }) {
+  const headingId = useId();
   const hasFacts = fields.licenses.length > 0 || current?.state === 'current' || current?.state === 'unavailable';
   const hasHistory = historyHref && fields.labels.history.text;
   if (fields.kind !== 'application' || (!hasFacts && !hasHistory)) return null;
   const o = { locale: locale as never };
   return (
-    <div className={workReadingSectionClass} data-slot="software-application-facts">
+    <OverviewSection headingId={headingId} title={m.subject_releases({}, o)} data-slot="software-application-facts">
       {hasFacts && (
-        <dl>
+        <FactRows>
           {current?.state === 'current' && (
-            <FactRow label={fields.labels.current}>
+            <SoftwareFactRow label={fields.labels.current}>
               <SubjectLink destination={current.release} locale={locale} realm={realm} />
               {current.version?.value.type === 'value' && current.version.value.content !== current.release.label && (
                 <p className="text-muted-foreground">
@@ -111,58 +112,54 @@ export function SoftwareApplicationFacts({
                 </p>
               )}
               <Sources fact={current.designation} locale={locale} />
-            </FactRow>
+            </SoftwareFactRow>
           )}
           {current?.state === 'unavailable' && (
-            <FactRow label={fields.labels.current}>
+            <SoftwareFactRow label={fields.labels.current}>
               <p className="text-muted-foreground">{m.release_fidelity_related_unreadable({}, o)}</p>
-            </FactRow>
+            </SoftwareFactRow>
           )}
           <Licenses fields={fields} locale={locale} />
-        </dl>
+        </FactRows>
       )}
       {hasHistory && (
         <a className={textLink} href={historyHref} lang={fields.labels.history.lang ?? undefined}>
           {fields.labels.history.text}
         </a>
       )}
-    </div>
+    </OverviewSection>
   );
 }
 
 export function SoftwareReleaseFacts({ fields, locale, realm }: Reading & { fields: SoftwareFacts }) {
   if (fields.kind !== 'release' || (!fields.application && !fields.version && !fields.date && !fields.licenses.length))
     return null;
-  const value = fields.date?.value;
-  const date =
-    fields.date && value ? timePresentation(value.type === 'value' ? value.content : value, locale) : undefined;
   return (
-    <dl className="min-w-0" data-slot="software-release-facts">
+    <FactRows data-slot="software-release-facts">
       {fields.application && (
-        <FactRow label={fields.labels.application}>
+        <SoftwareFactRow label={fields.labels.application}>
           <SubjectLink destination={fields.application} locale={locale} realm={realm} />
-        </FactRow>
+        </SoftwareFactRow>
       )}
       {fields.version && (
-        <FactRow label={fields.labels.version}>
+        <SoftwareFactRow label={fields.labels.version}>
           <p>
             <StringValue fact={fields.version} locale={locale} />
           </p>
           <Sources fact={fields.version} locale={locale} />
-        </FactRow>
+        </SoftwareFactRow>
       )}
-      {fields.date && date && (
-        <FactRow label={fields.labels.date}>
-          {date.state === 'supported' && date.structuredDate ? (
-            <time dateTime={date.structuredDate}>{date.text}</time>
-          ) : (
-            <p>{date.text}</p>
-          )}
+      {fields.date && (
+        <SoftwareFactRow label={fields.labels.date}>
+          <ReadingDate
+            value={fields.date.value.type === 'value' ? fields.date.value.content : fields.date.value}
+            locale={locale}
+          />
           <Sources fact={fields.date} locale={locale} />
-        </FactRow>
+        </SoftwareFactRow>
       )}
       <Licenses fields={fields} locale={locale} />
-    </dl>
+    </FactRows>
   );
 }
 

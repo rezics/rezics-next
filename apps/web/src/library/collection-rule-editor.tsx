@@ -800,7 +800,7 @@ function RuleForm({
       <form noValidate onSubmit={(event) => void submit(event)} className="min-w-0">
         <CollectionRuleWorkspace
           context={
-            <header className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
+            <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-1">
                 <h2 className="break-words text-lg font-semibold">
                   {base.state === 'ready' ? base.title : m.library_rule_new()}
@@ -823,10 +823,7 @@ function RuleForm({
             <fieldset disabled={pending || !!intent || !!savedId} className="min-w-0">
               <div className="min-w-0 space-y-4">
                 {base.state === 'new' && (
-                  <section
-                    className="min-w-0 space-y-3 rounded-xl border border-border p-4"
-                    aria-labelledby={`${metadataId}-creation-heading`}
-                  >
+                  <section className="min-w-0 space-y-3" aria-labelledby={`${metadataId}-creation-heading`}>
                     <h2 id={`${metadataId}-creation-heading`} className="text-lg font-semibold">
                       {m.library_collection_create()}
                     </h2>
@@ -882,10 +879,7 @@ function RuleForm({
                     </FieldGroup>
                   </section>
                 )}
-                <section
-                  className="min-w-0 space-y-4 rounded-xl border border-border p-4"
-                  aria-labelledby={`${metadataId}-conditions-heading`}
-                >
+                <section className="min-w-0 space-y-4" aria-labelledby={`${metadataId}-conditions-heading`}>
                   <div className="space-y-2">
                     <h2 id={`${metadataId}-conditions-heading`} className="text-lg font-semibold">
                       {m.library_rule_conditions()}
@@ -909,7 +903,7 @@ function RuleForm({
                     )}
                     {labels && canLabel && (
                       <section
-                        className="min-w-0 space-y-3 rounded-lg border border-border p-3"
+                        className="min-w-0 space-y-3 border-t border-border pt-3"
                         aria-label={m.library_rule_label_search()}
                       >
                         <Field>
@@ -995,10 +989,7 @@ function RuleForm({
             </fieldset>
           }
           commandActions={
-            <section
-              className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4"
-              aria-label={m.library_collection_save()}
-            >
+            <section className="min-w-0 space-y-3 border-t border-border pt-4" aria-label={m.library_collection_save()}>
               {feedback && <p role="alert">{feedback}</p>}
               {intent && !pending && <p role="status">{m.library_rule_uncertain()}</p>}
               {savedId && <p role="status">{m.library_rule_saved()}</p>}
@@ -1019,10 +1010,7 @@ function RuleForm({
           meaningReview={
             <div className="min-w-0 space-y-4">
               {intent && 'title' in intent && (
-                <section
-                  className="min-w-0 space-y-3 rounded-xl border border-border p-4"
-                  aria-label={m.library_rule_submitted_metadata()}
-                >
+                <section className="min-w-0 space-y-3" aria-label={m.library_rule_submitted_metadata()}>
                   <h2 className="font-semibold">{m.library_rule_submitted_metadata()}</h2>
                   <dl className="space-y-2">
                     <div>

@@ -7,6 +7,7 @@ import {
   resolveView,
   type PageContinuation,
   type PresentationProfile,
+  type SubjectReviewQuery,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -26,7 +27,13 @@ import {
   isClassicBookSubject,
 } from '../fixtures/classic-books';
 import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
-import { bookReviewReaderAuthor, chamberReviewExamples, withBookReviewAuthor } from './book-review-fixtures';
+import {
+  bookFixtureReviewQuery,
+  bookReviewReaderAuthor,
+  chamberReviewExamples,
+  matchingBookReviews,
+  withBookReviewAuthor,
+} from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
 import { recordedBookState } from './library-entry-states';
@@ -109,7 +116,7 @@ async function pageSubjectRead(id: string, locale: string, context?: string) {
 const bookComments: Record<string, readonly [string, string]> = {
   'dream-of-the-red-chamber': [
     'A family seen from inside its household',
-    'The garden brings different generations together before the novel begins to pull them apart. I kept returning to the poems and the ordinary conversations between the larger family scenes.\n\nThe younger characters can speak to each other in ways that would be impossible in front of their elders. That makes the garden feel like a place with rules of its own.\n\nThe household looks different when the poems lead the way back into the novel.',
+    'The garden brings different generations together before the novel begins to pull them apart. I kept returning to the poems and the ordinary conversations between the larger family scenes.\n\nThe younger characters can speak to each other in ways that would be impossible in front of their elders. That makes the garden feel like a place with rules of its own.\n\nA shared errand can put two people on equal footing just long enough for a conversation. Later, someone remembers who was present and tells the story in a different way. I kept noticing those changes on rereading. They made the small scenes in the garden as consequential as the formal visits. The little misunderstandings matter because the novel gives even a hurried remark time to come back.\n\nThe household looks different when the poems lead the way back into the novel.',
   ],
   'war-and-peace': [
     'The shifts between drawing rooms and battlefields',
@@ -204,25 +211,38 @@ const openingThreads = classicBooks.flatMap((book) => {
   });
 });
 
-function threadPage(id: string, kind: CommunityKind, place: string, limit: number, cursor?: string) {
+function threadPage(
+  id: string,
+  kind: CommunityKind,
+  place: string,
+  limit: number,
+  cursor?: string,
+  reviewQuery?: SubjectReviewQuery,
+) {
   const rows =
     place === PAGE_GLOBAL_CONTEXT
-      ? openingThreads.filter((thread) => thread.kind === kind && thread.subjectIds.includes(id))
+      ? matchingBookReviews(
+          openingThreads.filter((thread) => thread.kind === kind && thread.subjectIds.includes(id)),
+          reviewQuery,
+        )
       : [];
-  const prefix = `classic:${id}:threads:${kind}:${place}:`;
+  const prefix = `classic:${id}:threads:${kind}:${place}:${reviewQuery ? encodeURIComponent(JSON.stringify(reviewQuery)) + ':' : ''}`;
   const requested = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : NaN;
   const offset = cursor
     ? Number.isSafeInteger(requested) && requested > 0
       ? Math.min(requested, rows.length)
       : rows.length
     : 0;
-  return communityThreadPage(
-    kind,
-    { id, label: classicSummary(id).label.value },
-    rows.slice(offset, offset + limit),
-    offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
-    place,
-  );
+  return {
+    ...communityThreadPage(
+      kind,
+      { id, label: classicSummary(id).label.value },
+      rows.slice(offset, offset + limit),
+      offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
+      place,
+    ),
+    ...(reviewQuery ? { reviewQuery } : {}),
+  };
 }
 
 function relations(id: string, property: string, inverse: boolean, locale: string, limit: number, cursor?: string) {
@@ -239,7 +259,7 @@ function relations(id: string, property: string, inverse: boolean, locale: strin
 }
 
 type PageInput = {
-  target: { subject?: string; view?: View; realm?: string };
+  target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
 };
@@ -261,6 +281,7 @@ export async function classicBookPage({ target, languages, continuation }: PageI
     context,
     ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
     ...(continuation ? { continuation } : {}),
+    ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
   });
   const selected = continuation ? plan.nodes[continuation.node] : undefined;
   const reads: SubjectPageData['reads'] = {};
@@ -294,7 +315,14 @@ export async function classicBookPage({ target, languages, continuation }: PageI
     } else if (descriptor.kind === 'subjectThreads') {
       reads[key] = {
         status: 200,
-        body: threadPage(id, descriptor.threadKind, descriptor.place, descriptor.limit, descriptor.cursor),
+        body: threadPage(
+          id,
+          descriptor.threadKind,
+          descriptor.place,
+          descriptor.limit,
+          descriptor.cursor,
+          descriptor.reviewQuery,
+        ),
       };
     } else if (descriptor.kind === 'collections') {
       reads[key] = { status: 200, body: { collections: [], count: { value: 0, exact: true }, next: null } };
@@ -459,6 +487,7 @@ export const routes: FakeRoute[] = [
             query.get('place') ?? PAGE_GLOBAL_CONTEXT,
             Math.max(1, Math.min(24, Number(query.get('limit')) || 6)),
             query.get('cursor') ?? undefined,
+            bookFixtureReviewQuery(query.get('kind') ?? 'discussion', query),
           ),
         };
       const limit = Math.max(1, Math.min(24, Number(query.get('limit')) || 12));

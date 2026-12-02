@@ -2,7 +2,7 @@ import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
 import { useSubjectPersonalReader } from '../../features/pages/subject-personal-reader';
-import { isView, type PageContinuation, type View } from '@rezics/composition';
+import { isView, literaryReaderType, type PageContinuation, type View } from '@rezics/composition';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -428,6 +428,7 @@ function SubjectViewRoute() {
       {...(type.ratio ? { ratio: type.ratio } : {})}
       link={SubjectLink}
       view={view}
+      bookReviews={view === 'reviews' && literaryReaderType(frame.type, frame.summary?.types)}
       label={viewLabel[view]()}
       {...(nextHref ? { nextHref } : {})}
       {...(view === 'reviews'

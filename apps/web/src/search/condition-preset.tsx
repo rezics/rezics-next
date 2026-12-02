@@ -61,7 +61,7 @@ export function ConditionPresetInspection({
           id={region}
           role="region"
           aria-label={m.condition_preset_inspect({}, options)}
-          className="rounded border p-2"
+          className="space-y-2 border-t border-border pt-2"
         >
           <p>{m.condition_preset_preview({}, options)}</p>
           {preview ? (

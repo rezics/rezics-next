@@ -424,7 +424,7 @@ export function SavedFilterReviewPanel({
         <section
           id={panelId}
           aria-labelledby={panelId + '-heading'}
-          className="min-w-0 space-y-4 rounded-xl border border-border p-4"
+          className="min-w-0 space-y-4"
           onKeyDown={(event) => {
             if (event.key !== 'Escape') return;
             const active = document.activeElement;
@@ -614,7 +614,7 @@ function renderReviewTree(
             ? m.saved_filter_review_group_not()
             : m.saved_filter_review_group_saved();
     return (
-      <li key={node.path || 'root'} className="min-w-0 rounded-lg border border-border p-3">
+      <li key={node.path || 'root'} className="min-w-0">
         <p className="mb-2 font-medium">
           {groupLabel}
           {node.reference ? (
@@ -623,7 +623,9 @@ function renderReviewTree(
             </>
           ) : null}
         </p>
-        <ul className="min-w-0 space-y-2">{node.children.map((child) => renderReviewTree(child, labels, locale))}</ul>
+        <ul role="list" className="min-w-0 space-y-3 border-s border-border ps-3">
+          {node.children.map((child) => renderReviewTree(child, labels, locale))}
+        </ul>
       </li>
     );
   }
@@ -637,7 +639,7 @@ function renderReviewTree(
           ? m.saved_filter_review_group_saved()
           : m.saved_filter_review_property();
   return (
-    <li key={value.path || 'root'} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
+    <li key={value.path || 'root'} className="min-w-0 space-y-2">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="font-medium">{roleLabel}</span>
         {value.fieldId ? <code className="break-all">{value.fieldId}</code> : null}

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { mapNodeSize } from './map-layout';
 import {
   harborLightsChapter,
   harborLightsCounts,
@@ -27,6 +28,24 @@ test('the atlas drills to the same 1,000 chapters as the dense map', () => {
   }
   expect(tiles).toEqual(chapters);
   expect(harborLightsCounts.sections).toBe(40);
+});
+
+test('the whole-book view keeps every chapter inside its district', () => {
+  const { groups, nodes, positions } = harborLightsMap({ kind: 'every' }, 'en');
+  expect(groups).toHaveLength(8);
+  expect(new Set(Array.from(positions!.values(), ({ x, y }) => `${x}/${y}`)).size).toBe(nodes.length);
+  for (const group of groups!) {
+    const district = group.id.replace('district-', 'storm-') + '-';
+    const chapters = nodes.filter(({ id }) => id.startsWith(district));
+    expect(chapters).toHaveLength(125);
+    for (const { id } of chapters) {
+      const { x, y } = positions!.get(id)!;
+      expect(x).toBeGreaterThan(group.x);
+      expect(x + mapNodeSize.width).toBeLessThan(group.x + group.width);
+      expect(y).toBeGreaterThan(group.y);
+      expect(y + mapNodeSize.height).toBeLessThan(group.y + group.height);
+    }
+  }
 });
 
 test('the convergence, loop and withheld routes stay consistent between both projections', () => {

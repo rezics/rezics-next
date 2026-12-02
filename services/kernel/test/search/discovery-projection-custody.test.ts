@@ -82,9 +82,24 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
     await expect(projection.project(partitionOf(first.route), [first, second])).rejects.toThrow(
       'Foreign discovery key',
     );
-    const original = project(first);
+    let admitted = false;
+    const copyStatements: string[] = [];
+    const original = withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _operands, dispatch) {
+          const result = await dispatch();
+          if (sql.includes('pg_advisory_lock_shared(')) admitted = true;
+          if (admitted && sql.includes('search.discovery_copy')) copyStatements.push(sql);
+          return result;
+        },
+      },
+      () => project(first),
+    );
     running.push(original);
     await Promise.race([entered.promise, original]);
+    expect(copyStatements).toHaveLength(1);
+    expect(copyStatements[0]).toContain('INSERT INTO search.discovery_copy');
     expect(
       (await f.admin.query('SELECT pg_try_advisory_xact_lock_shared(hashtextextended($1,0)) AS open', [index])).rows[0]!
         .open,

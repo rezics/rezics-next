@@ -79,7 +79,7 @@ export function BangumiScoreReviewPanel({
   const current = review.native.currentVote;
   const validSelection = scoreSelectionFromDraft(draft, review, hasTarget);
   return (
-    <section className="space-y-3 rounded-md border p-3" aria-label={m.library_bangumi_score_title()}>
+    <section className="min-w-0 space-y-3 border-t border-border pt-3" aria-label={m.library_bangumi_score_title()}>
       <h4 className="font-medium">{m.library_bangumi_score_title()}</h4>
       <p className="h-auto text-sm [overflow-wrap:anywhere]">
         {m.library_bangumi_score_source({
@@ -252,7 +252,7 @@ export function BangumiScoreConfirmation({
 
 export function BangumiScoreOutcomeView({ outcome }: { outcome: BangumiScoreOutcome }) {
   return (
-    <div className="mt-2 rounded-md border p-3" data-bangumi-score-outcome={outcome.status}>
+    <div className="mt-2 space-y-2" data-bangumi-score-outcome={outcome.status}>
       <p>
         {m.library_bangumi_score_outcome({ action: scoreAction(outcome.action), status: scoreStatus(outcome.status) })}
       </p>
@@ -281,7 +281,10 @@ export function BangumiCurrentFacts({
 }) {
   if (!entry && !vote) return null;
   return (
-    <section className="mt-3 space-y-2 rounded-md border p-3" aria-label={m.library_bangumi_current_facts()}>
+    <section
+      className="mt-3 min-w-0 space-y-2 border-t border-border pt-3"
+      aria-label={m.library_bangumi_current_facts()}
+    >
       <h4 className="font-medium">{m.library_bangumi_current_facts()}</h4>
       {entry?.status === 'present' ? (
         <p className="h-auto [overflow-wrap:anywhere]">

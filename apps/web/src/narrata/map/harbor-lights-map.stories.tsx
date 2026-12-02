@@ -1,7 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import {
   harborLightsBook,
   harborLightsChapter,
@@ -18,10 +18,12 @@ import {
 import { narrataMapLabels } from './map-copy';
 import { NarrataMap } from './narrata-map';
 
-type DemoProps = { initial: 'work' | 'every' | 'revealed' };
+type DemoProps = { initial: 'work' | 'every' | 'revealed' | 'firstWarning' };
 
 function HarborLightsDemo({ initial }: DemoProps) {
-  const [scope, setScope] = useState<HarborLightsScope>({ kind: initial });
+  const [scope, setScope] = useState<HarborLightsScope>(
+    initial === 'firstWarning' ? { kind: 'section', group: 0, section: 0 } : { kind: initial },
+  );
   const [locale, setLocale] = useState<HarborLightsLocale>('en');
   const [chapter, setChapter] = useState<string>();
   const chapterHeading = useRef<HTMLHeadingElement>(null);
@@ -60,36 +62,17 @@ function HarborLightsDemo({ initial }: DemoProps) {
   }
 
   return (
-    <main lang={locale} className="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:gap-6 sm:px-8 sm:py-10">
+    <main lang={locale} className="mx-auto grid max-w-6xl gap-4 px-4 py-5 sm:gap-5 sm:px-8 sm:py-7">
       <header className="grid gap-3">
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           {localizedStormText(harborLightsBook.title, locale)}
         </h1>
-        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          {localizedStormText(harborLightsBook.premise, locale)}
-        </p>
         <p className="text-sm font-medium">
           {text(
             `${totals.format(harborLightsCounts.chapters)} chapters · ${harborLightsCounts.sections} sections · ${harborLightsCounts.districts} districts`,
             `${totals.format(harborLightsCounts.chapters)} 章・${harborLightsCounts.sections} 區・${harborLightsCounts.districts} 個街區`,
           )}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            className={buttonVariants({ size: 'sm', variant: 'outline' })}
-            target="_top"
-            href="./?path=/story/book-reader-interactive-reading--storm-ledger"
-          >
-            {text('Read the storm chapter', '閱讀風暴章節')}
-          </a>
-          <a
-            className={buttonVariants({ size: 'sm', variant: 'outline' })}
-            target="_top"
-            href="./?path=/story/connected-studio-narrata-choices--large-interactive-book"
-          >
-            {text('Edit the storm choices', '編輯風暴選項')}
-          </a>
-        </div>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3 border-y py-3">
         <div role="group" aria-label={text('Map view', '地圖檢視')} className="flex flex-wrap gap-2">
@@ -147,6 +130,22 @@ function HarborLightsDemo({ initial }: DemoProps) {
           }}
         />
       </div>
+      <nav aria-label={text('Book demos', '作品展示')} className="flex flex-wrap items-center gap-2">
+        <a
+          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+          target="_top"
+          href="./?path=/story/book-reader-interactive-reading--storm-ledger"
+        >
+          {text('Read the storm chapter', '閱讀風暴章節')}
+        </a>
+        <a
+          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+          target="_top"
+          href="./?path=/story/connected-studio-narrata-choices--large-interactive-book"
+        >
+          {text('Edit the storm choices', '編輯風暴選項')}
+        </a>
+      </nav>
       {chapterDetails && (
         <article
           id={openChapter ? `chapter-${chapter}` : undefined}
@@ -179,6 +178,7 @@ type Story = StoryObj<typeof meta>;
 export const ThousandChapterAtlas: Story = { args: { initial: 'work' } };
 export const RevealedStormRoute: Story = { args: { initial: 'revealed' } };
 export const EveryChapter: Story = { args: { initial: 'every' } };
+export const FirstWarning: Story = { args: { initial: 'firstWarning' } };
 
 export const AtlasWalk: Story = {
   args: { initial: 'work' },
@@ -257,15 +257,33 @@ export const DenseMapWalk: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const map = within(canvas.getByRole('region', { name: 'All 1,000 chapters' }));
-    await waitFor(() => expect(canvasElement.querySelectorAll('.react-flow__node')).toHaveLength(1000));
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('.react-flow__edge')).toHaveLength(harborLightsCounts.edges),
-    );
-    const viewport = canvasElement.querySelector('.react-flow__viewport');
-    const initialTransform = viewport?.getAttribute('style');
+    const dense = canvasElement.querySelector<HTMLCanvasElement>('[data-slot="narrata-dense-map"]')!;
+    await expect(dense).toHaveAttribute('data-node-count', '1000');
+    await expect(dense).toHaveAttribute('data-edge-count', String(harborLightsCounts.edges));
+    await expect(canvasElement.querySelector('.react-flow__node')).toBeNull();
+    await waitFor(() => expect(Number(dense.dataset.zoom)).toBeGreaterThan(0));
+    const initialZoom = Number(dense.dataset.zoom);
+    const bounds = dense.getBoundingClientRect();
+    await fireEvent.wheel(dense, {
+      deltaY: -120,
+      clientX: bounds.left + bounds.width / 2,
+      clientY: bounds.top + bounds.height / 2,
+    });
+    await waitFor(() => expect(Number(dense.dataset.zoom)).toBeGreaterThan(initialZoom));
+    const wheelZoom = Number(dense.dataset.zoom);
     await userEvent.click(map.getByRole('button', { name: 'Zoom in' }));
-    await waitFor(() => expect(viewport?.getAttribute('style')).not.toBe(initialTransform));
+    await waitFor(() => expect(Number(dense.dataset.zoom)).toBeGreaterThan(wheelZoom));
     await userEvent.click(map.getByRole('button', { name: 'Fit map to view' }));
+    await waitFor(() => expect(Number(dense.dataset.zoom)).toBeCloseTo(initialZoom, 4));
+
+    const search = map.getByRole('combobox', { name: 'Find a chapter' });
+    await userEvent.type(search, 'flood sirens fall silent');
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('option', { name: stormSignalTitle[0] }));
+    const dialog = within(await page.findByRole('dialog', { name: stormSignalTitle[0] }));
+    await waitFor(() => expect(dialog.getByText('Go back for the runner')).toBeVisible());
+    await userEvent.click(dialog.getByRole('button', { name: 'Close details' }));
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'My storm route' }));
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('.react-flow__node')).toHaveLength(harborLightsCounts.visited),

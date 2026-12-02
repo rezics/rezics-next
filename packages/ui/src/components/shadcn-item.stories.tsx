@@ -53,7 +53,7 @@ export const Default: Story = {
 export const Variants: Story = {
   render: () => (
     <ItemGroup className="max-w-md">
-      {(['default', 'outline', 'muted'] as const).map((variant) => (
+      {(['default', 'muted'] as const).map((variant) => (
         <Item key={variant} variant={variant} role="listitem">
           <ItemContent>
             <ItemTitle>{variant} variant</ItemTitle>
@@ -65,9 +65,8 @@ export const Variants: Story = {
   ),
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
-    for (const variant of ['default', 'outline', 'muted'])
-      await expect(canvas.getByText(`${variant} variant`)).toBeVisible();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2);
+    for (const variant of ['default', 'muted']) await expect(canvas.getByText(`${variant} variant`)).toBeVisible();
   },
 };
 

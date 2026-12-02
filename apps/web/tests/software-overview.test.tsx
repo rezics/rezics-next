@@ -1,11 +1,24 @@
+import type { KernelClient } from '@rezics/client';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { softwareOverviewReading } from '../src/features/catalogue/software-overview/model';
-import { SoftwareOverviewLead, SoftwareOverview } from '../src/features/catalogue/software-overview/view';
+import {
+  SoftwareOverviewLead,
+  SoftwareOverview,
+  SoftwareProjectAction,
+} from '../src/features/catalogue/software-overview/view';
+import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery/model';
+import {
+  projectSoftwareReleaseHistory,
+  readSoftwareCurrentRelease,
+} from '../src/features/catalogue/software-releases/model';
+import { defaultReader } from '../src/subject/reader';
 import { subjectBody } from '../src/features/pages/subject-read';
 import {
   fieldnotes,
+  fieldnotesCurrent,
   fieldnotesExcerpt,
+  fieldnotesExternalLinks,
   fieldnotesIdentity,
   fieldnotesIllustration,
   fieldnotesWebsite,
@@ -14,18 +27,61 @@ import {
 } from '../src/kernel/fake/software-showcase';
 import { spoilerLevel } from '../src/features/pages/shared';
 
-test('the application projects the exact cover separately from admitted images and website links', () => {
+test('the application projects three screenshots, the exact current edition and five independent links', async () => {
   const page = softwareShowcasePage(fieldnotes);
   const read = subjectBody(page)!;
-  const reading = softwareOverviewReading(page, read, 'en')!;
+  const definitions = page.catalogue!.definitions!;
+  const response = subjectBody(softwareShowcasePage(fieldnotesCurrent))!;
+  const client = {
+    subjects: ({ id }: { id: string }) => ({
+      get: async ({ query }: { query: { context: string; language: string } }) => {
+        expect(id).toBe(fieldnotesCurrent.id);
+        expect(query).toEqual({ context: read.subject.context, language: 'en' });
+        return { status: 200, data: response };
+      },
+    }),
+  } as unknown as KernelClient;
+  const softwareCurrent = await readSoftwareCurrentRelease(
+    client,
+    { ...read, account: null, summary: null },
+    definitions,
+    'en',
+  );
+  const reading = softwareOverviewReading({ ...page, softwareCurrent }, read, 'en')!;
+  expect(reading.quickFacts[0]?.value).toBe('2.4.0');
+  expect(reading.quickFacts[1]?.dateTime).toBe(fieldnotesCurrent.date);
+  expect(reading.quickFacts[2]?.value).toBe('MPL-2.0');
+  const historyPage = softwareShowcasePage(fieldnotes, 'en', 'releases');
+  const historyRead = Object.values(historyPage.reads).find(({ body }) => body && 'links' in (body as object));
+  const history = projectSoftwareReleaseHistory(historyRead?.body, {
+    definitions,
+    application: fieldnotes.id,
+    limit: 12,
+  });
+  expect(history.state).toBe('ready');
+  if (history.state === 'ready')
+    expect(history.rows.map(({ release }) => release.label)).toEqual([
+      fieldnotesCurrent.label,
+      'Fieldnotes Ridge Walk',
+    ]);
+  expect(page.views).toEqual(expect.arrayContaining(['gallery', 'releases', 'details']));
   expect(page.template.scope).toBe('generic');
   expect(reading.title.text).toBe(fieldnotes.label);
   expect(reading.description.text).toContain(fieldnotesExcerpt);
   expect(reading.website).toBe(fieldnotesWebsite);
-  expect(reading.artwork.statements.map((statement) => statement.value.content)).toEqual([fieldnotesIllustration]);
+  expect(reading.artwork.statements).toEqual([]);
+  expect(
+    projectSubjectGallery({ subject: read.subject, definitions, reader: defaultReader, locale: 'en' }).filter(
+      ({ kind }) => kind === 'image',
+    ),
+  ).toHaveLength(3);
+  expect(
+    reading.links.flatMap(({ statements }) => statements.map(({ value }) => value.type === 'value' && value.content)),
+  ).toEqual(fieldnotesExternalLinks);
   const html = renderToStaticMarkup(
     <>
-      <SoftwareOverviewLead reading={reading} locale="en" />
+      <SoftwareOverviewLead reading={reading} />
+      <SoftwareProjectAction reading={reading} locale="en" />
       <SoftwareOverview reading={reading} related={read.related} locale="en">
         <h2>About</h2>
       </SoftwareOverview>
@@ -34,9 +90,11 @@ test('the application projects the exact cover separately from admitted images a
   expect(html).toContain(`href="${fieldnotesWebsite}"`);
   expect(html).toContain(`href="${fieldnotesIdentity}"`);
   expect(html).toContain(fieldnotesExcerpt);
+  expect(html).toContain('November 19, 2026');
   expect(html).toContain('Show artwork');
   expect(html).not.toContain(`src="/media/${fieldnotesIllustration}`);
-  expect(html.indexOf('Images')).toBeLessThan(html.indexOf('About'));
+  expect(html.indexOf('data-slot="gallery"')).toBeLessThan(html.indexOf('About'));
+  expect(html).not.toContain('Fieldnotes desktop walkthrough');
   expect(html.indexOf('About')).toBeLessThan(html.indexOf('Links'));
   expect(html).not.toContain('Install');
 });
@@ -52,7 +110,8 @@ test('a sparse subject stays eligible without creating empty sections or a websi
   expect(reading.artwork.statements).toEqual([]);
   const html = renderToStaticMarkup(
     <>
-      <SoftwareOverviewLead reading={reading} locale="en" />
+      <SoftwareOverviewLead reading={reading} />
+      <SoftwareProjectAction reading={reading} locale="en" />
       <SoftwareOverview reading={reading} related={read.related} locale="en" />
     </>,
   );
@@ -80,8 +139,17 @@ test('links follow the public rank and spoiler projection, and ambiguous website
     ],
     value: { type: 'value', content: 'https://spoilers.example/fieldnotes' },
   };
-  const [cover, image] = read.subject.statements['schema:image']!;
-  read.subject.statements['schema:image'] = [cover!, { ...image!, qualifiers: spoilered.qualifiers }];
+  const [cover] = read.subject.statements['schema:image']!;
+  const [image] = read.subject.statements['rezics:galleryImage']!;
+  read.subject.statements['schema:image'] = [
+    cover!,
+    {
+      ...image!,
+      property: cover!.property,
+      qualifiers: spoilered.qualifiers,
+    },
+  ];
+  delete read.subject.statements['rezics:galleryImage'];
   read.subject.statements['schema:url'] = [website, alternative, spoilered];
   const reading = softwareOverviewReading(page, read, 'en')!;
   expect(reading.website).toBeUndefined();

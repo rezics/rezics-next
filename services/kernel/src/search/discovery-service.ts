@@ -29,6 +29,7 @@ import { discoveryFilterApplicability, discoveryKindDirectory } from './discover
 import {
   admitDiscoveryRequest,
   discoveryCandidateScanBound,
+  isBookViewRequest,
   ownDiscoveryRequest,
   type MixedDiscoveryRequest,
 } from './discovery-request.ts';
@@ -569,13 +570,20 @@ function executeDiscoverySearch(
       const seen = new Set<string>();
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
+      // The Book tag clause deliberately nominates overflow rows. A stable false
+      // consumes its raw rank; the native coverage still closes the whole page.
+      const allowDefiniteRelationNonmatches = isBookViewRequest(request);
       const currentRows = (candidates: readonly DiscoveryEngineHit[]) =>
         currentDiscoveryCandidates(
           registry,
           candidates,
           admitted.filter,
           release,
-          { ...currentContext, ...(matchEvidencePlan ? { matchEvidencePlan } : {}) },
+          {
+            ...currentContext,
+            ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
+            ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches: true }),
+          },
           config.disclosure,
         );
       const selectRows = async (candidates: readonly DiscoveryEngineHit[], observedExhausted: boolean) => {

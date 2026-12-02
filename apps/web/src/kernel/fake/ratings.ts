@@ -70,6 +70,22 @@ const globalScore = {
   ]),
 } satisfies AggregateResponse['figures'][number];
 
+const bookScoreHistogram = histogram([
+  [3, 42_673],
+  [7, 67_619],
+  [11, 167_377],
+  [15, 312_625],
+  [20, 575_452],
+]);
+const bookScoreCount = bookScoreHistogram.reduce((sum, count) => sum + count, 0);
+const bookScoreMean = bookScoreHistogram.reduce((sum, count, units) => sum + count * units, 0) / bookScoreCount;
+const bookScore = {
+  ...globalScore,
+  count: bookScoreCount,
+  mean: bookScoreMean,
+  histogram: bookScoreHistogram,
+} satisfies AggregateResponse['figures'][number];
+
 const importedStatistics = [
   {
     source: 'vndb',
@@ -108,6 +124,7 @@ const emptyGlobal = {
 const ownVote = { units: 17, revision: 1, at: '2026-10-28T00:00:00.000Z' } satisfies VoteResponse;
 
 export type RatingsFixtureName =
+  | 'book-showcase-ratings'
   | 'subject-ratings-rich'
   | 'subject-ratings-figure-unavailable'
   | 'subject-ratings-statistics-failed'
@@ -166,6 +183,19 @@ const baseRatingsFixtures: Record<
       figure: readyPublicFigure,
       figures: [globalScore],
       statistics: [],
+      realms: [],
+      own: null,
+    },
+  },
+  'book-showcase-ratings': {
+    aggregate: aggregate([bookScore]),
+    statistics: emptyStatistics,
+    voteStatus: 404,
+    preview: {
+      question: standardRatingQuestion,
+      figure: { ...readyPublicFigure, count: bookScoreCount, mean: bookScoreMean / 2, score: bookScoreMean / 2 },
+      figures: [bookScore],
+      statistics: emptyStatistics,
       realms: [],
       own: null,
     },

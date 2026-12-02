@@ -1,13 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { useCallback } from 'react';
 import {
   fieldnotes,
-  fieldnotesIllustration,
+  fieldnotesCurrent,
+  fieldnotesExternalLinks,
   fieldnotesLastParagraph,
-  fieldnotesIdentity,
+  fieldnotesScreenshots,
   fieldnotesWebsite,
   paperClock,
-  prepareSoftwareArtworkRetry,
+  prepareSoftwareShowcase,
 } from '../../../kernel/fake/software-showcase';
 import { anonymousReadMode } from '../../../kernel/credential';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -20,21 +22,30 @@ function SoftwareShowcase({
   rich = true,
   member = rich,
   artworkRetry = false,
+  current = 'available',
+  gallery = false,
 }: {
   rich?: boolean;
   member?: boolean;
   artworkRetry?: boolean;
+  current?: 'available' | 'withheld' | 'unavailable';
+  gallery?: boolean;
 }) {
   const locale = getLocale();
   const item = rich ? fieldnotes : paperClock;
   const label = rich && locale === 'ja' ? '野帳ノート' : item.label;
+  const prepare = useCallback(
+    () => prepareSoftwareShowcase({ artworkRetry, current, ...(member ? { suitability: 'show' } : {}) }),
+    [artworkRetry, current, member],
+  );
+  const target = { id: item.id, label };
   return (
     <PageStory
-      path={subjectHref({ id: item.id, label }, locale).href}
+      path={gallery ? subjectViewHref(target, locale, 'gallery') : subjectHref(target, locale).href}
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accounts.accounts[0]!.id : undefined}
       credentialMode={member ? 'session' : anonymousReadMode}
-      {...(artworkRetry ? { prepareFixture: prepareSoftwareArtworkRetry } : {})}
+      prepareFixture={prepare}
     />
   );
 }
@@ -45,10 +56,11 @@ const meta = {
   component: SoftwareShowcase,
   parameters: {
     layout: 'fullscreen',
+    admitted: [],
     docs: {
       description: {
         component:
-          'Ordinary Subject routes with the released generic template. The two applications and their media are synthetic Storybook examples.',
+          'Ordinary Subject routes with the released Gallery and Software Release views. Fieldnotes and its data and images are fictional Storybook fixtures.',
       },
     },
   },
@@ -56,58 +68,92 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+const english = { locale: 'en' };
+const scope = ({ canvasElement }: { canvasElement: HTMLElement }) => within(canvasElement);
+const slot = ({ canvasElement }: { canvasElement: HTMLElement }, name: string) =>
+  canvasElement.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
+const subjectTabs = (context: { canvasElement: HTMLElement }) =>
+  within(scope(context).getByRole('navigation', { name: m.subject_views() }));
 
 export const Rich: Story = {
-  globals: { locale: 'en' },
+  globals: english,
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
+    const canvas = scope(context);
     await canvas.findByRole('heading', { level: 1, name: fieldnotes.label });
-    const overview = context.canvasElement.querySelector('[data-slot="software-overview"]')!;
-    const reading = within(overview as HTMLElement);
-    const media = reading.getByRole('region', { name: m.thread_inspection_images_unit() });
-    const about = reading.getByRole('region', { name: m.subject_about() });
-    await expect(media.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const media = await canvas.findByRole('region', { name: m.subject_gallery() });
+    const about = canvas.getByRole('region', { name: m.subject_about() });
+    const releases = canvas.getByRole('region', { name: m.subject_releases() });
+    const linkRegion = canvas.getByRole('region', { name: m.agent_links() });
+    for (const [before, after] of [
+      [media, about],
+      [about, releases],
+      [releases, linkRegion],
+    ] as const) {
+      await expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await expect(await within(media).findByRole('img')).toBeVisible();
+    await expect(
+      within(media).getByRole('group', { name: m.subject_gallery_choose() }).querySelectorAll('button'),
+    ).toHaveLength(3);
     await expect(canvas.getByRole('link', { name: m.editor_open_link() })).toHaveAttribute('href', fieldnotesWebsite);
-    await expect(canvas.getByRole('link', { name: m.footprint_usage() })).toHaveAttribute(
-      'href',
-      expect.stringContaining(`softwareId=${fieldnotes.id}`),
+    await expect(canvas.queryByRole('link', { name: /^(install|download)$/i })).not.toBeInTheDocument();
+    await expect(within(releases).getByText(fieldnotesCurrent.version, { exact: true })).toBeVisible();
+    await expect(within(releases).getByText('MPL-2.0', { exact: true })).toBeVisible();
+    for (const href of fieldnotesExternalLinks)
+      await expect(within(linkRegion).getByRole('link', { name: href })).toHaveAttribute('href', href);
+    await expect(about.querySelector('details')).not.toHaveAttribute('open');
+    await expect(subjectTabs(context).getByRole('link', { name: m.subject_overview() })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
-    const links = within(reading.getByRole('region', { name: m.agent_links() }));
-    await expect(links.getByRole('link', { name: fieldnotesIdentity })).toHaveAttribute('href', fieldnotesIdentity);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
+  },
+};
+
+export const GalleryAndAbout: Story = {
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    const media = within(await canvas.findByRole('region', { name: m.subject_gallery() }));
+    await expect(await media.findByRole('img')).toBeVisible();
+    await userEvent.click(media.getByRole('button', { name: m.subject_gallery_next() }));
+    const second = fieldnotesScreenshots[1]!;
+    const selector = media.getByRole('button', { name: second.caption });
+    await expect(selector).toHaveAttribute('aria-pressed', 'true');
+    const inspect = await media.findByRole('button', { name: m.document_image_inspect() });
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await within(context.canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(dialog.querySelector('img')).toHaveAttribute('src', `/media/${second.id}/webp-960`);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(inspect).toHaveFocus());
+    await userEvent.click(media.getByRole('button', { name: fieldnotesScreenshots[2]!.caption }));
+    await expect(await media.findByRole('img', { name: /Notebook archive/ })).toBeVisible();
+
+    const about = canvas.getByRole('region', { name: m.subject_about() });
     const expand = within(about).getByText(m.subject_summary_expand()).closest('summary')!;
-    await expect(expand).toHaveAttribute('data-slot', 'native-disclosure-summary');
     expand.focus();
     expand.click();
     await expect(expand).toHaveFocus();
     await waitFor(() => expect(within(about).getByText(fieldnotesLastParagraph, { exact: false })).toBeVisible());
-
-    const image = within(media);
-    const action =
-      image.queryByRole('button', { name: m.subject_artwork_reveal() }) ??
-      image.getByRole('button', { name: m.subject_artwork_view() });
-    await userEvent.click(action);
-    const inspect = await image.findByRole('button', { name: m.document_image_inspect() });
-    inspect.focus();
-    await userEvent.keyboard('{Enter}');
-    const dialog = within(context.canvasElement.ownerDocument.body).getByRole('dialog');
-    await expect(dialog.querySelector('img')).toHaveAttribute('src', `/media/${fieldnotesIllustration}/webp-960`);
-    await userEvent.keyboard('{Escape}');
-    await expect(inspect).toHaveFocus();
+    expand.click();
+    await waitFor(() => expect(about.querySelector('details')).not.toHaveAttribute('open'));
   },
 };
 
 export const Sparse: Story = {
-  args: { rich: false },
+  args: { rich: false, member: false },
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
+    const canvas = scope(context);
     await canvas.findByRole('heading', { level: 1, name: paperClock.label });
     await expect(canvas.queryByRole('link', { name: m.editor_open_link() })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('link', { name: m.footprint_usage() })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('region', { name: m.subject_gallery() })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('region', { name: m.agent_links() })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: m.subject_artwork_view() })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: m.subject_artwork_reveal() })).not.toBeInTheDocument();
+    await userEvent.click(subjectTabs(context).getByRole('link', { name: m.subject_gallery() }));
+    await expect(await canvas.findByText(m.subject_gallery_empty())).toBeVisible();
   },
 };
 
@@ -116,15 +162,15 @@ export const SignedOutShortDescription: Story = {
   globals: { locale: 'ja' },
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
+    const canvas = scope(context);
     await canvas.findByRole('heading', { level: 1, name: '野帳ノート' });
-    const lead = within(context.canvasElement.querySelector('[data-slot="subject-header"]') as HTMLElement);
+    const lead = within(slot(context, 'subject-header'));
     await expect(
       lead.getByText('野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。'),
     ).toBeVisible();
     await expect(lead.getByRole('link', { name: m.editor_open_link() })).toHaveAttribute('href', fieldnotesWebsite);
     await expect(lead.queryByRole('link', { name: m.footprint_usage() })).not.toBeInTheDocument();
-    const media = within(canvas.getByRole('region', { name: m.thread_inspection_images_unit() }));
+    const media = within(canvas.getByRole('region', { name: m.subject_gallery() }));
     await expect(media.getByText(m.subject_artwork_withheld())).toBeVisible();
     await expect(media.queryByRole('img')).not.toBeInTheDocument();
   },
@@ -134,8 +180,8 @@ export const ArtworkRetry: Story = {
   args: { member: false, artworkRetry: true },
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
-    const media = within(await canvas.findByRole('region', { name: m.thread_inspection_images_unit() }));
+    const canvas = scope(context);
+    const media = within(await canvas.findByRole('region', { name: m.subject_gallery() }));
     await userEvent.click(media.getByRole('button', { name: m.subject_artwork_reveal() }));
     const retry = await media.findByRole('button', { name: m.document_image_retry() });
     await expect(media.getByText(m.content_edition_image_unavailable())).toBeVisible();
@@ -145,13 +191,70 @@ export const ArtworkRetry: Story = {
   },
 };
 
-export const CanonicalDetailsTab: Story = {
-  args: { member: false },
-  globals: { locale: 'en' },
+export const ReleaseHistory: Story = {
+  globals: english,
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
-    const tabs = () => within(canvas.getByRole('navigation', { name: m.subject_views() }));
+    const canvas = scope(context);
+    const tabs = () => subjectTabs(context);
+    await userEvent.click(await tabs().findByRole('link', { name: m.subject_releases() }));
+    await waitFor(() =>
+      expect(tabs().getByRole('link', { name: m.subject_releases() })).toHaveAttribute('aria-current', 'page'),
+    );
+    const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
+    await expect(current).toHaveAttribute('href', subjectHref(fieldnotesCurrent, getLocale()).href);
+    await expect(canvas.getByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
+    await userEvent.click(current);
+    await expect(await canvas.findByRole('heading', { name: fieldnotesCurrent.label, level: 1 })).toBeVisible();
+    const facts = within(slot(context, 'software-release-facts'));
+    await expect(facts.getByText(fieldnotesCurrent.version)).toBeVisible();
+    await expect(slot(context, 'software-release-facts').querySelector('time')).toHaveAttribute(
+      'datetime',
+      fieldnotesCurrent.date,
+    );
+    await userEvent.click(facts.getByRole('link', { name: fieldnotes.label }));
+    await expect(await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 })).toBeVisible();
+  },
+};
+
+export const WithheldCurrentRelease: Story = {
+  args: { current: 'withheld', member: false },
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 });
+    await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: m.editor_open_link() })).toBeVisible();
+    await userEvent.click(subjectTabs(context).getByRole('link', { name: m.subject_releases() }));
+    await expect(await canvas.findByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
+  },
+};
+
+export const GalleryVideoConsent: Story = {
+  args: { gallery: true, member: false },
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const region = await scope(context).findByRole('region', { name: m.subject_gallery() });
+    const gallery = within(region);
+    await userEvent.selectOptions(
+      gallery.getByLabelText(m.subject_gallery_choose()),
+      gallery.getByRole('option', { name: 'Fieldnotes desktop walkthrough' }),
+    );
+    await expect(gallery.getByRole('button', { name: m.subject_gallery_load() })).toBeVisible();
+    await expect(region.querySelector('iframe')).toBeNull();
+  },
+};
+
+export const CanonicalDetailsTab: Story = {
+  args: { member: false },
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    const tabs = () => subjectTabs(context);
     const overview = await tabs().findByRole('link', { name: m.subject_overview() });
     await expect(overview).toHaveAttribute('aria-current', 'page');
     const details = tabs().getByRole('link', { name: m.subject_details() });
@@ -161,10 +264,7 @@ export const CanonicalDetailsTab: Story = {
     await waitFor(() =>
       expect(tabs().getByRole('link', { name: m.subject_details() })).toHaveAttribute('aria-current', 'page'),
     );
-    await expect(await canvas.findByRole('link', { name: fieldnotesIdentity })).toHaveAttribute(
-      'href',
-      fieldnotesIdentity,
-    );
+    await expect(await canvas.findByRole('link', { name: fieldnotesExternalLinks[1]! })).toBeVisible();
     await userEvent.click(tabs().getByRole('link', { name: m.subject_overview() }));
     await waitFor(() =>
       expect(tabs().getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page'),

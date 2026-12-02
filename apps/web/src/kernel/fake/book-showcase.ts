@@ -8,6 +8,7 @@ import {
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
+  type SubjectReviewQuery,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -34,7 +35,13 @@ import {
 import type { FakeRoute } from '../fake-modules';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import { communityThread, communityThreadPage } from './subject-community';
-import { atlasReviewExamples, bookReviewReaderAuthor, withBookReviewAuthor } from './book-review-fixtures';
+import {
+  atlasReviewExamples,
+  bookFixtureReviewQuery,
+  bookReviewReaderAuthor,
+  matchingBookReviews,
+  withBookReviewAuthor,
+} from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { recordedBookState } from './library-entry-states';
@@ -116,11 +123,16 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
       const base = withBookReviewAuthor(communityThread(kind, false, subject), kind === 'review' ? index : 0);
       const example = kind === 'review' ? atlasReviewExamples[index] : undefined;
       const threadId = bookId((kind === 'review' ? 1000 : 1100) + index);
+      const createdAt = example ? `2026-10-${24 - index}T00:00:00.000Z` : base.createdAt;
       return {
         ...base,
         id: threadId,
         title,
+        createdAt,
         licence: 'CC0-1.0',
+        ...(example?.spoiler && base.card?.state === 'current' && base.card.presentation.state === 'current'
+          ? { card: { ...base.card, presentation: { ...base.card.presentation, spoiler: true } } }
+          : {}),
         firstPost: {
           id: bookId((kind === 'review' ? 1200 : 1300) + index),
           threadId,
@@ -132,7 +144,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
           subjectIds: [id],
           visibility: 'published',
           securityRevision: '1',
-          createdAt: base.createdAt,
+          createdAt,
           revisedAt: null,
           mediaIds: [],
           revisionId: bookId((kind === 'review' ? 1400 : 1500) + index),
@@ -231,6 +243,7 @@ export function bookShowcasePage(
     continuation?: PageContinuation;
     member?: boolean;
     failEditions?: boolean;
+    reviewQuery?: SubjectReviewQuery;
   } = {},
 ): SubjectPageData {
   const locale = options.locale ?? 'en';
@@ -245,6 +258,7 @@ export function bookShowcasePage(
     context,
     ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
     ...(options.continuation ? { continuation: options.continuation } : {}),
+    ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
   });
   const selected = options.continuation ? plan.nodes[options.continuation.node] : undefined;
   const reads: SubjectPageData['reads'] = {};
@@ -298,15 +312,20 @@ export function bookShowcasePage(
       };
     } else if (read.kind === 'subjectThreads') {
       const page = windowOf(
-        sparse || read.place !== GLOBAL ? [] : threadRows(read.threadKind, id, options.member ?? false),
+        sparse || read.place !== GLOBAL
+          ? []
+          : matchingBookReviews(threadRows(read.threadKind, id, options.member ?? false), read.reviewQuery),
         read.limit,
         node,
         read.cursor,
-        `${id}:${context.id}:${node}:${read.place}:${read.threadKind}`,
+        `${id}:${context.id}:${node}:${read.place}:${read.threadKind}:${JSON.stringify(read.reviewQuery ?? {})}`,
       );
       reads[key] = {
         status: 200,
-        body: communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.rows, page.next, read.place),
+        body: {
+          ...communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.rows, page.next, read.place),
+          ...(read.reviewQuery ? { reviewQuery: read.reviewQuery } : {}),
+        },
       };
     } else if (read.kind === 'collections') {
       const rows = sparse ? [] : collections(id);
@@ -337,7 +356,7 @@ export function bookShowcasePage(
 }
 
 type PageInput = {
-  target: { subject?: string; view?: View; realm?: string };
+  target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
 };
@@ -356,6 +375,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.continuation ? { continuation: input.continuation } : {}),
       member: request.headers.has('authorization'),
       failEditions,
+      ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
     }),
   };
 };
@@ -443,7 +463,7 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       if (!isBookShowcase(match?.[1])) return;
       const figure =
-        ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'subject-ratings-global'].aggregate;
+        ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'book-showcase-ratings'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
       return {
         status: 200,
@@ -487,14 +507,15 @@ export const routes: FakeRoute[] = [
       if (!isBookShowcase(match?.[1])) return;
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind') as 'review' | 'discussion';
+      const reviewQuery = bookFixtureReviewQuery(kind, query);
       const page = windowOf(
         emptyCommunity(match![1]!) || (query.get('place') ?? GLOBAL) !== GLOBAL
           ? []
-          : threadRows(kind, match![1]!, request.headers.has('authorization')),
+          : matchingBookReviews(threadRows(kind, match![1]!, request.headers.has('authorization')), reviewQuery),
         Number(query.get('limit') ?? 6),
         kind === 'review' ? 'reviews' : 'threads',
         query.get('cursor') ?? undefined,
-        `${match?.[1]}:threads:${kind}:${query.get('place') ?? GLOBAL}`,
+        `${match?.[1]}:threads:${kind}:${query.get('place') ?? GLOBAL}:${JSON.stringify(reviewQuery ?? {})}`,
       );
       return {
         status: 200,
@@ -505,6 +526,7 @@ export const routes: FakeRoute[] = [
           page.next,
           query.get('place') ?? GLOBAL,
         ),
+        ...(reviewQuery ? { reviewQuery } : {}),
       };
     },
   },

@@ -12,7 +12,7 @@ import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
 import { RatingsSection } from './subject-ratings-view';
-import { SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
+import { BookReviewsContext, SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
 import { composedCommunityRegion } from './subject-community';
 import type { PageRead } from '@rezics/composition';
 import {
@@ -1713,6 +1713,7 @@ const emptyCommunityAuthors = {};
 function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 'review' | 'discussion' }) {
   const readingOverview = useContext(BookOverviewContext);
   const literaryOverview = useContext(ReadingDomainContext) === 'book';
+  const literaryView = useContext(BookReviewsContext);
   const state = useOverview(props.id);
   const node = String(props.id);
   const data = useSubjectCommunity(kind, node);
@@ -1728,6 +1729,8 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
   if (!state || !subject) return null;
   const { value } = state;
   const view = kind === 'review' ? 'reviews' : 'discussion';
+  const paged = props.paged === true;
+  const bookReviews = kind === 'review' && (literaryOverview || literaryView);
   const href = viewHref(value, view);
   if (!href) return null;
   // A continued document deliberately leaves unrelated groups unrequested.
@@ -1745,11 +1748,11 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
         locale={value.locale}
         href={href}
         {...(value.currentHref !== undefined ? { currentHref: value.currentHref } : {})}
-        paged={props.paged === true}
+        paged={paged}
         {...(readingOverview && kind === 'review'
           ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
           : {})}
-        showCount={literaryOverview && kind === 'review'}
+        bookReviews={bookReviews}
       />
     </div>
   );

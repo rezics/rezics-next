@@ -194,11 +194,11 @@ export function ConditionLanguages({
         </Button>
       </div>
       {languages.length > 0 && (
-        <ol aria-label={m.condition_languages_label({}, options)} className="mt-2 space-y-2">
+        <ol aria-label={m.condition_languages_label({}, options)} role="list" className="mt-2 divide-y divide-border">
           {languages.map((tag, index) => (
             <li
               key={occurrenceKeys.current[index]}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 p-2"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2"
             >
               <div className="flex min-w-0 flex-col">
                 <span>{displayLanguage(tag, displayNames)}</span>

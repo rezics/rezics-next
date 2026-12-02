@@ -87,7 +87,7 @@ function Basis({
 }) {
   if (!basis) return null;
   return (
-    <details className="min-w-0 rounded-md border border-border p-3" open={expanded || kind === 'original'}>
+    <details className="min-w-0 border-t border-border pt-3" open={expanded || kind === 'original'}>
       <LibraryDisclosureSummary>{m.library_rule_review_saved_basis()}</LibraryDisclosureSummary>
       <p className="my-2 text-sm text-muted-foreground">
         {kind === 'original' ? m.library_rule_review_original_basis() : m.library_rule_review_loaded_basis()}
@@ -221,7 +221,7 @@ function Operand({
 }) {
   if (value.role === 'owner')
     return (
-      <li key={value.path || 'owner'} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
+      <li key={value.path || 'owner'} className="min-w-0 space-y-2">
         <OwnerConditionReview
           exact={value.exact ?? ''}
           profiles={profiles}
@@ -239,7 +239,7 @@ function Operand({
         ? m.saved_filter_review_group_saved()
         : m.saved_filter_review_property();
   return (
-    <li key={value.path || 'operand'} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
+    <li key={value.path || 'operand'} className="min-w-0 space-y-2">
       {value.role === 'saved' ? (
         <div className="space-y-2">
           <p className="font-medium">{roleLabel}</p>
@@ -320,7 +320,7 @@ function Tree({
           ? m.saved_filter_review_group_not()
           : m.saved_filter_review_group_saved();
   return (
-    <li key={value.path || 'root'} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
+    <li key={value.path || 'root'} className="min-w-0 space-y-2">
       <p className="font-medium">
         {title}
         {value.reference ? (
@@ -330,7 +330,7 @@ function Tree({
           </>
         ) : null}
       </p>
-      <ul className="min-w-0 space-y-2 border-l-2 border-border pl-3">
+      <ul role="list" className="min-w-0 space-y-3 border-s border-border ps-3">
         {value.children.map((child) => (
           <Tree
             key={child.kind === 'group' ? child.path : child.value.path}
@@ -384,7 +384,7 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
   const ownerProfiles = profiles ?? choices.release.profiles;
   const ownerProfileState = profileState ?? current.state;
   return (
-    <section className="min-w-0 space-y-4 rounded-xl border border-border p-4" aria-labelledby="rule-review-heading">
+    <section className="min-w-0 space-y-4" aria-labelledby="rule-review-heading">
       <div className="space-y-2">
         <h2 id="rule-review-heading" className="text-lg font-semibold">
           {m.library_rule_review_heading()}

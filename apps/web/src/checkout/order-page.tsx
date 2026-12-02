@@ -572,7 +572,7 @@ function OrderLifetime({
         ) : null
       }
       evidence={
-        <NativeDisclosure label={m.order_technical_details()} className="border-0 bg-transparent">
+        <NativeDisclosure label={m.order_technical_details()}>
           <dl className="space-y-3">
             <div>
               <dt className="text-muted-foreground">{m.order_reference()}</dt>

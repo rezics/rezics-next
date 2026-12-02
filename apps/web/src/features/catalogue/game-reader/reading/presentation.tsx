@@ -13,6 +13,8 @@ export type GameDestinations = {
   credits?: string | undefined;
   relations?: string | undefined;
   details?: string | undefined;
+  gallery?: string | undefined;
+  requirements?: string | undefined;
 };
 
 export const GameLeadContext = createContext<ReactNode>(null);
@@ -30,15 +32,19 @@ export function GameLeadFactRows({
   spoiler,
   link,
   destinations,
+  properties = leadProperties,
+  slot = 'game-lead-facts',
 }: {
   page: GameReaderReady;
   locale: string;
   spoiler: number;
   link: WorkReadingLink;
   destinations?: GameDestinations | undefined;
+  properties?: readonly string[];
+  slot?: string;
 }) {
   const fields = new Map(page.groups.flatMap(({ fields }) => fields.map((field) => [field.property, field])));
-  const preview = leadProperties.flatMap((property) => {
+  const preview = properties.flatMap((property) => {
     const field = fields.get(property);
     if (!field) return [];
     const statements = field.statements.filter((statement) => spoilerLevel(statement) <= spoiler);
@@ -46,7 +52,7 @@ export function GameLeadFactRows({
   });
   if (!preview.length) return null;
   return (
-    <FactRows data-slot="game-lead-facts">
+    <FactRows data-slot={slot}>
       {preview.map((field) => (
         <GameFactRow
           key={field.property}
@@ -58,6 +64,7 @@ export function GameLeadFactRows({
           }
           label={field.label.text || m.subject_value_unlabelled({}, { locale: locale as never })}
           labelLang={field.label.lang ?? undefined}
+          className="sm:grid-cols-[minmax(5.5rem,2fr)_minmax(0,3fr)]"
         >
           <ul className="flex min-w-0 flex-wrap gap-x-3 gap-y-1" role="list">
             {field.statements.map((statement) => (
@@ -84,16 +91,18 @@ export function GameFactRow({
   labelLang,
   property,
   href,
+  className,
   children,
 }: {
   label: string;
   labelLang?: string | undefined;
   property?: string;
   href?: string | undefined;
+  className?: string | undefined;
   children: ReactNode;
 }) {
   return (
-    <FactRow data-property={property} label={label} labelLang={labelLang} href={href}>
+    <FactRow data-property={property} label={label} labelLang={labelLang} href={href} className={className}>
       <FactValue className="space-y-3">{children}</FactValue>
     </FactRow>
   );

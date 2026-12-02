@@ -114,9 +114,36 @@ records owner-wide certification, the six Books' home checkpoints and generation
 it requires the HTTP reader to select and finish on that exact Book view and compares full hits across pages
 while the engine has moved its shared alias and the worker is still waiting for the reply. It then checks
 explicit cursor restart at Book cutover, readable Detail, normal Create-to-Search visibility, a newly eligible
-predecessor and withdrawal with delayed indexing. These are acceptance assertions awaiting a native run.
+predecessor and withdrawal with delayed indexing.
 [HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
 [Original C receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
+
+The local PostgreSQL 19 and OpenSearch 3.10.1 correctness run reached the actual HTTP handler. After 30.2 s the
+second allocation still had no Book view. It had completed 128 of 20,480 owner/home frontiers with zero certified
+and one of six Books on its physical copy. All six Book homes already showed replay at head: the generation starts
+its replay checkpoint at the allocation's source cut, and population owns the data before that cut. The guest
+request returned `index_not_ready` in population bootstrap, before ranking. The tracked wall-time assertion
+was omitted only in the disposable correctness copy. The engine created G2 before deleting G1.
+[HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-correctness.log#L73)
+
+The traced repeat identified the replacement trigger. The ordinary worker allocated G1 with four owners before
+Community's authored Space tuple producer had published its native witness. Discovery emitted
+`retire-capability` once Space became ready. It then allocated G2 with five owners and restarted cold population.
+At 30 s, G2 had completed 2,176 of its 20,480 owner/home frontiers, with zero certified and no fixture Book visible.
+The independently observed retirement and replay inputs identify a cold lifecycle problem before ranking. A
+new deployment can establish the native producer before choosing its initial allocation. A compatible retained
+Book view can serve across a later rebuild while its existing source and disclosure fences still hold.
+[Worker trace](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-cold-transition.log#L74)
+· [Allocation witnesses](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-generation-timeline.jsonl)
+
+An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
+Book on its relation overflow marker even when its title and word count match and the requested tag is absent.
+The ranked Book traversal now consumes that raw ordinal if the current owner proves the predicate false.
+Unproved results, changing source anchors and a withdrawn selected hit still refuse disclosure. The native page
+must still close the original coverage and order before returning. A complete native HTTP traversal requires
+the cold allocation to become ready first.
+[Before](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-stable-wrong-tag-probe.log) ·
+[After](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-checked-nonmatch-probe.log)
 
 The next product decision and its acceptance controls are in the
 [common-family publication design](serving-design-derivation.md#common-family-publication).

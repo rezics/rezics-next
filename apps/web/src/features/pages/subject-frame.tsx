@@ -1,3 +1,4 @@
+import { BookReviewsContext } from './subject-community-view';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
@@ -377,9 +378,17 @@ type SubjectViewPageProps = Omit<ComponentProps<typeof SubjectPage>, 'heading' |
   label: string;
   actions?: ReactNode;
   nextHref?: string;
+  bookReviews?: boolean;
 };
 
-export function SubjectViewPage({ frame, label, actions, nextHref, ...page }: SubjectViewPageProps) {
+export function SubjectViewPage({
+  frame,
+  label,
+  actions,
+  nextHref,
+  bookReviews = false,
+  ...page
+}: SubjectViewPageProps) {
   const catalogueDetail = catalogueDetailView(page.page, page.view);
   // Full-page stream leaves already own their title and continuation. Multi-group documents still need a page title.
   const streams: { type: string; props: Record<string, unknown> }[] = [];
@@ -445,7 +454,9 @@ export function SubjectViewPage({ frame, label, actions, nextHref, ...page }: Su
         />
       ) : (
         <PageStreamHeadingContext value={ownHeading ? String(visibleStreams[0]!.props.id) : undefined}>
-          <SubjectPage {...page} framed />
+          <BookReviewsContext value={bookReviews}>
+            <SubjectPage {...page} framed />
+          </BookReviewsContext>
         </PageStreamHeadingContext>
       )}
       {nextHref && !ownContinuation ? (

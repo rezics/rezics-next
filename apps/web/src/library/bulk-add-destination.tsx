@@ -44,7 +44,7 @@ export function BulkAddDestination({
   }
   if (!current()) return null;
   return (
-    <form onSubmit={capture} aria-label={m.library_bulk_add_destination()} className="space-y-3 rounded-xl border p-3">
+    <form onSubmit={capture} aria-label={m.library_bulk_add_destination()} className="min-w-0 space-y-3">
       <h2 className="font-semibold">{m.library_bulk_add_destination()}</h2>
       <p>{m.library_bulk_add_loaded({ count: captured?.subjects.length ?? selection.subjects.length })}</p>
       <CollectionMoveChooser

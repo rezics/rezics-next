@@ -199,7 +199,7 @@ export function EmptySearchRecovery({
 
   return (
     <section aria-labelledby={headingId} className="mt-4">
-      <Empty className="border" role="status">
+      <Empty role="status">
         <EmptyHeader>
           <EmptyTitle id={headingId} className="text-base font-medium">
             {m.search_empty_recovery_heading({}, options)}

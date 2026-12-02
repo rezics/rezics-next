@@ -28,7 +28,7 @@ export function CollectionTransferReceiptPanel({
 }) {
   return (
     <section
-      className="space-y-3 rounded-xl border p-3"
+      className="min-w-0 space-y-3 border-t border-border pt-3"
       data-collection-transfer-receipt
       aria-labelledby="collection-transfer-receipt-heading"
     >

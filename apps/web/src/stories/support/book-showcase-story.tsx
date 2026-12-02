@@ -1,14 +1,7 @@
 import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
-import {
-  book,
-  bookEditions,
-  bookRealm,
-  bookSeries,
-  bookStoryLabels,
-  bookSummary,
-} from '../../kernel/fixtures/book-showcase';
+import { book, bookEditions, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -47,7 +40,7 @@ export function BookStory({
       accountId={member ? accounts.accounts[0]!.id : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
       path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
-      ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+      ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
     />
   );
 }
@@ -82,12 +75,8 @@ export async function bookReady(context: Context) {
     expect(image?.naturalWidth).toBeGreaterThan(0);
     expect(image?.currentSrc).toContain(`/media/${bookSummary(book.id, getLocale()).cover?.media}/webp-`);
   });
-  const facts = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-facts"]')!);
-  await expect(
-    facts.getByText(new RegExp(`^${bookStoryLabels.author!}$`, 'i'), { selector: 'dt' }),
-  ).toBeInTheDocument();
-  await expect(
-    facts.getAllByText(new RegExp(`^${bookStoryLabels.position!}$`, 'i'), { selector: 'dt' }).length,
-  ).toBeGreaterThan(0);
+  const facts = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-facts"]');
+  await expect(facts).toBeVisible();
+  await expect(facts?.querySelector('a[href*="/details"]')).toBeInTheDocument();
   await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
 }

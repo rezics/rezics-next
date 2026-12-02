@@ -103,7 +103,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
       role="article"
       aria-labelledby={titleId}
       data-discovery-card="tile"
-      className="flex h-full min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 text-sm text-card-foreground ring-1 ring-foreground/10"
+      className="flex h-full min-w-0 flex-col gap-2 py-3 text-sm"
     >
       <div className="flex min-w-0 items-center gap-3">
         {avatarVisual(avatar)}

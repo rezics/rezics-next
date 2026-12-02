@@ -16,6 +16,19 @@ export const gameDirector = { id: gameId(5), label: 'Mira Aoki' };
 export const gameComposer = { id: gameId(6), label: 'Jonas Vale' };
 export const gameSeries = { id: gameId(7), label: 'Stories from the North Quay' };
 export const gameSynopsisId = gameId(90);
+export const gameGallery = [
+  'North Quay at low tide',
+  'Repairing the lighthouse lamp',
+  'Following the harbour chart',
+  'The station by the cliff',
+  'Finding the missing lens',
+  'Checking the ferry schedule',
+  'Crossing the sea wall',
+  'Reading the keeper’s log',
+  'Walking the breakwater',
+  'The signal from the island',
+  'A quiet night on the quay',
+].map((title, index) => ({ id: gameId(2000 + index), title }));
 export const gameSource = 'https://north-quay.example/harbour-lights/catalogue';
 export const gameDefinitions = definitions.release as Release;
 export const gameDigest = definitions.digest;
@@ -64,6 +77,13 @@ function subject(n: number, type: string, label: string, rows: Statement[] = [],
   };
 }
 const primary = subject(1, 'schema:VideoGame', game.label, [
+  ...gameGallery.map(({ id, title }, index) =>
+    gameStatement('rezics:galleryImage', id, [
+      gameSnak('schema:position', String(index + 1)),
+      gameSnak('rezics:galleryImagePurpose', 'screenshot'),
+      gameSnak('rezics:galleryCaption', { language: 'en', text: title }),
+    ]),
+  ),
   gameStatement('schema:abstract', { language: 'en', document: gameSynopsisId, digest: synopsis.digest }),
   gameStatement('wdt:P178', gameStudio.id),
   gameStatement('wdt:P178', gameCoDeveloper.id),
@@ -75,9 +95,9 @@ const primary = subject(1, 'schema:VideoGame', game.label, [
   gameStatement('schema:gamePlatform', gameId(20)),
   gameStatement('schema:gamePlatform', gameId(21)),
   gameStatement('schema:gamePlatform', gameId(22)),
-  gameStatement('schema:inLanguage', 'en'),
-  gameStatement('schema:inLanguage', 'ja'),
-  gameStatement('schema:inLanguage', 'zh-Hant'),
+  ...['en', 'ja', 'zh-Hant', 'zh-Hans', 'ko', 'de', 'fr', 'es', 'it', 'pt-BR', 'nl'].map((language) =>
+    gameStatement('schema:inLanguage', language),
+  ),
   gameStatement('schema:datePublished', gameDate('2023-10-12')),
   gameStatement('schema:creativeWorkStatus', gameId(25)),
   gameStatement('wdt:P408', gameId(23)),
@@ -123,6 +143,11 @@ const concepts = [
   subject(30, 'skos:Concept', 'Physical game card'),
   subject(31, 'skos:Concept', 'Complete work'),
   subject(32, 'skos:Concept', 'Trial / prologue'),
+  subject(33, 'skos:Concept', 'Windows 10 (64-bit)'),
+  subject(34, 'skos:Concept', 'Ubuntu 22.04 (64-bit)'),
+  subject(35, 'skos:Concept', 'x86-64'),
+  subject(36, 'skos:Concept', 'Northbridge D2 processor class'),
+  subject(37, 'skos:Concept', 'Breakwater G4 graphics class'),
 ];
 const people = [
   subject(
@@ -180,7 +205,33 @@ export const gameAddon = subject(
   ],
   'A separate add-on story following Tariq on the winter ferry route. Requires the base game.',
 );
-primary.statements['rezics:expansionCounterpart'] = [gameStatement('rezics:expansionCounterpart', gameAddon.id)];
+const locations = ['Jetty', 'Boathouse', 'Cliff', 'Old Quarry', 'Market', 'Workshop', 'Salt Marsh', 'Signal Station'];
+const addOns = [
+  gameAddon,
+  ...Array.from({ length: 57 }, (_, index) => {
+    const location = locations[index % locations.length]!;
+    const activity = [
+      'Field Notes',
+      'Map Set',
+      'Soundwalk',
+      'Lighting Study',
+      'Logbook',
+      'Ferry Story',
+      'Island Sketches',
+      'Puzzle Set',
+    ][Math.floor(index / locations.length)]!;
+    return subject(
+      300 + index,
+      'wd:Q209163',
+      `Harbour Lights · ${location} ${activity}`,
+      [gameStatement('wdt:P8646', game.id)],
+      `A ${activity.toLowerCase()} from the ${location.toLowerCase()} in North Quay.`,
+    );
+  }),
+];
+primary.statements['rezics:expansionCounterpart'] = addOns.map(({ id }) =>
+  gameStatement('rezics:expansionCounterpart', id),
+);
 export const gameRelated = [
   subject(
     71,
@@ -297,6 +348,30 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
     delete item.statements['wdt:P178'];
     delete item.statements['schema:producer'];
   }
+  const unit = 'http://www.wikidata.org/entity/Q8799';
+  if (spec.platform === 20 || spec.platform === 22) {
+    item.statements['rezics:gameMinimumSystemRequirements'] = [
+      gameStatement('rezics:gameMinimumSystemRequirements', gameId(spec.platform), [
+        gameSnak('rezics:gameRequirementOperatingSystem', gameId(spec.platform === 20 ? 33 : 34)),
+        gameSnak('rezics:gameRequirementArchitecture', gameId(35)),
+        gameSnak('rezics:gameRequirementProcessor', gameId(36)),
+        gameSnak('rezics:gameRequirementGraphics', gameId(37)),
+        gameSnak('rezics:gameRequirementMemory', { amount: '+4294967296', unit }),
+        gameSnak('rezics:gameRequirementStorage', { amount: '+6000000000', unit }),
+      ]),
+    ];
+    if (spec.platform === 20)
+      item.statements['rezics:gameRecommendedSystemRequirements'] = [
+        gameStatement('rezics:gameRecommendedSystemRequirements', gameId(spec.platform), [
+          gameSnak('rezics:gameRequirementOperatingSystem', gameId(33)),
+          gameSnak('rezics:gameRequirementArchitecture', gameId(35)),
+          gameSnak('rezics:gameRequirementProcessor', gameId(36)),
+          gameSnak('rezics:gameRequirementGraphics', gameId(37)),
+          gameSnak('rezics:gameRequirementMemory', { amount: '+8589934592', unit }),
+          gameSnak('rezics:gameRequirementStorage', { amount: '+6000000000', unit }),
+        ]),
+      ];
+  }
   item.aliases = { en: [spec.name] };
   return item;
 });
@@ -308,7 +383,7 @@ export const gameSubjects = [
   ...concepts,
   ...gameCharacters,
   ...gameContents,
-  gameAddon,
+  ...addOns,
   ...gameRelated,
   ...gameReleases,
   subject(7, 'wd:Q7725310', gameSeries.label, [], 'Independent stories set around North Quay.'),

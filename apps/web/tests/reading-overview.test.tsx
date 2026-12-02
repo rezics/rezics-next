@@ -336,7 +336,10 @@ test.each([
     expect(subjectTabs(fixture.page).find(({ view }) => view === 'reviews')?.count).toEqual(
       count === undefined ? undefined : { value: length, relation: next ? 'lower_bound' : 'exact' },
     );
-    if (count !== undefined) expect(section).toContain(`>${count}</span>`);
+    if (count !== undefined)
+      expect(section).toContain(
+        m.subject_book_review_window({ first: '1', last: String(visible), count: String(count) }),
+      );
     expect(requests.map(({ pathname }) => pathname)).toEqual(['/v1/accounts']);
   },
 );

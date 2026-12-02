@@ -1,14 +1,18 @@
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 
 /** A bounded plain excerpt has no clipped links or spoiler text. The complete rich document stays intact. */
-export function documentExcerpt(document: DocumentSnapshot, limit = 420): { text: string; complete: boolean } {
+export function documentExcerpt(
+  document: DocumentSnapshot,
+  limit = 420,
+  { maxParagraphs = 2, paragraphSeparator = ' ', plain = false } = {},
+): { text: string; complete: boolean } {
   // One complete code point past the limit lets segmentation see a joining mark, even across text nodes.
   const probeLimit = limit + 2;
   let text = '';
   let complete = true;
   let paragraphs = 0;
   function visit(node: DocumentNode): void {
-    if (text.length >= probeLimit || paragraphs > 2) {
+    if (text.length >= probeLimit || paragraphs > maxParagraphs) {
       complete = false;
       return;
     }
@@ -16,6 +20,7 @@ export function documentExcerpt(document: DocumentSnapshot, limit = 420): { text
       complete = false;
       return;
     }
+    if (plain && node.marks?.length) complete = false;
     if (node.type === 'text') {
       const content = node.text ?? '';
       const remaining = probeLimit - text.length;
@@ -25,12 +30,12 @@ export function documentExcerpt(document: DocumentSnapshot, limit = 420): { text
     }
     if (node.type === 'paragraph') {
       paragraphs += 1;
-      if (paragraphs > 2) {
+      if (paragraphs > maxParagraphs) {
         complete = false;
         return;
       }
-      if (text) text += ' ';
-    } else if (node.type === 'hardBreak') text += ' ';
+      if (text) text += paragraphSeparator;
+    } else if (node.type === 'hardBreak') text += paragraphSeparator === ' ' ? ' ' : '\n';
     else if (node.type !== 'doc') {
       complete = false;
       return;
@@ -38,7 +43,7 @@ export function documentExcerpt(document: DocumentSnapshot, limit = 420): { text
     const children = node.content ?? [];
     for (const [index, child] of children.entries()) {
       visit(child);
-      if (text.length >= probeLimit || paragraphs > 2) {
+      if (text.length >= probeLimit || paragraphs > maxParagraphs) {
         if (index < children.length - 1) complete = false;
         break;
       }

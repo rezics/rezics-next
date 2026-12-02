@@ -60,7 +60,7 @@ export function CreatorPaymentAttestationFormView({
       <StatementPayment statement={statement} locale={locale} />
       {(statement.state === 'open' || attempt.request) && (
         <form
-          className="space-y-4 rounded-xl border bg-card p-5 text-card-foreground"
+          className="space-y-4 border-t border-border pt-4"
           aria-labelledby={`${fieldId}-heading`}
           onSubmit={(event) => {
             event.preventDefault();

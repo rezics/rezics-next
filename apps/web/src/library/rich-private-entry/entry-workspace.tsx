@@ -151,7 +151,7 @@ export function EntryWorkspace({
   }
 
   return (
-    <section aria-labelledby="rich-private-entry-heading" className="mt-5 rounded-lg border p-4 sm:p-5">
+    <section aria-labelledby="rich-private-entry-heading" className="mt-5">
       {applications}
       <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
@@ -200,14 +200,18 @@ export function EntryWorkspace({
 
           {annotation.savedEntry ? <AnnotationSaved entry={annotation.savedEntry} /> : null}
           {annotation.localOutcome ? (
-            <p role="status" className="rounded-md border p-3 text-sm">
+            <p role="status" className="text-sm">
               {annotation.localOutcome === 'unchanged'
                 ? m.library_annotation_no_change()
                 : m.library_annotation_discarded()}
             </p>
           ) : null}
           {annotation.pending ? (
-            <div className="space-y-2 rounded-md border p-3" role="status" aria-live="polite">
+            <div
+              className={annotation.uncertain ? 'space-y-2 rounded-md border p-3' : 'space-y-2'}
+              role="status"
+              aria-live="polite"
+            >
               <p>{annotation.uncertain ? m.library_rich_entry_uncertain() : m.library_annotation_saving()}</p>
               <p className="text-sm text-muted-foreground">{m.library_annotation_pending_help()}</p>
               {annotation.uncertain ? (
@@ -298,12 +302,12 @@ export function EntryWorkspace({
           ) : entry.sourceObservations.length === 0 ? (
             <p>{m.library_rich_entry_no_sources()}</p>
           ) : (
-            <ul className="space-y-3">
+            <ul role="list" className="divide-y divide-border">
               {entry.sourceObservations.map((observation) => {
                 const identity = observation.provider + '\u0000' + observation.recordId;
                 const open = source.editorKey === identity;
                 return (
-                  <li key={observation.provider + ':' + observation.recordId} className="min-w-0 rounded-md border p-3">
+                  <li key={observation.provider + ':' + observation.recordId} className="min-w-0 py-3">
                     <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                       <div className="min-w-0 sm:col-span-2">
                         <dt className="text-sm font-medium">{m.library_rich_entry_privacy()}</dt>
@@ -358,7 +362,7 @@ export function EntryWorkspace({
           )}
 
           {source.factsReady && source.editorKey && source.baseline && !source.displayed ? (
-            <div className="rounded-md border p-3">{correctionEditor(source.baseline, null)}</div>
+            <div className="border-t border-border pt-3">{correctionEditor(source.baseline, null)}</div>
           ) : null}
         </aside>
       </div>

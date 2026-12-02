@@ -171,7 +171,7 @@ function PerformanceHost({ kind }: { kind: Case }) {
         if (element) runs.set(element, run);
       }}
     >
-      <div className="max-h-[70vh] overflow-auto border p-3">
+      <div className="max-h-[70vh] overflow-auto p-3">
         <RichTextEditor
           value={value}
           label="Measured chapter"

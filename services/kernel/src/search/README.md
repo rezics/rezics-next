@@ -2419,6 +2419,10 @@ lock remains exclusive for erasure, retirement, publication, repair and receivin
 drains existing shared writers before subsequently admitted homes can send. A failed lock response retires
 the session, releasing any locks the native server acquired.
 
+The writer checks the copy high water and retains the exact pending intent in one native statement under
+that custody. A refused statement returns the existing position, revision and deletion or settlement state
+for the normal replay decision. A settled replay still needs the identical visible winner.
+
 The ordinary writer owns native admission, dispatch, uncertainty and settlement. Generation publication and
 erasure share one target fence. A registration replay may confirm the exact stored definition and incarnation while
 the fence is held. Creating registrations, observations, prepared rows, segments, reader references or new writer

@@ -1,6 +1,10 @@
 import type { CommunityAmbient } from './ambient.ts';
+import { CommandUnavailableError } from '../access/unavailable.ts';
 import { registerDiscoveryWork } from './discovery-register.ts';
-import { publishNativeSpaceDiscoveryWitness } from './space-discovery-publisher.ts';
+import {
+  publishNativeSpaceDiscoveryWitness,
+  registerNativeSpaceDiscoveryTupleProducer,
+} from './space-discovery-publisher.ts';
 import {
   initializeSpaceDiscoveryDependencies,
   nextSpaceDiscoveryDependencyInstall,
@@ -191,6 +195,16 @@ const SPACE_DEPENDENCY_UPKEEP = 'community.space-dependencies.upkeep';
  * recovery carry locators only; the durable owner frontier decides completion.
  */
 async function registerSpaceDiscoveryDependencies(context: WorkContext): Promise<void> {
+  // Register authored provenance before Search starts choosing its physical population.
+  // Native upkeep still owns the installation census, tuple repairs and recovery.
+  if (!context.drainOriginals) {
+    try {
+      await registerNativeSpaceDiscoveryTupleProducer(context.pool);
+    } catch (error) {
+      if (!(error instanceof CommandUnavailableError)) throw error;
+      // A fenced or busy native command can be retried by the existing upkeep.
+    }
+  }
   const drain = DBOS.registerStep((key: SpaceDiscoveryFrontier) => drainSpaceDiscoveryFrontier(context.pool, key), {
     name: 'community.space-dependencies.drain',
     ...COMMAND_STEP_RETRIES,

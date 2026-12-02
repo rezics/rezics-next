@@ -41,7 +41,7 @@ export function ArchiveEntryWorkspace({
       <header className="space-y-3">{header}</header>
       {areaNavigation}
       {status}
-      <div className="rounded-lg border p-4">{upload}</div>
+      <div className="min-w-0">{upload}</div>
       {scope}
       {inventory}
       {beforeBodyActions}
@@ -67,8 +67,7 @@ export function ArchiveEntryRecordLayout({ context, operation }: { context: Reac
   return (
     <article
       className={
-        'grid min-w-0 gap-4 rounded-lg border p-4 ' +
-        (hasContext ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start' : '')
+        'grid min-w-0 gap-4 ' + (hasContext ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start' : '')
       }
     >
       {hasContext ? <div className="min-w-0 space-y-3">{context}</div> : null}

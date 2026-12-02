@@ -1,16 +1,16 @@
 import {
-  definedViews,
   PAGE_GLOBAL_CONTEXT,
   planReads,
   platformRegistry,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
 import { fromPlainText } from '@rezics/document';
+import gameGalleryMedia from '../fixtures/game-gallery-media.json';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import {
   game,
@@ -18,6 +18,8 @@ import {
   gameId,
   gameDefinitions,
   gameDigest,
+  gameGallery,
+  gameSource,
   gameSubjects,
   gameSubjectMap,
   gameSubjectRead,
@@ -38,7 +40,13 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
-export type GameShowcaseState = 'rich' | 'sparse' | 'release-failure' | 'release-withheld' | 'review-failure';
+export type GameShowcaseState =
+  | 'rich'
+  | 'sparse'
+  | 'release-failure'
+  | 'release-withheld'
+  | 'review-failure'
+  | 'gallery-failure';
 let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
 const entries = new Map<string, { state: string; revision: number }>();
@@ -81,59 +89,74 @@ const discussionTitles = [
   'The lamp-room puzzle: hints before answers',
   'Our next community replay',
 ];
-function threads(
-  kind: 'review' | 'discussion',
+const reviewCount = 4257;
+const reviewUnits = (index: number) => 15 + (index % 5);
+const reviewHistogram = Array.from({ length: 21 }, (_, unit) =>
+  unit >= 15 && unit <= 19 ? Math.floor((reviewCount + 4 - (unit - 15)) / 5) : 0,
+);
+const reviewMean = reviewHistogram.reduce((sum, count, unit) => sum + count * unit, 0) / reviewCount;
+
+type GameThreadKind = 'review' | 'discussion';
+function threadCount(kind: GameThreadKind, subjectId: string) {
+  const type = gameSubjectMap.get(subjectId)?.type;
+  if (!type || !['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].includes(type) || subjectId === gameSparse.id)
+    return 0;
+  return subjectId === game.id ? (kind === 'review' ? reviewCount : discussionTitles.length) : 1;
+}
+
+function threadAt(
+  kind: GameThreadKind,
   subjectId: string,
   member: boolean,
-): ReturnType<typeof communityThread>[] {
+  index: number,
+): ReturnType<typeof communityThread> {
   const item = gameSubjectMap.get(subjectId)!;
-  if (!['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].includes(item.type) || subjectId === gameSparse.id) return [];
   const primary = subjectId === game.id;
-  const titles = primary
+  const title = primary
     ? kind === 'review'
-      ? gameReviewTitles
-      : discussionTitles
-    : [kind === 'review' ? `Playing ${item.labels.en}` : `Questions about ${item.labels.en}`];
-  const identity = 1000000 + Number(subjectId.slice(-12)) * 1000 + (kind === 'review' ? 0 : 100);
-  return titles.map((title, index) => {
-    const base = communityThread(kind, false, { id: subjectId, label: item.labels.en! });
-    const id = gameId(identity + index);
-    return {
-      ...base,
-      id,
-      title,
+      ? (gameReviewTitles[index] ?? `${gameReviewTitles[index % gameReviewTitles.length]} · Player ${index + 1}`)
+      : discussionTitles[index]!
+    : kind === 'review'
+      ? `Playing ${item.labels.en}`
+      : `Questions about ${item.labels.en}`;
+  const identity = 1000000 + Number(subjectId.slice(-12)) * 50000 + (kind === 'review' ? 0 : 25000);
+  const base = communityThread(kind, false, { id: subjectId, label: item.labels.en! });
+  const id = gameId(identity + index);
+  return {
+    ...base,
+    id,
+    title,
+    licence: 'CC0-1.0',
+    firstPost: {
+      id: gameId(identity + 10000 + index),
+      threadId: id,
+      route: 1,
+      authorId: communityAuthor.id,
+      boardId: base.boardId,
+      parentId: null,
+      subjectIds: [subjectId],
+      visibility: 'published',
+      securityRevision: '1',
+      createdAt: base.createdAt,
+      revisedAt: null,
+      mediaIds: [],
+      revisionId: gameId(identity + 20000 + index),
       licence: 'CC0-1.0',
-      firstPost: {
-        id: gameId(identity + 200 + index),
-        threadId: id,
-        route: 1,
-        authorId: communityAuthor.id,
-        boardId: base.boardId,
-        parentId: null,
-        subjectIds: [subjectId],
-        visibility: 'published',
-        securityRevision: '1',
-        createdAt: base.createdAt,
-        revisedAt: null,
-        mediaIds: [],
-        revisionId: gameId(identity + 400 + index),
-        licence: 'CC0-1.0',
-        body: fromPlainText(
-          kind === 'review'
-            ? primary
-              ? reviewBodies[index % reviewBodies.length]!
-              : `This review concerns ${item.labels.en}, not every release of the work. ${item.descriptions.en} The quiet exploration and careful sound design are the highlights of this synthetic playthrough.`
-            : `${title} Please name your exact release and language when comparing versions. Keep story spoilers marked so new players can join the conversation.`,
-          'blocks',
-        ),
-        sha256: 'a'.repeat(64),
-        availability: 'available',
-        voteCitation: kind === 'review' ? { questionId: QUESTION, units: 15 + (index % 5), revision: 1 } : null,
-      },
-      reactions: { like: 12 + index, insightful: 3 + index },
-      viewerReaction: member ? 'like' : null,
-    };
-  });
+      body: fromPlainText(
+        kind === 'review'
+          ? primary
+            ? reviewBodies[index % reviewBodies.length]!
+            : `This review concerns ${item.labels.en}, not every release of the work. ${item.descriptions.en} The quiet exploration and careful sound design are the highlights of this synthetic playthrough.`
+          : `${title} Please name your exact release and language when comparing versions. Keep story spoilers marked so new players can join the conversation.`,
+        'blocks',
+      ),
+      sha256: 'a'.repeat(64),
+      availability: 'available',
+      voteCitation: kind === 'review' ? { questionId: QUESTION, units: reviewUnits(index), revision: 1 } : null,
+    },
+    reactions: { like: 12 + index, insightful: 3 + index },
+    viewerReaction: member ? 'like' : null,
+  };
 }
 const collectionMembers = [game.id, gameId(71), gameId(72)];
 function collections() {
@@ -189,6 +212,25 @@ function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string) {
     next: offset + page.length < rows.length ? `game:${node}:${offset + page.length}` : null,
   };
 }
+function threadWindow(
+  kind: GameThreadKind,
+  id: string,
+  member: boolean,
+  limit: number,
+  node: string,
+  cursor: string | undefined,
+  place: string,
+) {
+  const total = place === GLOBAL ? threadCount(kind, id) : 0;
+  const offset = cursor?.startsWith(`game:${node}:`) ? Number(cursor.split(':').at(-1)) : 0;
+  const size = Math.min(limit, Math.max(0, total - offset));
+  return {
+    rows: Array.from({ length: size }, (_, index) => threadAt(kind, id, member, offset + index)),
+    next: offset + size < total ? `game:${node}:${offset + size}` : null,
+    count: { value: total, exact: true },
+  };
+}
+
 export function gameRelationPage(
   id: string,
   property: string,
@@ -232,8 +274,7 @@ type Options = {
 export function gameShowcasePage(id = game.id, view: View = 'overview', options: Options = {}): SubjectPageData {
   const locale = options.locale ?? 'en';
   const item = gameSubjectMap.get(id)!;
-  const target = { type: item.type, bases: gameDefinitions.types[item.type]!.bases };
-  const resolved = resolveView(profile, target, view)!;
+  const { resolved, views } = resolveCatalogueSubjectView(profile, gameDefinitions, item.type, view)!;
   const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } };
   const plan = planReads(platformRegistry, resolved.document, {
     subject: id,
@@ -242,7 +283,6 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
   });
   const reads: SubjectPageData['reads'] = {};
   const selected = options.continuation ? plan.nodes[options.continuation.node] : undefined;
-  const sparse = id === gameSparse.id;
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
@@ -260,15 +300,21 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
         body: gameRelationPage(id, read.property, read.kind === 'links', locale, read.limit, read.cursor),
       };
     } else if (read.kind === 'subjectThreads') {
-      const page = windowOf(
-        sparse || read.place !== GLOBAL ? [] : threads(read.threadKind, id, options.member ?? false),
+      const page = threadWindow(
+        read.threadKind,
+        id,
+        options.member ?? false,
         read.limit,
         node,
         read.cursor,
+        read.place,
       );
       reads[key] = {
         status: 200,
-        body: communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.rows, page.next, read.place),
+        body: {
+          ...communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.rows, page.next, read.place),
+          count: page.count,
+        },
       };
     } else if (read.kind === 'collections') {
       const page = windowOf(subjectCollections(id), read.limit, node);
@@ -281,7 +327,7 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
     document: resolved.document,
-    views: definedViews(profile, target),
+    views,
     reads,
     catalogue: { state: 'released', type: item.type, digest: gameDigest, definitions: gameDefinitions },
     ...(options.continuation ? { continuation: options.continuation } : {}),
@@ -348,6 +394,43 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     : { status: 404, code: 'not_found' };
 };
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/media/presentations',
+    story: async ({ request }) => {
+      const input: { ids?: string[] } = await request.json();
+      if (!input.ids?.length || input.ids.some((id) => !gameGallery.some((entry) => entry.id === id))) return;
+      if (scenario === 'gallery-failure' && !failures.has('gallery')) {
+        failures.add('gallery');
+        return { status: 503, code: 'dependency_unavailable' };
+      }
+      return {
+        status: 200,
+        images: input.ids.map((id) => {
+          const index = gameGallery.findIndex((entry) => entry.id === id);
+          return {
+            id,
+            containerId: game.id,
+            digest: gameGalleryMedia[index]!.digest,
+            width: 960,
+            height: 540,
+            variants: [
+              { format: 'webp', width: 480, height: 270 },
+              { format: 'webp', width: 960, height: 540 },
+            ],
+            placeholder: null,
+            focalPoint: null,
+            credit: {
+              rightsHolder: 'REZICS Harbour Lights fixture',
+              license: 'CC0-1.0',
+              obligations: [],
+              via: { name: gameGallery[index]!.title, url: gameSource },
+            },
+          };
+        }),
+      };
+    },
+  },
   { method: 'POST', path: '/v1/pages:read', story: pageAnswer },
   {
     method: 'GET',
@@ -411,6 +494,21 @@ export const routes: FakeRoute[] = [
   })),
   {
     method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/figure$/,
+    story: ({ match }) => {
+      const id = match?.[1];
+      if (!isGameShowcase(id)) return;
+      const { figure } =
+        ratingsFixtures[id === gameSparse.id ? 'subject-ratings-empty' : 'subject-ratings-global'].preview;
+      return {
+        status: 200,
+        figure:
+          id === game.id ? { ...figure, count: reviewCount, mean: reviewMean / 2, score: reviewMean / 2 } : figure,
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/ratings$/,
     story: ({ request, match }) => {
       const id = match?.[1];
@@ -422,13 +520,20 @@ export const routes: FakeRoute[] = [
         status: 200,
         ...figure,
         subject: id,
-        figures: (populations.length ? populations : [GLOBAL]).map(
-          (population) =>
-            figure.figures.find((row) => row.population === population) ?? {
-              population,
-              count: 0,
-              freshness: { asOf: null, updating: false },
-            },
+        figures: (populations.length ? populations : [GLOBAL]).map((population) =>
+          id === game.id && population === GLOBAL
+            ? {
+                population,
+                count: reviewCount,
+                mean: reviewMean,
+                histogram: reviewHistogram,
+                freshness: { asOf: null, updating: false },
+              }
+            : (figure.figures.find((row) => row.population === population) ?? {
+                population,
+                count: 0,
+                freshness: { asOf: null, updating: false },
+              }),
         ),
       };
     },
@@ -450,23 +555,21 @@ export const routes: FakeRoute[] = [
         failures.add('reviews');
         return { status: 503, code: 'dependency_unavailable' };
       }
-      const page = windowOf(
-        id === gameSparse.id || (query.get('place') ?? GLOBAL) !== GLOBAL
-          ? []
-          : threads(kind, id, request.headers.has('authorization')),
+      if (kind !== 'review' && kind !== 'discussion') return;
+      const place = query.get('place') ?? GLOBAL;
+      const page = threadWindow(
+        kind,
+        id,
+        request.headers.has('authorization'),
         Number(query.get('limit') ?? 6),
         kind,
         query.get('cursor') ?? undefined,
+        place,
       );
       return {
         status: 200,
-        ...communityThreadPage(
-          kind,
-          { id, label: gameSubjectMap.get(id)!.labels.en! },
-          page.rows,
-          page.next,
-          query.get('place') ?? GLOBAL,
-        ),
+        ...communityThreadPage(kind, { id, label: gameSubjectMap.get(id)!.labels.en! }, page.rows, page.next, place),
+        count: page.count,
       };
     },
   },
@@ -490,10 +593,13 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
     story: ({ request, match }) => {
       const member = request.headers.has('authorization');
-      const thread = gameSubjects
-        .flatMap((item) => [...threads('review', item.id, member), ...threads('discussion', item.id, member)])
-        .find((row) => row.id === match?.[1]);
-      if (!thread) return;
+      const address = match?.[1];
+      const ordinal = Number(address?.slice(-12)) - 1000000;
+      const owner = gameId(Math.floor(ordinal / 50000));
+      const kind = ordinal % 50000 < 25000 ? 'review' : 'discussion';
+      const index = ordinal % 25000;
+      if (ordinal < 0 || index >= threadCount(kind, owner) || gameId(ordinal + 1000000) !== address) return;
+      const thread = threadAt(kind, owner, member, index);
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
       const page = authoredReadingPage(

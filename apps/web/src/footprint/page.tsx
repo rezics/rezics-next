@@ -151,7 +151,7 @@ function RecordForm({
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="min-w-0 space-y-4 border-b border-border pb-5">
       <h2 className="text-xl font-semibold">{current ? m.footprint_edit() : m.footprint_add()}</h2>
       <RolePickers value={selection} change={setSelection} disabled={busy} />
       <label className="grid gap-1">
@@ -465,17 +465,15 @@ export function FootprintPage({
         )}
       </div>
       {editor && (
-        <section className="rounded-lg border p-4">
-          <RecordForm
-            key={editor === 'new' ? 'new' : editor.id}
-            current={editor === 'new' ? null : editor}
-            initial={selected(editor === 'new' ? address : editor, titles)}
-            busy={busy}
-            {...(address.progressSessionId ? { progressSessionId: address.progressSessionId } : {})}
-            onSave={(command) => void apply(command)}
-            onClose={() => setEditor(null)}
-          />
-        </section>
+        <RecordForm
+          key={editor === 'new' ? 'new' : editor.id}
+          current={editor === 'new' ? null : editor}
+          initial={selected(editor === 'new' ? address : editor, titles)}
+          busy={busy}
+          {...(address.progressSessionId ? { progressSessionId: address.progressSessionId } : {})}
+          onSave={(command) => void apply(command)}
+          onClose={() => setEditor(null)}
+        />
       )}
       {failure && (
         <div role="alert" className="flex flex-wrap items-center gap-2">

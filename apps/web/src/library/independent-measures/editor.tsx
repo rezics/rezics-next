@@ -156,7 +156,7 @@ export function IndependentMeasuresEditor({
         </p>
       </div>
       {correctionUnits.length ? <p role="alert">{m.library_progress_measures_correction()}</p> : null}
-      <div className="space-y-4">
+      <div className="space-y-4 divide-y divide-border">
         {measures.map((measure) => {
           const draft = drafts.find((item) => item.unit === measure.unit) ?? {
             unit: measure.unit,
@@ -173,8 +173,8 @@ export function IndependentMeasuresEditor({
           const savedId = `${fieldId}-saved`;
           const intentId = `${fieldId}-intent`;
           return (
-            <fieldset key={measure.unit} className="min-w-0 space-y-3 rounded-xl border border-border p-4">
-              <legend className="h-auto max-w-full px-1 text-sm font-medium [overflow-wrap:anywhere]">
+            <fieldset key={measure.unit} className="min-w-0 space-y-3 pb-4 last:pb-0">
+              <legend className="h-auto max-w-full text-sm font-medium [overflow-wrap:anywhere]">
                 {measure.primary ? m.library_progress_measure_primary() : m.library_progress_measure_additional()}:{' '}
                 <span>{measure.label}</span>
               </legend>

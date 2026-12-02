@@ -1,0 +1,26 @@
+.stage [data-slot='gallery'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stage [data-slot='gallery'] > div {
+  grid-column-start: 1;
+}
+
+.stage [data-slot='gallery'] > div:first-child:not([role='group']) {
+  grid-row-start: 2;
+}
+
+.stage [data-slot='gallery'] > div[role='group'] {
+  grid-row-start: 1;
+}
+
+.stage [data-slot='subject-artwork']:not(:has(img)) {
+  display: grid;
+  aspect-ratio: 16 / 9;
+  place-content: center;
+  justify-items: center;
+  border-radius: var(--radius);
+  background-color: var(--muted);
+  padding-inline: 1rem;
+  text-align: center;
+}

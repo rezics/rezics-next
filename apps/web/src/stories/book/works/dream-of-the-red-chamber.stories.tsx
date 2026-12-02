@@ -8,6 +8,9 @@ import { m } from '../../../paraglide/messages.js';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { atView } from '../../support/book-showcase-story';
 
+const openingReview = 'A family seen from inside its household';
+const openingTail = /The household looks different when the poems lead the way/;
+
 const meta = {
   title: 'Book/Works/Dream of the Red Chamber',
   parameters: {
@@ -26,7 +29,25 @@ type Story = StoryObj<typeof meta>;
 export const Home: Story = {
   parameters: { __id: 'pages-library-books--rich-member' },
   render: () => <ClassicBookStory />,
-  play: classicBookReady(),
+  play: async (context) => {
+    await classicBookReady()(context);
+    const canvas = within(context.canvasElement);
+    const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const reviews = within(community);
+    const articles = reviews.getAllByRole('article');
+    await expect(articles).toHaveLength(10);
+    await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
+      m.subject_book_review_window({ first: '1', last: '10', count: '10+' }),
+    );
+    await expect(community.querySelector('details[open]')).toBeNull();
+    const first = within(articles[0]!);
+    await expect(first.getByRole('link', { name: openingReview })).toBeVisible();
+    await expect(first.getByText(m.subject_summary_expand(), { exact: true })).toBeVisible();
+    const short = reviews.getByRole('link', { name: 'A slower second reading helped' }).closest('article')!;
+    await expect(within(short).getByText(m.subject_summary_expand(), { exact: true })).not.toBeVisible();
+    const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
+    await expect(articles[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
 };
 
 export const Contents: Story = {
@@ -91,6 +112,31 @@ export const ChangeBookLanguage: Story = {
     await expect(about).toHaveTextContent(classicBook(frontPageClassic).synopsis['zh-Hant']!);
     await expect(about).not.toHaveTextContent(/English \(en\)|\(zh-Hant\)/);
     await expect(more).toHaveFocus();
+  },
+};
+
+export const CommunityReviewInteraction: Story = {
+  name: 'Interaction · read and close one community review',
+  tags: ['interaction'],
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await Home.play!(context);
+    const community = within(context.canvasElement).getByRole('region', { name: m.subject_book_community_reviews() });
+    const [first, second] = within(community).getAllByRole('article');
+    const row = within(first!);
+    const body = first!.querySelector('[data-slot="native-text-disclosure"]')!;
+    const detail = body.querySelector('details')!;
+    const full = within(detail.querySelector<HTMLElement>('div')!);
+    await expect(full.getByText(openingTail)).not.toBeVisible();
+    const summary = detail.querySelector('summary')!;
+    await userEvent.click(row.getByText(m.subject_summary_expand(), { exact: true }));
+    await expect(detail).toHaveAttribute('open');
+    await expect(summary).toHaveFocus();
+    await expect(full.getByText(openingTail)).toBeVisible();
+    await expect(second!.querySelector('details[open]')).toBeNull();
+    await userEvent.click(row.getByText(m.subject_summary_collapse(), { exact: true }));
+    await expect(detail).not.toHaveAttribute('open');
+    await expect(full.getByText(openingTail)).not.toBeVisible();
   },
 };
 

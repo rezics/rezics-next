@@ -167,11 +167,11 @@ function Operand({
         {label}
       </h2>
       {ids.length > 0 && (
-        <ul className="space-y-2">
+        <ul role="list" className="divide-y divide-border">
           {ids.map((id, index) => {
             const selected = resolved[id.toLowerCase()];
             return (
-              <li key={`${index}:${id}`} className="flex items-center justify-between gap-2 rounded-md border p-2">
+              <li key={`${index}:${id}`} className="flex min-w-0 items-center justify-between gap-2 py-2">
                 <input type="hidden" name={kind} value={id} />
                 <span className="min-w-0 break-words" dir="auto">
                   {selected ? (

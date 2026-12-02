@@ -1,0 +1,27 @@
+{
+  "body": {
+    "version": "rezics-document-v1",
+    "profile": "text",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null,
+            "id": "0193a000-0000-7000-8000-000000009100",
+            "lang": null,
+            "dir": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "During the observatory’s summer closure, the night bus driver finds an unstamped letter on the last seat. Before dawn she follows the clues along the coastal route, asking its early risers who might be waiting for news."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "digest": "03b967383e8f5916f7f87cfd684fa4035691c31301d4d93b8bc392c5c9bf6664"
+}
