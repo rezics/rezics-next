@@ -1,4 +1,4 @@
-import type { KernelClient, SubjectRead } from '@rezics/client';
+import type { KernelClient, SubjectLinksResponse, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { encodedBytes } from '../release-fidelity/encoding';
@@ -88,11 +88,11 @@ function fact(statement: Statement): SoftwareFact {
     id: statement.id,
     value: statement.value,
     sources: statement.references.flatMap(({ hash, parts }) => {
-      const revision = parts.find(({ property, value }) => property.id === 'schema:version' && value.type === 'value')
-        ?.value.content;
+      const revision = parts.find(({ property }) => property.id === 'schema:version')?.value;
+      const citedRevision = revision?.type === 'value' && typeof revision.content === 'string' ? revision.content : '';
       return parts.flatMap(({ property, value }) => {
         const url = property.id === 'schema:url' && value.type === 'value' ? sourceUrl(value.content) : undefined;
-        return url ? [{ hash, url, ...(typeof revision === 'string' && revision ? { revision } : {}) }] : [];
+        return url ? [{ hash, url, ...(citedRevision ? { revision: citedRevision } : {}) }] : [];
       });
     }),
   };
@@ -223,42 +223,85 @@ export async function readSoftwareReleaseHistory(
         ...(cursor !== undefined ? { cursor } : {}),
       },
     });
-    if (result.status === 400 && cursor !== undefined) return { state: 'restart' };
-    if (result.status !== 200 || !result.data) return { state: concealed(result.status) ? 'withheld' : 'unavailable' };
-    const { data } = result;
-    if (
-      data.links.length > softwareHistoryLimit ||
-      encodedBytes(data) > maxWindowBytes ||
-      (data.next !== null && (!validCursor(data.next) || data.next === cursor))
-    )
-      return { state: 'unavailable' };
-    if (!data.freshness.caught_up) return { state: 'preparing' };
-    const rows: Extract<SoftwareHistory, { state: 'ready' }>['rows'] = [];
-    const seen = new Set<string>();
-    for (const { assertion, property, subject: holder, statement, summary } of data.links) {
-      if (
-        !assertion ||
-        !summary?.label ||
-        !uuid.test(holder) ||
-        !uuid.test(statement) ||
-        summary.id !== holder ||
-        !isA(definitions, summary.type, softwareReleaseType) ||
-        property !== releaseOfSoftware ||
-        assertion.id !== statement ||
-        assertion.property.id !== releaseOfSoftware ||
-        assertion.value.type !== 'value' ||
-        assertion.value.content !== subject.id ||
-        seen.has(statement)
-      )
-        continue;
-      const release = destination(holder, { text: summary.label.value, lang: summary.label.language });
-      if (!release) continue;
-      seen.add(statement);
-      rows.push({ statement, release });
-    }
-    return { state: 'ready', rows, next: data.next, partial: data.partial === true || rows.length < data.links.length };
+    return projectSoftwareReleaseHistory(result.data, {
+      definitions,
+      application: subject.id,
+      status: result.status,
+      ...(cursor !== undefined ? { cursor } : {}),
+    });
   } catch {
     options.signal?.throwIfAborted();
     return { state: 'unavailable' };
   }
+}
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Read the native window carried by a Subject View or the direct Semantic endpoint. */
+export function projectSoftwareReleaseHistory(
+  body: unknown,
+  {
+    definitions,
+    application,
+    status = 200,
+    cursor,
+    limit = softwareHistoryLimit,
+  }: {
+    definitions: Definitions;
+    application: string;
+    status?: number | undefined;
+    cursor?: string | undefined;
+    limit?: number | undefined;
+  },
+): SoftwareHistory {
+  if (status === 400 && cursor !== undefined) return { state: 'restart' };
+  if (status !== 200) return { state: concealed(status) ? 'withheld' : 'unavailable' };
+  if (
+    !uuid.test(application) ||
+    !record(body) ||
+    !Array.isArray(body.links) ||
+    body.links.length > limit ||
+    !record(body.freshness) ||
+    typeof body.freshness.caught_up !== 'boolean' ||
+    (body.next !== null && (!validCursor(body.next) || body.next === cursor)) ||
+    encodedBytes(body) > maxWindowBytes
+  )
+    return { state: 'unavailable' };
+  if (!body.freshness.caught_up) return { state: 'preparing' };
+  const data = body as SubjectLinksResponse;
+  const rows: Extract<SoftwareHistory, { state: 'ready' }>['rows'] = [];
+  const seen = new Set<string>();
+  for (const row of data.links) {
+    if (!record(row)) continue;
+    const { assertion, property, subject: holder, statement, summary } = row;
+    if (
+      !record(assertion) ||
+      !record(assertion.property) ||
+      !record(assertion.value) ||
+      !record(summary) ||
+      !record(summary.label) ||
+      typeof summary.label.value !== 'string' ||
+      typeof summary.label.language !== 'string' ||
+      typeof holder !== 'string' ||
+      typeof statement !== 'string' ||
+      !uuid.test(holder) ||
+      !uuid.test(statement) ||
+      summary.id !== holder ||
+      typeof summary.type !== 'string' ||
+      !isA(definitions, summary.type, softwareReleaseType) ||
+      property !== releaseOfSoftware ||
+      assertion.id !== statement ||
+      assertion.property.id !== releaseOfSoftware ||
+      assertion.value.type !== 'value' ||
+      assertion.value.content !== application ||
+      seen.has(statement)
+    )
+      continue;
+    const release = destination(holder, { text: summary.label.value, lang: summary.label.language });
+    if (!release) continue;
+    seen.add(statement);
+    rows.push({ statement, release });
+  }
+  return { state: 'ready', rows, next: data.next, partial: data.partial === true || rows.length < data.links.length };
 }

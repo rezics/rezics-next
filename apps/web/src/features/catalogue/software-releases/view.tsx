@@ -103,7 +103,7 @@ export function SoftwareApplicationFacts({
           {current?.state === 'current' && (
             <FactRow label={fields.labels.current}>
               <SubjectLink destination={current.release} locale={locale} realm={realm} />
-              {current.version && current.version.value.content !== current.release.label && (
+              {current.version?.value.type === 'value' && current.version.value.content !== current.release.label && (
                 <p className="text-muted-foreground">
                   <StringValue fact={current.version} locale={locale} />
                 </p>
