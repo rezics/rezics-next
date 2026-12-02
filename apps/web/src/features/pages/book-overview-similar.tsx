@@ -135,13 +135,13 @@ function SimilarRail({
           <>
             {position.current > 0 && (
               <CarouselPrevious
-                className="start-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                className="left-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
                 aria-label="Previous similar books"
               />
             )}
             {position.current + 1 < position.pages && (
               <CarouselNext
-                className="end-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                className="right-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
                 aria-label="Next similar books"
               />
             )}
