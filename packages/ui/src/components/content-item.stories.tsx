@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { EllipsisIcon, RotateCwIcon } from 'lucide-react';
@@ -213,9 +214,9 @@ function Example() {
             <div className="space-y-2">
               <p>A short description supplied by the owning page, shown beneath the title.</p>
               <details>
-                <summary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <NativeDisclosureSummary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   Read the complete note
-                </summary>
+                </NativeDisclosureSummary>
                 <p>The complete note remains visible after the disclosure opens.</p>
                 <div className="mt-2 flex flex-col items-start gap-2">
                   <label>
@@ -262,7 +263,7 @@ function Example() {
             <>
               <span>A supplied author and format</span>
               <details>
-                <summary>Edition note</summary>
+                <NativeDisclosureSummary>Edition note</NativeDisclosureSummary>
                 <label>
                   Supplied edition language
                   <select defaultValue="en">

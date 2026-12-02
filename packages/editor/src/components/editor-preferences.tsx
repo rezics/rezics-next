@@ -1,5 +1,7 @@
 'use client';
 
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+
 import { useEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -506,9 +508,9 @@ export function EditorPreferencesPanel({
                   : undefined
               }
             >
-              <summary className="cursor-pointer rounded-md py-2 text-sm whitespace-normal break-words outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+              <NativeDisclosureSummary className="cursor-pointer rounded-md py-2 text-sm whitespace-normal break-words outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                 {text.commands} ({filtered.length})
-              </summary>
+              </NativeDisclosureSummary>
               <FieldGroup>
                 {filtered.map((entry) => (
                   <FieldSet key={entry.id} className="min-w-0 rounded-xl border p-3">

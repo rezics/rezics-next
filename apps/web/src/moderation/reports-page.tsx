@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -408,7 +409,9 @@ function ReportsView({
           {m.moderation_controls_details_summary({ status: selectedStatus, kind: selectedKind, order: selectedOrder })}
         </p>
         <details className="min-w-0 border-y">
-          <summary className="cursor-pointer text-sm font-medium">{m.moderation_filter_label()}</summary>
+          <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
+            {m.moderation_filter_label()}
+          </NativeDisclosureSummary>
           <fieldset
             className="flex min-w-0 flex-wrap items-end gap-3 py-3"
             aria-describedby={`${controlsId}-summary`}

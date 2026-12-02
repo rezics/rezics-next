@@ -80,7 +80,7 @@ test('DocumentBody links references to an accessible, initially closed footnote 
   expect(html).toContain('href="#document-footnote-');
   expect(html).toContain('data-slot="document-footnotes" aria-label="Footnotes"');
   expect(html).toContain('<summary id="document-footnote-');
-  expect(html).toContain('class="cursor-pointer">Footnote source</summary>');
+  expect(html).toMatch(/<summary[^>]*class="[^"]*\blist-none\b[^"]*">Footnote source<\/summary>/);
   expect(html).not.toContain('Supplied source');
   expect(html).not.toContain('data-footnote-definition');
 });

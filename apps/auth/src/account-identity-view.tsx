@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
 import type { AccountIdentityState } from './account-identity';
@@ -41,7 +42,9 @@ export function AccountIdentitySummary({
       {accountId ? (
         email ? (
           <details>
-            <summary className="auth-disclosure">{m.auth_account_identity_details()}</summary>
+            <NativeDisclosureSummary className="auth-disclosure">
+              {m.auth_account_identity_details()}
+            </NativeDisclosureSummary>
             <p>{m.auth_account_identity_account_id({ accountId })}</p>
           </details>
         ) : (

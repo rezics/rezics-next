@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -433,9 +434,9 @@ export function ValueExplanationPage({
             </div>
           )}
           <details className="min-w-0 rounded-xl border border-border p-4 text-sm">
-            <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.catalogue_technical_details({}, o)}
-            </summary>
+            </NativeDisclosureSummary>
             {statement && <p className="mt-4 text-muted-foreground">{m.value_basis({}, o)}</p>}
             <dl className="mt-4 space-y-3 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
               <div>

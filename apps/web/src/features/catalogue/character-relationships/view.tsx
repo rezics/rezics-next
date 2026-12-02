@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -386,9 +387,9 @@ function CharacterRelationshipsLive({
               </a>
             </p>
             <details className="rounded-lg border border-border p-4 text-sm">
-              <summary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
+              <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
                 {m.catalogue_technical_details({}, o)}
-              </summary>
+              </NativeDisclosureSummary>
               <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
                 <div>
                   <dt>{m.creator_editions_subject({}, o)}</dt>
@@ -411,9 +412,9 @@ function CharacterRelationshipsLive({
         {drafts.map((draft) => (
           <section key={draft.instance} className="space-y-3 border-t border-border pt-6">
             <details className="text-sm">
-              <summary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
+              <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
                 {m.catalogue_technical_details({}, o)}
-              </summary>
+              </NativeDisclosureSummary>
               <p className="mt-3 break-all">
                 {m.character_relationships_holder({}, o)}: <code>{draft.id}</code>
               </p>

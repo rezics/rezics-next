@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -50,9 +51,9 @@ export function ModerationDisclosure({
 }) {
   return (
     <details className={cn('min-w-0 border-t pt-2', className)}>
-      <summary className="w-fit max-w-full cursor-pointer rounded-sm text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="w-fit max-w-full cursor-pointer rounded-sm text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {label}
-      </summary>
+      </NativeDisclosureSummary>
       {children}
     </details>
   );

@@ -2896,6 +2896,8 @@
   "dependency_unavailable_heading": "Der Dienst ist vorübergehend nicht verfügbar",
   "dependency_unavailable_message": "Dieser Teil von REZICS ist vorübergehend nicht verfügbar. Du kannst die Seite sicher erneut versuchen oder zur vorherigen Seite oder zur Startseite zurückkehren.",
   "dependency_unavailable_return": "Zur vorherigen Seite",
+  "disclosure_show_less": "Weniger anzeigen",
+  "disclosure_show_more": "Mehr anzeigen",
   "discovery_account_automated": "Automatisiertes Konto",
   "discovery_account_bio_absent": "Keine öffentliche Biografie",
   "discovery_account_bio_truncated": "Biografie gekürzt",

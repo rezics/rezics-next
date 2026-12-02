@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -196,9 +197,9 @@ export function CreditInspection({
           <section aria-label={m.credit_revision({}, o)} className="space-y-2">
             <h3 className="font-medium">{m.credit_revision({}, o)}</h3>
             <details className="min-w-0">
-              <summary className="max-w-full cursor-pointer whitespace-normal [overflow-wrap:anywhere]">
+              <NativeDisclosureSummary className="max-w-full cursor-pointer whitespace-normal [overflow-wrap:anywhere]">
                 {m.credit_technical({}, o)}
-              </summary>
+              </NativeDisclosureSummary>
               <p>{statement.property.id}</p>
               <p>
                 {[...statement.qualifiers, ...statement.references.flatMap((reference) => reference.parts)]

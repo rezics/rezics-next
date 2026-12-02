@@ -4,6 +4,7 @@ import { localizedLabel, SubjectMeta } from './results';
 import { SpaceEntryAvatar } from './space-entry/presentation';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
@@ -230,9 +231,10 @@ function ReviewRow({
           {summary.excerpt && (!searchContext || searchContext.state === 'available') ? (
             searchContext?.state === 'available' && searchContext.spoiler ? (
               <details key={`${id}:${summary.source?.openingRevisionId}:${summary.source?.sourceVersion}:${locale}`}>
-                <summary className="cursor-pointer underline underline-offset-4">
-                  {m.subject_spoiler_show({}, options(locale))}
-                </summary>
+                <NativeDisclosureSummary
+                  moreLabel={m.subject_spoiler_show({}, options(locale))}
+                  lessLabel={m.subject_spoiler_hide({}, options(locale))}
+                />
                 <p lang={searchContext.language ?? undefined} className="line-clamp-3 break-words">
                   {summary.excerpt}
                 </p>

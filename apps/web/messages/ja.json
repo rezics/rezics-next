@@ -2896,6 +2896,8 @@
   "dependency_unavailable_heading": "サービスは一時的に利用できません",
   "dependency_unavailable_message": "REZICS のこの機能は一時的に利用できません。安全に再試行するか、前のページまたはホームに戻ってください。",
   "dependency_unavailable_return": "前のページに戻る",
+  "disclosure_show_less": "折りたたむ",
+  "disclosure_show_more": "さらに表示",
   "discovery_account_automated": "自動アカウント",
   "discovery_account_bio_absent": "公開プロフィール文はありません",
   "discovery_account_bio_truncated": "プロフィール文を省略しています",

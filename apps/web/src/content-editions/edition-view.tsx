@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../document-body';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -139,9 +140,9 @@ export function ContentEditionReader({
               <dd>{published.metadata.licence}</dd>
             </dl>
             <details className="space-y-4">
-              <summary className="cursor-pointer font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+              <NativeDisclosureSummary className="cursor-pointer font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 {m.content_edition_details()}
-              </summary>
+              </NativeDisclosureSummary>
               <dl className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <dt className="font-medium text-foreground">{m.content_edition_revision()}</dt>

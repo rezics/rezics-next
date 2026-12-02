@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { sessionCsrfToken, sessionQueryKey, type BrowserSession } from '../reader/lifetime/index';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
@@ -134,12 +135,12 @@ function WritingRequestRecovery({
         <p className="text-sm text-muted-foreground">{m.thread_recovery_revision({ revision: request.revisionId })}</p>
       ) : null}
       <details className="min-w-0 rounded-lg border border-border bg-background p-3">
-        <summary
+        <NativeDisclosureSummary
           className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}
           aria-controls={reader}
         >
           {m.thread_recovery_submitted()}
-        </summary>
+        </NativeDisclosureSummary>
         <section id={reader} aria-label={m.thread_recovery_submitted()} className="min-w-0 space-y-3 pt-3">
           {request.action === 'create' ? (
             <div>
@@ -1566,11 +1567,11 @@ function PostComposerContent<T, Context = undefined>({
       ) : null}
       {writing || inspection ? (
         <details className="mt-4 min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
+          <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {[writing ? m.thread_portable_heading() : null, inspection ? m.thread_inspection_open() : null]
               .filter(Boolean)
               .join(' · ')}
-          </summary>
+          </NativeDisclosureSummary>
           <div className="mt-3 min-w-0 space-y-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {writing ? <PortableWritingToolbar transfer={writing} /> : null}
@@ -2342,9 +2343,9 @@ function InlinePostEditorContent({
       </form>
       {inspection ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
+          <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.thread_inspection_edit_target({ target: containerId, revision: revisionId })}
-          </summary>
+          </NativeDisclosureSummary>
           <div className="mt-3 min-w-0 space-y-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <WritingInspectionToolbar inspection={inspection} />
@@ -2358,9 +2359,9 @@ function InlinePostEditorContent({
       ) : null}
       {ownDraftContext ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
+          <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.own_drafts_edit_context()}
-          </summary>
+          </NativeDisclosureSummary>
           <div className="mt-3 min-w-0 space-y-1 text-sm text-muted-foreground">
             <p>
               {m.own_drafts_post()}: {ownDraftContext.postId}

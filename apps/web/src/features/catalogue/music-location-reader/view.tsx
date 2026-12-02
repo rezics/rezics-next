@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useRef } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ContentItemFrame } from '@rezics/ui/content-item';
@@ -256,9 +257,9 @@ export function MusicLocationWindow({
                           </p>
                         ) : null}
                         <details className="min-w-0 rounded-lg border border-border p-3">
-                          <summary className={`${action} cursor-pointer font-medium`}>
+                          <NativeDisclosureSummary className={`${action} cursor-pointer font-medium`}>
                             {m.sources_citations({}, options)}
-                          </summary>
+                          </NativeDisclosureSummary>
                           {row.statement?.references.length ? (
                             row.statement.references.map((reference, index) => (
                               <dl key={index} className="mt-3 space-y-2">

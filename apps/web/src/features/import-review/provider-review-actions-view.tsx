@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ImportBatchItem, ImportBatchList } from './batch-list';
 import { ImportComparison, ImportComparisonSide } from './comparison';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -88,7 +89,9 @@ export function ProviderStatement({
       )}
       {!!statement.references.length && (
         <details className="text-sm">
-          <summary className="cursor-pointer py-2 text-primary">{m.subject_sources({}, o)}</summary>
+          <NativeDisclosureSummary className="cursor-pointer py-2 text-primary">
+            {m.subject_sources({}, o)}
+          </NativeDisclosureSummary>
           <ul className="space-y-2">
             {statement.references.map((reference, index) => (
               <li key={index}>
@@ -136,7 +139,7 @@ function ProviderProposal({ row, locale }: { row: ProviderDecisionRow; locale: s
         </dl>
       )}
       <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer py-2">{m.prq_identifiers({}, o)}</summary>
+        <NativeDisclosureSummary className="cursor-pointer py-2">{m.prq_identifiers({}, o)}</NativeDisclosureSummary>
         <p className="break-all">
           {row.subject} · {row.candidate.id} · {row.candidate.statement.property.id}
         </p>
@@ -472,9 +475,9 @@ export function ProviderReviewActions({
                   metadata={
                     <>
                       <details className="w-full min-w-0 text-sm">
-                        <summary className="cursor-pointer py-2 text-primary">
+                        <NativeDisclosureSummary className="cursor-pointer py-2 text-primary">
                           {m.context_selected_values({}, o)} · {m.candidate_proposed({}, o)}
-                        </summary>
+                        </NativeDisclosureSummary>
                         <ProviderComparison row={row} locale={locale} />
                       </details>
                       {renderDetails?.(row, locked || selected.length > 0)}

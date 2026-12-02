@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   EditionIdentitySummary,
@@ -577,7 +578,9 @@ export function EditionPublication({
               {m.edition_publication_licence()}: {previewSource.licence}
             </p>
             <details className="text-xs">
-              <summary className="cursor-pointer text-muted-foreground">{m.edition_identity_details()}</summary>
+              <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
+                {m.edition_identity_details()}
+              </NativeDisclosureSummary>
               <dl className="space-y-3">
                 <div>
                   <dt>{m.exact_revision_post()}</dt>

@@ -31,7 +31,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Authored disclosure interactions remain UNRUN at this source boundary.
 async function orderMain(canvasElement: HTMLElement) {
   await pageReady({ canvasElement });
   return within(within(canvasElement).getByRole('main'));
@@ -44,7 +43,8 @@ async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: 
   const reference = within(details).getByText(id);
   await expect(reference).not.toBeVisible();
   summary.focus();
-  await userEvent.keyboard('{Enter}');
+  await expect(summary).toHaveFocus();
+  await userEvent.click(summary);
   await expect(details).toHaveAttribute('open');
   await expect(reference).toBeVisible();
   if (taxCode) await expect(within(details).getByText(taxCode)).toBeVisible();
@@ -178,7 +178,25 @@ export const LongReceiptUnavailableAccess: Story = {
       </OrderPattern>
     );
   },
-  play: currentReceiptReady(() => m.order_entitlement_unavailable()),
+  async play(context) {
+    await currentReceiptReady(() => m.order_entitlement_unavailable())(context);
+    const canvas = await orderMain(context.canvasElement);
+    const summary = canvas.getByText(m.literary_reader_read_more()).closest('summary')!;
+    const details = summary.parentElement!;
+    const preview = details.previousElementSibling!;
+    const full = details.querySelector('p')!;
+
+    await expect(preview).toBeVisible();
+    await expect(full).not.toBeVisible();
+    await userEvent.click(summary);
+    await expect(summary).toHaveAccessibleName(m.literary_reader_show_less());
+    await expect(preview).not.toBeVisible();
+    await expect(full).toBeVisible();
+    await userEvent.click(summary);
+    await expect(summary).toHaveAccessibleName(m.literary_reader_read_more());
+    await expect(preview).toBeVisible();
+    await expect(full).not.toBeVisible();
+  },
 };
 
 export const UnknownSettlement: Story = {

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
@@ -131,7 +132,7 @@ function Evidence({ fact, presentation }: { fact: OrganizationFact; presentation
         </ol>
       </section>
       <details className="rounded-lg border bg-background px-3">
-        <summary className={control}>{m.organization_reader_identity({}, o)}</summary>
+        <NativeDisclosureSummary className={control}>{m.organization_reader_identity({}, o)}</NativeDisclosureSummary>
         <code className="block break-all">{fact.id}</code>
         <p>{m.changes_revision({ revision: fact.rezics.revision }, o)}</p>
       </details>

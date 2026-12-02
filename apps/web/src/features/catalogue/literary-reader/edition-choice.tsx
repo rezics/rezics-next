@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SelectedContext } from '@rezics/composition';
@@ -21,7 +22,13 @@ import { literaryStyle } from './style';
 const comparisonLimit = 3;
 const workProperty = 'schema:exampleOfWork';
 const formatProperty = 'wdt:P437';
-const fields = ['schema:inLanguage', formatProperty, 'schema:publisher', 'schema:isbn', editionTranslatorProperty] as const;
+const fields = [
+  'schema:inLanguage',
+  formatProperty,
+  'schema:publisher',
+  'schema:isbn',
+  editionTranslatorProperty,
+] as const;
 
 type EditionChoiceProps = {
   work: string;
@@ -225,7 +232,9 @@ export function EditionChoice({ rows, returnToFor, node, ...scope }: EditionChoi
         if (!event.currentTarget.open) setCompared([]);
       }}
     >
-      <summary className={literaryStyle.disclosure}>{m.literary_reader_editions({}, o)}</summary>
+      <NativeDisclosureSummary className={literaryStyle.disclosure}>
+        {m.literary_reader_editions({}, o)}
+      </NativeDisclosureSummary>
       <fieldset className="min-w-0 space-y-3">
         <legend className={literaryStyle.muted}>{m.literary_edition_compare_select({}, o)}</legend>
         <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">

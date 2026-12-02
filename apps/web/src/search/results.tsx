@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { KernelClient } from '@rezics/client';
 import type { CalendarDate } from '@rezics/filter';
 import { pickText } from '@rezics/composition';
@@ -185,9 +186,9 @@ export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidenc
       <p data-slot="search-match-primary">{renderReason(primary, 0)}</p>
       {reasons.length > 1 ? (
         <details className="mt-1">
-          <summary className="w-fit cursor-pointer underline underline-offset-4">
+          <NativeDisclosureSummary className="w-fit cursor-pointer underline underline-offset-4">
             {m.search_match_explanation({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           <ul className="list-inside list-disc space-y-1 pb-2">
             {reasons.slice(1).map((reason, index) => (
               <li key={`${reason.field}:${reason.language}:${index}`}>{renderReason(reason, index + 1)}</li>

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeAuthoringImageSelection } from './media';
 import { useKnowledgeImageRenderer } from './media-view';
 import { KnowledgeDetails, knowledgeControl } from './workspace';
@@ -69,9 +70,9 @@ function RevisionMetadata({
         </dl>
       </KnowledgeDetails>
       <details className="min-w-0 space-y-3 border-t border-border pt-3">
-        <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.knowledge_history_references({}, options)}
-        </summary>
+        </NativeDisclosureSummary>
         {revision.references.length ? (
           <dl className="min-w-0 space-y-3">
             {revision.references.map((reference) => (
@@ -88,9 +89,9 @@ function RevisionMetadata({
         )}
       </details>
       <details className="min-w-0 space-y-3 border-t border-border pt-3">
-        <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.knowledge_history_source({}, options)}
-        </summary>
+        </NativeDisclosureSummary>
         <pre className="min-w-0 whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
           {revision.source}
         </pre>
