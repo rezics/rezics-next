@@ -7,6 +7,8 @@ import type { PublicFilterConsumerJob, PublicFilterQueriedObservation } from './
 import type { SearchConsumedWindow, SearchFrontier, SearchWindowWork } from './useful-page.ts';
 import type { RatingCursorContext } from './rating-cursor.ts';
 import type { TypeCollectionRankContinuation } from './type-collection-rank.ts';
+import { geoSearchAfter } from './geo-execution.ts';
+import type { SearchGeoObservation } from './geo-contract.ts';
 
 export type SearchCursorBinding = { operation: string; request: unknown; principal: string };
 export type SearchSortValue = string | number | null;
@@ -131,28 +133,30 @@ export function encodeRetainedSearchCursor(
   generation: number,
   continuation: RetainedSearchContinuation,
   now = Date.now(),
+  geo?: SearchGeoObservation,
 ): Promise<string> {
   const { queried, repair, window, frontier, work } = continuation;
+  const after = [
+    WINDOW_PREFIX,
+    JSON.stringify({
+      consumer: queried.consumer,
+      snapshot:
+        queried.snapshot.kind === 'prepared'
+          ? { ...queried.snapshot, generation: String(queried.snapshot.generation) }
+          : queried.snapshot,
+      job: repair.job,
+      ...window,
+      ...frontier,
+      work,
+      ...(continuation.rating ? { rating: continuation.rating } : {}),
+    }),
+  ];
   return encodeSearchCursor(
     ring,
     binding,
     {
       generation,
-      after: [
-        WINDOW_PREFIX,
-        JSON.stringify({
-          consumer: queried.consumer,
-          snapshot:
-            queried.snapshot.kind === 'prepared'
-              ? { ...queried.snapshot, generation: String(queried.snapshot.generation) }
-              : queried.snapshot,
-          job: repair.job,
-          ...window,
-          ...frontier,
-          work,
-          ...(continuation.rating ? { rating: continuation.rating } : {}),
-        }),
-      ],
+      after: geo ? geoSearchAfter(geo, after) : after,
     },
     now,
   );

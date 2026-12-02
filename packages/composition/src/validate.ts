@@ -2,6 +2,7 @@
 import canonicalize from 'canonicalize';
 import { FilterError } from '@rezics/filter';
 import { publicFilterProp, parseConfiguredPageFilter, typeListFilter } from './filter.ts';
+import { geoTypeListProp, typeListSearchOptions } from './geo-type-list.ts';
 import {
   MAX_COMPOSITION_BYTES,
   MAX_COMPOSITION_DEPTH,
@@ -290,7 +291,7 @@ function validateProps(
       if ((schema.required ?? []).includes(key)) add(join(pointer, key), 'invalid');
       continue;
     }
-    walkSchema(property, props[key], join(pointer, key), add);
+    if (property !== geoTypeListProp) walkSchema(property, props[key], join(pointer, key), add);
   }
   if (component.type === 'TypeList' && Array.isArray(props.types)) {
     try {
@@ -298,6 +299,13 @@ function validateProps(
     } catch (error) {
       if (!(error instanceof FilterError)) throw error;
       add(join(pointer, 'filter'), error.errors.some((item) => item.code === 'out_of_range') ? 'limit' : 'invalid');
+    }
+  }
+  if (component.type === 'TypeList' && (props.geo !== undefined || props.sort === 'distance')) {
+    try {
+      typeListSearchOptions(props.sort, props.geo);
+    } catch {
+      add(join(pointer, 'geo'), 'invalid');
     }
   }
   if (component.type === 'SubjectHeader') page.subjectHeaders += 1;

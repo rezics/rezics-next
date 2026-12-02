@@ -6,6 +6,12 @@ import {
   type FilterDocument,
   type FilterRange,
 } from '@rezics/filter';
+import {
+  GEO_SEARCH_CRITERIA_MAX_BYTES,
+  GeoSearchCriteriaError,
+  parseGeoSearchCriteria,
+  type GeoSearchCriteria,
+} from '@rezics/geo-contract';
 import { diagnoseText } from '../../../../../packages/search-text/src/index.ts';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import { canonicalRealmRatingPopulationId, RATING_POPULATION_FIELD } from '../rating-population';
@@ -25,6 +31,7 @@ export type SearchInputIssueReason =
   | 'invalid-type'
   | 'invalid-language'
   | 'invalid-order'
+  | 'invalid-geo'
   | 'invalid-cursor'
   | 'invalid-condition'
   | 'invalid-filter'
@@ -64,6 +71,7 @@ function knownSearchKey(key: string): boolean {
     key === 'condition' ||
     key === 'filter' ||
     key === 'sort' ||
+    key === 'geo' ||
     key === RATING_POPULATION_FIELD ||
     key.startsWith('f.') ||
     key.startsWith('r.')
@@ -115,7 +123,7 @@ function addIssue(
     removal:
       options.removal ??
       (options.occurrence === undefined
-        ? key === 'condition' || key === 'filter' || key.startsWith('r.')
+        ? key === 'condition' || key === 'filter' || key === 'geo' || key.startsWith('r.')
           ? 'structured'
           : 'field'
         : 'occurrence'),
@@ -223,6 +231,25 @@ function parseCondition(issues: SearchInputIssue[], input: AuthoredValue): Filte
     'structured',
   );
   return value === undefined ? undefined : parseStructured(issues, 'condition', value, 'invalid-condition');
+}
+
+function parseGeoInput(issues: SearchInputIssue[], input: AuthoredValue): GeoSearchCriteria | undefined {
+  const value = scalarValue(
+    issues,
+    'geo',
+    input,
+    (text) => new TextEncoder().encode(text).byteLength <= GEO_SEARCH_CRITERIA_MAX_BYTES,
+    'invalid-geo',
+    'structured',
+  );
+  if (value === undefined) return undefined;
+  try {
+    return parseGeoSearchCriteria(JSON.parse(value));
+  } catch (error) {
+    if (!(error instanceof GeoSearchCriteriaError || error instanceof SyntaxError)) throw error;
+    addIssue(issues, 'geo', value, 'invalid-geo', { removal: 'structured' });
+    return undefined;
+  }
 }
 
 function parseFilterInput(
@@ -340,9 +367,11 @@ export function searchUrlIntake(
     issues,
     'sort',
     authoredValue(search, 'sort', rawParams, false),
-    (value) => value === '' || value === 'rating',
+    (value) => value === '' || value === 'rating' || value === 'distance',
     'invalid-order',
   );
+  const geo = parseGeoInput(issues, authoredValue(search, 'geo', rawParams, false));
+  if (rawSort === 'distance' && geo?.window.kind !== 'radius') addIssue(issues, 'sort', rawSort, 'invalid-order');
   const kinds = listValues(
     issues,
     'kinds',
@@ -407,7 +436,8 @@ export function searchUrlIntake(
     ranges: rangesReady,
     ...(condition ? { condition } : {}),
     cursor,
-    sort: rawSort === '' ? undefined : (rawSort as 'rating' | undefined),
+    sort: rawSort === 'rating' || rawSort === 'distance' ? rawSort : undefined,
+    ...(geo ? { geo } : {}),
     ...(kinds ? { kinds } : {}),
     ...(languages ? { languages } : {}),
     ...(filter.value !== undefined ? { filter: filter.value } : {}),

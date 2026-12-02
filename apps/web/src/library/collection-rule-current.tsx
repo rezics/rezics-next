@@ -1,6 +1,7 @@
 import type { SavedQueryConditionInput } from './saved-query-editor/presentation';
 import { useRef } from 'react';
 import type { FilterDocument } from '@rezics/filter';
+import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { CollectionRuleEditor } from './collection-rule-editor';
 import type { RulePage } from './collection-rule-read';
 import { readCollectionRule, readCollectionRuleChoices, saveCollectionRule } from './collection-rule-actions';
@@ -29,6 +30,8 @@ export function CollectionRuleCurrent({
   resultsHref,
   seed,
   seedSource,
+  seedGeo,
+  seedSort,
   ConditionInput,
 }: {
   ConditionInput: SavedQueryConditionInput;
@@ -38,6 +41,8 @@ export function CollectionRuleCurrent({
   resultsHref?: string | undefined;
   seed?: FilterDocument;
   seedSource?: SavedQuerySource;
+  seedGeo?: GeoSearchCriteria;
+  seedSort?: 'id' | 'distance';
 }) {
   const owner = useCollectionOwnerCurrent(JSON.stringify(['rule', collectionId, resultsHref]), true);
   // A retired loader object cannot seed a returning viewer/address lifetime.
@@ -85,6 +90,8 @@ export function CollectionRuleCurrent({
       requireProvenance
       {...(seed ? { seed } : {})}
       {...(seedSource ? { seedSource } : {})}
+      {...(seedGeo ? { seedGeo } : {})}
+      {...(seedSort ? { seedSort } : {})}
       save={(data, csrf) =>
         owner.isCurrent() && owner.credential()
           ? saveCollectionRule({ data, headers: { 'X-CSRF-Token': csrf } })

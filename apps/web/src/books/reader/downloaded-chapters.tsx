@@ -19,12 +19,14 @@ type Observation = { state: 'ready'; chapters: DownloadedChapter[] } | { state: 
 export function DownloadedBookChapters({
   locale,
   navigate,
+  initiallyOpen = false,
 }: {
   locale: Locale;
   navigate?: (href: string) => void;
+  initiallyOpen?: boolean;
 }) {
   const [bridge, setBridge] = useState<ReturnType<typeof bridgeForNativeHost>>();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyOpen);
   const [revision, setRevision] = useState(0);
   const [observation, setObservation] = useState<Observation>();
   const [removing, setRemoving] = useState<string>();
@@ -46,9 +48,16 @@ export function DownloadedBookChapters({
     if (typeof current?.listExactChapters !== 'function') return;
     setBridge(current);
     const stop = subscribeOfflineBookChanges(refresh);
+    const stopScope = current.onScopeChanged?.(() => {
+      removal.current = null;
+      setRemoving(undefined);
+      setRemoveFailed(false);
+      refresh();
+    });
     return () => {
       removal.current = null;
       stop();
+      stopScope?.();
     };
   }, [refresh]);
 
@@ -83,8 +92,8 @@ export function DownloadedBookChapters({
     setRemoveFailed(false);
     try {
       await bridge.removeExactChapter({ href });
-      if (removal.current === request && control.ownerDocument.activeElement === control)
-        summary.current?.focus({ preventScroll: true });
+      if (removal.current !== request) return;
+      if (control.ownerDocument.activeElement === control) summary.current?.focus({ preventScroll: true });
       notifyOfflineBookChange({ kind: 'removed', href });
     } catch {
       if (removal.current === request) setRemoveFailed(true);
@@ -99,6 +108,7 @@ export function DownloadedBookChapters({
   return (
     <details
       data-slot="downloaded-chapters"
+      open={expanded}
       className="mx-auto min-w-0 max-w-3xl border-b px-4 sm:px-5"
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -116,7 +126,9 @@ export function DownloadedBookChapters({
       </NativeDisclosureSummary>
       <div aria-busy={!observation || removing !== undefined} className="grid min-w-0 gap-2 pb-3">
         {!observation ? (
-          <p role="status" className="text-sm text-muted-foreground">{m.candidate_loading({}, options)}</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.candidate_loading({}, options)}
+          </p>
         ) : null}
         {observation?.state === 'ready' ? (
           observation.chapters.length > 0 ? (
@@ -139,7 +151,8 @@ export function DownloadedBookChapters({
                             event.ctrlKey ||
                             event.altKey ||
                             event.shiftKey
-                          ) return;
+                          )
+                            return;
                           event.preventDefault();
                           navigate(chapter.href);
                         }}
@@ -165,11 +178,15 @@ export function DownloadedBookChapters({
               })}
             </ul>
           ) : (
-            <p role="status" className="text-sm text-muted-foreground">{m.book_reader_offline_empty({}, options)}</p>
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.book_reader_offline_empty({}, options)}
+            </p>
           )
         ) : null}
         {observation?.state === 'unavailable' || removeFailed ? (
-          <p role="status" className="text-sm text-muted-foreground">{m.feed_action_unavailable({}, options)}</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.feed_action_unavailable({}, options)}
+          </p>
         ) : null}
         {observation?.state === 'unavailable' ? (
           <Button type="button" variant="outline" className="min-h-11 w-fit" onClick={refresh}>

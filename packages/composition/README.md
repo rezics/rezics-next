@@ -182,7 +182,7 @@ REZICS visual language.
 | `AccountCollections` | `limit`: integer 1–24, optional `paged`                                                                                                           |                |
 | `SearchBox`          | `placeholder` (localized text, 80)                                                                                                                |                |
 | `LinkGrid`           | `links`: 1–12 `{ label: localized text (60), href: href() }` entries                                                                              |                |
-| `TypeList`           | `title` (localized text, 120), `types`: 1–8 unique `curie()` values, `sort`: `name` or `collections`, `limit`: 1–24                               |                |
+| `TypeList`           | `title` (localized text, 120), `types`: 1–8 unique `curie()` values, `sort`: `name`, `collections` or `distance`, `limit`: 1–24; optional `geo`: shared Search criteria |                |
 
 `SLOT_NAMES` is `header`, `hero`, `entity`, `aside`, `footer`, `actions` and `personal`. The
 host site fills the `actions` slot with its controls for the page subject, before any children
@@ -310,7 +310,8 @@ the registry. It is absent from the generated JSON Schema, and documents cannot 
   kind: 'search';
   body: {
     filter: PageFilter;
-    sort: 'name' | 'collections';
+    geo?: GeoSearchCriteria;
+    sort: 'name' | 'collections' | 'distance';
     limit: number;
   }
 }

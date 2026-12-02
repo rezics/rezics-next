@@ -65,6 +65,8 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === DEVICE_AUTHORIZATION_GATE ||
     group === 'content_favorites' ||
     group === 'knowledge_collaboration' ||
+    group === 'community_poll_directory' ||
+    group === 'realm_thread_tags' ||
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_SPACE_XP_GATE ||

@@ -7,6 +7,7 @@ export function hasResultSearchIntent(state: SearchLoaderDeps): boolean {
     state.type ||
     state.cursor ||
     state.sort ||
+    state.geo ||
     state.filter ||
     state.condition ||
     state.kinds?.length ||
