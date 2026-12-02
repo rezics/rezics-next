@@ -412,9 +412,9 @@ before the author confirms restoration to their private notebook. The private Kn
 title, Subject anchor and the active outline's saved working revisions in parent-before-child order.
 It supports at most 32 documents and 8 MiB of canonical JSON, with the existing 2 MiB canonical body bound per
 document and 3 MiB per document envelope. Export examines at most 128 placement rows with one lookahead and
-skips trashed branches. A backup that exceeds the supported bounds fails as a whole. The file captures one
-consistent private outline and its saved heads. Unsaved edits, historical revisions, trash, publication selections,
-and grants are outside the backup.
+skips trashed branches. A backup fails as a whole if a saved head is unavailable or the supported bounds are exceeded.
+The file captures one consistent private outline and its saved heads. Unsaved edits, historical revisions, trash,
+publication selections and grants are outside the backup.
 
 Preview independently checks the envelope and Document versions, the file and body digests, the reference
 manifest and the bounded outline. Confirmation binds the exact reviewed digest. Document restore uses the

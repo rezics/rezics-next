@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { fromPlainText, normalizeDocument, serializeDocument } from '@rezics/document';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { MAX_DOCUMENT_BYTES } from '../../src/content/document.ts';
@@ -12,6 +12,7 @@ import {
   makeKnowledgeNotebookBackup,
   parseKnowledgeNotebookBackup,
 } from '../../src/content/knowledge-restore-portable.ts';
+import * as knowledgeStore from '../../src/content/knowledge-store.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 
 setDefaultTimeout(180_000);
@@ -167,6 +168,15 @@ test('portable review and exact retry restore fresh private identities with nati
   expect(canonicalKnowledgeJson(backup)).toBe(bytes);
   expect(await expectHttp('GET', backupPath, 200)).toEqual(backup);
   expect(backup.documents.map((entry) => entry.parentPlacementId)).toEqual([null, root.placementId]);
+  const privateRow = knowledgeStore.knowledgePrivateRow;
+  const withholdParent = spyOn(knowledgeStore, 'knowledgePrivateRow').mockImplementation((...args) =>
+    args[3] === root.documentId ? Promise.resolve(null) : privateRow(...args),
+  );
+  try {
+    expect((await expectHttp('GET', backupPath, 503)).code).toBe('dependency_unavailable');
+  } finally {
+    withholdParent.mockRestore();
+  }
 
   const previewPath = documents(original.notebookId) + ':restorePreview';
   const restorePath = documents(original.notebookId) + ':restoreFromExport';
