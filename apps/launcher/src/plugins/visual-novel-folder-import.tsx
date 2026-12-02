@@ -87,7 +87,7 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
 
   const imported = [...outcomes.values()].filter(({ status }) => status === 'imported').length;
   return (
-    <section className="section stack" aria-labelledby="scan-heading">
+    <section className="stack" aria-labelledby="scan-heading">
       <header className="section-heading">
         <h1 id="scan-heading" ref={heading} tabIndex={-1}>
           Import visual novels

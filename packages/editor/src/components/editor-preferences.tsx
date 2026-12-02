@@ -511,9 +511,9 @@ export function EditorPreferencesPanel({
               <NativeDisclosureSummary className="cursor-pointer rounded-md py-2 text-sm whitespace-normal break-words outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                 {text.commands} ({filtered.length})
               </NativeDisclosureSummary>
-              <FieldGroup>
+              <FieldGroup className="gap-0 divide-y divide-border">
                 {filtered.map((entry) => (
-                  <FieldSet key={entry.id} className="min-w-0 rounded-xl border p-3">
+                  <FieldSet key={entry.id} className="min-w-0 pb-3 [&+fieldset]:mt-3">
                     <FieldLegend className="max-w-full whitespace-normal break-words">{entry.label}</FieldLegend>
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <Toggle
@@ -584,7 +584,7 @@ export function EditorPreferencesPanel({
           {text.noMatches}
         </p>
       ) : null}
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border p-4" aria-label={text.preview}>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl bg-muted/40 p-4" aria-label={text.preview}>
         <span className="text-xs text-muted-foreground">{text.preview}</span>
         <p
           className="min-w-0 max-w-full wrap-break-word"

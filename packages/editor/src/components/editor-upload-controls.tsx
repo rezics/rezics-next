@@ -28,7 +28,7 @@ export function EditorUploadControls({
       ? (labels.uploadInserting ?? productControlLabels.uploadInserting)
       : labels.uploading;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border p-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 not-first:border-t not-first:border-border">
       <p role={failed ? 'alert' : 'status'} aria-label={status} className="min-w-0 flex-1 wrap-break-word text-sm">
         {status} <bdi>{entry.file.name}</bdi>
       </p>

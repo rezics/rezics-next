@@ -40,7 +40,7 @@ export function ConnectedApplicationHistory({
       tabIndex={-1}
       role="status"
       aria-labelledby="connected-operation-history-heading"
-      className="flex min-w-0 flex-col gap-2 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10 text-start"
+      className="flex min-w-0 flex-col gap-2 text-start"
     >
       <h2 id="connected-operation-history-heading" className="font-semibold">
         {m.auth_connected_operation_heading()}
@@ -280,9 +280,9 @@ export function ConnectedApplicationReviewView({
           {!page.rows.length ? (
             <p>{m.auth_inventory_consents_empty()}</p>
           ) : (
-            <ItemGroup aria-label={m.auth_inventory_consents_heading()}>
+            <ItemGroup className="auth-inventory-rows" aria-label={m.auth_inventory_consents_heading()}>
               {page.rows.map((row) => (
-                <Item key={row.client_id} render={<li />} variant="outline">
+                <Item key={row.client_id} render={<li />}>
                   <ItemContent className="min-w-0">
                     <ItemTitle className="line-clamp-none wrap-anywhere">
                       {row.display_name?.trim() || m.auth_inventory_unnamed()}

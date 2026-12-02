@@ -9,13 +9,10 @@
   gap: 1rem;
 }
 
-.auth-account-identity {
+.auth-account-home .auth-account-identity {
   display: grid;
   gap: 1rem;
   min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
 }
 
 .auth-account-identity h2,
@@ -107,9 +104,6 @@
   align-content: start;
   gap: 0.75rem;
   min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
 }
 
 .auth-home-entries > p,
@@ -122,33 +116,52 @@
 .auth-home-entries nav,
 .auth-home-guide-group nav {
   display: grid;
-  gap: 0.625rem;
   min-width: 0;
 }
 
-.auth-home-entry-link,
-.auth-home-link {
+.auth-home-entries nav {
+  gap: 0.625rem;
+}
+
+.auth-home-entry-link {
   width: 100%;
   min-width: 0;
-  justify-content: flex-start;
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+.auth-home-link {
+  display: block;
+  min-width: 0;
+  padding-block: 0.625rem;
+  color: var(--foreground);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.auth-home-link + .auth-home-link {
+  border-block-start: 1px solid var(--border);
 }
 
 .auth-home-link span {
   display: grid;
   gap: 0.25rem;
-  min-width: 0;
 }
 
 .auth-home-link strong {
   line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .auth-home-link small {
+  color: var(--muted-foreground);
   font-size: 0.875rem;
-  font-weight: 400;
   line-height: 1.5;
+}
+
+.auth-home-delete strong {
+  color: var(--destructive);
 }
 
 .auth-home-guide {
@@ -159,10 +172,6 @@
 
 .auth-home-guide-group {
   gap: 0.875rem;
-}
-
-.auth-home-guide-group .auth-home-delete {
-  margin-block-start: 0.25rem;
 }
 
 .auth-home-selection {
@@ -176,10 +185,12 @@
   align-content: start;
   gap: 0.5rem;
   min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   overflow-wrap: anywhere;
+}
+
+.auth-home-selection section + section {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
 }
 
 .auth-home-selection h3 {
@@ -201,6 +212,7 @@
   text-underline-offset: 0.2em;
 }
 
+.auth-home-link:focus-visible,
 .auth-home-selection a:focus-visible,
 .auth-home-location a:focus-visible,
 .auth-home-identity-private summary:focus-visible {
@@ -214,7 +226,7 @@
 }
 
 @media (min-width: 640px) {
-  .auth-account-identity {
+  .auth-account-home .auth-account-identity {
     grid-template-columns: minmax(0, 1.25fr) minmax(12rem, 0.75fr);
     align-items: start;
   }
@@ -232,6 +244,12 @@
 
   .auth-home-selection {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+
+  .auth-home-selection section:nth-child(2) {
+    padding-block-start: 0;
+    border-block-start: 0;
   }
 }
 

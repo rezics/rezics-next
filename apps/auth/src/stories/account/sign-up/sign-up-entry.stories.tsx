@@ -55,7 +55,7 @@ function Credentials({ mode = 'ready' }: { mode?: 'ready' | 'errors' | 'pending'
                 setErrors((current) => ({ ...current, [field]: '' }));
               }}
             />
-            <div className="grid gap-3 rounded-lg border border-border p-4">
+            <div className="grid gap-3 rounded-lg bg-muted/40 p-4">
               <p className="text-sm text-muted-foreground">{m.auth_signup_turnstile_required()}</p>
               {verificationFailed ? (
                 <>

@@ -18,7 +18,7 @@ const stateLabel: Record<LaunchReport['state'], string> = {
   failed: 'Failed',
 };
 const outputClass =
-  'max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]';
+  'max-h-96 overflow-auto rounded-lg bg-muted/40 p-3 text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]';
 
 const recoveryPanels: Record<
   Exclude<LaunchIssue['action'], 'none'>,
@@ -51,7 +51,7 @@ const launchTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 function LaunchOutcome({ label, summary }: { label: string; summary: LaunchSummary }) {
   const finished = new Date(summary.finishedAt);
   return (
-    <li className="grid min-w-0 gap-1">
+    <li className="grid min-w-0 gap-1 py-2 sm:py-0 sm:pe-3 sm:not-first:ps-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{label}</span>
         <Badge variant={summary.state === 'failed' ? 'destructive' : 'secondary'}>{stateLabel[summary.state]}</Badge>
@@ -69,14 +69,14 @@ function LaunchComparison({ latest, previous }: { latest: LaunchSummary; previou
   const changed =
     latest.state !== previous.state || latest.exitCode !== previous.exitCode || latest.issue !== previous.issue;
   return (
-    <section className="grid min-w-0 gap-2 rounded-lg border p-3" aria-labelledby="launch-comparison-heading">
+    <section className="grid min-w-0 gap-2 border-t border-border pt-3" aria-labelledby="launch-comparison-heading">
       <h3 id="launch-comparison-heading" className="text-sm font-medium">
         Recent launch outcomes
       </h3>
       <p className="text-xs text-muted-foreground">
         {changed ? 'The recorded outcome changed.' : 'The recorded outcomes match.'}
       </p>
-      <ol className="grid gap-3 sm:grid-cols-2">
+      <ol className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         <LaunchOutcome label="Latest launch" summary={latest} />
         <LaunchOutcome label="Previous launch" summary={previous} />
       </ol>
@@ -161,7 +161,7 @@ function LaunchDiagnostics({
       )}
       {pending && data === undefined && <Pending>Reading launch log…</Pending>}
       {data === null && !pending && (
-        <Empty className="border">
+        <Empty>
           <EmptyHeader>
             <EmptyTitle>No launch recorded</EmptyTitle>
             <EmptyDescription>Start this instance to see its output and exit status.</EmptyDescription>

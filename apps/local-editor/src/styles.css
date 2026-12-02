@@ -240,8 +240,7 @@ dialog h2 {
   max-height: 44dvh;
   overflow: auto;
   padding: 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 0.35rem;
+  border-radius: var(--radius-sm);
   background: var(--background);
   font-size: 0.85rem;
   white-space: pre-wrap;

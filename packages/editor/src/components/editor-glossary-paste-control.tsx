@@ -261,7 +261,7 @@ export function EditorGlossaryPasteControl({
               >
                 {labels.selectAll}
               </Button>
-              <ul className="max-h-80 space-y-1 overflow-auto rounded-md border border-border p-2">
+              <ul className="max-h-80 divide-y divide-border overflow-auto">
                 {preview.entries.map((entry) => (
                   <li key={entry.line}>
                     <label className="flex min-h-11 min-w-0 items-start gap-2 p-1 text-sm">

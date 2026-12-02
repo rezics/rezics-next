@@ -51,7 +51,7 @@ export function OpenSourceReleaseReview({
   const reviewed = review.pending || review.error ? undefined : review.data;
 
   return (
-    <section className="my-2 grid min-w-0 gap-3 rounded-lg border p-3" aria-labelledby={heading}>
+    <section className="my-2 grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
       <h4 className="text-sm font-semibold" id={heading} ref={headingRef} tabIndex={-1}>
         Review game installation
       </h4>

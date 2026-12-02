@@ -170,8 +170,6 @@
   margin-block: 0 12px;
 }
 .installed-options > details {
-  border: 0;
-  padding: 0;
   font-size: 13px;
 }
 .installed-options > details[open] {
@@ -350,21 +348,8 @@
 .game-sections button::after {
   bottom: -2px;
 }
-.form-panel,
-.section {
-  padding: 17px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
 .form-panel {
   max-width: 620px;
-}
-.create-workspace > section {
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  background: transparent;
 }
 .create-workspace h1 {
   font-size: clamp(24px, 3.5vw, 34px);
@@ -451,9 +436,8 @@
   display: grid;
   gap: 4px;
   padding: 12px;
-  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--background);
+  background: var(--muted);
 }
 .signin code {
   font-size: 21px;

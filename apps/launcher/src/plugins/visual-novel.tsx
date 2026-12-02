@@ -46,7 +46,7 @@ function VisualNovelOverview({
 }) {
   const info = useVisualNovelSettings(api, instance.id);
   return (
-    <section className="section stack" aria-labelledby="vn-installation">
+    <section className="stack" aria-labelledby="vn-installation">
       <div className="section-heading">
         <h2 id="vn-installation">Local installation</h2>
         <Button size="sm" variant="outline" onClick={() => selectPanel('settings', 'game-panel-settings')}>
@@ -74,7 +74,7 @@ function VisualNovelSettingsPanel({
   const id = useId();
   const remote = useVisualNovelSettings(api, instance.id);
   return (
-    <section className="section stack" aria-labelledby={id}>
+    <section className="stack" aria-labelledby={id}>
       <h2 id={id}>Visual novel settings</h2>
       {remote.pending && !remote.data && <Pending>Loading game settings…</Pending>}
       <Failure error={remote.error} retry={remote.reload} />

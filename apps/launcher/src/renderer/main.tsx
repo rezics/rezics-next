@@ -325,7 +325,6 @@ function Launcher() {
             <Failure error={instances.error} retry={instances.reload} />
             {instances.data?.length === 0 && (
               <EmptyState
-                className="border border-dashed"
                 icon={<Gamepad2 />}
                 title="No games installed here"
                 description="Import an installed game or create a Minecraft instance to get started."

@@ -492,7 +492,7 @@ function SignupActivePageState({
       <AuthPage heading={m.auth_signup_heading()}>
         {departure}
         <AuthTask>
-          <AuthTaskSection className="rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+          <AuthTaskSection>
             <AuthNotice className="max-w-prose">
               <p role="status">{m.auth_signup_already_signed_in()}</p>
             </AuthNotice>
@@ -531,7 +531,7 @@ function SignupActivePageState({
       <AuthPage heading={m.auth_signup_heading()}>
         {departure}
         <AuthTask>
-          <AuthTaskSection className="rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+          <AuthTaskSection>
             {phase.kind === 'uncertain' ? (
               <SignupUncertainty phase={phase} query={journey.query} follow={follow} unavailable />
             ) : phase.kind === 'dispatched' ? (
@@ -611,7 +611,7 @@ function SignupCompletion({
   }, [phase.kind]);
   return (
     <AuthTask aria-busy={phase.kind === 'signing-in'}>
-      <AuthTaskSection className="rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+      <AuthTaskSection>
         <AuthNotice className="max-w-prose">
           <p role="status">{phase.kind === 'signing-in' ? m.auth_signup_signing_in() : m.auth_signup_created()}</p>
         </AuthNotice>
@@ -641,7 +641,7 @@ function SignupRefusal({
 }) {
   return (
     <AuthTask>
-      <AuthTaskSection className="rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+      <AuthTaskSection>
         <div
           tabIndex={-1}
           id="signup-refusal"
@@ -673,10 +673,7 @@ function SignupUncertainty({
   retryDisabled?: boolean;
 }) {
   return (
-    <div
-      id={uncertainPanelId}
-      className="grid min-w-0 gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10 [overflow-wrap:anywhere]"
-    >
+    <div id={uncertainPanelId} className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
       <ErrorAlert tabIndex={-1} className="max-w-prose">
         <h2 className="text-lg font-semibold tracking-tight">{m.auth_signup_uncertain_title()}</h2>
         <p className="max-w-prose">{m.auth_signup_uncertain_body()}</p>
@@ -893,7 +890,7 @@ function SignupForm({
         {draftForm && values ? (
           <section
             aria-label={`${m.auth_signup_handle()}, ${m.auth_signup_email()}, ${m.auth_signup_password()}`}
-            className="grid min-w-0 gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
+            className="grid min-w-0 gap-4"
           >
             <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <span
@@ -943,7 +940,7 @@ function SignupForm({
         ) : null}
         <section
           aria-label={m.auth_signup_turnstile_required()}
-          className="grid min-w-0 gap-4 rounded-lg bg-muted/40 p-4 ring-1 ring-foreground/10"
+          className="grid min-w-0 gap-4 rounded-lg bg-muted/40 p-4"
         >
           <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <span
@@ -1004,7 +1001,7 @@ function SignupForm({
           </Field>
         </section>
         {phase.kind === 'dispatched' ? (
-          <div className="grid min-w-0 gap-3 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+          <div className="grid min-w-0 gap-3">
             <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <span
                 aria-hidden="true"
@@ -1019,7 +1016,7 @@ function SignupForm({
             </p>
           </div>
         ) : phase.kind === 'draft' ? (
-          <div className="grid min-w-0 gap-3 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+          <div className="grid min-w-0 gap-3">
             <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <span
                 aria-hidden="true"

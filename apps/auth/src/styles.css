@@ -243,9 +243,6 @@ body {
   display: grid;
   gap: 0.75rem;
   margin-bottom: 1.5rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -265,6 +262,21 @@ body {
 .auth-account-identity details {
   color: var(--muted-foreground);
   font-size: 0.875rem;
+}
+
+.auth-inventory-rows[data-slot='item-group'] {
+  gap: 0;
+}
+
+.auth-inventory-rows > [data-slot='item'] {
+  min-width: 0;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.auth-inventory-rows > [data-slot='item'] + [data-slot='item'] {
+  border-block-start: 1px solid var(--border);
 }
 
 .auth-disclosure {
@@ -471,7 +483,6 @@ body {
 
 .auth-login-alert {
   padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--muted);
   overflow-wrap: anywhere;
@@ -552,18 +563,7 @@ body {
 }
 
 @media (min-width: 640px) {
-  .auth-shell {
-    background: color-mix(in oklab, var(--muted) 45%, var(--background));
-  }
-
   .auth-main {
     padding: clamp(2rem, 5vw, 4rem) 2rem;
-  }
-
-  .auth-card {
-    padding: 2.25rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    background: var(--card);
   }
 }

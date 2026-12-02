@@ -64,7 +64,7 @@ export function MinecraftModFolderPanel({
   }
 
   return (
-    <section className="section stack" aria-labelledby="mod-folder-heading">
+    <section className="stack" aria-labelledby="mod-folder-heading">
       <header className="section-heading">
         <h2 id="mod-folder-heading">Mods folder</h2>
         <div className="actions">

@@ -61,7 +61,7 @@ function PackContents({ pack }: { pack: ModrinthPackPreview }) {
   const required = pack.files.filter((file) => file.client === 'required').length;
   const skipped = pack.files.length - required;
   return (
-    <div className="grid min-w-0 gap-2 rounded-lg border p-3">
+    <div className="grid min-w-0 gap-2 rounded-lg bg-muted/40 p-3">
       <h3 className="wrap-anywhere text-sm font-semibold">{pack.name}</h3>
       <MetaLine items={[pack.versionId, ...packLane(pack.selection)]} />
       {pack.summary && <p className="wrap-anywhere text-sm text-muted-foreground">{pack.summary}</p>}
@@ -72,9 +72,12 @@ function PackContents({ pack }: { pack: ModrinthPackPreview }) {
         <details onToggle={(event) => setShowFiles(event.currentTarget.open)}>
           <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
           {showFiles && (
-            <ul className="mt-2 grid max-h-56 gap-1 overflow-y-auto pr-1 text-sm" aria-label="Pack files">
+            <ul
+              className="mt-2 grid max-h-56 divide-y divide-border overflow-y-auto pe-1 text-sm"
+              aria-label="Pack files"
+            >
               {pack.files.map((file) => (
-                <li key={file.path} className="flex flex-wrap items-center gap-2 wrap-anywhere">
+                <li key={file.path} className="flex flex-wrap items-center gap-2 py-1.5 wrap-anywhere">
                   <span className="min-w-0">{file.path}</span>
                   <Badge variant="outline">
                     {file.client === 'required' ? 'Download' : `Skipped · ${file.client}`}
@@ -82,7 +85,10 @@ function PackContents({ pack }: { pack: ModrinthPackPreview }) {
                 </li>
               ))}
               {pack.overrides.map((file) => (
-                <li key={`${file.kind}:${file.path}`} className="flex flex-wrap items-center gap-2 wrap-anywhere">
+                <li
+                  key={`${file.kind}:${file.path}`}
+                  className="flex flex-wrap items-center gap-2 py-1.5 wrap-anywhere"
+                >
                   <span className="min-w-0">{file.path}</span>
                   <Badge variant="outline">{file.kind === 'client' ? 'Client override' : 'Shared override'}</Badge>
                 </li>
@@ -106,7 +112,7 @@ function PackUpdateContents({ update }: { update: ModrinthPackUpdatePreview }) {
   ];
   const changed = groups.some(({ files }) => files.length > 0);
   return (
-    <section aria-label="Required file changes" className="grid min-w-0 gap-2 rounded-lg border p-3">
+    <section aria-label="Required file changes" className="grid min-w-0 gap-2 border-t border-border pt-3">
       <h3 className="text-sm font-semibold">Required file changes</h3>
       {update.installed ? (
         <p className="wrap-anywhere text-sm">
@@ -122,10 +128,13 @@ function PackUpdateContents({ update }: { update: ModrinthPackUpdatePreview }) {
             View changed paths
           </NativeDisclosureSummary>
           {showPaths && (
-            <ul className="mt-2 grid max-h-56 gap-1 overflow-y-auto pr-1 text-sm" aria-label="Changed paths">
+            <ul
+              className="mt-2 grid max-h-56 divide-y divide-border overflow-y-auto pe-1 text-sm"
+              aria-label="Changed paths"
+            >
               {groups.flatMap(({ label, files }) =>
                 files.map(({ path, bytes, beforeBytes }) => (
-                  <li key={path} className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
+                  <li key={path} className="flex min-w-0 flex-wrap items-center gap-2 py-1.5 wrap-anywhere">
                     <Badge variant="outline">{label}</Badge>
                     <span>{path}</span>
                     <span className="text-xs text-muted-foreground">
@@ -478,7 +487,7 @@ export function MinecraftPacks({
   }
 
   return (
-    <section className="section grid gap-3" aria-label="Modrinth pack">
+    <section className="grid gap-3" aria-label="Modrinth pack">
       <h2>Modrinth pack</h2>
       <Failure error={current.error} retry={current.reload} />
       <Failure error={action.error} />

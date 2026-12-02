@@ -43,10 +43,7 @@ export function SignupReturnView({
   return (
     <AuthPage heading={m.auth_signup_heading()}>
       <AuthTask>
-        <AuthTaskSection
-          aria-busy={checking}
-          className="rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
-        >
+        <AuthTaskSection aria-busy={checking}>
           <h2
             ref={heading}
             tabIndex={-1}

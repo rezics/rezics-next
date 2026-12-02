@@ -46,7 +46,7 @@ export function MinecraftAccount({ api }: { api: MinecraftAccountApi }) {
   }
 
   return (
-    <section className="section stack" aria-labelledby="minecraft-account">
+    <section className="stack" aria-labelledby="minecraft-account">
       <div className="section-heading">
         <h2 id="minecraft-account" tabIndex={-1}>
           Minecraft accounts
@@ -190,7 +190,7 @@ export function MinecraftInstanceAccount({
     ...profiles.map((profile) => ({ value: `profile:${profile.id}`, label: profile.name })),
   ];
   return (
-    <section className="section stack" aria-labelledby={`${id}-heading`}>
+    <section className="stack" aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`}>Instance account</h2>
       <Field>
         <FieldLabel htmlFor={id}>Use account for this instance</FieldLabel>

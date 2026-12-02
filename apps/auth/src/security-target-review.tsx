@@ -137,7 +137,7 @@ export function SecurityActionReview({
       role="dialog"
       aria-labelledby="security-target-review-title"
       aria-describedby="security-target-consequence"
-      className="auth-login-form rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
+      className="auth-login-form rounded-lg bg-muted/40 p-4"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -200,10 +200,7 @@ export function SecurityTargetRecovery({
               ? m.auth_security_session_unknown()
               : m.auth_security_passkey_unknown();
   return (
-    <section
-      className="auth-login-form rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
-      aria-busy={reading}
-    >
+    <section className="auth-login-form rounded-lg bg-muted/40 p-4" aria-busy={reading}>
       <h2>{session ? m.auth_security_review_session() : m.auth_security_review_passkey()}</h2>
       <div ref={statusRef} tabIndex={-1} role="status">
         {message}

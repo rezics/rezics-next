@@ -77,7 +77,7 @@ export function MinecraftSettingsPanel({
 
   return (
     <div className="stack">
-      <section className="section stack" aria-labelledby={`${id}-heading`}>
+      <section className="stack" aria-labelledby={`${id}-heading`}>
         <div className="section-heading">
           <h2 id={`${id}-heading`}>Instance settings</h2>
           <Button

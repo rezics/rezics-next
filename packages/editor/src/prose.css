@@ -303,7 +303,6 @@ img.ProseMirror-separator {
 }
 .rezics-document .document-component {
   display: block;
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.75em 1em;
   background: var(--muted);

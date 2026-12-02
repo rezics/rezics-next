@@ -78,7 +78,7 @@ export function OverlayPreferencePanel({
   }
 
   return (
-    <section className="section stack" aria-labelledby={id + '-title'}>
+    <section className="stack" aria-labelledby={id + '-title'}>
       <h2 id={id + '-title'}>Overlay settings</h2>
       {preferences.pending && !data && <Pending>Reading Overlay settings…</Pending>}
       <Failure error={preferences.error} retry={reload} />

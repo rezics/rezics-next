@@ -152,7 +152,7 @@ export function Packages(props: PackagesProps) {
         />
       )}
       {editable && (
-        <section className="section stack" aria-labelledby="browse-packages">
+        <section className="stack" aria-labelledby="browse-packages">
           <div className="section-heading">
             <h2 id="browse-packages">{instanceId ? 'Browse mods' : 'Browse extensions'}</h2>
             {instanceId && (
@@ -188,7 +188,7 @@ export function Packages(props: PackagesProps) {
         </section>
       )}
       {!editable && <p className="muted">Prepare this instance to add mods.</p>}
-      <section className="section stack" aria-labelledby="installed-packages">
+      <section className="stack" aria-labelledby="installed-packages">
         <div className="section-heading">
           <h2 id="installed-packages">{instanceId ? 'Installed mods' : 'Installed extensions'}</h2>
           <Button variant="ghost" disabled={installed.pending} onClick={refreshInstalled}>
@@ -470,13 +470,13 @@ function ModStateReview({
   }
 
   return (
-    <section className="grid min-w-0 gap-3 rounded-lg border p-3" aria-labelledby={heading}>
+    <section className="grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
       <h4 className="text-sm font-semibold" id={heading} ref={headingRef} tabIndex={-1}>
         {review.enabled ? 'Review enabling required mods' : 'Review disabling dependent mods'}
       </h4>
-      <ul className="grid gap-1 text-sm" aria-label="Affected mods">
+      <ul className="divide-y divide-border text-sm" aria-label="Affected mods">
         {review.changes.map(({ id, title, version }) => (
-          <li key={id} className="wrap-anywhere">
+          <li key={id} className="py-1.5 wrap-anywhere">
             <MetaLine items={[title, version]} />
           </li>
         ))}
@@ -538,7 +538,7 @@ export function OpenSourceGames({
   installedRelease?: { instance: Instance; back: () => void };
 }) {
   return (
-    <section className="section stack" aria-labelledby="open-source-games-heading">
+    <section className="stack" aria-labelledby="open-source-games-heading">
       <h2 id="open-source-games-heading">Open-source games</h2>
       {installedRelease ? (
         <InstalledReleaseCatalogue

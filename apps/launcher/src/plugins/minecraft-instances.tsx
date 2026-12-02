@@ -34,7 +34,7 @@ export function MinecraftInstanceActions({
   const copyName = copyNameDraft ?? `${instance.name.slice(0, 115)} copy`;
   const disabled = running || action.pending;
   return (
-    <section className="section stack" aria-labelledby={`${id}-heading`}>
+    <section className="stack" aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`}>Manage instance</h2>
       {running && <p className="muted">Close Minecraft to change this instance.</p>}
       <form
