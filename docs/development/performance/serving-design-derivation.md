@@ -837,6 +837,43 @@ qualification fails. [Lock-wait control](../../../.temp/book-runtime-selection/r
 
 #### Route measurement
 
+The next Performance checkpoint is a complete ordinary Book page served from the published
+family proof. The second historical six-Book HTTP run, at `7bb57451beb3`, measured 751.48 ms to
+the first correct reply, 323.02 ms for the limited first page, and 206.79 ms for its continuation.
+The first reply spent 151.08 ms from allocation to CAPTURE, 251.34 ms from CAPTURE to QUERY,
+and 284.78 ms from QUERY to emitted FINAL. That interval includes current owner and card work.
+The same run observed 1,507.64 ms from durable Create acknowledgement to the first exact ranked
+page, with two preceding cursorless restarts. Withdrawal recovery failed in the 30-second control.
+That revision's recovery experiment was reverted. These readings price one historical fixture.
+[Second HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-reconcile-current-7bb57451beb3.log#L121)
+
+The historical Search-only 150/s cell refused 41.3% of originals before scored search and was
+already near its capacity bound from permit residence. Improving ranked execution alone cannot
+account for the gap in the HTTP trace or that cell. The current ordinary capture still does not
+request the optional Book rank bracket. The cross-home positive-insertion control shows that the
+ordinary untracked FINAL can finish an older page after an earlier tied Book becomes eligible.
+Further detached rank checks earn component evidence. The milestone requires their exact proof
+to replace repeat foreground work in the installed path.
+[Admission enclosure](single-a-work-bounds.md#which-work-was-present-at-150-offered-searchess) ·
+[Ordinary capture](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Positive-insertion control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-positive-final-pg19/identity.log)
+
+First qualify the warm opening on the existing named allocation, where published coverage is
+available. Compare the stock registration, Source attachment and PIT handoff with one combined
+native admission of the publisher's receipt. Measure real SQL and engine submissions and the
+elapsed stage intervals on the same request. The receipt must bind the physical copy, release,
+restore lineage and coverage through the actual PIT. Do not hold a database lease across engine
+I/O to save a checkout. At FINAL, consume the same receipt with the batched current owner reads
+and the bounded rank-change proof, retaining the original scorer and cursor. An exact disjoint
+write should leave a page usable. An eligible predecessor must affect a fresh query and cause
+the established recovery if the old page is no longer provable. A withdrawal before disclosure
+must withhold immediately. A single settled change must not require repeating a catalogue-wide
+ACK. Reuse both Web request forms, the tied pages and the staged narrow and wide ledgers as
+controls. Reject a candidate that changes the result or only adds a new proof to the old work.
+The installed comparison remains open while the heavy-run pause is in effect.
+[Book HTTP owner fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
+[Work and journey acceptance](../../goals/performance.md#acceptance)
+
 Separately compare the same complete warmed results through the physical engine, retained Kernel page
 and browser. Record non-overlapping intervals for admission and lease hold, PIT open, ranked query,
 candidate validation, detail composition and FINAL. A warm title trace made 109 PostgreSQL submissions
