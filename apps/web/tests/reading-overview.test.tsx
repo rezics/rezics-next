@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import type { KernelClient } from '@rezics/client';
+import { createKernelClient, type KernelClient } from '@rezics/client';
+import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,6 +11,9 @@ import {
   type ReadingExampleState,
   type ReadingOverviewExample,
 } from '../src/kernel/fake/reading-overview';
+import { communityAuthor, communityThread, communityThreadPage } from '../src/kernel/fake/subject-community';
+import { pageContext } from '../src/features/pages/page-model';
+import { withComposedCommunity } from '../src/features/pages/subject-community';
 import { ratingsFixtures } from '../src/kernel/fake/ratings';
 import { BookShelfLink } from '../src/books/catalogue/shelf-link';
 import { hostedBookSubjectHref } from '../src/books/reader/address';
@@ -155,7 +159,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(html).toContain('1,203');
     expect(html).toContain('A quiet story with a lasting afterglow');
     expect(html).toContain('A place I wanted to return to');
-    expect(html).not.toContain('Notes for a second visit');
+    expect(html.includes('Notes for a second visit')).toBe(domain === 'book');
     expect(html).toContain('CC-BY-4.0');
     expect(html).toContain('Read more');
     expect(html).toMatch(/<details data-slot="reading-overview-tools"[^>]*>/);
@@ -271,7 +275,8 @@ test('community destinations retain population and return, distinguish supplied 
 test('a hosted chapter returns to the selected online Contents with its public window', () => {
   const book = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
   const address =
-    book + '/contents?node=series-works&streamProperty=wdt%3AP179&streamDirection=inverse&cursor=page&focus=series-works%3Arow';
+    book +
+    '/contents?node=series-works&streamProperty=wdt%3AP179&streamDirection=inverse&cursor=page&focus=series-works%3Arow';
   expect(subjectVisitReturn(address + bookContentsChaptersFragment, 'en')).toBe(address + bookContentsChaptersFragment);
   expect(subjectVisitReturn(book + bookContentsChaptersFragment, 'en')).toBeUndefined();
 });
@@ -285,6 +290,56 @@ test('reading overviews leave review previews to the mounted review section', as
     expect(community).not.toContain('data-view="reviews"');
   }
 });
+
+test.each([
+  ['schema:Book', 10, 'native-next', '10+', 10],
+  ['schema:BookSeries', 9, null, '9', 9],
+  ['bf:Instance', 10, null, '10', 10],
+  ['schema:VideoGame', 6, 'native-next', undefined, 3],
+] as const)(
+  'mounted %s Overview displays its admitted native review window',
+  async (type, length, next, count, visible) => {
+    const requests: URL[] = [];
+    const client = createKernelClient('https://kernel.invalid', {
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(new URL(new Request(input, init).url));
+        return Response.json({ accounts: [communityAuthor] });
+      }) as typeof fetch,
+    });
+    const { html, fixture } = await renderPage(
+      type === 'schema:VideoGame' ? 'game' : 'book',
+      'rich',
+      async (fixture) => {
+        const { identity, page, publicRead } = fixture;
+        publicRead.subject.type = type;
+        page.catalogue!.type = type;
+        const subject = { id: identity.id, label: identity.title };
+        const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
+        for (const [key, read] of Object.entries(plan.reads)) {
+          if (read.kind !== 'subjectThreads' || read.threadKind !== 'review') continue;
+          const thread = communityThread('review', false, subject);
+          const rows = Array.from({ length }, (_, index) => ({
+            ...thread,
+            title: `Bounded review ${String(index + 1).padStart(2, '0')}`,
+          }));
+          page.reads[key] = { status: 200, body: communityThreadPage('review', subject, rows, next, read.place) };
+        }
+        const result = await withComposedCommunity(client, { kind: 'page', page });
+        if (result.kind !== 'page' || !result.page.community) throw new Error('Expected the composed community');
+        page.community = result.page.community;
+      },
+    );
+    const section = /<section\b[^>]*data-slot="review-list"[^>]*>[\s\S]*?<\/section>/.exec(html)?.[0];
+    expect(section).toBeDefined();
+    expect(new Set(section!.match(/Bounded review \d{2}/g)).size).toBe(visible);
+    expect(section).toMatch(/<a[^>]*data-slot="see-all"[^>]*href="\/en\/subjects\/[^"]+\/reviews"/);
+    expect(subjectTabs(fixture.page).find(({ view }) => view === 'reviews')?.count).toEqual(
+      count === undefined ? undefined : { value: length, relation: next ? 'lower_bound' : 'exact' },
+    );
+    if (count !== undefined) expect(section).toContain(`>${count}</span>`);
+    expect(requests.map(({ pathname }) => pathname)).toEqual(['/v1/accounts']);
+  },
+);
 
 test('community previews link directly to admitted first-page titles and leave cursor pages at the destination', () => {
   const { page, identity } = readingOverviewExample('anime');

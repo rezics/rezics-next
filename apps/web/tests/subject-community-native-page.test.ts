@@ -6,6 +6,7 @@ import {
   composedCommunityRegion,
   readSubjectCommunity,
   withComposedCommunity,
+  withSubjectCommunity,
 } from '../src/features/pages/subject-community';
 import { loadSubjectPage, pageContext } from '../src/features/pages/subject';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
@@ -47,6 +48,32 @@ const malformed = [
     { ...review, reactions: { upvote: 0 } },
   ].map((row) => page([review, row], 'native-next')),
 ];
+
+test('standalone Book Overview requests ten reviews and its ordinary discussion window', async () => {
+  const requests: Array<{ kind: string | null; limit: string | null }> = [];
+  const fallback = createStoryRecordedKernelFetch();
+  const client = createKernelClient('https://kernel.invalid', {
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (!url.pathname.endsWith('/threads')) return fallback(request);
+      const kind = url.searchParams.get('kind');
+      requests.push({ kind, limit: url.searchParams.get('limit') });
+      return Response.json(kind === 'review' ? page(Array(10).fill(review)) : page([discussion], null, 'discussion'));
+    }) as typeof fetch,
+  });
+  const loaded = await loadSubjectPage(client, communitySubject.id);
+  const result = await withSubjectCommunity(client, loaded);
+  if (result.kind !== 'page') throw new Error('Expected the Book page');
+  const region = result.page.community?.regions.review;
+  expect(region?.state).toBe('ready');
+  if (region?.state !== 'ready') throw new Error('Expected the native review window');
+  expect(region.threads).toHaveLength(10);
+  expect(requests).toEqual([
+    { kind: 'review', limit: '10' },
+    { kind: 'discussion', limit: '5' },
+  ]);
+});
 
 test('native community windows fail malformed sources locally and retain honest continuations and one author batch', async () => {
   const requests: URL[] = [];

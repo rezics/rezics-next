@@ -23,7 +23,7 @@ export {
   defineRegistry,
   platformRegistry,
 } from './registry.ts';
-export { PAGE_GLOBAL_CONTEXT } from './page-context.ts';
+export { PAGE_GLOBAL_CONTEXT, LITERARY_REVIEW_PREVIEW_LIMIT, literaryReaderType } from './page-context.ts';
 export { curie, href, localizedText, plainText } from './strings.ts';
 export { PLAIN_TEXT } from './string-patterns.ts';
 export { localeChain, pickLanguage, pickText } from './language.ts';

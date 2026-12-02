@@ -7,7 +7,14 @@ import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import type { ThreadWatchProps } from '../../threads/thread-watch';
-import type { CommunityEntry, CommunityKind, CommunityRegion, SubjectCommunity } from './subject-community';
+import { formatCount } from '../count';
+import {
+  communityWindowCount,
+  type CommunityEntry,
+  type CommunityKind,
+  type CommunityRegion,
+  type SubjectCommunity,
+} from './subject-community';
 import {
   communityBoardHref,
   communityEntryHref,
@@ -132,6 +139,7 @@ export function SubjectCommunityRegion({
   preparedTransport,
   preparedWatch,
   previewLimit,
+  showCount = false,
 }: {
   id: string;
   kind: CommunityKind;
@@ -148,6 +156,7 @@ export function SubjectCommunityRegion({
   preparedWatch?: ThreadWatchProps['native'];
   /** Presentation bound after admission; full routes retain their ordinary native window. */
   previewLimit?: number;
+  showCount?: boolean;
 }) {
   const options = { locale: locale as never };
   const community = useContext(SubjectCommunityContext);
@@ -207,6 +216,7 @@ export function SubjectCommunityRegion({
   const threads = region.state === 'ready' ? region.threads : [];
   const empty = region.state === 'ready' && threads.length === 0;
   const next = region.state === 'ready' ? region.next : null;
+  const count = showCount && !paged && threads.length > 0 ? communityWindowCount(threads.length, next) : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
@@ -268,6 +278,9 @@ export function SubjectCommunityRegion({
           className={headingClass}
         >
           {title}
+          {count && (
+            <span className="ms-2 text-lg font-normal text-muted-foreground">{formatCount(count, locale)}</span>
+          )}
         </StreamHeading>
         {!paged && region.state === 'ready' && (
           <a data-slot="see-all" className={actionClass} href={href}>
