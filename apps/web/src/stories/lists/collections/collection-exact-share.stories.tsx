@@ -76,10 +76,6 @@ export const ShareFromCollection: Story = {
     />
   ),
   play: async ({ canvasElement, userEvent }) => {
-    // The initial session observation replaces the public reading owner and its open inspection.
-    await waitFor(() =>
-      expect(canvasElement.querySelector('#phone-account-state')).toHaveTextContent(m.account_sign_in()),
-    );
     const region = await waitFor(() => {
       const reading = canvasElement.querySelector<HTMLElement>('[data-slot="collection-reading-region"]');
       expect(reading).toBeVisible();
@@ -95,8 +91,10 @@ export const ShareFromCollection: Story = {
 
     await userEvent.click(inspect(second!, secondLabel));
     const detail = await within(second!).findByRole('region', { name: secondLabel, exact: true });
-    await expect(within(detail).getByText(duplicate.note, { exact: true })).toBeVisible();
+    const note = within(detail).getByText(duplicate.note, { exact: true });
+    await expect(note).toBeVisible();
     const copied = await copyShare(detail, (button) => userEvent.click(button));
+    await expect(note).toBeVisible();
     const href = `${copied.pathname}${copied.search}${copied.hash}`;
     await expect(copied.origin).toBe(window.location.origin);
     await expect(href).toBe(`/${getLocale()}${publicPath}?layout=grid${fragment}`);

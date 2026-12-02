@@ -157,25 +157,24 @@ function CollectionContent({ initialPage }: { initialPage?: CollectionPageResult
       : (['exposure', 'anonymous'] as const);
   const sessionUpdateCount = queryClient.getQueryState(sessionQuery.queryKey)?.dataUpdateCount ?? 0;
   const exposureUpdateCount = queryClient.getQueryState(exposureKey)?.dataUpdateCount ?? 0;
-  const identity = JSON.stringify([
-    collectionRequestVariant({ id, cursor: search.cursor, search: search.filters }),
-    state,
-    viewerId,
-    csrfToken ?? null,
-    getAdmission,
-    membersAdmission,
-  ]);
+  const request = { id, cursor: search.cursor, search: search.filters };
+  // A curated loader result already owns this anonymous read. Session discovery and
+  // anonymous Exposure settling neither replace it nor grant a credentialed reader.
+  const anonymousVisit =
+    (state === 'unknown' || state === 'signed-out') &&
+    initialPage !== undefined &&
+    !('preparing' in initialPage) &&
+    collectionResultMatches(initialPage, request, 'anonymous', null);
+  const readerIdentity = anonymousVisit
+    ? ['anonymous-loader']
+    : [state, viewerId, csrfToken ?? null, getAdmission, membersAdmission];
+  const identity = JSON.stringify([collectionRequestVariant(request), readerIdentity]);
   const windowIdentity = JSON.stringify([
     id,
     search.filters ?? null,
     getLocale(),
-    state,
-    viewerId,
-    csrfToken ?? null,
-    getAdmission,
-    membersAdmission,
-    sessionUpdateCount,
-    exposureUpdateCount,
+    readerIdentity,
+    ...(anonymousVisit ? [] : [sessionUpdateCount, exposureUpdateCount]),
   ]);
   const [observed, setObserved] = useState({
     identity,
