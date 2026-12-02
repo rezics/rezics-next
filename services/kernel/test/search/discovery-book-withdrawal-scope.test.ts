@@ -565,6 +565,85 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
         'open',
       );
+      assert.equal(
+        (
+          await q(
+            `UPDATE search.public_filter_observation SET book_rank_copy_cut=search.discovery_book_rank_copy_cut($2,$3)
+           WHERE (partition_no,observation)=(0,$1) RETURNING book_rank_copy_cut IS NOT NULL AS bracketed`,
+            obs,
+            physicalTarget,
+            target.uuid,
+          )
+        ).rows[0]?.bracketed,
+        true,
+      );
+      const execution = 'ranked';
+      const payload = encode({ id: execution, start: shared.start, ownRows: [] });
+      const emptyWindow = encode({ raw: [], parent: null, consumed: 0, rounds: 1, charged: 0, exhausted: true });
+      const control = (phase: keyof typeof singlePageControls, ...args: unknown[]) =>
+        q(singlePageControls[phase].text, ...args);
+      assert.equal(
+        (
+          await control(
+            'reserve',
+            0,
+            pageId,
+            obs,
+            ref,
+            now,
+            execution,
+            null,
+            0,
+            1,
+            payload,
+            'fixture',
+            'adopted',
+            'reserved',
+            obs,
+            1,
+            1,
+            true,
+          )
+        ).rows[0]?.id,
+        pageId,
+      );
+      assert.equal(
+        (
+          await control(
+            'completeFirstWindow',
+            0,
+            pageId,
+            execution,
+            payload,
+            emptyWindow,
+            1,
+            'fixture',
+            0,
+            child,
+            obs,
+            'reserved',
+            'completed',
+            now,
+          )
+        ).rows[0]?.saved,
+        true,
+      );
+      assert.equal((await control('seal', 0, pageId, execution, context.deadline, 'fixture', 0)).rows[0]?.id, pageId);
+      const readFinal = () =>
+        withPublicFilterRoleClient(context, pool, client, () =>
+          readPublicFilterPopulation(pool, routeKey, { ...request, start: shared.start, execution }, search, access),
+        );
+      await q('SAVEPOINT stable_book_rank');
+      assert.equal((await readFinal()).status, 'observed');
+      await q('ROLLBACK TO stable_book_rank');
+      // Changes after the PIT's retained cut must be rejected by the exact statement
+      // that finishes the page, even when all existing Source evidence still holds.
+      await q('SELECT search.advance_public_filter_repair_authority($1,1)', physicalTarget);
+      assert.equal((await readFinal()).status, 'unready');
+      assert.equal(
+        (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
+        'sealed',
+      );
       await q('ROLLBACK TO hand_and_start');
       assert.equal(
         (await q('SELECT state FROM search.public_filter_pit_claim WHERE bootstrap=$1', lease)).rows[0]?.state,

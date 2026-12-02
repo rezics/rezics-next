@@ -550,6 +550,28 @@ release comparison must still demonstrate the actual engine's predicate, changed
 cursor outcome. Keep the production guard opt-in while replacing overlapping foreground work.
 [PostgreSQL and predicate transport control](../../../.temp/book-rank-suffix-control/native.log)
 
+The ordinary Discovery FINAL now compares an opted-in PIT's stored Book copy cut with the
+live managed cut in the same statement that finishes the page. A missing live cut or a moved
+cut leaves the page sealed. An observation that did not opt into the bracket keeps its
+existing path. The stable comparison charges the nine addressed inputs in FINAL and needs
+no extra engine request or SQL submission.
+
+In the cross-home PostgreSQL control, a predecessor gained word count after START and
+completed ordinary copy settlement after the stable suffix read. The unguarded FINAL
+finished the old page. The actual guarded FINAL withheld it and left it sealed. The
+publisher used a scripted refresh-visible engine receipt. Separately, an isolated OpenSearch
+3.9 correctness test ran the real ranked predicate over exact matches, different titles,
+short word count and a tag stored only as an overflow marker. The engine classified the
+overflow copy as a possible match and gave both true negative cases an explicit disjoint
+marker. Requiring the exact indexed tag again misclassified the overflow copy as disjoint.
+Use the original compiled predicate for any changed-copy comparison and require an exact
+marked verdict for each requested copy version. Only admit such a comparison if its live
+cut still holds inside FINAL. That path is still needed to keep disjoint moves available
+before opting the ordinary journey into the bracket. The managed cut also needs separate
+evidence for same-index writes outside the managed publisher.
+[Atomic FINAL control](../../../.temp/book-rank-final-atomic/native.log) ·
+[OpenSearch predicate control](../../../.temp/book-rank-engine-control/engine.log)
+
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
 enclosing Source statement. START and FINAL also reuse the exact completed parent preparation
 returned by the current withdrawal proof. The original home-4095 root, retained execution,

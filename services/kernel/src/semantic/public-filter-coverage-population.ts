@@ -108,6 +108,22 @@ function populationRoles(statement: string) {
 }
 const subjectRoles = populationRoles(statement);
 const discoveryRoles = populationRoles(discoveryStatement);
+// A bracketed PIT's settled Book cut must still hold in the very snapshot
+// that authorizes disclosure and finishes the page.
+export const discoveryPopulationFinal = discoveryRoles.final
+  .replace(
+    'pending_scope.keys AS pending_keys,',
+    `pending_scope.keys AS pending_keys,
+    (o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
+    CASE WHEN o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL
+      THEN (search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation)=o.book_rank_copy_cut) IS TRUE
+      ELSE true END AS book_rank_verified,`,
+  )
+  .replace(
+    "AND b.admitted AND b.execution_id IS NOT NULL AND pg.state='sealed'",
+    "AND b.admitted AND b.book_rank_verified AND b.execution_id IS NOT NULL AND pg.state='sealed'",
+  );
+const bookRankCopyCutKeys = 9;
 const handedOffDiscoveryStart = discoveryRoles.start
   .replace(
     `(${discoveryWithdrawalProof}) proof WHERE`,
@@ -246,6 +262,8 @@ type Row = PopulationBinding & {
   fenced: boolean;
   withdrawal_verified: boolean;
   pending_verified: boolean;
+  book_rank_checked?: boolean;
+  book_rank_verified?: boolean;
   tag_change_keys: number | null;
   admitted: boolean;
   inserted_start: string | null;
@@ -480,6 +498,11 @@ function populationResult(
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
   const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
   const headsRead = row.slot === 0 ? row.heads.length : 0;
+  if (row.book_rank_checked) {
+    cost.inputKeys += bookRankCopyCutKeys;
+    cost.dependencyPoints += bookRankCopyCutKeys;
+    cost.rows += bookRankCopyCutKeys;
+  }
   if (row.withdrawal_verified) {
     // Reuse the attached preparation and the same active partition-zero owner.
     cost.inputKeys -= reusedWithdrawalPoints;
@@ -507,6 +530,7 @@ function populationResult(
     cost.bytes <= 4 * 1024 * 1024 &&
     validBindings(row, request, search, row, publication) &&
     (!handedOff || row.withdrawal_verified) &&
+    row.book_rank_verified !== false &&
     !row.pending &&
     !row.fenced &&
     !row.heads.some(
@@ -676,7 +700,11 @@ async function readPopulations(
           ? maintenanceStart
             ? publicationStatement
             : publishedPageStatement
-          : (discovery ? discoveryRoles : subjectRoles)[role]
+          : discovery
+            ? final
+              ? discoveryPopulationFinal
+              : discoveryRoles.start
+            : subjectRoles[role]
     ).replace('semantic.privacy-role', `semantic.privacy-${role}`);
     const values = [
       JSON.stringify(members),
@@ -699,7 +727,7 @@ async function readPopulations(
             ? 'semantic_privacy_publication_final_v3'
             : 'semantic_privacy_published_page_final_v2'
           : discovery
-            ? `semantic_privacy_discovery_${role}_v10`
+            ? `semantic_privacy_discovery_${role}_v${final ? 11 : 10}`
             : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
