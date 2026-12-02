@@ -1,6 +1,7 @@
 import {
   progressInterfaceSubjectId,
   progressInterfaceCursor,
+  progressInterfaceSessionId,
   setProgressInterfaceScenario,
 } from '../kernel/fake/library-progress-interface';
 import { expect, userEvent, within } from 'storybook/test';
@@ -269,7 +270,7 @@ export const ExplicitVersionChoice: Story = {
   render: () => ProgressStory('recorded'),
 };
 
-/** Manual review uses the installed route, loader, owner index and exact return context. */
+/** The mounted index opens the exact session and returns to its original list. */
 export const NativeSessionList: Story = {
   name: 'Review · work, version and separate reading sessions',
   beforeEach() {
@@ -280,11 +281,22 @@ export const NativeSessionList: Story = {
     docs: {
       description: {
         story:
-          'Constructed native responses on the actual Progress route. Open the session to inspect chapters and volumes, then return to the same visit. More shows an earlier completed session of the same work with its own start time. Additional filters retain the installed subject-only reader limitations. This entry has no play function; runtime and native acceptance are deferred.',
+          'Constructed native responses on the actual Progress route. Open the session to inspect chapters and volumes, then return to the same visit. More shows an earlier completed session of the same work with its own start time. Additional filters retain the installed subject-only reader limitations.',
       },
     },
   },
   render: () => <PageStory visitor="Signed In" path={`/library/progress?subjectId=${progressInterfaceSubjectId}`} />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const sessionLink = () => view.findByRole('link', { name: 'The Glass Observatory', exact: true });
+    const href = `/${getLocale()}/library/progress/${progressInterfaceSessionId}`;
+    const link = await sessionLink();
+    await expect(link).toHaveAttribute('href', href);
+    await userEvent.click(link);
+    await expect(await view.findByRole('button', { name: m.library_journal_edit_entry() })).toBeVisible();
+    await userEvent.click(await view.findByRole('link', { name: m.library_progress_return_to_progress() }));
+    await expect(await sessionLink()).toHaveAttribute('href', href);
+  },
 };
 
 export const NativeContinuedVisit: Story = {
