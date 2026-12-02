@@ -3,6 +3,7 @@ import { relationFixture, relationProperty, relationActor, relationRole } from '
 import { candidateContext } from '../src/subject/candidates';
 import {
   relationFields,
+  relationHasTargetSlot,
   relationDraftWithinBounds,
   validRelationSlot,
   type RelationConfirmation,
@@ -30,7 +31,9 @@ test('Contribute and review a relation or qualified credit in its exact slot thr
   if (!read.ok || !read.page) throw new Error('Expected exact-slot review');
   expect(read.page.candidates.map((item) => item.id)).toEqual([fixture.candidate.id]);
   expect(read.fields.find((field) => field.id === relationProperty)?.slotKey).toBe('wdt:P453');
-  expect(relationFields(fixture.descriptor, 'en').some((field) => field.id === 'schema:genre')).toBe(false);
+  expect(relationFields(fixture.descriptor, 'en').some((field) => field.id === 'schema:genre')).toBe(true);
+  expect(relationHasTargetSlot('schema:keywords', { group: 'classification' })).toBe(true);
+  expect(relationHasTargetSlot('schema:gamePlatform', { group: 'classification' })).toBe(false);
   expect(fixture.calls.find((call) => call.path.endsWith('/candidates'))?.query).toMatchObject({
     property: relationProperty,
     target: relationActor,

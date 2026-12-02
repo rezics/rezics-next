@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { PropertyDefinition, Release, TypeDefinition } from '@rezics/definitions';
 import { checkStatementInput } from '@rezics/definitions/validate';
+import { isTargetSlottedClassification } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import {
   candidateContext,
@@ -100,7 +101,12 @@ export function validRelationSlot(slot: RelationSlot): boolean {
   );
 }
 
-/** The exact released Type descriptor owns admission; classifications remain in scalar review. */
+export function relationHasTargetSlot(property: string, relation?: { group?: string }): boolean {
+  if (!relation?.group) return false;
+  return relation.group !== 'classification' || isTargetSlottedClassification(property, { group: 'classification' });
+}
+
+/** The exact released Type descriptor admits fields that are addressed by target. */
 export function relationFields(descriptor: RelationTypeDescriptor, locale: string): RelationField[];
 /** Profile-specific editors still consume their already selected full release. */
 export function relationFields(release: Release, type: string, locale: string): RelationField[];
@@ -127,7 +133,7 @@ export function relationFields(
         !field ||
         property?.datatype !== 'wikibase-item' ||
         !property.relation ||
-        property.relation.group === 'classification'
+        !relationHasTargetSlot(id, property.relation)
       )
         return [];
       return [
@@ -161,7 +167,7 @@ function completeRelationDescriptor(descriptor: RelationTypeDescriptor, typeId: 
     const property = descriptor.properties[id];
     if (!property || !property.labels || typeof property.labels !== 'object' || !Object.keys(property.labels).length)
       return false;
-    if (property.relation && property.relation.group !== 'classification') {
+    if (relationHasTargetSlot(id, property.relation)) {
       if (!Array.isArray(property.qualifiers)) return false;
       for (const qualifier of property.qualifiers) {
         const definition = descriptor.properties[qualifier];
