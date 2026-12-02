@@ -5,26 +5,39 @@ import { CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+type RemoteResult<T> =
+  | { pending: true; data?: T; error?: never }
+  | { pending: false; data: T; error?: never }
+  | { pending: false; data?: T; error: string };
+
+type RemoteRead<T> = { load: () => Promise<T>; result: RemoteResult<T> };
+
 export function useRemote<T>(load: () => Promise<T>) {
-  const [result, setResult] = useState<{ data?: T; error?: string; pending: boolean }>({ pending: true });
-  const [revision, setRevision] = useState(0);
-  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  const [read, setRead] = useState<RemoteRead<T>>(() => ({ load, result: { pending: true } }));
+  // A changed loader represents different operands. Only a refresh can retain the current data.
+  if (read.load !== load) setRead({ load, result: { pending: true } });
+  const reload = useCallback(() => {
+    setRead(({ load, result }) => ({
+      load,
+      result: { pending: true, ...(result.data !== undefined && { data: result.data }) },
+    }));
+  }, []);
+
   useEffect(() => {
-    let current = true;
-    setResult((previous) => ({ pending: true, ...(previous.data !== undefined && { data: previous.data }) }));
-    void load().then(
-      (data) => {
-        if (current) setResult({ data, pending: false });
-      },
-      (error: unknown) => {
-        if (current) setResult((previous) => ({ ...previous, error: message(error), pending: false }));
-      },
+    if (!read.result.pending) return;
+    let mounted = true;
+    const settle = (result: RemoteResult<T>) => {
+      if (mounted) setRead((current) => (current === read ? { load: read.load, result } : current));
+    };
+    void read.load().then(
+      (data) => settle({ data, pending: false }),
+      (error: unknown) => settle({ ...read.result, error: message(error), pending: false }),
     );
     return () => {
-      current = false;
+      mounted = false;
     };
-  }, [load, revision]);
-  return { ...result, reload };
+  }, [read]);
+  return { ...read.result, reload };
 }
 
 export function useAction() {

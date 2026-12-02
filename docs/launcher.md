@@ -550,6 +550,9 @@ The curated REZICS Minecraft releases target Fabric. See the
 General dependency solving, third-party executable extensions, binary hosting and cloud save synchronization
 are future capabilities.
 
+The Launcher renderer ties each catalogue result and continuation to the requested selection and cursor.
+Changing either starts a fresh read. Retrying the same read can retain the last result for those operands.
+
 ### Open-source games
 
 A curator can publish an exact native-game release with a declared source licence, a public GitHub repository,
