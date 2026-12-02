@@ -1,8 +1,16 @@
-import type { CommunityRegion } from './subject-community';
+import type { CommunityRegion, CommunityRequest } from './subject-community';
 import { GLOBAL } from './subject-ratings';
 import { subjectCommunityVisitReturn, subjectVisitReturn } from './subject-visit-navigation';
 
 const communityNode = /^[A-Za-z0-9_-]{1,64}$/u;
+
+function setReviewQuery(search: URLSearchParams, request: CommunityRequest) {
+  for (const key of ['q', 'ratingQuestionId'] as const) {
+    const value = request.reviewQuery?.[key];
+    if (value === undefined) search.delete(key);
+    else search.set(key, value);
+  }
+}
 
 export function communityRegionAnchor(id: string): string | undefined {
   return communityNode.test(id) ? `subject-community-${id}` : undefined;
@@ -50,6 +58,7 @@ export function communityRegionReturnTo(input: {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(request.place)) return;
     url.searchParams.set('realm', request.place);
   }
+  if (input.paged && request.threadKind === 'review') setReviewQuery(url.searchParams, request);
   url.hash = anchor;
   return subjectCommunityVisitReturn(`${url.pathname}${url.search}${url.hash}`, input.locale);
 }
@@ -80,6 +89,7 @@ export function communityRegionLinks(input: { href: string; paged: boolean; node
   const query = new URLSearchParams(search);
   const request = input.region.request;
   if (input.paged && request) {
+    if (request.threadKind === 'review') setReviewQuery(query, request);
     query.delete('cursor');
     query.delete('node');
     if (request.cursor !== undefined) {

@@ -1,6 +1,6 @@
 import { capturePageRead, admitPageRead } from './page-read-failure';
 import { queryOptions } from '@tanstack/react-query';
-import { isView, type View } from '@rezics/composition';
+import { isView, type SubjectReviewQuery, type View } from '@rezics/composition';
 import { notFound } from '@tanstack/react-router';
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -12,7 +12,13 @@ import { loadSettingsPage } from '../../settings/preferences';
 import type { SessionEnv } from '../../session/client';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { typeFrame as TypeFrame } from '../../subject/definitions';
-import { validatePageBoard, validatePageRealm, validatePageNode, validateViewCursor } from './view-cursor';
+import {
+  validatePageBoard,
+  validatePageRealm,
+  validatePageNode,
+  validateSubjectReviewQuery,
+  validateViewCursor,
+} from './view-cursor';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
 import { subjectBody, subjectRead } from './subject-read';
 import { composedSubjectRead } from '../catalogue/music-reader';
@@ -250,6 +256,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       board: validatePageBoard(value.board),
       reader: validateReader(value.reader),
       node: validatePageNode(value.node),
+      reviewQuery: validateSubjectReviewQuery(value.reviewQuery, value.view),
     };
   })
   .handler(async ({ data }) =>
@@ -270,6 +277,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         realm: data.realm,
         board: data.board,
         node: data.node,
+        reviewQuery: data.reviewQuery,
         authorization,
         signal,
       });
@@ -727,6 +735,7 @@ export const subjectViewPagesQuery = (
   node?: string,
   reader: string | null = null,
   board?: string,
+  reviewQuery?: SubjectReviewQuery,
 ) =>
   queryOptions({
     ...publicRead,
@@ -742,6 +751,7 @@ export const subjectViewPagesQuery = (
       node ?? null,
       reader,
       board ?? null,
+      ...(reviewQuery ? ([reviewQuery] as const) : []),
     ] as const,
     retry: false,
     queryFn: async ({ signal }) =>
@@ -755,6 +765,7 @@ export const subjectViewPagesQuery = (
             node,
             reader,
             ...(board ? { board } : {}),
+            ...(reviewQuery ? { reviewQuery } : {}),
             ...(cursor !== undefined ? { cursor } : {}),
           },
           signal,

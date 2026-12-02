@@ -17,6 +17,8 @@ import {
   communityThreadPage,
 } from '../src/kernel/fake/subject-community';
 import { GLOBAL } from '../src/features/pages/subject-ratings';
+import { communityRegionLinks } from '../src/features/pages/subject-community-navigation';
+import { subjectVisitReturn } from '../src/features/pages/subject-visit-return';
 
 const review = communityThread('review');
 const discussion = communityThread('discussion');
@@ -279,4 +281,36 @@ test('native community windows fail malformed sources locally and retain honest 
   );
   expect(missingSlot).toMatchObject({ state: 'ready', threads: [{ reactions: review.reactions }] });
   if (missingSlot.state === 'ready') expect(missingSlot.threads[0]).not.toHaveProperty('viewerReaction');
+});
+
+test('a filtered Subject Reviews region requires the native acknowledgement and keeps its cursor in scope', () => {
+  const reviewQuery = { q: 'a literal title [', ratingQuestionId: '00000000-0000-7000-8000-000000000001' };
+  const expected = {
+    kind: 'subjectThreads',
+    id: communitySubject.id,
+    threadKind: 'review',
+    place: GLOBAL,
+    limit: 6,
+    reviewQuery,
+  } as const;
+  const body = page([], 'next-cursor');
+  const read = { status: 200, body: { ...body, reviewQuery } };
+  const region = composedCommunityRegion(read, expected);
+  expect(region).toMatchObject({ state: 'ready', request: expected, threads: [], next: 'next-cursor' });
+  expect(composedCommunityRegion({ status: 200, body }, expected).state).toBe('unavailable');
+  expect(
+    composedCommunityRegion({ status: 200, body: { ...body, reviewQuery: { q: 'wrong title' } } }, expected).state,
+  ).toBe('unavailable');
+  const { reviewQuery: _filter, ...plain } = expected;
+  expect(composedCommunityRegion(read, plain).state).toBe('unavailable');
+
+  const path = `/en/subjects/${communitySubject.id}/example/reviews`;
+  const href = `${path}?q=stale#subject-community-reviews`;
+  const links = communityRegionLinks({ href, paged: true, node: 'reviews', region });
+  const next = new URL(links.next, 'https://rezics.invalid');
+  expect(Object.fromEntries(next.searchParams)).toEqual({ ...reviewQuery, node: 'reviews', cursor: 'next-cursor' });
+  const restart = new URL(links.restart, 'https://rezics.invalid');
+  expect(Object.fromEntries(restart.searchParams)).toEqual(reviewQuery);
+  expect(subjectVisitReturn(links.next, 'en')).toBe(links.next);
+  expect(subjectVisitReturn(links.next.replace('/reviews?', '/discussion?'), 'en')).toBeUndefined();
 });

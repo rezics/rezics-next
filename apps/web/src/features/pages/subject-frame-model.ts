@@ -1,5 +1,11 @@
 import type { KernelClient } from '@rezics/client';
-import { planReads, platformRegistry, type CompositionDocument, type View } from '@rezics/composition';
+import {
+  planReads,
+  platformRegistry,
+  type CompositionDocument,
+  type SubjectReviewQuery,
+  type View,
+} from '@rezics/composition';
 import { originalLanguage, originalTitle } from '../../subject/language';
 import { timePresentation } from '../../subject/reader';
 import type { Subject } from '../../subject/read-contract';
@@ -82,6 +88,7 @@ export async function loadViewPages(
   options: {
     realm?: string | undefined;
     board?: string | undefined;
+    reviewQuery?: SubjectReviewQuery | undefined;
     node?: string | undefined;
     authorization?: string | undefined;
     signal?: SubjectPageReadLifetime | undefined;
@@ -142,7 +149,7 @@ export async function loadViewPages(
     }
   }
   assertSubjectPageReadActive(options.signal);
-  const overview = await loadSubjectPage(client, id, undefined, locale, options);
+  const overview = await loadSubjectPage(client, id, undefined, locale, { ...options, reviewQuery: undefined });
   assertSubjectPageReadActive(options.signal);
   if (overview.kind !== 'page') return overview;
   assertSamePageContext(result.page, overview.page);

@@ -18,6 +18,7 @@ import {
   type PresentationProfile,
   type ResolvedTemplate,
   type SelectedContext,
+  type SubjectReviewQuery,
   type View,
   validateDocumentFilters,
   validateProfileFilters,
@@ -719,6 +720,7 @@ async function answerPage(
     languages?: readonly string[];
     context?: SelectedContext;
     board?: string;
+    reviewQuery?: SubjectReviewQuery;
     continuation?: ConfiguredPageRequest['continuation'];
     stream?: string;
     finalGuard?: (session: string | null) => Promise<string | null>;
@@ -753,6 +755,7 @@ async function answerPage(
         ...(input.literaryReviewPreview ? { literaryReviewPreview: true } : {}),
         ...(input.context ? { context: input.context } : {}),
         ...(input.board ? { board: input.board } : {}),
+        ...(input.reviewQuery ? { reviewQuery: input.reviewQuery } : {}),
         ...(input.continuation ? { continuation: input.continuation } : {}),
       });
     } catch (error) {
@@ -1330,6 +1333,7 @@ async function readConfiguredPage(
     ...(languages === undefined ? {} : { languages }),
     ...(selected ? { context: selected.context } : {}),
     ...('subject' in target && target.board ? { board: target.board } : {}),
+    ...('subject' in target && target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
     ...(continuation ? { continuation } : {}),
     ...(stream ? { stream } : {}),
     ...(selected || plannedDocuments

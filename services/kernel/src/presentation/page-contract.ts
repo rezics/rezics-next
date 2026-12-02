@@ -4,6 +4,7 @@ import type {
   PresentationProfile,
   ResolvedTemplate,
   SelectedContext,
+  SubjectReviewQuery,
   View,
 } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
@@ -20,7 +21,7 @@ export type PeopleProducerActionState = PageActionState;
 
 export type PageAccount = { id: string; handle: string; automated: boolean; operatorId: string | null };
 export type PageTarget = (
-  | { subject: string; realm?: string; board?: string }
+  | { subject: string; realm?: string; board?: string; reviewQuery?: SubjectReviewQuery }
   | { route: string }
   | { account: string }
 ) & {

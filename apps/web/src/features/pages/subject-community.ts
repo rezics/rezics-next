@@ -1,6 +1,7 @@
 import {
   LITERARY_REVIEW_PREVIEW_LIMIT,
   literaryReaderType,
+  parseSubjectReviewQuery,
   planReads,
   platformRegistry,
   type CompositionDocument,
@@ -504,6 +505,17 @@ function decodeCommunityRegion(
     (read.body.next !== null && !validCursor(read.body.next))
   )
     return { state: 'unavailable' };
+  try {
+    const acknowledged = parseSubjectReviewQuery(read.body.reviewQuery);
+    if (
+      (read.body.reviewQuery !== undefined && !acknowledged) ||
+      acknowledged?.q !== expected.reviewQuery?.q ||
+      acknowledged?.ratingQuestionId !== expected.reviewQuery?.ratingQuestionId
+    )
+      return { state: 'unavailable' };
+  } catch {
+    return { state: 'unavailable' };
+  }
   const context = communityContext(read.body.context, expected);
   const reactionsAsOf = Object.hasOwn(read.body, 'reactionsAsOf')
     ? communityReactionFreshness(read.body.reactionsAsOf)

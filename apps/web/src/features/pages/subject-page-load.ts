@@ -4,6 +4,7 @@ import {
   platformRegistry,
   type CompositionDocument,
   type PageContinuation,
+  type SubjectReviewQuery,
   type View,
 } from '@rezics/composition';
 import { requestLanguages } from '../../kernel/languages';
@@ -33,6 +34,7 @@ export async function loadSubjectPage(
   options: {
     realm?: string | undefined;
     board?: string | undefined;
+    reviewQuery?: SubjectReviewQuery | undefined;
     continuation?: PageContinuation | undefined;
     stream?: string | undefined;
     authorization?: string | undefined;
@@ -51,6 +53,7 @@ export async function loadSubjectPage(
           ...(view ? { view } : {}),
           ...(options.realm ? { realm: options.realm } : {}),
           ...(options.board ? { board: options.board } : {}),
+          ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
         },
         ...(options.continuation ? { continuation: options.continuation } : {}),
         ...(options.stream ? { stream: options.stream } : {}),
@@ -140,6 +143,7 @@ export async function loadSubjectPage(
         ...(view ? { requestedView: view } : {}),
         ...(options.realm ? { requestedRealm: options.realm } : {}),
         ...(options.board ? { board: options.board, requestedBoard: options.board } : {}),
+        ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
         ...(termsAuthority ? { termsAuthority } : {}),
       },
     };
