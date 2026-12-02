@@ -368,7 +368,7 @@ export function zoneRoutes(
           403: t.Union([failures()[403], problemSchema('platform_closed')]),
           200: zoneSchema(t.Union([ZonePageResponseSchema(), geoClusterPageSchema])),
           202: zoneSchema(ZonePageReadProgressSchema()),
-          422: t.Union([failures()[422], problemSchema('unsupported_query')]),
+          422: t.Union([failures()[422], problemSchema('unsupported_query', 'geo_cohort_limit')]),
           503: withHeaders(t.Union([failures()[503], problemSchema('index_not_ready')]), {
             'retry-after': t.String(),
           }),

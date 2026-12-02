@@ -223,10 +223,11 @@ proved member selection after its native geographic and catalogue conditions hav
 cursor only with the same reader, selection, render window, and exact current cut.
 
 The first supported cut proves the native selection exhausted with at most 100 disclosed Subjects. As
-needed, prepare it in bounded Search turns and retry readiness using the same request. Return
-`503 index_not_ready` when the complete cohort is unavailable, including when it exceeds the supported
-bound. The private response contains aggregate cells and their continuation. The aggregation uses
-the cohort's admitted immutable location versions and rechecks current authority before publication.
+needed, prepare it in bounded Search turns and retry `503 index_not_ready` with the same request. A proved
+101st current readable Subject returns the terminal `422 geo_cohort_limit` for that cut. The map can keep its
+independently admitted list and exact pins. The problem body exposes no membership, totals, or cursor.
+A successful private response contains only cells and their continuation. Aggregation uses admitted
+immutable location versions and rechecks current authority before publication.
 
 ## Text and order
 
