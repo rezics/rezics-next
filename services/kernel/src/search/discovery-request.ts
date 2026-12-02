@@ -50,10 +50,18 @@ export function isBookViewRequest(request: MixedDiscoveryRequest): boolean {
     )
       return false;
     const filter = parseDiscoveryFilter(request.filter);
-    if (!('and' in filter) || filter.and.length !== 3) return false;
+    // The condition editor can wrap the same positive clauses in another conjunction.
+    // Inspect the leaves without changing the admitted tree or its cursor binding.
+    const leaves: DiscoveryFilterDocument[] = [];
+    function collect(node: DiscoveryFilterDocument): boolean {
+      if ('and' in node) return node.and.length > 0 && node.and.every(collect);
+      leaves.push(node);
+      return leaves.length <= 3;
+    }
+    if (!('and' in filter) || !collect(filter) || leaves.length !== 3) return false;
     return (
-      filter.and.some((leaf) => 'type' in leaf && leaf.type.in.length === 1 && leaf.type.in[0] === 'schema:Book') &&
-      filter.and.some(
+      leaves.some((leaf) => 'type' in leaf && leaf.type.in.length === 1 && leaf.type.in[0] === 'schema:Book') &&
+      leaves.some(
         (leaf) =>
           'statement' in leaf &&
           leaf.statement.property === 'schema:keywords' &&
@@ -62,7 +70,7 @@ export function isBookViewRequest(request: MixedDiscoveryRequest): boolean {
           leaf.statement.in.length <= 64 &&
           Object.keys(leaf.statement).every((key) => key === 'property' || key === 'in'),
       ) &&
-      filter.and.some(
+      leaves.some(
         (leaf) =>
           'statement' in leaf &&
           leaf.statement.property === 'schema:wordCount' &&

@@ -68,6 +68,15 @@ test('sign-in discovery failure becomes a localized document with one safe retry
   expect(await head.text()).toBe('');
 });
 
+test('an unavailable password recovery sign-in retries the same token-free route', async () => {
+  const request = new Request('https://site.example/auth/sign-in?resume_recovery=1', { headers: documentHeaders });
+  const response = await adaptUnavailableDocument(request, unavailable(), options);
+  expect(response.status).toBe(503);
+  const html = await response.text();
+  expect(html).toContain('href="/auth/sign-in?resume_recovery=1"');
+  expect(html).not.toContain('return_to=');
+});
+
 test('a consumed callback offers a fresh sign-in and never replays callback material', async () => {
   const request = new Request('https://site.example/auth/callback?code=single-use-code&state=one-use-state', {
     headers: {
