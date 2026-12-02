@@ -284,7 +284,7 @@ export function OwnerConditionReview({ exact, profiles, profileState, labels, lo
   const owner = parseOwner(exact);
   if (!owner)
     return (
-      <aside className="space-y-2 rounded-md border border-border p-3">
+      <aside className="min-w-0 space-y-2">
         <h4 className="font-medium">{m.saved_filter_review_owner()}</h4>
         <p role="status">{m.library_rule_review_metadata_unavailable()}</p>
         <code className="break-all">{exact}</code>
@@ -304,7 +304,7 @@ export function OwnerConditionReview({ exact, profiles, profileState, labels, lo
       <HoldingCondition value={owner.holding} profiles={profiles} profileState={profileState} locale={locale} />
     );
   return (
-    <aside className="min-w-0 space-y-3 rounded-md border border-border bg-muted/30 p-3">
+    <aside className="min-w-0 space-y-3 rounded-md bg-muted/30 p-3">
       <h4 className="font-medium">{m.saved_filter_review_owner()}</h4>
       <p className="text-sm text-muted-foreground">{m.library_rule_review_owner_only()}</p>
       <div className="min-w-0 space-y-2">{detail}</div>

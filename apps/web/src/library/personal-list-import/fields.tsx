@@ -66,7 +66,7 @@ export function VndbEvidence({ row }: { row: VndbRow }) {
         </ul>
       ) : null}
       {notes.length ? (
-        <details className="rounded-md border p-3">
+        <details className="min-w-0 border-t border-border">
           <LibraryDisclosureSummary className="py-2">{m.library_vndb_notes_summary()}</LibraryDisclosureSummary>
           <ul className="space-y-2">
             {notes.map(([name, value]) => (
@@ -77,7 +77,7 @@ export function VndbEvidence({ row }: { row: VndbRow }) {
         </details>
       ) : null}
       <p className="text-sm text-muted-foreground">{m.library_vndb_private_facts()}</p>
-      <details className="rounded-md border p-3" data-vndb-unmapped>
+      <details className="min-w-0 border-t border-border" data-vndb-unmapped>
         <LibraryDisclosureSummary className="py-2">{m.library_vndb_unmapped_summary()}</LibraryDisclosureSummary>
         <p className="mb-2 text-sm text-muted-foreground">{row.retainedReason}</p>
         <pre className="h-auto max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{evidence}</pre>

@@ -137,7 +137,7 @@ export function AniListEvidencePanel({
         ) : null}
       </dl>
       {source.group ? (
-        <details className="rounded-md border p-3" data-anilist-group>
+        <details className="min-w-0 border-t border-border" data-anilist-group>
           <LibraryDisclosureSummary className="py-2">{m.library_anilist_group_summary()}</LibraryDisclosureSummary>
           <pre className="h-auto overflow-x-auto whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
             {JSON.stringify(source.group, null, 2)}
@@ -149,7 +149,7 @@ export function AniListEvidencePanel({
       <p>{m.library_anilist_not_clock()}</p>
       <p>{m.library_anilist_not_public()}</p>
       {note ? (
-        <details className="rounded-md border p-3">
+        <details className="min-w-0 border-t border-border">
           <LibraryDisclosureSummary className="py-2">{m.library_anilist_notes_summary()}</LibraryDisclosureSummary>
           <p className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
             {aniListFieldValue(source.evidence, note)}
@@ -158,12 +158,12 @@ export function AniListEvidencePanel({
           <p className="mt-2 text-sm text-muted-foreground">{m.library_anilist_not_review()}</p>
         </details>
       ) : null}
-      <details className="rounded-md border p-3">
+      <details className="min-w-0 border-t border-border">
         <LibraryDisclosureSummary className="py-2">{m.library_anilist_retained_summary()}</LibraryDisclosureSummary>
         <FieldList fields={source.fields} row={row} />
       </details>
       {unknown.length ? (
-        <details className="rounded-md border p-3" data-anilist-unknown-fields>
+        <details className="min-w-0 border-t border-border" data-anilist-unknown-fields>
           <LibraryDisclosureSummary className="py-2">{m.library_anilist_unknown_summary()}</LibraryDisclosureSummary>
           <FieldList fields={unknown} row={row} />
         </details>

@@ -85,7 +85,7 @@ export function VndbProgressReview({
     { value: 'clear', label: m.library_vndb_progress_clear() },
   ];
   return (
-    <section className="space-y-3 rounded-md border p-3" data-vndb-progress-review>
+    <section className="min-w-0 space-y-3 border-t border-border pt-3" data-vndb-progress-review>
       <h4 className="font-medium">{m.library_vndb_progress_title()}</h4>
       <p>{m.library_vndb_progress_help()}</p>
       <Field>

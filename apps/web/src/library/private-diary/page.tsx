@@ -319,7 +319,7 @@ export function PrivateDiaryPage({
       </header>
 
       {retired ? (
-        <p role="status" className="rounded-md border p-4">
+        <p role="status" className="text-muted-foreground">
           {m.library_diary_session_ended()}
         </p>
       ) : null}
@@ -364,7 +364,7 @@ export function PrivateDiaryPage({
         </form>
       ) : null}
       {!authenticated ? (
-        <p role="status" className="rounded-md border p-4">
+        <p role="status" className="text-muted-foreground">
           {m.library_diary_unavailable()}
         </p>
       ) : retired ? null : (
@@ -495,7 +495,7 @@ export function PrivateDiaryPage({
                 </Link>
               </section>
             ) : pageRefusal ? (
-              <p role="status" className="h-auto min-w-0 rounded-md border p-4 [overflow-wrap:anywhere]">
+              <p role="status" className="min-w-0 wrap-anywhere text-muted-foreground">
                 {pageRefusal === 'closed' ? m.platform_closed_message() : m.ctxw_denied()}
               </p>
             ) : authorizedLoad?.diary.kind === 'unavailable' ||

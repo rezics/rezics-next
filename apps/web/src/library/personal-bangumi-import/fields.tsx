@@ -100,19 +100,19 @@ export function BangumiEvidencePanel({ row }: { row: BangumiRow }) {
       <p>{m.library_bangumi_not_clock()}</p>
       <p>{m.library_bangumi_not_public()}</p>
       {note ? (
-        <details className="rounded-md border p-3">
+        <details className="min-w-0 border-t border-border">
           <LibraryDisclosureSummary className="py-2">{m.library_bangumi_notes_summary()}</LibraryDisclosureSummary>
           <p className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{bangumiFieldValue(note)}</p>
           <p className="mt-2 text-sm text-muted-foreground">{note.reason}</p>
           <p className="mt-2 text-sm text-muted-foreground">{m.library_bangumi_not_review()}</p>
         </details>
       ) : null}
-      <details className="rounded-md border p-3">
+      <details className="min-w-0 border-t border-border">
         <LibraryDisclosureSummary className="py-2">{m.library_bangumi_retained_summary()}</LibraryDisclosureSummary>
         <FieldList fields={known} medium={evidence.medium} />
       </details>
       {unknown.length ? (
-        <details className="rounded-md border p-3" data-bangumi-unknown-fields>
+        <details className="min-w-0 border-t border-border" data-bangumi-unknown-fields>
           <LibraryDisclosureSummary className="py-2">{m.library_bangumi_unknown_summary()}</LibraryDisclosureSummary>
           <FieldList fields={unknown} medium={evidence.medium} />
         </details>

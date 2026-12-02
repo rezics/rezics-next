@@ -98,7 +98,7 @@ export function EpisodeChecklistEditor({
         {m.library_progress_episodes_heading()}
       </h3>
       {visit.rows.length ? (
-        <ul className="space-y-2">
+        <ul role="list" className="divide-y divide-border">
           {visit.rows.map((row, index) => {
             const id = row.episodeSubjectId;
             const disabled =
@@ -109,7 +109,7 @@ export function EpisodeChecklistEditor({
               (!row.completed && row.membership !== 'member');
             const checked = id !== null && row.completed !== null ? selected(visit, id, row.completed) : false;
             return (
-              <li key={id ?? `redacted:${index}`} className="min-w-0 rounded-lg border border-border p-3">
+              <li key={id ?? `redacted:${index}`} className="min-w-0 py-3">
                 {disabled || !id || row.completed === null ? (
                   <p className="h-auto text-sm [overflow-wrap:anywhere]">
                     {rowLabel(row, index)}

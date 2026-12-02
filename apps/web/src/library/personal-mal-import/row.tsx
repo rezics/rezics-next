@@ -488,12 +488,12 @@ export function MalRowReview({
         </dl>
         <p>{m.library_mal_not_vote()}</p>
         <p>{m.library_mal_not_session()}</p>
-        <details className="rounded-md border p-3">
+        <details className="min-w-0 border-t border-border">
           <LibraryDisclosureSummary className="py-2">{m.library_mal_notes_summary()}</LibraryDisclosureSummary>
           <p className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{malValueLabel(row.notes)}</p>
           <p className="mt-2 text-sm text-muted-foreground">{m.library_mal_not_review()}</p>
         </details>
-        <details className="rounded-md border p-3">
+        <details className="min-w-0 border-t border-border">
           <LibraryDisclosureSummary className="py-2">{m.library_mal_retained_summary()}</LibraryDisclosureSummary>
           <ul className="mt-2 space-y-2">
             <li>
