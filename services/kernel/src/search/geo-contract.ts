@@ -15,6 +15,8 @@ export type SearchGeoPrefix = Readonly<{
   candidates: readonly SearchGeoCandidate[];
   /** The owner proved the end of the correlated selection. */
   exhausted: boolean;
+  /** An unpublished raw frontier when all examined positions failed current disclosure. */
+  frontier?: string;
 }>;
 
 /** An opaque request observation. Its basis binds the selected geography and its disclosure cut. */

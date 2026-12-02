@@ -3,6 +3,7 @@ import type { FilterDocument } from '@rezics/filter';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
+import { geoSearchPreparationNext } from '../search/index.ts';
 import type { readRelease } from '../semantic/definitions.ts';
 import { readSubjectSummaries, type SubjectSummary } from '../semantic/summaries.ts';
 import { zoneUnavailable, type ZoneSourceDependencies, type ZoneSources } from './membership.ts';
@@ -55,7 +56,7 @@ export async function readZoneGeoList(
     languages?: readonly string[];
     revalidate(): Promise<void>;
   },
-): Promise<ZoneGeoList> {
+): Promise<ZoneGeoList | { status: 'preparing'; next: string }> {
   const { access, clock, routeKey, search } = dependencies;
   if (!search) return zoneUnavailable();
   const { descriptor, actor, deadline, at, release, languages, cursor } = input;
@@ -93,6 +94,11 @@ export async function readZoneGeoList(
       },
     );
   } catch (error) {
+    const preparing = geoSearchPreparationNext(error);
+    if (preparing) {
+      await input.revalidate();
+      return { status: 'preparing', next: preparing };
+    }
     if (error instanceof ProblemError) {
       if (error.code === 'search_restart_required') {
         if (cursor) throw new ProblemError('stale_cursor');
