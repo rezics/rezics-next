@@ -4,6 +4,7 @@ import { act } from 'react';
 import type { SearchPageData } from '../src/search/search';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { parseSearch, stringifySearch } from '../src/router-search';
+import { searchOverlayAt, searchOverlayHref } from '../src/search/search-overlay-address';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
 import { SEARCH_WINDOW_STATE } from '../src/search/search-window/history';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
@@ -23,8 +24,13 @@ mock.module('../src/search/search-query-options', () => ({
       searchPageForRecovery(searchUnavailablePage(params), { status: 'loading' }),
     unavailablePage: (params: SearchLoaderDeps) => searchUnavailablePage(params),
   },
-  searchQueryOptions: (locale: string, params: SearchLoaderDeps, reader?: string) => ({
-    queryKey: ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
+  searchQueryOptions: (
+    locale: string,
+    params: SearchLoaderDeps,
+    reader?: string,
+    queryKey = ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
+  ) => ({
+    queryKey,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       new Promise<SearchPageData>((resolve, reject) =>
         reads.push({
@@ -74,12 +80,20 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
-const { createBrowserHistory, createRootRouteWithContext, createRoute, createRouter, Outlet, RouterProvider } =
-  await import('@tanstack/react-router');
+const {
+  createBrowserHistory,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} = await import('@tanstack/react-router');
 const { useSearchQuery } = await import('../src/search/use-search-query');
 const { searchQueryOptions } = await import('../src/search/search-query-options');
 const { searchLoaderDeps, searchParams } = await import('../src/search/search-params');
 const { SearchPage } = await import('../src/search/search');
+const { SearchOverlay } = await import('../src/search/search-overlay');
 const { sessionQuery } = await import('../src/session/query');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 notifyManager.setScheduler((callback) => callback());
@@ -112,6 +126,14 @@ async function show(search = '/en/search?q=Mira', onWindowReplace?: () => void) 
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   const parent = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
+  const home = createRoute({
+    getParentRoute: () => parent,
+    path: '/en',
+    component: () => {
+      const address = searchOverlayAt(useLocation().publicHref);
+      return address ? <SearchOverlay address={address} /> : null;
+    },
+  });
   const route = createRoute({
     getParentRoute: () => parent,
     path: '/en/search',
@@ -130,7 +152,7 @@ async function show(search = '/en/search?q=Mira', onWindowReplace?: () => void) 
     component: () => <p>Native subject {destination.useParams().id}</p>,
   });
   router = createRouter({
-    routeTree: parent.addChildren([route, destination]),
+    routeTree: parent.addChildren([home, route, destination]),
     context: { queryClient: client },
     history: createBrowserHistory({ window: window as unknown as globalThis.Window }),
     parseSearch,
@@ -148,11 +170,14 @@ async function show(search = '/en/search?q=Mira', onWindowReplace?: () => void) 
     navigation = navigate(options);
     return navigation;
   };
+  const overlay = searchOverlayAt(search) !== undefined;
   const loading = router.load();
-  await act(async () => {
-    await Promise.resolve();
-  });
-  await finish();
+  if (!overlay) {
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await finish();
+  }
   await loading;
   root = createRoot(host);
   await act(async () =>
@@ -162,6 +187,7 @@ async function show(search = '/en/search?q=Mira', onWindowReplace?: () => void) 
       </QueryClientProvider>,
     ),
   );
+  if (overlay) await finish();
 }
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());
@@ -307,12 +333,20 @@ test('restart is explicit, duplicate activation is bounded and reader replacemen
   expect(document.activeElement).not.toBe(host.querySelector('[data-search-results]'));
 });
 
-test('a superseded query and a moved focus cannot publish a pending window or regain focus', async () => {
-  await show();
+test('the Book overlay cancels replaced and closed searches and respects moved focus', async () => {
+  const params = new URLSearchParams({
+    q: 'Mira',
+    type: 'schema:Book',
+    'f.schema:keywords': '01a1a000-0000-7000-8000-000000000821',
+    'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
+  });
+  await show(searchOverlayHref('/en', params));
   await click('next');
   const abandoned = reads.at(-1)!;
+  expect(abandoned.params.cursor).toBe('native-next');
+  params.set('q', 'Atlas');
   await act(async () => {
-    void router.navigate({ href: '/en/search?q=Atlas' });
+    await router.navigate({ href: searchOverlayHref('/en', params) });
   });
   const replacement = reads.at(-1)!;
   expect(replacement.params.query).toBe('Atlas');
@@ -331,4 +365,16 @@ test('a superseded query and a moved focus cannot publish a pending window or re
   await finish();
   expect(document.activeElement).toBe(outside);
   outside.remove();
+
+  await click('previous');
+  const closing = reads.at(-1)!;
+  expect(closing.params).toMatchObject({ query: 'Atlas', cursor: undefined });
+  await act(async () => {
+    await router.navigate({ href: '/en' });
+  });
+  expect(closing.signal?.aborted).toBe(true);
+  await act(async () => {
+    closing.finish();
+  });
+  expect(host.querySelector('[data-search-results]')).toBeNull();
 });
