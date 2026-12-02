@@ -81,7 +81,7 @@ Its search API applies indexed categorical and numeric filters and returns facet
 candidates. Target reports under 50 ms p95 for its deployed reranking stage after retrieval.
 [eBay index experiment](https://innovation.ebayinc.com/stories/making-e-commerce-search-faster/) ·
 [Typesense benchmarks](https://typesense.org/docs/overview/benchmarks.html) ·
-[Typesense search API](https://typesense.org/docs/latest/api/search.html) ·
+[Typesense search API](https://typesense.org/docs/30.2/api/search.html) ·
 [Target production ranking](https://arxiv.org/abs/2602.23530)
 
 An Aqurate-run browser study of 55 shops reports 143 ms p95 for Algolia and 140 ms for Doofinder
@@ -209,6 +209,72 @@ current absence proof is required for false, including overflow and unresolved i
 Grade point work while requiring the same ranked prefix, source recheck and FINAL.
 [Current predicate dispatch](../../../services/kernel/src/search/disclosure/check.ts) ·
 [Selected relation evidence](../../../services/kernel/src/semantic/search-relations.ts)
+
+#### First implementation slice for ordinary Book Search
+
+Deliver a complete clickable page after a title or filter edit. Keep the correct match evidence,
+ranked continuation and readable Detail. After a withdrawal, prevent disclosure immediately and
+restore ordinary fresh searches once the changed copy has settled. Grade durable Create and
+Create-to-searchable separately while the ordinary publisher runs. Use the 200 ms browser p95
+above as the initial first-page engineering target. Pair API and browser intervals on the same
+requests and count timeouts, refusals and wrong pages alongside the latency distribution.
+
+The bound that changes implementation priority is the 64-tag, 50-home settled-withdrawal page.
+The request pays 661 keys in four coverage roles and at least 461 elsewhere. With the latter
+held fixed, those roles have at most 539 keys available before refill, PIT renewal or cleanup.
+The 331-key capture is the first target. A capture-only change must reduce it to fewer than
+209 keys to leave any margin. Capture qualifies the same parent and reconstructs the settled
+withdrawal and tag evidence on a guest request. Removing the 3,200 logical relation
+pairs only changes the separate predicate workload. In the historical A load cell, 32 dedicated
+permits at the observed 368.32 permit-ms per success supported at most 86.88 completions/s at
+that residence time. The ordinary publisher was running, and the separate no-publisher cell
+also fell short of 150/s. A design must remove foreground work across the hold, including
+pre-query work. [Request-time classification](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
+[Exact capture evidence](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql) ·
+[A permit and service bounds](single-a-work-bounds.md#how-much-work-must-the-ordinary-ranked-search-path-remove)
+
+1. Extend the ordinary Book publisher's existing named view and copy settlement. Publish a
+   compact reusable coverage cut only after the exact allocation has verified the affected
+   writes, visibility and receiver frontier. Bind the allocation UUID and incarnation,
+   Definitions activation head, source and placement, coverage position, and the actual
+   projection semantics. Keep the receiver's exact settlement, replay and repair evidence
+   behind the cut. An external write with an uncertain outcome cannot advance it. This starts
+   with one settled withdrawal on the existing active Book copy.
+2. Admit one ordinary predicate and page against that cut. Bind the complete normalized query,
+   principal and requested literals to the retained request and PIT. Resolve direct tag evidence
+   once with the owner, or read its revision-addressed published equivalent with current guards.
+   Use one ranked engine window for the exhausted control and keep refresh, refill and preparation
+   bounded. Keep current viewer, identity and card checks, the complete raw window, and FINAL.
+   On a cut that proves the indexed predicate complete, avoid reconstructing title, word count
+   and tag membership from each candidate. Preserve the existing exact path when owner evidence,
+   release compatibility or predicate completeness is unavailable.
+3. Prove that a change capable of changing the ranked prefix, including making a previously
+   excluded result eligible, invalidates the cut until the owner can establish an exact answer.
+   The existing tag revision lanes protect values already proven directly visible. They do not
+   by themselves cover the gain of a new eligible value, an imported relation's independent
+   Content fence or item-valued qualifier, or membership beyond the indexed facet prefix.
+   An overflow candidate in the relevant prefix must take the exact path unless the owner can
+   prove complete membership at the cut. A candidate-only check cannot guard an unseen match.
+   A global generation mismatch is a useful safety control. The candidate design must also
+   let an unrelated change proceed when bounded owner evidence proves disjointness.
+
+Use the same pinned Book inputs for the retained reader and the candidate. Exercise a normal
+page and the same 64-tag/50-home page after the settled withdrawal, plus a page boundary with
+tied scores. Compare bodies, match evidence, counts, order, continuation, engine windows and
+all charged keys through release, including PIT custody and any refill. Prove that both query
+forms can use the same fresh ready cut while the old cursor cannot borrow it. Inject an
+unrelated tag change and a relevant higher-ranked membership or provenance-fence change between
+START and FINAL. The unrelated case must still deliver the full page. The relevant case must
+produce the exact contract outcome, including safe restart when the cut cannot prove the
+prefix, followed by a correct fresh page after settlement. Use the existing owner controls
+first. Native route, browser and mixed-load measurements follow the maintainer's run window.
+[Copy settlement](../../../services/kernel/src/search/discovery-settle-book-withdrawal.sql) ·
+[Current withdrawal cut](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-current.sql) ·
+[Existing owner controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
+[Overflow candidate selection](../../../services/kernel/src/search/discovery-service.ts) ·
+[Content fence checks](../../../services/kernel/src/semantic/search-relations.ts)
+
+#### Route measurement
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page
 and browser. Record non-overlapping intervals for admission and lease hold, PIT open, ranked query,
