@@ -37,6 +37,7 @@ import { RouteState } from './route-state';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
 import { HeaderSearchPresetProvider } from '../search/header-search/preset';
 import { isRealmDirectoryReturnEntry } from '../search/realm-directory-return';
+import { beginZoneDirectoryReturn } from '../zones/directory/return-focus';
 import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shell';
 import { hasArrivedInboxReturn } from '../inbox/inbox-return';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
@@ -549,25 +550,31 @@ function ShellContent({
   useEffect(() => {
     let previous = router.state.location.pathname;
     let directoryReturnKey: string | undefined;
+    let zoneReturn: ReturnType<typeof beginZoneDirectoryReturn>;
     const before = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+      zoneReturn?.dispose();
+      zoneReturn = beginZoneDirectoryReturn(router, toLocation, document);
       directoryReturnKey = isRealmDirectoryReturnEntry(router, toLocation) ? toLocation.state.__TSR_key : undefined;
     });
     const resolved = router.subscribe('onResolved', () => {
       const current = router.state.location;
+      const main = document.getElementById('main-content');
+      const keepDirectoryFocus = zoneReturn?.preservesFocus(current);
       // Query and fragment changes keep the initiating control's focus.
       if (current.pathname !== previous && !current.hash && !hasArrivedInboxReturn(router)) {
-        const main = document.getElementById('main-content');
         const active = document.activeElement;
         const keepHeaderFocus =
           directoryReturnKey !== undefined &&
           directoryReturnKey === current.state.__TSR_key &&
           active?.closest('[data-shell-header]');
-        if (main && !main.contains(active) && !keepHeaderFocus) main.focus({ preventScroll: true });
+        if (main && !main.contains(active) && !keepHeaderFocus && !keepDirectoryFocus)
+          main.focus({ preventScroll: true });
       }
       directoryReturnKey = undefined;
       previous = current.pathname;
     });
     return () => {
+      zoneReturn?.dispose();
       before();
       resolved();
     };

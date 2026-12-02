@@ -135,16 +135,57 @@ function captureReturnPage(context: PageStoryContext) {
   };
 }
 
-export const HistoryReturnAfterWithdrawal: Story = {
-  tags: ['!dev', 'interaction'],
-  render: () => (
+function returnDirectory() {
+  return (
     <PageStory
       visitor="Signed Out"
       path="/zones"
       prepareFixture={prepareZoneDirectoryStory}
       onReady={captureReturnPage}
     />
-  ),
+  );
+}
+
+export const KeyboardReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: returnDirectory,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = m.zone_directory_heading();
+    const language = () => canvas.getByRole('combobox', { name: m.zone_name_language() });
+    const rows = async () =>
+      within(await canvas.findByRole('list', { name: heading }))
+        .getAllByRole('article')
+        .map((row) => within(row).getByRole('heading').textContent);
+    const title = editions.anime.name.en;
+    const open = () => canvas.findByRole('link', { name: `${m.zone_directory_open()} ${title}` });
+
+    await canvas.findByRole('list', { name: heading });
+    await userEvent.selectOptions(language(), 'en');
+    await waitFor(() => expect(language()).toHaveValue('en'));
+    const next = canvas.getByRole('link', { name: m.zone_directory_next_page() });
+    const windowHref = next.getAttribute('href');
+    expect(windowHref).toContain('cursor=en-static-zone-sample-page-2');
+    await userEvent.click(next);
+    (await open()).focus();
+    const original = await rows();
+    expect(original).toHaveLength(4);
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { name: title, level: 1 });
+
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const returned = await open();
+    await waitFor(() => expect(returned).toHaveFocus());
+    expect(returnPage?.router.state.location.publicHref).toBe(windowHref);
+    expect(language()).toHaveValue('en');
+    expect(await rows()).toEqual(original);
+  },
+};
+
+export const HistoryReturnAfterWithdrawal: Story = {
+  tags: ['!dev', 'interaction'],
+  render: returnDirectory,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
@@ -180,6 +221,35 @@ export const HistoryReturnAfterWithdrawal: Story = {
       const currentList = await canvas.findByRole('list', { name: heading });
       expect(within(currentList).getAllByRole('article')).toHaveLength(3);
       expect(within(currentList).queryByRole('link', { name: entryLink })).toBeNull();
+      await waitFor(() => expect(canvas.getByRole('heading', { name: heading, level: 1 })).toHaveFocus());
+    } finally {
+      read.dispose();
+    }
+  },
+};
+
+export const HistoryReturnRespectsFocus: Story = {
+  tags: ['!dev', 'interaction'],
+  render: returnDirectory,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, getLocale()).text;
+    const name = `${m.zone_directory_open()} ${title}`;
+    await userEvent.click(await canvas.findByRole('link', { name }));
+    await canvas.findByRole('heading', { name: title, level: 1 });
+
+    const read = holdZoneDirectoryStoryRead();
+    try {
+      canvasElement.ownerDocument.defaultView!.history.back();
+      await Promise.all([read.requested, canvas.findByRole('region', { name: m.route_loading_page(), busy: true })]);
+      const skip = canvas.getByRole('link', { name: m.shell_skip_to_content() });
+      skip.focus();
+      await expect(skip).toHaveFocus();
+
+      read.release();
+      await canvas.findByRole('link', { name });
+      await waitFor(() => expect(returnPage?.router.state.status).toBe('idle'));
+      await expect(skip).toHaveFocus();
     } finally {
       read.dispose();
     }

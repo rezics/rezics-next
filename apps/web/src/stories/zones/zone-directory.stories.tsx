@@ -1,6 +1,6 @@
 import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../kernel/fake/directory-zone-identity';
 import { prepareZoneDirectoryStory } from '../../kernel/fake/zone-directory';
@@ -133,6 +133,25 @@ export const CatalogueJourney: Story = {
     await expect(await canvas.findByRole('article', { name: anime })).toBeVisible();
     await userEvent.click(await canvas.findByRole('link', { name: m.zone_directory_first_page() }));
     await expect(await canvas.findByRole('link', { name: m.zone_directory_next_page() })).toBeVisible();
+  },
+};
+
+export const CatalogueKeyboardReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  render: continuedCatalogue,
+  play: async (context) => {
+    const { canvas, anime } = await laterPage(context);
+    const href = current?.router.state.location.publicHref;
+    const name = `${m.zone_directory_open()} ${anime}`;
+    const open = () => canvas.findByRole('link', { name });
+    (await open()).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { name: anime, level: 1 });
+
+    context.canvasElement.ownerDocument.defaultView!.history.back();
+    const returned = await open();
+    await waitFor(() => expect(returned).toHaveFocus());
+    expect(current?.router.state.location.publicHref).toBe(href);
   },
 };
 

@@ -2,14 +2,15 @@ import type { ZoneDirectoryPage as DirectoryPage } from '@rezics/client';
 import { UI_LOCALES, type ZoneLanguage } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { Link } from '@tanstack/react-router';
-import { useId, type ReactNode } from 'react';
+import { Link, useRouter } from '@tanstack/react-router';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import { PublicResultWindow } from '../../search/public-result-window';
 import { ClosedErrorPage } from '../../shell/closed';
 import { PageHeading } from '../../shell/page-heading';
 import { ZoneDirectoryCard } from './card';
+import { restoreZoneDirectoryReturn } from './return-focus';
 import { validDirectoryLanguage } from './role';
 
 export function ZoneDirectoryPage({
@@ -29,6 +30,11 @@ export function ZoneDirectoryPage({
   primaryLanguage?: ZoneLanguage;
   onLanguageChange: (language: ZoneLanguage | undefined) => void;
 }) {
+  const router = useRouter();
+  const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (root.current) restoreZoneDirectoryReturn(router, root.current);
+  }, [router, page]);
   const messages = { locale };
   const title = heading ?? m.zone_directory_heading({}, messages);
   const languageFieldId = useId();
@@ -44,9 +50,15 @@ export function ZoneDirectoryPage({
         ? m.zone_directory_empty_language({}, messages)
         : m.zone_directory_empty({}, messages);
   return (
-    <section className="mx-auto w-full min-w-0 max-w-5xl flex flex-col gap-6 pb-8" data-slot="zone-directory">
+    <section
+      ref={root}
+      className="mx-auto w-full min-w-0 max-w-5xl flex flex-col gap-6 pb-8"
+      data-slot="zone-directory"
+    >
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-4">
-        <PageHeading>{title}</PageHeading>
+        <PageHeading data-zone-directory-heading tabIndex={-1}>
+          {title}
+        </PageHeading>
         <div className="flex min-w-0 max-w-full flex-col gap-1.5">
           <label className="text-sm font-medium" htmlFor={languageFieldId}>
             {m.zone_name_language({}, messages)}

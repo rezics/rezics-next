@@ -126,7 +126,11 @@ export const DeferredSubmission: Story = {
     await expect(document.querySelectorAll(`script[src="${state.scriptUrl}"]`)).toHaveLength(0);
 
     await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: m.report_action() }));
+    const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const actions = sheet
+      ? await screen.findByRole('dialog', { name: m.report_more() })
+      : await screen.findByRole('menu');
+    await userEvent.click(await within(actions).findByRole(sheet ? 'button' : 'menuitem', { name: m.report_action() }));
     const dialog = await screen.findByRole('dialog', { name: m.report_title() });
     await expect(document.querySelectorAll(`script[src="${state.scriptUrl}"]`)).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('radio', { name: m.report_off_topic() }));
@@ -148,9 +152,11 @@ export const DeferredSubmission: Story = {
 
     held.resolve(Response.json({ reportId }, { status: 201 }));
     await within(dialog).findByRole('status', { name: m.report_success() });
-    await expect(canvas.getByRole('link', { name: m.reporter_status_view() })).toHaveAttribute(
+    await waitFor(() => expect(dialog).not.toBeInTheDocument(), { timeout: 3000 });
+    await expect(await canvas.findByRole('link', { name: m.reporter_status_view() })).toHaveAttribute(
       'href',
       expect.stringContaining(`/moderation/reports/${reportId}`),
     );
+    await expect(state.requests).toHaveLength(1);
   },
 };
