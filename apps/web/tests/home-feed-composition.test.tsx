@@ -666,20 +666,25 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await click(m.home_feed_restart());
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
-    // The request-rejection case starts with a clean selection on the Account metadata page.
-    await choose('');
     await click(m.home_kinds_next());
+    expect(selectValue(kind())).toBe(nativeKind);
     feedStatus = 422;
-    const beforeRejectedKind = calls.length;
+    const beforeAccount = calls.length;
     await choose('account');
     expect(host.textContent).toContain(m.home_feed_request());
-    expect(calls).toHaveLength(beforeRejectedKind + 1);
-    expect(query().get('kind')).toBe('account');
+    expect(calls).toHaveLength(beforeAccount + 1);
+    expect(query().toString()).toBe('stream=following&kind=account&limit=20');
+    expect(selectValue(kind())).toBe('account');
+    expect(await fixture.options(m.home_kind_label())).toEqual([m.home_kind_all(), accountKind.labels.en]);
     feedStatus = 200;
     await click(m.library_follow_retry());
     expect(query().get('kind')).toBe('account');
-    await click(m.nav_home());
+    const beforeAllTypes = calls.length;
     await choose('');
+    expect(calls).toHaveLength(beforeAllTypes + 1);
+    expect(query().toString()).toBe('stream=following&limit=20');
+    expect(selectValue(kind())).toBe('');
+    await click(m.nav_home());
     choicesUnavailable = true;
     // Remount on rotation keeps old private rows out and starts a fresh choices window.
     await setSession({ state: 'signed-in', csrfToken: 'rotated', subject: 'viewer-a' });

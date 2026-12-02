@@ -1,5 +1,5 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useContext, useId } from 'react';
+import { useContext, useDeferredValue, useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { DefinitionMeaning } from '../catalogue/definition-meaning';
@@ -25,7 +25,12 @@ export function HomeFeedKindControl({
   const options = { locale: locale as Locale };
   const values = snapshot.kinds?.values.map((kind) => homeKindChoice(kind, locale)) ?? [];
   const selected = snapshot.selected;
-  const retained = selected && !values.some((kind) => kind.id === selected.id) ? [selected] : [];
+  // Let Select receive the new value before removing a retained option from its registry.
+  const deferredSelection = useDeferredValue(selected);
+  const retained = [selected, deferredSelection].find(
+    (choice) => choice && !values.some((kind) => kind.id === choice.id),
+  );
+  const visibleKinds = retained ? [retained, ...values] : values;
   const messages = {
     loading: m.home_kinds_loading,
     unavailable: m.home_kinds_unavailable,
@@ -50,7 +55,7 @@ export function HomeFeedKindControl({
           value={selected?.id ?? null}
           items={[
             { value: null, label: m.home_kind_all({}, options) },
-            ...[...retained, ...values].map((kind) => ({
+            ...visibleKinds.map((kind) => ({
               value: kind.id,
               label: kind.text || m.home_kind_unnamed({}, options),
             })),
@@ -58,7 +63,7 @@ export function HomeFeedKindControl({
           onValueChange={(value) => {
             if (value === null) onSelect(undefined);
             else {
-              const choice = [...retained, ...values].find((kind) => kind.id === value);
+              const choice = visibleKinds.find((kind) => kind.id === value);
               if (choice) onSelect(choice);
             }
           }}
@@ -73,7 +78,7 @@ export function HomeFeedKindControl({
           <SharedSelect.SelectContent portalContainer={dialog}>
             <SharedSelect.SelectGroup>
               <SharedSelect.SelectItem value={null}>{m.home_kind_all({}, options)}</SharedSelect.SelectItem>
-              {[...retained, ...values].map((kind) => (
+              {visibleKinds.map((kind) => (
                 <SharedSelect.SelectItem key={kind.id} value={kind.id} lang={kind.lang}>
                   {kind.text || m.home_kind_unnamed({}, options)}
                 </SharedSelect.SelectItem>
