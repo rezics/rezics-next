@@ -108,7 +108,12 @@ function subjectRead(target: typeof fieldnotes, locale: string): SubjectRead {
   return {
     subject,
     account: null,
-    related: {},
+    related: Object.fromEntries(
+      Object.keys(subject.statements).map((property) => [
+        property,
+        { labels: definitions.properties[property]!.labels },
+      ]),
+    ),
     summary: {
       id: target.id,
       type,

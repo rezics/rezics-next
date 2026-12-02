@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { requestForStory, setStoryRequestContext } from '../.storybook/react-start';
+import { createServerFn, requestForStory, setStoryRequestContext } from '../.storybook/react-start';
 import { env } from '../.storybook/cloudflare-workers';
 import { prepareSession, sessionSubject, viewerCredential } from '../src/session/request';
 
@@ -56,4 +56,25 @@ test('network requests and explicit replacement headers do not inherit fixture c
   expect(new Request(serverRequest).headers.get('cookie')).toBe(serverRequest.headers.get('cookie'));
   expect(new Request(serverRequest, { headers: { accept: 'text/plain' } }).headers.get('cookie')).toBeNull();
   expect(new Request('https://example.test/').headers.get('cookie')).toBeNull();
+});
+
+test('story session normalization preserves the unsupported configured Library visit', async () => {
+  const unsupported = { state: 'unsupported', viewer: 'story-viewer', csrfToken: null, work: { nativeCallCount: 0 } };
+  const readVisit = createServerFn().handler(async () => unsupported);
+  const readSession = createServerFn().handler(async () => ({
+    state: 'signed-in',
+    subject: 'story-viewer',
+    csrfToken: null,
+  }));
+
+  setStoryRequestContext({ visitor: 'Signed In', url: '/en/subjects/fieldnotes/details' });
+  expect(await readVisit()).toEqual(unsupported);
+  expect(await readSession()).toEqual({
+    state: 'signed-in',
+    subject: 'story-viewer',
+    csrfToken: 'story-csrf-token',
+  });
+
+  setStoryRequestContext({ visitor: 'Signed Out', url: '/en/subjects/fieldnotes/details' });
+  expect(await readSession()).toMatchObject({ state: 'signed-out', csrfToken: null });
 });

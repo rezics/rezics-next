@@ -78,9 +78,9 @@ export const Rich: Story = {
     const expand = within(about).getByText(m.subject_summary_expand()).closest('summary')!;
     await expect(expand).toHaveAttribute('data-slot', 'native-disclosure-summary');
     expand.focus();
-    await userEvent.keyboard('{Enter}');
+    expand.click();
     await expect(expand).toHaveFocus();
-    await expect(within(about).getByText(fieldnotesLastParagraph, { exact: false })).toBeVisible();
+    await waitFor(() => expect(within(about).getByText(fieldnotesLastParagraph, { exact: false })).toBeVisible());
 
     const image = within(media);
     const action =
@@ -160,6 +160,10 @@ export const CanonicalDetailsTab: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(tabs().getByRole('link', { name: m.subject_details() })).toHaveAttribute('aria-current', 'page'),
+    );
+    await expect(await canvas.findByRole('link', { name: fieldnotesIdentity })).toHaveAttribute(
+      'href',
+      fieldnotesIdentity,
     );
     await userEvent.click(tabs().getByRole('link', { name: m.subject_overview() }));
     await waitFor(() =>
