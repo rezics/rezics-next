@@ -2,25 +2,19 @@ import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { boardRequestHref } from '../../threads/board-navigation';
-import { threadLocation } from '../../threads/thread-href';
+import { ContentItem } from '@rezics/ui/content-item';
+import { FeedRows } from '../../features/feed/feed-results';
 import type { RealmBoard } from '../space';
 import type { useShelfContinuationFocus } from '../publication-controls-view';
-import type { RealmBoardRecent, RealmBoardRecentThread } from './recent';
+import { realmDiscussionRow, type RealmDiscussionOrigin } from './feed';
+import type { RealmBoardRecent } from './recent';
 import { RealmShelfSection } from './shelf-section';
 
 function purposeLabel(purpose: RealmBoard['purpose']): string {
   return purpose === 'reviews' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion();
 }
 
-function commentsLabel(comments: RealmBoardRecentThread['comments']): string | null {
-  if (comments.state !== 'current') return m.realm_board_recent_replies_unavailable();
-  const count = new Intl.NumberFormat(getLocale()).format(comments.value);
-  return comments.kind === 'lower-bound'
-    ? m.realm_board_recent_replies_more({ count })
-    : m.realm_board_recent_replies({ count });
-}
-
-function recentRegion(board: RealmBoard, boardHref: string, current: () => boolean, directory: boolean) {
+function recentRegion(board: RealmBoard, boardHref: string, origin: RealmDiscussionOrigin, directory: boolean) {
   const recent: RealmBoardRecent | undefined = board.recent;
   if (!recent) return null;
   if (recent.state === 'unavailable') {
@@ -51,41 +45,21 @@ function recentRegion(board: RealmBoard, boardHref: string, current: () => boole
       >
         {m.realm_board_recent()}
       </p>
-      <ul className="min-w-0 divide-y divide-border" aria-label={m.realm_board_recent()}>
-        {recent.threads.slice(0, 3).map((thread) => {
-          const href = threadLocation(
-            getLocale(),
-            { id: thread.id, title: thread.title },
-            undefined,
-            undefined,
-            undefined,
-            boardHref,
-          );
-          const replies = commentsLabel(thread.comments);
-          return (
-            <li key={thread.id} className="min-w-0 py-1.5 first:pt-0 last:pb-0">
-              <a
-                href={href}
-                data-slot="realm-board-recent-link"
-                data-thread-id={thread.id}
-                onClick={(event) => {
-                  if (!current()) event.preventDefault();
-                }}
-                onAuxClick={(event) => {
-                  if (!current()) event.preventDefault();
-                }}
-                onContextMenu={(event) => {
-                  if (!current()) event.preventDefault();
-                }}
-                className="inline-flex max-w-full items-center text-sm underline-offset-4 hover:underline"
-              >
-                {thread.title ?? m.threads_untitled()}
-              </a>
-              {replies ? <p className="ps-1 text-xs text-muted-foreground">{replies}</p> : null}
-            </li>
-          );
-        })}
-      </ul>
+      <FeedRows aria-label={m.realm_board_recent()}>
+        {recent.threads.slice(0, 3).map((thread) => (
+          <ContentItem
+            key={thread.id}
+            headingLevel={4}
+            {...realmDiscussionRow({
+              thread,
+              locale: getLocale(),
+              boardHref,
+              publicBoard: board.visibility === 'published',
+              origin,
+            })}
+          />
+        ))}
+      </FeedRows>
     </div>
   );
 }
@@ -99,11 +73,13 @@ export function RealmCommunityBoards({
   returnFor,
   canonicalLinkFor,
   current,
+  origin,
   directory = false,
 }: {
   returnFor: (id: string) => string | undefined;
   canonicalLinkFor: (board: RealmBoard) => boolean;
   current: () => boolean;
+  origin: RealmDiscussionOrigin;
   directory?: boolean;
   boards: RealmBoard[];
   unavailable: number;
@@ -210,7 +186,7 @@ export function RealmCommunityBoards({
                       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{board.description}</p>
                     ) : null}
                   </header>
-                  {recentRegion(board, visitHref, current, directory)}
+                  {recentRegion(board, visitHref, origin, directory)}
                 </article>
               </li>
             );

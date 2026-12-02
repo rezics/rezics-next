@@ -307,7 +307,7 @@ test(
     calls.length = 0;
     const page = await open(`/en/boards/${boardId}`);
     try {
-      const items = page.locator('main li[data-thread-id] > [data-slot="board-thread-meta"]');
+      const items = page.locator('main li[data-thread-id] [data-slot="board-thread-meta"]');
       expect(await items.count()).toBe(3);
       expect(await items.nth(0).innerText()).toContain('Alice <img src=x onerror=alert(1)>');
       expect(await items.nth(0).innerText()).toContain(expectedRecent('en'));

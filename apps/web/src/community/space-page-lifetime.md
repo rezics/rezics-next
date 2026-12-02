@@ -151,6 +151,14 @@ unknown, unavailable, and signed-in-without-subject visits render no composer en
 shelf mount and presents native recent discussion prefixes when the home or board shelf admits them. Those two edges
 are pinned in `realm-participation`; no new stories.
 
+Realm and Space Home render the admitted recent-discussion snapshot through FeedResults, ContentItem and
+FeedActionBar. The Board shelf uses the same content row and actions at compact density. Board and Realm Home
+use the same desktop content and About columns. The public comment link keeps the supplying Board and Realm
+return, and opens the thread's posts heading even when composition is unavailable. The exact thread reaction
+target, as-of counts and viewer advice come from the selected native recent snapshot. A keyed current visit
+retires vote and share feedback when the source or session changes. The browser performs no per-row hydration.
+The Readers Across Languages stories use the same discussion on Home, Board and thread to verify this contract.
+
 Decision: an unavailable Realm shows its own state and never substitutes Global boards or publications.
 Decision: the VN Realm catalogue-to-community walk derives Subject identities from seed results and opens a public visual-novel Realm created through the documented Space/Realm/Board/publication commands when `seed:dev` still publishes only a Global Board.
 

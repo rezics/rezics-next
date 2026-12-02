@@ -12,7 +12,6 @@ function PreparedCard({
   voted = false,
   refused = false,
   long = false,
-  plain = false,
   unavailable = false,
   countInspection = false,
 }: {
@@ -20,7 +19,6 @@ function PreparedCard({
   voted?: boolean;
   refused?: boolean;
   long?: boolean;
-  plain?: boolean;
   unavailable?: boolean;
   countInspection?: boolean;
 }) {
@@ -75,9 +73,12 @@ function PreparedCard({
             href={`/${locale}/threads/prepared/reading`}
             signedIn={signedIn}
             reaction={unavailable ? undefined : reaction}
-            plain={plain}
             {...(countInspection ? { replyCount: 987654321012 } : {})}
-            reply={{ onReply: () => setReplies((n) => n + 1) }}
+            reply={
+              countInspection
+                ? { href: `/${locale}/threads/prepared/reading#thread-posts-heading`, public: true }
+                : { onReply: () => setReplies((n) => n + 1) }
+            }
             library={{ href: `/${locale}/subjects/prepared/work?slot=collections` }}
           >
             <a className="inline-flex items-center underline" href={`/${locale}/library/progress`}>
@@ -139,10 +140,10 @@ export const SignedOut: Story = {
   },
 };
 export const Voted: Story = { args: { voted: true } };
-export const PlainReply: Story = { args: { plain: true, voted: true } };
+export const PlainReply: Story = { args: { voted: true } };
 export const UnavailableVotes: Story = { args: { unavailable: true } };
 export const ExactCounts: Story = {
-  args: { countInspection: true, plain: true },
+  args: { countInspection: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const upvoteCount = 1234567890123;
@@ -153,8 +154,8 @@ export const ExactCounts: Story = {
       }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole('button', {
-        name: `${m.feed_action_reply()} ${new Intl.NumberFormat(getLocale()).format(replyCount)}`,
+      canvas.getByRole('link', {
+        name: `${m.board_thread_replies({ count: new Intl.NumberFormat(getLocale(), { notation: 'compact' }).format(replyCount) })} (${new Intl.NumberFormat(getLocale()).format(replyCount)})`,
       }),
     ).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="vote-control"] output')).toHaveAttribute('aria-label', '-7');

@@ -1,5 +1,6 @@
 import { documentExcerpt } from '../../features/pages/document-excerpt';
 import type { KernelClient } from '@rezics/client';
+import type { BoardOpeningCard } from '../../threads/board-opening';
 
 type NativeBoardRecent = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['realms']>['home']['get']>>['data']
@@ -11,6 +12,7 @@ export type RealmBoardRecentThread = {
   createdAt?: string;
   preview?: string;
   comments: { state: 'current'; kind: 'exact' | 'lower-bound'; value: number } | { state: 'unavailable' };
+  engagement?: Pick<BoardOpeningCard, 'interaction' | 'actions'>;
 };
 
 export type RealmBoardRecent =
@@ -36,6 +38,10 @@ export function presentRealmBoardRecent(
   for (const item of value.threads) {
     if (item.target.boardId !== boardId || item.target.id !== item.thread.id) return { state: 'unavailable' };
     const { firstPost, createdAt } = item.thread;
+    const engagement =
+      item.interaction?.target.kind === 'thread' && item.interaction.target.id === item.thread.id && item.actions
+        ? { interaction: item.interaction, actions: item.actions }
+        : undefined;
     const preview =
       firstPost?.availability === 'available' && firstPost.body ? documentExcerpt(firstPost.body, 280).text : '';
     threads.push({
@@ -44,6 +50,7 @@ export function presentRealmBoardRecent(
       ...(createdAt ? { createdAt } : {}),
       ...(preview ? { preview } : {}),
       comments: publicComments(item.comments),
+      ...(engagement ? { engagement } : {}),
     });
   }
   return { state: 'current', threads, complete: value.complete };

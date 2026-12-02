@@ -167,34 +167,25 @@ test('subject reaction HTTP routes are mounted with the thread write contract', 
   expect(subjectOperations?.delete?.['x-rate-limit']).toEqual(threadOperations?.delete?.['x-rate-limit']);
 });
 
-test('an account sets, changes and clears one subject reaction using strict JSON and an Idempotency-Key', async () => {
+test('mounted Subject reactions refuse new sets and retain reads and clears of existing reactions', async () => {
   const id = await subject('Subject reaction writes');
   const bearer = fixture.bearer();
   const path = reactionPath(id);
+  const before = await fixture.effects();
+  for (const kind of subjectKinds) {
+    const disabled = await call('PUT', path, { bearer, body: { kind }, key: `subject-disabled-${kind}` });
+    expect(disabled.response.status).toBe(403);
+    expect(disabled.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
+  }
+  expect(await fixture.effects()).toEqual(before);
 
-  const first = await call('PUT', path, { bearer, body: { kind: 'like' }, key: 'subject-like' });
-  if (first.response.status !== 200) throw new Error(`Subject reaction set failed: ${first.text}`);
-  expect(first.response.status).toBe(200);
-  expect(first.value).toEqual({ kind: 'like' });
-  const afterFirst = await fixture.effects();
-
-  const replay = await call('PUT', path, { bearer, body: { kind: 'like' }, key: 'subject-like' });
-  expect(replay.response.status).toBe(200);
-  expect(replay.value).toEqual({ kind: 'like' });
-  expect(await fixture.effects()).toEqual(afterFirst);
-
-  expect((await call('GET', path, { bearer })).value).toEqual({ kind: 'like' });
-  expect((await call('GET', path)).response.status).toBe(401);
-
-  const changed = await call('PUT', path, { bearer, body: { kind: 'love' }, key: 'subject-love' });
-  expect(changed.response.status).toBe(200);
-  expect(changed.value).toEqual({ kind: 'love' });
-  expect((await call('GET', path, { bearer })).value).toEqual({ kind: 'love' });
-  const slot = await fixture.db.admin.query<{ kind: string }>(
-    `SELECT kind FROM content.reaction WHERE route=$1 AND actor_account_id=$2 AND target_id=$3`,
-    [fixture.home, fixture.accountId, id],
+  await fixture.db.admin.query(
+    `INSERT INTO content.reaction(route,actor_account_id,target_kind,target_route,target_id,kind,updated_at)
+     VALUES ($1,$2,'subject',$3,$4,'insightful',now())`,
+    [fixture.home, fixture.accountId, fixture.targetRoute, id],
   );
-  expect(slot.rows).toEqual([{ kind: 'love' }]);
+  expect((await call('GET', path, { bearer })).value).toEqual({ kind: 'insightful' });
+  expect((await call('GET', path)).response.status).toBe(401);
 
   const unknownField = await call('PUT', path, {
     bearer,

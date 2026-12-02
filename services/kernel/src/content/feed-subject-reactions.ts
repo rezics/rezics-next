@@ -5,7 +5,6 @@ import { partitionReadClients } from '../database/read-snapshot.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { withReadConnection } from './read-connection.ts';
 import { subjectReadEligibility, subjectRevisionEligibility } from '../semantic/eligibility.ts';
-import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import type { FeedItem, FeedSubjectReactionKind, FeedSubjectReactions } from './feed-contract.ts';
 import { withReactionCountsAndCoverage, withViewerReactions, type ContentReadDependencies } from './reads.ts';
 import identities from './feed-subject-reactions.sql';
@@ -105,16 +104,11 @@ export async function prepareFeedSubjectReactions(
       for (const result of settled) if (result.status === 'rejected') throw result.reason;
     }
   }
-  // Advice uses the writer's Global Context operand, never a Subject-local grant.
-  const advice =
-    actor.kind === 'account'
-      ? await accessCheck(dependencies.access, actor, 'reaction:set', { route: 0, id: GLOBAL_CONTEXT }, context)
-      : undefined;
   const observe = () =>
     withReadTransaction(
       dependencies.pool,
       async (client) => {
-        await partitionReadClients(client, [...routes.map(partitionOf), ...(advice ? [0] : [])]);
+        await partitionReadClients(client, routes.map(partitionOf));
         const observed = await readRevisions(client);
         if (decisions && prepared && observed.size) {
           const current = await decisions.decide(client, {
@@ -127,7 +121,7 @@ export async function prepareFeedSubjectReactions(
         } else {
           for (const id of observed.keys()) if (!(await checks.get(id)!(client))) observed.delete(id);
         }
-        return { observed, allowed: advice ? await advice(client) : false };
+        return observed;
       },
       deadline,
     );
@@ -140,7 +134,7 @@ export async function prepareFeedSubjectReactions(
       // A retry opens a new preparation at the same page frontier. This handle
       // must never replay a retained viewer slot in another request lifetime.
       finished = true;
-      const targets = [...initial.observed.keys()].map((id) => ({ id }));
+      const targets = [...initial.keys()].map((id) => ({ id }));
       // Native totals retain coverage and source watermarks, including zero rows after
       // a clear. A missing row is unknown; it is never manufactured as a zero map.
       const counted = await withReactionCountsAndCoverage(dependencies, targets, deadline);
@@ -168,7 +162,7 @@ export async function prepareFeedSubjectReactions(
                     : { state: 'unavailable' as const },
               }
             : {}),
-          action: actor.kind === 'anonymous' ? 'sign_in' : source ? 'denied' : 'unavailable',
+          action: 'denied',
         });
       }
       // Re-evaluate prepared Access/account evidence and exact identity after every
@@ -176,22 +170,11 @@ export async function prepareFeedSubjectReactions(
       const final = await observe();
       return retained.flatMap((item): FeedItem[] => {
         if (item.key.owner !== 'semantic') return [item];
-        const before = initial.observed.get(item.key.id);
-        const after = final.observed.get(item.key.id);
+        const before = initial.get(item.key.id);
+        const after = final.get(item.key.id);
         const projection = projections.get(item.key.id);
         if (before === undefined || after !== before || !projection) return [];
-        const subjectReactions: FeedSubjectReactions = {
-          ...projection,
-          action:
-            actor.kind === 'anonymous'
-              ? 'sign_in'
-              : projection.counts.state !== 'available' || projection.viewer?.state !== 'available'
-                ? 'unavailable'
-                : final.allowed
-                  ? 'allowed'
-                  : 'denied',
-        };
-        return [{ ...item, summary: { ...item.summary, subjectReactions } } as SubjectItem];
+        return [{ ...item, summary: { ...item.summary, subjectReactions: projection } } as SubjectItem];
       });
     },
   };

@@ -54,6 +54,12 @@ const boards = {
             thread,
             target: { kind: 'thread', id: thread.id, boardId: board.id },
             comments: { state: 'unavailable' },
+            interaction: {
+              target: { kind: 'thread', id: thread.id },
+              counts: { state: 'unavailable' },
+              viewer: { state: 'not-applicable' },
+            },
+            actions: { react: 'sign-in', reply: 'sign-in', share: 'available' },
           },
         ],
       },

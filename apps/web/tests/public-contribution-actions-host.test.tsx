@@ -913,7 +913,7 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
       },
       async read() {
         reads++;
-        return { ok: true, value: 'like', counts: { like: 2 } };
+        return { ok: true, value: 'upvote', counts: { upvote: 2 } };
       },
     };
     const paint = async (advice = source, count = 1, lease = reactionLease) =>
@@ -923,7 +923,7 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
             <ContributionActionsCapabilities value={liveContributionActions}>
               <ContributionReaction
                 presentation={{ ...scope, source: advice, operation: () => lease }}
-                counts={{ like: count }}
+                counts={{ upvote: count }}
                 value={null}
                 returnTo="/en/accounts/author/posts?cursor=original%2B%2F%3D#reply"
                 preparedTransport={transport}
@@ -946,9 +946,9 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
       }
       await paint();
       expect(commands).toHaveLength(0);
-      await act(async () => node.querySelector<HTMLButtonElement>('[data-slot="reaction-chip"]')!.click());
+      await act(async () => node.querySelector<HTMLButtonElement>('button[data-slot="reaction-vote-button"]')!.click());
       expect(commands).toHaveLength(1);
-      expect(commands[0]!.data).toEqual({ target: kind, id, kind: 'like', expectedReader: id });
+      expect(commands[0]!.data).toEqual({ target: kind, id, kind: 'upvote', expectedReader: id });
       expect(new Headers(commands[0]!.headers).get('X-CSRF-Token')).toBe('original-credential');
       // New read advice and totals do not acknowledge the lost command or start another write/read.
       await paint({ ...source }, 2);

@@ -3,7 +3,7 @@ import { expect, screen, userEvent, within } from 'storybook/test';
 import { BoardCommunity, BoardCommunityStatus } from '../../../threads/board-community';
 import { m } from '../../../paraglide/messages.js';
 import threads from '../../../kernel/recorded/board-threads.json';
-import realmBoard from '../../../kernel/recorded/board-realm.json';
+import { interfaceBoardId, interfaceBoardTitle, interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import realm from '../../../kernel/recorded/board-realm-realm.json';
 import { ContinueHot as continuation } from './board-continuation.stories';
 import { MultipleBoards as aboutFamily } from '../../community/boards/board-about.stories';
@@ -48,11 +48,18 @@ export const Feed: Story = {
 };
 
 export const Realm: Story = {
-  render: () => <PageStory visitor="Signed In" path={`/boards/${realmBoard.board.id}`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/boards/${interfaceBoardId}`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await view.findByRole('heading', { level: 1, name: realmBoard.board.title });
-    await view.findByRole('region', { name: m.realm_membership_label() });
+    await view.findByRole('heading', { level: 1, name: interfaceBoardTitle });
+    const title = await view.findByRole('heading', { name: interfaceThreadTitle });
+    const row = title.closest('li')!;
+    await expect(row.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('288');
+    await expect(row.querySelector('[data-slot="community-activity"]')?.textContent).toBe('4');
+    await expect(row.querySelector('[data-slot="community-activity"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining('#thread-posts-heading'),
+    );
   },
 };
 

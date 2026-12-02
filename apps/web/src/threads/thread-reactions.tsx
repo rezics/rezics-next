@@ -1,5 +1,5 @@
 import { websiteSignInHref } from '../session/return-target';
-import { Reactions, type ReactionKind } from '@rezics/ui/reactions';
+import { Reactions, voteKinds, type ReactionKind } from '@rezics/ui/reactions';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
   useContext,
@@ -31,6 +31,7 @@ function reactionLabels(failed: string | null, locale: string) {
   return {
     upvote: m.reaction_upvote({}, options),
     downvote: m.reaction_downvote({}, options),
+    votesUnavailable: m.feed_action_votes_unavailable({}, options),
     like: m.reaction_like({}, options),
     love: m.reaction_love({}, options),
     laugh: m.reaction_laugh({}, options),
@@ -58,23 +59,6 @@ function refusalText(failure: ReactionFailure): string {
   }
 }
 
-// The menu stays open for another choice. A click outside it, such as the pressed chip, closes it
-// so the panel does not cover the next post's React button.
-function installSingleReactionMenu() {
-  if (typeof document === 'undefined' || document.documentElement.dataset.reactionMenu === 'ready') return;
-  document.documentElement.dataset.reactionMenu = 'ready';
-  document.addEventListener('click', (event) => {
-    const target = event.target;
-    if (!(target instanceof Element) || target.closest('[data-slot="popover-content"], [data-slot="popover-trigger"]'))
-      return;
-    for (const trigger of document.querySelectorAll(
-      '[data-slot="reactions"] [data-slot="popover-trigger"][data-popup-open]',
-    )) {
-      if (trigger instanceof HTMLElement) trigger.click();
-    }
-  });
-}
-
 export type ThreadReactionsProps = {
   target: { kind: 'thread' | 'post' | 'subject'; id: string };
   counts: Partial<Record<ReactionKind, number>>;
@@ -98,11 +82,6 @@ export type ThreadReactionsProps = {
   signInAllowed?: boolean;
   readOnly?: boolean;
   reactionOrigin?: { key: string; reader: string | null; isCurrent(): boolean };
-  presentation?: 'chips' | 'vote' | 'vote-plain';
-  /** Override the Subject phone picker collapse; null keeps every admitted kind in the row. */
-  subjectCollapse?: number | null;
-  /** Expose every installed kind inline, including explicitly known zero counts. */
-  inlineKinds?: boolean;
   /** Feed callers reconcile one successful explicit write with the existing bounded point reader. */
   settleWithRead?: boolean;
   /** Keep the aggregate projection unchanged until its authoritative point read settles. */
@@ -127,8 +106,7 @@ export function ThreadReactions(props: ThreadReactionsProps) {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     setHydrated(true);
-    if (props.signedIn) installSingleReactionMenu();
-  }, [props.signedIn]);
+  }, []);
 
   const session = observation.read();
   // Standalone prepared views keep their explicit admission; a real client must have a known browser session.
@@ -138,7 +116,9 @@ export function ThreadReactions(props: ThreadReactionsProps) {
   const originCurrent = props.reactionOrigin
     ? props.reactionOrigin.isCurrent() && props.reactionOrigin.reader === expectedReader
     : true;
-  const admitted = hydrated && props.signedIn && (props.personalReady ?? true) && sessionReady && originCurrent;
+  const readOnly = props.readOnly || props.target.kind === 'subject';
+  const admitted =
+    !readOnly && hydrated && props.signedIn && (props.personalReady ?? true) && sessionReady && originCurrent;
   const key = JSON.stringify([
     provider.visit,
     revision,
@@ -160,6 +140,7 @@ export function ThreadReactions(props: ThreadReactionsProps) {
     <ReactionCaller
       key={key}
       {...props}
+      readOnly={readOnly}
       admitted={admitted}
       disabled={!hydrated || !(props.personalReady ?? true) || !originCurrent || (props.signedIn && !sessionReady)}
       observation={observation}
@@ -189,9 +170,6 @@ function ReactionCaller({
   expectedReader,
   reactionOrigin,
   isDesired,
-  presentation,
-  subjectCollapse,
-  inlineKinds,
   settleWithRead,
   optimistic = true,
   locale,
@@ -400,7 +378,8 @@ function ReactionCaller({
 
   async function onChange(kind: ReactionKind | null) {
     if (!canStart || !current() || discarded || generation !== epoch.current || unresolved.current) return;
-    if (kind !== null && allowedKinds && !allowedKinds.includes(kind)) return;
+    if (kind !== null && (!voteKinds.some((vote) => vote === kind) || (allowedKinds && !allowedKinds.includes(kind))))
+      return;
     const commandId = crypto.randomUUID();
     const focus = keyboardFocus.current;
     if (focus?.stage === 'selection') {
@@ -506,23 +485,17 @@ function ReactionCaller({
         completeCounts={completeCounts}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}
-        {...(inlineKinds ? { inlineKinds: true } : {})}
-        {...(target.kind === 'subject'
-          ? {
-              kinds: subjectReactionKinds,
-              ...(subjectCollapse === null ? {} : { collapse: subjectCollapse ?? 2 }),
-            }
-          : {})}
+        kinds={target.kind === 'subject' ? subjectReactionKinds : voteKinds}
         labels={labels}
         locale={displayLocale}
-        {...(presentation ? { presentation } : {})}
+        presentation={target.kind === 'subject' ? 'chips' : 'vote'}
         readOnly={readOnly}
         optimistic={optimistic}
         onChange={onChange}
         value={selection}
         {...(signedIn || readOnly || signInAllowed === false ? {} : { signInHref: websiteSignInHref(returnTo) })}
       />
-      {readOnly && selection ? (
+      {readOnly && selection && (target.kind === 'subject' || voteKinds.some((kind) => kind === selection)) ? (
         <p className="text-sm text-muted-foreground">
           {m.subject_community_your_reaction({ reaction: labels[selection] }, options)}
         </p>

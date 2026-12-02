@@ -4,6 +4,7 @@ import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
+import { threadPostsHeadingId } from '../src/threads/thread-href';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -157,7 +158,7 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
   const populated = () => {
     expect(host.querySelector('section')?.getAttribute('data-state')).toBe('populated');
     expect(host.querySelector('[data-slot="community-activity"]')?.textContent).toContain('7');
-    expect(host.querySelector('[data-slot="community-activity"] time')?.getAttribute('datetime')).toBe(
+    expect(host.querySelector('[data-slot="conversation-activity"] time')?.getAttribute('datetime')).toBe(
       '2026-11-01T00:00:00.000Z',
     );
     expect(host.querySelector('[data-content-item-slot="actions"] a')).not.toBeNull();
@@ -179,7 +180,7 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
     await show();
     populated();
     // An unrelated cache key is not the shared browser reader or this region's native source.
-    await act(async () => client.setQueryData(['exposure', 'viewer'], ['changed']));
+    await act(async () => client.setQueryData(['subject', 'other'], ['changed']));
     populated();
     expect(origin.isCurrent()).toBe(true);
     for (const replace of [
@@ -255,11 +256,11 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
     await show();
     populated();
     // An unavailable reaction baseline withholds reaction commands, independently of reply/watch advice.
-    expect(host.querySelector('[data-slot="feed-action-bar"] [role="status"]')?.textContent).toBe(
-      m.subject_reactions_unavailable(),
+    expect(host.querySelector('[data-slot="vote-control"] output')?.getAttribute('aria-label')).toBe(
+      m.feed_action_votes_unavailable({}, { locale: 'fr' }),
     );
-    expect(host.querySelector('[aria-label="Reactions"]') === null).toBe(true);
-    expect(host.querySelector('a[href$="#reply"]') !== null).toBe(true);
+    expect(host.querySelector('[data-slot="vote-control"] button:not([disabled])')).toBeNull();
+    expect(host.querySelector(`[data-slot="community-activity"][href$="#${threadPostsHeadingId}"]`)).not.toBeNull();
     const late = origin;
     await act(async () => root.render(null));
     expect(late.isCurrent()).toBe(false);

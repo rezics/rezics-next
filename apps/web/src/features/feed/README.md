@@ -21,9 +21,12 @@ Decision: A newer ready server seed replaces only the mounted anonymous default 
 read and rejects its late result; filtered, returned and signed-in windows keep their own reader ownership.
 
 `FeedResults<T>` is the shared ordered list, availability, empty-state and recovery region. It renders one named
-`section` and an `ol` or `ul` of `ContentItem` rows. The explicit list role preserves semantics when styled
-without markers. The caller keeps its page heading and selects `emptyHeadingLevel` (default 2) for the
-explained recovery frame.
+`section` and `FeedRows` with `ContentItem` rows. `FeedRows` supplies an `ol` or `ul`, row dividers and the
+explicit list role that preserves semantics when markers are hidden. Board and Subject reuse that list with
+their native pinned and ordinary windows, review citation and author presentation, and signed navigation.
+Board and Realm Home share `CommunityFeedLayout` for the discussion column and About rail. Discussion
+actions use `ContentItem` below the preview at phone and desktop widths. The caller keeps its page heading
+and selects `emptyHeadingLevel` (default 2) for the explained recovery frame.
 
 The caller projects its existing owner result to `FeedResultsResult<T>`:
 
@@ -74,9 +77,7 @@ mount, transition, refresh explanation or recovery link introduces a read, sourc
 An explicit retry invokes the original bounded owner operation once. Home consumers retain their installed
 request keys, cancellation, source/session retirement and unknown-write semantics.
 
-Board326 can optionally import `EmptyState` and pass its own heading, explanation and controls. Its board
-page-empty/end/pin meanings and existing continuation remain with that owner. Library, Search, Inbox and
-moderator compositions remain independent.
+Board supplies its page-empty, end and pin states and continuation under the labelled Board region.
 
 `14-feed-empty-recovery` stories are visibly prepared presentation scenarios, not native acceptance. They
 cover complete discovery/Following/filter/end, sparse continuation, partial rows and no rows, initial loading,
@@ -142,73 +143,50 @@ native branch only after the source schema, disclosure, ordering, and generated-
 
 ## Card actions
 
-`FeedActionBar` from `action-bar.tsx` is the Reaction Bar for post, discussion, review and reply cards. Its Storybook
-entry is `Feeds/Items/Reaction Bar` with the existing `patterns-feed-action-bar` story IDs. The installed
-Home renderer supplies it through `HomeFeedActions` in `home-feed-actions.tsx`, mounted in the
-`FeedResults.itemPresentation.actions` slot. Board, Subject and thread detail import the bar without
-loading Home's follow and Library adapters.
-The original Continue link remains inside that slot. The action bar makes no mount reads, does not reorder rows,
-and does not extend the native feed summary with assumed fields. Installed Realm/Space-scoped Home results use
-the same adapter; unavailable Realm/Space and board carriers retain their owner state.
+`FeedActionBar` is the shared Reaction Bar for Home, Realm and Space, Board, Subject conversations, and thread
+detail. Its Storybook entry is `Feeds/Items/Reaction Bar` with the existing `patterns-feed-action-bar` IDs. The
+feed supplies it in `ContentItem.actions`. Direct contribution votes reuse the same `ThreadReactions` controls.
 
-Pass the admitted localized `href`, `title`, `signedIn` and, when actually supplied, `reaction` containing the native
-`target`, complete count map and current viewer slot. A count map omits zero kinds; it is not an unknown projection.
-The score is upvote minus downvote from that map. Without a supplied map the group shows an unavailable dash and
-cannot write; it never reports zero or reads each row to manufacture a baseline. Subjects retain their installed
-non-vote reaction kinds. `plain` selects the installed vote presentation when a reaction is supplied.
-`reaction.reactionOrigin` and `origin` bind commands and browser feedback to the owner's current source visit.
-Every compact reaction control exposes each exact admitted operand in its accessible name, including both vote inputs
-and the signed score. When a compact count differs from its exact locale form, retain the compact label in the
-accessible name and append the exact operand in parentheses. Do not pass a fabricated current predicate to retain an
-old private snapshot.
+The bar uses 32 px pills, 16 px icons, and 12 px gaps. Upvote, score, and downvote share one pill. The comments
+pill shows a bubble and the available numeric count. Share shows its icon and localized label on phone and desktop.
+Vote, comments and Share extend their hit areas for coarse pointers. Library, watch, moderation and the composer
+retain their own controls and destinations.
 
-`VoteControl` delegates to `ThreadReactions` and the shared `Reactions` queue. It does not implement another vote
-engine. Fresh feed commands reconcile through the existing single-target point read; `settleWithRead: false` lets
-an existing detail owner retain its existing refresh callback. Unknown writes retain only their immutable current
-visit command and explicit retry. A refused change restores the last projection and announces the native failure.
-No command runs on mount or on a session observation. Account/token replacement and away/back retire old callers.
+Pass the admitted localized `href`, title and sign-in state. Reaction data supplies the native target, count map,
+viewer selection and permitted operations. The score is upvote minus downvote when both operands are known.
+A complete sparse count map treats omitted kinds as zero. A partial map requires both vote operands explicitly.
+An unknown score displays a dash and exposes a localized unavailable label. Exact operands and the signed score
+remain available to screen readers. A compact accessible label also includes its exact locale-formatted value.
 
-`reply` accepts an existing reply-intent callback or an admitted link; missing reply destinations remain unavailable.
-An optional safe native `replyCount` may be exact or a lower bound. Exact and compact operands retain locale formatting;
-lower bounds append `+` to both visible and accessible counts. Zero remains visible as zero; absence, unsupported,
-negative or unsafe values remain unavailable. A guest reply link carries its admitted destination, including any
-reply or exact-post fragment, through sign-in. The detail button retains its existing composer callback.
-`library` accepts the existing Library control or its owner destination. `overflow` accepts the installed author/report
-menu so detail hosts keep edit, erasure and report ownership. Reporting is never a visible action button. Without a
-delivered command/configuration the default menu labels report, mute and hide as unavailable. It never hides a row
-or claims success locally. Signed-out actions navigate to localized sign-in with the admitted destination.
+Only upvote and downvote are offered for new Content reactions. Historical Subject reaction counts and current
+own selections remain readable on Subject and Zone headers. Subject and work cards in Home omit the free
+reaction controls and any recovery for that paused action. Library's Liked inventory and Rating retain their
+own read and write contracts.
 
-Decision: Work cards open their existing Subject Library slot (`?slot=collections`) for Add to Library; the slot keeps
-its existing private reads, admission and mutation commands, and the feed introduces no private per-row hydration.
-Share uses the native browser sheet when installed, then the clipboard when unsupported or refused. Cancellation
-does not copy. Only a successful clipboard promise announces success. A blocked clipboard exposes the admitted URL
-for manual copying and a Close action returning focus. Replacement visits retire pending share/copy feedback.
+`VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
+read. A detail owner can supply its existing refresh callback with `settleWithRead: false`. Unknown writes retain
+their immutable current-visit command and an explicit retry. A refused change restores the last projection and
+announces the native failure. Commands run only on user activation. A replaced source, account or token retires
+its pending vote and share feedback.
 
-### Reactions on Subject-linked conversations
+`reply: { href, public: true }` opens the admitted conversation without sign-in, using the Replies heading
+fragment for a whole thread and the exact post destination for a feed reply. The count is a locale-formatted
+exact value or lower bound with a trailing `+`. A known zero displays `0`. An unknown count leaves the bubble
+by itself. Visible labels contain no Reply or Replies text. The opening post uses the same comments link and
+keeps its composer intent as a separate icon button. Exact replies can pass the existing composer callback.
 
-The Subject overview, Reviews and Discussion use one Reaction Bar per card. A count map is available only with the
-current page's reaction watermark. An empty covered map yields a zero vote score, and unknown counts show their own
-status. A visitor may follow the sign-in link only when the selected card admits it. A member can write only with
-current matching reader and session, native action advice and a known viewer slot. When the viewer slot is unknown,
-public totals remain visible and the row withholds selection and commands. Compact previews remain read-only where
-the outer Subject page withholds actions. The bar retains the existing reply intent, watch and menu owners.
+`publicShareHref` admits the canonical link to guests. `shareUnavailable` withholds Share and its built-in
+copy action when the source has no shareable destination. The active Share control uses the browser sheet,
+then the clipboard when unsupported or refused. Cancellation leaves the clipboard untouched. Only a
+successful copy announces success. A blocked clipboard offers the admitted URL for manual copying and a
+Close action that returns focus.
 
-### Home Subject reactions
-
-Home consumes only the mounted feed-local `subjectReactions` field and binds it to the exact semantic key and
-destination ID. Covered zero is an available empty map; missing counts or an unknown signed-in viewer slot retain the
-five disabled Subject controls with an unavailable dash and a retry of the current feed request. Anonymous controls
-keep their localized sign-in return. A deliberate Subject write uses the shared reaction engine, current feed origin,
-native PUT/DELETE and point reconciliation; its aggregate waits for that read and never updates optimistically.
-
-Decision: unavailable Home Subject projections keep all five controls disabled, show dashes only for unknown counts,
-and retry through the owning page request; Home never infers zero from missing coverage.
+`library` takes the installed Library control or owner destination. Work cards link to their exact Subject
+Library slot (`?slot=collections`). `overflow` consumes the existing author and report menu. The menu owns
+edit, erasure and reporting, and its unavailable items cannot mutate local presentation. Continue keeps
+its exact progress destination.
 
 ### Producer and board handoff
-
-Decision: phone Share and vote-presentation reaction pickers use official `sm` or `icon-sm` labeled icons; desktop Share
-retains its text at `sm`, and a copied link replaces the Share glyph with a check while keeping the control's
-accessible name and recovery flow. Phone and coarse pointers do not enlarge those controls. Long labels wrap.
 
 Kernel source defines optional `reactionTarget`, `reactions` and `viewerReaction` on eligible Content thread/post
 summaries and optional `reactionsAsOf` on the page. Home receiving is wired to those response fields and passes the
@@ -248,12 +226,10 @@ signed-in Discovery review at phone width shows disclosed counts, the supplied s
 
 Home receives the existing public verification configuration with its page result and reuses `PostActions` for
 reporting. The row's canonical destination also feeds that owner's copy/recovery flow. Missing verification
-configuration keeps reporting explicitly unavailable. The board caller forwards only `threadActivity`'s admitted
-safe-integer reply count to the shared bar; a prepared fixture proves the receiving and exact accessible label, not
-native delivery. The board owner keeps board-feed, pin and slow-mode files, keeps its localized reply destination,
-and passes its installed report/author menu as `overflow`. `feedFeedbackEntries(locale, signedIn, href)` supplies
-honest mute/hide entries for that menu. Keep pin/slow-mode entries with their current owners. No extra board read is
-required.
+configuration keeps reporting explicitly unavailable. Realm recent cards and Board openings pass their
+native thread identity, comment count and admitted destinations. Realm receives vote counts, viewer
+selection and action advice for the same bounded recent rows in the parent read. Board retains pin,
+slow-mode, return focus and the installed report menu. No row fetches on mount.
 Presentation is O(NR) for the native page cap (20) and fixed installed kind set. One explicit vote owns one write
 and at most its bounded readback; sharing owns no kernel reads. The focused action-bar scenarios cover 1, 10 and 20
 mounted rows, session/source retirement, receipt settlement/refusal, exact unknown retry, Home Continue, sign-in and
@@ -273,14 +249,14 @@ The scenarios exercise keyboard disclosure, detail navigation, the action row, a
 
 ### Route and owner handoff
 
-| Priority | Mounted caller | Installed behavior and owner action |
-| --- | --- | --- |
-| 1 | Home `routes/index.tsx` via `HomeFeed`; Board `routes/boards/$id.tsx` via `BoardFeed` | Both use the shared preview and engagement bar. Home puts a thread count in its reply action. Board forwards the native comment operand and preserves its Board return. An explicit zero in a partial reaction map uses the existing inline reaction controls, so it updates with the current selection while omitted kinds retain no numeral. |
-| 2 | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame` | The post already uses the shared bar with its admitted reaction target and reply callback. Its full document, exact revisions and rating provenance belong to the detail view. |
-| 3 | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx` | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
-| 3 | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx` | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted reply and watch advice, retry destination and last-activity time. |
-| 3 | Board `GET /v1/boards/:id/page` and reaction readback through `GET /v1/threads/:id` | Kernel Content owns the count contract. Web shows explicit zeros once when supplied. The present native count adapters strip zeros, so native acceptance of a known-zero kind after readback requires both responses to preserve explicit zero while omitting kinds of unknown coverage. |
-| 4 | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt. |
+| Priority | Mounted caller                                                                                                     | Installed behavior and owner action                                                                                                                                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | Home `routes/index.tsx` via `HomeFeed`; Board `routes/boards/$id.tsx` via `BoardFeed`                              | Both use the shared list, preview and Reaction Bar. Their comments links preserve the admitted navigation and show only the native numeric count beside the bubble.                                                                                                                                              |
+| 2        | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame`                                                      | The opening post uses the shared comments and vote controls, with composition using the existing reply callback. Its full document, exact revisions and rating provenance belong to the detail view.                                                                                                             |
+| 3        | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx`                | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
+| 3        | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx`                 | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted comments destination, watch advice, retry destination and last-activity time.                                                                                                                                     |
+| 3        | Board `GET /v1/boards/:id/page` and reaction readback through `GET /v1/threads/:id`                                | Kernel Content owns count coverage. Disclosed zero votes remain zero and omitted operands from partial maps remain unavailable.                                                                                                                                                                                  |
+| 4        | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt.                                                                                                           |
 
 ## Post images
 

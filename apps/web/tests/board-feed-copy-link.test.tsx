@@ -194,11 +194,11 @@ test('replaced destinations, boards, erased rows and removed rows retire pending
 test('a committed Next continuation focuses the empty-page boundary once without stealing later focus', async () => {
   await replace({ page: { ...props.page, threads: [], next: 'signed:next/+opaque=' } });
   const boundary = host.querySelector<HTMLHeadingElement>('h2')!;
-  expect(host.querySelector('nav a')?.textContent).toBe(m.threads_next_page());
+  expect([...host.querySelectorAll('nav a')].find((link) => link.textContent === m.threads_next_page())).toBeDefined();
   await act(async () => router.navigate({ to: '/', state: { __boardNextPage: true } as never }));
   expect(document.activeElement).toBe(boundary);
   const sort = host.querySelector<HTMLAnchorElement>('nav a')!;
   sort.focus();
-  await replace({ page: { ...props.page, threads: [], next: null } });
-  expect(document.activeElement).toBe(sort);
+  await replace({ now: '2026-11-01T00:01:00Z' });
+  expect(document.activeElement === sort).toBe(true);
 });

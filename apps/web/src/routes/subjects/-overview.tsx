@@ -3,7 +3,7 @@ import { contextHref } from '../../features/pages/context-navigation';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { SubjectPage } from '../../features/pages/subject';
 import { subjectBody } from '../../features/pages/subject-read';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../../features/pages/subject-page-summary';
@@ -54,7 +54,6 @@ export function SubjectOverview({
   const browserSession = useSession();
   const { state: session } = browserSession;
   const readerKey = subjectReaderPartition(realm ?? page.requestedBoard, initialReader, browserSession);
-  const queryClient = useQueryClient();
   const locale = getLocale();
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
   const id = page.subject!;
@@ -227,12 +226,6 @@ export function SubjectOverview({
                       failed: subjectReaction.recoveryFailed,
                       pending: subjectReaction.recoveryPending,
                       retry: subjectReaction.retryOwnReaction,
-                    }}
-                    onPersonalChange={async (kind) => {
-                      if (!subjectReaction.origin.isCurrent()) return;
-                      subjectReaction.applyMutation(kind);
-                      if (!subjectReaction.origin.isCurrent()) return;
-                      await queryClient.invalidateQueries({ queryKey: ['subject-reactions', id, locale] });
                     }}
                     returnTo={returnTo}
                     verification={verification}

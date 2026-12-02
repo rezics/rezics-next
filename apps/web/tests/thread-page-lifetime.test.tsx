@@ -902,11 +902,7 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
     await page.settlePersonal(0, personalFor(threadId, id(41)));
     const editor = page.host.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
     expect(editor).toBeDefined();
-    const replyToPost =
-      page.host.querySelector<HTMLButtonElement>('[data-slot="feed-reply-action"]') ??
-      [...page.host.querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) => button.textContent?.trim() === m.thread_reply_to_post(),
-      );
+    const replyToPost = page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
     expect(replyToPost).toBeDefined();
     await userSession.click(replyToPost!);
     await userSession.click(editor!);
@@ -1042,7 +1038,12 @@ test('a current explicit recovery keeps its cursor and current credentials at th
     const renamed = pageFor(threadId, { privateRead: true, body: 'Fresh current page body', title: 'Fresh title' });
     await page.settlePage(1, renamed);
     await until(() => pageReads.length === 3, 'the read at the refreshed canonical slug');
-    expect(pageReads[2]!.data).toEqual({ id: threadId, cursor, expectedSlug: 'fresh-title', credentialMode: 'session' });
+    expect(pageReads[2]!.data).toEqual({
+      id: threadId,
+      cursor,
+      expectedSlug: 'fresh-title',
+      credentialMode: 'session',
+    });
     await page.settlePage(2, renamed);
     expect(page.router.state.location.pathname).toBe(`/threads/${threadId}/fresh-title`);
     expect(page.router.state.location.search).toEqual({ cursor });

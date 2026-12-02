@@ -54,7 +54,9 @@ window.document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
 let client: InstanceType<typeof QueryClient>;
 const button = (label: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.includes(label))!;
+  [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) =>
+    (node.getAttribute('aria-label') ?? node.textContent)?.includes(label),
+  )!;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function settle(call: Pending, result: unknown) {
   await act(async () => {
@@ -86,19 +88,19 @@ test('keyboard recovery keeps its focus boundary and pointer recovery does not t
       <QueryClientProvider client={client}>
         <ThreadReactions
           target={{ kind: 'post', id: 'one' }}
-          counts={{ like: 2, love: 3 }}
-          value="like"
+          counts={{ upvote: 2, downvote: 3 }}
+          value="upvote"
           signedIn
           returnTo="/en/threads/one"
         />
       </QueryClientProvider>,
     ),
   );
-  const like = button(m.reaction_like());
+  const upvote = button(m.reaction_upvote());
   await act(async () => {
-    like.focus();
-    like.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    like.click();
+    upvote.focus();
+    upvote.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    upvote.click();
   });
   await settle(writes[0]!, new Error('lost'));
   const retry = button(m.editorial_retry());
@@ -108,16 +110,16 @@ test('keyboard recovery keeps its focus boundary and pointer recovery does not t
     retry.click();
   });
   await settle(writes[1]!, { ok: true });
-  await settle(reads[0]!, { ok: true, counts: { like: 2, love: 4 }, value: 'love' });
+  await settle(reads[0]!, { ok: true, counts: { upvote: 2, downvote: 4 }, value: 'downvote' });
   const boundary = host.querySelector<HTMLElement>('[role="group"][tabindex="-1"]')!;
   expect(window.document.activeElement).toBe(boundary);
   const external = window.document.createElement('input');
   window.document.body.append(external);
-  const pointerLike = button(m.reaction_like());
+  const pointerUpvote = button(m.reaction_upvote());
   await act(async () => {
-    pointerLike.focus();
-    pointerLike.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
-    pointerLike.click();
+    pointerUpvote.focus();
+    pointerUpvote.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    pointerUpvote.click();
   });
   external.focus();
   await settle(writes[2]!, new Error('lost'));

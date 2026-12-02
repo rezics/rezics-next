@@ -451,8 +451,8 @@ Semantic's `SubjectSummarySchema` and shared public summaries remain unchanged. 
 `asOf` uses the native target's oldest count-row watermark and admits null without claiming source convergence.
 Missing aggregate coverage carries no values or watermark. A successful authenticated `viewer` is
 `{state:'available',kind:<native kind or null>}`; unavailable slots use `{state:'unavailable'}`. Anonymous reads omit
-`viewer` entirely. `action` is `sign_in`, `allowed`, `denied` or `unavailable`; advice comes from the writer's Global
-Context `reaction:set` operand and never authorizes a subsequent command. Missing count coverage disables advice.
+`viewer` entirely. The mounted product marks `action: 'denied'` for every Subject while new non-vote reactions are
+paused. Existing counts, viewer slots and authorized clears retain their native meaning.
 
 Decision: an exact selected Subject ID that redirects, changes type or loses readability is withheld without refill;
 its reaction slot is never rebound to a survivor card.
@@ -469,13 +469,12 @@ Dependency failure propagates to the page owner rather than returning a guessed 
 
 A nonempty page holds `S <= 20` distinct selected Subjects in `H <= S` logical partitions. The native batch
 prepares one `subject:read` Access handle and captures visible Subject security revisions in one keyed query.
-An account also prepares `reaction:set` on the Global Context. Access preparation releases its connections
-before the page snapshots. Include its time, grant, account, role, operator and client work under the
+Access preparation releases its connections before the page snapshots. Include its time, grant, account, role, operator and client work under the
 [native Access work contract](../services/kernel/src/access/README.md#native-work-admission).
 
 The initial and final repeatable-read snapshots each bind the represented partitions in one read, then seek
 all selected Subject identities and latest redirects in one query. Each snapshot evaluates one Subject
-permission page and, for an account, one Global Context action. Public eligibility requires a matching
+permission page. Public eligibility requires a matching
 preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
 reads. Adapters that expose point authorization prepare and verify per Subject. Every identity query seeks at
 most one Subject and one latest redirect per selected key, independent of merge history.
@@ -614,7 +613,8 @@ work-library seam by original occurrence and Subject, keeps it only for the feed
 it on replacement, sign-out or reader change. Missing or unavailable native facts stay unavailable; writers remain
 with their existing owners.
 
-Thread, post and review rows receive `summary.reactionAdvice`. A current `allowed` list enables exactly those kinds,
+Thread, post and review rows receive `summary.reactionAdvice`. A current `allowed` list enables exactly the
+returned vote kinds (`upvote` and `downvote`),
 `[]` denies every write, and `sign_in` or `unavailable` keep their native meaning. Absent advice stays unavailable and
 never falls back to counts or viewer slots.
 

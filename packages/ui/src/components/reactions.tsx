@@ -19,9 +19,12 @@ export const reactionKinds = ['upvote', 'downvote', 'like', 'love', 'laugh', 'in
 
 export type ReactionKind = (typeof reactionKinds)[number];
 
+export const voteKinds = ['upvote', 'downvote'] as const;
+
 export interface ReactionLabels {
   upvote: string;
   downvote: string;
+  votesUnavailable: string;
   like: string;
   love: string;
   laugh: string;
@@ -40,6 +43,7 @@ export interface ReactionLabels {
 export const reactionLabels: ReactionLabels = {
   upvote: 'Upvote',
   downvote: 'Downvote',
+  votesUnavailable: 'Voting totals are unavailable.',
   like: 'Like',
   love: 'Love',
   laugh: 'Laugh',
@@ -218,6 +222,8 @@ function formatAccessibleCount(locale: string, count: number): string {
 // Pressed text uses the official primary token. Brand red is a mark and never colors text.
 const pressedClass = 'border-primary text-primary hover:border-primary hover:text-primary';
 const touchTargetClass = 'max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11';
+const pillVoteButtonClass =
+  'relative rounded-full pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0';
 
 /**
  * Reactions on a thread or post. shadcn has no reaction cluster (it offers `toggle-group` for exclusive choices and
@@ -401,6 +407,8 @@ export const Reactions = (props: ReactionsProps) => {
     props.presentation !== 'chips' &&
     kinds.includes('upvote') &&
     kinds.includes('downvote');
+  const pill = props.presentation === 'vote';
+  const hasPickerKinds = kinds.some((kind) => !votes || !voteKinds.some((vote) => vote === kind));
   const pickerSize = votes ? 'icon-sm' : 'sm';
   const pickerLabel = votes ? (
     <>
@@ -421,29 +429,30 @@ export const Reactions = (props: ReactionsProps) => {
     const name = count === undefined ? labels[kind] : `${labels[kind]} ${formatExactCount(props.locale, count)}`;
     const className = cn(
       buttonVariants({ variant: pressed ? 'secondary' : 'ghost', size: 'icon-sm' }),
-      touchTargetClass,
+      pill ? pillVoteButtonClass : touchTargetClass,
       pressed && pressedClass,
     );
     return readOnly ? (
-      <span role="img" aria-label={name} className={className}>
-        <Icon aria-hidden className={cn(pressed && 'fill-current')} />
+      <span role="img" aria-label={name} className={className} data-slot="reaction-vote-button">
+        <Icon aria-hidden className={cn(pill && 'size-4', pressed && 'fill-current')} />
       </span>
     ) : signedOut ? (
-      <a href={signInHref} aria-label={name} className={className}>
-        <Icon aria-hidden className={cn(pressed && 'fill-current')} />
+      <a href={signInHref} aria-label={name} className={className} data-slot="reaction-vote-button">
+        <Icon aria-hidden className={cn(pill && 'size-4', pressed && 'fill-current')} />
       </a>
     ) : (
       <Button
         type="button"
         aria-label={name}
         aria-pressed={pressed}
-        className={cn(touchTargetClass, pressed && pressedClass)}
+        data-slot="reaction-vote-button"
+        className={cn(pill ? pillVoteButtonClass : touchTargetClass, pressed && pressedClass)}
         disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
         onClick={() => select(kind)}
         size="icon-sm"
         variant={pressed ? 'secondary' : 'ghost'}
       >
-        <Icon aria-hidden className={cn(pressed && 'fill-current')} />
+        <Icon aria-hidden className={cn(pill && 'size-4', pressed && 'fill-current')} />
       </Button>
     );
   };
@@ -459,18 +468,16 @@ export const Reactions = (props: ReactionsProps) => {
       {votes ? (
         <div
           data-slot="vote-control"
-          className={cn('inline-flex items-center', props.presentation !== 'vote-plain' && 'rounded-md bg-muted')}
+          className={cn('inline-flex items-center', pill && 'rounded-full bg-muted text-foreground')}
         >
           {voteArrow('upvote')}
-          {score === undefined ? null : (
-            <output
-              aria-label={formatAccessibleCount(props.locale, score)}
-              aria-live="polite"
-              className="min-w-8 px-1 text-center text-sm font-semibold tabular-nums"
-            >
-              {formatCount(props.locale, score)}
-            </output>
-          )}
+          <output
+            aria-label={score === undefined ? labels.votesUnavailable : formatAccessibleCount(props.locale, score)}
+            aria-live="polite"
+            className={cn('text-center font-semibold tabular-nums', pill ? 'text-xs' : 'min-w-8 px-1 text-sm')}
+          >
+            {score === undefined ? '—' : formatCount(props.locale, score)}
+          </output>
           {voteArrow('downvote')}
         </div>
       ) : null}
@@ -545,7 +552,7 @@ export const Reactions = (props: ReactionsProps) => {
           </Button>
         );
       })}
-      {props.inlineKinds || readOnly ? null : signedOut ? (
+      {!hasPickerKinds || props.inlineKinds || readOnly ? null : signedOut ? (
         <a className={cn(buttonVariants({ variant: 'outline', size: pickerSize }), touchTargetClass)} href={signInHref}>
           {pickerLabel}
         </a>

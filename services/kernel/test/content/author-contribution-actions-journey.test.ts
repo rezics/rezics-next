@@ -109,7 +109,7 @@ test('native reaction retries recover the original receipt once and reauthorize 
   );
   const path = `/v1/threads/${thread.id}/reaction`;
   const key = crypto.randomUUID();
-  const sender = Object.freeze({ bearer: f.other.bearer, key, body: Object.freeze({ kind: 'like' }) });
+  const sender = Object.freeze({ bearer: f.other.bearer, key, body: Object.freeze({ kind: 'upvote' }) });
   const send = () => f.call('PUT', path, sender);
   // Lose only delivery of the first real committed response. Recovery keeps the
   // original sender, credentials, semantic payload and idempotency key.
@@ -123,7 +123,7 @@ test('native reaction retries recover the original receipt once and reauthorize 
   status(readback, 200);
   const receipt = await send();
   status(receipt, 200);
-  expect(receipt.value).toEqual({ kind: 'like' });
+  expect(receipt.value).toEqual({ kind: 'upvote' });
   const retained = await f.admin.query(
     'SELECT count(*)::int AS count FROM core.receipt WHERE principal_id=$1 AND idempotency_key=$2',
     [f.other.accountId, key],
@@ -179,7 +179,7 @@ test('post reaction recovery keeps its original key and registered freshness upd
   const sender = Object.freeze({
     bearer: f.other.bearer,
     key: crypto.randomUUID(),
-    body: Object.freeze({ kind: 'like' }),
+    body: Object.freeze({ kind: 'upvote' }),
   });
   const send = () => f.call('PUT', path, sender);
   await expect(
@@ -192,11 +192,11 @@ test('post reaction recovery keeps its original key and registered freshness upd
   status(readback, 200);
   expect(readback.value).not.toHaveProperty('receipt');
   expect(readback.value.reactions.items).toContainEqual(
-    expect.objectContaining({ type: 'content.post', id: post.id, state: 'current', viewerSelection: 'like' }),
+    expect.objectContaining({ type: 'content.post', id: post.id, state: 'current', viewerSelection: 'upvote' }),
   );
   const replay = await send();
   status(replay, 200);
-  expect(replay.value).toEqual({ kind: 'like' });
+  expect(replay.value).toEqual({ kind: 'upvote' });
   const retained = await f.admin.query(
     'SELECT count(*)::int AS count FROM core.receipt WHERE principal_id=$1 AND idempotency_key=$2',
     [f.other.accountId, sender.key],

@@ -155,13 +155,13 @@ test('active accounts without target grants report on standing content and react
   const reaction = await request(
     'PUT',
     `/v1/posts/${targets.post.id}/reaction`,
-    { kind: 'like' },
+    { kind: 'upvote' },
     { bearer: reactionActor.bearer },
   );
   expect(reaction.response.status).toBe(200);
 
   const beforeDenied = await reportCount();
-  const anonymous = await request('PUT', `/v1/posts/${targets.post.id}/reaction`, { kind: 'love' });
+  const anonymous = await request('PUT', `/v1/posts/${targets.post.id}/reaction`, { kind: 'downvote' });
   expect(anonymous.response.status).toBe(401);
   const suspended = await request(
     'POST',

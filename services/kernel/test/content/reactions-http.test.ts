@@ -289,48 +289,56 @@ test.serial(
     const threadPath = `/v1/threads/${published.thread}/reaction`;
     const postPath = `/v1/posts/${published.posts[0]}/reaction`;
     const before = await effects(published.thread);
-    const liked = await call('PUT', threadPath, {
+    const upvote = await call('PUT', threadPath, {
       bearer: member.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'like' },
+      body: { kind: 'upvote' },
     });
-    expect(liked.response.status).toBe(200);
-    expect(liked.value).toEqual({ kind: 'like' });
+    expect(upvote.response.status).toBe(200);
+    expect(upvote.value).toEqual({ kind: 'upvote' });
     expect((await effects(published.thread)).events).toBe(before.events + 1);
-    const loveKey = crypto.randomUUID();
-    const loved = await call('PUT', threadPath, { bearer: member.bearer, key: loveKey, body: { kind: 'love' } });
-    expect(loved.response.status).toBe(200);
-    expect(loved.value).toEqual({ kind: 'love' });
+    const downvoteKey = crypto.randomUUID();
+    const downvote = await call('PUT', threadPath, {
+      bearer: member.bearer,
+      key: downvoteKey,
+      body: { kind: 'downvote' },
+    });
+    expect(downvote.response.status).toBe(200);
+    expect(downvote.value).toEqual({ kind: 'downvote' });
     const changed = await effects(published.thread);
     expect(changed.slots).toBe(1);
     expect(changed.events).toBe(before.events + 2);
-    const replay = await call('PUT', threadPath, { bearer: member.bearer, key: loveKey, body: { kind: 'love' } });
+    const replay = await call('PUT', threadPath, {
+      bearer: member.bearer,
+      key: downvoteKey,
+      body: { kind: 'downvote' },
+    });
     expect(replay.response.status).toBe(200);
-    expect(replay.value).toEqual({ kind: 'love' });
+    expect(replay.value).toEqual({ kind: 'downvote' });
     const repeat = await call('PUT', threadPath, {
       bearer: member.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'love' },
+      body: { kind: 'downvote' },
     });
     expect(repeat.response.status).toBe(200);
-    expect(repeat.value).toEqual({ kind: 'love' });
+    expect(repeat.value).toEqual({ kind: 'downvote' });
     expect(await effects(published.thread)).toEqual({ ...changed, receipts: changed.receipts + 1 });
 
     const postBefore = await effects(published.posts[0]!);
-    const postLiked = await call('PUT', postPath, {
+    const postUpvote = await call('PUT', postPath, {
       bearer: member.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'like' },
+      body: { kind: 'upvote' },
     });
-    expect(postLiked.response.status).toBe(200);
-    expect(postLiked.value).toEqual({ kind: 'like' });
-    const postLoved = await call('PUT', postPath, {
+    expect(postUpvote.response.status).toBe(200);
+    expect(postUpvote.value).toEqual({ kind: 'upvote' });
+    const postDownvote = await call('PUT', postPath, {
       bearer: member.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'love' },
+      body: { kind: 'downvote' },
     });
-    expect(postLoved.response.status).toBe(200);
-    expect(postLoved.value).toEqual({ kind: 'love' });
+    expect(postDownvote.response.status).toBe(200);
+    expect(postDownvote.value).toEqual({ kind: 'downvote' });
     expect((await effects(published.posts[0]!)).slots).toBe(1);
     expect((await effects(published.posts[0]!)).events).toBe(postBefore.events + 2);
 
@@ -345,23 +353,23 @@ test.serial(
     const authorPost = await call('PUT', `/v1/posts/${published.posts[1]}/reaction`, {
       bearer: author.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'insightful' },
+      body: { kind: 'upvote' },
     });
     expect(authorPost.response.status).toBe(200);
-    expect(authorPost.value).toEqual({ kind: 'insightful' });
+    expect(authorPost.value).toEqual({ kind: 'upvote' });
 
     const trace = observeSql(db.pool);
     try {
       const memberThread = await call('GET', `/v1/threads/${published.thread}`, { bearer: member.bearer });
       expect(memberThread.response.status).toBe(200);
-      expect((memberThread.value?.thread as { viewerReaction: string }).viewerReaction).toBe('love');
+      expect((memberThread.value?.thread as { viewerReaction: string }).viewerReaction).toBe('downvote');
       const memberPage = await call('GET', `/v1/threads/${published.thread}/posts?limit=100`, {
         bearer: member.bearer,
       });
       expect(memberPage.response.status).toBe(200);
       const memberPosts = memberPage.value?.posts as { id: string; viewerReaction: string | null }[];
       expect(memberPosts.map((post) => [post.id, post.viewerReaction])).toEqual([
-        [published.posts[0]!, 'love'],
+        [published.posts[0]!, 'downvote'],
         [published.posts[1]!, null],
         [published.posts[2]!, null],
         [published.posts[3]!, null],
@@ -372,7 +380,7 @@ test.serial(
         bearer: author.bearer,
       });
       const authorPosts = authorPage.value?.posts as { id: string; viewerReaction: string | null }[];
-      expect(authorPosts.map((post) => post.viewerReaction)).toEqual([null, 'insightful', null, null]);
+      expect(authorPosts.map((post) => post.viewerReaction)).toEqual([null, 'upvote', null, null]);
       expect(trace.records.filter((record) => /\bcontent\.reaction\b/.test(record.statement))).toHaveLength(4);
     } finally {
       await trace.close();
@@ -410,7 +418,7 @@ test.serial(
       const command = {
         bearer: member.bearer,
         key: crypto.randomUUID(),
-        ...(method === 'PUT' ? { body: { kind: 'like' } } : {}),
+        ...(method === 'PUT' ? { body: { kind: 'upvote' } } : {}),
       };
       expect((await call(method, path, { ...command, key: crypto.randomUUID() })).response.status).toBe(
         method === 'PUT' ? 200 : 204,
@@ -419,17 +427,17 @@ test.serial(
       expect((await call(method, path, command)).response.status).toBe(method === 'PUT' ? 200 : 204);
       expect(await effects(published.posts[2]!)).toEqual({ ...before, receipts: before.receipts + 1 });
       expect(
-        (await call('PUT', path, { bearer: member.bearer, key: crypto.randomUUID(), body: { kind: 'love' } })).response
-          .status,
+        (await call('PUT', path, { bearer: member.bearer, key: crypto.randomUUID(), body: { kind: 'downvote' } }))
+          .response.status,
       ).toBe(200);
       const later = await effects(published.posts[2]!);
       expect((await call(method, path, command)).response.status).toBe(method === 'PUT' ? 200 : 204);
       expect(await effects(published.posts[2]!)).toEqual(later);
       const read = await call('GET', `/v1/posts/${published.posts[2]}`, { bearer: member.bearer });
       expect(read.response.status).toBe(200);
-      expect(read.value?.post).toHaveProperty('viewerReaction', 'love');
+      expect(read.value?.post).toHaveProperty('viewerReaction', 'downvote');
       if (method === 'PUT')
-        expect((await call(method, path, { ...command, body: { kind: 'sad' } })).response.status).toBe(409);
+        expect((await call(method, path, { ...command, body: { kind: 'downvote' } })).response.status).toBe(409);
     }
     expect((await call('DELETE', path, { bearer: member.bearer, key: crypto.randomUUID() })).response.status).toBe(204);
   },
@@ -456,7 +464,7 @@ test.serial(
 
     const threadPath = `/v1/threads/${published.thread}/reaction`;
     const before = await effects(published.thread);
-    const anonymousPut = await call('PUT', threadPath, { key: crypto.randomUUID(), body: { kind: 'like' } });
+    const anonymousPut = await call('PUT', threadPath, { key: crypto.randomUUID(), body: { kind: 'upvote' } });
     expect(anonymousPut.response.status).toBe(401);
     expect(anonymousPut.value).toMatchObject({ code: 'authentication_required', effect_status: 'not_applied' });
     const anonymousDelete = await call('DELETE', threadPath, { key: crypto.randomUUID() });
@@ -464,7 +472,7 @@ test.serial(
     expect(anonymousDelete.value).toMatchObject({ code: 'authentication_required', effect_status: 'not_applied' });
     expect(await effects(published.thread)).toEqual(before);
 
-    const missingKey = await call('PUT', threadPath, { bearer: member.bearer, body: { kind: 'like' } });
+    const missingKey = await call('PUT', threadPath, { bearer: member.bearer, body: { kind: 'upvote' } });
     expect(missingKey.response.status).toBe(400);
     expect(missingKey.value).toMatchObject({ code: 'invalid_request', effect_status: 'not_applied' });
     const invalidKind = await call('PUT', threadPath, {
@@ -477,16 +485,27 @@ test.serial(
     const unknownField = await call('PUT', threadPath, {
       bearer: member.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'like', extra: true },
+      body: { kind: 'upvote', extra: true },
     });
     expect(unknownField.response.status).toBe(400);
     expect(unknownField.value).toMatchObject({ code: 'invalid_request', effect_status: 'not_applied' });
     expect(await effects(published.thread)).toEqual(before);
 
+    for (const path of [threadPath, `/v1/posts/${published.posts[0]}/reaction`]) {
+      const disabled = await call('PUT', path, {
+        bearer: member.bearer,
+        key: crypto.randomUUID(),
+        body: { kind: 'like' },
+      });
+      expect(disabled.response.status).toBe(403);
+      expect(disabled.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
+    }
+    expect(await effects(published.thread)).toEqual(before);
+
     const narrow = await call('PUT', threadPath, {
       bearer: member.narrow,
       key: crypto.randomUUID(),
-      body: { kind: 'sad' },
+      body: { kind: 'downvote' },
     });
     expect(narrow.response.status).toBe(403);
     expect(narrow.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
@@ -506,7 +525,7 @@ test.serial(
         const denied = await call(method, path, {
           bearer,
           key: crypto.randomUUID(),
-          ...(method === 'PUT' ? { body: { kind: 'like' } } : {}),
+          ...(method === 'PUT' ? { body: { kind: 'upvote' } } : {}),
         });
         expect(denied.response.status).toBe(403);
         expect(denied.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
@@ -522,7 +541,7 @@ test.serial(
     const restored = await call('PUT', `/v1/posts/${published.posts[0]}/reaction`, {
       bearer: member.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'laugh' },
+      body: { kind: 'downvote' },
     });
     expect(restored.response.status).toBe(200);
     const viewerRoute = routeOf(member.accountId)!;

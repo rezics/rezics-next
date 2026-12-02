@@ -23,7 +23,7 @@ function render(comments: CommunityNativeCard['comments']) {
   );
 }
 
-test('Subject cards render exact zero, accessible lower bounds and a retryable withheld state', () => {
+test('Subject card previews preserve activity time and retry without repeating the action bar count', () => {
   const zero = render({
     state: 'current',
     cohort: 'public',
@@ -31,7 +31,7 @@ test('Subject cards render exact zero, accessible lower bounds and a retryable w
     lastActivityAt: null,
     source: { epoch: 1, position: '1' },
   });
-  expect(zero).toContain('Replies: 0');
+  expect(zero).not.toContain('Replies: 0');
   expect(zero).not.toContain('<time');
 
   const lowerBound = render({
@@ -41,9 +41,8 @@ test('Subject cards render exact zero, accessible lower bounds and a retryable w
     lastActivityAt: '2026-11-04T00:00:00.000Z',
     source: { epoch: 1, position: '2' },
   });
-  expect(lowerBound).toContain('Replies: 10,000+');
-  expect(lowerBound).toContain('aria-label="At least 10,000 replies"');
-  expect(lowerBound).toContain('<time datetime="2026-11-04T00:00:00.000Z"');
+  expect(lowerBound).not.toContain('10,000');
+  expect(lowerBound).toMatch(/<time\b[^>]*datetime="2026-11-04T00:00:00\.000Z"/iu);
 
   const withheld = render({ state: 'withheld' });
   expect(withheld).toContain('role="status"');

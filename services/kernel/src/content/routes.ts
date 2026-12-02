@@ -83,7 +83,7 @@ import { mediaImportRoutes } from './media-import-routes.ts';
 import { reportRoutes } from './report-routes.ts';
 import { isErasedPlaceholder } from './model.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
-import { clearReaction, setReaction, type ReactionKind } from './reactions.ts';
+import { clearReaction, isReactionSetEnabled, setReaction, type ReactionKind } from './reactions.ts';
 import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
 import { readThreadReadingPosition, setThreadReadingPosition } from './thread-reading-position.ts';
@@ -2699,6 +2699,8 @@ async function writeReaction(
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   existingId(targetId);
   const context = requestContext(request, job.deadline, dependencies);
+  const enabled = dependencies.reactionSetEnabled ?? isReactionSetEnabled;
+  if (kind !== null && !enabled(targetKind, kind)) throw new ProblemError('forbidden');
   const deps = {
     pool: dependencies.pool,
     access: dependencies.access,

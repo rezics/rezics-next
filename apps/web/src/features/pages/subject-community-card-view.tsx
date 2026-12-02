@@ -1,6 +1,6 @@
 import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
-import { conversationActivity, formatConversationReplyCount, threadActivity } from '../../threads/activity';
+import { conversationActivity, threadActivity } from '../../threads/activity';
 import { fullDateTime, timeText } from '../../threads/byline';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { PageAuthor } from '../../identity/read-contract';
@@ -64,28 +64,16 @@ export function CommunityNativePresentation({
         content
       )}
       {activity.state === 'current' ? (
-        <p data-slot="community-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-          <span
-            aria-label={
-              activity.count.kind === 'lower-bound'
-                ? m.board_thread_replies_lower_bound(
-                    { count: formatConversationReplyCount(activity.count, locale).replace(/\+$/, '') },
-                    options,
-                  )
-                : undefined
-            }
-          >
-            {m.board_thread_replies({ count: formatConversationReplyCount(activity.count, locale) }, options)}
-          </span>
-          {activity.lastActivityAt ? (
+        activity.lastActivityAt ? (
+          <p data-slot="conversation-activity" className="text-sm text-muted-foreground">
             <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
               {m.board_thread_last_activity({ time: timeText(activity.lastActivityAt, now, locale) }, options)}
             </time>
-          ) : null}
-        </p>
+          </p>
+        ) : null
       ) : (
         <div
-          data-slot="community-activity"
+          data-slot="conversation-activity"
           role="status"
           className="flex flex-wrap gap-x-3 text-sm text-muted-foreground"
         >
@@ -181,11 +169,8 @@ export function CommunityCardPresentation({
   const options = { locale: locale as never };
   return (
     <div className="min-w-0 space-y-2">
-      {activity && activity.replyCount !== null && activity.lastActivityAt !== null ? (
-        <p data-slot="community-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-          <span>
-            {m.board_thread_replies({ count: new Intl.NumberFormat(locale).format(activity.replyCount) }, options)}
-          </span>
+      {activity?.lastActivityAt ? (
+        <p data-slot="conversation-activity" className="text-sm text-muted-foreground">
           <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
             {m.board_thread_last_activity({ time: timeText(activity.lastActivityAt, now, locale) }, options)}
           </time>

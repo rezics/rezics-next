@@ -860,10 +860,6 @@ function ZoneSubjectPage({
           pending: reactionReader.recoveryPending,
           retry: reactionReader.retryOwnReaction,
         }}
-        onPersonalChange={async (kind) => {
-          if (!privateReactionReady || !reactionReader.origin.isCurrent()) return;
-          reactionReader.applyMutation(kind);
-        }}
         returnTo={returnTo}
         verification={personal.verification}
       >

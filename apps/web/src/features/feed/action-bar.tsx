@@ -1,4 +1,3 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { websiteSignInHref } from '../../session/return-target';
 import {
   useContext,
@@ -9,22 +8,11 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import {
-  CheckIcon,
-  EllipsisIcon,
-  FrownIcon,
-  HeartIcon,
-  LaughIcon,
-  LibraryBigIcon,
-  MessageCircleIcon,
-  LightbulbIcon,
-  ReplyIcon,
-  Share2Icon,
-  ThumbsUpIcon,
-} from 'lucide-react';
+import { CheckIcon, EllipsisIcon, LibraryBigIcon, MessageCircleIcon, Share2Icon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -34,7 +22,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import type { ConversationReplyCount } from '../../threads/activity';
 import { observeReactionSession } from '../../threads/reaction-session';
 import { VoteControl, type FeedReaction } from './vote-control';
-import { homeFeedSubjectReactionState, type HomeFeedReactionStatus } from './home-feed-reaction';
+import type { HomeFeedReactionStatus } from './home-feed-reaction';
 
 export type FeedActionBarProps = {
   locale: string;
@@ -45,20 +33,19 @@ export type FeedActionBarProps = {
   reaction?: FeedReaction | undefined;
   /** Current exact or lower-bound count for the linked reply destination; missing means unavailable. */
   replyCount?: number | Readonly<ConversationReplyCount> | undefined;
-  /** Existing reaction engine presentation; feed cards keep their vote layout unless a caller opts in. */
-  reactionPresentation?: 'chips' | 'vote' | 'vote-plain' | undefined;
   reactionStatus?: HomeFeedReactionStatus | undefined;
   /** The caller could not establish aggregate coverage. Native advice may still admit sign-in. */
   unavailableReaction?: 'read-only' | 'sign-in' | undefined;
   /** A matching reader is present, but their selection is unknown. */
   viewerReactionUnavailable?: boolean;
-  plain?: boolean | undefined;
-  /** Detail pages retain the existing reply-intent owner. */
+  /** Public links read the conversation; detail callbacks open the installed composer. */
   reply?: { onReply(): void; disabled?: boolean; label?: string } | { href: string; public?: boolean } | undefined;
   /** The source has withheld reply, including a guest sign-in invitation. */
   replyUnavailable?: boolean;
   /** Canonical link explicitly admitted for public sharing by the source. */
   publicShareHref?: string;
+  /** The source withholds a shareable destination. */
+  shareUnavailable?: boolean;
   /** An existing Subject/Library control, or navigation to its admitted owner. No private row reads. */
   library?: { href: string } | { control: ReactNode } | undefined;
   /** Existing author/report menu. Its owner retains edit, erasure and report ceremonies. */
@@ -69,122 +56,20 @@ export type FeedActionBarProps = {
   overflowPending?: boolean;
   /** Continue and other installed actions remain owned by the caller. */
   children?: ReactNode;
-  /** Detail hosts can keep the reaction/menu cluster at top right and actions beside the body. */
+  /** Detail and engagement hosts retain their existing overflow ownership. */
   layout?: 'row' | 'detail' | 'engagement';
   /** Source owners retire retained actions synchronously when a page visit is replaced. */
   origin?: { key: string; reader?: string | null; isCurrent(): boolean } | undefined;
   /** Refresh the owning page after a source-local projection becomes available. */
   onRetry?: (() => void) | undefined;
   pageBusy?: boolean | undefined;
-  /** Feed-local source value, still typed by the mounted page schema at publication time. */
-  subjectReactionProjection?: unknown;
   subjectTarget?: boolean | undefined;
 };
 
 const actionClass = 'h-auto min-h-6 max-w-full whitespace-normal break-words';
 
-const subjectReactionControls = [
-  ['like', ThumbsUpIcon, () => m.reaction_like()],
-  ['love', HeartIcon, () => m.reaction_love()],
-  ['laugh', LaughIcon, () => m.reaction_laugh()],
-  ['insightful', LightbulbIcon, () => m.reaction_insightful()],
-  ['sad', FrownIcon, () => m.reaction_sad()],
-] as const;
-
-function subjectReactionFallback(
-  projection: unknown,
-  locale: string,
-  signedIn: boolean,
-  href: string | undefined,
-  onRetry: (() => void) | undefined,
-  busy: boolean,
-  current: () => boolean,
-) {
-  const options = { locale: locale as Locale };
-  const source = homeFeedSubjectReactionState(projection);
-  const knownValues = source.values;
-  const viewer = source.viewer;
-  const viewerKnown = current() && viewer?.state === 'available';
-  const selected = viewerKnown ? viewer.kind : undefined;
-  const signIn = websiteSignInHref(href ?? `/${locale}`);
-  const signInAllowed = !signedIn && source?.action === 'sign_in' && current();
-  const format = (kind: string) => {
-    const raw = knownValues?.[kind];
-    const count =
-      knownValues && (!Object.hasOwn(knownValues, kind) || raw === undefined)
-        ? 0
-        : typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0
-          ? raw
-          : undefined;
-    if (count === undefined) return { visible: '—', exact: '—' };
-    return {
-      visible: new Intl.NumberFormat(locale, { notation: 'compact' }).format(count),
-      exact: new Intl.NumberFormat(locale).format(count),
-    };
-  };
-  const controls = subjectReactionControls.map(([kind, Icon, label]) => {
-    const count = format(kind);
-    const accessibleCount = count.visible === count.exact ? count.visible : `${count.visible} (${count.exact})`;
-    const name = `${label()} ${accessibleCount}`;
-    const pressed = viewerKnown ? selected === kind : undefined;
-    const content = (
-      <>
-        <Icon aria-hidden />
-        <span aria-hidden className="tabular-nums">
-          {count.visible}
-        </span>
-      </>
-    );
-    return signedIn || !href || !signInAllowed ? (
-      <Button
-        key={kind}
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled
-        aria-label={name}
-        {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}
-      >
-        {content}
-      </Button>
-    ) : (
-      <a key={kind} href={signIn} className={buttonVariants({ variant: 'outline', size: 'sm' })} aria-label={name}>
-        {content}
-      </a>
-    );
-  });
-  const unavailable = !knownValues && !viewerKnown && !signInAllowed;
-  return (
-    <div role="group" aria-label={m.reaction_reactions({}, options)} data-slot="subject-reaction-unavailable">
-      <div className="flex min-w-0 flex-wrap items-center gap-1">
-        {unavailable ? (
-          <details>
-            <NativeDisclosureSummary className="cursor-pointer rounded-sm py-1 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
-              {m.reaction_reactions({}, options)} · {m.feed_action_unavailable({}, options)}
-            </NativeDisclosureSummary>
-            <div className="flex flex-wrap items-center gap-1 py-1">{controls}</div>
-          </details>
-        ) : (
-          controls
-        )}
-        {onRetry ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={actionClass}
-            disabled={busy}
-            onClick={() => {
-              if (!busy) onRetry();
-            }}
-          >
-            {m.subject_section_retry({}, options)}
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
+const pillClass =
+  'relative rounded-full bg-muted text-xs font-semibold text-foreground hover:bg-accent pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 [&_svg]:size-4';
 
 /** Native feedback commands are not installed. Keep their absence explicit in the shared menu. */
 export function feedFeedbackEntries(locale: string, signedIn: boolean, href: string): MenuEntry[] {
@@ -209,7 +94,8 @@ export function FeedActionBar(props: FeedActionBarProps) {
     props.signedIn,
     props.origin?.key,
     props.reaction?.target,
-    JSON.stringify(props.subjectReactionProjection ?? null),
+    props.publicShareHref,
+    props.shareUnavailable,
     props.subjectTarget ?? false,
     props.reactionStatus ?? null,
     revision,
@@ -238,21 +124,18 @@ function ActionVisit({
   unavailableReaction,
   viewerReactionUnavailable = false,
   replyCount,
-  reactionPresentation,
-  plain,
   reply,
   replyUnavailable = false,
   publicShareHref,
+  shareUnavailable = false,
   library,
   overflow,
   allowGuestOverflow = false,
   overflowPending = false,
   children,
   layout = 'row',
-  origin,
   onRetry,
   pageBusy = false,
-  subjectReactionProjection,
   subjectTarget = false,
   isCurrent,
 }: FeedActionBarProps & { isCurrent(): boolean }) {
@@ -272,7 +155,7 @@ function ActionVisit({
       ? replyCountOperand.value
       : undefined;
   const replyCountIsLowerBound = replyCountOperand?.kind === 'lower-bound';
-  const replyLabel = m.feed_action_reply({}, options);
+  const replyLabel = publicReply ? m.thread_posts_heading({}, options) : m.feed_action_reply({}, options);
   const exactReplyCount =
     safeReplyCount === undefined
       ? undefined
@@ -281,12 +164,12 @@ function ActionVisit({
     safeReplyCount === undefined
       ? undefined
       : `${new Intl.NumberFormat(locale, { notation: 'compact' }).format(safeReplyCount)}${replyCountIsLowerBound ? '+' : ''}`;
-  const visibleReplyLabel =
-    publicReply && compactReplyCount !== undefined
-      ? m.board_thread_replies({ count: compactReplyCount }, options)
-      : replyLabel;
   const visibleReplyName =
-    compactReplyCount === undefined || publicReply ? visibleReplyLabel : `${visibleReplyLabel} ${compactReplyCount}`;
+    compactReplyCount === undefined
+      ? replyLabel
+      : publicReply
+        ? m.board_thread_replies({ count: compactReplyCount }, options)
+        : `${replyLabel} ${compactReplyCount}`;
   const exactReplyDetail =
     publicReply && replyCountIsLowerBound && exactReplyCount !== undefined
       ? m.board_thread_replies_lower_bound({ count: exactReplyCount.slice(0, -1) }, options)
@@ -298,15 +181,11 @@ function ActionVisit({
     (exactReplyDetail === undefined ? visibleReplyName : `${visibleReplyName} (${exactReplyDetail})`);
   const replyContent = (
     <>
-      {publicReply ? <MessageCircleIcon aria-hidden /> : <ReplyIcon aria-hidden />}
-      <span>{visibleReplyLabel}</span>
-      {compactReplyCount === undefined || publicReply ? null : (
-        <>
-          {' '}
-          <span aria-hidden className="tabular-nums">
-            {compactReplyCount}
-          </span>
-        </>
+      <MessageCircleIcon aria-hidden />
+      {compactReplyCount === undefined ? null : (
+        <span aria-hidden className="tabular-nums">
+          {compactReplyCount}
+        </span>
       )}
     </>
   );
@@ -342,11 +221,13 @@ function ActionVisit({
   }, [feedback, manualUrl]);
   const current = () => mounted.current && isCurrent();
   const signIn = websiteSignInHref(href ?? `/${locale}`);
-  const shareHref = publicShareHref ?? href;
-  const available = origin?.isCurrent() ?? true;
+  const shareHref = shareUnavailable ? undefined : (publicShareHref ?? href);
   const activeOverflow = layout === 'detail' || signedIn || allowGuestOverflow ? overflow : undefined;
-  const shareLabel = <span className="sr-only sm:not-sr-only">{m.thread_reading_share({}, options)}</span>;
-  const shareClass = actionClass;
+  const shareLabel = m.thread_reading_share({}, options);
+  const guardDestination = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!current()) event.preventDefault();
+  };
+  const linkPill = cn(buttonVariants({ variant: 'ghost', size: 'sm' }), pillClass);
 
   async function share(native: boolean) {
     if (!shareHref || !current() || running.current) return;
@@ -389,26 +270,33 @@ function ActionVisit({
   const entries: MenuEntry[] = [
     gatedEntry(m.report_action({}, options)),
     ...feedFeedbackEntries(locale, signedIn, href ?? `/${locale}/`),
-    { type: 'separator' },
-    signedIn
-      ? {
-          type: 'item',
-          label: m.report_copy({}, options),
-          disabled: !shareHref || !available || busy,
-          onSelect: () => {
-            void share(false);
-          },
-        }
-      : { type: 'link', label: m.report_copy({}, options), href: signIn },
+    ...(shareHref
+      ? [
+          { type: 'separator' as const },
+          signedIn
+            ? {
+                type: 'item' as const,
+                label: m.report_copy({}, options),
+                disabled: busy,
+                onSelect: () => {
+                  void share(false);
+                },
+              }
+            : { type: 'link' as const, label: m.report_copy({}, options), href: signIn },
+        ]
+      : []),
   ];
   const actions = (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="feed-secondary-actions">
-      {!signedIn && !replyUnavailable && !publicReply ? (
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3" data-slot="feed-secondary-actions">
+      {!signedIn && reply && !replyUnavailable && !publicReply ? (
         <a
           href={reply && 'href' in reply ? websiteSignInHref(reply.href) : signIn}
           aria-label={replyName}
           data-slot="feed-reply-action"
-          className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionClass)}
+          className={linkPill}
+          onClick={guardDestination}
+          onAuxClick={guardDestination}
+          onContextMenu={guardDestination}
         >
           {replyContent}
         </a>
@@ -417,10 +305,10 @@ function ActionVisit({
           type="button"
           variant="ghost"
           size="sm"
-          className={actionClass}
+          className={pillClass}
           aria-label={replyName}
           data-slot="feed-reply-action"
-          disabled={reply.disabled || !available}
+          disabled={reply.disabled}
           onClick={() => {
             if (current()) reply.onReply();
           }}
@@ -432,15 +320,18 @@ function ActionVisit({
           href={reply.href}
           aria-label={replyName}
           data-slot={publicReply ? 'community-activity' : 'feed-reply-action'}
-          className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionClass)}
+          className={linkPill}
+          onClick={guardDestination}
+          onAuxClick={guardDestination}
+          onContextMenu={guardDestination}
         >
           {replyContent}
         </a>
-      ) : engagement ? null : (
+      ) : subjectTarget || engagement ? null : (
         <Button
           variant="ghost"
           size="sm"
-          className={actionClass}
+          className={pillClass}
           aria-label={replyName}
           data-slot="feed-reply-action"
           disabled
@@ -449,19 +340,27 @@ function ActionVisit({
           {replyContent}
         </Button>
       )}
-      {engagement ? null : !signedIn && !publicShareHref ? (
-        <a href={signIn} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), shareClass)}>
+      {!shareHref ? null : !signedIn && !publicShareHref ? (
+        <a
+          href={signIn}
+          className={linkPill}
+          data-slot="feed-share-button"
+          onClick={guardDestination}
+          onAuxClick={guardDestination}
+          onContextMenu={guardDestination}
+        >
           <Share2Icon aria-hidden />
           {shareLabel}
         </a>
       ) : (
         <Button
           ref={shareButton}
+          data-slot="feed-share-button"
           type="button"
           variant="ghost"
           size="sm"
-          className={shareClass}
-          disabled={!shareHref || !available || busy}
+          className={pillClass}
+          disabled={busy}
           aria-busy={busy}
           onClick={() => {
             void share(true);
@@ -490,66 +389,28 @@ function ActionVisit({
   return (
     <div
       data-slot="feed-action-bar"
-      className={`relative z-10 flex min-w-0 max-w-full flex-wrap items-center gap-1 ${layout === 'detail' ? 'justify-end' : ''}`}
+      className="relative z-10 flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-3"
     >
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="feed-reaction-cluster">
-        {reaction ? (
+      {subjectTarget ? null : (
+        <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
           <VoteControl
             reaction={reaction}
             signedIn={signedIn}
             href={href}
             locale={locale}
-            plain={plain}
-            presentation={reactionPresentation}
+            signInAllowed={unavailableReaction === 'sign-in'}
           />
-        ) : unavailableReaction ? (
-          <>
-            <p role="status" className="text-sm text-muted-foreground">
-              {m.subject_reactions_unavailable({}, options)}
-            </p>
-            {unavailableReaction === 'sign-in' && href ? (
-              <a href={signIn} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), actionClass)}>
-                {m.reaction_react({}, options)}
-              </a>
-            ) : null}
-          </>
-        ) : engagement ? null : subjectTarget ? (
-          subjectReactionFallback(subjectReactionProjection, locale, signedIn, href, onRetry, busy || pageBusy, current)
-        ) : (
-          <VoteControl
-            reaction={reaction}
-            signedIn={signedIn}
-            href={href}
-            locale={locale}
-            plain={plain}
-            presentation={reactionPresentation}
-          />
-        )}
-        {layout === 'detail'
-          ? overflowPending
-            ? null
-            : (activeOverflow ?? (
-                <Menu
-                  title={m.report_more({}, options)}
-                  entries={entries}
-                  trigger={
-                    <Button ref={menuButton} variant="ghost" size="icon-sm" aria-label={m.report_more({}, options)}>
-                      <EllipsisIcon aria-hidden />
-                    </Button>
-                  }
-                />
-              ))
-          : null}
-      </div>
-      {engagement && !reply && !library && !children ? null : actions}
-      {engagement ? activeOverflow : null}
+        </div>
+      )}
+      {actions}
       {viewerReactionUnavailable ? (
         <p role="status" className="basis-full text-sm text-muted-foreground">
           {m.subject_community_viewer_reaction_unavailable({}, options)}
         </p>
       ) : null}
-      {layout === 'row'
-        ? overflowPending
+      {layout === 'engagement'
+        ? activeOverflow
+        : overflowPending
           ? null
           : (activeOverflow ?? (
               <Menu
@@ -561,8 +422,7 @@ function ActionVisit({
                   </Button>
                 }
               />
-            ))
-        : null}
+            ))}
       {reactionStatus ? (
         <div data-slot="feed-reaction-admission" className="basis-full min-w-0 text-sm text-muted-foreground">
           <p>{reactionStatus === 'denied' ? m.reaction_forbidden({}, options) : m.reaction_unavailable({}, options)}</p>

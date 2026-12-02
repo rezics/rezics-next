@@ -6,7 +6,7 @@ import { subjectReadServerFixture } from './subject-read-server-fixture';
 import type { ChangeReactionInput, ReactionFailure } from '../src/threads/reaction-request';
 import type { SubjectOwnReaction, SubjectReactionKind } from '../src/features/pages/subject-reactions';
 
-// UNRUN: connected mounted reader/command regressions; only the existing BFF read and command transports are gated.
+// Exercise the connected historical reader with the installed header and prepared BFF responses.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -125,15 +125,7 @@ function currentSession(queryClient: InstanceType<typeof QueryClient>) {
   return queryClient.getQueryData<Session>(sessionQuery.queryKey) ?? unknown;
 }
 
-function SubjectOwner({
-  id,
-  eligible = true,
-  onMutation,
-}: {
-  id: string;
-  eligible?: boolean;
-  onMutation?: () => Promise<void>;
-}) {
+function SubjectOwner({ id, eligible = true }: { id: string; eligible?: boolean }) {
   const queryClient = useQueryClient();
   const session = currentSession(queryClient);
   const { data: counts } = useQuery(subjectReactionsQuery(id, 'en'));
@@ -145,19 +137,17 @@ function SubjectOwner({
     enabled: eligible,
   });
   return (
-    <SubjectHeaderActions
-      id={id}
-      reactions={counts ? { ...counts, value: reader.ownReaction?.value ?? null } : null}
-      returnTo={`/en/subjects/${id}/overview`}
-      signedIn={session.state === 'signed-in'}
-      personalReady={session.state !== 'signed-in' || reader.ready}
-      reactionOrigin={reader.origin}
-      verification={{ sitekey: '', scriptUrl: '' }}
-      onPersonalChange={async (kind) => {
-        reader.applyMutation(kind);
-        await onMutation?.();
-      }}
-    />
+    <div data-reader-ready={reader.ready}>
+      <SubjectHeaderActions
+        id={id}
+        reactions={counts ? { ...counts, value: reader.ownReaction?.value ?? null } : null}
+        returnTo={`/en/subjects/${id}/overview`}
+        signedIn={session.state === 'signed-in'}
+        personalReady={session.state !== 'signed-in' || reader.ready}
+        reactionOrigin={reader.origin}
+        verification={{ sitekey: '', scriptUrl: '' }}
+      />
+    </div>
   );
 }
 
@@ -204,32 +194,30 @@ function ZoneOwner({ id, view }: { id: string; view: string }) {
       : undefined;
   const reactions = { counts: { like: 2, love: 3, insightful: 4 }, value: own?.value ?? null };
   return (
-    <SubjectHeaderActions
-      id={id}
-      reactions={reactions}
-      returnTo={`/en/zones/one/subjects/${id}`}
-      signedIn={session.state === 'signed-in'}
-      personalReady={session.state !== 'signed-in' || own !== undefined}
-      reactionOrigin={admission.origin}
-      verification={{ sitekey: '', scriptUrl: '' }}
-    />
+    <div data-reader-ready={own !== undefined}>
+      <SubjectHeaderActions
+        id={id}
+        reactions={reactions}
+        returnTo={`/en/zones/one/subjects/${id}`}
+        signedIn={session.state === 'signed-in'}
+        personalReady={session.state !== 'signed-in' || own !== undefined}
+        reactionOrigin={admission.origin}
+        verification={{ sitekey: '', scriptUrl: '' }}
+      />
+    </div>
   );
 }
 
 function tree(
   component: 'subject' | 'zone',
-  props: { id: string; eligible?: boolean; view?: string; onMutation?: () => Promise<void> },
+  props: { id: string; eligible?: boolean; view?: string },
   queryClient = client,
   strict = false,
 ) {
   const content = (
     <QueryClientProvider client={queryClient}>
       {component === 'subject' ? (
-        <SubjectOwner
-          id={props.id}
-          {...(props.eligible === undefined ? {} : { eligible: props.eligible })}
-          {...(props.onMutation === undefined ? {} : { onMutation: props.onMutation })}
-        />
+        <SubjectOwner id={props.id} {...(props.eligible === undefined ? {} : { eligible: props.eligible })} />
       ) : (
         <ZoneOwner id={props.id} view={props.view ?? 'overview'} />
       )}
@@ -247,7 +235,7 @@ async function until(check: () => boolean) {
 }
 async function paint(
   component: 'subject' | 'zone',
-  props: { id: string; eligible?: boolean; view?: string; onMutation?: () => Promise<void> },
+  props: { id: string; eligible?: boolean; view?: string },
   queryClient = client,
   strict = false,
 ) {
@@ -274,33 +262,16 @@ function chip(kind: SubjectReactionKind) {
   expect(found).toBeDefined();
   return found!;
 }
+function readReady() {
+  return host.querySelector('[data-reader-ready]')?.getAttribute('data-reader-ready') === 'true';
+}
 async function clickKind(kind: SubjectReactionKind) {
   await act(async () => {
-    if (kind === 'like' || kind === 'insightful') {
-      chip(kind).click();
-      await tick();
-    } else {
-      const trigger = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) => button.textContent?.trim() === m.reaction_react(),
-      );
-      expect(trigger).toBeDefined();
-      trigger!.click();
-      await tick();
-    }
+    const value = chip(kind);
+    expect(value.getAttribute('role')).toBe('img');
+    value.click();
+    await tick();
   });
-  if (kind !== 'like' && kind !== 'insightful')
-    await act(async () => {
-      const choice = [
-        ...window.document.querySelectorAll<HTMLButtonElement>('[data-slot="popover-content"] button'),
-      ].find((button) =>
-        button
-          .getAttribute('aria-label')
-          ?.startsWith(kind === 'love' ? m.reaction_love() : kind === 'laugh' ? m.reaction_laugh() : m.reaction_sad()),
-      );
-      expect(choice).toBeDefined();
-      choice!.click();
-      await tick();
-    });
 }
 function setPrivateRead(index: number, value: SubjectReactionKind | null) {
   privateReads[index]!.response.resolve({ reader: privateReads[index]!.preparedReader, value });
@@ -357,35 +328,20 @@ afterAll(async () => {
   mock.restore();
 });
 
-test('subject own reactions and queued commands retire on retained session error and recover with a fresh same-reader response', async () => {
+test('historical own reactions retire on retained session error and recover with a fresh same-reader response', async () => {
   await paint('subject', { id: 'subject-one' });
   await until(() => privateReads.length === 1 && publicReads.length === 1);
   setPrivateRead(0, 'love');
-  await until(() => chip('love').getAttribute('aria-pressed') === 'true');
-
-  await clickKind('like');
-  await clickKind('sad');
-  expect(writes).toHaveLength(1);
-  expect(writes[0]!.data).toEqual({
-    target: 'subject',
-    id: 'subject-one',
-    kind: 'like',
-    expectedReader: 'reader-one',
-  });
-  expect(writes[0]!.headers.get('x-csrf-token')).toBe('csrf-one');
+  await until(() => chip('love').getAttribute('data-pressed') === 'true');
 
   await act(async () => {
     await failSessionReadRetainingData();
     await tick();
   });
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
-  expect(chips().every((button) => button.disabled)).toBe(true);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
+  expect(readReady()).toBe(false);
   expect(publicReads).toEqual(['subject-one']);
-  await act(async () => {
-    writes[0]!.resolve({ ok: false, reason: 'forbidden' });
-    await tick();
-  });
-  expect(writes).toHaveLength(1);
+  expect(writes).toHaveLength(0);
   expect(host.querySelector('[role="status"]')).toBeNull();
 
   preparedReader = 'reader-one';
@@ -394,12 +350,11 @@ test('subject own reactions and queued commands retire on retained session error
     await tick();
   });
   await until(() => privateReads.length === 2);
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   setPrivateRead(1, null);
-  await until(() => chips().some((button) => !button.disabled));
+  await until(() => readReady());
   await clickKind('insightful');
-  expect(writes).toHaveLength(2);
-  expect(writes[1]!.data.expectedReader).toBe('reader-one');
+  expect(writes).toHaveLength(0);
 });
 
 test('ordinary admission false/true and batched A/B/A never reuse a cached or in-flight private response', async () => {
@@ -413,17 +368,17 @@ test('ordinary admission false/true and batched A/B/A never reuse a cached or in
     await tick();
   });
   await until(() => privateReads.length === 2);
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   setPrivateRead(1, 'like');
-  await until(() => chip('like').getAttribute('aria-pressed') === 'true');
+  await until(() => chip('like').getAttribute('data-pressed') === 'true');
 
   await paint('subject', { id: 'subject-one', eligible: false });
-  expect(chips().every((button) => button.disabled)).toBe(true);
+  expect(readReady()).toBe(false);
   await paint('subject', { id: 'subject-one', eligible: true });
   await until(() => privateReads.length === 3);
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   setPrivateRead(2, null);
-  await until(() => chips().some((button) => !button.disabled));
+  await until(() => readReady());
   expect(publicReads).toEqual(['subject-one']);
 });
 
@@ -431,15 +386,15 @@ test('a failed private response stays hidden until a fresh route admission retur
   await paint('subject', { id: 'subject-one' });
   await until(() => privateReads.length === 1 && publicReads.length === 1);
   privateReads[0]!.response.reject(new Error('private read failed'));
-  await until(() => chips().every((button) => button.disabled));
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  await until(() => !readReady());
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   expect(chips().some((button) => button.textContent?.includes('2'))).toBe(true);
 
   await paint('subject', { id: 'subject-one', eligible: false });
   await paint('subject', { id: 'subject-one', eligible: true });
   await until(() => privateReads.length === 2);
   setPrivateRead(1, 'insightful');
-  await until(() => chip('insightful').getAttribute('aria-pressed') === 'true');
+  await until(() => chip('insightful').getAttribute('data-pressed') === 'true');
   expect(publicReads).toEqual(['subject-one']);
 });
 
@@ -447,13 +402,13 @@ test('sign-out and unknown cache states show public counts without the prior rea
   await paint('subject', { id: 'subject-one' });
   await until(() => privateReads.length === 1);
   setPrivateRead(0, 'love');
-  await until(() => chip('love').getAttribute('aria-pressed') === 'true');
+  await until(() => chip('love').getAttribute('data-pressed') === 'true');
 
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
     await tick();
   });
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   expect(chips().some((button) => button.textContent?.includes('2'))).toBe(true);
   expect(writes).toHaveLength(0);
 
@@ -461,7 +416,7 @@ test('sign-out and unknown cache states show public counts without the prior rea
     client.setQueryData(sessionQuery.queryKey, unknown);
     await tick();
   });
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   expect(chips().some((button) => button.textContent?.includes('2'))).toBe(true);
   expect(privateReads).toHaveLength(1);
 });
@@ -474,8 +429,8 @@ test('a healthy reader with no CSRF token can read own reaction but cannot write
   await paint('subject', { id: 'subject-one' });
   await until(() => privateReads.length === 1 && publicReads.length === 1);
   setPrivateRead(0, 'love');
-  await until(() => chip('love').getAttribute('aria-pressed') === 'true');
-  expect(chips().every((button) => button.disabled)).toBe(true);
+  await until(() => chip('love').getAttribute('data-pressed') === 'true');
+  expect(chips().every((count) => count.getAttribute('role') === 'img')).toBe(true);
   await clickKind('like');
   expect(writes).toHaveLength(0);
 });
@@ -484,26 +439,25 @@ test('removing and recreating the session retires old private data and requires 
   await paint('subject', { id: 'subject-one' });
   await until(() => privateReads.length === 1);
   setPrivateRead(0, 'love');
-  await until(() => chip('love').getAttribute('aria-pressed') === 'true');
+  await until(() => chip('love').getAttribute('data-pressed') === 'true');
   await clickKind('like');
-  expect(writes).toHaveLength(1);
+  expect(writes).toHaveLength(0);
 
   await act(async () => {
     client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true });
     await tick();
   });
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
-  expect(chips().every((button) => button.disabled || button.getAttribute('role') === 'img')).toBe(true);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
+  expect(chips().every((count) => count.getAttribute('role') === 'img')).toBe(true);
   await act(async () => {
-    writes[0]!.resolve({ ok: true });
     client.setQueryData(sessionQuery.queryKey, viewer());
     await tick();
   });
   await until(() => privateReads.length === 2);
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   setPrivateRead(1, null);
-  await until(() => chips().some((button) => !button.disabled));
-  expect(writes).toHaveLength(1);
+  await until(() => readReady());
+  expect(writes).toHaveLength(0);
 });
 
 test('multiple mounted observers and StrictMode share one healthy private observation', async () => {
@@ -522,25 +476,15 @@ test('multiple mounted observers and StrictMode share one healthy private observ
   setPrivateRead(0, 'love');
   await until(() =>
     chips().some(
-      (button) => button.textContent?.startsWith(m.reaction_love()) && button.getAttribute('aria-pressed') === 'true',
+      (button) =>
+        button.getAttribute('aria-label')?.startsWith(m.reaction_love()) &&
+        button.getAttribute('data-pressed') === 'true',
     ),
   );
   expect(privateReads).toHaveLength(1);
   expect(publicReads).toEqual(['subject-one']);
   await clickKind('like');
-  expect(writes).toHaveLength(1);
-});
-
-test('a successful subject command updates its own scoped selection without another private read', async () => {
-  await paint('subject', { id: 'subject-one' });
-  await until(() => privateReads.length === 1);
-  setPrivateRead(0, 'love');
-  await until(() => chip('love').getAttribute('aria-pressed') === 'true');
-  await clickKind('like');
-  expect(writes).toHaveLength(1);
-  writes[0]!.resolve({ ok: true });
-  await until(() => chip('like').getAttribute('aria-pressed') === 'true');
-  expect(privateReads).toHaveLength(1);
+  expect(writes).toHaveLength(0);
 });
 
 test('Zone subject target and view replacement suppress delayed old private responses and keep public counts', async () => {
@@ -550,9 +494,9 @@ test('Zone subject target and view replacement suppress delayed old private resp
   await until(() => zoneReads.length === 2);
   setZoneRead(0, 'love');
   await tick();
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   setZoneRead(1, null);
-  await until(() => chips().some((button) => !button.disabled));
+  await until(() => readReady());
   expect(chips().some((button) => button.textContent?.includes('2'))).toBe(true);
 
   await paint('zone', { id: 'subject-two', view: 'relations' });
@@ -563,43 +507,30 @@ test('Zone subject target and view replacement suppress delayed old private resp
   await until(() => zoneReads.length === 4);
   setZoneRead(2, 'love');
   await tick();
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   setZoneRead(3, null);
-  await until(() => chips().some((button) => !button.disabled));
+  await until(() => readReady());
 });
 
-test('provider replacement and unmount retire old private reads, writes and refresh continuations', async () => {
-  let refresh!: ReturnType<typeof deferred<void>>;
-  const refreshStarts: string[] = [];
-  const onMutation = async () => {
-    refreshStarts.push('started');
-    refresh ??= deferred<void>();
-    await refresh.promise;
-  };
-  await paint('subject', { id: 'subject-one', onMutation });
+test('provider replacement and unmount retire old private reads', async () => {
+  await paint('subject', { id: 'subject-one' });
   await until(() => privateReads.length === 1);
 
   nextClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   nextClient.setQueryData(sessionQuery.queryKey, viewer());
-  await paint('subject', { id: 'subject-one', onMutation }, nextClient);
+  await paint('subject', { id: 'subject-one' }, nextClient);
   await until(() => privateReads.length === 2);
   privateReads[0]!.response.reject(new Error('retired reader failed'));
   await tick();
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
-  setPrivateRead(1, null);
-  await until(() => chips().some((button) => !button.disabled));
+  expect(chips().filter((count) => count.getAttribute('data-pressed') === 'true')).toHaveLength(0);
 
-  await clickKind('like');
-  expect(writes).toHaveLength(1);
-  writes[0]!.resolve({ ok: true });
-  await until(() => refreshStarts.length === 1);
   await act(async () => {
     root.render(null);
-    refresh.resolve();
+    setPrivateRead(1, 'like');
     await tick();
   });
-  expect(writes).toHaveLength(1);
-  expect(host.querySelector('[role="status"]')).toBeNull();
+  expect(chips()).toHaveLength(0);
+  expect(writes).toHaveLength(0);
 });
 
 for (const source of ['manual', 'fetch'] as const)
@@ -666,32 +597,18 @@ for (const source of ['manual', 'fetch'] as const)
     expect(successData[0]).toBe(prior);
     await until(() => privateReads.length === 2);
     expect(client.getQueryData(oldKey)).toBeUndefined();
-    expect(chips().every((button) => button.disabled)).toBe(true);
-    expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+    expect(readReady()).toBe(false);
+    expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
     expect(publicReads).toEqual(['subject-one']);
     expect(writes).toHaveLength(0);
     expect(observed.origin.key).not.toBe(oldOrigin.key);
     setPrivateRead(1, null);
-    await until(() => chips().some((button) => !button.disabled));
+    await until(() => readReady());
     await clickKind('like');
-    await act(async () => {
-      writes[0]!.resolve({ ok: true });
-      await tick();
-    });
-    await until(() => chip('like').getAttribute('aria-pressed') === 'true');
-    await clickKind('like');
-    await act(async () => {
-      writes[1]!.resolve({ ok: true });
-      await tick();
-    });
-    await until(() => chips().every((button) => button.getAttribute('aria-pressed') !== 'true'));
+    expect(chips().every((count) => count.getAttribute('data-pressed') !== 'true')).toBe(true);
     expect(privateReads).toHaveLength(2);
     expect(publicReads).toHaveLength(1);
-    expect(writes.map((write) => write.data)).toEqual([
-      { target: 'subject', id: 'subject-one', kind: 'like', expectedReader: 'reader-one' },
-      { target: 'subject', id: 'subject-one', kind: null, expectedReader: 'reader-one' },
-    ]);
-    expect(writes.every((write) => write.headers.get('x-csrf-token') === 'csrf-one')).toBe(true);
+    expect(writes).toHaveLength(0);
   });
 
 for (const size of [1, 10, 100])
@@ -710,22 +627,18 @@ for (const size of [1, 10, 100])
     });
     await until(() => privateReads.length === 1 && publicReads.length === 1);
     setPrivateRead(0, null);
-    await until(() => chips().some((button) => !button.disabled));
+    await until(() => readReady());
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { ...viewer() });
       await tick();
     });
     await until(() => privateReads.length === 2);
-    expect(chips().every((button) => button.disabled)).toBe(true);
+    expect(readReady()).toBe(false);
     expect(publicReads).toHaveLength(1);
     setPrivateRead(1, null);
-    await until(() => chips().some((button) => !button.disabled));
+    await until(() => readReady());
     await clickKind('like');
-    await act(async () => {
-      writes[0]!.resolve({ ok: true });
-      await tick();
-    });
-    expect(writes).toHaveLength(1);
+    expect(writes).toHaveLength(0);
     expect(privateReads).toHaveLength(2);
     expect(publicReads).toHaveLength(1);
   });

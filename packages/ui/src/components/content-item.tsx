@@ -79,6 +79,8 @@ export type ContentItemProps = ContentItemElement & {
   href?: string;
   /** Optional exact accessible name for the primary link when its supplied summary needs more context. */
   primaryLinkLabel?: string;
+  /** Selector for a consumer that must restore focus to a specific primary link. */
+  primaryLinkDataSlot?: string;
   titleLang?: string;
   /** Optional adapter selector on the visible heading. */
   titleDataSlot?: string;
@@ -91,6 +93,8 @@ export type ContentItemProps = ContentItemElement & {
   actions?: ReactNode;
   /** Place compact controls beside the content at every width, or keep expansive controls below it. */
   railPlacement?: 'responsive' | 'beside' | 'below';
+  /** Compact rows fit nested previews in an existing content list. */
+  density?: 'compact';
   trailing?: ReactNode;
   forceOverlay?: boolean;
 };
@@ -104,6 +108,7 @@ export function ContentItem({
   title,
   href,
   primaryLinkLabel,
+  primaryLinkDataSlot,
   titleLang,
   titleDataSlot,
   headingLevel = 2,
@@ -114,6 +119,7 @@ export function ContentItem({
   state,
   actions,
   railPlacement = 'responsive',
+  density,
   trailing,
   forceOverlay = false,
   className,
@@ -127,11 +133,16 @@ export function ContentItem({
     <ListRow
       {...liProps}
       forceOverlay={forceOverlay}
-      className={cn('@container/content-item flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4', className)}
+      className={cn(
+        '@container/content-item flex min-w-0 items-start gap-3 sm:gap-4',
+        density === 'compact' ? 'py-2' : 'py-3 sm:py-4',
+        className,
+      )}
     >
       {href !== undefined && (
         <ListRowLink
           href={href}
+          data-content-item-link={primaryLinkDataSlot}
           lang={titleLang}
           aria-label={hasPrimaryLinkLabel ? primaryLinkLabel : undefined}
           aria-labelledby={hasPrimaryLinkLabel ? undefined : titleId}
@@ -172,7 +183,10 @@ export function ContentItem({
             id={titleId}
             lang={titleLang}
             data-slot={titleDataSlot}
-            className="whitespace-normal text-[17px] leading-snug font-semibold wrap-anywhere sm:text-lg md:text-xl"
+            className={cn(
+              'whitespace-normal leading-snug font-semibold wrap-anywhere',
+              density === 'compact' ? 'text-sm' : 'text-[17px] sm:text-lg md:text-xl',
+            )}
           >
             {title}
           </ContentItemHeading>

@@ -2,16 +2,12 @@ import type { ReactNode } from 'react';
 import { PostActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { feedConversationActivity } from '../../threads/activity';
+import { threadCommentsHref } from '../../threads/thread-href';
 import type { ReactionCommandRecovery } from '../../threads/contract/reaction-recovery';
 import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
 import { FeedActionBar, feedFeedbackEntries, type FeedActionBarProps } from './action-bar';
-import {
-  homeFeedReaction,
-  homeFeedReactionStatus,
-  homeFeedSubjectReactionProjection,
-  homeNativeReactionAdviceInstalled,
-} from './home-feed-reaction';
+import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInstalled } from './home-feed-reaction';
 import { HomePublicOwnerActions } from './home-public-owner/view';
 import { admittedFeedWorkId } from './home-work-library/contract';
 import { HomeWorkLibraryAction } from './home-work-library/view';
@@ -62,7 +58,7 @@ export function HomeFeedActions({
     reactionsAsOf,
     hasReactionFreshness,
   });
-  const reactionStatus = homeFeedReactionStatus(item, { signedIn, reaction });
+  const reactionStatus = homeFeedReactionStatus(item, reaction);
   const target =
     destination.kind === 'thread' || destination.kind === 'subject'
       ? { kind: destination.kind, id: destination.id }
@@ -79,25 +75,22 @@ export function HomeFeedActions({
       reaction={
         reaction && {
           ...reaction,
-          ...(kind !== 'subject' && homeNativeReactionAdviceInstalled && commandRecovery
+          ...(homeNativeReactionAdviceInstalled && commandRecovery
             ? {
                 commandRecovery,
                 personalReady: reaction.personalReady && !reactionPending,
               }
             : {}),
           onMutation: async () => {
-            if (kind !== 'subject' && homeNativeReactionAdviceInstalled && commandRecovery) return;
+            if (homeNativeReactionAdviceInstalled && commandRecovery) return;
             if (origin?.isCurrent() ?? true) onRetry?.();
           },
         }
       }
       reactionStatus={reactionStatus}
-      reactionPresentation={kind === 'subject' ? 'chips' : undefined}
-      subjectReactionProjection={homeFeedSubjectReactionProjection(item)}
       subjectTarget={kind === 'subject'}
       onRetry={onRetry}
       pageBusy={busy}
-      plain={kind === 'post'}
       origin={origin}
       overflow={
         target && verification && href ? (
@@ -111,7 +104,7 @@ export function HomeFeedActions({
       }
       reply={
         (kind === 'thread' || kind === 'post') && href
-          ? { href: `${href}${href.includes('#') ? '' : '#reply'}` }
+          ? { href: kind === 'post' ? href : threadCommentsHref(href), public: true }
           : undefined
       }
       library={

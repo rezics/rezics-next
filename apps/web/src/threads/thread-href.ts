@@ -5,6 +5,13 @@ import { parseHistoryReturnToken } from './revision-return/history-return';
 
 const memoryKey = '__rezicsThreadSlugs';
 
+export const threadPostsHeadingId = 'thread-posts-heading';
+
+/** Link to the readable conversation without requesting the reply composer. */
+export function threadCommentsHref(href: string): string {
+  return `${href.split('#', 1)[0]}#${threadPostsHeadingId}`;
+}
+
 /** The slug of a thread title. A thread whose title is null is `thread`. */
 export function threadSlug(title: string | null | undefined): string {
   return title ? slug(title) : 'thread';

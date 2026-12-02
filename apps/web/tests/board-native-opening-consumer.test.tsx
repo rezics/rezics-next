@@ -1,7 +1,6 @@
 import { fromMarkdown, withDocumentIds } from '@rezics/document';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { applyReactionChange } from '@rezics/ui/reactions';
 import { createElement } from 'react';
 import { renderToString, renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -16,6 +15,7 @@ import { receiveBoardOpeningPage, boardOpeningReaction } from '../src/threads/bo
 import { ordinaryBoardThreads, boardThreadPreview } from '../src/threads/board-feed-data';
 import { boardReadingHref, captureBoardReadingReturn, parseBoardReadingReturn } from '../src/threads/board-reading';
 import { RealmParticipationView } from '../src/community/realm-participation';
+import { threadPostsHeadingId } from '../src/threads/thread-href';
 import { setLocale, locales } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
@@ -54,7 +54,9 @@ test('the installed typed opening supplies five pins, twenty ordinary cards, con
     expect((html.match(/data-thread-id=/g) ?? []).length).toBe(25);
     expect(html).toContain('Mark spoilers. Respect other readers.');
     expect(html).toContain('Readers');
-    expect(html).not.toContain('<output'); // No missing native reaction map becomes zero votes.
+    expect([...html.matchAll(/<output\b[^>]*>([^<]*)<\/output>/gu)].map((score) => score[1])).toEqual(
+      Array(25).fill('—'),
+    );
   }
   setLocale('en', { reload: false });
 });
@@ -76,51 +78,56 @@ test('concealed and overlapping pins, unavailable authors and optional context n
 test('zero, unknown, lower bounds and denied advice keep their meaning at the mounted action port', async () => {
   const response = boardOpeningExample('interactions');
   const html = await render(receiveBoardOpeningPage(response));
-  expect(html).toContain(`${m.feed_action_reply()} 0`);
-  expect(html).toContain(`${m.feed_action_reply()} 4+`);
+  expect(html).toContain(`aria-label="${m.board_thread_replies({ count: '0' })}"`);
+  expect(html).toContain(
+    `aria-label="${m.board_thread_replies({ count: '4+' })} (${m.board_thread_replies_lower_bound({ count: '4' })})"`,
+  );
   expect(html).toContain(m.feed_action_votes_unavailable());
-  expect((html.match(/<output/g) ?? []).length).toBe(1);
+  expect([...html.matchAll(/<output\b[^>]*>([^<]*)<\/output>/gu)].filter((score) => score[1] === '0')).toHaveLength(1);
   const card = response.pinnedThreads[0]!;
   card.actions.react = 'denied';
   card.actions.reply = 'denied';
-  const origin = { key: 'visit', isCurrent: () => true };
+  const origin = { key: 'visit', reader: null, isCurrent: () => true };
   const reaction = boardOpeningReaction(card, true, origin);
   expect(reaction.target).toEqual(card.interaction.target);
   expect(reaction.personalReady).toBe(false);
   expect(reaction.settleWithRead).toBe(false);
   expect(reaction.signInAllowed).toBe(false);
   const denied = await render(receiveBoardOpeningPage(boardOpeningExample('denied')));
+  expect(denied).toContain(`#${threadPostsHeadingId}`);
   expect(denied).not.toContain('#reply');
   expect(denied).not.toContain(`return_to=${encodeURIComponent('/en/threads/')}`);
 });
 
-test('a Board keeps the selected reaction without inventing a count for it', async () => {
-  const response = boardOpeningExample();
-  response.board = { ...response.board, community: null };
-  const card = response.pinnedThreads[0]!;
-  card.actions.react = 'allowed';
-  card.interaction.counts = { state: 'as-of', values: { like: 3 }, source: { epoch: 2, position: '12' } };
-  card.interaction.viewer = { state: 'current', reaction: 'love' };
-  const html = await render(receiveBoardOpeningPage(response));
-  expect(html.includes(`aria-label="${m.reaction_love()} 0"`)).toBe(false);
-  expect(html.includes(`aria-label="${m.reaction_love()}" aria-pressed="true"`)).toBe(true);
-  expect(html.includes(`aria-label="${m.reaction_like()} 3"`)).toBe(true);
-  expect(applyReactionChange({ like: 3 }, 'like', 'love', false)).toEqual({ like: 2 });
-  expect(applyReactionChange({ like: 3 }, 'love', 'like', false)).toEqual({ like: 4 });
-});
-
-test('a Board renders partial known-zero reactions once through the reaction group', async () => {
+test('a Board renders the covered vote score and omits a historical expressive selection', async () => {
   const response = boardOpeningExample('current', 1);
   const card = response.pinnedThreads[0]!;
-  card.interaction.counts = { state: 'as-of', values: { like: 0, love: 2 }, source: { epoch: 2, position: '12' } };
+  card.interaction.counts = {
+    state: 'as-of',
+    values: { upvote: 9, downvote: 2, like: 3 },
+    source: { epoch: 2, position: '12' },
+  };
   card.interaction.viewer = { state: 'current', reaction: 'like' };
   const html = await render(receiveBoardOpeningPage(response));
-  expect(html.split(`${m.reaction_like()} 0`)).toHaveLength(2);
-  expect(html).toContain(`aria-label="${m.reaction_like()} 0"`);
-  expect(html).toContain(`aria-label="${m.reaction_love()} 2"`);
+  expect(html).not.toContain('data-slot="reaction-chip"');
+  expect(html).toContain(`aria-label="${m.reaction_upvote()} 9"`);
+  expect(html).toContain(`aria-label="${m.reaction_downvote()} 2"`);
+  expect(html).toMatch(/<output\b[^>]*>7<\/output>/u);
+});
+
+test('a Board renders an admitted zero operand with an unknown net score', async () => {
+  const response = boardOpeningExample('current', 1);
+  const card = response.pinnedThreads[0]!;
+  card.interaction.counts = {
+    state: 'as-of',
+    values: { upvote: 0, like: 2 },
+    source: { epoch: 2, position: '12' },
+  };
+  const html = await render(receiveBoardOpeningPage(response));
+  expect(html).not.toContain('data-slot="reaction-chip"');
+  expect(html).toContain(`aria-label="${m.reaction_upvote()} 0"`);
   expect(html).toContain(`aria-label="${m.reaction_downvote()}"`);
-  expect(html).not.toContain(`${m.reaction_downvote()} 0`);
-  expect(html).not.toContain('<output');
+  expect(html).toMatch(/<output\b[^>]*>—<\/output>/u);
 });
 
 test('same-input retry, all native sorts, sparse continuation, exhaustion and explicit invalid-cursor restart', async () => {

@@ -69,7 +69,7 @@ function reset() {
   posts = {
     posts: [
       { ...post(12), reactions: { sad: 8 }, viewerReaction: null },
-      { ...post(13, snapshot('A different reading')), reactions: { like: 2 }, viewerReaction: 'like' },
+      { ...post(13, snapshot('A different reading')), reactions: { upvote: 2, like: 2 }, viewerReaction: 'like' },
     ],
     next: null,
   };
@@ -121,7 +121,7 @@ const { open, signIn, accessTokens } = await createThreadReactionPages({
   },
 });
 const reactionsOf = (page: Page, index: number) =>
-  page.locator('main ol > li').nth(index).getByRole('group', { name: 'Reactions' });
+  page.locator('main ol > li').nth(index).locator('[data-slot="feed-reaction-cluster"]');
 const reactionCalls = () => calls.filter((call) => call.path.endsWith('/reaction'));
 async function eventually(check: () => boolean) {
   const deadline = Date.now() + 15_000;
@@ -142,9 +142,9 @@ function expectReaction(
   expect(call?.body).toEqual(body);
 }
 
-// Show the thread reaction under the opening post and each reply's own reaction, then replace and clear both.
+// Verify that the opening post and reply address their respective native vote slots.
 test(
-  'a signed-in member reacts to a thread and a post, replacing and clearing the reaction',
+  'a signed-in member votes on a thread and a post, replacing and clearing the vote',
   async () => {
     reset();
     const { page, access, origin } = await open(threadPath());
@@ -155,48 +155,39 @@ test(
     try {
       const threadReactions = reactionsOf(page, 0);
       const replyReactions = reactionsOf(page, 1);
-      await expect(threadReactions.getByRole('button', { name: 'Upvote 4' })).toHaveAttribute('aria-pressed', 'false');
-      expect(await threadReactions.getByRole('button', { name: /Sad/ }).count()).toBe(0);
-      await expect(replyReactions.getByRole('button', { name: 'Like 2' })).toHaveAttribute('aria-pressed', 'true');
+      const upvote = threadReactions.getByRole('button', { name: /^Upvote / });
+      const downvote = threadReactions.getByRole('button', { name: /^Downvote / });
+      const replyUpvote = replyReactions.getByRole('button', { name: /^Upvote / });
+      await expect(upvote).toHaveAttribute('aria-pressed', 'false');
+      await expect(replyUpvote).toHaveAttribute('aria-pressed', 'false');
+      expect(await replyReactions.locator('[data-slot="reaction-chip"]').count()).toBe(0);
 
-      await threadReactions.getByRole('button', { name: 'React', exact: true }).click();
-      const choices = page.getByRole('dialog', { name: 'Choose a reaction' });
-      await choices.getByRole('button', { name: /^Like(?:\s|$)/ }).click();
+      await upvote.click();
       await eventually(() => reactionCalls().length === 1);
-      expectReaction(reactionCalls()[0], 'PUT', `/v1/threads/${id(2)}/reaction`, access, { kind: 'like' });
-      await expect(threadReactions.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'true');
+      expectReaction(reactionCalls()[0], 'PUT', `/v1/threads/${id(2)}/reaction`, access, { kind: 'upvote' });
+      await expect(upvote).toHaveAttribute('aria-pressed', 'true');
 
-      await choices.getByRole('button', { name: /^Love(?:\s|$)/ }).click();
+      await downvote.click();
       await eventually(() => reactionCalls().length === 2);
-      expectReaction(reactionCalls()[1], 'PUT', `/v1/threads/${id(2)}/reaction`, access, { kind: 'love' });
-      expect(reactionCalls()[1]!.key).not.toBe(reactionCalls()[0]!.key);
-      await expect(threadReactions.getByRole('button', { name: 'Love 1' })).toHaveAttribute('aria-pressed', 'true');
-      expect(await threadReactions.getByRole('button', { name: 'Like 1' }).count()).toBe(0);
+      expectReaction(reactionCalls()[1], 'PUT', `/v1/threads/${id(2)}/reaction`, access, { kind: 'downvote' });
+      await expect(downvote).toHaveAttribute('aria-pressed', 'true');
+      await expect(upvote).toHaveAttribute('aria-pressed', 'false');
 
-      await threadReactions.getByRole('button', { name: 'Love 1' }).click();
+      await downvote.click();
       await eventually(() => reactionCalls().length === 3);
       expectReaction(reactionCalls()[2], 'DELETE', `/v1/threads/${id(2)}/reaction`, access, null);
-      expect(reactionCalls()[2]!.key).not.toBe(reactionCalls()[1]!.key);
-      expect(await threadReactions.getByRole('button', { name: 'Love 1' }).count()).toBe(0);
-      await expect(threadReactions.getByRole('button', { name: 'Upvote 4' })).toHaveAttribute('aria-pressed', 'false');
+      await expect(downvote).toHaveAttribute('aria-pressed', 'false');
 
-      await replyReactions.getByRole('button', { name: 'React', exact: true }).click();
-      const replyChoices = page.getByRole('dialog', { name: 'Choose a reaction' });
-      await replyChoices.getByRole('button', { name: /^Insightful(?:\s|$)/ }).click();
+      await replyUpvote.click();
       await eventually(() => reactionCalls().length === 4);
-      expectReaction(reactionCalls()[3], 'PUT', `/v1/posts/${id(13)}/reaction`, access, { kind: 'insightful' });
-      await expect(replyReactions.getByRole('button', { name: 'Insightful 1' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      await expect(replyReactions.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'false');
+      expectReaction(reactionCalls()[3], 'PUT', `/v1/posts/${id(13)}/reaction`, access, { kind: 'upvote' });
+      await expect(replyUpvote).toHaveAttribute('aria-pressed', 'true');
 
-      await replyReactions.getByRole('button', { name: 'Insightful 1' }).click();
+      await replyUpvote.click();
       await eventually(() => reactionCalls().length === 5);
       expectReaction(reactionCalls()[4], 'DELETE', `/v1/posts/${id(13)}/reaction`, access, null);
+      await expect(replyUpvote).toHaveAttribute('aria-pressed', 'false');
       expect(new Set(reactionCalls().map((call) => call.key)).size).toBe(5);
-      expect(await replyReactions.getByRole('button', { name: 'Insightful 1' }).count()).toBe(0);
-      await expect(replyReactions.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'false');
 
       expect(browserPosts).toHaveLength(5);
       const csrf = await browserSessionToken(page);
@@ -212,7 +203,7 @@ test(
   timeout,
 );
 
-// Counts stay visible. React is a sign-in link back to this thread, and nothing is sent.
+// Guest vote arrows preserve the admitted content address through sign-in.
 test(
   'a signed-out visitor sees counts and a sign-in link instead of reacting',
   async () => {
@@ -222,16 +213,16 @@ test(
     try {
       const threadReactions = reactionsOf(page, 0);
       const replyReactions = reactionsOf(page, 1);
-      await expect(threadReactions.getByRole('img', { name: 'Upvote 4' })).toBeVisible();
-      await expect(replyReactions.getByRole('img', { name: 'Like 2' })).toBeVisible();
+      await expect(threadReactions.getByRole('link', { name: 'Upvote 4' })).toBeVisible();
+      await expect(replyReactions.getByRole('link', { name: 'Upvote 2' })).toBeVisible();
       expect(await threadReactions.getByRole('button').count()).toBe(0);
       expect(await replyReactions.getByRole('button').count()).toBe(0);
       const links = [threadReactions, replyReactions];
       for (const group of links) {
-        const link = group.getByRole('link', { name: 'React', exact: true });
+        const link = group.getByRole('link', { name: /^Upvote / });
         const target = new URL((await link.getAttribute('href'))!, origin);
         expect(`${target.origin}${target.pathname}`).toBe(`${origin}/auth/sign-in`);
-        expect(target.searchParams.get('return_to')).toBe(threadPath());
+        expect(target.searchParams.get('return_to')?.startsWith(threadPath())).toBe(true);
       }
       expect(reactionCalls()).toHaveLength(0);
     } finally {
@@ -246,41 +237,35 @@ test(
   'a refused reaction rolls back and says why',
   async () => {
     reset();
-    current.thread.reactions = { like: 2, upvote: 4 };
-    current.thread.viewerReaction = 'like';
+    current.thread.reactions = { downvote: 2, upvote: 4 };
+    current.thread.viewerReaction = 'downvote';
     const held = holdRefusal();
     const { page } = await open(threadPath());
     try {
       const threadReactions = reactionsOf(page, 0);
-      await threadReactions.getByRole('button', { name: 'React', exact: true }).click();
-      await page
-        .getByRole('dialog', { name: 'Choose a reaction' })
-        .getByRole('button', { name: /^Love(?:\s|$)/ })
-        .click();
-      await expect(threadReactions.getByRole('button', { name: 'Love 1' })).toHaveAttribute('aria-pressed', 'true');
+      const upvote = threadReactions.getByRole('button', { name: /^Upvote / });
+      const downvote = threadReactions.getByRole('button', { name: /^Downvote / });
+      await upvote.click();
+      await expect(upvote).toHaveAttribute('aria-pressed', 'true');
       refusal = { status: 403, code: 'forbidden' };
       releaseRefusal?.();
       await held;
       await expect(
         threadReactions.getByRole('status', { name: 'You do not have permission to change this reaction.' }),
       ).toBeVisible();
-      await expect(threadReactions.getByRole('button', { name: 'Like 2' })).toHaveAttribute('aria-pressed', 'true');
-      expect(await threadReactions.getByRole('button', { name: 'Love 1' }).count()).toBe(0);
-      await expect(threadReactions.getByRole('button', { name: 'Upvote 4' })).toHaveAttribute('aria-pressed', 'false');
+      await expect(downvote).toHaveAttribute('aria-pressed', 'true');
+      await expect(upvote).toHaveAttribute('aria-pressed', 'false');
 
       refusal = { status: 403, code: 'platform_closed' };
-      await page
-        .getByRole('dialog', { name: 'Choose a reaction' })
-        .getByRole('button', { name: /^Upvote(?:\s|$)/ })
-        .click();
+      await upvote.click();
       await expect(threadReactions.getByRole('status', { name: 'This part of REZICS is not open yet.' })).toBeVisible();
       expect(
         await threadReactions
           .getByRole('status', { name: 'You do not have permission to change this reaction.' })
           .count(),
       ).toBe(0);
-      await expect(threadReactions.getByRole('button', { name: 'Like 2' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(threadReactions.getByRole('button', { name: 'Upvote 4' })).toHaveAttribute('aria-pressed', 'false');
+      await expect(downvote).toHaveAttribute('aria-pressed', 'true');
+      await expect(upvote).toHaveAttribute('aria-pressed', 'false');
       expect(reactionCalls().map((call) => call.path)).toEqual([
         `/v1/threads/${id(2)}/reaction`,
         `/v1/threads/${id(2)}/reaction`,

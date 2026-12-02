@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { HomeFeed } from '../../../features/pages/home-feed';
@@ -9,7 +9,6 @@ import { homeFeedStoryPage } from '../../../kernel/fake/home-feed-stories';
 type Scenario = 'selected' | 'signed-out' | 'unavailable';
 
 function HomeSubjectReactionStory({ scenario }: { scenario: Scenario }) {
-  const [retryCount, setRetryCount] = useState(0);
   const client = useMemo(() => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(
@@ -52,13 +51,7 @@ function HomeSubjectReactionStory({ scenario }: { scenario: Scenario }) {
   return (
     <QueryClientProvider client={client}>
       <div className="space-y-3 p-4">
-        {scenario === 'unavailable' ? <output aria-live="polite">Retry requests: {retryCount}</output> : null}
-        <HomeFeed
-          result={result}
-          locale={getLocale()}
-          signedIn={scenario !== 'signed-out'}
-          {...(scenario === 'unavailable' ? { onRetry: () => setRetryCount((count) => count + 1) } : {})}
-        />
+        <HomeFeed result={result} locale={getLocale()} signedIn={scenario !== 'signed-out'} />
       </div>
     </QueryClientProvider>
   );
@@ -78,8 +71,7 @@ const meta = {
     },
     docs: {
       description: {
-        component:
-          'Feed-local Subject reaction states rendered through the established Home story provider and its recorded native owner summaries.',
+        component: 'Prepared Home items retain their Share and owner actions while Subject reactions are paused.',
       },
     },
   },

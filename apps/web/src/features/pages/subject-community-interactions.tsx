@@ -4,6 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { browserObservation, type BrowserObservationSnapshot } from '../../session';
 import { SignInPrompt } from '../../threads/write-prompts';
+import { threadCommentsHref } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
 import type { CommunityReactionFreshness, CommunityThread } from './subject-community';
@@ -97,7 +98,7 @@ export function SubjectCommunityInteractions({
     route: href,
     source,
     targetId: thread.id,
-    ready: canReact || canWatch || canShowWatchAdvice,
+    ready: true,
     locale,
     credentialEpoch:
       observation.state === 'signed-in' && observation.observation.subject === reader
@@ -110,13 +111,9 @@ export function SubjectCommunityInteractions({
   const reactionSignIn =
     (review || !compact) && advice?.reaction === 'sign_in_required' && reader === null && session.state !== 'signed-in';
   const watchSignIn = !compact && advice?.watch?.state === 'sign_in_required' && reader === null;
-  const showReply =
-    !compact &&
-    ((advice?.reply === 'available' && sessionMatches) ||
-      (advice?.reply === 'sign_in_required' && reader === null && session.state !== 'signed-in'));
   const showOverflow = advice?.overflow === true;
 
-  const replyCount = review ? subjectReviewReplyCount(thread) : undefined;
+  const replyCount = subjectReviewReplyCount(thread);
   const target = { kind: 'thread' as const, id: thread.id };
   const reaction =
     counts === undefined
@@ -125,7 +122,8 @@ export function SubjectCommunityInteractions({
           target,
           counts,
           value: viewerReaction ?? null,
-          personalReady: canReact,
+          personalReady: canReact || reactionSignIn,
+          signInAllowed: reactionSignIn,
           readOnly: !canReact && !reactionSignIn,
           ...(canReact
             ? {
@@ -182,27 +180,20 @@ export function SubjectCommunityInteractions({
       )
     ) : undefined;
 
-  const privateControls = canReact || canWatch || canShowWatchAdvice || (showReply && sessionMatches);
+  const privateControls = canReact || canWatch || canShowWatchAdvice;
   return (
     <div data-slot={privateControls ? 'community-actions' : undefined}>
       <FeedActionBar
         locale={locale}
-        href={review ? href : replyHref}
+        href={href}
+        origin={lifetime}
         title={thread.title ?? m.threads_untitled({}, options)}
         signedIn={sessionMatches}
         reaction={reaction}
         unavailableReaction={reaction ? undefined : reactionSignIn ? 'sign-in' : 'read-only'}
         viewerReactionUnavailable={sessionMatches && viewerReaction === undefined}
-        reactionPresentation="vote-plain"
         replyCount={replyCount}
-        reply={
-          replyCount
-            ? { href: showReply && sessionMatches ? replyHref : href, public: true }
-            : showReply
-              ? { href: replyHref }
-              : undefined
-        }
-        replyUnavailable={!showReply}
+        reply={{ href: threadCommentsHref(href), public: true }}
         overflow={review && overflow ? <div data-slot="subject-review-overflow">{overflow}</div> : overflow}
         allowGuestOverflow
         layout="engagement"

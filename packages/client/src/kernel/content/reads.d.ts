@@ -226,9 +226,14 @@ export type BoardPageActionEvidence = Readonly<{
     }>>;
     anchors: readonly AnchoredPosition[];
 }>;
-/** Batch current action checks for the exact mounted Board and disclosed threads.
- * Commands still repeat these checks inside their write transactions. */
+type BoardActionSelection = Readonly<{
+    board: BoardView;
+    threadIds: readonly string[];
+}>;
+/** The ordinary Board opening projects creation and action advice in one snapshot. */
 export declare function readBoardPageActionEvidence(dependencies: ContentReadDependencies, boardId: BoardId, baseline: BoardView, threadIds: readonly string[], context: ReadContext): Promise<BoardPageActionEvidence>;
+/** Realm Home's bounded twenty Boards and three disclosed threads per Board. */
+export declare function readRealmRecentActionEvidence(dependencies: ContentReadDependencies, selections: readonly BoardActionSelection[], context: ReadContext): Promise<BoardPageActionEvidence['threads']>;
 export type CurrentCitationQuestion = {
     id: string;
     label: string;

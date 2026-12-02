@@ -63,8 +63,8 @@ async function paint(patch: Partial<ComponentProps<typeof ThreadReactions>> = {}
       <QueryClientProvider client={client}>
         <ThreadReactions
           target={{ kind: 'post', id: 'one' }}
-          counts={{ like: 2, love: 3 }}
-          value="like"
+          counts={{ upvote: 2, downvote: 3 }}
+          value="upvote"
           signedIn
           returnTo="/en/threads/one"
           {...patch}
@@ -74,7 +74,9 @@ async function paint(patch: Partial<ComponentProps<typeof ThreadReactions>> = {}
   );
 }
 const button = (label: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.startsWith(label))!;
+  [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) =>
+    (node.getAttribute('aria-label') ?? node.textContent)?.startsWith(label),
+  )!;
 const click = (label: string) =>
   act(async () => {
     button(label).click();
@@ -90,7 +92,7 @@ function boardReaction(isCurrent: () => boolean = () => true) {
   card.actions.react = 'allowed';
   card.interaction = {
     ...card.interaction,
-    counts: { state: 'as-of', values: { like: 3 }, source: { epoch: 2, position: '12' } },
+    counts: { state: 'as-of', values: { upvote: 3 }, source: { epoch: 2, position: '12' } },
     viewer: { state: 'current', reaction: null },
   };
   return boardOpeningReaction(card, true, { key: 'board-visit', reader: 'reader', isCurrent });
@@ -113,16 +115,16 @@ afterAll(async () => {
 test('a replaced Board reader discards the late mutation before its current-target readback', async () => {
   let current = true;
   await paint(boardReaction(() => current));
-  await click(m.reaction_like());
+  await click(m.reaction_upvote());
   current = false;
   await settle(writes[0]!);
-  expect(writes[0]!.data).toMatchObject({ target: 'thread', kind: 'like', expectedReader: 'reader' });
+  expect(writes[0]!.data).toMatchObject({ target: 'thread', kind: 'upvote', expectedReader: 'reader' });
   expect(reads).toHaveLength(0);
 });
 
 test('a failed Board readback retries the exact target and reader without repeating the acknowledged write', async () => {
   await paint(boardReaction());
-  await click(m.reaction_like());
+  await click(m.reaction_upvote());
   await settle(writes[0]!);
   expect(reads[0]!.data).toEqual(writes[0]!.data);
   await settle(reads[0]!, { ok: false, reason: 'unavailable' });
@@ -131,8 +133,8 @@ test('a failed Board readback retries the exact target and reader without repeat
   expect(reads[1]!.data).toEqual(writes[0]!.data);
   await settle(reads[1]!, {
     ok: true,
-    counts: { like: 4 },
-    value: 'like',
+    counts: { upvote: 4 },
+    value: 'upvote',
     reactionsAsOf: { epoch: 2, position: '13' },
   });
 });
@@ -150,39 +152,39 @@ for (const clear of [false, true])
         await refresh;
       },
     });
-    await click(clear ? m.reaction_like() : m.reaction_love());
-    await click(m.reaction_love()); // A queued choice cannot escape uncertainty.
+    await click(clear ? m.reaction_upvote() : m.reaction_downvote());
+    await click(m.reaction_downvote()); // A queued choice cannot escape uncertainty.
     await settle(writes[0]!, new Error('Response lost'));
     expect(host.querySelector('[role="status"]')?.textContent).toBe(m.candidate_unavailable());
-    expect(button(m.reaction_like()).disabled).toBe(true);
+    expect(button(m.reaction_upvote()).disabled).toBe(true);
     await click(m.editorial_retry());
     await click(m.editorial_retry());
     expect(writes).toHaveLength(2);
     expect(writes[1]!.data).toEqual(writes[0]!.data);
-    expect(writes[1]!.data.kind).toBe(clear ? null : 'love');
+    expect(writes[1]!.data.kind).toBe(clear ? null : 'downvote');
     expect(writes[1]!.headers.get('idempotency-key')).toBe(writes[0]!.headers.get('idempotency-key'));
     await settle(writes[1]!, clear ? { ok: false, reason: 'conflict' } : { ok: true });
     expect(reads[0]!.data).toEqual(writes[0]!.data);
     await settle(reads[0]!, { ok: false, reason: 'unavailable' });
     await click(m.editorial_retry());
     expect(writes).toHaveLength(2);
-    await paint({ counts: { like: 50, love: 60 }, value: 'love' });
-    await settle(reads[1]!, { ok: true, counts: { like: 7, love: 9 }, value: 'like' });
-    expect(button(m.reaction_like()).textContent).toBe(`${m.reaction_like()}7`);
-    expect(button(m.reaction_like()).getAttribute('aria-pressed')).toBe('true');
-    expect(button(m.reaction_love()).textContent).toBe(`${m.reaction_love()}9`);
-    expect(refreshed).toEqual(['like']);
-    expect(button(m.reaction_like()).disabled).toBe(true);
+    await paint({ counts: { upvote: 50, downvote: 60 }, value: 'downvote' });
+    await settle(reads[1]!, { ok: true, counts: { upvote: 7, downvote: 9 }, value: 'upvote' });
+    expect(button(m.reaction_upvote()).getAttribute('aria-label')).toBe(`${m.reaction_upvote()} 7`);
+    expect(button(m.reaction_upvote()).getAttribute('aria-pressed')).toBe('true');
+    expect(button(m.reaction_downvote()).getAttribute('aria-label')).toBe(`${m.reaction_downvote()} 9`);
+    expect(refreshed).toEqual(['upvote']);
+    expect(button(m.reaction_upvote()).disabled).toBe(true);
     await act(async () => {
       finishRefresh();
     });
-    expect(button(m.reaction_like()).disabled).toBe(false);
+    expect(button(m.reaction_upvote()).disabled).toBe(false);
   });
 
 for (const boundary of ['target', 'account', 'csrf'] as const)
   test(`${boundary} retires retry handlers and late reconciliation`, async () => {
     await paint();
-    await click(m.reaction_love());
+    await click(m.reaction_downvote());
     await settle(writes[0]!, new Error('lost'));
     const retired = button(m.editorial_retry());
     await click(m.editorial_retry());
@@ -198,14 +200,14 @@ for (const boundary of ['target', 'account', 'csrf'] as const)
       kind: boundary === 'target' ? ('thread' as const) : ('post' as const),
       id: boundary === 'target' ? 'two' : 'one',
     };
-    await paint({ target, counts: { like: 20, love: 30 }, value: 'love' });
+    await paint({ target, counts: { upvote: 20, downvote: 30 }, value: 'downvote' });
     await act(async () => retired.click());
-    await settle(reads[0]!, { ok: true, counts: { like: 99 }, value: 'like' });
-    expect(button(m.reaction_love()).textContent).toBe(`${m.reaction_love()}30`);
-    expect(button(m.reaction_love()).getAttribute('aria-pressed')).toBe('true');
+    await settle(reads[0]!, { ok: true, counts: { upvote: 99 }, value: 'upvote' });
+    expect(button(m.reaction_downvote()).getAttribute('aria-label')).toBe(`${m.reaction_downvote()} 30`);
+    expect(button(m.reaction_downvote()).getAttribute('aria-pressed')).toBe('true');
     expect(writes).toHaveLength(2);
     expect(reads).toHaveLength(1);
-    await click(m.reaction_like());
+    await click(m.reaction_upvote());
     expect(writes[2]!.data).toMatchObject({
       target: target.kind,
       id: target.id,
@@ -222,7 +224,7 @@ test('the BFF forwards retry identity, fences another reader, and reads the curr
       const request = new Request(url, init);
       calls.push(request);
       return request.method === 'GET'
-        ? Response.json({ post: { reactions: { love: 4 }, viewerReaction: 'love' } })
+        ? Response.json({ post: { reactions: { downvote: 4 }, viewerReaction: 'downvote' } })
         : new Response(null, { status: 204 });
     },
   });
@@ -258,8 +260,8 @@ test('the BFF forwards retry identity, fences another reader, and reads the curr
   expect(calls.map((call) => call.headers.get('idempotency-key'))).toEqual([commandId, commandId]);
   expect(await readReactionRequest(input, request(), env, native)).toEqual({
     ok: true,
-    counts: { love: 4 },
-    value: 'love',
+    counts: { downvote: 4 },
+    value: 'downvote',
   });
   expect(calls[2]!.url).toBe('https://kernel.test/v1/posts/one');
   expect(await changeReactionRequest({ ...input, expectedReader: 'other' }, request(), env, native)).toEqual({

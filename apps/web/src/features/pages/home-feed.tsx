@@ -207,7 +207,6 @@ export function HomeFeed({
           itemHeadingLevel={3}
           emptyHeadingLevel={3}
           listAs="ol"
-          listClassName="list-none space-y-1"
           result={results}
           busy={busy}
           messages={resultMessages}

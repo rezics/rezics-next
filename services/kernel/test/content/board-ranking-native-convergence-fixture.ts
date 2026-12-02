@@ -1,3 +1,4 @@
+import { createKernelWithRetainedReactionSets } from '../support/retained-reaction-policy.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
@@ -108,7 +109,7 @@ export class RankingWorld {
     readonly base: ReactionRelayBase,
     readonly pool = base.system.database.pool,
   ) {
-    this.kernel = createKernel({
+    this.kernel = createKernelWithRetainedReactionSets({
       pool,
       routeKey: base.system.routeKey,
       tokens: base.system.tokenKeys,

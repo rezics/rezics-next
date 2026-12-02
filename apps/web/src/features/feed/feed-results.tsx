@@ -1,6 +1,7 @@
-import type { ReactNode, Ref } from 'react';
+import type { HTMLAttributes, ReactNode, Ref } from 'react';
 import { ContentItem, type ContentItemHeadingLevel, type ContentItemProps } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import {
   FeedEmptyState,
   feedAvailability,
@@ -75,6 +76,15 @@ export type FeedResultsProps<T> = {
   listClassName?: string | undefined;
 };
 
+/** A flat list of feed rows, also used when the page owns its status and continuation. */
+export function FeedRows({
+  as: List = 'ul',
+  className,
+  ...props
+}: HTMLAttributes<HTMLUListElement | HTMLOListElement> & { as?: 'ol' | 'ul' }) {
+  return <List {...props} role="list" className={cn('min-w-0 list-none divide-y divide-border', className)} />;
+}
+
 /** One ordered, named result region. Its owner keeps selection, data access and continuation authority. */
 export function FeedResults<T>({
   regionLabel,
@@ -95,9 +105,8 @@ export function FeedResults<T>({
   emptyContext,
   emptyHeadingLevel = 2,
   className = 'space-y-4',
-  listClassName = 'list-none',
+  listClassName,
 }: FeedResultsProps<T>) {
-  const ItemList = listAs;
   const availability = result.state === 'ready' ? feedAvailability(result.availability) : undefined;
   const partial = availability?.partial === true;
   const noItems = result.state === 'ready' && result.items.length === 0;
@@ -160,11 +169,11 @@ export function FeedResults<T>({
       ) : null}
       {result.state === 'ready' ? (
         <>
-          <ItemList role="list" aria-label={regionLabel} className={listClassName} data-feed-has-next={result.hasNext}>
+          <FeedRows as={listAs} aria-label={regionLabel} className={listClassName} data-feed-has-next={result.hasNext}>
             {result.items.map((item) => (
               <ContentItem key={getItemKey(item)} {...itemPresentation(item)} headingLevel={itemHeadingLevel} />
             ))}
-          </ItemList>
+          </FeedRows>
           {noItems ? (
             <FeedEmptyState
               kind={readyKind}

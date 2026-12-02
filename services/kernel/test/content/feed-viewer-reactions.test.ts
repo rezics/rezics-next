@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Actor } from '../../src/request/access.ts';
-import { REACTION_KINDS } from '../../src/content/events.ts';
+import { ENABLED_CONTENT_VOTES } from '../../src/content/contract/bounds.ts';
 import { feedReactionAdviceFromOperations } from '../../src/content/feed-reaction-advice.ts';
 
 test('native Content reaction advice distinguishes allowed, denied, sign-in and unavailable states', () => {
@@ -27,7 +27,7 @@ test('native Content reaction advice distinguishes allowed, denied, sign-in and 
   expect(feedReactionAdviceFromOperations(actor, thread, 'content.thread', threadOps, security)).toEqual({
     target: thread,
     state: 'current',
-    allowed: [...REACTION_KINDS],
+    allowed: [...ENABLED_CONTENT_VOTES],
   });
   expect(feedReactionAdviceFromOperations(actor, thread, 'content.thread', new Set(), security)).toEqual({
     target: thread,
@@ -37,7 +37,7 @@ test('native Content reaction advice distinguishes allowed, denied, sign-in and 
   expect(feedReactionAdviceFromOperations(actor, post, 'content.post', postOps, security)).toEqual({
     target: post,
     state: 'current',
-    allowed: [...REACTION_KINDS],
+    allowed: [...ENABLED_CONTENT_VOTES],
   });
   expect(feedReactionAdviceFromOperations(anonymous, post, 'content.post', new Set(), security)).toEqual({
     target: post,

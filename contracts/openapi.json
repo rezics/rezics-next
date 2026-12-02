@@ -585157,6 +585157,39 @@
                                     "items": {
                                       "additionalProperties": false,
                                       "properties": {
+                                        "actions": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "react": {
+                                              "enum": [
+                                                "allowed",
+                                                "denied",
+                                                "sign-in",
+                                                "unavailable"
+                                              ],
+                                              "type": "string"
+                                            },
+                                            "reply": {
+                                              "enum": [
+                                                "allowed",
+                                                "denied",
+                                                "sign-in",
+                                                "unavailable"
+                                              ],
+                                              "type": "string"
+                                            },
+                                            "share": {
+                                              "const": "available",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "reply",
+                                            "react",
+                                            "share"
+                                          ],
+                                          "type": "object"
+                                        },
                                         "comments": {
                                           "anyOf": [
                                             {
@@ -585243,6 +585276,166 @@
                                               "type": "object"
                                             }
                                           ]
+                                        },
+                                        "interaction": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "counts": {
+                                              "anyOf": [
+                                                {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "source": {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "epoch": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "position": {
+                                                          "pattern": "^[1-9][0-9]*$",
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "epoch",
+                                                        "position"
+                                                      ],
+                                                      "type": "object"
+                                                    },
+                                                    "state": {
+                                                      "const": "as-of",
+                                                      "type": "string"
+                                                    },
+                                                    "values": {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "downvote": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "insightful": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "laugh": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "like": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "love": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "sad": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "upvote": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        }
+                                                      },
+                                                      "required": [],
+                                                      "type": "object"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "state",
+                                                    "values",
+                                                    "source"
+                                                  ],
+                                                  "type": "object"
+                                                },
+                                                {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "state": {
+                                                      "const": "unavailable",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "state"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              ]
+                                            },
+                                            "target": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "id": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "kind": {
+                                                  "const": "thread",
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "id"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "viewer": {
+                                              "anyOf": [
+                                                {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "reaction": {
+                                                      "enum": [
+                                                        "upvote",
+                                                        "downvote",
+                                                        "like",
+                                                        "love",
+                                                        "laugh",
+                                                        "insightful",
+                                                        "sad"
+                                                      ],
+                                                      "type": [
+                                                        "string",
+                                                        "null"
+                                                      ]
+                                                    },
+                                                    "state": {
+                                                      "const": "current",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "state",
+                                                    "reaction"
+                                                  ],
+                                                  "type": "object"
+                                                },
+                                                {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "state": {
+                                                      "const": "not-applicable",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "state"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "target",
+                                            "counts",
+                                            "viewer"
+                                          ],
+                                          "type": "object"
                                         },
                                         "target": {
                                           "additionalProperties": false,
@@ -586693,7 +586886,9 @@
                                       "required": [
                                         "thread",
                                         "target",
-                                        "comments"
+                                        "interaction",
+                                        "comments",
+                                        "actions"
                                       ],
                                       "type": "object"
                                     },
@@ -595774,6 +595969,39 @@
                                         "items": {
                                           "additionalProperties": false,
                                           "properties": {
+                                            "actions": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "react": {
+                                                  "enum": [
+                                                    "allowed",
+                                                    "denied",
+                                                    "sign-in",
+                                                    "unavailable"
+                                                  ],
+                                                  "type": "string"
+                                                },
+                                                "reply": {
+                                                  "enum": [
+                                                    "allowed",
+                                                    "denied",
+                                                    "sign-in",
+                                                    "unavailable"
+                                                  ],
+                                                  "type": "string"
+                                                },
+                                                "share": {
+                                                  "const": "available",
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "reply",
+                                                "react",
+                                                "share"
+                                              ],
+                                              "type": "object"
+                                            },
                                             "comments": {
                                               "anyOf": [
                                                 {
@@ -595860,6 +596088,166 @@
                                                   "type": "object"
                                                 }
                                               ]
+                                            },
+                                            "interaction": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "counts": {
+                                                  "anyOf": [
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "source": {
+                                                          "additionalProperties": false,
+                                                          "properties": {
+                                                            "epoch": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "position": {
+                                                              "pattern": "^[1-9][0-9]*$",
+                                                              "type": "string"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "epoch",
+                                                            "position"
+                                                          ],
+                                                          "type": "object"
+                                                        },
+                                                        "state": {
+                                                          "const": "as-of",
+                                                          "type": "string"
+                                                        },
+                                                        "values": {
+                                                          "additionalProperties": false,
+                                                          "properties": {
+                                                            "downvote": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "insightful": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "laugh": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "like": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "love": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "sad": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "upvote": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            }
+                                                          },
+                                                          "required": [],
+                                                          "type": "object"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "state",
+                                                        "values",
+                                                        "source"
+                                                      ],
+                                                      "type": "object"
+                                                    },
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "state": {
+                                                          "const": "unavailable",
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "state"
+                                                      ],
+                                                      "type": "object"
+                                                    }
+                                                  ]
+                                                },
+                                                "target": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "id": {
+                                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                      "type": "string"
+                                                    },
+                                                    "kind": {
+                                                      "const": "thread",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "kind",
+                                                    "id"
+                                                  ],
+                                                  "type": "object"
+                                                },
+                                                "viewer": {
+                                                  "anyOf": [
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "reaction": {
+                                                          "enum": [
+                                                            "upvote",
+                                                            "downvote",
+                                                            "like",
+                                                            "love",
+                                                            "laugh",
+                                                            "insightful",
+                                                            "sad"
+                                                          ],
+                                                          "type": [
+                                                            "string",
+                                                            "null"
+                                                          ]
+                                                        },
+                                                        "state": {
+                                                          "const": "current",
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "state",
+                                                        "reaction"
+                                                      ],
+                                                      "type": "object"
+                                                    },
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "state": {
+                                                          "const": "not-applicable",
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "state"
+                                                      ],
+                                                      "type": "object"
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "target",
+                                                "counts",
+                                                "viewer"
+                                              ],
+                                              "type": "object"
                                             },
                                             "target": {
                                               "additionalProperties": false,
@@ -597310,7 +597698,9 @@
                                           "required": [
                                             "thread",
                                             "target",
-                                            "comments"
+                                            "interaction",
+                                            "comments",
+                                            "actions"
                                           ],
                                           "type": "object"
                                         },

@@ -1,3 +1,4 @@
+import { createKernelWithRetainedReactionSets } from '../support/retained-reaction-policy.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import { setupContent } from '../../src/content/setup.ts';
@@ -32,7 +33,7 @@ async function subject(label: string) {
 beforeAll(async () => {
   driver = await createSemanticDriver((config) => {
     configuration = config;
-    return createKernel(config);
+    return createKernelWithRetainedReactionSets(config);
   });
   db = await openGrowthDatabase(driver.fixtures.runtime.databaseUrl);
 }, 120_000);
@@ -107,7 +108,7 @@ test("a subject reaction's Global standing probe stays within its bound as Globa
   const person = await driver.fixtures.person('growth-reactor');
   const id = await subject('Global reaction standing growth');
   // Keep the driver's real Auth and HTTP composition, replacing only the pool with the instrumented one.
-  const kernel = createKernel({ ...configuration, pool: db.pool });
+  const kernel = createKernelWithRetainedReactionSets({ ...configuration, pool: db.pool });
   const report = await checkGrowth(db, {
     name: 'Subject reaction Global standing',
     rule: 'series',

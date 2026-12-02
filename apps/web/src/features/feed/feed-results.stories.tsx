@@ -105,7 +105,6 @@ function RealmResults({
         regionLabel={m.realms_heading()}
         itemHeadingLevel={2}
         listAs="ul"
-        listClassName="space-y-1"
         result={{ state: 'ready', items, hasNext: next !== null, availability }}
         messages={messages}
         getItemKey={(realm) => realm.realmId}

@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
+import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -12,7 +12,6 @@ import {
   type BookReviewStarBand,
 } from '@rezics/composition';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
-import { ListRowControl } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { Byline } from '../../threads/byline';
@@ -20,6 +19,7 @@ import { threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import type { ThreadWatchProps } from '../../threads/thread-watch';
 import { formatCount } from '../count';
+import { FeedRows } from '../feed/feed-results';
 import {
   communityWindowCount,
   type CommunityEntry,
@@ -647,10 +647,7 @@ export function SubjectCommunityRegion({
         </div>
       )}
       {threads.length > 0 && (
-        <ul
-          key={reading.key}
-          className={cn('min-w-0', (compact || review) && 'divide-y divide-border', review && 'border-t border-border')}
-        >
+        <FeedRows key={reading.key} data-feed-has-next={!compact && next !== null}>
           {rows.map(({ thread, key }) => {
             const threadHref = threadLocation(locale, thread);
             const reader = community?.reader ?? null;
@@ -687,55 +684,51 @@ export function SubjectCommunityRegion({
                 </div>
               </details>
             );
-            return (
+            return review ? (
               <li key={key} data-row-key={key} className="min-w-0">
-                {review ? (
-                  <SubjectReviewRow
-                    thread={thread}
-                    author={authors?.[thread.authorId]}
-                    href={threadHref}
-                    locale={locale}
-                    now={now}
-                    details={reviewDetails}
-                    actions={interactions}
-                    book={bookReviews}
-                    headingLevel={rowHeadingLevel}
-                  />
-                ) : (
-                  <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
-                    <ContentItemHeading
-                      level={rowHeadingLevel}
-                      className="min-w-0 text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-lg md:text-xl"
-                    >
-                      <ContentItemTitleLink
-                        className={`${linkClass} block content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-                        href={threadHref}
-                      >
-                        {thread.title || m.threads_untitled({}, options)}
-                      </ContentItemTitleLink>
-                    </ContentItemHeading>
-                    <ListRowControl
-                      data-content-item-slot="metadata"
-                      className="min-w-0 [overflow-wrap:anywhere] [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal [&_a]:inline-flex [&_a]:items-center [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
-                    >
-                      {thread.nativeCard ? (
-                        <CommunityNativeByline
-                          author={authors?.[thread.authorId]}
-                          createdAt={thread.createdAt}
-                          now={now}
-                          locale={locale}
-                        />
-                      ) : (
-                        <Byline
-                          locale={locale}
-                          author={authors?.[thread.authorId]}
-                          createdAt={thread.createdAt}
-                          now={now}
-                          showAuthor
-                          size="sm"
-                        />
-                      )}
-                    </ListRowControl>
+                <SubjectReviewRow
+                  thread={thread}
+                  author={authors?.[thread.authorId]}
+                  href={threadHref}
+                  locale={locale}
+                  now={now}
+                  details={reviewDetails}
+                  actions={interactions}
+                  book={bookReviews}
+                  headingLevel={rowHeadingLevel}
+                />
+              </li>
+            ) : (
+              <ContentItem
+                key={key}
+                data-row-key={key}
+                headingLevel={rowHeadingLevel}
+                title={thread.title || m.threads_untitled({}, options)}
+                href={threadHref}
+                railPlacement="below"
+                metadata={
+                  <div className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal">
+                    {thread.nativeCard ? (
+                      <CommunityNativeByline
+                        author={authors?.[thread.authorId]}
+                        createdAt={thread.createdAt}
+                        now={now}
+                        locale={locale}
+                      />
+                    ) : (
+                      <Byline
+                        locale={locale}
+                        author={authors?.[thread.authorId]}
+                        createdAt={thread.createdAt}
+                        now={now}
+                        showAuthor
+                        size="sm"
+                      />
+                    )}
+                  </div>
+                }
+                preview={
+                  <div className="min-w-0 space-y-3">
                     {thread.nativeCard ? (
                       <CommunityNativePresentation
                         card={thread.nativeCard}
@@ -746,36 +739,26 @@ export function SubjectCommunityRegion({
                         retryHref={retryHref}
                       />
                     ) : (
-                      thread.summary && (
-                        <p
-                          data-content-item-slot="preview"
-                          className="text-sm break-words text-muted-foreground [overflow-wrap:anywhere]"
-                        >
-                          {thread.summary}
-                        </p>
-                      )
+                      thread.summary && <p className="text-muted-foreground">{thread.summary}</p>
                     )}
                     {thread.card ? (
                       <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
                     ) : null}
                     <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
-                    {interactions}
-                    {!compact && (
-                      <ListRowControl
-                        data-content-item-slot="actions"
-                        className="flex flex-wrap gap-x-4 gap-y-2 [&_a]:inline-flex [&_a]:items-center [&_a]:px-2 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
-                      >
-                        <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
-                          {m.subject_community_board({}, options)}
-                        </a>
-                      </ListRowControl>
-                    )}
-                  </ContentItemFrame>
-                )}
-              </li>
+                  </div>
+                }
+                actions={interactions}
+                trailing={
+                  compact ? null : (
+                    <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
+                      {m.subject_community_board({}, options)}
+                    </a>
+                  )
+                }
+              />
             );
           })}
-        </ul>
+        </FeedRows>
       )}
       {region.state === 'ready' && (
         <CommunityEntryPanel

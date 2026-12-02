@@ -130,7 +130,9 @@ test.each([1, 10, 20])(
       );
       expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(count);
       expect(host.querySelectorAll('[data-slot="vote-unavailable"]')).toHaveLength(count - Math.floor(count / 3));
-      expect(host.querySelector('[data-slot="vote-control"]')).toBeNull();
+      expect(
+        [...host.querySelectorAll('[data-slot="vote-control"] output')].every((score) => score.textContent === '—'),
+      ).toBe(true);
     }
     expect(nativeFetch).not.toHaveBeenCalled();
   },
@@ -254,7 +256,7 @@ test.each(['thread', 'post'] as const)(
     await paintCard(item(true));
     const controls = host.querySelector('[data-slot="reactions"]');
     expect(controls?.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('2');
-    expect(controls?.querySelector('[aria-label="Love 3"]')).not.toBeNull();
+    expect(Boolean(controls?.querySelector('[aria-label="Love 3"]'))).toBe(false);
     expect(controls?.querySelectorAll('button:not([disabled])')).toHaveLength(0);
     expect(controls?.querySelector('[aria-pressed="true"]')).toBeNull();
     expect(host.querySelector('[data-slot="feed-reaction-admission"]')?.textContent).toContain(
@@ -262,8 +264,7 @@ test.each(['thread', 'post'] as const)(
     );
 
     await paintCard(item(false));
-    expect(host.querySelector('[data-slot="reactions"]')).toBeNull();
-    expect(host.querySelector('[data-slot="vote-unavailable"]')?.getAttribute('aria-label')).toBe(
+    expect(host.querySelector('[data-slot="vote-unavailable"] output')?.getAttribute('aria-label')).toBe(
       m.feed_action_votes_unavailable(),
     );
     expect(nativeFetch).not.toHaveBeenCalled();
@@ -386,7 +387,6 @@ test.each([null, { epoch: 1, position: '6' }])(
         value={null}
         signedIn
         returnTo="/en/threads/one/reading"
-        presentation="vote"
         sourceWatermark={{ epoch: 1, position: '7' }}
         settleWithRead
         preparedTransport={{
@@ -414,7 +414,7 @@ test.each([null, { epoch: 1, position: '6' }])(
   },
 );
 
-test('native allowed kinds do not change counts or selected facts, and [] disables every kind', async () => {
+test('only admitted vote kinds are interactive, and [] disables both arrows', async () => {
   let sends = 0;
   const render = (
     allowedKinds: readonly ('upvote' | 'love')[],
@@ -426,7 +426,6 @@ test('native allowed kinds do not change counts or selected facts, and [] disabl
       value="love"
       signedIn
       returnTo="/en/"
-      presentation="vote"
       allowedKinds={allowedKinds}
       preparedTransport={{
         change: async () => {
@@ -438,21 +437,16 @@ test('native allowed kinds do not change counts or selected facts, and [] disabl
     />
   );
   await paint(render(['upvote']));
-  const love = host.querySelector<HTMLButtonElement>('[data-slot="reaction-chip"][aria-pressed="true"]')!;
-  expect(love.textContent).toContain('3');
-  expect(love.disabled).toBe(true);
+  expect(host.querySelector('[data-slot="reaction-chip"]')).toBeNull();
   const arrows = host.querySelectorAll<HTMLButtonElement>('[data-slot="vote-control"] button');
   expect(arrows[0]!.disabled).toBe(false);
   expect(arrows[1]!.disabled).toBe(true);
-  await click(love);
-  expect(sends).toBe(0);
+  expect([...arrows].every((button) => button.getAttribute('aria-pressed') === 'false')).toBe(true);
   await paint(render(['upvote'], { upvote: 8 }));
-  const selectedZero = host.querySelector<HTMLButtonElement>('[data-slot="reaction-chip"][aria-pressed="true"]');
-  expect(selectedZero?.textContent).toContain('0');
-  expect(selectedZero?.disabled).toBe(true);
+  expect(host.querySelector('[data-slot="reaction-chip"]')).toBeNull();
   await paint(render([]));
   expect(host.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('8');
-  expect(host.querySelectorAll('[data-slot="reactions"] button:not([disabled])')).toHaveLength(1); // read-only picker
+  expect(host.querySelectorAll('[data-slot="reactions"] button:not([disabled])')).toHaveLength(0);
   expect(sends).toBe(0);
 });
 
@@ -475,7 +469,6 @@ test('uncertain retry keeps the original sender, credential, target, body and ke
       value={null}
       signedIn
       returnTo="/en/?original=one"
-      presentation="vote"
       allowDiscard
       onMutation={async () => {
         refreshed++;
@@ -571,7 +564,6 @@ test('Home keeps an original uncertain command across retired advice, A/B/A and 
           value={null}
           signedIn
           returnTo="/en/threads/original?locate=exact"
-          presentation="vote"
           optimistic={false}
           settleWithRead={false}
           personalReady={!scope.pending('original-occurrence')}

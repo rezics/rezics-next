@@ -1,6 +1,7 @@
 import { fromPlainText } from '@rezics/document';
 import type { BoardPageResponse, ReadingPageResponse } from '@rezics/client';
 import type { NativeRealmHomePage } from '../../community/realm-home-native';
+import type { FeedItem } from '../../features/pages/home-feed-read';
 import type { MyRealmsNativePage } from '../../community/my-realms-current/contract';
 import { parseSearchResourceScope, removeSearchResourceScope } from '../../search/advanced-scope';
 import type { FakeRoute } from '../fake-modules';
@@ -8,6 +9,7 @@ import searchRecording from '../recorded/search-typed.json';
 import { image, bannerImage } from './community';
 import { chosenLabels, isRecord, languageList } from './languages';
 import { authoredReadingPage } from './thread-reading-page';
+import { storyAccountId } from './identities';
 
 // Deliberately synthetic installed-contract responses for the actual route stories.
 // These supply no native producer, workflow or browser verification evidence.
@@ -118,13 +120,90 @@ const thread = {
   },
 } satisfies ReadingPageResponse['thread'];
 const author = { id: thread.authorId, displayName: 'Nina Laurent', handle: null, avatar: null };
-const comments = {
+const emptyComments = {
   state: 'current',
   cohort: 'public',
   count: { kind: 'exact', value: 0 },
   lastActivityAt: null,
   source: { epoch: 1, position: '1' },
 } as const;
+type Vote = 'upvote' | 'downvote';
+type BoardCard = BoardPageResponse['threads'][number];
+const fixtureVotes = new Map<string, Map<string, Vote>>();
+let votePosition = 1;
+const voteSource = () => ({ epoch: 1, position: String(votePosition) });
+const commentTexts = [
+  'I liked the one that kept the fox’s lines short.',
+  'The older edition felt more direct to me.',
+  'The notes changed how I read the opening.',
+  'I want to read both translations side by side.',
+];
+const fixtureReplies = commentTexts.map((text, index) => ({
+  ...thread.firstPost,
+  id: id(70 + index),
+  revisionId: id(74 + index),
+  parentId: thread.firstPost.id,
+  body: fromPlainText(text, 'blocks'),
+}));
+function discussionComments(threadId: string) {
+  return threadId === thread.id
+    ? { ...emptyComments, count: { kind: 'exact' as const, value: fixtureReplies.length }, lastActivityAt: createdAt }
+    : emptyComments;
+}
+
+function voteSummary(threadId: string, signedIn: boolean) {
+  const voters = fixtureVotes.get(threadId);
+  const viewerReaction = signedIn ? (voters?.get(storyAccountId()) ?? null) : null;
+  const reactions = threadId === thread.id ? { upvote: 291, downvote: 3 } : { upvote: 0, downvote: 0 };
+  for (const vote of voters?.values() ?? []) reactions[vote]++;
+  return { reactions, viewerReaction };
+}
+
+export function interfaceDiscussionFeed() {
+  const target = { targetKind: 'thread', targetId: thread.id } as const;
+  const comments = discussionComments(thread.id);
+  const item: FeedItem = {
+    id: `activity:${thread.id}`,
+    source: 'following',
+    key: { owner: 'content', kind: 'thread', route: thread.route, id: thread.id },
+    occurredAt: thread.createdAt,
+    summary: {
+      id: thread.id,
+      kind: thread.kind,
+      title: thread.title,
+      createdAt: thread.createdAt,
+      excerpt: 'Which translation would you read again?',
+      reactionTarget: target,
+      ...voteSummary(thread.id, true),
+      reactionAdvice: { state: 'current', target, allowed: ['upvote', 'downvote'] },
+      conversationActivity: {
+        state: 'current',
+        cohort: 'public',
+        count: comments.count,
+        lastActivityAt: comments.lastActivityAt,
+      },
+    },
+    destination: { kind: 'thread', id: thread.id, title: thread.title },
+  };
+  return { item, reactionsAsOf: voteSource() };
+}
+
+function discussionEngagement(threadId: string, signedIn: boolean): Pick<BoardCard, 'interaction' | 'actions'> {
+  const { reactions, viewerReaction } = voteSummary(threadId, signedIn);
+  return {
+    interaction: {
+      target: { kind: 'thread', id: threadId },
+      counts: { state: 'as-of', values: reactions, source: voteSource() },
+      viewer: signedIn ? { state: 'current', reaction: viewerReaction } : { state: 'not-applicable' },
+    },
+    actions: {
+      reply: signedIn ? 'allowed' : 'sign-in',
+      react: signedIn ? 'allowed' : 'sign-in',
+      share: 'available',
+    },
+  };
+}
+
 const boardDetails = {
   realmId: interfaceRealmId,
   route: 1,
@@ -165,7 +244,8 @@ function recentThreads(...threads: ReadingPageResponse['thread'][]) {
     threads: threads.map((thread) => ({
       thread,
       target: { kind: 'thread' as const, id: thread.id, boardId: thread.boardId! },
-      comments,
+      comments: discussionComments(thread.id),
+      ...discussionEngagement(thread.id, false),
     })),
   };
 }
@@ -267,7 +347,13 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
     },
     presentation,
     boards: {
-      items: boards,
+      items: boards.map((board) => ({
+        ...board,
+        recent: {
+          ...board.recent,
+          threads: board.recent.threads.map((row) => ({ ...row, ...discussionEngagement(row.thread.id, signedIn) })),
+        },
+      })),
       next: null,
     },
     publications: {
@@ -310,13 +396,16 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
   };
 }
 
-function boardOpeningPage(board: (typeof boards)[number]): BoardPageResponse {
+function boardOpeningPage(board: (typeof boards)[number], signedIn: boolean): BoardPageResponse {
   const { recent, ...identity } = board;
   const byline = { ...author, state: 'available', kind: 'actor', automated: false } as const;
   return {
     board: {
       ...identity,
-      community: { ...presentation, join: { membership: 'unknown', action: 'sign-in' } },
+      community: {
+        ...presentation,
+        join: signedIn ? { membership: 'member', action: 'leave' } : { membership: 'unknown', action: 'sign-in' },
+      },
     },
     pinRevision: '0',
     pinnedThreads: [],
@@ -326,18 +415,13 @@ function boardOpeningPage(board: (typeof boards)[number]): BoardPageResponse {
       comments,
       authors: { thread: byline, openingPost: byline },
       media: { state: 'none', images: [] },
-      interaction: {
-        target: { kind: 'thread', id: thread.id },
-        counts: { state: 'unavailable' },
-        viewer: { state: 'not-applicable' },
-      },
-      actions: { reply: 'sign-in', react: 'sign-in', share: 'available' },
+      ...discussionEngagement(thread.id, signedIn),
     })),
     next: null,
     rankRefreshedAt: null,
-    reactionsAsOf: null,
-    viewer: { participation: 'sign-in' },
-    actions: { createThread: 'sign-in' },
+    reactionsAsOf: voteSource(),
+    viewer: { participation: signedIn ? 'allowed' : 'sign-in' },
+    actions: { createThread: signedIn ? 'allowed' : 'sign-in' },
   };
 }
 
@@ -443,7 +527,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/boardShelf`,
-    story: () => ({ status: 200, ...interfaceRealmHome(false).boards }),
+    story: ({ request }) => ({ status: 200, ...interfaceRealmHome(request.headers.has('authorization')).boards }),
   },
   {
     method: 'GET',
@@ -453,23 +537,84 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/boards\/([^/]+)(\/page)?$/,
-    story: ({ match }) => {
+    story: ({ match, request }) => {
       const board = boards.find((item) => item.id === match?.[1]);
       if (!board) return;
-      const page = boardOpeningPage(board);
+      const page = boardOpeningPage(board, request.headers.has('authorization'));
       return match?.[2] ? { status: 200, ...page } : { status: 200, board: page.board };
     },
   },
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page)?$/,
-    story: ({ match }) => {
-      const thread = fixtureThreads.find((item) => item.id === match?.[1]);
-      if (!thread) return;
-      if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(thread, [], [author]);
-      page.conversationActivity = { state: 'current', cohort: 'public', count: comments.count, lastActivityAt: null };
+    story: ({ match, request }) => {
+      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      if (!selected) return;
+      const signedIn = request.headers.has('authorization');
+      const voter = storyAccountId();
+      const observation = voteSummary(selected.id, signedIn);
+      const countedThread = signedIn
+        ? { ...selected, ...observation }
+        : { ...selected, reactions: observation.reactions };
+      if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
+      const replies = selected.id === thread.id ? fixtureReplies : [];
+      const page = authoredReadingPage(countedThread, replies, [author]);
+      const comments = discussionComments(selected.id);
+      page.conversationActivity = {
+        state: 'current',
+        cohort: 'public',
+        count: comments.count,
+        lastActivityAt: comments.lastActivityAt,
+      };
+      page.reactionsAsOf = voteSource();
+      page.viewer = signedIn && voter ? { kind: 'account', id: voter } : { kind: 'anonymous' };
+      const state = signedIn ? 'available' : 'sign_in_required';
+      page.actions = {
+        state: 'current',
+        retryable: false,
+        references: [
+          {
+            type: 'content.thread',
+            id: selected.id,
+            state: 'current',
+            operations: [
+              { operationId: 'thread.set_reaction', action: 'reaction:set', state },
+              { operationId: 'thread.clear_reaction', action: 'reaction:clear', state },
+            ],
+          },
+        ],
+        reply: { state },
+      };
+      page.currentness.actions = 'current';
       return { status: 200, __responseBody: page };
+    },
+  },
+  {
+    method: 'PUT',
+    path: /^\/v1\/threads\/([^/]+)\/reaction$/,
+    story: async ({ match, request }) => {
+      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      if (!selected) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
+      const { kind } = (await request.json()) as { kind?: unknown };
+      if (kind !== 'upvote' && kind !== 'downvote') return { status: 400, code: 'invalid' };
+      const voters = fixtureVotes.get(selected.id) ?? new Map<string, Vote>();
+      voters.set(storyAccountId(), kind);
+      fixtureVotes.set(selected.id, voters);
+      votePosition++;
+      return { status: 200, targetKind: 'thread', targetId: selected.id, kind };
+    },
+  },
+  {
+    method: 'DELETE',
+    path: /^\/v1\/threads\/([^/]+)\/reaction$/,
+    story: ({ match, request }) => {
+      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      if (!selected) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
+      fixtureVotes.get(selected.id)?.delete(storyAccountId());
+      votePosition++;
+      return { status: 200, targetKind: 'thread', targetId: selected.id, kind: null };
     },
   },
   {

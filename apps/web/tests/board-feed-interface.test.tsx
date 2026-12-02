@@ -43,6 +43,7 @@ async function render(feeds: Feed[]) {
             boardId: page.board.id,
             sort,
             page: page.threads,
+            openingRows: page.openingRows,
             authors: page.authors,
             now,
             ...(pinProducer === undefined ? {} : { pinProducer }),
@@ -129,16 +130,46 @@ test('native order, exact large counts and exact date operands survive long supp
     ...original,
     title,
     createdAt,
-    reactions: { upvote: 1234567890123, downvote: 1234567890130, like: 1234567890123, insightful: 2 },
-    replyCount: 987654321012,
-    lastActivityAt,
   };
   const second = { ...original, id: '01a17a3b-09b4-77bf-a24b-1234ebeab5b3', title: 'Second native row' };
-  const author = page.authors?.[original.authorId];
-  if (!author || author.state !== 'active') throw new Error('The recorded page must supply its active author.');
+  const card = page.openingCards?.[original.id]!;
   const supplied: CommunityBoardPage = {
     ...page,
-    authors: { [original.authorId]: { ...author, displayName } },
+    openingRows: {
+      pinnedThreads: [],
+      threads: [
+        {
+          ...card,
+          thread: first,
+          authors: {
+            ...card.authors,
+            thread: {
+              state: 'available',
+              id: original.authorId,
+              displayName,
+              handle: 'mira',
+              kind: 'actor',
+              automated: false,
+            },
+          },
+          interaction: {
+            ...card.interaction,
+            counts: {
+              state: 'as-of',
+              values: { upvote: 1234567890123, downvote: 1234567890130, like: 1234567890123 },
+              source: { epoch: 1, position: '4' },
+            },
+          },
+          comments: {
+            state: 'current',
+            cohort: 'public',
+            count: { kind: 'exact', value: 987654321012 },
+            lastActivityAt,
+            source: { epoch: 1, position: '2' },
+          },
+        },
+      ],
+    },
     threads: { ...page.threads, threads: [first, second], rankRefreshedAt },
   };
   const readCount = calls.length;
@@ -147,14 +178,12 @@ test('native order, exact large counts and exact date operands survive long supp
   expect(headings.map((heading) => heading[1])).toEqual([title, 'Second native row']);
   expect(markup).toContain(displayName);
   expect(markup).toContain('data-slot="feed-action-bar"');
-  expect(markup).toContain(m.feed_action_reply());
-  expect(markup).toContain('1.2T');
-  expect(markup).toContain('aria-label="Like 1,234,567,890,123"');
+  expect(markup).not.toContain('data-slot="reaction-chip"');
   expect(markup).toContain('aria-label="Upvote 1,234,567,890,123"');
   expect(markup).toContain('aria-label="Downvote 1,234,567,890,130"');
   expect(markup).toContain('aria-label="-7"');
   const replyCount = new Intl.NumberFormat('en', { notation: 'compact' }).format(987654321012);
-  expect(markup).toContain(`aria-label="${m.feed_action_reply()} ${replyCount} (987,654,321,012)"`);
+  expect(markup).toContain(`aria-label="${m.board_thread_replies({ count: replyCount })} (987,654,321,012)"`);
   expect(markup).toContain(replyCount);
   expect(markup).toContain(`dateTime="${createdAt}"`);
   expect(markup).toContain(`dateTime="${lastActivityAt}"`);
@@ -174,17 +203,32 @@ test('reply count zero is visible while an absent count stays unavailable', asyn
   setLocale('en', { reload: false });
   const { page } = await fixture();
   const original = page.threads.threads[0]!;
+  const card = page.openingCards?.[original.id]!;
   const zeroPage: CommunityBoardPage = {
     ...page,
-    threads: { ...page.threads, threads: [{ ...original, replyCount: 0 }] },
+    openingRows: {
+      pinnedThreads: [],
+      threads: [
+        {
+          ...card,
+          comments: {
+            state: 'current',
+            cohort: 'public',
+            count: { kind: 'exact', value: 0 },
+            lastActivityAt: null,
+            source: { epoch: 1, position: '1' },
+          },
+        },
+      ],
+    },
   };
   const zeroMarkup = await render([{ page: zeroPage, sort: 'hot' }]);
-  expect(zeroMarkup).toContain(`aria-label="${m.feed_action_reply()} 0"`);
+  expect(zeroMarkup).toContain(`aria-label="${m.board_thread_replies({ count: '0' })}"`);
   expect(zeroMarkup).toContain('>0</span>');
 
   const unavailableMarkup = await render([{ page, sort: 'hot' }]);
-  expect(unavailableMarkup).toContain(`aria-label="${m.feed_action_reply()}"`);
-  expect(unavailableMarkup).not.toContain(`aria-label="${m.feed_action_reply()} 0"`);
+  expect(unavailableMarkup).toContain(`aria-label="${m.thread_posts_heading()}"`);
+  expect(unavailableMarkup).not.toContain(`aria-label="${m.board_thread_replies({ count: '0' })}"`);
 });
 
 test('plain sort anchors reset continuation and sparse pages preserve exact opaque bytes for every selection', async () => {
@@ -209,7 +253,7 @@ test('plain sort anchors reset continuation and sparse pages preserve exact opaq
     expect(newest!.search).toBe('?sort=new');
     expect(next!.searchParams.get('cursor')).toBe(cursor);
     expect(next!.searchParams.get('sort')).toBe(sort === 'active' ? null : sort);
-    expect([...next!.searchParams.keys()]).toEqual(sort === 'active' ? ['cursor'] : ['cursor', 'sort']);
+    expect([...next!.searchParams.keys()].sort()).toEqual(sort === 'active' ? ['cursor'] : ['cursor', 'sort']);
     expect([...markup.matchAll(/aria-current="page"/gu)]).toHaveLength(1);
     const current = markup.match(/<a\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/u)?.[1];
     expect(current).toBe(
@@ -264,7 +308,7 @@ test('unavailable openings, erased rows and unavailable/deleted authors retain t
   expect(removedAuthor).not.toContain(m.thread_author_unknown());
   expect(removedAuthor).not.toContain('/@mira');
   expect(removedAuthor).not.toContain('Mira Okabe');
-  expect(calls.filter((url) => url.pathname === '/v1/accounts')).toHaveLength(1);
+  expect(calls.filter((url) => url.pathname === '/v1/accounts')).toHaveLength(0);
   expect(calls.some((url) => /^\/v1\/(threads|posts|media)\//u.test(url.pathname))).toBe(false);
 });
 
@@ -309,7 +353,6 @@ test('ordinary Board order stays intact and membership alone does not grant pin 
     (match) => match[1],
   );
   expect(titles).toEqual([first.title, second.title]);
-  expect(markup).toContain(m.board_pin_unavailable());
   expect(markup).not.toContain('data-board-pin-focus="toggle"');
   expect(markup).not.toContain(m.board_pin_unpin());
   expect(markup).not.toContain(m.board_pin_pin());

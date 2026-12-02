@@ -25,7 +25,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
-import { rememberThreadSlug, threadLocation, threadSearch } from './thread-href';
+import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -39,6 +39,7 @@ import { ThreadReplyComposer } from './reply-context-composer';
 import { AuthorErasureEntry } from './author-erasure-entry';
 import { authorErasureSessionIsReady, authorErasureSessionSource } from './author-erasure-lifetime';
 import { ThreadActivity } from './thread-activity/view';
+import { conversationActivity } from './activity';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
 import { AcceptedAnswerCard } from './accepted-answer-card';
@@ -359,6 +360,7 @@ export function ThreadReading({
   const signedInViewer =
     session === 'signed-in' ? (currentPersonal?.viewerId ?? page.viewerId ?? readerSubject ?? undefined) : undefined;
   const observationMatches = !page.composed || threadPageViewerMatches(page.composed, signedInViewer ?? null);
+  const comments = conversationActivity(page.conversationActivity);
   const replyAvailable =
     !page.composed ||
     (observationMatches &&
@@ -578,10 +580,10 @@ export function ThreadReading({
             isCurrent={isPageCallbackCurrent}
             onRetry={refreshPage}
           />
-          <section aria-labelledby="thread-posts-heading" className="min-w-0 space-y-3">
+          <section aria-labelledby={threadPostsHeadingId} className="min-w-0 space-y-3">
             <ContentItemHeading
               level={2}
-              id="thread-posts-heading"
+              id={threadPostsHeadingId}
               className="px-1 text-sm font-semibold text-muted-foreground"
             >
               {m.thread_posts_heading()}
@@ -657,6 +659,11 @@ export function ThreadReading({
                       personalReady={commandPersonalReady}
                       onChange={updatePost}
                       target={firstPost ? { kind: 'thread', id: thread.id } : { kind: 'post', id: post.id }}
+                      replyCount={
+                        firstPost && pageCurrent && observationMatches && comments.state === 'current'
+                          ? comments.count
+                          : undefined
+                      }
                       counts={firstPost ? (thread.reactions ?? {}) : 'reactions' in post ? (post.reactions ?? {}) : {}}
                       value={reactionKinds.find((kind) => kind === reactionValue) ?? null}
                       signedIn={commandSession === 'signed-in'}

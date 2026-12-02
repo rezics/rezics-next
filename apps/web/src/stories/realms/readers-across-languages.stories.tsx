@@ -1,6 +1,6 @@
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   interfaceBoardId,
   interfaceBoardTitle,
@@ -56,8 +56,15 @@ export const Home: Story = {
   play: async (context) => {
     const view = await realmHome(context);
     const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
-    await expect(feed.getAllByRole('article')).toHaveLength(5);
+    await expect(feed.getAllByRole('listitem')).toHaveLength(5);
     await expect(feed.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
+    const row = feed.getByRole('heading', { name: interfaceThreadTitle }).closest('li')!;
+    await expect(row.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('288');
+    await expect(row.querySelector('[data-slot="community-activity"]')?.textContent).toBe('4');
+    await expect(row.querySelector('[data-slot="community-activity"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining('#thread-posts-heading'),
+    );
     await expect(feed.getByText('Which translation would you read again?')).toBeVisible();
     await expect(view.getByRole('complementary', { name: m.realm_view_about() })).toBeVisible();
     await expect(view.getByRole('link', { name: m.nav_home() })).toHaveAttribute('aria-current', 'page');
@@ -163,5 +170,43 @@ export const DiscussionVisit: Story = {
     await realmHome(context);
     await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
     await expect(location.href).toBe(address);
+  },
+};
+
+export const DiscussionVotes: Story = {
+  name: 'Vote from Realm Home, Board and discussion',
+  tags: ['!dev'],
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={realmPath} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
+    const realmRow = feed.getByRole('heading', { name: interfaceThreadTitle }).closest('li')!;
+    const score = (row: Element) => row.querySelector('[data-slot="vote-control"] output')?.textContent;
+    const upvote = new RegExp(`^${m.reaction_upvote()}`);
+    const downvote = new RegExp(`^${m.reaction_downvote()}`);
+    await waitFor(() => expect(within(realmRow).getByRole('button', { name: upvote })).toBeEnabled());
+    await expect(score(realmRow)).toBe('288');
+    await userEvent.click(within(realmRow).getByRole('button', { name: upvote }));
+    await waitFor(() => expect(score(realmRow)).toBe('289'));
+
+    await userEvent.click(within(realmRow).getByRole('link', { name: interfaceBoardTitle }));
+    const canvas = within(context.canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: interfaceBoardTitle });
+    const boardRow = (await canvas.findByRole('heading', { name: interfaceThreadTitle })).closest('li')!;
+    await waitFor(() => expect(score(boardRow)).toBe('289'));
+    await userEvent.click(within(boardRow).getByRole('button', { name: downvote }));
+    await waitFor(() => expect(score(boardRow)).toBe('287'));
+
+    await userEvent.click(boardRow.querySelector<HTMLAnchorElement>('[data-slot="community-activity"]')!);
+    await canvas.findByRole('heading', { level: 1, name: interfaceThreadTitle });
+    const opening = await waitFor(() => {
+      const item = context.canvasElement.querySelector<HTMLElement>('[data-slot="post-reading-frame"]');
+      if (!item) throw new Error('The discussion opening post has not loaded.');
+      expect(score(item)).toBe('287');
+      return item;
+    });
+    await expect(within(opening).getByText('Which translation would you read again?')).toBeVisible();
+    await userEvent.click(within(opening).getByRole('button', { name: downvote }));
+    await waitFor(() => expect(score(opening)).toBe('288'));
   },
 };

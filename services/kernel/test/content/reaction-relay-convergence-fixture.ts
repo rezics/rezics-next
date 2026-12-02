@@ -107,7 +107,10 @@ export async function createReactionRelayBase(
   options: Pick<ContentSystemOptions, 'authPoolFactory'> = {},
 ): Promise<ReactionRelayBase> {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-  const system = await createNativeContentSystemWithWriteRateOverrides({ databaseUrl, ...options }, writeRateOverrides);
+  const system = await createNativeContentSystemWithWriteRateOverrides(
+    { databaseUrl, includeRetainedReactionSets: true, ...options },
+    writeRateOverrides,
+  );
   try {
     const pool = system.database.pool;
     await bootstrapRelease(pool, bundledRelease);

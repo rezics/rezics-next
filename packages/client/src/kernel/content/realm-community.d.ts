@@ -1,16 +1,7 @@
 import { type ContentBoardDependencies } from './boards.ts';
-import type { CommunityComments } from './community-projection/index.ts';
+import type { BoardOpeningCard } from './board-page.ts';
 import type { BoardRecord, ReadContext } from './model.ts';
-import type { ThreadView } from './reads.ts';
-export type RealmCommunityThread = Readonly<{
-    thread: ThreadView;
-    target: Readonly<{
-        kind: 'thread';
-        id: string;
-        boardId: string;
-    }>;
-    comments: CommunityComments;
-}>;
+export type RealmCommunityThread = Pick<BoardOpeningCard, 'thread' | 'target' | 'comments' | 'interaction' | 'actions'>;
 export type RealmCommunityRecent = Readonly<{
     state: 'current';
     threads: readonly RealmCommunityThread[];
@@ -19,6 +10,11 @@ export type RealmCommunityRecent = Readonly<{
 export declare function RealmCommunityRecentSchema(): import("typebox").TObject<{
     state: import("typebox").TLiteral<"current">;
     threads: import("typebox").TArray<import("typebox").TObject<{
+        actions: import("typebox").TObject<{
+            reply: import("typebox").TUnion<[import("typebox").TLiteral<"allowed">, import("typebox").TLiteral<"denied">, import("typebox").TLiteral<"sign-in">, import("typebox").TLiteral<"unavailable">]>;
+            react: import("typebox").TUnion<[import("typebox").TLiteral<"allowed">, import("typebox").TLiteral<"denied">, import("typebox").TLiteral<"sign-in">, import("typebox").TLiteral<"unavailable">]>;
+            share: import("typebox").TLiteral<"available">;
+        }>;
         comments: import("typebox").TUnion<[import("typebox").TObject<{
             state: import("typebox").TLiteral<"current">;
             cohort: import("typebox").TUnion<[import("typebox").TLiteral<"public">, import("typebox").TLiteral<"viewer">]>;
@@ -34,6 +30,36 @@ export declare function RealmCommunityRecentSchema(): import("typebox").TObject<
         }>, import("typebox").TObject<{
             state: import("typebox").TLiteral<"unavailable">;
         }>]>;
+        interaction: import("typebox").TObject<{
+            target: import("typebox").TObject<{
+                kind: import("typebox").TLiteral<"thread">;
+                id: import("typebox").TString;
+            }>;
+            counts: import("typebox").TUnion<[import("typebox").TObject<{
+                state: import("typebox").TLiteral<"as-of">;
+                values: import("typebox").TObject<{
+                    upvote: import("typebox").TOptional<import("typebox").TInteger>;
+                    downvote: import("typebox").TOptional<import("typebox").TInteger>;
+                    like: import("typebox").TOptional<import("typebox").TInteger>;
+                    love: import("typebox").TOptional<import("typebox").TInteger>;
+                    laugh: import("typebox").TOptional<import("typebox").TInteger>;
+                    insightful: import("typebox").TOptional<import("typebox").TInteger>;
+                    sad: import("typebox").TOptional<import("typebox").TInteger>;
+                }>;
+                source: import("typebox").TObject<{
+                    epoch: import("typebox").TInteger;
+                    position: import("typebox").TString;
+                }>;
+            }>, import("typebox").TObject<{
+                state: import("typebox").TLiteral<"unavailable">;
+            }>]>;
+            viewer: import("typebox").TUnion<[import("typebox").TObject<{
+                state: import("typebox").TLiteral<"current">;
+                reaction: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
+            }>, import("typebox").TObject<{
+                state: import("typebox").TLiteral<"not-applicable">;
+            }>]>;
+        }>;
         target: import("typebox").TObject<{
             kind: import("typebox").TLiteral<"thread">;
             id: import("typebox").TString;
@@ -79,7 +105,7 @@ export declare function observeRealmCommunity(deps: ContentBoardDependencies, bo
         state: 'current';
         complete: boolean;
         threads: readonly Readonly<{
-            thread: ThreadView;
+            thread: import("./reads.ts").ThreadView;
             target: Readonly<{
                 kind: 'thread';
                 id: string;
@@ -87,7 +113,7 @@ export declare function observeRealmCommunity(deps: ContentBoardDependencies, bo
             }>;
             comments: {
                 state: 'unavailable';
-            } | CommunityComments;
+            } | import("./community-projection/index.ts").CommunityComments;
         }>[];
     }>>;
     current(): Promise<boolean>;
