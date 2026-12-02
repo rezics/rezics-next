@@ -88,6 +88,7 @@ export type BoundPublicRequest = Readonly<{
 }>;
 type DiscoveryPopulation = 'home' | 'book-filters';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
+type BookViewPublication = { status: 'published' | 'waiting' } | { status: 'repair'; job: PublicFilterConsumerJob };
 export type DefaultPublicFilterRuntime = Readonly<{
   /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
   openDiscovery(
@@ -113,7 +114,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
   ): Promise<BookCandidateCoverage>;
-  publishBookView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<boolean>;
+  publishBookView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<BookViewPublication>;
   publication: SearchGenerationPublication;
   enrollPublication(
     job: GenerationPublicationJob,
@@ -729,27 +730,34 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       });
     },
     publishBookView(target, context) {
-      return track(async () => {
+      return track(async (): Promise<BookViewPublication> => {
         const candidate = await discoveryPopulationTarget(target, context, 'book-filters', 'book-view');
-        if (!candidate) return false;
+        if (!candidate) return { status: 'waiting' };
         const { scope, release, registry, plan } = candidate;
         const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
-        if (!named) return false;
+        if (!named) return { status: 'waiting' };
         return withBoundedCommandConnection(
           config.pool,
           context.deadline,
           async (client) => {
             await client.query('BEGIN');
             try {
+              let repair: PublicFilterConsumerJob | undefined;
               const published = await publishDiscoveryBookView(client, scope, named, async () => {
                 const search = requestSearch(context);
                 const observed = (await discoveryPhysicalTargetMatches(search, scope))
                   ? await observeDiscoveryShardCheckpoint(search, scope)
                   : undefined;
-                return (proof, registered) => checkDiscoveryShardCheckpoint(scope, proof, registered, observed).current;
+                return (proof, registered) => {
+                  const checked = checkDiscoveryShardCheckpoint(scope, proof, registered, observed);
+                  repair = checked.repair;
+                  return checked.current;
+                };
               });
               await client.query('COMMIT');
-              return published;
+              if (published) return { status: 'published' } as const;
+              if (repair) return { status: 'repair', job: repair } as const;
+              return { status: 'waiting' } as const;
             } catch (error) {
               await client.query('ROLLBACK');
               throw error;

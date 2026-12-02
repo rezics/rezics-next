@@ -6,7 +6,7 @@ import { createWorkClient, DBOS_SCHEMA, WORK_APPLICATION } from '../../src/work/
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { createPublicPreparation, type PublicPreparationOptions } from '../../src/search/public-preparation.ts';
 import { createSearchServiceGate, registerPublicPreparationWork } from '../../src/search/work.ts';
-import { subjectIndexName } from '../../src/search/indices.ts';
+import { discoveryIndexName, subjectIndexName } from '../../src/search/indices.ts';
 import { activeRelease, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import {
   PUBLIC_PREPARATION_WORKFLOW,
@@ -517,6 +517,55 @@ test('stale unpublished population advances to the active native release before 
     expect(Number(current!.revision)).toBeGreaterThan(1);
   } finally {
     await preparation.stop();
+  }
+});
+
+test('Book publication queues its original repair once and skips fresh enrollment', async () => {
+  const owner = prefix();
+  const target = { prefix: owner, generation: 2, uuid: 'original-uuid', incarnation: crypto.randomUUID() };
+  const seed = repairJob();
+  const physicalTarget = discoveryIndexName(owner, target.generation);
+  const job = {
+    ...seed,
+    consumer: { ...seed.consumer, physicalTarget, incarnation: target.uuid },
+  };
+  const runtime: Pick<DefaultPublicFilterRuntime, 'publishBookView' | 'prepareDefaultHome'> = {
+    async publishBookView(candidate) {
+      expect(candidate).toEqual(target);
+      return { status: 'repair', job };
+    },
+    async prepareDefaultHome() {
+      throw new Error('An identified original Book repair must not trigger a fresh enrollment');
+    },
+  };
+  const active = createPublicPreparation({
+    pool,
+    work,
+    prefix: owner,
+    search: {} as OpenSearch,
+    source: {} as PublicPreparationOptions['source'],
+    listing: {} as PublicPreparationOptions['listing'],
+    runtime: runtime as DefaultPublicFilterRuntime,
+  });
+
+  try {
+    expect(await active.publishBookView(target, Date.now() + 30_000)).toBe(false);
+    await active.prepareDefaultHome(target, Date.now() + 30_000, 'book-filters');
+
+    const { rows } = await pool.query<{ id: string; locator: PreparationRecord['locator'] }>(
+      'SELECT id,locator FROM search.public_preparation WHERE partition_no=0 AND prefix=$1',
+      [owner],
+    );
+    expect(rows.map(({ locator }) => locator)).toEqual([
+      { kind: 'repair', key: JSON.stringify([physicalTarget, job.job]), job },
+    ]);
+  } finally {
+    await active.stop();
+    const { rows } = await pool.query<{ id: string }>(
+      'SELECT id FROM search.public_preparation WHERE partition_no=0 AND prefix=$1',
+      [owner],
+    );
+    for (const { id } of rows) track(id);
   }
 });
 

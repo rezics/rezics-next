@@ -1,8 +1,10 @@
 import { defineConfig } from 'playwright/test';
 import { fileURLToPath } from 'node:url';
+import { webStoryViewports } from '../scripts/storybook-viewports.ts';
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
 const storybook = process.env.STORYBOOK_URL ?? 'http://127.0.0.1:6022';
+const { phone390: phone, desktop1280: desktop } = webStoryViewports;
 
 export default defineConfig({
   testDir: '.',
@@ -23,15 +25,28 @@ export default defineConfig({
     reducedMotion: 'reduce',
   },
   projects: [
-    { name: 'desktop-light', use: { viewport: { width: 1280, height: 900 }, colorScheme: 'light' } },
-    { name: 'desktop-dark', use: { viewport: { width: 1280, height: 900 }, colorScheme: 'dark' } },
+    {
+      name: 'desktop-light',
+      use: { viewport: { width: desktop.width, height: desktop.height }, colorScheme: 'light' },
+    },
+    { name: 'desktop-dark', use: { viewport: { width: desktop.width, height: desktop.height }, colorScheme: 'dark' } },
     {
       name: 'phone-light',
-      use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' },
+      use: {
+        viewport: { width: phone.width, height: phone.height },
+        hasTouch: true,
+        isMobile: true,
+        colorScheme: 'light',
+      },
     },
     {
       name: 'phone-dark',
-      use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' },
+      use: {
+        viewport: { width: phone.width, height: phone.height },
+        hasTouch: true,
+        isMobile: true,
+        colorScheme: 'dark',
+      },
     },
   ],
   ...(!process.env.STORYBOOK_URL && {

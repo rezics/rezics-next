@@ -42,6 +42,7 @@ import { ImportGame } from './create-instance';
 import { GameIcon, InstalledGames, instanceMetadata } from './installed-games';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { OpenSourceGames, Packages } from './packages';
+import { ReleaseActivation } from './release-activation';
 import { Saves, useAutomaticBackup } from './saves';
 import { StopGame } from './stop-game';
 import './styles.css';
@@ -347,6 +348,7 @@ function Launcher() {
           </>
         )}
       </main>
+      <ReleaseActivation api={api} onInstalled={reloadInstances} openGame={openGame} />
     </div>
   );
 }
