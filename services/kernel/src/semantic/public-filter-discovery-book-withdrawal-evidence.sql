@@ -1,6 +1,7 @@
 -- The ordinary physical writer classified the local withdrawal and settled the
 -- copy. Recheck its covered positions and current identity against the named cut.
 WITH named AS MATERIALIZED (
+  /* discovery-withdrawal-parent */
   SELECT v.prefix,v.generation,v.registration,v.bootstrap,d.coverage_keys
   FROM search.discovery_book_view v
   JOIN search.discovery_generation g
@@ -25,6 +26,7 @@ WITH named AS MATERIALIZED (
     AND b.coverage_after=4096 AND b.account_after=4096
     AND c.ack_protocol=0 AND c.population_protocol=1 AND c.after_home=4096
     AND (c.definition,c.consumer,c.generation,c.root)=(v.definition,r.consumer,b.coverage_generation,b.coverage_root)
+  /* end-discovery-withdrawal-parent */
 ), dirty AS MATERIALIZED (
   SELECT h.* FROM named n
   CROSS JOIN LATERAL semantic.public_filter_effective_homes(n.registration,n.bootstrap,NULL,9) h
