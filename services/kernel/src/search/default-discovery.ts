@@ -425,10 +425,12 @@ export function createDefaultDiscoverySearch(
       };
       installPublicFilterCoveragePage(consumer, (nativeContext) => {
         let page: Promise<PublicFilterCoveragePage> | undefined;
+        let opened: PublicFilterCoveragePage | undefined;
         const open = (queried?: Parameters<typeof runtime.openDiscovery>[4]) =>
           (page ??= (async () => {
             operations ??= await openOperations(nativeContext, queried);
-            return openPublicFilterCoveragePage(operations, nativeContext);
+            opened = openPublicFilterCoveragePage(operations, nativeContext);
+            return opened;
           })());
         return {
           async capture(plan, snapshot) {
@@ -464,6 +466,9 @@ export function createDefaultDiscoverySearch(
             await confirmCapability();
             observe('final', 'finished', remaining);
           },
+          get closeExhausted() {
+            return opened?.closeExhausted?.bind(opened);
+          },
           async dispose() {
             if (page) await (await page).dispose();
           },
@@ -474,13 +479,16 @@ export function createDefaultDiscoverySearch(
           },
         };
       });
-      const readCurrentAsOf = async (physical: { physicalTarget: string; incarnation: string }) => {
+      const readCurrentAsOf = async (
+        physical: { physicalTarget: string; incarnation: string },
+        checkCapability: boolean,
+      ) => {
         if (
           physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
           physical.incarnation !== activeGeneration.uuid
         )
           throw new ProblemError('search_restart_required');
-        await confirmCapability();
+        if (checkCapability) await confirmCapability();
         let reader = freshness.get(generation);
         if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
         // Keep the live and retained generations coalesced while requests overlap an alias change.
@@ -490,7 +498,7 @@ export function createDefaultDiscoverySearch(
           const oldest = freshness.keys().next();
           if (!oldest.done) freshness.delete(oldest.value);
         }
-        return searchObservation(await reader.current());
+        return searchObservation(await reader.current({ deadline }));
       };
       const read = await createRetainedDiscoverySearch({
         disclosure: disclosureApplication,
@@ -521,8 +529,10 @@ export function createDefaultDiscoverySearch(
             Date.now() + 24 * 60 * 60 * 1000,
           );
         },
-        asOf: (queried) => readCurrentAsOf(queried.consumer),
-        terminalAsOf: readCurrentAsOf,
+        // Book's provisional result stays behind the retained page finish, which
+        // checks the live producer capability after all presentation reads.
+        asOf: (queried) => readCurrentAsOf(queried.consumer, !book),
+        terminalAsOf: (physical) => readCurrentAsOf(physical, true),
         ...(runtime.readTerminalDiscovery && !enrollmentOnly && !book
           ? {
               readTerminal: (plan, pinnedBootstrap) =>

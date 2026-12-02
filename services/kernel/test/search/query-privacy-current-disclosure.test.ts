@@ -507,6 +507,36 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   expect((await read(true, belowRange, wideFilter)).size).toBe(0);
   expect(grouped).toBe(2);
   expect(anchorPages).toBe(anchorCount + 1);
+
+  // The same exact scalar rejection avoids even a one-tag read. It still
+  // consumes the examined raw positions and verifies the full Source window.
+  expect(
+    selectCurrentPredicatePage(candidates, await read(true, belowRange), { limit: 1, exhausted: true }),
+  ).toMatchObject({ hits: [], consumed: 2, exhausted: true });
+  expect(anchorPages).toBe(anchorCount + 2);
+
+  const mixedTerms = new Map(terms);
+  const firstHome = subjectPartition(rows[0]!.id);
+  mixedTerms.set(firstHome, belowRange.get(firstHome)!);
+  let narrowProbes = 0;
+  source.prepareRelationFacets = async (probes) => {
+    expect(probes.map(({ subject, value }) => [subject, value])).toEqual([[rows[1]!.id, tag]]);
+    narrowProbes += probes.length;
+    return { bounds: [], match: async () => [true], revalidate: async () => true };
+  };
+  const narrowed = selectCurrentPredicatePage(candidates, await read(true, mixedTerms), { limit: 1, exhausted: true });
+  expect(narrowed.hits.map(({ key }) => key.id)).toEqual([rows[1]!.id]);
+  expect(narrowed.consumed).toBe(2);
+  expect(narrowProbes).toBe(1);
+
+  const reanchor = source.readAnchors;
+  source.readAnchors = async (ids, deadline) => {
+    const observed = new Map(await reanchor(ids, deadline));
+    const home = observed.get(firstHome)!;
+    observed.set(firstHome, { ...home, position: home.position + 1n });
+    return observed;
+  };
+  await expect(read(true, belowRange)).rejects.toMatchObject({ code: 'index_not_ready' });
 });
 
 test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {

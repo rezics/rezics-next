@@ -248,9 +248,8 @@ export async function checkHits<NativeHit extends Hit>(
   );
   const keywordLeaf = keywordLeaves?.length === 1 ? keywordLeaves[0] : undefined;
   const bookDeadline = options?.candidateTermsDeadline;
-  const bookKeywords =
+  const bookKeywordValues =
     bookDeadline !== undefined &&
-    source.prepareBookKeywords &&
     options?.allowDefiniteRelationNonmatches &&
     !options.conceptFilter &&
     options.spoilerThreshold === undefined &&
@@ -261,11 +260,14 @@ export async function checkHits<NativeHit extends Hit>(
     keywordLeaf &&
     'values' in keywordLeaf &&
     !keywordLeaf.qualifiers &&
-    keywordLeaf.values.length > BOOK_KEYWORD_PREFIX_LIMIT &&
     keywordLeaf.values.length <= 64 &&
     new Set(keywordLeaf.values).size === keywordLeaf.values.length &&
     keywordLeaf.values.every((value) => routeOf(value) !== null)
-      ? sortedValues(keywordLeaf.values)
+      ? keywordLeaf.values
+      : undefined;
+  const bookKeywords =
+    source.prepareBookKeywords && bookKeywordValues && bookKeywordValues.length > BOOK_KEYWORD_PREFIX_LIMIT
+      ? sortedValues(bookKeywordValues)
       : undefined;
   let relationRejected = false;
   let sourceChanged = false;
@@ -326,7 +328,7 @@ export async function checkHits<NativeHit extends Hit>(
   type Point = { probe: RelationFacetProbe; inverse?: true; result?: RelationFacetMatch };
   const pagePoints: Point[] = [];
   const bookSubjects = new Set<string>();
-  let groupedBooks = false;
+  let recheckBookAnchors = false;
   const bookMatches = new Map<string, RelationFacetMatch>();
   const relationAnchors = new Map<
     number,
@@ -371,24 +373,28 @@ export async function checkHits<NativeHit extends Hit>(
         if (plan) {
           eligible.push({ hit, subject, index });
           if (evaluations.has(subject.id)) continue;
-          if (bookKeywords && subject.type === 'schema:Book') {
-            groupedBooks = true;
-            // A definite scalar failure decides this conjunction before any keyword reads.
-            const scalars = plan.leaves.map((clause): RelationFacetMatch =>
-              clause === keywordLeaf
-                ? 'not_proven'
-                : clause.facet === 'type'
-                  ? holdsCurrentType(subject.type, clause)
-                  : holdsCurrentStatements(subject.statements, clause),
-            );
-            if (plan.evaluate(scalars) === false) {
-              evaluations.set(subject.id, async () => ({ match: false, relationRejected: false }));
-              continue;
-            }
+          const bookScalars =
+            bookKeywordValues && subject.type === 'schema:Book'
+              ? plan.leaves.map((clause): RelationFacetMatch =>
+                  clause === keywordLeaf
+                    ? 'not_proven'
+                    : clause.facet === 'type'
+                      ? holdsCurrentType(subject.type, clause)
+                      : holdsCurrentStatements(subject.statements, clause),
+                )
+              : undefined;
+          // A definite scalar failure decides this conjunction before any keyword reads.
+          if (bookScalars && plan.evaluate(bookScalars) === false) {
+            recheckBookAnchors = true;
+            evaluations.set(subject.id, async () => ({ match: false, relationRejected: false }));
+            continue;
+          }
+          if (bookScalars && bookKeywords) {
+            recheckBookAnchors = true;
             bookSubjects.add(subject.id);
             evaluations.set(subject.id, async () => {
               const match = plan.evaluate(
-                scalars.map((value, index) =>
+                bookScalars.map((value, index) =>
                   plan.leaves[index] === keywordLeaf ? (bookMatches.get(subject.id) ?? 'not_proven') : value,
                 ),
               );
@@ -407,6 +413,10 @@ export async function checkHits<NativeHit extends Hit>(
           const values: (RelationFacetMatch | Point[])[] = new Array(plan.leaves.length);
           for (const leaf of order) {
             const clause = plan.leaves[leaf]!;
+            if (bookScalars && clause !== keywordLeaf) {
+              values[leaf] = bookScalars[leaf]!;
+              continue;
+            }
             if (clause.facet === 'statement' && 'values' in clause && clause.concept) {
               values[leaf] = 'not_proven';
               continue;
@@ -584,7 +594,7 @@ export async function checkHits<NativeHit extends Hit>(
         }
         // Reanchor identity, disclosure and facts after retained concept membership work.
         const retired = new Set<string>();
-        if (pagePoints.length || groupedBooks || options?.conceptFilter) {
+        if (pagePoints.length || recheckBookAnchors || options?.conceptFilter) {
           for (let offset = 0; offset < ids.length; offset += REQUEST_SOURCE_KEYS) {
             const chunk = ids.slice(offset, offset + REQUEST_SOURCE_KEYS);
             const read = await lifetime.start(async () => {
@@ -679,7 +689,7 @@ export async function checkHits<NativeHit extends Hit>(
   }
   // Compare each original home and Subject after observing relation evidence.
   if (
-    (groupedBooks || retained) &&
+    (recheckBookAnchors || retained) &&
     source.readAnchors &&
     !options?.conceptFilter &&
     !hasInverse &&

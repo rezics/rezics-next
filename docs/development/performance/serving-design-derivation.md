@@ -224,6 +224,15 @@ Grade point work while requiring the same ranked prefix, source recheck and FINA
 [Current predicate dispatch](../../../services/kernel/src/search/disclosure/check.ts) ·
 [Selected relation evidence](../../../services/kernel/src/semantic/search-relations.ts)
 
+The ordinary Book conjunction now rejects definite word-count misses before probing any tag,
+including requests with eight or fewer literals. Remaining candidates use their original tag
+reader. The full examined window keeps its original positions and the current Source recheck
+even when every candidate fails word count. In the two-candidate control, one tag and one scalar
+miss produce one relation probe; two definite misses produce zero. An intervening change to a
+skipped candidate's Source home refuses the window. The control prices work shape, with physical
+latency and sustained rate still open.
+[Candidate and continuation control](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts)
+
 #### First implementation slice for ordinary Book Search
 
 Deliver a complete clickable page after a title or filter edit. Keep the correct match evidence,
@@ -356,8 +365,14 @@ did not separately charge either reread. [Book refill](../../../services/kernel/
 An exhausted ordinary Book PIT now releases its finished page reference in the close barrier.
 This removes the separate reference-delete submission from the response path. A refused Book
 FINAL still uses failed-page disposal, and pages with a cursor keep their retained observation.
+The default Discovery adapter forwards the native close operation after the page opens. It also
+checks live producer capability once after card assembly and native FINAL for published Book
+results. The provisional freshness read is bound to the request deadline and physical target.
+The default-entry control exercised successful exhaustion, a capability change before release,
+and a native page without combined closure. On refusal the separate disposal and close still
+run. The control uses scripted native ports.
 [Completed Discovery cleanup](../../../services/kernel/src/search/discovery-service.ts) ·
-[Lifecycle controls](../../../services/kernel/test/search/discovery-service.test.ts)
+[Default entry and lifecycle](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
 
 #### Selected repair and first decision gate
 

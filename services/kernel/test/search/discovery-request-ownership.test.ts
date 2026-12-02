@@ -30,6 +30,9 @@ import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as ownerRegistry from '../../src/search/discovery-owner-registry.ts';
 import * as definitions from '../../src/semantic/definitions.ts';
 import * as hydration from '../../src/search/discovery-hydration.ts';
+import * as publicRuntime from '../../src/search/public-runtime.ts';
+import * as freshness from '../../src/search/freshness.ts';
+import * as generations from '../../src/search/generations.ts';
 
 const now = 1_000;
 const id = '018f0000-0000-7000-8000-00a000000001';
@@ -562,6 +565,162 @@ test('default discovery owns hydration languages and waits for registered metada
     ).rejects.toMatchObject({ code: 'index_not_ready' });
     expect(serving.at(-1)).toBe('capability_changed');
     expect(languages).toHaveLength(1);
+  } finally {
+    await discovery.close();
+  }
+});
+
+test('default Book Discovery finishes current authority before closing an exhausted PIT', async () => {
+  const scope = {
+    prefix: 'own-',
+    generation: 1,
+    uuid: 'index',
+    incarnation: 'allocation',
+    state: 'active',
+    capability: null,
+    metadataKinds: [],
+  };
+  const consumer = {
+    physicalTarget: 'own-discovery-g1',
+    incarnation: 'index',
+    consumerGeneration: '1',
+    projectionGeneration: '1',
+    meaningDigest: bundledDigest,
+    readDefinition: 'definition',
+  };
+  const queried = { consumer, snapshot: { kind: 'pit' as const, observation: 'book-observation', pit: 'book-pit' } };
+  const calls: string[] = [];
+  const deadline = Date.now() + 30_000;
+  let refuseCapability = false;
+  let combinedClose = true;
+  const operations: PublicDiscoveryConsumerOperations = {
+    capture: unused,
+    captureDiscovery: unused,
+    query: unused,
+    queryDiscovery: unused,
+    repairStep: unused,
+    readStatus: unused,
+    close: unused,
+    async closeObservation() {
+      calls.push('close-observation');
+    },
+  };
+  installPublicFilterCoveragePage(operations, () => {
+    let disposed = false;
+    return {
+      async capture() {
+        return { status: 'captured', queried, repair: { consumer, job: 'job' }, cost };
+      },
+      query: unused,
+      async queryDiscovery() {
+        return {
+          status: 'queried',
+          queried,
+          execution: 'execution',
+          start: { observation: 'start' },
+          result: { hits: [] },
+          window: { positions: [], examined: 0, exhausted: true },
+          cost,
+        };
+      },
+      async consume() {},
+      async finish() {
+        calls.push('native-final');
+      },
+      ...(combinedClose && {
+        async closeExhausted() {
+          calls.push('close-exhausted');
+          disposed = true;
+        },
+      }),
+      async dispose() {
+        if (!disposed) {
+          calls.push('dispose');
+          disposed = true;
+        }
+      },
+      failure: () => ({ status: 'unavailable', reason: 'observation_lost', cost }),
+    };
+  });
+  const createRuntime = publicRuntime.createDefaultPublicFilterRuntime;
+  spies.push(
+    spyOn(ownerRegistry, 'readBookDiscoveryScope').mockResolvedValue({
+      scope,
+      head: 1,
+      release: bundledRelease,
+      digest: bundledDigest,
+    }),
+    spyOn(hydration, 'createNativeDiscoveryRegistry').mockImplementation(() => registry()),
+    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async () => registry()),
+    spyOn(publicRuntime, 'createDefaultPublicFilterRuntime').mockImplementation((config) => ({
+      ...createRuntime(config),
+      openDiscovery: async () => operations,
+    })),
+    spyOn(freshness, 'createFreshness').mockReturnValue({
+      async current(context) {
+        expect(context?.deadline).toBe(deadline);
+        calls.push('freshness');
+        return { asOf: new Date('2026-11-02T00:00:00.000Z'), behind: 0, catchingUp: false };
+      },
+    }),
+    spyOn(generations, 'assertDiscoveryCapabilityBinding').mockImplementation(async () => {
+      calls.push('capability');
+      if (refuseCapability) throw new ProblemError('search_restart_required');
+    }),
+  );
+  const pool = { connect: unused, query: unused, options: { connectionString: '' } } as unknown as Pool;
+  const access = { authorize: unused, authenticate: unused } as unknown as Access;
+  const config = {
+    pool,
+    access,
+    routeKey: new Uint8Array(32).fill(1),
+    deadlineNow: Date.now,
+    prefix: scope.prefix,
+    clock: () => new Date(now),
+    keys,
+    search: { request: unused, bulk: unused } as OpenSearch,
+  };
+  composeSemanticAdapters();
+  composeSearchNativePorts();
+  const producers = createDiscoveryProducerEntry({ ...config, tokens: keys });
+  const discovery = createDefaultDiscoverySearch(config, { ...producers, metadataProducers: {} });
+  const request: MixedDiscoveryRequest = {
+    representation: 'discovery-v1',
+    text: 'book',
+    limit: 1,
+    filter: {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [id] } },
+        { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
+      ],
+    },
+  };
+  const open = () => discovery.open('anonymous', request, { access, actor: { kind: 'anonymous' }, deadline });
+  try {
+    const read = await open();
+    expect(await read.search()).toMatchObject({ hits: [], next: null, freshness: { state: 'current' } });
+    expect(calls).toEqual(['freshness']);
+    await read.finish();
+    await read.close();
+    expect(calls).toEqual(['freshness', 'native-final', 'capability', 'close-exhausted']);
+
+    calls.length = 0;
+    refuseCapability = true;
+    const changed = await open();
+    await changed.search();
+    await expect(changed.finish()).rejects.toMatchObject({ code: 'search_restart_required' });
+    await changed.close();
+    expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
+
+    calls.length = 0;
+    refuseCapability = false;
+    combinedClose = false;
+    const fallback = await open();
+    await fallback.search();
+    await fallback.finish();
+    await fallback.close();
+    expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
   } finally {
     await discovery.close();
   }
