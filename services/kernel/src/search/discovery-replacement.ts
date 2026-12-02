@@ -1,14 +1,23 @@
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import { withBoundedCommandConnection } from '../database/pool.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import { lockDefinitionActivation } from '../semantic/definition-activation-admission.ts';
 import { type DiscoveryCandidateRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import type { DiscoveryGeneration } from './generations.ts';
-import { discoveryAlias, discoveryIndexName } from './indices.ts';
-import { SearchUnavailableError } from './opensearch.ts';
+import { discoveryAlias, discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
+import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { tryLockPublicationFence } from './publication-admission.ts';
 import { tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
-import type { CheckDiscoveryShardCheckpoint, OpenDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
+import {
+  checkDiscoveryShardCheckpoint,
+  observeDiscoveryShardCheckpoint,
+  type CheckDiscoveryShardCheckpoint,
+  type OpenDiscoveryShardCheckpoint,
+} from './discovery-shard-custody.ts';
+import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
+type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
 type ReplacementAttempt = {
   attempt: string;
   generation: number;
@@ -141,6 +150,7 @@ export async function publishDiscoveryBookView(
   target: ReplacementCopy,
   named: DiscoveryCandidateRegistration,
   openCheckpoint: OpenDiscoveryShardCheckpoint,
+  renewal?: BookViewRenewal,
 ): Promise<boolean> {
   await lockDiscoveryReplacement(client, target.prefix);
   const {
@@ -150,10 +160,15 @@ export async function publishDiscoveryBookView(
     index_uuid: string;
     incarnation: string;
     release_head: number;
+    release_digest: string;
+    registration: string;
     definition: string;
+    bootstrap: string;
+    receiver_receipt: string;
     original: boolean;
   }>(
-    `SELECT b.generation::float8,b.index_uuid,b.incarnation::text,b.release_head,b.definition::text,
+    `SELECT b.generation::float8,b.index_uuid,b.incarnation::text,b.release_head,b.release_digest,
+       b.registration,b.definition::text,b.bootstrap::text,b.receiver_receipt,
        EXISTS (SELECT FROM search.public_filter_coverage_home h
          JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(h.partition_no,h.acknowledged_observation)
          WHERE (h.partition_no,h.registration,h.source_home)=(0,b.registration,0)
@@ -182,13 +197,24 @@ export async function publishDiscoveryBookView(
     'SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1',
   );
   if (!release || (previous && previous.release_head > release.head)) return false;
-  if (
+  const original =
     previous?.generation === target.generation &&
     previous.release_head === release.head &&
     previous.definition === named.definition &&
-    previous.original
-  )
-    return true;
+    previous.original;
+  if (renewal) {
+    // An explicit recovery renews only the published original it observed.
+    if (
+      !previous ||
+      !original ||
+      release.head !== renewal.releaseHead ||
+      release.digest !== renewal.releaseDigest ||
+      previous.release_digest !== renewal.releaseDigest ||
+      previous.registration !== named.registration ||
+      previous.bootstrap !== renewal.bootstrap
+    )
+      return false;
+  } else if (original) return true;
 
   const index = discoveryIndexName(target.prefix, target.generation);
   if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
@@ -201,8 +227,35 @@ export async function publishDiscoveryBookView(
   )
     return false;
   const proof = await readDiscoveryCandidateCoverage(client, target, named, 'book-view');
-  if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
+  if (
+    !proof ||
+    proof.release_head !== release.head ||
+    proof.release_digest !== release.digest ||
+    (renewal && proof.bootstrap !== renewal.bootstrap) ||
+    !check(proof, named)
+  )
     return false;
+  if (renewal) {
+    if (previous?.receiver_receipt === proof.receiver_receipt) return true;
+    const renewed = await client.query(
+      `UPDATE search.discovery_book_view SET receiver_receipt=$10
+       WHERE (partition_no,prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap)=
+         (0,$1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid)`,
+      [
+        target.prefix,
+        target.generation,
+        target.uuid,
+        target.incarnation,
+        release.head,
+        release.digest,
+        named.registration,
+        named.definition,
+        renewal.bootstrap,
+        proof.receiver_receipt,
+      ],
+    );
+    return renewed.rowCount === 1;
+  }
   // The previous copy can receive updates during the candidate check.
   if (
     previous &&
@@ -234,6 +287,49 @@ export async function publishDiscoveryBookView(
     ],
   );
   return stored.rowCount === 1;
+}
+
+/** Keep a checkpoint repair locator private until the publication transaction releases its locks. */
+export function publishBookViewAtCheckpoint(
+  pool: Pool,
+  search: OpenSearch,
+  target: ReplacementCopy,
+  named: DiscoveryCandidateRegistration,
+  deadline: number,
+  renewal?: BookViewRenewal,
+) {
+  return withBoundedCommandConnection(
+    pool,
+    deadline,
+    async (client) => {
+      await client.query('BEGIN');
+      try {
+        let repair: PublicFilterConsumerJob | undefined;
+        const published = await publishDiscoveryBookView(
+          client,
+          target,
+          named,
+          async () => {
+            const observed = (await discoveryPhysicalTargetMatches(search, target))
+              ? await observeDiscoveryShardCheckpoint(search, target)
+              : undefined;
+            return (proof, registered) => {
+              const checked = checkDiscoveryShardCheckpoint(target, proof, registered, observed);
+              repair = checked.repair;
+              return checked.current;
+            };
+          },
+          renewal,
+        );
+        await client.query('COMMIT');
+        return { published, repair };
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    },
+    { deadlineError: () => new ProblemError('deadline_exceeded') },
+  );
 }
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */

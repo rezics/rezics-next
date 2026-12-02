@@ -8,16 +8,25 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   const next = { ...old, generation: 2, uuid: 'new-engine', incarnation: 'new-allocation' };
   const named = { registration: 'book-receiver', definition: 'book-definition', consumer: 'book-consumer' };
   const writes: unknown[][] = [];
+  const renewals: unknown[][] = [];
   const identitiesLocked: string[] = [];
   let stored = { ...old, release_head: 10 };
+  let storedReceipt = 'previous-receipt';
   let sourceHead = 11;
+  let sourceReceipt = 'book-receipt';
   let checkpoint = 'other-checkpoint';
   const engineReads: number[] = [];
   const client = {
     async query(sql: string, params: unknown[] = []) {
+      if (sql.includes('UPDATE search.discovery_book_view SET receiver_receipt')) {
+        renewals.push(params);
+        storedReceipt = String(params[9]);
+        return { rows: [], rowCount: 1 };
+      }
       if (sql.includes('INSERT INTO search.discovery_book_view')) {
         writes.push(params);
         stored = { ...next, release_head: Number(params[4]) };
+        storedReceipt = String(params[9]);
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes('FROM search.discovery_book_view b WHERE b.prefix'))
@@ -28,7 +37,11 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
               index_uuid: stored.uuid,
               incarnation: stored.incarnation,
               release_head: stored.release_head,
+              release_digest: 'release',
+              registration: named.registration,
               definition: named.definition,
+              bootstrap: 'book-origin',
+              receiver_receipt: storedReceipt,
               original: true,
             },
           ],
@@ -55,7 +68,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
               release_head: sourceHead,
               release_digest: 'release',
               engine_checkpoint: 'original-checkpoint',
-              receiver_receipt: 'book-receipt',
+              receiver_receipt: sourceReceipt,
             },
           ],
         };
@@ -104,4 +117,20 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   ]);
   expect(await publishDiscoveryBookView(client, old, named, open)).toBe(false);
   expect(engineReads).toEqual([2, 2, 2]);
+
+  const renewal = { releaseHead: 11, releaseDigest: 'release', bootstrap: 'book-origin' };
+  sourceReceipt = 'restored-receipt';
+  checkpoint = 'other-checkpoint';
+  expect(await publishDiscoveryBookView(client, next, named, open)).toBe(true);
+  expect(await publishDiscoveryBookView(client, next, named, open, { ...renewal, bootstrap: 'other' })).toBe(false);
+  expect(engineReads).toEqual([2, 2, 2]);
+  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(false);
+  expect(renewals).toEqual([]);
+
+  checkpoint = 'original-checkpoint';
+  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
+  expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt']]);
+  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
+  expect(renewals).toHaveLength(1);
+  expect(writes).toHaveLength(1);
 });

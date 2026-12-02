@@ -27,7 +27,16 @@ import { seedShowcaseVndbReleases } from '../src/dev-fixtures/seed/selected-impo
 const charsHeader =
   'id\timage\tbloodt\tcup_size\tsex\tspoil_sex\tgender\tspoil_gender\tmain\tmain_spoil\ts_bust\ts_waist\ts_hip\tbirthday\theight\tweight\tage\tdescription';
 
-function charsCopy(id: string, bloodt: string, gender: string, spoilGender: string, height: string, weight: string) {
+function charsCopy(
+  id: string,
+  bloodt: string,
+  gender: string,
+  spoilGender: string,
+  height: string,
+  weight: string,
+  birthday = '0',
+  age = '\\N',
+) {
   return [
     id,
     '\\N',
@@ -42,10 +51,10 @@ function charsCopy(id: string, bloodt: string, gender: string, spoilGender: stri
     '\\N',
     '\\N',
     '\\N',
-    '\\N',
+    birthday,
     height,
     weight,
-    '\\N',
+    age,
     '\\N',
   ].join('\t');
 }
@@ -61,7 +70,7 @@ async function authoredTables(directory: string, extra: string[] = []): Promise<
   await writeFile(join(dump, 'db/chars.header'), `${charsHeader}\n`);
   await writeFile(
     join(dump, 'db/chars'),
-    `${charsCopy('c1', 'a', 'm', 'f', '157', '48')}\n${charsCopy('c2', 'unknown', 'o', 'a', '0', '\\N')}\n${extra.join('\n')}${extra.length ? '\n' : ''}`,
+    `${charsCopy('c1', 'a', 'm', 'f', '157', '48', '402', '24')}\n${charsCopy('c2', 'unknown', 'o', 'a', '0', '\\N')}\n${extra.join('\n')}${extra.length ? '\n' : ''}`,
   );
   const copy = new CrossMediaDumpFiles(directory, dump);
   const appearances = [
@@ -197,11 +206,17 @@ test('default showcase without a profile file publishes selected blood types and
     const planned = plan.entities.vndb.find((record) => record.key === 'c1')?.payload;
     expect(planned?.height).toBe('157');
     expect(planned?.weight).toBe('48');
+    expect(planned?.birthday).toBe('402');
+    expect(planned?.age).toBe('24');
     expect((planned?.chars_names as Record<string, unknown>[])[0]?.name).toBe('Authored heroine');
     const statePath = join(directory, 'state.sqlite');
     const first = await seedShowcaseVndbReleases(seedArgs(tables, plan, statePath, captured));
     const heroineId = first.readings.find((row) => row.externalId === 'c1')?.subject.subject.id;
     expect(heroineId).toBeDefined();
+    expect(subjects.get(heroineId!)?.subject.statements).toMatchObject({
+      'rezics:characterBirthday': [{ value: { content: '--04-02' } }],
+      'rezics:characterAge': [{ value: { content: { amount: '+24', unit: 'http://www.wikidata.org/entity/Q577' } } }],
+    });
     expect(
       commands.some(
         (command) =>

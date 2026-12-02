@@ -1,6 +1,8 @@
 types:
   wd:Q95074: 'キャラクター'
 properties:
+  rezics:characterAge: '設定年齢'
+  rezics:characterBirthday: '誕生日'
   schema:gender: 性別
   schema:height: 全高
   schema:weight: 質量
