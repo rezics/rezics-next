@@ -457,6 +457,7 @@ export function releasedDiscoveryRuntime(
           AUTH_JWKS_URL: runtime.authJwksUrl,
           OPENSEARCH_URL: proxy!.url,
           KERNEL_SEARCH_PREFIX: prefix,
+          REZICS_MIXED_HOME_TIMING: process.env.REZICS_MIXED_HOME_TIMING,
           ...(subjectSubscriptionProtocol === 1 ? { KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL: '1' } : {}),
         });
         if (kernelPool) {

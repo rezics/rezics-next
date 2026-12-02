@@ -382,12 +382,17 @@ export async function currentDiscoveryPrimaryCandidates(
 /** Membership/summary checking only. Whole-query exclusion/order safety must bracket this operation
  * through the canonical native Source and consumer; returned candidates alone never certify a page.
  */
+type CurrentCandidateContext = DiscoveryReadContext & {
+  conceptFilter?: ConceptFilterExecution;
+  allowDefiniteRelationNonmatches?: true;
+};
+
 type CurrentCandidateInput<Candidate extends DiscoveryCandidate | DiscoveryEngineHit> = Readonly<{
   registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>;
   candidates: readonly Candidate[];
   filter: DiscoveryFilterDocument | undefined;
   release: FilterRelease;
-  context: DiscoveryReadContext & { conceptFilter?: ConceptFilterExecution };
+  context: CurrentCandidateContext;
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'>;
   admitHomeRead: AdmitHomeRead;
 }>;
@@ -397,7 +402,7 @@ export async function currentDiscoveryCandidates<Candidate extends DiscoveryCand
   candidates: readonly Candidate[],
   filter: DiscoveryFilterDocument | undefined,
   release: FilterRelease,
-  context: DiscoveryReadContext & { conceptFilter?: ConceptFilterExecution },
+  context: CurrentCandidateContext,
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'> = { checkHits, discloseOwnerHits },
 ): Promise<Map<Candidate, DiscoveryUnionHit>> {
   if (candidates.length > 200) unavailable();
@@ -548,6 +553,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
                 currentText: (subject: IndexedSubject) => context.currentTextMatches!(subject, context.textQuery!),
               }),
         relationProperties: currentRelationProperties(currentFilter, release),
+        ...(context.allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches: true }),
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
         ...(context.observeRelationRelease === undefined
           ? {}

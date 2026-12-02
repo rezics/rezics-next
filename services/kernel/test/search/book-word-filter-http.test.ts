@@ -112,8 +112,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     async function diagnosePublication() {
       const { rows: generations } = await fixture.inspect<{ generation: string; state: string }>(
         `SELECT generation::text,state FROM search.discovery_generation
-         WHERE partition_no=0 AND prefix=$1 AND state NOT IN ('retired','quarantined')
-         ORDER BY search.discovery_generation.generation`,
+         WHERE partition_no=0 AND prefix=$1
+         ORDER BY search.discovery_generation.generation DESC LIMIT 3`,
         [prefix],
       );
       const homes = [...new Set(ids.map((id) => partitionOf(routeOf(id)!)))];
