@@ -7,7 +7,7 @@ import * as semanticSource from '../../src/semantic/search-source.ts';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
@@ -18,8 +18,10 @@ import {
   type RelationFacetProbe as SharedRelationFacetProbe,
 } from '../../src/search/source.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import readReleaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { capture, costOf, withoutCatalogStatements, openGrowthDatabase } from '../support/growth.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import { statementBindings } from './support/sql-guard.ts';
 
@@ -47,6 +49,7 @@ const actions = [
   'moderation:takedown',
   'subject:batch_write',
   'source_fence:takedown',
+  'gate:definition_publication',
   'definitions:publish',
   'definitions:activate',
 ];
@@ -56,6 +59,7 @@ const kernel = createKernel({
   pool,
   routeKey,
   access: access.access,
+  receiptKeys: testReceiptKeys(),
   writeRate: createWriteRateLimiter({
     secret: 'semantic-relation-facet-source-test-secret',
     overrides: JSON.stringify(
@@ -92,8 +96,13 @@ release.properties['ex:credit'] = property('ex:credit', {
 release.properties['ex:related'] = property('ex:related', {
   relation: { group: 'association', inverse: 'none', order: 'name' },
 });
-release.types['schema:Book']!.properties = ['ex:credit', 'ex:related', 'schema:author', 'schema:inLanguage'];
-release.types['schema:Book']!.facets = ['schema:author', 'ex:credit', 'schema:inLanguage'];
+const bookType = release.types['schema:Book']!;
+const bookProperties = ['ex:credit', 'ex:related', 'schema:author', 'schema:inLanguage'];
+bookType.properties = bookProperties;
+bookType.facets = ['schema:author', 'ex:credit', 'schema:inLanguage'];
+bookType.listPresentation!.keyFacts = bookType.listPresentation!.keyFacts.filter((property) =>
+  bookProperties.includes(property),
+);
 const digest = releaseDigest(release);
 const snak = (property: string, content: string) => ({ property: { id: property }, value: { type: 'value', content } });
 const statement = (property: string, target: string, qualifiers: ReturnType<typeof snak>[] = []) => ({
@@ -763,12 +772,12 @@ test('a bounded witness probe suppresses hidden evidence and schedules finite re
 }, 300_000);
 const runnerConsumer = `facet_restart_${randomUUID().replaceAll('-', '')}`;
 
-test('active facet and qualifier retirement suppress historical selected credits until restored', async () => {
+test('selected credits keep their historical definitions and honor active facet and qualifier retirement', async () => {
   const [person, role] = await Promise.all([create(), create('skos:Concept')]);
   const book = await create('schema:Book', {
     'schema:author': [statement('schema:author', person.id, [snak('wdt:P3831', role.id)])],
   });
-  await snapshot(book.id);
+  await snapshot(book.id, false);
   const probe: SharedRelationFacetProbe = {
     subject: book.id,
     property: 'schema:author',
@@ -777,16 +786,30 @@ test('active facet and qualifier retirement suppress historical selected credits
   };
   const match = source.matchRelationFacets!;
   const partition = subjectPartition(book.id);
-  expect(await match(partition, [probe])).toEqual([true]);
+  const readProbe = async () => {
+    let releaseReads = 0;
+    const matches = await withQueryAccounting(
+      {
+        query(sql, _operands, dispatch) {
+          if (sql === readReleaseBodies.sql) releaseReads++;
+          return dispatch();
+        },
+        connection: (dispatch) => dispatch(),
+      },
+      () => match(partition, [probe]),
+    );
+    return { matches, releaseReads };
+  };
+  expect(await readProbe()).toEqual({ matches: [true], releaseReads: 0 });
   const original = (await activeRelease(pool))!;
-  for (const change of ['facet', 'qualifier']) {
+  for (const change of ['compatible', 'facet', 'qualifier']) {
     const replacement = structuredClone(original.release);
     replacement.catalogue.version += `-${change}`;
     if (change === 'facet') {
       replacement.types['schema:Book']!.facets = replacement.types['schema:Book']!.facets!.filter(
         (property) => property !== probe.property,
       );
-    } else {
+    } else if (change === 'qualifier') {
       const property = replacement.properties[probe.property]!;
       const qualifiers = typeof property.qualifiers === 'string' ? [property.qualifiers] : property.qualifiers;
       property.qualifiers = qualifiers.filter((property) => property !== 'wdt:P3831');
@@ -801,9 +824,13 @@ test('active facet and qualifier retirement suppress historical selected credits
       await post(`/v1/definitions/releases/${published.digest}:activate`, {
         expected_head: (await activeRelease(pool))!.head,
       });
-      expect(await match(partition, [probe])).toEqual(['not_proven']);
-      const current = await source.read(partition, [book.id]);
-      expect(values(current.subjects[0]!, probe.property)).toEqual([]);
+      if (change === 'compatible') {
+        expect(await readProbe()).toEqual({ matches: [true], releaseReads: 1 });
+      } else {
+        expect(await match(partition, [probe])).toEqual(['not_proven']);
+        const current = await source.read(partition, [book.id]);
+        expect(values(current.subjects[0]!, probe.property)).toEqual([]);
+      }
     } finally {
       await post(`/v1/definitions/releases/${original.digest}:activate`, {
         expected_head: (await activeRelease(pool))!.head,
