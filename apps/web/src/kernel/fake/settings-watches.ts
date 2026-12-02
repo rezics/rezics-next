@@ -1,0 +1,122 @@
+import type { FakeRoute } from '../fake-modules';
+import boardRecording from '../recorded/board.json';
+import threadRecording from '../recorded/thread.json';
+
+export const watchSettingsAccount = '00000000-0000-7000-8000-000000008201';
+const threadWatchId = '00000000-0000-7000-8000-000000008202';
+const boardWatchId = '00000000-0000-7000-8000-000000008203';
+const createdAt = '2026-11-22T10:00:00.000Z';
+const inventory = `/v1/accounts/${watchSettingsAccount}/watches`;
+
+export const watchedThread = {
+  id: threadWatchId,
+  kind: 'thread',
+  revision: 1,
+  createdAt,
+  state: 'available',
+  resourceId: threadRecording.thread.id,
+  title: threadRecording.thread.title,
+  place: { boardId: boardRecording.board.id, title: boardRecording.board.title },
+  command: { watchId: threadWatchId, kind: 'thread', expectedRevision: 1 },
+} as const;
+
+export const watchedBoard = {
+  id: boardWatchId,
+  kind: 'board',
+  revision: 2,
+  createdAt,
+  state: 'available',
+  resourceId: boardRecording.board.id,
+  title: boardRecording.board.title,
+  place: null,
+  command: { watchId: boardWatchId, kind: 'board', expectedRevision: 2 },
+} as const;
+
+const denied = { status: 403, code: 'forbidden' };
+const invalid = { status: 400, code: 'invalid_request' };
+type Attempt = { path: string; kind: string | null; body: unknown; key: string | null };
+type WatchFixture = {
+  loseRemovalResponse: boolean;
+  removals: Map<string, string>;
+  attempts: Attempt[];
+  reads: ('thread' | 'board')[];
+};
+let active: WatchFixture | undefined;
+
+/** The subscription state belongs to the mounted synthetic settings visit. */
+export function settingsWatchesFixture(loseRemovalResponse = false) {
+  const attempts: Attempt[] = [];
+  const reads: WatchFixture['reads'] = [];
+  function install() {
+    attempts.length = 0;
+    reads.length = 0;
+    const mounted = { loseRemovalResponse, removals: new Map<string, string>(), attempts, reads };
+    active = mounted;
+    return () => {
+      if (active === mounted) active = undefined;
+    };
+  }
+  return { install, attempts, reads };
+}
+
+function ownRequest(request: Request) {
+  return request.headers.get('authorization') === 'Bearer recorded-story-token';
+}
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: inventory,
+    story: ({ request }) => {
+      if (!active || !ownRequest(request)) return denied;
+      const query = new URL(request.url).searchParams;
+      const kind = query.get('kind');
+      if ((kind !== 'thread' && kind !== 'board') || query.get('limit') !== '20' || query.has('cursor'))
+        return invalid;
+      active.reads.push(kind);
+      const row = kind === 'thread' ? watchedThread : watchedBoard;
+      return {
+        status: 200,
+        viewer: { state: 'current', accountId: watchSettingsAccount },
+        actions: { remove: 'available' },
+        items: active.removals.has(row.id) ? [] : [row],
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'DELETE',
+    path: new RegExp(`^${inventory}/([^/]+)$`),
+    story: async ({ request, match }) => {
+      const fixture = active;
+      if (!fixture || !ownRequest(request)) return denied;
+      const id = match?.[1];
+      const row = id === watchedThread.id ? watchedThread : id === watchedBoard.id ? watchedBoard : null;
+      const url = new URL(request.url);
+      const kind = url.searchParams.get('kind');
+      const key = request.headers.get('idempotency-key');
+      const body: unknown = await request.json().catch(() => null);
+      if (active !== fixture) return denied;
+      fixture.attempts.push({ path: url.pathname, kind, body, key });
+      if (
+        !row ||
+        kind !== row.kind ||
+        !key ||
+        !/^"[0-9a-f-]{36}"$/i.test(key) ||
+        !body ||
+        typeof body !== 'object' ||
+        Object.keys(body).length !== 1 ||
+        !('expectedRevision' in body) ||
+        body.expectedRevision !== row.revision
+      )
+        return invalid;
+      const previous = fixture.removals.get(row.id);
+      if (previous !== undefined)
+        return previous === key ? { status: 200, removed: true } : { status: 409, code: 'conflict' };
+      fixture.removals.set(row.id, key);
+      return fixture.loseRemovalResponse
+        ? { status: 503, code: 'dependency_unavailable' }
+        : { status: 200, removed: true };
+    },
+  },
+];

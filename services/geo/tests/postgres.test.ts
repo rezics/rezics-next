@@ -380,10 +380,10 @@ describe.skipIf(!databaseUrl)('Geo PostGIS integration (GEO_TEST_DATABASE_URL)',
     const query = { window: { kind: 'viewport', bbox: [40, -44, 41, -43] } } satisfies GeoQuery;
     const observed = await geo.observeProjection();
     const now = Date.parse(observed.asOf);
-    const previous = { ...observed, asOf: new Date(now - 5 * 60_000).toISOString() };
+    const previous = { generation: observed.generation, asOf: new Date(now - 5 * 60_000).toISOString() };
     await geo.verifyProjection(previous);
     expect((await geo.candidates(query, previous)).marker).toEqual(previous);
-    const expired = { ...observed, asOf: new Date(now - 16 * 60_000).toISOString() };
+    const expired = { ...previous, asOf: new Date(now - 16 * 60_000).toISOString() };
     await expect(geo.verifyProjection(expired)).rejects.toThrow(GeoProjectionChangedError);
 
     const validFrom = new Date(now - 4 * 60_000).toISOString();
@@ -393,15 +393,18 @@ describe.skipIf(!databaseUrl)('Geo PostGIS integration (GEO_TEST_DATABASE_URL)',
     try {
       await adopt(starts);
       const afterStart = await geo.observeProjection();
-      const beforeStart = { ...afterStart, asOf: previous.asOf };
-      const atStart = { ...afterStart, asOf: validFrom };
+      expect(afterStart.validityBoundary).toBe((Date.parse(validFrom) / 1000).toFixed(6));
+      const beforeStart = { generation: afterStart.generation, asOf: previous.asOf };
+      const atStart = { ...beforeStart, asOf: validFrom };
       await expect(geo.candidates(query, beforeStart)).rejects.toThrow(GeoProjectionChangedError);
       await geo.verifyProjection(atStart);
 
       await adopt(ends);
       const afterEnd = await geo.observeProjection();
-      const beforeEnd = { ...afterEnd, asOf: validFrom };
-      const atEnd = { ...afterEnd, asOf: validUntil };
+      expect(afterEnd.validityBoundary).toBe((Date.parse(validUntil) / 1000).toFixed(6));
+      expect((await geo.observeProjection()).validityBoundary).toBe(afterEnd.validityBoundary);
+      const beforeEnd = { generation: afterEnd.generation, asOf: validFrom };
+      const atEnd = { ...beforeEnd, asOf: validUntil };
       await expect(geo.verifyProjection(beforeEnd)).rejects.toThrow(GeoProjectionChangedError);
       const resumed = await geo.candidates(query, atEnd);
       expect(subjectIds(resumed)).toEqual([starts.subjectId]);

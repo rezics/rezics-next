@@ -10,6 +10,12 @@ results. Search owns text, layer and administrative-area filtering and supplies 
 for each ordered result. The batch join must return that version. Zone composition supplies its own admitted cohort
 for configured map views. An exact Zone Subject link also rechecks the Zone's native page admission.
 
+A settled, admitted geographic Search can open its committed criteria in Geography. It shares Search's portable
+URL fields and native request builder, preserving geographic windows, predicates, ordering and languages. The map
+starts its own native continuation at the first page. Browser Back restores the original Search visit, including
+its page. In this view, camera and selection leave the committed criteria in effect. Changing the query starts
+an ordinary Geography visit. Device location is available from that separate visit.
+
 Map navigation writes its camera, exact selected location version and native page position to the address.
 Copied map links omit the viewer-bound continuation. A new viewport query starts
 when the reader chooses **Search this area**. Subject links use normal route history, so going back reopens the

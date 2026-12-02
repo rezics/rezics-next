@@ -368,7 +368,7 @@ export function zoneRoutes(
           202: zoneSchema(ZonePageReadProgressSchema()),
           503: withHeaders(failures()[503], { 'retry-after': t.String() }),
         },
-        detail: detail('read_page', 'zone:read', true),
+        detail: { ...detail('read_page', 'zone:read', true), 'x-private-response': true },
       },
       async ({ params, body, actor, request, route, admission, job, session, set }) => {
         const result = await admission.run('normal', job, () =>

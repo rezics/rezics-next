@@ -11378,6 +11378,7 @@
   "search_result_kind": "結果のタイプ",
   "search_result_kinds": "結果のタイプ",
   "search_result_kinds_help": "アカウントも含め、表示する結果のタイプを選べます。未選択ならすべてのタイプが対象です。続きのページにも選択肢がある場合があります。",
+  "search_open_geo_results": "この検索結果を地図で見る",
   "search_results": "検索結果",
   "search_review_historical_question_unavailable": "当時の質問名と尺度は利用できません。これは記録された引用であり、現在の評価ではありません。",
   "search_share_action": "この検索を共有",
