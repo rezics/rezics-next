@@ -38,6 +38,9 @@ export default {
       PUBLIC_ORIGIN: fixtureBinding(process.env.PUBLIC_ORIGIN ?? ''),
       SITE_ORIGINS: fixtureBinding(process.env.SITE_ORIGINS ?? ''),
       NATIVE_SIGN_IN_ORIGIN: fixtureBinding(process.env.NATIVE_SIGN_IN_ORIGIN ?? ''),
+      ...(process.env.NATIVE_SHARED_LINKS_ENABLED === 'true'
+        ? { NATIVE_SHARED_LINKS_ENABLED: { type: 'text', value: 'true' } }
+        : {}),
       NATIVE_OFFLINE_BOOK_OFFER: fixtureBinding(process.env.NATIVE_OFFLINE_BOOK_OFFER ?? ''),
       ...(process.env.HOSTED_BOOK_EPUB_OFFER
         ? { HOSTED_BOOK_EPUB_OFFER: fixtureBinding(process.env.HOSTED_BOOK_EPUB_OFFER) }

@@ -620,7 +620,14 @@ function present(preferences: unknown): ReadingPreferences | undefined {
   return advice ? { ...reading, advice } : reading;
 }
 
-const notificationKinds = ['reply', 'mention', 'thread_watch', 'board_activity', 'moderation_decision'] as const;
+const notificationKinds = [
+  'reply',
+  'mention',
+  'thread_watch',
+  'board_activity',
+  'geo_subscription',
+  'moderation_decision',
+] as const;
 function presentPageKind(value: unknown): PreferencePageKind | undefined {
   if (
     !isRecord(value) ||

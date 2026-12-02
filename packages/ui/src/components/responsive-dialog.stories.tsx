@@ -1,12 +1,12 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button';
 import { Field, FieldLabel } from '../shadcn/field';
 import { Input } from '../shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../shadcn/select';
 import { Textarea } from '../shadcn/textarea';
-import { settled } from '../stories/support';
+import { dismissed, settled } from '../stories/support';
 import { ResponsiveDialog } from './responsive-dialog';
 
 const kindItems = [{ value: 'print', label: 'Print' }];
@@ -44,38 +44,55 @@ function ChoiceField({
   );
 }
 
-const meta = {
-  title: 'Overlays/Responsive Dialog',
-  parameters: { layout: 'fullscreen' },
-} satisfies Meta;
-export default meta;
-type Story = StoryObj<typeof meta>;
+type FilterReviewArgs = ComponentProps<typeof ResponsiveDialog> & {
+  title: string;
+  description: string;
+  onApply: (minimum: number) => void;
+};
 
-function FilterReview() {
-  const [open, setOpen] = useState(true);
+function FilterReview({
+  open: initiallyOpen,
+  onOpenChange,
+  onOpenChangeComplete,
+  onApply,
+  ...labels
+}: FilterReviewArgs) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [minimum, setMinimum] = useState('100');
   const launcher = useRef<HTMLButtonElement>(null);
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    onOpenChange(next);
+  };
 
   return (
     <main className="min-h-dvh p-6">
-      <Button ref={launcher} onClick={() => setOpen(true)}>
+      <Button ref={launcher} onClick={() => changeOpen(true)}>
         Open filter review
       </Button>
       <ResponsiveDialog
+        {...labels}
         open={open}
-        onOpenChange={setOpen}
-        title="Collection filters"
-        description="Edit the current choices, then apply or cancel to return to the Collection."
-        closeLabel="Cancel"
+        onOpenChange={changeOpen}
+        onOpenChangeComplete={onOpenChangeComplete}
         finalFocus={() => launcher.current ?? false}
       >
-        <form onSubmit={(event) => event.preventDefault()} className="grid gap-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onApply(Number(minimum));
+            changeOpen(false);
+          }}
+          className="grid gap-4"
+        >
           <Field>
             <FieldLabel htmlFor="filter-minimum">Minimum word count</FieldLabel>
             <Input
               id="filter-minimum"
               name="range.from.schema:wordCount"
               type="number"
+              min={0}
+              required
               value={minimum}
               onChange={(event) => setMinimum(event.currentTarget.value)}
             />
@@ -87,22 +104,73 @@ function FilterReview() {
   );
 }
 
-async function ready(context: { canvasElement: HTMLElement }) {
-  const dialog = await within(document.body).findByRole('dialog', { name: 'Collection filters' });
-  const input = within(dialog).getByRole('spinbutton', { name: 'Minimum word count' });
-  await expect(input).toHaveValue(100);
-  await userEvent.clear(input);
-  await userEvent.type(input, '250');
-  await expect(input).toHaveValue(250);
-  await userEvent.keyboard('{Escape}');
-  const launcher = await within(context.canvasElement).findByRole('button', { name: 'Open filter review' });
-  await expect(launcher).toBeVisible();
-  await userEvent.click(launcher);
-  const reopened = await within(document.body).findByRole('dialog', { name: 'Collection filters' });
-  await expect(await within(reopened).findByRole('spinbutton', { name: 'Minimum word count' })).toHaveValue(250);
-}
+const meta = {
+  title: 'Overlays/Responsive Dialog',
+  component: ResponsiveDialog,
+  render: (args) => <FilterReview key={String(args.open)} {...args} />,
+  args: {
+    open: true,
+    title: 'Collection filters',
+    description: 'Edit the current choices, then apply or cancel to return to the Collection.',
+    closeLabel: 'Cancel',
+    children: null,
+    finalFocus: () => false,
+    onOpenChange: fn<FilterReviewArgs['onOpenChange']>().mockName('onOpenChange'),
+    onOpenChangeComplete: fn<NonNullable<FilterReviewArgs['onOpenChangeComplete']>>().mockName('onOpenChangeComplete'),
+    onApply: fn<FilterReviewArgs['onApply']>().mockName('onApply'),
+  },
+  argTypes: {
+    open: { control: 'boolean', description: 'Starting open state in this example.' },
+    title: { control: 'text', description: 'Visible title and accessible dialog name.' },
+    description: { control: 'text', description: 'Explains the task inside the dialog.' },
+    closeLabel: { control: 'text', description: 'Accessible name for the close affordance.' },
+    onOpenChange: { control: false, description: 'Receives close and open requests.' },
+    onOpenChangeComplete: {
+      control: false,
+      description: 'Receives the state after the current shell finishes its transition.',
+    },
+    onApply: { control: false, description: 'The example host receives the submitted minimum word count.' },
+  },
+  parameters: {
+    layout: 'fullscreen',
+    controls: { include: ['open', 'title', 'description', 'closeLabel'] },
+    docs: { story: { inline: false, iframeHeight: 420 } },
+  },
+} satisfies Meta<FilterReviewArgs>;
+export default meta;
+type Story = StoryObj<typeof meta>;
 
-export const Draft: Story = { render: () => <FilterReview />, play: ready };
+export const Draft: Story = {};
+
+export const ReopenDraftAndApply: Story = {
+  ...Draft,
+  tags: ['!dev', 'interaction'],
+  async play({ canvas, args }) {
+    const dialog = await settled(await screen.findByRole('dialog', { name: args.title }));
+    const input = within(dialog).getByRole('spinbutton', { name: 'Minimum word count' });
+    await expect(input).toHaveValue(100);
+    await userEvent.clear(input);
+    await userEvent.type(input, '250');
+    await expect(input).toHaveValue(250);
+    await userEvent.keyboard('{Escape}');
+    await dismissed(dialog);
+    const launcher = canvas.getByRole('button', { name: 'Open filter review' });
+    await waitFor(() => expect(launcher).toHaveFocus());
+    await expect(args.onApply).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Enter}');
+    const reopened = await settled(await screen.findByRole('dialog', { name: args.title }));
+    await expect(within(reopened).getByRole('spinbutton', { name: 'Minimum word count' })).toHaveValue(250);
+    await userEvent.click(within(reopened).getByRole('button', { name: 'Apply filters' }));
+    await dismissed(reopened);
+    await waitFor(() => expect(launcher).toHaveFocus());
+    await expect(args.onApply).toHaveBeenCalledTimes(1);
+    await expect(args.onApply).toHaveBeenCalledWith(250);
+    await expect(args.onOpenChange).toHaveBeenNthCalledWith(1, false);
+    await expect(args.onOpenChange).toHaveBeenNthCalledWith(2, true);
+    await expect(args.onOpenChange).toHaveBeenNthCalledWith(3, false);
+  },
+};
 
 function LongCopyEditor() {
   const [open, setOpen] = useState(false);
@@ -177,6 +245,7 @@ function LongCopyEditor() {
 
 export const LongCopyForm: Story = {
   parameters: {
+    controls: { disable: true },
     docs: {
       description: {
         story:
@@ -185,9 +254,14 @@ export const LongCopyForm: Story = {
     },
   },
   render: () => <LongCopyEditor />,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Edit Copy' }));
-    const dialog = await settled(await within(document.body).findByRole('dialog', { name: 'Edit Copy' }));
+};
+
+export const LongFormActionsReachable: Story = {
+  ...LongCopyForm,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit Copy' }));
+    const dialog = await settled(await screen.findByRole('dialog', { name: 'Edit Copy' }));
     const note = within(dialog).getByRole('textbox', { name: 'Note' });
     note.scrollIntoView({ block: 'center' });
     await userEvent.click(note);

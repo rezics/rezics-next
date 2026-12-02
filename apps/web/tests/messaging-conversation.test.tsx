@@ -1,0 +1,94 @@
+import { expect, test } from 'bun:test';
+import { act } from 'react';
+import type { ChatHistoryProps } from '../src/messaging/conversation';
+import { installPostReadingDom } from './post-reading-dom';
+
+const history: ChatHistoryProps = {
+  conversationId: 'thread',
+  viewerAccountId: 'reader',
+  locale: 'en',
+  title: 'Private title',
+  messages: [
+    { id: 'erased', senderAccountId: null, body: null, createdAt: null },
+    {
+      id: 'message',
+      senderAccountId: 'reader',
+      body: 'Private <image> message',
+      createdAt: '2026-11-30T11:00:00.000Z',
+    },
+  ],
+  pending: [{ clientMessageId: 'attempt', body: 'Private failed attempt', status: 'failed' }],
+  state: 'ready',
+};
+
+test('a reader retries the original attempt and reads visible history until their conversation is retired', async () => {
+  const dom = installPostReadingDom();
+  const { window } = dom;
+  const previousObserver = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  let intersect: ((element: Element) => void) | undefined;
+  class ConversationObserver {
+    constructor(callback: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+      intersect = (target) => callback([{ target, isIntersecting: true }]);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {
+      intersect = undefined;
+    }
+  }
+  Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: ConversationObserver });
+  let visibility: DocumentVisibilityState = 'hidden';
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  const view = document.body.appendChild(document.createElement('div'));
+  const { createRoot } = await import('react-dom/client');
+  const { ChatHistory } = await import('../src/messaging/conversation');
+  const root = createRoot(view);
+  const retried: string[] = [];
+  const read: string[] = [];
+  const onRetryMessage = (id: string) => retried.push(id);
+  const onReadThrough = (id: string) => read.push(id);
+  async function render(state: ChatHistoryProps['state']) {
+    await act(async () =>
+      root.render(<ChatHistory {...history} state={state} {...{ onRetryMessage, onReadThrough }} />),
+    );
+  }
+  try {
+    await render('ready');
+    expect(view.innerHTML).toContain('Private &lt;image&gt; message');
+    expect(view.textContent).toContain('Private failed attempt');
+    const erased = view.querySelector('[data-message-id="erased"]');
+    expect(erased?.textContent).toContain('Message deleted');
+    expect(erased?.querySelector('time')).toBeNull();
+    const retry = [...view.querySelectorAll('button')].find((button) => button.textContent === 'Retry sending');
+    expect(retry).toBeDefined();
+    await act(async () => retry?.click());
+    expect(retried).toEqual(['attempt']);
+
+    const message = view.querySelector('[data-message-id="message"]');
+    if (!message || !intersect) throw new Error('The history scroller did not observe the confirmed message.');
+    const markVisible = intersect;
+    await act(async () => {
+      markVisible(message);
+      await window.happyDOM.waitUntilComplete();
+    });
+    expect(read).toEqual([]);
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(read).toEqual(['message']);
+
+    for (const state of ['loading', 'error', 'unavailable'] as const) {
+      await render(state);
+      expect(view.textContent).not.toContain('Private');
+      expect(view.textContent).not.toContain('Retry sending');
+      expect(view.querySelector('[aria-label="Message history"]')).toBeNull();
+    }
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(read).toEqual(['message']);
+  } finally {
+    await act(async () => root.unmount());
+    if (previousObserver) Object.defineProperty(globalThis, 'IntersectionObserver', previousObserver);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+    await dom.restore();
+  }
+});

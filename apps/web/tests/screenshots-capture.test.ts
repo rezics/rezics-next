@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { observeStorybook } from '../scripts/storybook-outcome.ts';
 
 const source = readFileSync(join(import.meta.dir, '../scripts/screenshots.ts'), 'utf8');
 
@@ -13,9 +14,8 @@ function extracted<T>(
   const asyncStart = source.indexOf(`async function ${startName}(`);
   const ordinaryStart = source.indexOf(`function ${startName}(`);
   const start = asyncStart >= 0 ? asyncStart : ordinaryStart;
-  const asyncEnd = source.indexOf(`\nasync function ${endName}(`, start);
-  const ordinaryEnd = source.indexOf(`\nfunction ${endName}(`, start);
-  const end = asyncEnd < 0 ? ordinaryEnd : ordinaryEnd < 0 ? asyncEnd : Math.min(asyncEnd, ordinaryEnd);
+  const next = new RegExp(`\n(?:export )?(?:async )?function ${endName}\\(`).exec(source.slice(start));
+  const end = next ? start + next.index : -1;
   if (start < 0 || end < 0) throw new Error(`Could not extract ${startName}.`);
   const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(`${source.slice(start, end)}${ending}`);
   return new Function(...Object.keys(scope), code)(...Object.values(scope)) as T;
@@ -42,11 +42,9 @@ function storybook(id = 'components-example--ready') {
   };
   const listeners = new Map<string, ((data: unknown) => void)[]>();
   const microtasks: (() => void)[] = [];
-  const observe = extracted<() => void>('observeStorybook', 'settle', '\nreturn observeStorybook;', {
-    globalThis: global,
-    queueMicrotask: (callback: () => void) => microtasks.push(callback),
-  });
-  observe();
+  new Function('globalThis', 'queueMicrotask', `(${observeStorybook.toString()})();`)(global, (callback: () => void) =>
+    microtasks.push(callback),
+  );
   global.__STORYBOOK_ADDONS_CHANNEL__ = {
     on: (event: string, listener: (data: unknown) => void) =>
       listeners.set(event, [...(listeners.get(event) ?? []), listener]),
@@ -179,7 +177,10 @@ test('a Storybook finished render with error outcome is reported as a failed rev
       {
         join,
         screenshotFilename: (job: Job) => `${job.id}.${job.locale}.${job.theme}.png`,
-        navigateStory: async () => {
+        waitForRetirement: (operation: Promise<unknown>) => operation,
+        viewportHeight: 720,
+        navigateStory: async (_page: unknown, _id: string, url: string) => {
+          expect(new URL(url).searchParams.get('globals')).toContain('a11y.manual:!true');
           if (job.id === 'failed-play')
             story.emit('playFunctionThrewException', { message: 'Expected ready decoded blob preview' });
           story.finish(job.id === 'failed-play' ? 'error' : 'success');

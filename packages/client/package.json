@@ -22,6 +22,7 @@
     "@rezics/document": "workspace:*",
     "@rezics/editor": "workspace:*",
     "@rezics/filter": "workspace:*",
+    "@rezics/geo-contract": "workspace:*",
     "@rezics/money": "workspace:*",
     "@rezics/operations": "workspace:*",
     "@rezics/progress": "workspace:*",

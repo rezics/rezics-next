@@ -8,8 +8,11 @@ import type { WorkContext } from '../work/registry.ts';
 // Load the same permanent kind bindings even when Stripe is unconfigured.
 import './erasure-history.ts';
 import account from './erasure-account.sql';
+import type { BuyerPaymentMethodsRail } from './buyer-payment-methods.ts';
+import { eraseBuyerPaymentProfile } from './buyer-payment-profile-erasure.ts';
 import obligation from './erasure-obligation.sql';
 import proof from './erasure-proof.sql';
+import paymentProfileCustody from './erasure-payment-profile-custody.sql';
 import unsupportedProof from './erasure-unsupported-proof.sql';
 import initialize from './erasure-progress.sql';
 import read from './erasure-read.sql';
@@ -46,6 +49,8 @@ export const COMMERCE_CUSTODY_BLOCKER =
 export const NATIVE_TEST_ORDER_RETENTION_FIELDS = ['buyer_account_id', 'checkout_url', 'expires_at'] as const;
 export const NATIVE_TEST_ORDER_RETENTION_PURPOSE =
   'Finite native test retention of the exact original Checkout capability.';
+export const PAYMENT_PROFILE_ERASURE_BLOCKER =
+  'Test payment profile provider custody awaits exact Customer erasure evidence';
 export const ORDER_RETENTION_STORE = 'commerce.purchase_order_retained';
 export const ORDER_RETENTION_BLOCKER =
   'Order retention policy is not configured uniformly for every buyer order before the account barrier';
@@ -256,8 +261,20 @@ export async function prepareCommerceOrderRetention(pool: Pool, input: { orderId
   );
 }
 
-/** One committed, bounded page. No initiator, provider call, callback proof or fabricated Actor. */
-export async function advanceCommerceErasure(pool: Pool, accountId: string): Promise<Advance> {
+function withoutPaymentProfileBlocker(blocker: string | null): string | null | undefined {
+  if (blocker === PAYMENT_PROFILE_ERASURE_BLOCKER) return null;
+  const suffix = `; ${PAYMENT_PROFILE_ERASURE_BLOCKER}`;
+  return blocker?.endsWith(suffix) ? blocker.slice(0, -suffix.length) : undefined;
+}
+
+/** One bounded erasure page. Provider custody uses the tombstoned account's isolated test rail. */
+export async function advanceCommerceErasure(
+  pool: Pool,
+  accountId: string,
+  paymentProfiles?: BuyerPaymentMethodsRail,
+): Promise<Advance> {
+  const paymentErasure = paymentProfiles && (await eraseBuyerPaymentProfile(pool, accountId, paymentProfiles));
+  if (paymentErasure === 'more') return 'more';
   const route = routeForAccount(accountId);
   const key = { route, account_id: accountId };
   const result = await runCommand<Advance>(
@@ -282,7 +299,17 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
       if (!progress) throw new Error('Commerce erasure progress unavailable');
 
       if (progress.phase === 'none') return noEffect('none' as const);
-      if (progress.phase === 'pending') return noEffect('pending' as const);
+      const remainingBlocker = withoutPaymentProfileBlocker(progress.blocker);
+      const providerCustodyCleared =
+        remainingBlocker !== undefined &&
+        (await paymentProfileCustody.run(tx, key))?.hasProfile === false;
+      const updatedBlocker = providerCustodyCleared ? (remainingBlocker ?? COMMERCE_CUSTODY_BLOCKER) : progress.blocker;
+      const erasedAccountEvent = { type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } };
+      if (progress.phase === 'pending') {
+        if (!providerCustodyCleared) return noEffect('pending' as const);
+        await checkpoint.run(tx, checkpointInput(key, progress, progress.cursor, 'pending', updatedBlocker));
+        return { value: 'pending' as const, events: [erasedAccountEvent] };
+      }
       if (progress.phase === 'retained') {
         const now = authoritativeTimeValue(time);
         if (progress.retentionExpiresAt !== null && instantMs(progress.retentionExpiresAt) <= instantMs(now)) {
@@ -303,6 +330,8 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
             );
             if (removed.length !== retained.length) throw new Error('Commerce retained-order purge was incomplete');
           }
+          // A profile-blocked hold did not receive an Access retention acknowledgement.
+          // Keep its original blocker while paging so no later page resolves an absent acknowledgement.
           const nextPhase =
             retained.length === 100
               ? 'retained'
@@ -311,14 +340,22 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
                 : 'resolve';
           await checkpoint.run(
             tx,
-            checkpointInput(key, progress, retained.at(-1)?.id ?? progress.cursor, nextPhase, progress.blocker),
+            checkpointInput(
+              key,
+              progress,
+              retained.at(-1)?.id ?? progress.cursor,
+              nextPhase,
+              nextPhase === 'retained' ? progress.blocker : updatedBlocker,
+            ),
           );
           return {
             value: nextPhase === 'retained' ? ('more' as const) : nextPhase,
             events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
           };
         }
-        return noEffect('retained' as const);
+        if (!providerCustodyCleared) return noEffect('retained' as const);
+        await checkpoint.run(tx, checkpointInput(key, progress, progress.cursor, 'retained', updatedBlocker));
+        return { value: 'retained' as const, events: [erasedAccountEvent] };
       }
       if (progress.phase === 'resolve') return noEffect('resolve' as const);
 
@@ -393,6 +430,11 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
       if (progress.phase === 'orders') {
         const unsupported = row<UnsupportedRow>(await unsupportedProof.run(tx, key));
         let blocker = unsupported?.unsupportedData ? FINANCIAL_ERASURE_BLOCKER : progress.blocker;
+        const paymentProfile = await paymentProfileCustody.run(tx, key);
+        const withPaymentProfileCustody = (financialBlocker: string | null) =>
+          paymentProfile?.hasProfile
+            ? [financialBlocker, PAYMENT_PROFILE_ERASURE_BLOCKER].filter(Boolean).join('; ')
+            : financialBlocker;
         const orders = listed<OrderPageRow>(await pageOrders.run(tx, { ...key, after: progress.cursor }));
         if (orders.length === 0) {
           if (!progress.hadData) {
@@ -402,6 +444,7 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
               events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
             };
           }
+          blocker = withPaymentProfileCustody(blocker);
           const nextPhase = blocker && progress.retentionStore === null ? 'pending' : 'retained';
           await checkpoint.run(
             tx,
@@ -476,7 +519,8 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
             throw new Error('Commerce exact-order retention minimization was incomplete');
         }
         const full = orders.length === 100;
-        const finalBlocker = blocker ?? (progress.blocker === ORDER_RETENTION_BLOCKER ? progress.blocker : null);
+        const financialBlocker = blocker ?? (progress.blocker === ORDER_RETENTION_BLOCKER ? progress.blocker : null);
+        const finalBlocker = full ? financialBlocker : withPaymentProfileCustody(financialBlocker);
         const nextPhase = full
           ? 'orders'
           : finalBlocker !== null && retainedPolicy.retentionStore === null
@@ -551,16 +595,22 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
       if (progress.blocker !== blocker) await changeProgress(pool, accountId, 'pending', blocker);
     }
   }
+  // Allow the existing durable step to retry a transport failure after independent financial cleanup.
+  if (result.value === 'pending' && paymentErasure === 'provider_unavailable')
+    throw new Error('Payment profile provider erasure temporarily unavailable');
   return result.value;
 }
 
-export function registerCommerceErasure({ pool, client, addEffects }: WorkContext) {
-  const advance = DBOS.registerStep((accountId: string) => advanceCommerceErasure(pool, accountId), {
-    name: 'commerce.erasure.advance',
-    retriesAllowed: true,
-    maxAttempts: 5,
-    intervalSeconds: 1,
-  });
+export function registerCommerceErasure({ pool, client, addEffects }: WorkContext, paymentProfiles?: BuyerPaymentMethodsRail) {
+  const advance = DBOS.registerStep(
+    (accountId: string) => advanceCommerceErasure(pool, accountId, paymentProfiles),
+    {
+      name: 'commerce.erasure.advance',
+      retriesAllowed: true,
+      maxAttempts: 5,
+      intervalSeconds: 1,
+    },
+  );
   const retentionDeadline = DBOS.registerStep(
     async (accountId: string) => {
       const route = routeForAccount(accountId);
