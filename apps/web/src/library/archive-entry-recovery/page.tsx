@@ -30,6 +30,8 @@ import { ArchiveEntryRecordLayout, ArchiveEntryWorkspace } from './entry-workspa
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ArchiveReviewItem, ArchiveRow } from './native';
+import { recoverySelectionLimit } from './selection';
+import { TransferPreview } from './transfer-preview';
 import type { RecoveryBinding } from './visit';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
@@ -130,7 +132,8 @@ export function ArchiveEntryRecoveryView({
   const state = snapshot?.state;
   const review = state?.review;
   const displayedRows = new Map<number, ArchiveRow>(state?.page?.rows.map((row) => [row.ordinal, row]) ?? []);
-  const confirmed = !!review && confirmation === review;
+  const reviewCurrent = snapshot?.reviewCurrent === true;
+  const confirmed = !!review && reviewCurrent && confirmation === review;
   const phase = state?.phase ?? 'idle';
   const locked = ['applying', 'uncertain', 'recoverable', 'cancelling'].includes(phase);
   const terminal = ['cancelled', 'expired'].includes(phase);
@@ -138,6 +141,14 @@ export function ArchiveEntryRecoveryView({
   const previewBusy = busy || phase === 'cancelling';
   const uploadLocked = busy || locked || snapshot?.uploadUncertain;
   const hasUpload = !!state?.upload;
+  const selectedCount = snapshot?.selectedCount ?? 0;
+  const inspectionOnly = snapshot?.inspectionOnly ?? [];
+  const selectedOrdinals = new Set([
+    ...(state?.choices.map(({ ordinal }) => ordinal) ?? []),
+    ...inspectionOnly.map(({ ordinal }) => ordinal),
+  ]);
+  const selectionBlocked = (ordinal: number) =>
+    busy || locked || (selectedCount >= recoverySelectionLimit && !selectedOrdinals.has(ordinal));
   // Disclosure follows native evidence; it owns no selection, confirmation or command lifecycle.
   const uploadId = state?.upload?.id;
   const reviewStamp =
@@ -571,60 +582,60 @@ export function ArchiveEntryRecoveryView({
               </>
             }
             operation={
-              supportedRecoverySection(row.section) &&
-              !['unsupported', 'applying', 'acknowledged'].includes(row.status) ? (
-                row.section === 'annotations' ? (
-                  <AnnotationMappingForm
-                    key={row.ordinal + ':' + state!.upload!.id}
-                    row={row}
-                    disabled={
-                      busy ||
-                      locked ||
-                      (state!.choices.length >= 20 && !state!.choices.some((c) => c.ordinal === row.ordinal))
-                    }
-                    onChoose={(choice) => journey!.choose(choice)}
-                  />
-                ) : row.section === 'journals' ? (
-                  <JournalMappingForm
-                    key={row.ordinal + ':' + state!.upload!.id}
-                    row={row}
-                    disabled={
-                      busy ||
-                      locked ||
-                      (state!.choices.length >= 20 && !state!.choices.some((c) => c.ordinal === row.ordinal))
-                    }
-                    onChoose={(choice) => journey!.choose(choice)}
-                  />
-                ) : row.section === 'provenance' ? (
-                  <ObservationMappingForm
-                    key={row.ordinal + ':' + state!.upload!.id}
-                    row={row}
-                    disabled={
-                      busy ||
-                      locked ||
-                      (state!.choices.length >= 20 && !state!.choices.some((c) => c.ordinal === row.ordinal))
-                    }
-                    onChoose={(choice) => journey!.choose(choice)}
-                  />
+              <>
+                {supportedRecoverySection(row.section) &&
+                !['unsupported', 'applying', 'acknowledged'].includes(row.status) ? (
+                  row.section === 'annotations' ? (
+                    <AnnotationMappingForm
+                      key={row.ordinal + ':' + state!.upload!.id}
+                      row={row}
+                      disabled={selectionBlocked(row.ordinal)}
+                      onChoose={(choice) => journey!.choose(choice)}
+                    />
+                  ) : row.section === 'journals' ? (
+                    <JournalMappingForm
+                      key={row.ordinal + ':' + state!.upload!.id}
+                      row={row}
+                      disabled={selectionBlocked(row.ordinal)}
+                      onChoose={(choice) => journey!.choose(choice)}
+                    />
+                  ) : row.section === 'provenance' ? (
+                    <ObservationMappingForm
+                      key={row.ordinal + ':' + state!.upload!.id}
+                      row={row}
+                      disabled={selectionBlocked(row.ordinal)}
+                      onChoose={(choice) => journey!.choose(choice)}
+                    />
+                  ) : (
+                    <MappingForm
+                      key={row.ordinal + ':' + state!.upload!.id}
+                      row={row}
+                      disabled={selectionBlocked(row.ordinal)}
+                      onChoose={(choice) => journey!.choose(choice)}
+                    />
+                  )
                 ) : (
-                  <MappingForm
-                    key={row.ordinal + ':' + state!.upload!.id}
-                    row={row}
-                    disabled={
-                      busy ||
-                      locked ||
-                      (state!.choices.length >= 20 && !state!.choices.some((choice) => choice.ordinal === row.ordinal))
-                    }
-                    onChoose={(choice) => journey!.choose(choice)}
-                  />
-                )
-              ) : (
-                <p>
-                  {row.section === 'provenance'
-                    ? m.library_archive_personal_observation_evidence()
-                    : m.library_archive_entry_retained()}
-                </p>
-              )
+                  <p>
+                    {row.section === 'provenance'
+                      ? m.library_archive_personal_observation_evidence()
+                      : m.library_archive_entry_retained()}
+                  </p>
+                )}
+                {!selectedOrdinals.has(row.ordinal) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={control}
+                    disabled={selectionBlocked(row.ordinal)}
+                    onClick={(event) => {
+                      if (event.detail === 0) beginFocusIntent('records', event.currentTarget);
+                      journey!.inspect(row);
+                    }}
+                  >
+                    {m.library_archive_preflight_inspect({ ordinal: row.ordinal })}
+                  </Button>
+                ) : null}
+              </>
             }
           />
         ))}
@@ -635,7 +646,7 @@ export function ArchiveEntryRecoveryView({
           data-archive-focus-trigger="true"
           onClick={(event) => showArea('review', event.currentTarget)}
         >
-          {m.library_archive_entry_selected({ count: state!.choices.length })}
+          {m.library_archive_entry_selected({ count: selectedCount })}
         </Button>
       </section>
     ) : null;
@@ -652,7 +663,7 @@ export function ArchiveEntryRecoveryView({
           tabIndex={-1}
           className="text-xl font-semibold focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {m.library_archive_entry_selected({ count: state!.choices.length })}
+          {m.library_archive_entry_selected({ count: selectedCount })}
         </h2>
         <p>{m.library_archive_entry_assignment_help()}</p>
         <p>{m.library_archive_entry_confirmation_help()}</p>
@@ -679,12 +690,52 @@ export function ArchiveEntryRecoveryView({
             />
           );
         })}
+        {inspectionOnly.length > 0 ? (
+          <ImportBatchList>
+            {inspectionOnly.map(({ ordinal, section }) => (
+              <ImportBatchItem
+                key={ordinal}
+                title={
+                  <>
+                    {sectionLabel(section)} · <code>{ordinal}</code>
+                  </>
+                }
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  disabled={busy || locked}
+                  onClick={() => journey!.unselect(ordinal)}
+                >
+                  {m.library_archive_entry_unselect({ ordinal })}
+                </Button>
+              </ImportBatchItem>
+            ))}
+          </ImportBatchList>
+        ) : null}
         <Button
           type="button"
           variant="outline"
           className={control}
-          disabled={busy || locked || state!.choices.length === 0}
-          onClick={(event) => actWithFocus('review', event.currentTarget, journey!.review())}
+          disabled={busy || locked || selectedCount === 0}
+          onClick={(event) => {
+            setConfirmation(null);
+            actWithFocus('review', event.currentTarget, journey!.preflight());
+          }}
+        >
+          {m.library_archive_preflight_run()}
+        </Button>
+        {snapshot?.preflightUnavailable ? <p role="alert">{m.library_archive_preflight_failed()}</p> : null}
+        {snapshot?.preflight ? <TransferPreview preview={snapshot.preflight} /> : null}
+        <Button
+          type="button"
+          variant="outline"
+          className={control}
+          disabled={busy || locked || !snapshot?.canReview}
+          onClick={(event) => {
+            if (journey!.snapshot().canReview) actWithFocus('review', event.currentTarget, journey!.review());
+          }}
         >
           {m.library_archive_entry_review()}
         </Button>
@@ -708,8 +759,15 @@ export function ArchiveEntryRecoveryView({
               <input
                 type="checkbox"
                 checked={confirmed}
-                disabled={busy || locked}
-                onChange={(event) => setConfirmation(event.currentTarget.checked ? review : null)}
+                disabled={busy || locked || !reviewCurrent}
+                onChange={(event) => {
+                  const current = journey!.snapshot();
+                  setConfirmation(
+                    event.currentTarget.checked && current.reviewCurrent && current.state?.review === review
+                      ? review
+                      : null,
+                  );
+                }}
               />
               {m.library_archive_entry_confirm()}
             </label>
@@ -719,6 +777,8 @@ export function ArchiveEntryRecoveryView({
               className={control}
               disabled={busy || locked || !confirmed}
               onClick={() => {
+                const current = journey!.snapshot();
+                if (!confirmed || !current.reviewCurrent || current.state?.review !== review) return;
                 setConfirmation(null);
                 act(journey!.apply());
               }}

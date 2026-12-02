@@ -9,9 +9,11 @@ type Data<Call extends (...args: never[]) => unknown> = NonNullable<
 >;
 export type NativeArchiveStatus = Data<ArchiveOwner['get']>;
 export type NativeArchivePreview = Data<ArchiveOwner['preview']['get']>;
+export type NativeArchivePreflight = Data<ArchiveOwner['preflight']['post']>;
 export type NativeArchiveResults = Data<ArchiveOwner['results']['get']>;
 export type NativeArchiveReview = Data<ArchiveOwner['review']['patch']>;
 export type NativeArchiveApply = Data<ArchiveOwner['apply']['post']>;
+export type ArchivePreflightItem = Parameters<ArchiveOwner['preflight']['post']>[0]['items'][number];
 export type ArchiveReviewItem = Parameters<ArchiveOwner['review']['patch']>[0]['items'][number];
 export type ArchiveConfirmation = Parameters<ArchiveOwner['apply']['post']>[0];
 export type ArchiveRow = NativeArchivePreview['records'][number];
@@ -74,6 +76,9 @@ export function archiveRecoveryNative(client: KernelClient, authorization: strin
       return receive(() =>
         client.libraryArchiveMerges({ id }).preview.get({ ...options(signal), query: { after, limit: 100 } }),
       );
+    },
+    preflight(id: string, items: ArchivePreflightItem[], signal?: AbortSignal) {
+      return receive(() => client.libraryArchiveMerges({ id }).preflight.post({ items }, options(signal)));
     },
     review(id: string, items: ArchiveReviewItem[], signal?: AbortSignal) {
       return receive(() => client.libraryArchiveMerges({ id }).review.patch({ items }, options(signal)));

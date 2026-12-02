@@ -73,15 +73,20 @@ or chooses a current private label ID or validated creation using its archived n
 Subject and exact existing Entry incarnation; journal rows require a current Subject and one explicit existing
 non-retired Session. Equal names,
 archived IDs, titles and dates never supply mappings. Native review compares current values with archived evidence.
-Personal fields start as preserve; set and clear are deliberate field-level choices. Label mappings must be reviewed
-before assignments; a created label must be acknowledged before reviewing its assignments. The shared selection is
-bounded to twenty rows across branches and page navigation.
+Personal fields start as preserve. Set and clear are deliberate field-level choices. Review label mappings before
+assignments and wait for acknowledgement of a created label before reviewing its assignments.
 
-The selected choices and returned ordinal, status and `reviewRevision` appear together. The displayed preview also
-shows its exact native review, including current conflicts. Explicit confirmation binds the returned revisions; a
-review refresh or selection edit clears confirmation. A changed current revision/incarnation produces fresh native
-conflict and requires a new review and explicit confirmation for unstarted effects. Accepted rows can be unselected
-before reviewing the remaining work; a native acknowledged row is never refreshed or reapplied as a new choice.
+One explicit selection holds at most twenty original archive ordinals across branches and page navigation.
+Submitted mappings and records selected for inspection share this limit. **Preview conflicts** runs a read-only
+check on the current owner's admitted upload. It reports each selected original ordinal, including unmatched
+and unsupported records selected for inspection. Selection, mapping or upload changes retire the preview and
+discard any stale reply. Preview keeps the draft mappings, field choices and current values.
+
+**Save review** sends only eligible mappings to native review. The selected choices and returned
+ordinal, status and `reviewRevision` appear together. Apply requires a separate explicit confirmation of the
+returned revisions. A review refresh or selection edit clears confirmation. Native currentness checks still run
+at apply. A changed current revision or incarnation requires a new review and explicit confirmation for unstarted
+effects. You can unselect accepted rows before reviewing the remaining work. A new review covers unstarted effects.
 
 Preview and result readers keep independent numeric `after` paths. Each keeps its current coordinate, at most eight
 admitted predecessor coordinates, and one staged target; a failed read leaves the displayed page and predecessor
@@ -122,10 +127,11 @@ functions return `private, no-store`; archive values never enter query caches or
 
 ## Bounds and verification
 
-One native preview/result acquisition reads P+1 complete retained rows (P≤100); review/apply selects R≤20 across
-entries, labels, assignments, annotations, journals and source observations. The
-120,000-byte record cap does not bound the full response: every preview row also includes review JSON and revision,
-and results include native result JSON. The composed maximum is the UTF-8 size of the complete native envelope,
+One native archive-page preview/result acquisition reads P+1 complete retained rows (P≤100). A conflict preview
+submits one explicit selection of R≤20, including mapped and inspection-only records. Native review and apply
+operate on eligible mappings from that selection across entries, labels, assignments, annotations, journals and
+source observations. The 120,000-byte cap covers each record. Preview rows also carry review JSON and its revision,
+and results carry native result JSON. The composed maximum is the UTF-8 size of the complete native envelope,
 including coverage, escaped evidence/review/results and punctuation. The native producer's precise caller formula
 and remaining native costs are owned by [Bounds and verification](../../../../docs/library-archive-merge.md#bounds-and-verification).
 Decision: keep independent preview and result coordinates inside the mounted visit, with eight predecessor offsets
@@ -164,3 +170,4 @@ request-free navigation, retained form nodes/drafts, unchanged confirmation on r
 uncertain result inspection, exact original retry after cancellation, evidence expiry and retirement. Existing native
 reader/selection/retry assertions remain unchanged. Source delivery runs formatting and `git diff --check` only;
 compiler, test execution, build, browser and native acceptance remain unverified until the separate verifier runs them.
+Browser verification of the conflict preview with a real completed export and re-import remains deferred.

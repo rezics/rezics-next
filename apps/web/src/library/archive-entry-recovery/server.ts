@@ -38,6 +38,7 @@ function validate(input: unknown): Input {
     'upload',
     'status',
     'preview',
+    'preflight',
     'review',
     'apply',
     'results',
@@ -85,6 +86,8 @@ export const archiveRecoveryCall = createServerFn({ method: 'POST' })
         return port.status(...data.args);
       case 'preview':
         return port.preview(...data.args);
+      case 'preflight':
+        return port.preflight(...data.args);
       case 'review':
         return port.review(...data.args);
       case 'apply':
