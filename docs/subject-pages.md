@@ -202,7 +202,9 @@ and public collections. More → Book language offers admitted synopsis language
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
 excerpt. Book Overview links to the canonical Reviews view after the window. Review title search opens that view and
-starts a fresh review window in the current place. Reviews use unboxed rows, a linked title, and the shared feed
+starts a fresh review window in the current place. When an admitted rating criterion is available, Filters uses its
+native query and retains any title search. The review card supplies author identity, media and permitted actions.
+Reviewer totals, a follow target and reader-assigned review tags are outside that card read. Reviews use unboxed rows, a linked title, and the shared feed
 engagement bar. The bar reads reactions and comment counts from the same native card. Write controls follow that card's
 current advice.
 

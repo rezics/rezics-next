@@ -157,7 +157,7 @@ function threadAt(
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,
   };
-  return member && primary && kind === 'review' && index === 0 ? withShowcaseReviewReport(row) : row;
+  return primary && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
 }
 const collectionMembers = [game.id, gameId(71), gameId(72)];
 function collections() {

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
+import { cn } from '@rezics/ui/utils';
 import { Star } from 'lucide-react';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../../document-body';
@@ -32,35 +33,38 @@ function ReviewPassage({
     ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n\n', plain: true })
     : { text: thread.summary, complete: !thread.reviewBodyTruncated };
   const previewRef = useRef<HTMLParagraphElement>(null);
-  const [fits, setFits] = useState(false);
+  const [clipped, setClipped] = useState<boolean>();
   const canFit = text.complete && !retainDisclosure;
   useLayoutEffect(() => {
     const preview = previewRef.current;
-    if (!preview || !canFit) return;
+    if (!preview) return;
     const measure = () => {
       // The shared disclosure hides this node while open. Keep its last visible measurement.
-      if (preview.clientWidth > 0) setFits(preview.scrollHeight <= preview.clientHeight + 1);
+      if (preview.clientWidth > 0) setClipped(preview.scrollHeight > preview.clientHeight + 1);
     };
     measure();
     if (typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver(measure);
     observer.observe(preview);
     return () => observer.disconnect();
-  }, [canFit, text.text]);
+  }, [text.text]);
   const options = { locale: locale as never };
   return (
     <NativeTextDisclosure
       lang={thread.nativeCard?.presentation?.language ?? undefined}
       moreLabel={m.subject_summary_expand({}, options)}
       lessLabel={m.subject_summary_collapse({}, options)}
-      className={canFit && fits ? '[&>details:not([open])]:hidden' : undefined}
+      className={canFit && clipped === false ? '[&>details:not([open])]:hidden' : undefined}
       preview={
         text.text ? (
           <p
             ref={previewRef}
             data-content-item-slot="preview"
             data-slot="subject-review-excerpt"
-            className="line-clamp-6 max-w-prose text-base leading-relaxed whitespace-pre-line wrap-anywhere text-foreground"
+            className={cn(
+              'line-clamp-6 max-w-prose text-base leading-relaxed whitespace-pre-line wrap-anywhere text-foreground',
+              clipped && '[mask-image:linear-gradient(to_bottom,black_91%,transparent)]',
+            )}
           >
             {text.text}
           </p>
