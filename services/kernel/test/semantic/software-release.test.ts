@@ -143,7 +143,7 @@ test('normal candidate adoption publishes independent software licenses and re-d
     { statement: cited(current, wrongType.id, '/wrong-type') },
     discoveryKey(),
   );
-  expect(invalid.status).toBe(422);
+  expect(body(invalid, 400).errors).toContainEqual({ pointer: '/statement/value/content', code: 'out_of_range' });
   const noCitation = await fixture.request(
     'editor',
     'POST',
@@ -151,5 +151,5 @@ test('normal candidate adoption publishes independent software licenses and re-d
     { statement: snak(license, 'MIT') },
     discoveryKey(),
   );
-  expect(noCitation.status).toBe(422);
+  expect(body(noCitation, 400).errors).toContainEqual({ pointer: '/statement/references', code: 'required' });
 }, 180_000);
