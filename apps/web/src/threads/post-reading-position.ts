@@ -5,7 +5,49 @@ type Bookmark = {
   y: number;
   scrollers: { element: HTMLElement; x: number; y: number }[];
   focus: HTMLElement | null;
+  focusWasVisible: boolean;
 };
+
+/** Check the focused inline fragments against the viewport and any intervening scrollports. */
+function hasVisibleFragment(target: HTMLElement, window: Window) {
+  const viewport = window.visualViewport;
+  let left = viewport?.offsetLeft ?? 0;
+  let top = viewport?.offsetTop ?? 0;
+  let right = left + (viewport?.width ?? window.innerWidth);
+  let bottom = top + (viewport?.height ?? window.innerHeight);
+  const document = target.ownerDocument;
+  const clips = /^(auto|scroll|hidden|clip)$/u;
+  for (
+    let parent = target.parentElement;
+    parent && parent !== document.documentElement;
+    parent = parent.parentElement
+  ) {
+    if (parent === document.scrollingElement) continue;
+    const style = window.getComputedStyle(parent);
+    const clipX = clips.test(style.overflowX);
+    const clipY = clips.test(style.overflowY);
+    if (!clipX && !clipY) continue;
+    const box = parent.getBoundingClientRect();
+    if (clipX) {
+      const start = box.left + parent.clientLeft;
+      left = Math.max(left, start);
+      right = Math.min(right, start + parent.clientWidth);
+    }
+    if (clipY) {
+      const start = box.top + parent.clientTop;
+      top = Math.max(top, start);
+      bottom = Math.min(bottom, start + parent.clientHeight);
+    }
+  }
+  for (const rect of target.getClientRects()) {
+    if (
+      Math.max(left, rect.left) < Math.min(right, rect.right) &&
+      Math.max(top, rect.top) < Math.min(bottom, rect.bottom)
+    )
+      return true;
+  }
+  return false;
+}
 
 type FootnoteOrigin = {
   summaryId: string;
@@ -165,7 +207,15 @@ export class PostReadingPosition {
       const overflow = window.getComputedStyle(parent).overflowY;
       if (/auto|scroll/u.test(overflow)) scrollers.push({ element: parent, x: parent.scrollLeft, y: parent.scrollTop });
     }
-    this.opening = { window, x: window.scrollX, y: window.scrollY, scrollers, focus: this.readingFocus };
+    const focus = this.readingFocus;
+    this.opening = {
+      window,
+      x: window.scrollX,
+      y: window.scrollY,
+      scrollers,
+      focus,
+      focusWasVisible: this.live(focus) && hasVisibleFragment(focus, window),
+    };
     this.pending = null;
     return true;
   }
@@ -243,8 +293,11 @@ export class PostReadingPosition {
     }
     if (!this.isCurrent()) return null;
     bookmark.window.scrollTo({ left: bookmark.x, top: bookmark.y, behavior: 'instant' });
-    if (this.live(bookmark.focus)) bookmark.focus.focus({ preventScroll: true });
-    else this.focusReader();
+    if (this.live(bookmark.focus)) {
+      if (bookmark.focusWasVisible && !hasVisibleFragment(bookmark.focus, bookmark.window))
+        this.scrollAndFocus(bookmark.focus);
+      else bookmark.focus.focus({ preventScroll: true });
+    } else this.focusReader();
     return this.isCurrent() ? 'returned' : null;
   }
 }

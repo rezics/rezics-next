@@ -1,6 +1,13 @@
 {
   "reports": [
     {
+      "path": "docs/research/reader-reflow-return-astra.md",
+      "topic": "reader-reflow-return",
+      "researcher": "gpt-6.2-astra",
+      "state": "adopted",
+      "decision": "apps/web/src/threads/README.md#published-post-sections"
+    },
+    {
       "path": "docs/research/inbox-notice-continuation-astra.md",
       "topic": "inbox-notice-continuation",
       "researcher": "gpt-6.2-astra",

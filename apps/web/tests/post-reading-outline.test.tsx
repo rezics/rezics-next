@@ -4,15 +4,21 @@ import { act, StrictMode, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromMarkdown, fromPlainText, parseDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
 import * as start from '../.storybook/react-start';
-import * as outlines from '../src/threads/post-reading-outline';
-import { PostReadingBody } from '../src/threads/post-reading-body';
 import { PostReadingPosition } from '../src/threads/post-reading-position';
 import { preparedPostReading } from '../src/stories/post-reading-fixtures';
+import { installPostReadingDom } from './post-reading-dom';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-afterAll(() => mock.restore());
+const dom = installPostReadingDom();
+const outlines = await import('../src/threads/post-reading-outline');
+const references = await import('../src/threads/post-reference-list');
+const { PostReadingBody } = await import('../src/threads/post-reading-body');
+afterAll(async () => {
+  await dom.restore();
+  mock.restore();
+});
 const snapshot = (content: DocumentNode[]) =>
   parseDocument({
     version: 'rezics-document-v1',
@@ -97,43 +103,31 @@ test('existing admission still rejects oversized and over-depth snapshots before
   const image = mock(() => <span>Admitted image</span>);
   renderToStaticMarkup(
     <PostReadingBody
-      document={snapshot([{ type: 'image', attrs: { src: 'native-id', alt: 'Original alt' } }])}
+      document={snapshot([{ type: 'image', attrs: { id: 'image-block', src: 'native-id', alt: 'Original alt' } }])}
       renderImage={image}
     />,
   );
-  expect(image).toHaveBeenCalledWith({ mediaId: 'native-id', alt: 'Original alt' });
+  expect(image).toHaveBeenCalledWith({
+    id: 'image-block',
+    src: 'native-id',
+    mediaId: 'native-id',
+    alt: 'Original alt',
+    title: null,
+    width: null,
+    height: null,
+    conceal: false,
+  });
 });
 
 test('mounted published reader jumps, dismisses, returns and retires current/revision/viewer targets without requests', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/#post-retained', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    location: window.location,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
+  const { window } = dom;
+  // The shared harness stubs scrollTo. This journey observes Happy DOM's real scroll offsets.
+  Reflect.deleteProperty(window, 'scrollTo');
   const prior = new Map(
-    [...Object.keys(globals), 'fetch', 'IntersectionObserver'].map((key) => [
-      key,
-      Object.getOwnPropertyDescriptor(globalThis, key),
-    ]),
+    ['scrollTo', 'fetch', 'IntersectionObserver'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
   );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  Object.defineProperty(globalThis, 'scrollTo', { configurable: true, value: window.scrollTo.bind(window) });
   const network = mock(() => {
     throw new Error('Sections must not fetch');
   });
@@ -204,7 +198,7 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
       await user.click(element);
     });
   };
-  const projection = spyOn(outlines, 'projectReadingOutline');
+  const projection = spyOn(references, 'projectPostReading');
   try {
     await act(async () =>
       root.render(
@@ -213,7 +207,7 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
         </QueryClientProvider>,
       ),
     );
-    const reading = () => host.querySelector<HTMLElement>('[data-slot="post-reading-body"]')!;
+    const reading = () => host.querySelector<HTMLElement>('[data-slot="post-reading-body"][tabindex="-1"]')!;
     const originalTargets = Array.from(reading().querySelectorAll<HTMLHeadingElement>('h1,h2,h3'));
     const margins: string[] = [];
     const scrolls = originalTargets.map((target) => {
@@ -238,13 +232,16 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     expect(window.location.hash).toBe('#post-retained');
     await click(button(m.post_sections_return()));
     expect(scrollBack).toHaveBeenLastCalledWith({ left: 0, top: 310, behavior: 'instant' });
-    expect(window.document.activeElement).toBe(reading());
+    expect(window.document.activeElement === reading()).toBe(true);
     expect(button(m.post_sections_return())).toBeUndefined();
     await click(button(m.post_sections_title()));
     await act(async () => {
       await user.keyboard('{Escape}');
     });
-    expect(window.document.activeElement).toBe(button(m.post_sections_title()));
+    const closingDialog = window.document.querySelector('[role="dialog"]');
+    if (closingDialog)
+      await act(async () => closingDialog.dispatchEvent(new window.Event('transitionend', { bubbles: true })));
+    expect(window.document.activeElement === button(m.post_sections_title())).toBe(true);
     expect(projection.mock.calls.length).toBe(projected);
     // The live renderer, rather than opening Sections, supplies disclosure changes.
     const revealButtons = Array.from(reading().querySelectorAll('button')).filter(
@@ -307,11 +304,130 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    await window.happyDOM.close();
     for (const [key, descriptor] of prior) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);
     }
+  }
+});
+
+test.each([
+  { name: 'reveal the link after zoom clips it', startX: 90, after: [[90, 305]], viewportHeight: 260, reveal: true },
+  {
+    name: 'reveal wrapped text clipped on both sides',
+    startX: 90,
+    after: [
+      [285, 210],
+      [10, 230],
+    ],
+    reveal: true,
+  },
+  {
+    name: 'keep offsets when one wrapped line remains visible',
+    startX: 90,
+    after: [
+      [285, 210],
+      [70, 230],
+    ],
+    reveal: false,
+  },
+  {
+    name: 'keep offsets when the last focused link was already clipped',
+    startX: 285,
+    after: [[285, 210]],
+    reveal: false,
+  },
+])('Sections return must $name', async ({ startX, after, viewportHeight, reveal }) => {
+  const require = createRequire(import.meta.url);
+  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const window = new Window({ url: 'https://site.test/', width: 390, height: 640 });
+  const view = { offsetLeft: 0, offsetTop: 0, width: 390, height: 640 };
+  Object.defineProperty(window, 'visualViewport', { configurable: true, value: view });
+  const scrollport = window.document.createElement('div');
+  scrollport.style.overflowX = 'auto';
+  scrollport.style.overflowY = 'auto';
+  const clip = new window.DOMRect(60, 140, 220, 280);
+  scrollport.getBoundingClientRect = () => clip;
+  Object.defineProperties(scrollport, { clientWidth: { value: clip.width }, clientHeight: { value: clip.height } });
+  const root = window.document.createElement('article');
+  const body = window.document.createElement('section');
+  body.dataset.slot = 'document-body';
+  const link = window.document.createElement('a');
+  link.href = '/source';
+  link.textContent = 'Original reading position';
+  const heading = window.document.createElement('h2');
+  heading.tabIndex = -1;
+  body.append(link, heading);
+  root.append(body);
+  scrollport.append(root);
+  window.document.body.append(scrollport);
+
+  // The line boxes are in viewport coordinates at the saved window and scrollport offsets.
+  window.scrollTo({ top: 310 });
+  scrollport.scrollTo({ left: 30, top: 60 });
+  let lines = [[startX, 210]];
+  const fragments = (): DOMRect[] =>
+    lines.map(
+      ([x, y]) =>
+        new window.DOMRect(
+          x! + 30 - scrollport.scrollLeft,
+          y! + 60 - scrollport.scrollTop + 310 - window.scrollY,
+          35,
+          18,
+        ),
+    );
+  link.getClientRects = fragments;
+  link.getBoundingClientRect = () => {
+    const rects = fragments();
+    const x = Math.min(...rects.map((rect) => rect.left));
+    const y = Math.min(...rects.map((rect) => rect.top));
+    return new window.DOMRect(
+      x,
+      y,
+      Math.max(...rects.map((rect) => rect.right)) - x,
+      Math.max(...rects.map((rect) => rect.bottom)) - y,
+    );
+  };
+  const linkVisible = () =>
+    fragments().some(
+      (rect) =>
+        rect.left < clip.right &&
+        rect.right > clip.left &&
+        rect.top < Math.min(clip.bottom, view.height) &&
+        rect.bottom > clip.top,
+    );
+  const revealLink = mock(() => {
+    const first = fragments()[0]!;
+    scrollport.scrollTo({ left: scrollport.scrollLeft + first.left - 90, top: scrollport.scrollTop + first.top - 210 });
+  });
+  link.scrollIntoView = revealLink;
+  heading.scrollIntoView = () => {
+    window.scrollTo({ top: 700 });
+    scrollport.scrollTo({ left: 10, top: 400 });
+  };
+  const position = new PostReadingPosition();
+  try {
+    position.setRoot(root);
+    position.connect();
+    position.bind(0, heading);
+    link.focus();
+    position.rememberFocus(link);
+    expect(linkVisible()).toBe(startX === 90);
+    expect(position.open()).toBe(true);
+    expect(position.choose(0)).toBe(true);
+    expect(position.complete()).toBe('jumped');
+    expect(window.document.activeElement).toBe(heading);
+    lines = after;
+    if (viewportHeight) view.height = viewportHeight;
+    expect(position.requestReturn()).toBe(true);
+    expect(position.complete()).toBe('returned');
+    expect(window.document.activeElement).toBe(link);
+    expect(linkVisible()).toBe(startX === 90);
+    expect(revealLink).toHaveBeenCalledTimes(reveal ? 1 : 0);
+    if (!reveal) expect([window.scrollY, scrollport.scrollLeft, scrollport.scrollTop]).toEqual([310, 30, 60]);
+  } finally {
+    position.retire();
+    await window.happyDOM.close();
   }
 });
 
