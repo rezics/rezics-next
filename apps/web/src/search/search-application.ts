@@ -254,11 +254,17 @@ async function readSearch(
     .map(({ property }) => ({ property, size: 10 }));
   let facetResult: FacetState | undefined;
   if (body && (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) && requestedFacets.length) {
+    // The type picker uses released definitions. Native type options only back an existing type facet selection.
+    // Keep the current admission request and the same remaining properties in the bounded public batch.
+    const options =
+      !requiresCurrentReader && requestedFacets.length > 1 && !data.facetValues.type?.length
+        ? requestedFacets.filter(({ property }) => property !== 'type')
+        : requestedFacets;
     try {
       const optionRequest = scopedRefinementRequests(
         withoutResourceLanguageSelection(queryState),
         adapters.requestLanguages(data.locale),
-        requestedFacets,
+        options,
       );
       if (optionRequest.facets)
         facetResult = await readFacetPage(optionRequest.facets, (request) =>
