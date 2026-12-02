@@ -1,10 +1,9 @@
-import type { KernelClient } from '@rezics/client';
 import type { QueryClient } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { withVerificationDeadline } from '../../account-verification/deadline';
-import { configuredKernelOrigin, kernelClient } from '../../kernel/client';
+import { configuredKernelOrigin } from '../../kernel/client';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
@@ -24,23 +23,28 @@ export type PublicationSignalsReader = (
   signal: AbortSignal,
 ) => Promise<PublicationSignalsRead>;
 
+/** Bind the BFF to the native route while the generated Client is refreshed by its writer. */
 export async function readNativePublicationSignals(
-  client: KernelClient,
+  origin: string,
   authorization: string,
   input: PublicationSignalsInput,
   signal: AbortSignal,
+  fetcher: typeof fetch = fetch,
 ): Promise<PublicationSignalsPage> {
   try {
     return await withVerificationDeadline(async (deadline) => {
-      const response = await client.boards({ id: input.boardId }).moderation.publicationSignals.get({
+      const url = new URL(`/v1/boards/${encodeURIComponent(input.boardId)}/moderation/publicationSignals`, origin);
+      if (input.cursor) url.searchParams.set('cursor', input.cursor);
+      const response = await fetcher(url, {
         headers: { authorization },
-        query: input.cursor ? { cursor: input.cursor } : {},
-        fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: deadline,
       });
       if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
       if (response.status === 400 || response.status === 409) return { state: 'stale' };
       if (response.status !== 200) return { state: 'unavailable' };
-      return decodePublicationSignalsPage(response.data, input);
+      return decodePublicationSignalsPage(await response.json(), input);
     }, signal);
   } catch {
     return { state: 'unavailable' };
@@ -58,10 +62,11 @@ export const loadBoardPublicationSignals = createServerFn({ method: 'GET' })
       const authorization = viewerCredential(request);
       const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
       if (!readerOrigin || !authorization) return { page: { state: 'denied' } };
-      if (!configuredKernelOrigin()) return { readerOrigin, page: { state: 'unavailable' } };
+      const origin = configuredKernelOrigin();
+      if (!origin) return { readerOrigin, page: { state: 'unavailable' } };
       return {
         readerOrigin,
-        page: await readNativePublicationSignals(kernelClient(), authorization, data, request.signal),
+        page: await readNativePublicationSignals(origin, authorization, data, request.signal),
       };
     } catch {
       return { page: { state: 'unavailable' } };

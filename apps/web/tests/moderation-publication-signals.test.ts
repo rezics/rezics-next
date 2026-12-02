@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
 import { boardPublicationSignalsHref, decodePublicationSignalsPage } from '../src/moderation/publication-signals/model';
 import {
   preparePublicationSignalsRead,
@@ -71,13 +70,14 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
     });
   };
   const result = await readNativePublicationSignals(
-    createKernelClient('https://kernel.invalid', { fetch: fetcher }),
+    'https://kernel.invalid',
     'Bearer review-fixture',
     {
       boardId,
       cursor,
     },
     new AbortController().signal,
+    fetcher,
   );
   expect(result).toEqual({
     state: 'ready',
@@ -103,12 +103,11 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
 
 test('a denied native response does not publish response evidence', async () => {
   const result = await readNativePublicationSignals(
-    createKernelClient('https://kernel.invalid', {
-      fetch: async () => Response.json({ items: [row], nextCursor: 'opaque' }, { status: 404 }),
-    }),
+    'https://kernel.invalid',
     'Bearer review-fixture',
     { boardId },
     new AbortController().signal,
+    async () => Response.json({ items: [row], nextCursor: 'opaque' }, { status: 404 }),
   );
   expect(result).toEqual({ state: 'denied' });
 });
