@@ -1,0 +1,273 @@
+import {
+  geoBatchGet,
+  geoPlaceGet,
+  geoQuery,
+  isPlatformClosedError,
+  zoneReadPage,
+  type KernelClient,
+} from '@rezics/client';
+import { env } from 'cloudflare:workers';
+import { typeListGeoMatch } from '@rezics/composition';
+import type { GeoLocation } from '@rezics/geo-contract';
+import { kernelClient, type SessionEnv } from '../../kernel/client';
+import { requestLanguages } from '../../kernel/languages';
+import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
+import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow } from './model';
+import type { WebGeoRequest, WebGeoResult } from './transport';
+
+type GeoFailure = Exclude<GeoReply<never>, { state: 'ready' }>;
+type ConcreteLayer = Exclude<GeoLayer, 'all' | 'other'>;
+type Read = {
+  client: KernelClient;
+  locale: string;
+  fetch: { signal: AbortSignal; cache: 'no-store'; redirect: 'manual' };
+};
+
+const unavailable = { state: 'unavailable' } as const;
+const denied = { state: 'denied' } as const;
+const emptyPage: GeoPage = { items: [], next: null };
+const layerTypes: Record<ConcreteLayer, string[]> = {
+  cities: ['schema:City'],
+  areas: ['schema:AdministrativeArea', 'schema:Country'],
+  places: ['schema:Place', 'schema:MusicVenue'],
+  events: ['schema:Event', 'schema:MusicEvent'],
+};
+const concreteLayers: readonly ConcreteLayer[] = ['cities', 'areas', 'places', 'events'];
+const pageSize = 30;
+
+function ready<Data>(data: Data): GeoReply<Data> {
+  return { state: 'ready', data };
+}
+
+function failed(status: unknown): GeoFailure {
+  return status === 401 || status === 403 ? denied : unavailable;
+}
+
+function displayLayer(type: string): GeoRow['kind'] {
+  return concreteLayers.find((layer) => layerTypes[layer].includes(type)) ?? 'other';
+}
+
+function mapRow(location: GeoLocation, distanceMeters?: number): GeoRow | undefined {
+  if (!location.subject) return;
+  return {
+    id: location.versionId,
+    subjectId: location.subjectId,
+    label: location.subject.label || location.subjectId,
+    kind: displayLayer(location.subject.type),
+    geometry: location.geometry,
+    ...(distanceMeters === undefined ? {} : { distanceMeters }),
+  };
+}
+
+async function readBatch(read: Read, subjectIds: string[]): Promise<GeoReply<Map<string, GeoLocation>>> {
+  const response = await geoBatchGet(read.client, { subjectIds }, { fetch: read.fetch });
+  if (response.status !== 200 || !response.data) return failed(response.status);
+  const byId = new Map(response.data.locations.map((location) => [location.subjectId, location]));
+  if (byId.size !== response.data.locations.length || [...byId.keys()].some((id) => !subjectIds.includes(id)))
+    return unavailable;
+  return ready(byId);
+}
+
+async function readExact(read: Read, subjectId: string): Promise<GeoReply<GeoLocation | undefined>> {
+  const result = await readBatch(read, [subjectId]);
+  return result.state === 'ready' ? ready(result.data.get(subjectId)) : result;
+}
+
+async function checkZoneSubject(
+  read: Read,
+  zone: string | undefined,
+  subjectId: string,
+): Promise<GeoFailure | undefined> {
+  if (!zone) return;
+  const response = await zoneReadPage(read.client, zone).post(
+    { target: { subject: subjectId }, languages: [read.locale] },
+    { fetch: read.fetch },
+  );
+  if (response.status === 404) return denied;
+  if (response.status !== 200 || !response.data) return failed(response.status);
+  if (!('zone' in response.data) || response.data.zone.id !== zone || response.data.subject !== subjectId)
+    return unavailable;
+}
+
+async function readFeatures(read: Read, query: GeoQuery): Promise<GeoReply<GeoPage>> {
+  const response = await geoQuery(
+    read.client,
+    { window: query.window, mode: 'features', limit: pageSize, ...(query.cursor ? { cursor: query.cursor } : {}) },
+    { fetch: read.fetch },
+  );
+  if (response.status !== 200 || !response.data) return failed(response.status);
+  const items: GeoRow[] = [];
+  for (const item of response.data.items) {
+    if (item.kind !== 'feature') return unavailable;
+    const row = mapRow(item.location, item.distanceMeters);
+    if (!row) return unavailable;
+    items.push(row);
+  }
+  return ready({ items, next: response.data.next });
+}
+
+function layerFilter(layer: GeoLayer | undefined) {
+  if (!layer || layer === 'all') return;
+  if (layer === 'other') return { not: { type: { in: concreteLayers.flatMap((kind) => layerTypes[kind]) } } };
+  return { type: { in: layerTypes[layer] } };
+}
+
+async function searchFeatures(read: Read, query: GeoQuery): Promise<GeoReply<GeoPage>> {
+  const { area, layer, q } = query.search;
+  const filter = layerFilter(layer);
+  const window = area ? { kind: 'administrativeArea' as const, subjectId: area } : query.window;
+  const body = {
+    geo: { window },
+    languages: [read.locale],
+    limit: pageSize,
+    ...(filter ? { filter } : {}),
+    ...(q ? { text: q } : {}),
+    ...(window.kind === 'radius' ? { sort: 'distance' as const } : {}),
+    ...(query.cursor ? { cursor: query.cursor } : {}),
+  };
+  const response = await read.client.subjects.$search.post(body, { fetch: read.fetch });
+  if (response.status !== 200 || !response.data || !('subjects' in response.data)) return failed(response.status);
+  const { subjects, next } = response.data;
+  const subjectIds = subjects.map(({ id }) => id);
+  if (!subjectIds.length) return ready({ items: [], next });
+  if (subjectIds.length > pageSize || new Set(subjectIds).size !== subjectIds.length) return unavailable;
+  const locations = await readBatch(read, subjectIds);
+  if (locations.state !== 'ready') return locations;
+  const items: GeoRow[] = [];
+  // Preserve Search order and its opaque cursor. A stale join retires the page.
+  for (const subject of subjects) {
+    const location = locations.data.get(subject.id);
+    const pin = typeListGeoMatch('geo' in subject ? subject.geo : undefined);
+    if (!location || location.subject?.type !== subject.type || location.versionId !== pin?.versionId)
+      return unavailable;
+    const row = mapRow(location, pin.distanceMeters);
+    if (!row) return unavailable;
+    items.push(row);
+  }
+  return ready({ items, next });
+}
+
+async function readPage(read: Read, query: GeoQuery): Promise<GeoReply<GeoPage>> {
+  const { subject, zone, area, q, layer } = query.search;
+  if (zone && !subject) return unavailable;
+  if (subject) {
+    if (area || query.cursor) return unavailable;
+    const exact = await readExact(read, subject);
+    if (exact.state !== 'ready') return exact;
+    const stopped = await checkZoneSubject(read, zone, subject);
+    if (stopped) return stopped;
+    if (!exact.data) return ready(emptyPage);
+    const row = mapRow(exact.data);
+    if (!row) return unavailable;
+    if (layer && layer !== 'all' && layer !== row.kind) return ready(emptyPage);
+    if (q && !row.label.toLocaleLowerCase(read.locale).includes(q.toLocaleLowerCase(read.locale)))
+      return ready(emptyPage);
+    return ready({ items: [row], next: null });
+  }
+  if (area) {
+    if (query.window.kind !== 'viewport') return unavailable;
+    const exact = await readExact(read, area);
+    if (exact.state !== 'ready') return exact;
+    const areaType = exact.data?.subject?.type;
+    if (!areaType || !['cities', 'areas'].includes(displayLayer(areaType))) return ready(emptyPage);
+  }
+  return q || area || (layer && layer !== 'all') ? searchFeatures(read, query) : readFeatures(read, query);
+}
+
+async function readSubject(read: Read, subjectId: string, zone?: string): Promise<GeoReply<boolean>> {
+  const exact = await readExact(read, subjectId);
+  if (exact.state !== 'ready') return exact;
+  const stopped = await checkZoneSubject(read, zone, subjectId);
+  return stopped ?? ready(exact.data?.subject !== undefined);
+}
+
+async function administrativeAreas(read: Read, location: GeoLocation): Promise<GeoReply<GeoArea[]>> {
+  if (!location.subject) return unavailable;
+  const layer = displayLayer(location.subject.type);
+  if (layer === 'other') return ready([]);
+  const response = await read.client.subjects({ id: location.subjectId }).relations.get({
+    query: {
+      property: layer === 'events' ? 'schema:location' : 'schema:containedInPlace',
+      language: read.locale,
+      limit: 20,
+    },
+    fetch: read.fetch,
+  });
+  if (response.status === 404) return denied;
+  if (response.status !== 200 || !response.data) return failed(response.status);
+  const areas = new Map<string, GeoArea>();
+  for (const { target, summary } of response.data.relations) {
+    if (!target || summary?.id !== target) continue;
+    const kind = displayLayer(summary.type);
+    if (kind !== 'cities' && kind !== 'areas') continue;
+    areas.set(target, { subjectId: target, label: summary.label?.value || target });
+  }
+  return ready([...areas.values()]);
+}
+
+async function readDetails(
+  read: Read,
+  { subjectId, versionId, zone }: Extract<WebGeoRequest, { kind: 'details' }>,
+): Promise<GeoReply<GeoDetails>> {
+  const exact = await readExact(read, subjectId);
+  if (exact.state !== 'ready') return exact;
+  const stopped = await checkZoneSubject(read, zone, subjectId);
+  if (stopped) return stopped;
+  if (!exact.data || exact.data.versionId !== versionId) return unavailable;
+  const [areas, adopted] = await Promise.all([
+    administrativeAreas(read, exact.data),
+    geoPlaceGet(read.client, { subjectId }, { fetch: read.fetch }),
+  ]);
+  if (areas.state !== 'ready') return areas;
+  if (adopted.status === 401 || adopted.status === 403) return denied;
+  const current =
+    adopted.status === 200 && adopted.data?.subjectId === subjectId && adopted.data.geometryVersionId === versionId
+      ? adopted.data
+      : undefined;
+  const sourceId = current?.source.source === 'wikidata' ? current.source.external_id : undefined;
+  const sourceHref =
+    sourceId && /^Q[1-9]\d{0,15}$/u.test(sourceId) ? `https://www.wikidata.org/wiki/${sourceId}` : undefined;
+  const sources = current ? [{ label: current.citation, ...(sourceHref ? { href: sourceHref } : {}) }] : [];
+  if (current?.geometryCitation && current.geometryCitation !== current.citation)
+    sources.push({ label: current.geometryCitation });
+  const record = current?.address;
+  const address: string[] = [];
+  if (record) {
+    const language =
+      [...requestLanguages(read.locale), 'en'].find((tag) => record.lines.some((line) => line.language === tag)) ??
+      record.lines[0]?.language;
+    address.push(...record.lines.filter((line) => line.language === language).map(({ value }) => value));
+    if (record.postalCode && !address.includes(record.postalCode)) address.push(record.postalCode);
+  }
+  return ready({ areas: areas.data, sources, ...(address.length ? { address } : {}) });
+}
+
+/** Use one prepared Website session for all native admissions in this request. */
+export async function loadWebGeo(data: WebGeoRequest, request: Request): Promise<WebGeoResult> {
+  try {
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const authorization = viewerCredential(request);
+    if (!authorization || sessionSubject(request) !== data.expectedReader) return { kind: data.kind, reply: denied };
+    const read: Read = {
+      client: kernelClient(data.locale, authorization),
+      locale: data.locale,
+      fetch: { signal: request.signal, cache: 'no-store', redirect: 'manual' },
+    };
+    switch (data.kind) {
+      case 'query':
+        return { kind: data.kind, reply: await readPage(read, data.query) };
+      case 'subject':
+        return { kind: data.kind, reply: await readSubject(read, data.subjectId, data.zone) };
+      case 'placements': {
+        const placements = await readBatch(read, data.subjectIds);
+        const reply = placements.state === 'ready' ? ready([...placements.data.values()]) : placements;
+        return { kind: data.kind, reply };
+      }
+      case 'details':
+        return { kind: data.kind, reply: await readDetails(read, data) };
+    }
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
+    return { kind: data.kind, reply: isPlatformClosedError(error) ? denied : failed(status) };
+  }
+}
