@@ -92,6 +92,27 @@ type InboxPageIntent = Readonly<{
   readId: number;
 }>;
 
+function visibleNoticeAction(button: HTMLButtonElement) {
+  return button.isConnected && !button.closest('details:not([open])');
+}
+
+function unreadNoticeFocus(intent: InboxPageIntent, event: MouseEvent<HTMLButtonElement>) {
+  if (intent.selection !== 'unread' || event.detail !== 0) return null;
+  const origin = event.currentTarget;
+  if (origin.ownerDocument.activeElement !== origin) return null;
+  const list = origin.closest('[data-inbox-rows]');
+  if (!list) return null;
+  const actions = Array.from(list.querySelectorAll<HTMLButtonElement>('[data-inbox-notice-action]'));
+  const index = actions.indexOf(origin);
+  if (index < 0) return null;
+  return {
+    intent,
+    origin,
+    group: origin.closest<HTMLDetailsElement>('details[data-inbox-conversation]'),
+    successors: actions.slice(index + 1).filter(visibleNoticeAction),
+  };
+}
+
 function kindLabel(item: ResolvedInboxPage['items'][number]) {
   return inboxKindLabel(item);
 }
@@ -136,6 +157,7 @@ export function InboxRows({
   noticeWaiting = false,
   noticeRetryBlocked = false,
   acknowledgementBlocked = false,
+  focusableWhilePending = false,
   confirmedNoticeId,
   returnNoticeId,
   onOpenNotice,
@@ -147,14 +169,15 @@ export function InboxRows({
   groupConversations?: boolean;
   onLoadMore?: () => void;
   loading?: boolean;
-  onMarkSeen?: (noticeId: string) => void;
-  onRetrySeen?: () => void;
+  onMarkSeen?: (noticeId: string, event: MouseEvent<HTMLButtonElement>) => void;
+  onRetrySeen?: (event: MouseEvent<HTMLButtonElement>) => void;
   pendingNoticeId?: string | null;
   uncertainNoticeId?: string | null;
   noticeFailure?: NativeInboxFailure | undefined;
   noticeWaiting?: boolean;
   noticeRetryBlocked?: boolean;
   acknowledgementBlocked?: boolean;
+  focusableWhilePending?: boolean;
   confirmedNoticeId?: string | null;
   returnNoticeId?: string | null;
   onOpenNotice?: (noticeId: string, destination?: 'preferences') => void;
@@ -166,6 +189,7 @@ export function InboxRows({
   return (
     <>
       <ol
+        data-inbox-rows=""
         aria-label={m.inbox_heading()}
         className="mt-4 divide-y divide-border border-y border-border"
         onClickCapture={(event: MouseEvent<HTMLOListElement>) => {
@@ -240,7 +264,8 @@ export function InboxRows({
                     ? noticeRetryBlocked
                     : acknowledgementBlocked || (pendingNoticeId !== null && pendingNoticeId !== undefined))
                 }
-                onActivate={retryNotice ? onRetrySeen : () => onMarkSeen(item.id)}
+                focusableWhilePending={focusableWhilePending}
+                onActivate={retryNotice ? onRetrySeen : (event) => onMarkSeen(item.id, event)}
               />
             ) : null;
           const primaryLinkLabel = [text, context, actor.label, kind, reason?.text, readState, date]
@@ -525,6 +550,7 @@ export function ViewerInboxPage({
     focusVersion: number;
   } | null>(null);
   const focusVersion = useRef(0);
+  const noticeFocus = useRef<ReturnType<typeof unreadNoticeFocus>>(null);
   const [continuing, setContinuing] = useState(false);
   const [continuationMessage, setContinuationMessage] = useState('');
   const [returnNoticeState, setReturnNoticeState] = useState<'found' | 'missing' | null>(null);
@@ -658,18 +684,41 @@ export function ViewerInboxPage({
   seenRetryPolicy.current = { pageReady: page !== null, allowed: offerSeenRetry };
 
   useEffect(() => {
+    const cancelNoticeFocus = () => {
+      noticeFocus.current = null;
+    };
     const moved = () => {
       focusVersion.current += 1;
+      cancelNoticeFocus();
+    };
+    const blurred = (event: FocusEvent) => {
+      const request = noticeFocus.current;
+      if (!request || event.target !== request.origin || event.relatedTarget) return;
+      // Browsers can also blur the button while React is removing its row.
+      queueMicrotask(() => {
+        if (noticeFocus.current === request && request.origin.isConnected) cancelNoticeFocus();
+      });
     };
     document.addEventListener('focusin', moved, true);
-    return () => document.removeEventListener('focusin', moved, true);
-  }, []);
+    document.addEventListener('focusout', blurred, true);
+    document.addEventListener('pointerdown', cancelNoticeFocus, true);
+    window.addEventListener('blur', cancelNoticeFocus);
+    const stopNavigation = router.subscribe('onBeforeNavigate', cancelNoticeFocus);
+    return () => {
+      stopNavigation();
+      document.removeEventListener('focusin', moved, true);
+      document.removeEventListener('focusout', blurred, true);
+      document.removeEventListener('pointerdown', cancelNoticeFocus, true);
+      window.removeEventListener('blur', cancelNoticeFocus);
+    };
+  }, [router]);
 
   useLayoutEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
       continuation.current = null;
+      noticeFocus.current = null;
       seenIntent.current = null;
       seenRecovery.current = null;
       observationRecovery.current = null;
@@ -708,6 +757,33 @@ export function ViewerInboxPage({
       // The same control remains mounted as the exact retry; failure never moves focus.
       setContinuationMessage('');
     }
+  });
+
+  useLayoutEffect(() => {
+    const request = noticeFocus.current;
+    if (!request || noticePendingId !== null || noticeAttemptView !== null) return;
+    noticeFocus.current = null;
+    if (
+      request.intent !== pageIntent ||
+      !episodeOwnerCurrent() ||
+      !noticeConfirmedId ||
+      !page ||
+      page.viewer.accountId !== viewer.subject ||
+      pageQuery.isFetching ||
+      page.items.some((item) => item.id === noticeConfirmedId) ||
+      request.origin.isConnected
+    )
+      return;
+    const doc = request.origin.ownerDocument;
+    if (doc.activeElement !== doc.body) return;
+    const sameGroup = !request.group || (request.group.isConnected && request.group.open);
+    const next = sameGroup
+      ? request.successors.find(
+          (button) =>
+            visibleNoticeAction(button) && !button.disabled && button.getAttribute('aria-disabled') !== 'true',
+        )
+      : undefined;
+    (next ?? boundary.current)?.focus();
   });
 
   const pageQueryFetching = useCallback(
@@ -855,7 +931,7 @@ export function ViewerInboxPage({
   );
 
   const sendNoticeSeenAttempt = useCallback(
-    async (attempt: InboxNoticeSeenAttempt, deliberateRetry = false, dispatchIntent: InboxPageIntent = pageIntent) => {
+    async (attempt: InboxNoticeSeenAttempt, event: MouseEvent<HTMLButtonElement>, deliberateRetry = false) => {
       const recovery = noticeRecovery.current;
       if (
         !active.current ||
@@ -863,13 +939,14 @@ export function ViewerInboxPage({
         noticeAttempt.current !== attempt ||
         seenIntent.current !== null ||
         !episodeOwnerCurrent() ||
-        pageIntentRef.current !== dispatchIntent ||
+        pageIntentRef.current !== pageIntent ||
         (deliberateRetry ? !inboxAcknowledgementRetryAllowed(recovery, attempt, ambient.now()) : recovery !== null) ||
-        pageQueryFetching(dispatchIntent)
+        pageQueryFetching(pageIntent)
       )
         return;
       const token = inboxViewerCsrfToken(queryClient, viewer);
       if (!token) return;
+      noticeFocus.current = unreadNoticeFocus(pageIntent, event);
       if (deliberateRetry) {
         noticeRecovery.current = null;
         setNoticeRecoveryView(null);
@@ -881,6 +958,7 @@ export function ViewerInboxPage({
         if (acknowledgeNotice) await acknowledgeNotice(attempt, token);
         else observation = await markInboxViewerNoticeSeen(queryClient, viewer, attempt, token, ambient.now);
         if (!active.current || !episodeOwnerCurrent() || noticeAttempt.current !== attempt) return;
+        if (observation) noticeFocus.current = null;
         finishAcknowledged(
           (current) => confirmInboxNoticeSeen(current, attempt.noticeId),
           () => {
@@ -894,6 +972,7 @@ export function ViewerInboxPage({
         );
       } catch (error: unknown) {
         if (active.current && episodeOwnerCurrent() && noticeAttempt.current === attempt) {
+          noticeFocus.current = null;
           const failure = inboxSeenFailure(error).failure;
           const next = inboxAcknowledgementRecovery(attempt, failure, ambient.now());
           noticeRecovery.current = next;
@@ -909,7 +988,6 @@ export function ViewerInboxPage({
     [
       acknowledgeNotice,
       ambient,
-      episode,
       episodeOwnerCurrent,
       finishAcknowledged,
       pageIntent,
@@ -1034,7 +1112,7 @@ export function ViewerInboxPage({
     setPagination(first);
   };
 
-  const markNoticeSeen = (noticeId: string) => {
+  const markNoticeSeen = (noticeId: string, event: MouseEvent<HTMLButtonElement>) => {
     const item = readable?.items.find((candidate) => candidate.id === noticeId);
     if (
       !active.current ||
@@ -1059,10 +1137,10 @@ export function ViewerInboxPage({
     setNoticeAttemptView(attempt);
     setNoticeRecoveryView(null);
     setNoticeConfirmedId(null);
-    void sendNoticeSeenAttempt(attempt, false, pageIntent);
+    void sendNoticeSeenAttempt(attempt, event);
   };
 
-  const retryNoticeSeen = () => {
+  const retryNoticeSeen = (event: MouseEvent<HTMLButtonElement>) => {
     const attempt = noticeAttempt.current;
     const recovery = noticeRecovery.current;
     if (
@@ -1074,7 +1152,7 @@ export function ViewerInboxPage({
       !episodeOwnerCurrent()
     )
       return;
-    void sendNoticeSeenAttempt(attempt, true, pageIntent);
+    void sendNoticeSeenAttempt(attempt, event, true);
   };
 
   const retryLoadedSeen = () => {
@@ -1610,6 +1688,7 @@ export function ViewerInboxPage({
                   page !== null && received.current?.viewer.accountId === viewer.subject && episodeOwnerCurrent()
                 }
                 onMarkSeen={markNoticeSeen}
+                focusableWhilePending={noticeFocus.current !== null}
                 onRetrySeen={retryNoticeSeen}
                 pendingNoticeId={noticePendingId}
                 uncertainNoticeId={noticeFailure ? (noticeAttemptView?.noticeId ?? null) : null}

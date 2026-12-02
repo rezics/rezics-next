@@ -159,6 +159,13 @@ test('notebook roles permit two accounts to compare and retry a stale save, then
     leftRevisionId: note.revisionId,
     rightRevisionId: current.body.document.revisionId,
   })}`;
+  const clientId = `knowledge_revise_only_${crypto.randomUUID()}`;
+  const scopes = ['knowledge_notebook:revise', 'subject:read'];
+  await fixture.system.nativeAuth.internal.registerClient({ clientId, firstParty: true, scopes });
+  const reviseOnly = await fixture.system.auth.issue({ accountId: collaboratorId, clientId, scopes });
+  expect((await request('GET', comparePath, reviseOnly.bearer, 403)).body.code).toBe('platform_closed');
+  expect((await request('PATCH', document, reviseOnly.bearer, 403, proposedEdit)).body.code).toBe('platform_closed');
+
   const compare = await request('GET', comparePath, collaborator.bearer, 200);
   expect(compare.body.left.revisionId).toBe(note.revisionId);
   expect(content(compare.body.left.canonicalBytes)).toBe('Selected public note');

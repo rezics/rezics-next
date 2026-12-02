@@ -12,6 +12,7 @@ import type { Access, AccessClient, AccessContext, Actor } from '../../request/a
 import { actionLabelOfMountedRoute, type MountedRoute } from '../../http/request.ts';
 import {
   GLOBAL_CONTEXT,
+  KNOWLEDGE_COLLABORATION_GATE,
   gateAuthorityActions,
   isGeoExposureGroup,
   readExplicitExposureGrant,
@@ -19,6 +20,13 @@ import {
   requiresExplicitExposureGrant,
 } from './catalogue.ts';
 import { parseExposure } from './declaration.ts';
+
+export function exposureClientScope(actor: Actor, group: string | undefined, action: string): boolean {
+  if (actor.kind !== 'account' || !actor.scopes.includes(action)) return false;
+  if (group === KNOWLEDGE_COLLABORATION_GATE && action === 'knowledge_notebook:revise')
+    return actor.scopes.includes('knowledge_notebook:read');
+  return true;
+}
 
 /** Use the same native per-account gate proof for request and operation discovery. */
 export async function authorizeExposureGroup(input: {
@@ -31,7 +39,7 @@ export async function authorizeExposureGroup(input: {
   client?: AccessClient;
 }): Promise<boolean> {
   const { access, actor, group, clientAction, context, at, client } = input;
-  if (actor.kind !== 'account' || !actor.scopes.includes(clientAction)) return false;
+  if (actor.kind !== 'account' || !exposureClientScope(actor, group, clientAction)) return false;
   if (requiresExplicitExposureGrant(group)) {
     let principalId = actor.accountId;
     if (isGeoExposureGroup(group) && actor.requestedBy !== null) {
@@ -81,7 +89,7 @@ export async function admitGroup(input: {
     const time = input.work ? (input.time ?? (ownedTime = await readNativeAccessTime(input, input.clock))) : undefined;
     const at = time ? new Date(authoritativeTimeValue(time)) : input.clock();
     const state = await readExposure(input.pool, input.group, at, input.deadline, input.work, time);
-    const clientScope = input.actor.kind === 'account' && input.actor.scopes.includes(input.clientAction);
+    const clientScope = exposureClientScope(input.actor, input.group, input.clientAction);
     const gateAuthority =
       !state.open && input.actor.kind === 'account' && clientScope
         ? await authorizeExposureGroup({
