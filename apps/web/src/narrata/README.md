@@ -66,7 +66,10 @@ bounded disclosed chapter resolution before increasing the binding size.
 The browser acceptance harness ran against the real Narrata PostgreSQL reader and graph service, using fixture
 account and Content responses. It exercised nested save and restoration, a language switch, a state-dependent
 final choice, revealed-route disclosure, localized full-map choices, and 390-pixel touch interaction.
-The production-built map harness loaded
-the checked 1,000-chapter work overview with 1,039 nodes and 2,967 edges in 1.49 seconds. Its pan frame median
-was 16.7 ms and its peak was 83.3 ms. Zoom, pointer selection, group and section entry, and return navigation passed.
-The largest section contained 64 nodes. Full native Content and Website account acceptance is tracked separately.
+The Web admission probe also exercised live artifact access, save and confirmed-map capture, signed graph reads,
+CSRF refusal, account substitution and withdrawn chapter/publication refusal using fixture session and Content
+observations. Full native Content and Website account acceptance is tracked separately.
+
+The production-built map harness loaded the checked 1,000-chapter work overview with 1,039 nodes and 2,967 edges
+in 1.49 seconds. Its pan frame median was 16.7 ms and its peak was 83.3 ms. Zoom, pointer selection, group and
+section entry, and return navigation passed. The largest section contained 64 nodes.

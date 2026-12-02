@@ -154,7 +154,7 @@ function NarrataStory({
         return (
           <DocumentBody
             locale={language}
-            visitKey={props.presentation ? JSON.stringify(props.presentation) : body.revision}
+            visitKey={JSON.stringify([language, body.revision, props.presentation])}
             document={{
               version: 'rezics-document-v1',
               profile: 'blocks',
