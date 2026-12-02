@@ -617,11 +617,13 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     openDiscovery(registry, scope, digest, context, queried, mode = 'shared') {
       return track(async () => {
         checkDeadline(context);
-        const release = await requestMeaning(context);
+        const book =
+          mode === 'book-view' ? await readBookDiscoveryScope(config.pool, config.prefix, context.deadline) : undefined;
+        const release = mode === 'book-view' ? book : await requestMeaning(context);
         if (!release) notReady();
         if (release.digest !== digest) throw new ProblemError('search_restart_required');
         if (mode === 'book-view') {
-          const bound = await readBookDiscoveryScope(config.pool, config.prefix, context.deadline, release);
+          const bound = book?.scope;
           if (
             !bound ||
             bound.generation !== scope.generation ||

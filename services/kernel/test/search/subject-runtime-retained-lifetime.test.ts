@@ -392,13 +392,18 @@ test('the shared reader can move to a new copy while Book retains its original f
   const first = { prefix: 'unit-', generation: 1, uuid: 'incarnation', incarnation: 'allocation-1' };
   const second = { ...first, generation: 2, uuid: 'copy-2', incarnation: 'allocation-2' };
   const scopeOf = (copy: typeof first, state: string) => ({ ...copy, state, metadataKinds: [], capability: null });
-  const bookScope = spyOn(discoveryOwners, 'readBookDiscoveryScope').mockResolvedValue(scopeOf(first, 'retiring'));
+  const observed = { digest, head: 1, release };
+  const bookScope = spyOn(discoveryOwners, 'readBookDiscoveryScope').mockResolvedValue({
+    ...observed,
+    scope: scopeOf(first, 'retiring'),
+  });
   const physical = spyOn(indices, 'discoveryPhysicalTargetMatches').mockResolvedValue(true);
   const alias = spyOn(generationsModule, 'discoveryAliasMatches').mockImplementation(
     async (_engine, target) => target.generation === second.generation,
   );
   const publicRuntime = runtime();
   const calls = factories.length;
+  const releaseReads = activeRelease.mock.calls.length;
   const registry = { entries: [] } as unknown as DiscoveryRegistry;
   const oldCursor = queriedOf(indices.discoveryIndexName(first.prefix, first.generation), 'first-view');
   try {
@@ -408,8 +413,23 @@ test('the shared reader can move to a new copy while Book retains its original f
     expect(factories[calls]?.closed).toBe(0);
     expect(alias.mock.calls.map(([, target]) => target.generation)).toEqual([2]);
     expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+    expect(activeRelease.mock.calls.length - releaseReads).toBe(1);
 
-    bookScope.mockResolvedValue(scopeOf(second, 'ready'));
+    bookScope.mockResolvedValue({ ...observed, scope: undefined });
+    await expect(
+      publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view'),
+    ).rejects.toMatchObject({ code: 'index_not_ready' });
+    await expect(
+      publicRuntime.openDiscovery(registry, first, digest, context(), oldCursor, 'book-view'),
+    ).rejects.toMatchObject({ code: 'search_restart_required' });
+    bookScope.mockResolvedValue({ ...observed, digest: bundledDigest, head: 2, scope: undefined });
+    await expect(
+      publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view'),
+    ).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+    expect(factories.length).toBe(calls + 2);
+
+    bookScope.mockResolvedValue({ ...observed, scope: scopeOf(second, 'ready') });
     await expect(
       publicRuntime.openDiscovery(registry, second, digest, context(), oldCursor, 'book-view'),
     ).rejects.toMatchObject({ code: 'search_restart_required' });

@@ -321,11 +321,13 @@ export function createDefaultDiscoverySearch(
     const actor = snapshotReadActor(context.actor);
     const execute = async () => {
       let operations: PublicDiscoveryConsumerOperations | undefined;
-      const current = await activeRelease(config.pool);
-      if (!current) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-      const book = isBookViewRequest(request)
-        ? await readBookDiscoveryScope(config.pool, config.prefix, deadline, current)
+      const bookRequest = isBookViewRequest(request);
+      const bookSelection = bookRequest
+        ? await readBookDiscoveryScope(config.pool, config.prefix, deadline)
         : undefined;
+      const current = bookRequest ? bookSelection : await activeRelease(config.pool);
+      if (!current) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+      const book = bookSelection?.scope;
       const activeGeneration = book ?? (await readDiscoveryScope(config.pool, config.prefix, deadline, 'preparation'));
       if (!activeGeneration) {
         config.observeServing?.({ generation: null, stage: 'allocation', result: 'no_active_generation' });

@@ -61,42 +61,38 @@ export type ResolvedDiscoveryOwnerAdapters = Readonly<{
 }>;
 
 type DiscoveryScope = Omit<DiscoveryGeneration, 'kinds'> & { metadataKinds: DiscoveryMetadataKind[] };
-type ScopeSelection = number | 'preparation' | 'book-view' | undefined;
+type ScopeSelection = number | 'preparation' | undefined;
 
 const boundedScopeRead = {
   deadlineError: () => new ProblemError('deadline_exceeded'),
   isUncertainSettledQueryError: () => true,
 };
 
+const scopeRows = (selection: string) => `SELECT g.prefix,g.generation::float8 AS generation,g.index_uuid AS uuid,
+       g.incarnation::text,g.state,g.capability,
+       CASE WHEN g.state='retiring' THEN search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation)
+         ELSE false END AS "bookRetained",
+       ARRAY(SELECT p.owner FROM search.discovery_population p
+             WHERE (p.partition_no,p.prefix,p.generation)=(g.partition_no,g.prefix,g.generation)
+               AND p.owner IN ('collection','review','space') ORDER BY p.owner) AS "metadataKinds"
+FROM search.discovery_generation g
+WHERE g.partition_no=0 AND g.prefix=$1 AND ${selection}
+ORDER BY (g.state='active') DESC,g.generation DESC LIMIT 2`;
+
 /** Allocation creates the same owner slots in every home. Home zero owns the bounded scope lookup. */
-function readScopeRows(pool: Pool, prefix: string, deadline: number, generation: ScopeSelection, withRelease: boolean) {
+export function readDiscoveryScope(pool: Pool, prefix: string, deadline: number, generation?: ScopeSelection) {
   const selection =
     generation === 'preparation'
       ? "g.state IN ('active','ready','reconciling','populating','replaying')"
-      : generation === 'book-view'
-        ? `g.state IN ('ready','active','retiring') AND EXISTS (
-           SELECT FROM search.discovery_book_view b
-           WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation)=(g.prefix,g.generation,g.index_uuid,g.incarnation)
-             AND (b.release_head,b.release_digest)=(meaning.head,meaning.digest))`
-        : generation === undefined
-          ? "g.state='active'"
-          : "g.generation=$2 AND g.state IN ('populating','replaying','reconciling','ready','active','retiring','retired')";
+      : generation === undefined
+        ? "g.state='active'"
+        : "g.generation=$2 AND g.state IN ('populating','replaying','reconciling','ready','active','retiring','retired')";
   return withBoundedReadConnection(
     pool,
     deadline,
     async (client) => {
-      const result = await client.query<DiscoveryScope & { digest?: string | null; head?: number | null }>(
-        `SELECT g.prefix,g.generation::float8 AS generation,g.index_uuid AS uuid,g.incarnation::text,
-                g.state,g.capability,${withRelease ? 'meaning.digest,meaning.head,' : ''}
-                CASE WHEN g.state='retiring' THEN search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation)
-                  ELSE false END AS "bookRetained",
-                ARRAY(SELECT p.owner FROM search.discovery_population p
-                      WHERE (p.partition_no,p.prefix,p.generation)=(g.partition_no,g.prefix,g.generation)
-                        AND p.owner IN ('collection','review','space') ORDER BY p.owner) AS "metadataKinds"
-         FROM search.discovery_generation g
-         ${withRelease ? 'LEFT JOIN (SELECT digest,head FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) meaning ON true' : ''}
-         WHERE g.partition_no=0 AND g.prefix=$1 AND ${selection}
-         ORDER BY (g.state='active') DESC,g.generation DESC LIMIT 2`,
+      const result = await client.query<DiscoveryScope>(
+        scopeRows(selection),
         typeof generation === 'number' ? [prefix, generation] : [prefix],
       );
       const [first, second] = result.rows;
@@ -107,40 +103,45 @@ function readScopeRows(pool: Pool, prefix: string, deadline: number, generation:
   );
 }
 
-export function readDiscoveryScope(
-  pool: Pool,
-  prefix: string,
-  deadline: number,
-  generation?: Exclude<ScopeSelection, 'book-view'>,
-): Promise<DiscoveryScope | undefined> {
-  return readScopeRows(pool, prefix, deadline, generation, false);
+const publishedBookScope = `g.state IN ('ready','active','retiring') AND EXISTS (
+  SELECT FROM search.discovery_book_view b
+  WHERE (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation)=
+    (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)
+    AND (b.release_head,b.release_digest)=(meaning.head,meaning.digest))`;
+
+/** Keep the active meaning even when no unique scope matches it. */
+function readDiscoveryScopeWithRelease(pool: Pool, prefix: string, deadline: number, family: 'book' | 'active') {
+  const selection = family === 'book' ? publishedBookScope : "g.state='active'";
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    async (client) => {
+      const {
+        rows: [first, second],
+      } = await client.query<(DiscoveryScope | { generation: null }) & { digest: string; head: number }>(
+        `SELECT meaning.digest,meaning.head,candidate.*
+         FROM (SELECT digest,head FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) meaning
+         LEFT JOIN LATERAL (${scopeRows(selection)}) candidate ON true`,
+        [prefix],
+      );
+      if (!first) return;
+      const { digest, head, ...candidate } = first;
+      const scope = !second && candidate.generation !== null ? candidate : undefined;
+      if (family === 'active' && !scope) return;
+      const release = verifiedBaseRelease(digest) ?? (await readRelease(client, digest, { composed: false }));
+      if (release) return { scope, release, digest, head };
+    },
+    boundedScopeRead,
+  );
 }
 
-export async function readBookDiscoveryScope(
-  pool: Pool,
-  prefix: string,
-  deadline: number,
-  release: { head: number; digest: string },
-): Promise<DiscoveryScope | undefined> {
-  const row = await readScopeRows(pool, prefix, deadline, 'book-view', true);
-  if (row?.head !== release.head || row?.digest !== release.digest) return;
-  return row;
+export function readBookDiscoveryScope(pool: Pool, prefix: string, deadline: number) {
+  return readDiscoveryScopeWithRelease(pool, prefix, deadline, 'book');
 }
 
-/** The directory observes the active generation and release pointer in one statement. */
 export async function readActiveDiscoveryDirectoryScope(pool: Pool, prefix: string, deadline: number) {
-  const row = await readScopeRows(pool, prefix, deadline, undefined, true);
-  if (!row?.digest || row.head == null) return;
-  const { digest, head, ...scope } = row;
-  const release =
-    verifiedBaseRelease(digest) ??
-    (await withBoundedReadConnection(
-      pool,
-      deadline,
-      (client) => readRelease(client, digest, { composed: false }),
-      boundedScopeRead,
-    ));
-  if (release) return { scope, release, digest, head };
+  const selected = await readDiscoveryScopeWithRelease(pool, prefix, deadline, 'active');
+  if (selected?.scope) return { ...selected, scope: selected.scope };
 }
 
 /** Resolve readiness for the current registry and bind candidates to the published kind set. */
