@@ -15,6 +15,7 @@ export type HostedBookVisit =
       state: 'ready';
       subjectId?: string;
       epubExportHref?: string;
+      narrataPlayHref?: string;
       printHref?: string;
       address: BookAddress;
       contentsReturn: BookContentsAddress | null;

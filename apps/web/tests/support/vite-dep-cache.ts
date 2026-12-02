@@ -232,7 +232,7 @@ export const webViteTestClientOptimizeDeps = {
   noDiscovery: false,
   entries: ['src/server.ts', 'src/session/routes.ts'],
   holdUntilCrawlEnd: false,
-  include: clientTypeboxIncludes,
+  include: ['@xyflow/react', ...clientTypeboxIncludes],
   exclude: [...webViteCalendarOptimizeDeps],
 } as const;
 
@@ -253,6 +253,7 @@ export const webViteWalkClientOptimizeDeps = {
     '@tanstack/react-query',
     '@tanstack/react-router > @tanstack/react-store',
     '@tanstack/react-router-ssr-query',
+    '@xyflow/react',
     'lucide-react',
     'openid-client',
     'react',
@@ -294,6 +295,7 @@ export const webViteWorkerSsrOptimizeDeps = {
     'satori/standalone',
     '@puckeditor/core > flat',
     '@puckeditor/core > object-hash',
+    '@xyflow/react',
     // TypeBox subpaths Elysia imports. Worker conditions omit `import`, so the optimizer and workerd otherwise
     // treat `typebox/type` as `elysia/dist/type/typebox/type`.
     ...webViteTypeboxWorkerGraph.include,
