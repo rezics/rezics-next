@@ -11,7 +11,8 @@ WITH point(target,incarnation,definition,bootstrap,consumer,receipt,generation) 
     AND CASE WHEN jsonb_typeof(w.tags)='array' THEN jsonb_array_length(w.tags) BETWEEN 1 AND 64 ELSE false END
 )
 SELECT b.bootstrap AS job,b.bootstrap,r.id AS registration,d.read_definition AS definition,r.consumer,
-  r.coverage_generation AS generation,b.coverage_generation AS covered_generation,b.coverage_root,d.coverage_keys
+  r.coverage_generation AS generation,b.coverage_generation AS covered_generation,b.coverage_root,d.coverage_keys,
+  tag_control.tag_change_keys
 FROM held i
 JOIN search.discovery_book_view v ON v.partition_no=0
   AND (v.prefix,v.bootstrap,v.index_uuid,v.release_head)=
@@ -35,7 +36,9 @@ JOIN core.partition owner ON owner.partition_no=0 AND owner.epoch=b.owner_epoch 
 JOIN search.public_filter_coverage_preparation c ON (c.partition_no,c.registration,c.bootstrap)=(0,r.id,b.bootstrap)
   AND c.ack_protocol=0 AND c.population_protocol=1 AND c.after_home=4096 AND NOT c.ack_retired
   AND (c.definition,c.consumer,c.generation,c.root)=(d.read_definition,r.consumer,b.coverage_generation,b.coverage_root)
+JOIN LATERAL (
+  SELECT semantic.discovery_book_tag_cut_changes(i."tagCut",i.tags) AS tag_change_keys OFFSET 0
+) tag_control ON tag_control.tag_change_keys IS NOT NULL
 WHERE EXISTS (
   /* discovery-book-withdrawal-live */
-)
-  AND semantic.discovery_book_tag_cut_current(i."tagCut",i.tags);
+);

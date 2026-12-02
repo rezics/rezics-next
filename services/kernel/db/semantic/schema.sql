@@ -2731,10 +2731,10 @@ $$;
 
 
 --
--- Name: discovery_book_tag_cut_current(jsonb, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: discovery_book_tag_cut_changes(jsonb, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.discovery_book_tag_cut_current(cut jsonb, tags jsonb) RETURNS boolean
+CREATE FUNCTION semantic.discovery_book_tag_cut_changes(cut jsonb, tags jsonb) RETURNS integer
     LANGUAGE sql STABLE STRICT
     AS $$
 WITH deltas AS MATERIALIZED (
@@ -2746,7 +2746,10 @@ WITH deltas AS MATERIALIZED (
   WHERE (SELECT count(distance)=8 AND min(distance)>=0 AND sum(distance)<=8
            AND bool_and(distance<=cardinality(changes)) FROM deltas)
 )
-SELECT EXISTS (
+-- A returned depth has checked every identity in its bounded suffix.
+-- A missing row leaves the cut unproved.
+SELECT (SELECT sum(distance)::integer FROM bounded)
+WHERE EXISTS (
   SELECT FROM core.partition_coverage p WHERE p.singleton AND p.generation::text=cut->>'placement'
 )
   AND jsonb_array_length(cut->'revisions')=8 AND (SELECT count(*)=8 FROM bounded)

@@ -27,6 +27,9 @@ import type {
 import { readBookRole } from './public-filter-book-role.ts';
 import {
   currentDiscoveryBookWithdrawalCoverage,
+  discoveryBookWithdrawalCurrentKeys,
+  DISCOVERY_BOOK_TAG_CHANGE_LIMIT,
+  DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS,
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
 
@@ -38,13 +41,13 @@ const verifiedWithdrawal = '(b.book_withdrawals IS NOT NULL AND attached.job=b.c
 const discoveryStatement = statement
   .replace(
     attachedCoverage,
-    () => `SELECT proof.* FROM semantic.public_filter_mixed_coverage(
+    () => `SELECT proof.*,NULL::integer AS tag_change_keys FROM semantic.public_filter_mixed_coverage(
         r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
       ) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL
         AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
       UNION ALL
       SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
-        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys
+        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,proof.tag_change_keys
       FROM (${currentDiscoveryBookWithdrawalCoverage(
         'r.physical_target',
         't.incarnation',
@@ -59,13 +62,15 @@ const discoveryStatement = statement
   // The withdrawal branch alone proves the original home, pending parent keys
   // and global fence. Extra compiler scope still needs its own pending check.
   .replace(
-    'false AS withdrawal_verified,false AS pending_verified,',
+    'false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,',
     `${verifiedWithdrawal} AS withdrawal_verified,
-      (${verifiedWithdrawal} AND attached.coverage_keys @> pending_scope.keys) IS TRUE AS pending_verified,`,
+      (${verifiedWithdrawal} AND attached.coverage_keys @> pending_scope.keys) IS TRUE AS pending_verified,
+      attached.tag_change_keys,`,
   )
   .replace(
     '/* semantic.discovery-withdrawal-cost */',
-    `+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS} END`,
+    `+CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS}
+      +coalesce(tag_change_keys,${DISCOVERY_BOOK_TAG_CHANGE_LIMIT}) END`,
   );
 // A START has no execution or retained children. Its current population checks and
 // original durable enrollment still run together in the same statement.
@@ -201,6 +206,7 @@ type Row = PopulationBinding & {
   fenced: boolean;
   withdrawal_verified: boolean;
   pending_verified: boolean;
+  tag_change_keys: number | null;
   admitted: boolean;
   inserted_start: string | null;
   started_page: string | null;
@@ -426,10 +432,7 @@ function populationResult(
   search: PublicFilterSearchBindingPort,
   publication?: PublicationPopulation,
 ): PrivacyReductionObservation {
-  // The independent native observation still pays for current withdrawal authority.
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
-  if (withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget))
-    chargeDiscoveryBookWithdrawalRead(cost);
   const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
   const headsRead = row.slot === 0 ? row.heads.length : 0;
   cost.inputKeys += 4 * genericWithdrawals + 4 * row.own_births;
@@ -442,24 +445,30 @@ function populationResult(
   cost.dependencyPoints += 2 * headsRead + homePoints + row.own_subjects;
   cost.rows += 2 * headsRead + homePoints + row.own_subjects;
   const final = request.start !== null;
-  if (
-    cost.inputKeys > 1000 ||
-    cost.bytes > 4 * 1024 * 1024 ||
-    !validBindings(row, request, search, row, publication) ||
-    row.pending ||
-    row.fenced ||
-    row.heads.some(
+  const admissible =
+    cost.bytes <= 4 * 1024 * 1024 &&
+    validBindings(row, request, search, row, publication) &&
+    !row.pending &&
+    !row.fenced &&
+    !row.heads.some(
       (head) =>
         head.current_epoch === null ||
         head.position === null ||
         head.population_fenced ||
         head.current_epoch !== head.source_epoch,
-    ) ||
-    (!final && row.heads.length > 0) ||
-    (row.heads.length === 0 &&
-      (!row.admitted || (!final && (row.inserted_start !== start || (pageId !== null && row.started_page !== pageId)))))
-  )
-    return { status: 'unready', reason: 'metadata_missing', cost };
+    ) &&
+    (row.heads.length > 0
+      ? final
+      : row.admitted && (final || (row.inserted_start === start && (pageId === null || row.started_page === pageId))));
+  if (withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget)) {
+    // Conflicts can return a head for recovery even after the tag proof ran.
+    // Only an admitted role with its exact current proof settles the suffix.
+    const actual = discoveryBookWithdrawalCurrentKeys(
+      admissible && row.withdrawal_verified && row.admitted && row.heads.length === 0 ? row.tag_change_keys : null,
+    );
+    chargeDiscoveryBookWithdrawalRead(cost, cost.inputKeys + actual <= 1000 ? actual : undefined);
+  }
+  if (cost.inputKeys > 1000 || !admissible) return { status: 'unready', reason: 'metadata_missing', cost };
   const heads = row.heads.map((head) => ({
     phase: head.phase,
     head: { partition: head.source_home, epoch: head.current_epoch!, position: BigInt(head.position!) },
@@ -476,8 +485,7 @@ function populationResult(
   };
 }
 
-function chargeDiscoveryBookWithdrawalRead(cost: Cost) {
-  const points = DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS;
+function chargeDiscoveryBookWithdrawalRead(cost: Cost, points = DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS) {
   cost.inputKeys += points;
   cost.dependencyPoints += points;
   cost.rows += points;
@@ -626,7 +634,7 @@ async function readPopulations(
           ? 'semantic_privacy_publication_final_v3'
           : 'semantic_privacy_published_page_final_v2'
         : discovery
-          ? `semantic_privacy_discovery_${role}_v8`
+          ? `semantic_privacy_discovery_${role}_v9`
           : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
@@ -654,8 +662,8 @@ async function readPopulations(
       const member = members[slot]!;
       return populationResult(row, admitted[slot]!, costs[slot]!, member.start_id, member.page_id, search, publication);
     });
-    accounted = true;
     requireDeadline();
+    accounted = true;
     return observations;
   } catch (error) {
     if (dispatched && !accounted) {

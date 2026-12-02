@@ -35,6 +35,7 @@ import {
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
   discoveryBookWithdrawalCaptureCost,
+  discoveryBookWithdrawalCurrentKeys,
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
 import beginBootstrap from './public-filter-source-binding-begin.sql';
@@ -1131,9 +1132,9 @@ function restoreDefinition(
 }
 const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
 const handoffDiscoveryBookPit = handoffServingPit.replace(
-  /\/\* discovery-handoff \*\/[\s\S]*?\/\* end-discovery-handoff \*\//,
+  /\/\* handoff-current-population \*\/[\s\S]*?\/\* end-handoff-current-population \*\//,
   () =>
-    `SELECT FROM (${currentDiscoveryBookWithdrawalCoverage(
+    `SELECT proof.tag_change_keys FROM (${currentDiscoveryBookWithdrawalCoverage(
       'i.physical_target',
       'i.incarnation',
       'i.read_definition',
@@ -1141,7 +1142,8 @@ const handoffDiscoveryBookPit = handoffServingPit.replace(
       'i.search_consumer',
       'b.book_withdrawals',
       'b.coverage_generation',
-    )}) population WHERE b.book_withdrawals IS NOT NULL`,
+    )}) proof WHERE b.book_withdrawals IS NOT NULL AND proof.generation>=b.coverage_generation
+      AND i.physical_target ~ 'discovery-g[1-9][0-9]*$' LIMIT 1`,
 );
 const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_bootstrap b
   CROSS JOIN LATERAL (${currentDiscoveryBookWithdrawalCoverage(
@@ -3658,9 +3660,9 @@ export function createNativePublicFilterSourceBinding(
           const definitionPayload = registration.registeredDefinition;
           const scopedWithdrawal = mixed && cut.row.withdrawal_digest !== null;
           const receiptCost = scopedWithdrawal ? DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS : 0;
-          const transfer: FreshPitTransfer = (queried, previousWork, adoptedWork) => {
+          const transfer: FreshPitTransfer = async (queried, previousWork, adoptedWork) => {
             const q = structuredClone(queried);
-            return run({ deadline }, async (cost, store) => {
+            const settled = await run({ deadline }, async (cost, store) => {
               if (
                 q.snapshot.kind !== 'pit' ||
                 q.snapshot.observation !== bootstrap.id ||
@@ -3669,10 +3671,10 @@ export function createNativePublicFilterSourceBinding(
                 throw new BindingError('binding_mismatch');
               // The new UUID belongs to this invocation. Validate the current population and the
               // stored bytes from both owners before handing this exact physical receipt to its page.
-              const result = await store.query({
+              const result = await store.query<{ bootstrap: string; tag_change_keys: number | null }>({
                 name: scopedWithdrawal
-                  ? 'semantic_discovery_book_withdrawal_pit_handoff_v3'
-                  : 'semantic_fresh_serving_pit_handoff_v3',
+                  ? 'semantic_discovery_book_withdrawal_pit_handoff_v4'
+                  : 'semantic_fresh_serving_pit_handoff_v4',
                 text: scopedWithdrawal
                   ? handoffDiscoveryBookPit.replace('25:47:3', `${25 + receiptCost}:${47 + receiptCost}:3`)
                   : handoffServingPit,
@@ -3702,8 +3704,28 @@ export function createNativePublicFilterSourceBinding(
                   [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
                 ],
               });
-              return { transferred: result.rowCount === 1, cost };
+              return {
+                transferred: result.rowCount === 1 && result.rows[0]?.bootstrap === id,
+                tagChangeKeys: result.rows[0]?.tag_change_keys,
+                cost,
+              };
             });
+            if (!('transferred' in settled)) return settled;
+            // Only a confirmed handoff settles the unused part of the bounded
+            // tag-journal reservation. Refusals and uncertain writes keep it.
+            const unused =
+              scopedWithdrawal && settled.transferred
+                ? receiptCost - discoveryBookWithdrawalCurrentKeys(settled.tagChangeKeys)
+                : 0;
+            return {
+              transferred: settled.transferred,
+              cost: {
+                ...settled.cost,
+                inputKeys: settled.cost.inputKeys - unused,
+                dependencyPoints: settled.cost.dependencyPoints - unused,
+                rows: settled.cost.rows - unused,
+              },
+            };
           };
           return {
             status: 'begun' as const,

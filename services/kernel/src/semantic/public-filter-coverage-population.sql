@@ -15,7 +15,7 @@ binding AS MATERIALIZED (
     coalesce(attached.bootstrap,b.bootstrap) AS coverage_bootstrap,
     coalesce(attached.registration,o.registration) AS coverage_registration,
     pending_scope.keys AS pending_keys,
-    false AS withdrawal_verified,false AS pending_verified,
+    false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,
     s.source_id,s.configuration,s.owner_epoch,s.route_digest,
     d.release_digest,d.capture,d.dependency_keys,d.coverage_keys,
     e.execution,e.consumer_window,st.id AS start_id,st.start_generation,st.deadline AS start_deadline,

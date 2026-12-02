@@ -34,7 +34,19 @@ function liveWithdrawal(
 
 // Capture checks the placement clock and eight tag lanes alongside the literal
 // proofs. Later roles also reserve up to eight changed identities from those lanes.
-export const DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS = 32 + 1 + 8 + 8;
+export const DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS = 32 + 1 + 8;
+export const DISCOVERY_BOOK_TAG_CHANGE_LIMIT = 8;
+export const DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS =
+  DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS + DISCOVERY_BOOK_TAG_CHANGE_LIMIT;
+
+export function discoveryBookWithdrawalCurrentKeys(tagChangeKeys: unknown): number {
+  return typeof tagChangeKeys === 'number' &&
+    Number.isInteger(tagChangeKeys) &&
+    tagChangeKeys >= 0 &&
+    tagChangeKeys <= DISCOVERY_BOOK_TAG_CHANGE_LIMIT
+    ? DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS + tagChangeKeys
+    : DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS;
+}
 const CAPTURE_KEYS = 64 + 1 + 8;
 const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

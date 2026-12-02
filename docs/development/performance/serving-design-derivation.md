@@ -311,9 +311,20 @@ hint. Native capture still proves the full current scope and exact guest claim. 
 it avoids the otherwise mandatory 31-key clean attachment miss. In the PostgreSQL control
 the all-version-8 fixture used one native capture statement, and a stale placement hint took
 the exact fallback. The conditional ledger now starts at 999 through FINAL for the all-version-8
-shape and 936 for the one-version-8 shape. Further work is required for refill, PIT renewal and
-cleanup at the full admitted width. [Registration custody](../../../services/kernel/src/search/public-filter-custody.ts) ·
+shape and 936 for the one-version-8 shape before pricing the tag journal below.
+[Registration custody](../../../services/kernel/src/search/public-filter-custody.ts) ·
 [Native capture order](../../../services/kernel/src/semantic/public-filter-source-binding.ts)
+
+Handoff, START and FINAL now settle the tag-change suffix from each role's own native snapshot.
+An unchanged cut charges for the placement and its eight revision lanes. A disjoint edit also
+charges each change identity visited in the bounded suffix. Missing or refused proofs and
+uncertain delivery retain the eight-change reservation. The staged all-version-8 control spends
+88, 105 and 308 keys in the three roles when unchanged. A single unrelated change at FINAL costs
+one more key. The conditional first-window ledger is 975 through FINAL for 50 homes when unchanged.
+A real refill adds at least 45 page-control keys if the earlier work is held fixed, before added
+identity work or PIT rotation. The sparse wide shape still exceeds 1,000 under that bound.
+[Journal proof](../../../services/kernel/db/semantic/migrations/20261202175900_discovery_book_tag_cut_changes.sql) ·
+[Staged native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-suffix-pricing-pg19/stages.log)
 
 #### Route measurement
 

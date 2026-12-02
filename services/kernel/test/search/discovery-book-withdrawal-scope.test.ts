@@ -400,7 +400,9 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         rows: [cut],
       } = await q('SELECT book_withdrawals FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', lease);
       lastReceipt = cut!.book_withdrawals;
-      assert.equal((await readRetained(child, lastReceipt))[0]?.job, parent);
+      const [retained] = await readRetained(child, lastReceipt);
+      assert.equal(retained?.job, parent);
+      assert.equal(retained.tag_change_keys, 0);
       assert.deepEqual(await readRetained(child, lastReceipt, 2), []);
     }
     await q('SAVEPOINT changed_receiver');
@@ -436,7 +438,9 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       );
     await q('SAVEPOINT unrelated_tag');
     await setRedirect(unrelatedTag, 1, withdrawn);
-    assert.equal((await readRetained(wideId, lastReceipt))[0]?.job, parent);
+    const [unrelated] = await readRetained(wideId, lastReceipt);
+    assert.equal(unrelated?.job, parent);
+    assert.equal(unrelated.tag_change_keys, 1);
     await q('ROLLBACK TO unrelated_tag');
 
     await q('SAVEPOINT v8_erasure');
