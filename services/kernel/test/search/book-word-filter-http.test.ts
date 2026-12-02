@@ -115,7 +115,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     } while (performance.now() - publicationStart < generationWaitMs);
     const publicationMs = performance.now() - publicationStart;
 
-    async function diagnosePublication() {
+    async function diagnosePublication(stage: 'first-request' | 'replacement') {
       const { rows: generations } = await fixture.inspect<{ generation: string; state: string }>(
         `SELECT generation::text,state FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1
@@ -159,8 +159,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           [target, fixture.release.digest],
         );
         console.info(
-          'Book filter generation after first request',
+          'Book filter generation observation',
           JSON.stringify({
+            stage,
             generation,
             state,
             visibleOnPhysicalTarget: await visibleOn(target, ids),
@@ -250,7 +251,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const initial = await send(10);
     if (!view || initial.response.status !== 200 || visible !== ids.length) {
       try {
-        await diagnosePublication();
+        await diagnosePublication('first-request');
       } catch (error) {
         console.info('Book filter publication observation failed', error instanceof Error ? error.name : 'unknown');
       }
@@ -263,6 +264,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
+    const ordinarySplit = page(await send(1), predecessor.generation);
+    expect(ordinarySplit.hits).toEqual(first.hits.slice(0, 1));
+    expect(ordinarySplit.next).toEqual(expect.any(String));
+    const ordinaryLast = page(await send(1, ordinarySplit.next!), predecessor.generation);
+    expect(ordinaryLast.hits).toEqual(first.hits.slice(1));
+    expect(ordinaryLast.next).toBeNull();
     const editorPage = page(await send(10, undefined, 'editor'), predecessor.generation);
     exactHits(editorPage.hits, ordered);
     expect(editorPage.next).toBeNull();
@@ -301,7 +308,44 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       replacement = await native.requestDiscoveryRebuild();
       expect(replacement.previous).toBe(predecessor.generation);
       expect(replacement.generation).toBeGreaterThan(predecessor.generation);
-      await reach(aliasResponse.reached, 'Replacement never wrote its shared Discovery alias', generationWaitMs);
+      try {
+        await reach(aliasResponse.reached, 'Replacement never wrote its shared Discovery alias', generationWaitMs);
+      } catch (error) {
+        try {
+          const { rows: replacementReservation } = await fixture.inspect(
+            `SELECT r.generation::text,r.previous_generation::text,r.release_head IS NOT NULL AS bound_coverage,
+               search.discovery_replacement_physical_pending($1,$2,$3) AS physical_pending
+             FROM (SELECT 1) observed
+             LEFT JOIN search.discovery_replacement r ON (r.prefix,r.generation)=($1,$2)`,
+            [prefix, replacement.generation, discoveryIndexName(prefix, replacement.generation)],
+          );
+          const { rows: replacementReplay } = await fixture.inspect(
+            `SELECT count(*)::int AS checkpoints,
+               count(*) FILTER (WHERE c.epoch<>p.epoch OR c.position<>p.position)::int AS behind
+             FROM core.consumer_checkpoint c JOIN core.partition p USING (partition_no) WHERE c.consumer=$1`,
+            [discoveryConsumer(prefix, replacement.generation)],
+          );
+          const shared = await engine.request('GET', '/_alias/' + alias).catch((aliasError: unknown) => {
+            if (aliasError instanceof OpenSearchError && aliasError.status === 404) return null;
+            throw aliasError;
+          });
+          console.info(
+            'Book filter replacement observation',
+            JSON.stringify({
+              replacement: replacementReservation,
+              replay: replacementReplay,
+              alias: shared ? Object.keys(shared.body as object) : null,
+            }),
+          );
+          await diagnosePublication('replacement');
+        } catch (diagnosticError) {
+          console.info(
+            'Book filter replacement observation failed',
+            diagnosticError instanceof Error ? diagnosticError.name : 'unknown',
+          );
+        }
+        throw error;
+      }
       const shared = await engine.request('GET', '/_alias/' + alias);
       expect(Object.keys(shared.body as object)).toEqual([discoveryIndexName(prefix, replacement.generation)]);
       expect(await bookView()).toEqual(predecessor);
