@@ -1,0 +1,19 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Editor from './offer-editor.stories';
+
+<Meta of={Editor} />
+
+# Offer editor
+
+Use the paired fields to try a configured currency and amount. The amount is disabled until a currency is selected.
+Changing currency in the form clears the amount. Its preview uses the active locale, the selected currency’s
+configured minor units and the entered amount. The Actions panel records each change from the form.
+
+<Canvas of={Editor.PriceIntent} />
+
+<Controls of={Editor.PriceIntent} />
+
+Open the [frozen fields](?path=/story/pages-commerce-creator-offer-editor--disabled-price-fields) to compare
+a form with a draft price that cannot be edited while a request is resolving. Use the
+[Offer Editor page](?path=/story/pages-commerce-creator-offer-editor--actual-route) to review the complete
+route in the site shell with its own fixture and admission state.

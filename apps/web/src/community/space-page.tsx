@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-section';
 import { RealmCommunityBoards } from './realm-community/boards';
+import { RealmDiscussionFeed } from './realm-community/feed';
+import { RealmCommunityTags } from './realm-community/tags';
+import { RealmViewNavigation } from './realm-community/view-navigation';
+import { realmVisit, realmViewHref } from './realm-community/views';
 import { CommunitySectionNavigation } from './realm-community/navigation';
 import { RealmShelfSection } from './realm-community/shelf-section';
 import { RealmBansPanel } from './realm-bans-panel';
@@ -36,7 +40,7 @@ import {
   type RealmClaimRead,
   type RealmClaimSnapshot,
 } from './realm-claim';
-import { RealmHomeHeader } from './realm-home-header';
+import { RealmHomeDetails, RealmHomeHeader } from './realm-home-header';
 import { ReadingScheduleEditor, ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -191,6 +195,7 @@ export function RealmShelf({
   onReadingChange,
   onCompleted,
   shelfGeneration = 0,
+  shown,
 }: {
   application: CommunityVisitApplication;
   returnTo?: string;
@@ -201,6 +206,7 @@ export function RealmShelf({
   frozen?: boolean;
   search?: EntityPickerSearch | undefined;
   shelfGeneration?: number;
+  shown?: 'boards' | 'publications';
 }) {
   const { state, csrfToken } = application.session;
   const lifetime = useSpacePageLifetime();
@@ -244,7 +250,10 @@ export function RealmShelf({
     !transport?.publications && reading.requireReaderOrigin,
     shelfGeneration,
   );
-  const boardFocus = useShelfContinuationFocus(boards, m.realm_boards_heading());
+  const boardFocus = useShelfContinuationFocus(
+    boards,
+    shown === 'boards' ? m.realm_view_categories() : m.realm_boards_heading(),
+  );
   const publicationFocus = useShelfContinuationFocus(publications, m.realm_published_heading());
   const returnFor = (node: 'boards' | 'publications', id?: string) =>
     realmShelfReturn({
@@ -339,57 +348,62 @@ export function RealmShelf({
   });
   return (
     <>
-      <RealmCommunityBoards
-        returnFor={(id) => returnFor('boards', id)}
-        canonicalLinkFor={(board) =>
-          !!realm.nativeObservation &&
-          realm.visibility === 'public' &&
-          board.visibility === 'published' &&
-          !selection.node &&
-          boards.cursors.get(board.id) === null
-        }
-        current={current}
-        focus={boardFocus}
-        boards={boardRestoring ? [] : boards.items}
-        unavailable={boards.unavailable}
-        complete={!boardRestoring && !boards.next && !boards.failure}
-        continuation={
-          <ShelfContinuation
-            {...boards}
-            busy={boards.busy || boardRestoring}
-            label={m.realm_boards_more()}
-            onContinue={boardFocus.activate}
-            recoveryRef={boardFocus.recoveryRef}
-          />
-        }
-      />
-      <Published
-        application={application}
-        returnFor={(id) => returnFor('publications', id)}
-        current={current}
-        focus={publicationFocus}
-        realm={{
-          ...realm,
-          published: publicationRestoring ? [] : publications.items,
-          publicationNext: publications.next,
-          unavailablePublished: publications.unavailable,
-        }}
-        control={control}
-        onCommand={captureCommandFocus}
-        editable={!frozen && !publicationRestoring && state === 'signed-in' && Boolean(csrfToken)}
-        complete={!publicationRestoring && !publications.next && !publications.failure}
-        refresh={() => publications.load(true)}
-        search={search}
-        continuation={
-          <ShelfContinuation
-            {...publications}
-            busy={publications.busy || publicationRestoring}
-            label={m.realm_publications_more()}
-            onContinue={publicationFocus.activate}
-            recoveryRef={publicationFocus.recoveryRef}
-          />
-        }
-      />
+      {shown !== 'publications' ? (
+        <RealmCommunityBoards
+          returnFor={(id) => returnFor('boards', id)}
+          canonicalLinkFor={(board) =>
+            !!realm.nativeObservation &&
+            realm.visibility === 'public' &&
+            board.visibility === 'published' &&
+            !selection.node &&
+            boards.cursors.get(board.id) === null
+          }
+          current={current}
+          directory={shown === 'boards'}
+          focus={boardFocus}
+          boards={boardRestoring ? [] : boards.items}
+          unavailable={boards.unavailable}
+          complete={!boardRestoring && !boards.next && !boards.failure}
+          continuation={
+            <ShelfContinuation
+              {...boards}
+              busy={boards.busy || boardRestoring}
+              label={m.realm_boards_more()}
+              onContinue={boardFocus.activate}
+              recoveryRef={boardFocus.recoveryRef}
+            />
+          }
+        />
+      ) : null}
+      {shown !== 'boards' ? (
+        <Published
+          application={application}
+          returnFor={(id) => returnFor('publications', id)}
+          current={current}
+          focus={publicationFocus}
+          realm={{
+            ...realm,
+            published: publicationRestoring ? [] : publications.items,
+            publicationNext: publications.next,
+            unavailablePublished: publications.unavailable,
+          }}
+          control={control}
+          onCommand={captureCommandFocus}
+          editable={!frozen && !publicationRestoring && state === 'signed-in' && Boolean(csrfToken)}
+          complete={!publicationRestoring && !publications.next && !publications.failure}
+          refresh={() => publications.load(true)}
+          search={search}
+          continuation={
+            <ShelfContinuation
+              {...publications}
+              busy={publications.busy || publicationRestoring}
+              label={m.realm_publications_more()}
+              onContinue={publicationFocus.activate}
+              recoveryRef={publicationFocus.recoveryRef}
+            />
+          }
+        />
+      ) : null}
     </>
   );
 }
@@ -398,6 +412,7 @@ export function RealmShelf({
 export function SpacePage(props: {
   application: CommunityVisitApplication;
   page: SpacePageData;
+  realmTabs?: boolean;
   realmManagement?: ReactNode;
   realmAppearance?: ReactNode;
   lifecycleAdapter?: ContainerLifecycleAdapter;
@@ -406,6 +421,8 @@ export function SpacePage(props: {
   const { application } = props;
   const { state, subject, csrfToken } = application.session;
   const locale = application.locale;
+  const visit = props.realmTabs && props.page.realm ? realmVisit(application.href) : undefined;
+  const sourceHref = visit?.path ?? application.href;
   const viewer = state === 'signed-in' && subject ? subject : null;
   const lifetime = useSpacePageLifetime();
   const retired = useRef(new WeakSet<SpacePageData>());
@@ -417,7 +434,7 @@ export function SpacePage(props: {
     subject,
     csrfToken,
     locale,
-    route: application.href,
+    route: sourceHref,
     operations: application.operationsIdentity,
     binding: nativeHomeBinding(props.page),
     identity: nativeHomeSourceIdentity(props.page),
@@ -430,7 +447,7 @@ export function SpacePage(props: {
       previous.subject !== subject ||
       previous.csrfToken !== csrfToken ||
       previous.locale !== locale ||
-      previous.route !== application.href ||
+      previous.route !== sourceHref ||
       previous.operations !== application.operationsIdentity;
     const nextIdentity = nativeHomeSourceIdentity(props.page);
     source.current = {
@@ -443,7 +460,7 @@ export function SpacePage(props: {
       subject,
       csrfToken,
       locale,
-      route: application.href,
+      route: sourceHref,
       operations: application.operationsIdentity,
       binding: nativeHomeBinding(props.page),
       identity: nextIdentity,
@@ -468,7 +485,7 @@ export function SpacePage(props: {
       source.current.subject !== subject ||
       source.current.csrfToken !== csrfToken ||
       source.current.locale !== locale ||
-      source.current.route !== application.href ||
+      source.current.route !== sourceHref ||
       source.current.operations !== application.operationsIdentity)
   )
     retired.current.add(props.page);
@@ -505,6 +522,7 @@ export function SpacePage(props: {
         viewer={viewer}
         followSession={state === 'signed-in' && !viewer ? 'unavailable' : state}
         shelfGeneration={source.current.shelfGeneration}
+        visit={visit}
       />
     </Departure>
   );
@@ -523,13 +541,16 @@ function SpaceHome({
   viewer,
   followSession,
   shelfGeneration,
+  visit,
 }: Parameters<typeof SpacePage>[0] & {
   viewer: string | null;
   followSession: SpaceFollowSession;
   shelfGeneration: number;
+  visit: ReturnType<typeof realmVisit> | undefined;
 }) {
   const { localizedHref, initialReturn, readingReturn, readingReturnRef, updateReadingReturn, setReadingReturn } =
-    useSpaceReadingReturn(page, application.href, application.locale);
+    useSpaceReadingReturn(page, visit?.sourceHref ?? application.href, application.locale);
+  const navigate = useNavigate();
   const pageRoot = useRef<HTMLElement | null>(null);
   const lifetime = useSpacePageLifetime();
   const catalogueRevision = useRef(0);
@@ -577,16 +598,18 @@ function SpaceHome({
     (claimRead
       ? claimRead.kind !== 'ready' || claimRead.snapshot.governanceReadOnly
       : page.realm?.continuity?.governanceReadOnly === true);
-  const [entered, setEntered] = useState(false);
+  const [managementExpanded, setEntered] = useState(false);
+  const entered = visit ? visit.view === 'settings' : managementExpanded;
   const managementId = useId();
   const managementHeadingId = `${managementId}-heading`;
   const catalogueId = `${managementId}-catalogue`;
   const managementTrigger = useRef<HTMLButtonElement>(null);
   const managementHeading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (entered) managementHeading.current?.focus();
-  }, [entered]);
   const closeManagement = () => {
+    if (visit) {
+      void navigate({ href: realmViewHref(visit.path, 'home'), resetScroll: false });
+      return;
+    }
     setEntered(false);
     managementTrigger.current?.focus();
   };
@@ -606,7 +629,7 @@ function SpaceHome({
     spaceId: spaceRemoved ? undefined : page.space.id,
     realmId: realmRemoved || !readable ? undefined : realmId,
     active: managementReader,
-    visit: application.href,
+    visit: visit?.sourceHref ?? application.href,
   });
   const orphaned =
     nativeObservation?.viewer.state === 'orphaned' ||
@@ -649,6 +672,10 @@ function SpaceHome({
           admissions['space-lifecycle'] ||
           (!orphaned && admissions['realm-lifecycle']) ||
           (!managementRestricted && (admissions.appearance || admissions.bans))));
+  const settingsOpen = entered && (!visit || Boolean(admitted));
+  useEffect(() => {
+    if (settingsOpen && admitted) managementHeading.current?.focus();
+  }, [settingsOpen, admitted]);
   const presentationCurrent =
     !realmRemoved &&
     readable &&
@@ -656,6 +683,8 @@ function SpaceHome({
     (!claimRead ||
       (claimRead.kind === 'ready' && !!pageSource && sameRealmClaimSource(pageSource, claimRead.snapshot)));
   const showCommunity = presentationCurrent && page.realm && page.realm.presentation?.state !== 'hidden';
+  const showViews = Boolean(visit && showCommunity);
+  const currentView = showViews ? visit?.view : undefined;
   const readingSchedule = showCommunity && managementReader ? page.realm?.readingSchedule : undefined;
   const scheduleHead = page.realm?.nativeSource?.realm.headRevisionId;
   const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
@@ -717,7 +746,7 @@ function SpaceHome({
   return (
     <article
       ref={pageRoot}
-      className="min-w-0 max-w-6xl space-y-8 text-foreground [overflow-wrap:anywhere] sm:space-y-10"
+      className="mx-auto w-full min-w-0 max-w-6xl space-y-6 text-foreground [overflow-wrap:anywhere]"
       {...(page.realmCarrier ? { 'data-realm-carrier': page.realmCarrier } : {})}
     >
       {page.realmCarrier === 'unavailable' ? (
@@ -733,6 +762,7 @@ function SpaceHome({
             participation={participation}
             spaceActions={spaceReport}
             realmActions={realmReport}
+            showDetails={!showViews}
           />
         ) : (
           <>
@@ -774,10 +804,10 @@ function SpaceHome({
             {spaceRemoved || realmRemoved ? m.container_lifecycle_removed_state() : m.container_lifecycle_orphaned()}
           </p>
         ) : null}
-        {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+        {!showViews && readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
-        {page.realm && !realmRemoved && readable ? (
+        {!visit && page.realm && !realmRemoved && readable ? (
           <CommunitySectionNavigation
             catalogueId={catalogueId}
             pageRoot={pageRoot}
@@ -785,17 +815,56 @@ function SpaceHome({
           />
         ) : null}
       </div>
-      <div data-slot="community-public-discovery" className="min-w-0 space-y-8 sm:space-y-10">
-        <div className="min-w-0 space-y-6">
-          <RealmCatalogueCurrent
-            page={page}
-            headingId={catalogueId}
-            available={Boolean(page.realm && !realmRemoved && !orphaned && presentationCurrent)}
-            sourceRevision={catalogueVersion}
-            isCurrentSource={() => catalogueRevision.current === catalogueVersion}
-          />
-        </div>
-        {page.realm && !realmRemoved && readable ? (
+      {showViews && visit ? (
+        <RealmViewNavigation
+          view={visit.view}
+          path={visit.path}
+          settings={Boolean(admitted)}
+          current={() => !lifetime || lifetime.current()}
+        />
+      ) : null}
+      <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
+        <RealmCatalogueCurrent
+          page={page}
+          headingId={catalogueId}
+          available={Boolean(page.realm && !realmRemoved && !orphaned && presentationCurrent)}
+          sourceRevision={catalogueVersion}
+          isCurrentSource={() => catalogueRevision.current === catalogueVersion}
+          visible={!visit || currentView === 'catalogue'}
+        />
+        {page.realm && showViews && visit && currentView === 'home' ? (
+          <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:gap-8">
+            <RealmDiscussionFeed
+              realm={page.realm}
+              locale={locale}
+              path={localizedHref.split(/[?#]/u, 1)[0]!}
+              current={() => !lifetime || lifetime.current()}
+            />
+            <aside
+              className="min-w-0 space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5 lg:sticky lg:top-[calc(var(--shell-header-height)+1rem)]"
+              aria-label={m.realm_view_about()}
+            >
+              <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
+              <RealmHomeDetails realm={page.realm} summary />
+            </aside>
+          </div>
+        ) : null}
+        {page.realm && showViews && currentView === 'about' ? (
+          <section className="max-w-2xl space-y-4" aria-labelledby="realm-about-heading">
+            <h2 id="realm-about-heading" className="text-2xl font-semibold">
+              {m.realm_view_about()}
+            </h2>
+            <RealmHomeDetails realm={page.realm} summary />
+            {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+              <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
+            ) : null}
+          </section>
+        ) : null}
+        {page.realm && showViews && currentView === 'tags' ? <RealmCommunityTags realm={page.realm} /> : null}
+        {page.realm &&
+        !realmRemoved &&
+        readable &&
+        (!visit || currentView === 'categories' || currentView === 'publications') ? (
           <RealmShelf
             realm={page.realm}
             frozen={frozen}
@@ -804,7 +873,13 @@ function SpaceHome({
             onCompleted={onRealmCompleted}
             shelfGeneration={shelfGeneration}
             application={application}
+            {...(visit ? { shown: currentView === 'categories' ? 'boards' : 'publications' } : {})}
           />
+        ) : null}
+        {showViews && currentView === 'settings' && !admitted ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.access_denied()}
+          </p>
         ) : null}
       </div>
       {page.realm && !realmRemoved && (!nativeObservation || nativeObservation.actions.claim === 'admitted') ? (
@@ -816,7 +891,7 @@ function SpaceHome({
           {...(realmClaimAdapter ? { adapter: realmClaimAdapter } : {})}
         />
       ) : null}
-      {admitted ? (
+      {admitted && !visit ? (
         <section data-slot="community-management-entry" className="min-w-0 space-y-3" aria-label={m.community_manage()}>
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.community_manage_description()}
@@ -838,11 +913,11 @@ function SpaceHome({
           id={managementId}
           data-slot="community-management-workspace"
           aria-labelledby={managementHeadingId}
-          hidden={!entered}
-          inert={!entered}
+          hidden={!settingsOpen}
+          inert={!settingsOpen}
           className="min-w-0 space-y-8 border-t border-border pt-5 [&_button]:max-w-full [&_button]:whitespace-normal"
         >
-          {entered ? (
+          {settingsOpen ? (
             <header className="flex flex-wrap items-center justify-between gap-3">
               <h2
                 id={managementHeadingId}
@@ -850,23 +925,23 @@ function SpaceHome({
                 tabIndex={-1}
                 className="text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               >
-                {m.community_manage()}
+                {visit ? m.realm_view_settings() : m.community_manage()}
               </h2>
               <Button variant="ghost" className="h-auto min-h-7 whitespace-normal" onClick={closeManagement}>
-                {m.community_manage_close()}
+                {visit ? m.nav_home() : m.community_manage_close()}
               </Button>
             </header>
           ) : null}
-          {entered && setupAdmitted ? <SpaceSetupEntry spaceId={page.space.id} read={setup} /> : null}
-          {entered && reportTargets.length > 0 ? (
+          {settingsOpen && setupAdmitted ? <SpaceSetupEntry spaceId={page.space.id} read={setup} /> : null}
+          {settingsOpen && reportTargets.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               <CommunityQueueLinks targets={reportTargets} />
             </div>
           ) : null}
-          {entered && !managementRestricted ? (
+          {settingsOpen && !managementRestricted ? (
             <ResourceAccessLink resourceId={page.realm?.id ?? page.space.id} />
           ) : null}
-          {entered && !managementRestricted && page.realm ? (
+          {settingsOpen && !managementRestricted && page.realm ? (
             <Button
               variant="outline"
               className="h-auto min-h-7 max-w-full whitespace-normal"
@@ -876,7 +951,7 @@ function SpaceHome({
               {m.realm_question_management_link()}
             </Button>
           ) : null}
-          {entered && !managementRestricted && page.realm ? (
+          {settingsOpen && !managementRestricted && page.realm ? (
             <RealmMembersEntry
               realmId={page.realm.id}
               nativeCanManage={nativeObservation ? nativeManageAdmitted : undefined}
@@ -887,7 +962,7 @@ function SpaceHome({
           {viewer && page.realm && (showRealmSettings || showRealmBans) ? (
             <div hidden={managementRestricted} inert={managementRestricted} className="min-w-0 space-y-8">
               {showRealmSettings ? (realmAppearance ?? <RealmAppearancePanel realmId={page.realm.id} />) : null}
-              {entered && nativeManageAdmitted && scheduleHead && readingSchedule ? (
+              {settingsOpen && nativeManageAdmitted && scheduleHead && readingSchedule ? (
                 <ReadingScheduleEditor
                   key={scheduleHead}
                   application={application}

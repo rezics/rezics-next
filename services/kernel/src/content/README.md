@@ -1960,6 +1960,10 @@ History retains its 20-revision cursor page; label resolution adds no per-revisi
 Readers see citation units, question ID and vote revision. Only the authenticated author can receive a differing
 current vote through the existing own-vote GET. An absent, cleared or unavailable own-vote read adds no comparison.
 
+## Private favorites
+
+[Private Content favorites](private-favorites.md) owns private save and return for ordinary discussions and posts.
+
 ## Community polls
 
 A discussion author can publish one poll with a question and two to sixteen ordered choices. A choice has its

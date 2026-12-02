@@ -34,7 +34,9 @@ JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,COALE
 JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
   AND o.state='open' AND o.consumer_bootstrap='0:'||b.bootstrap::text
 JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,o.registration)
-  AND r.state='active' AND r.physical_target=t.physical_target AND r.consumer=b.consumer
+  AND r.state='active' AND r.physical_target=t.physical_target
+  -- Semantic bootstrap and Search registration use different scalar tags.
+  AND semantic.public_filter_native_json(r.consumer::jsonb)=semantic.public_filter_native_json(b.consumer::jsonb)
   AND (i.registration_id IS NULL OR (r.id,r.consumer)=(i.registration_id,i.consumer))
 JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
   AND (i.definition_id IS NULL OR d.read_definition=i.definition_id)

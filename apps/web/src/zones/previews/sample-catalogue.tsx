@@ -12,6 +12,7 @@ import {
   type SampleList,
   type SampleVisit,
   type SampleWork,
+  type SamplePage,
 } from './sample-page';
 
 type Option = { id: string; label: string; includes?: readonly string[] };
@@ -184,10 +185,12 @@ function scopedCatalogue(catalogue: SampleCatalogue, path: string, list?: Sample
   };
 }
 
-export function sampleListPage(list: SampleList, catalogue: SampleCatalogue, linkedFromHome = false) {
+export function sampleListPage(initial: SampleList, catalogue: SampleCatalogue, linkedFromHome = false): SamplePage {
   return {
-    title: list.title,
-    render: (visit: SampleVisit) => {
+    title: initial.title,
+    list: initial,
+    render: (visit, zone) => {
+      const list = zone.pages.get(visit.path)?.list ?? initial;
       const back = linkedFromHome
         ? { back: { label: 'Back to home', href: visit.href('', undefined, sampleSectionAnchor(visit.path)) } }
         : {};

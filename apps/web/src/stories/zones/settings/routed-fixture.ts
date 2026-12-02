@@ -1,0 +1,190 @@
+import { planReads, platformRegistry, type CompositionDocument, type ZoneConfiguration } from '@rezics/composition';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { storyViewerId } from '../../../kernel/fake/identities';
+import { configurationErrors } from '../../../features/zones/editor/model';
+import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../zones/appearance';
+
+export type RoutedZoneFixture = {
+  id: string;
+  scope?: readonly string[];
+  linkedRoutes?: readonly string[];
+  /** Routes whose public example is already backed by a Storybook presentation. */
+  recordedPage?: (route: string) => ZonePageResponse | undefined;
+};
+
+type ConfiguredPage = ZoneConfiguration['pages'][number];
+type SavedConfiguration = ZoneConfigureInput & { zone: ZonePublic };
+
+function carriedReads(original: ZonePageResponse | undefined, page: ConfiguredPage) {
+  if (!original) return {};
+  if (JSON.stringify(original.document) === JSON.stringify(page.document)) return original.reads;
+  const before = planReads(platformRegistry, original.document as CompositionDocument, { subject: null });
+  const after = planReads(platformRegistry, page.document, { subject: null });
+  const originalKeys = new Map(Object.entries(before.reads).map(([key, read]) => [JSON.stringify(read), key]));
+  return Object.fromEntries(
+    Object.entries(after.reads).flatMap(([key, read]) => {
+      const originalKey = originalKeys.get(JSON.stringify(read));
+      return originalKey && Object.hasOwn(original.reads, originalKey) ? [[key, original.reads[originalKey]]] : [];
+    }),
+  );
+}
+
+function problem(status: number, code: string) {
+  return Response.json({ status, code }, { status, headers: { 'cache-control': 'no-store' } });
+}
+
+const ownerAuthorization = 'Bearer recorded-story-token';
+
+/** Bound to one mounted story. The existing reader recordings own the initial documents and data. */
+export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
+  const previous = globalThis.fetch;
+  const zonePath = `/v1/zones/${fixture.id}`;
+  const readPath = `${zonePath}:readPage`;
+  const owned = { ownerId: storyViewerId, deletedAt: null, restoreUntil: null };
+  const initialScope = [...(fixture.scope ?? [])];
+  async function recordedRead(request: Request, route: string) {
+    if (!fixture.recordedPage) return previous(request);
+    const page = fixture.recordedPage(route);
+    return page ? Response.json(page) : problem(404, 'not_found');
+  }
+
+  async function readOriginal(reader: Request, route: string): Promise<ZonePageResponse> {
+    const response = await recordedRead(
+      new Request(`${storyKernelOrigin}${readPath}`, {
+        method: 'POST',
+        headers: reader.headers,
+        body: JSON.stringify({ target: { route } }),
+      }),
+      route,
+    );
+    const page: ZonePageResponse | null = response.ok ? await response.json() : null;
+    if (!page || page.zone.id !== fixture.id || page.template.scope !== 'route' || page.template.key !== route)
+      throw new Error(`Zone ${fixture.id} is missing its recorded page for "${route}" (${response.status}).`);
+    return page;
+  }
+
+  let starting: Promise<SavedConfiguration> | undefined;
+  async function start(request: Request): Promise<SavedConfiguration> {
+    const home = await readOriginal(request, '');
+    const routes = [
+      ...new Set([...home.zone.navigation.map(({ route }) => route), ...(fixture.linkedRoutes ?? [])]),
+    ].sort();
+    const pages = await Promise.all(
+      routes.map(async (route) => {
+        const page = route ? await readOriginal(request, route) : home;
+        return { route, document: page.document as CompositionDocument };
+      }),
+    );
+    const { labels, primaryLanguage, headerMode, avatar, headerArtwork } = home.zone;
+    const configuration: ZoneConfiguration = {
+      labels,
+      pages,
+      scope: initialScope,
+      ...(primaryLanguage ? { primaryLanguage } : {}),
+      ...(headerMode ? { headerMode } : {}),
+      ...(avatar ? { avatarMediaId: avatar.id } : {}),
+      ...(headerArtwork ? { headerArtworkMediaId: headerArtwork.id } : {}),
+    };
+    const errors = configurationErrors({ configuration, mounts: [] }, new Set(initialScope));
+    if (errors.length)
+      throw new Error(`Invalid recorded configuration for Zone ${fixture.id}: ${JSON.stringify(errors)}`);
+    return { configuration, mounts: [], zone: home.zone };
+  }
+
+  let saved: SavedConfiguration | undefined;
+  let changed = false;
+  const current = async (request: Request) => (saved ??= await (starting ??= start(request)));
+  const receipts = new Map<string, { signature: string; zone: ZonePublic }>();
+
+  let active = true;
+  const installed = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (!active || url.origin !== storyKernelOrigin) return previous(input, init);
+      const request = new Request(input, init);
+      const pathname = url.pathname;
+      const method = request.method;
+      const owner = request.headers.get('authorization') === ownerAuthorization;
+      if (pathname === '/v1/viewerActions' && method === 'POST' && owner) {
+        const { resources } = (await request.clone().json()) as { resources?: { type: string; id: string }[] };
+        if (resources?.length === 1 && resources[0]?.type === 'semantic.zone' && resources[0].id === fixture.id) {
+          return Response.json({
+            resources: [
+              {
+                type: 'semantic.zone',
+                id: fixture.id,
+                viewerActions: [
+                  { action: 'zone:configure', operations: ['zone.configure'] },
+                  { action: 'zone:publish', operations: ['zone.publish'] },
+                ],
+              },
+            ],
+          });
+        }
+      }
+      if (pathname === readPath && method === 'POST') {
+        const { target } = (await request.clone().json()) as { target?: { route?: string } };
+        if (saved?.zone.visibility === 'private' && !owner) return problem(404, 'not_found');
+        if (typeof target?.route !== 'string') return previous(input, init);
+        const originalResponse = await recordedRead(request, target.route);
+        if (!saved || !changed) return originalResponse;
+        const page = saved.configuration.pages.find(({ route }) => route === target.route);
+        if (!page) return problem(404, 'not_found');
+        const original: ZonePageResponse | undefined = originalResponse.ok ? await originalResponse.json() : undefined;
+        const sameSources =
+          JSON.stringify(saved.configuration.scope) === JSON.stringify(initialScope) && !saved.mounts.length;
+        return Response.json({
+          zone: saved.zone,
+          profile: original?.profile ?? 'storybook:zone-settings',
+          template: { scope: 'route', key: page.route },
+          document: page.document,
+          reads: sameSources ? carriedReads(original, page) : {},
+        });
+      }
+      if (pathname !== `${zonePath}/configuration` && pathname !== `${zonePath}:publish`) return previous(input, init);
+      if (!owner) return problem(404, 'not_found');
+      const state = await current(request);
+      if (method === 'GET') return Response.json({ ...state, zone: { ...state.zone, ...owned } });
+      if (method !== 'PUT' && method !== 'POST') return problem(405, 'invalid_request');
+
+      const body = await request.json();
+      const key = request.headers.get('idempotency-key');
+      const revision = request.headers.get('if-match');
+      const signature = JSON.stringify([pathname, revision, body]);
+      const receipt = key ? receipts.get(key) : undefined;
+      if (receipt)
+        return receipt.signature === signature
+          ? Response.json({ zone: { ...receipt.zone, ...owned } })
+          : problem(422, 'idempotency_conflict');
+      if (revision !== `"${state.zone.revision}"`) return problem(412, 'precondition_failed');
+
+      if (method === 'PUT') {
+        const { configuration, mounts } = body as ZoneConfigureInput;
+        const { labels, primaryLanguage, headerMode } = configuration;
+        const previousRoutes = new Set(state.configuration.pages.map(({ route }) => route));
+        const routes = new Set(configuration.pages.map(({ route }) => route));
+        const navigation = state.zone.navigation.filter(({ route }) => routes.has(route));
+        for (const route of routes) if (!previousRoutes.has(route)) navigation.push({ route });
+        state.configuration = configuration;
+        state.mounts = mounts;
+        state.zone = { ...state.zone, labels, primaryLanguage: primaryLanguage ?? null, navigation };
+        if (headerMode) state.zone.headerMode = headerMode;
+        else delete state.zone.headerMode;
+        if (state.zone.avatar?.id !== configuration.avatarMediaId) delete state.zone.avatar;
+        if (state.zone.headerArtwork?.id !== configuration.headerArtworkMediaId) delete state.zone.headerArtwork;
+      } else {
+        state.zone = { ...state.zone, visibility: (body as { visibility: ZonePublic['visibility'] }).visibility };
+      }
+      state.zone.revision = (BigInt(state.zone.revision) + 1n).toString();
+      changed = true;
+      if (key) receipts.set(key, { signature, zone: state.zone });
+      return Response.json({ zone: { ...state.zone, ...owned } });
+    },
+    { preconnect: previous.preconnect },
+  ) as typeof fetch;
+  globalThis.fetch = installed;
+  return () => {
+    active = false;
+    if (globalThis.fetch === installed) globalThis.fetch = previous;
+  };
+}

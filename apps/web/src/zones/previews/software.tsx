@@ -190,7 +190,7 @@ function SoftwareTopics(visit: SampleVisit) {
 }
 
 const pages = new Map<string, SamplePage>([
-  ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
+  ['', { title: home.title, render: (visit, zone) => <DiscoveryHome data={zone.home} visit={visit} /> }],
   [
     catalogue.path,
     { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
@@ -213,6 +213,7 @@ pages.set('tools/game-tools', sampleListPage({ title: 'Game Tools', entries: sam
 export const softwarePreview: SampleZone = {
   name: 'Software',
   slug: 'software',
+  home,
   menu,
   pages,
 };

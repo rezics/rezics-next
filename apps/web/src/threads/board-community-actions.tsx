@@ -21,13 +21,11 @@ export function BoardStartThread({
   board,
   advice,
   returnTo,
-  preparedReturnTo,
   viewer,
 }: {
   board: Board;
   advice: BoardAdvice;
   returnTo: string;
-  preparedReturnTo?: string;
   viewer?: BoardViewer;
 }) {
   const { state: session, subject } = useSession();
@@ -55,7 +53,7 @@ export function BoardStartThread({
       data-slot="create-thread"
       to="/boards/$id/new"
       params={{ id: board.id }}
-      search={preparedReturnTo ? { returnTo: preparedReturnTo } : {}}
+      search={{ boardReturn: returnTo }}
       className={buttonVariants({ className: 'h-auto min-h-7 max-w-full whitespace-normal' })}
     >
       <MessageSquarePlusIcon aria-hidden="true" />

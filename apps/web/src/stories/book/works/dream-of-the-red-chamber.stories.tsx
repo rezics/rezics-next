@@ -42,9 +42,9 @@ export const Home: Story = {
     await expect(community.querySelector('details[open]')).toBeNull();
     const first = within(articles[0]!);
     await expect(first.getByRole('link', { name: openingReview })).toBeVisible();
-    await expect(first.getByText(m.subject_summary_expand(), { exact: true })).toBeVisible();
+    await expect(first.getByText(m.disclosure_show_more(), { exact: true })).toBeVisible();
     const short = reviews.getByRole('link', { name: 'A slower second reading helped' }).closest('article')!;
-    await expect(within(short).getByText(m.subject_summary_expand(), { exact: true })).not.toBeVisible();
+    await expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(articles[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
@@ -78,7 +78,7 @@ export const Reviews: Story = {
     await expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
     await expect(row.querySelector('[data-slot="review-score"]')).toBeVisible();
     await expect(row.querySelector('[data-slot="community-activity"]')).toBeVisible();
-    await expect(within(row).getByText(m.subject_summary_expand())).toBeVisible();
+    await expect(within(row).getByText(m.disclosure_show_more())).toBeVisible();
     await expect(row).not.toHaveTextContent('License');
     const second = canvas.getByRole('link', { name: 'The conversations between the poems' }).closest('article')!;
     await expect(second).toHaveTextContent('Gwen Field');
@@ -129,12 +129,12 @@ export const CommunityReviewInteraction: Story = {
     const full = within(detail.querySelector<HTMLElement>('div')!);
     await expect(full.getByText(openingTail)).not.toBeVisible();
     const summary = detail.querySelector('summary')!;
-    await userEvent.click(row.getByText(m.subject_summary_expand(), { exact: true }));
+    await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
     await expect(detail).toHaveAttribute('open');
     await expect(summary).toHaveFocus();
     await expect(full.getByText(openingTail)).toBeVisible();
     await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(row.getByText(m.subject_summary_collapse(), { exact: true }));
+    await userEvent.click(row.getByText(m.disclosure_show_less(), { exact: true }));
     await expect(detail).not.toHaveAttribute('open');
     await expect(full.getByText(openingTail)).not.toBeVisible();
   },
@@ -151,9 +151,9 @@ export const ExpandReview: Story = {
     const row = within(title.closest('article')!);
     const tail = /The household looks different when the poems lead the way/;
     await expect(row.getByText(tail)).not.toBeVisible();
-    await userEvent.click(row.getByText(m.subject_summary_expand()));
+    await userEvent.click(row.getByText(m.disclosure_show_more()));
     await expect(row.getByText(tail)).toBeVisible();
-    await userEvent.click(row.getByText(m.subject_summary_collapse()));
+    await userEvent.click(row.getByText(m.disclosure_show_less()));
     await expect(row.getByText(tail)).not.toBeVisible();
     await userEvent.click(title);
     await expect(
