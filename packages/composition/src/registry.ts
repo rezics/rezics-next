@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { PAGE_GLOBAL_CONTEXT } from './page-context.ts';
+import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT } from './page-context.ts';
 import Type, { type TSchema } from 'typebox';
 import type { FilterDocument } from '@rezics/filter';
 import { publicFilterProp, typeListFilter } from './filter.ts';
@@ -28,6 +28,8 @@ export type PageContinuation = { node: string; cursor: string };
 
 export interface PageContext {
   subject: string | null;
+  /** The ordinary Subject overview has admitted a literary identity. */
+  literaryReviewPreview?: boolean;
   context?: SelectedContext;
   /** A supplied Board operand; it selects an entry for the Subject threads reads and grants nothing. */
   board?: string;
@@ -381,8 +383,12 @@ const readSubjectThreads =
           place: page.context?.population.kind === 'realm' ? page.context.population.id : PAGE_GLOBAL_CONTEXT,
           threadKind,
           ...(page.board === undefined ? {} : { board: page.board }),
-          // Preserve the selected-Realm window; Global previews use the adopted six-entry window.
-          limit: page.context?.population.kind === 'realm' ? 5 : 6,
+          limit:
+            threadKind === 'review' && page.literaryReviewPreview
+              ? LITERARY_REVIEW_PREVIEW_LIMIT
+              : page.context?.population.kind === 'realm'
+                ? 5
+                : 6,
         };
 
 export const platformRegistry = defineRegistry({

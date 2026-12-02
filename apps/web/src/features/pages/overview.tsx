@@ -1,12 +1,13 @@
 import { ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ReadingDomainContext } from './reading-overview';
-import { BookOverviewContext, BOOK_REVIEW_PREVIEW_LIMIT } from './book-overview';
+import { BookOverviewContext } from './book-overview';
+import { READING_REVIEW_PREVIEW_LIMIT } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
@@ -1710,7 +1711,8 @@ export function RatingSummary(props: Record<string, unknown>) {
 const emptyCommunityAuthors = {};
 
 function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 'review' | 'discussion' }) {
-  const bookOverview = useContext(BookOverviewContext);
+  const readingOverview = useContext(BookOverviewContext);
+  const literaryOverview = useContext(ReadingDomainContext) === 'book';
   const state = useOverview(props.id);
   const node = String(props.id);
   const data = useSubjectCommunity(kind, node);
@@ -1744,7 +1746,10 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
         href={href}
         {...(value.currentHref !== undefined ? { currentHref: value.currentHref } : {})}
         paged={props.paged === true}
-        {...(bookOverview && kind === 'review' ? { previewLimit: BOOK_REVIEW_PREVIEW_LIMIT } : {})}
+        {...(readingOverview && kind === 'review'
+          ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
+          : {})}
+        showCount={literaryOverview && kind === 'review'}
       />
     </div>
   );

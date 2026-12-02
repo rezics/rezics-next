@@ -162,9 +162,7 @@ export function literaryGrain(type: string, definitions?: LiteraryDefinitions): 
 }
 
 /** Mount on actual supplied ancestry even when the current descriptor is unavailable. */
-export function literaryReaderType(type: string, ancestors: readonly string[] = []): boolean {
-  return [type, ...ancestors].some((id) => ['schema:Book', 'schema:BookSeries', 'bf:Instance'].includes(id));
-}
+export { literaryReaderType } from '@rezics/composition';
 
 export function literarySelected(subject: Subject, property: string, reader: Reader): Stmt[] {
   const statements = (subject.statements[property] ?? []) as Stmt[];
