@@ -12334,6 +12334,7 @@
   "studio_book_add_part": "부 추가",
   "studio_book_busy": "현재 책 작업을 먼저 마치세요.",
   "studio_book_catalogue": "카탈로그",
+  "studio_book_catalogue_subjects_save": "주제 참조 저장",
   "studio_book_chapter_unavailable": "이 책 또는 해당 장의 정확한 버전 중 하나를 사용할 수 없습니다.",
   "studio_book_denied": "현재 세션에서는 이 책 작업을 할 수 없습니다.",
   "studio_book_edit_chapter": "‘{title}’ 장 편집",

@@ -25,6 +25,7 @@ import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from 
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
 import { BookOutlineImport } from './book-outline-import-view';
+import { BookCatalogueSubjects } from './book-catalogue-subjects';
 import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
 import { StudioDraftNavigation } from './studio-draft-navigation';
 import {
@@ -1107,6 +1108,22 @@ function StudioWorkbenchVisit({
                   }
                   onChange={(event) => controller.changeTitle(event.target.value)}
                 />
+                {selected.source.native && controller.canEditBookCatalogueSubjects() ? (
+                  <BookCatalogueSubjects
+                    key={`book-catalogue-subjects:${postId}:${editorGeneration}`}
+                    subjectIds={selected.source.native.subjectIds}
+                    disabled={
+                      blocked ||
+                      selected.conflicted ||
+                      selected.snapshotPending ||
+                      selected.invalid ||
+                      selected.uploading ||
+                      state.deviceNativeBlocked ||
+                      state.deviceAutosaveSuspended
+                    }
+                    save={controller.saveBookCatalogueSubjects}
+                  />
+                ) : null}
                 {draftDeviceIdentity && editPosition.hasPosition ? (
                   <div className="studio-action-row">
                     <Button
