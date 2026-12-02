@@ -9,6 +9,8 @@ node_modules/
 !.env.example
 services/kernel/dist/
 apps/web/storybook-static/
+/apps/auth/project.inlang/cache/
+/apps/web/project.inlang/cache/
 # Reference projects cloned by research tasks; see tools/goal/README.md, Research.
 .reference/
 
