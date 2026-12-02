@@ -118,7 +118,24 @@ test('only selected character profiles are read and their exact identity is requ
               type: visualNovelCharacter,
               context: PAGE_GLOBAL_CONTEXT,
               labels: { en: 'Name', ja: '名前' },
-              statements: {},
+              statements: {
+                'rezics:characterBirthday': [
+                  {
+                    rank: 'normal',
+                    property: { id: 'rezics:characterBirthday', data_type: 'string' },
+                    value: { type: 'value', content: '--02-29' },
+                    qualifiers: [],
+                  },
+                ],
+                'rezics:characterAge': [
+                  {
+                    rank: 'normal',
+                    property: { id: 'rezics:characterAge', data_type: 'quantity' },
+                    value: { type: 'value', content: { amount: '+24', unit: 'http://www.wikidata.org/entity/Q577' } },
+                    qualifiers: [],
+                  },
+                ],
+              },
             },
           },
         };
@@ -145,7 +162,15 @@ test('only selected character profiles are read and their exact identity is requ
     { id: TWO, context: PAGE_GLOBAL_CONTEXT },
   ]);
   expect(enriched.reads[key]?.body).toMatchObject({
-    visualNovelCharacterProfiles: { [ONE]: { original: '名前', facts: [] } },
+    visualNovelCharacterProfiles: {
+      [ONE]: {
+        original: '名前',
+        facts: [
+          { label: 'Birthday', values: [{ text: 'February 29', level: 0 }] },
+          { label: 'Stated age', values: [{ text: '+24 a', level: 0 }] },
+        ],
+      },
+    },
   });
   expect(
     (enriched.reads[key]!.body as { visualNovelCharacterProfiles: object }).visualNovelCharacterProfiles,

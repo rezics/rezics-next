@@ -1,4 +1,6 @@
 import type { PoolClient } from 'pg';
+import type { MessagingSignal } from './contract.ts';
+import { appendMessagingDelivery, eraseMessagingDelivery } from './delivery-store.ts';
 import { settleMessagingOwner, type PreferMessagingOwner } from './store.ts';
 
 type Connection = Pick<PoolClient, 'query'>;
@@ -6,11 +8,13 @@ const pageLimit = 64;
 
 export const messagingChannel = 'rezics_messaging_change';
 
-export async function emitMessagingChange(
-  client: Connection,
-  change: { conversationId: string; messageId: string | null },
-) {
-  await client.query('SELECT pg_notify($1, $2)', [messagingChannel, JSON.stringify(change)]);
+async function notifyMessagingChange(client: Connection, conversationId: string, messageId: string | null) {
+  await client.query('SELECT pg_notify($1, $2)', [messagingChannel, JSON.stringify({ conversationId, messageId })]);
+}
+
+export async function emitMessagingChange(client: Connection, change: MessagingSignal) {
+  await appendMessagingDelivery(client, change);
+  await notifyMessagingChange(client, change.conversationId, change.messageId);
 }
 
 /** Requires the native terminal Account obligation and the caller's writable transaction. */
@@ -40,7 +44,7 @@ export async function purgeMessagingAccountPage(
   );
   if (messages.length) {
     for (const conversationId of new Set(messages.map(({ conversation_id }) => conversation_id))) {
-      await emitMessagingChange(client, { conversationId, messageId: null });
+      await notifyMessagingChange(client, conversationId, null);
     }
     return false;
   }
@@ -87,9 +91,11 @@ export async function purgeMessagingAccountPage(
         );
       }
     }
-    await emitMessagingChange(client, { conversationId: row.id, messageId: null });
+    await notifyMessagingChange(client, row.id, null);
   }
-  return conversations.length === 0;
+  if (conversations.length > 0) return false;
+  await eraseMessagingDelivery(client, accountId);
+  return true;
 }
 
 /** Purge a room whose final active membership ended, with bounded work in a locked native page. */
