@@ -143,7 +143,12 @@ export const GalleryAndAbout: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(inspect).toHaveFocus());
     await userEvent.click(media.getByRole('button', { name: fieldnotesScreenshots[2]!.caption }));
-    await expect(await media.findByRole('img', { name: /Notebook archive/ })).toBeVisible();
+    const archive = await media.findByRole('img', { name: /Notebook archive/ });
+    await expect(archive).toBeVisible();
+    await userEvent.click(archive);
+    await expect(await within(context.canvasElement.ownerDocument.body).findByRole('dialog')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(archive.closest('button')).toHaveFocus());
 
     const about = canvas.getByRole('region', { name: fieldnotesPresentation.subtitle });
     const expand = within(about).getByText(m.subject_summary_expand()).closest('summary')!;
