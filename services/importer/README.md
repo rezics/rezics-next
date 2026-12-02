@@ -354,6 +354,8 @@ Decision: shared reviewed Bangumi/VNDB tags finish as one journaled flow with se
 
 Decision: reviewed Bangumi binding recovery treats only native normal/preferred statements and candidates as current evidence. Deprecated source equivalence and alternate candidates remain history and do not block or certify a separately selected exact mapping.
 
+Decision: VNDB tag parent limits apply to the closure of selected works, independent of the size and order of the public `tags_parents` inventory. The imported COPY table is replayable. A frontier scan retains only selected children and runs at most nine times, including a final read to distinguish roots from over-depth paths. The existing 512-Concept and 1,024-edge limits remain. Malformed, conflicting, incomplete or over-depth parent evidence withholds dependent associations. Unrelated table rows never enter the closure, evidence gaps or work publication.
+
 Decision: selected Bangumi staff Scheme and role Concepts certify exact source URI, identity and Scheme membership only through independently read native normal or preferred statements. Scan every statement so deprecated alternatives cannot hide a current exact binding; deprecated-only evidence is history for both recovery occupancy and final creator readback.
 
 Publication reads derive the selection from live candidate ranks, adoption mode/head and deletion tombstones.

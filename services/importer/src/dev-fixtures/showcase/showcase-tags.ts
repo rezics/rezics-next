@@ -292,45 +292,57 @@ export async function projectShowcaseTagTables(
   const parentByChild = new Map<string, string[]>();
   const parentEvidence = new Map<string, ReturnType<typeof projectVndbPublicTagParent>>();
   const invalidParentTags = new Set<string>();
-  let parentCount = 0;
-  let parentInventoryTruncated = false;
-  for await (const row of input.rows('vndb', 'tags_parents')) {
-    if (parentCount >= vndbPublicTagLimits.parents) {
-      if (!truncated.value) gap('tags_parents', row, 'Tag parent rows exceed the bounded import cap');
-      truncated.value = true;
-      parentInventoryTruncated = true;
-      continue;
-    }
-    parentCount += 1;
-    const projected = tryProjectParent(row);
-    if (!projected) {
-      gap('tags_parents', row, 'Invalid VNDB tag parent row');
-      if (typeof row.id === 'string' && tagId.test(row.id)) invalidParentTags.add(row.id);
-      continue;
-    }
-    parentEvidence.set(`${projected.id}/${projected.parent}`, projected);
-    const parents = parentByChild.get(projected.id) ?? [];
-    parents.push(projected.parent);
-    parentByChild.set(projected.id, parents);
-  }
-
   const closed = new Set(needed);
-  let frontier = [...needed];
-  for (let depth = 0; depth < vndbPublicTagLimits.closureDepth && frontier.length; depth += 1) {
-    const next: string[] = [];
-    for (const id of frontier) {
-      for (const parent of parentByChild.get(id) ?? []) {
-        if (closed.size >= vndbPublicTagLimits.dictionary) {
-          if (!truncated.value)
-            gap('tags_parents', { id, parent }, 'Tag taxonomy closure exceeds the bounded import cap');
-          truncated.value = true;
-          continue;
+  let frontier = needed;
+  let parentClosureTruncated = false;
+  // The extracted COPY table can be reopened. Bound retained selected edges, not the
+  // unrelated source inventory. The final frontier read distinguishes roots at the
+  // permitted depth from paths that would require another ancestor.
+  for (let depth = 0; depth <= vndbPublicTagLimits.closureDepth && frontier.size; depth += 1) {
+    const next = new Set<string>();
+    for await (const row of input.rows('vndb', 'tags_parents')) {
+      if (typeof row.id !== 'string' || !frontier.has(row.id)) continue;
+      const projected = tryProjectParent(row);
+      if (!projected) {
+        if (!invalidParentTags.has(row.id)) gap('tags_parents', row, 'Invalid VNDB tag parent row');
+        invalidParentTags.add(row.id);
+        continue;
+      }
+      const { id, parent } = projected;
+      const key = `${id}/${parent}`;
+      const prior = parentEvidence.get(key);
+      if (prior) {
+        if (prior.main !== projected.main && !invalidParentTags.has(id)) {
+          gap('tags_parents', { id, parent }, 'Conflicting VNDB tag parent rows');
+          invalidParentTags.add(id);
         }
-        if (closed.has(parent)) continue;
+        continue;
+      }
+      if (parentEvidence.size >= vndbPublicTagLimits.parents) {
+        gap('tags_parents', { id, parent }, 'Selected tag parent rows exceed the bounded import cap');
+        truncated.value = true;
+        parentClosureTruncated = true;
+        break;
+      }
+      parentEvidence.set(key, projected);
+      const parents = parentByChild.get(id) ?? [];
+      parents.push(parent);
+      parentByChild.set(id, parents);
+      if (closed.has(parent)) continue;
+      if (depth === vndbPublicTagLimits.closureDepth) {
+        if (!invalidParentTags.has(id)) gap('tags_parents', { id }, 'Source tag ancestry exceeds closure depth');
+        invalidParentTags.add(id);
+      } else if (closed.size >= vndbPublicTagLimits.dictionary) {
+        if (!invalidParentTags.has(id))
+          gap('tags_parents', { id, parent }, 'Tag taxonomy closure exceeds the bounded import cap');
+        invalidParentTags.add(id);
+        truncated.value = true;
+      } else {
         closed.add(parent);
-        next.push(parent);
+        next.add(parent);
       }
     }
+    if (parentClosureTruncated) break;
     frontier = next;
   }
   const dictionary = new Map<string, VndbPublicTagDictionaryRow>();
@@ -360,6 +372,7 @@ export async function projectShowcaseTagTables(
   const height = (id: string): number => {
     const cached = heights.get(id);
     if (cached !== undefined) return cached;
+    if (invalidParentTags.has(id)) return Infinity;
     if (visiting.has(id)) {
       gap('tags_parents', { id }, 'Cyclic source tag ancestry');
       invalidParentTags.add(id);
@@ -388,7 +401,7 @@ export async function projectShowcaseTagTables(
     heights.set(id, result);
     return result;
   };
-  if (parentInventoryTruncated) for (const id of closed) invalidParentTags.add(id);
+  if (parentClosureTruncated) for (const id of closed) invalidParentTags.add(id);
   const sourceParents: ShowcaseTagSourceParent[] = [];
   for (const id of closed) {
     const depth = height(id);
