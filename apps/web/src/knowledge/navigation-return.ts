@@ -110,8 +110,8 @@ export function knowledgeOwnerExposureRevision(
           .filter(
             (entry) =>
               entry === 'knowledge_portability' ||
-              entry.startsWith('knowledge_notebook.') ||
-              entry.startsWith('knowledge_document.'),
+              ((entry.startsWith('knowledge_notebook.') || entry.startsWith('knowledge_document.')) &&
+                !/^knowledge_(notebook|document)\.collaboration(?:_|$)/.test(entry)),
           )
           .sort()
       : [];
