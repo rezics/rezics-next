@@ -153,7 +153,8 @@ export type GeoScopedSearchBody = Pick<SubjectSearchBody, 'filter' | 'text' | 'l
   sort?: SubjectSearchBody['sort'] | 'distance';
 };
 
-export type GeoScopedZoneBody = Omit<ZoneReadPageBody, 'geoClusters'> & {
+export type GeoScopedZoneBody = Pick<ZoneReadPageBody, 'languages'> & {
+  target: { route: string };
   geoClusters: GeoScopedClusterRequest;
 };
 
