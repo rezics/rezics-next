@@ -2406,12 +2406,14 @@ nativeTest(
             'The selected private release did not activate',
           );
       } else {
+        for (const stage of [
+          'refuse explicit activation when another authorized Studio visit advances the draft',
+          'reopen the Book, explicitly select exact versions again, and activate the new candidate',
+        ]) {
+          journal.unreached(stage, 'The selected private candidate was not sealed with recorded immutable operands');
+        }
         journal.unreached(
-          'later private edit, move isolation, and initial activation boundary',
-          'The selected private candidate was not sealed with recorded immutable operands',
-        );
-        journal.unreached(
-          'private author anonymous exact chapter bytes, discovery, progress, and stable old link',
+          'later private edit, move isolation, anonymous frozen contents and member Library',
           'No acknowledged initial activation receipt is available',
         );
       }
@@ -2427,9 +2429,9 @@ nativeTest(
         'review, recover, and seal an exact selected private candidate',
         'publish the catalogue opening explicitly and keep the same sealed candidate',
         'permit the already bound French version after the sealed check refuses it',
-        'later private edit and move isolation',
         'refuse explicit activation when another authorized Studio visit advances the draft',
         'reopen the Book, explicitly select exact versions again, and activate the new candidate',
+        'later private edit and move isolation',
         'later private French edits do not change either frozen published language',
         'anonymous reader opens the frozen contents, then chooses French and Automatic with exact browser history',
         'member saves the published Book to Library and resumes its exact French chapter through Library Continue',
