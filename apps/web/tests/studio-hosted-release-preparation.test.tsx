@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import type { HostedOwnedBook } from '../src/studio/hosted-contract';
@@ -13,6 +13,7 @@ import { installPostReadingDom } from './post-reading-dom';
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { getByRole, queryByRole } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { createReadingHistory } = await import('../src/shell/reading-history');
 const { HostedReleasePreparationEntry } = await import('../src/studio/hosted-release-preparation-entry');
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
@@ -148,8 +149,8 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
   });
   const button = (name: string) => getByRole(container, 'button', { name });
   try {
-    await act(render);
-    await act(() => button(releaseCopy.en.confirm).click());
+    await act(async () => render());
+    await act(async () => button(releaseCopy.en.confirm).click());
     await act(async () => {
       button(releaseCopy.en.start).click();
       await started.promise;
@@ -171,8 +172,8 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
     expect(first.signal.aborted).toBe(false);
     getByRole(container, 'heading', { name: releaseCopy.en.reviewed });
 
-    await act(() => loseReply.resolve());
-    await act(() => button(releaseCopy.en.retry).click());
+    await act(async () => loseReply.resolve());
+    await act(async () => button(releaseCopy.en.retry).click());
     expect(calls).toHaveLength(2);
     expect(calls[1]!.input).toEqual(first.input);
     expect(calls[1]!.csrf).toBe(first.csrf);
@@ -180,11 +181,11 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
     button(releaseCopy.en.resume);
 
     const other = id(80);
-    await act(() => window.history.replaceState(window.history.state, '', `${book}&stageId=${other}`));
+    await act(async () => window.history.replaceState(window.history.state, '', `${book}&stageId=${other}`));
     expect(calls.at(-1)!.input).toMatchObject({ kind: 'progress', stageId: other, expectedViewer: owner.viewer });
     expect(queryByRole(container, 'heading', { name: releaseCopy.en.reviewed })).toBeNull();
-    await act(() => window.history.replaceState(window.history.state, '', '/'));
-    await act(() => window.history.replaceState(window.history.state, '', located));
+    await act(async () => window.history.replaceState(window.history.state, '', '/'));
+    await act(async () => window.history.replaceState(window.history.state, '', located));
     expect(calls.at(-1)!.input).toMatchObject({
       kind: 'progress',
       stageId: first.input.stageId,
@@ -194,7 +195,7 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
   } finally {
     loseReply.resolve();
     stop();
-    await act(() => root.unmount());
+    await act(async () => root.unmount());
     container.remove();
     history.destroy();
     window.history.replaceState(previous.state, '', previous.href);
@@ -295,6 +296,90 @@ test('native transport replays a lost step, remount resumes its stage, pause bou
     await act(async () => {
       resumed.dispose();
       root.unmount();
+    });
+    container.remove();
+  }
+});
+
+test('keyboard Pause retains the Resume control and settling preparation respects focus', async () => {
+  const stageId = id(20);
+  const issued = Promise.withResolvers<void>();
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  const advances: AbortSignal[] = [];
+  const visit = new HostedReleasePreparationVisit({
+    owner,
+    source: session().source,
+    csrfToken: 'csrf',
+    locale: 'en',
+    stageId,
+    native: {
+      readOwn: async () => ({ ok: true, value: owner }),
+      command: async ({ kind }, signal) => {
+        if (kind !== 'advance') return { ok: true, value: progress(stageId, kind === 'seal' ? 4 : 0) };
+        advances.push(signal);
+        const initial = advances.length === 1;
+        if (initial) issued.resolve();
+        await (initial ? first : second).promise;
+        return { ok: true, value: progress(stageId, initial ? 1 : 3) };
+      },
+    },
+  });
+  await visit.readProgress();
+  const runs = spyOn(visit, 'resume');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const user = userEvent.setup({ document });
+  const copy = releaseCopy.en;
+  const button = (name: string) => getByRole(container, 'button', { name });
+  try {
+    await act(async () => root.render(<HostedReleasePreparationView visit={visit} locale="en" />));
+    const returnLink = getByRole(container, 'link');
+    returnLink.focus();
+    await act(async () => user.tab());
+    const toggle = button(copy.resume);
+    expect(document.activeElement === toggle).toBe(true);
+    await act(async () => {
+      await user.keyboard('{Enter}');
+      await issued.promise;
+    });
+    expect(button(copy.pause) === toggle).toBe(true);
+    expect(toggle.isConnected).toBe(true);
+    expect(document.activeElement === toggle).toBe(true);
+    await act(async () => user.keyboard(' '));
+    expect(visit.snapshot()).toMatchObject({ running: false, busy: true });
+    expect(button(copy.resume).getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement === toggle).toBe(true);
+    await act(async () => {
+      first.resolve();
+      await runs.mock.results[0]!.value;
+    });
+    expect(advances).toHaveLength(1);
+    expect(advances[0]!.aborted).toBe(false);
+    expect(visit.snapshot()).toMatchObject({ phase: 'paused', progress: { stage: { state: 'ready' } } });
+    expect(button(copy.resume) === toggle).toBe(true);
+    expect(document.activeElement === toggle).toBe(true);
+
+    await act(async () => user.keyboard('{Enter}'));
+    await act(async () => user.tab({ shift: true }));
+    expect(document.activeElement === returnLink).toBe(true);
+    await act(async () => {
+      second.resolve();
+      await runs.mock.results[1]!.value;
+    });
+    expect(document.activeElement === returnLink).toBe(true);
+    await act(async () => user.tab());
+    expect(document.activeElement === button(copy.seal)).toBe(true);
+    await act(async () => user.keyboard('{Enter}'));
+    expect(document.activeElement === getByRole(container, 'heading', { name: copy.prepared })).toBe(true);
+  } finally {
+    await act(async () => {
+      root.unmount();
+      visit.dispose();
+      first.resolve();
+      second.resolve();
+      await Promise.all(runs.mock.results.map((result) => result.value));
     });
     container.remove();
   }

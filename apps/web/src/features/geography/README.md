@@ -16,6 +16,11 @@ starts its own native continuation at the first page. Browser Back restores the 
 its page. In this view, camera and selection leave the committed criteria in effect. Changing the query starts
 an ordinary Geography visit. Device location is available from that separate visit.
 
+At low zoom, the map can show native counts for the complete readable Search or configured Zone selection. The
+settled viewport clips that selection. Zone requests carry the revision from the admitted list. The count layer
+stays separate from the exact current page pins and list. Movement cancels the previous request, and unavailable,
+empty or incomplete cluster replies leave the existing pins and list in use.
+
 Map navigation writes its camera, exact selected location version and native page position to the address.
 Copied map links omit the viewer-bound continuation. A new viewport query starts
 when the reader chooses **Search this area**. Subject links use normal route history, so going back reopens the

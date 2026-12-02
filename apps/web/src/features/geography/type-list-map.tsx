@@ -1,10 +1,11 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { useEffect, useMemo, useState } from 'react';
-import type { GeoLocation } from '@rezics/geo-contract';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GeoLocation, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import { m } from '../../paraglide/messages.js';
 import type { GeoAdmission } from './admission';
 import MapCanvas, { type GeoMapCamera, type GeoMapFeature, type MapCanvasProps } from './map-canvas';
 import { cameraForGeometry, internalGeoHref } from './model';
+import { useScopedGeoClusters, type GeoClusterReply } from './use-scoped-geo-clusters';
 
 export type TypeListMapRow = {
   subjectId: string;
@@ -14,11 +15,19 @@ export type TypeListMapRow = {
   href: string;
 };
 
+export type ZoneTypeListClusterScope = Readonly<{
+  zone: string;
+  revision: string;
+  target: { route: string };
+  node: string;
+}>;
+
 type TypeListMapProps = {
   locale: string;
   rows: readonly TypeListMapRow[];
   reader: Extract<GeoAdmission, { state: 'ready' }>;
   onDenied: () => void;
+  clusterScope?: ZoneTypeListClusterScope | undefined;
 };
 
 type Basemap = Exclude<MapCanvasProps['style'], string>;
@@ -51,9 +60,9 @@ function admittedMarks(rows: readonly TypeListMapRow[], locations: readonly GeoL
 }
 
 /** The admitted native page supplies this exact cohort, version and destination for each marker. */
-export function TypeListMap({ locale, rows, reader, onDenied }: TypeListMapProps) {
+export function TypeListMap({ locale, rows, reader, onDenied, clusterScope }: TypeListMapProps) {
   const [open, setOpen] = useState(false);
-  const [visit] = useState(() => ({ rows, reader }));
+  const [visit] = useState(() => ({ rows, reader, clusterScope }));
   return (
     <NativeDisclosure
       data-type-list-map
@@ -65,8 +74,28 @@ export function TypeListMap({ locale, rows, reader, onDenied }: TypeListMapProps
   );
 }
 
-function TypeListMapVisit({ locale, rows, reader, onDenied }: TypeListMapProps) {
+function TypeListMapVisit({ locale, rows, reader, onDenied, clusterScope }: TypeListMapProps) {
   const [result, setResult] = useState<Result>();
+  const [clusterCamera, setClusterCamera] = useState<GeoMapCamera>();
+  const viewportZoom = useRef<number>(undefined);
+  const loadClusters = useMemo(() => {
+    if (!clusterScope) return;
+    const { zone, target } = clusterScope;
+    return async (criteria: GeoScopedClusterRequest, signal: AbortSignal): Promise<GeoClusterReply> => {
+      const { readGeoZoneClusters } = await import('./transport');
+      if (signal.aborted || !reader.isCurrent()) return { state: 'denied' };
+      const reply = await readGeoZoneClusters(
+        { zone, revision: clusterScope.revision, target, locale, expectedReader: reader.subject, criteria },
+        signal,
+      );
+      return reader.isCurrent() ? reply : { state: 'denied' };
+    };
+  }, [clusterScope, locale, reader]);
+  const { clusters, onViewportChange, onViewportMoving } = useScopedGeoClusters({
+    scopeKey: clusterScope ? JSON.stringify([reader.subject, reader.revision, clusterScope]) : undefined,
+    load: loadClusters,
+    onDenied,
+  });
   const mapLocale = useMemo(() => {
     const options = { locale: locale as never };
     return {
@@ -112,20 +141,37 @@ function TypeListMapVisit({ locale, rows, reader, onDenied }: TypeListMapProps) 
     <div className="space-y-2">
       <MapCanvas
         style={result.style ?? unstyledMap}
-        camera={result.camera}
+        camera={clusterCamera ?? result.camera}
         features={result.marks}
+        clusters={clusters}
+        clusterLabel={(count) => m.geography_cluster_results({ count }, options)}
         label={m.geography_map({}, options)}
         unavailableLabel={unavailable}
         loadingLabel={loading}
         locale={mapLocale}
         onAccessDenied={onDenied}
-        onViewportChange={() => {}}
+        onViewportMoving={clusterScope ? onViewportMoving : undefined}
+        onViewportChange={(view) => {
+          if (!clusterScope) return;
+          viewportZoom.current = view.camera.zoom;
+          onViewportChange(view);
+        }}
+        onClusterSelect={
+          clusterScope
+            ? ({ center: [longitude, latitude] }) => {
+                if (!reader.isCurrent()) return;
+                const zoom = Math.min(22, Math.floor(viewportZoom.current ?? result.camera.zoom) + 2);
+                setClusterCamera({ longitude, latitude, zoom });
+              }
+            : undefined
+        }
         onSelect={(versionId) => {
           if (!reader.isCurrent()) return;
           const mark = result.marks.find(({ id }) => id === versionId);
           if (mark) window.location.assign(mark.href);
         }}
       />
+      {clusters && <p className="text-sm text-muted-foreground">{m.geography_cluster_scope({}, options)}</p>}
       {result.style === null && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.geography_basemap_unavailable({}, options)}
