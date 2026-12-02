@@ -242,6 +242,7 @@ function StudioAccountVisit({
         workspace: {
           input,
           port,
+          deviceDraftViewer: page.viewer,
           bookStart: {
             native: hostedBookNative,
             source,
@@ -471,7 +472,7 @@ function BookStudioVisit({
         isCurrent,
         readDocument: (postId, signal) => documents.open({ projectId: book.catalogueId, postId }, signal),
       });
-      setWorkspace({ ...binding.workspace, draftPicker: picker });
+      setWorkspace({ ...binding.workspace, draftPicker: picker, deviceDraftViewer: owner.viewer });
     };
     void run();
     return () => {

@@ -215,7 +215,7 @@ function admittedProvenance(value: KnowledgeHistoryProvenance | null): Knowledge
 async function admitRevision(
   value: unknown,
   revisionId: string,
-  input: NativeInput,
+  input: KnowledgePrivateAddress & { accountId: string },
 ): Promise<KnowledgeHistoryRevision | null> {
   if (
     !record(value) ||
@@ -290,8 +290,15 @@ export async function readKnowledgeHistoryComparison(
       headers: { authorization: input.authorization },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
-  if (!result.response || result.error || result.status !== 200) return failure(result.status);
-  const value: unknown = result.data;
+  return admitKnowledgeHistoryComparison(result.status, !result.response || result.error ? null : result.data, input);
+}
+
+export async function admitKnowledgeHistoryComparison(
+  status: number,
+  value: unknown,
+  input: KnowledgePrivateAddress & { accountId: string } & KnowledgeHistoryPair,
+): Promise<KnowledgeHistoryCompareRead> {
+  if (status !== 200) return failure(status);
   if (!record(value) || value.documentId !== input.documentId) return failure(502);
   const left = await admitRevision(value.left, input.leftRevisionId, input);
   const right = await admitRevision(value.right, input.rightRevisionId, input);

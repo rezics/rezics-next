@@ -43,6 +43,7 @@ export function KnowledgeHistoryPanel({
   binding,
   admission,
   compareAdmission,
+  comparisonOnly = false,
   operations,
   backlinks,
   conflictPair,
@@ -57,6 +58,7 @@ export function KnowledgeHistoryPanel({
   binding: KnowledgeHistoryBinding;
   admission: Admission;
   compareAdmission: Admission;
+  comparisonOnly?: boolean;
   operations: KnowledgeHistoryOperations | undefined;
   backlinks?: KnowledgeHistoryBacklinks | undefined;
   conflictPair: KnowledgeHistoryPair | null;
@@ -302,17 +304,19 @@ export function KnowledgeHistoryPanel({
       aria-label={m.knowledge_history_heading({}, options)}
     >
       <div className="flex min-w-0 flex-wrap gap-3">
-        <Button
-          ref={historyTrigger}
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={pending || open || admission !== 'available' || !operations}
-          aria-describedby={admission !== 'available' ? admissionStatusId : undefined}
-          onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
-        >
-          {m.knowledge_history_open({}, options)}
-        </Button>
+        {!comparisonOnly && (
+          <Button
+            ref={historyTrigger}
+            type="button"
+            variant="outline"
+            className={control}
+            disabled={pending || open || admission !== 'available' || !operations}
+            aria-describedby={admission !== 'available' ? admissionStatusId : undefined}
+            onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
+          >
+            {m.knowledge_history_open({}, options)}
+          </Button>
+        )}
         {conflictPair ? (
           <Button
             ref={conflictTrigger}
@@ -327,7 +331,7 @@ export function KnowledgeHistoryPanel({
           </Button>
         ) : null}
       </div>
-      {admission !== 'available' ? (
+      {admission !== 'available' && !comparisonOnly ? (
         <p id={admissionStatusId} role="status">
           {failureText(admission)}
         </p>

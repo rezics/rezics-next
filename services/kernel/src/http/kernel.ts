@@ -151,6 +151,7 @@ import type { Pool } from 'pg';
 import { createWorkClient, type WorkClient } from '../work/client.ts';
 import { bindExecutionContract } from '../command/execution-contract.ts';
 import { workExecutionPort } from '../work/selected-runtime.ts';
+import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
 import { searchRoutes } from '../search/http/routes.ts';
 import type { SearchService as SearchRuntime } from '../search/service-scope.ts';
@@ -1022,6 +1023,12 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     tokens,
     workClient,
   });
+  profileContributionSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    tokens,
+    clock,
+    contentAccess: () => contentDependencies.access,
+  });
   recentSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -1368,6 +1375,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
   ReturnType<typeof footprintRoutes> &
+  ReturnType<typeof profileContributionSearchRoutes> &
   ReturnType<typeof recentSearchRoutes> &
   ReturnType<typeof viewerActionsRoutes> &
   RatingHttpApp &
