@@ -1,4 +1,5 @@
 import { candidateSession } from '../../subject/candidate-lifetime';
+import type { RelationSlot } from '../../subject/relation-candidates';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,11 +18,13 @@ export const RelationEditorSession = candidateSession(RelationEditorSessionLive)
 function RelationEditorSessionLive({
   id,
   locale,
+  initialSlot,
   creditHandoffToken,
   relatedWorkHandoffToken,
 }: {
   id: string;
   locale: string;
+  initialSlot?: RelationSlot | undefined;
   creditHandoffToken?: string;
   relatedWorkHandoffToken?: string;
 }) {
@@ -91,6 +94,8 @@ function RelationEditorSessionLive({
     <RelationEditor
       id={id}
       locale={locale}
+      initialProperty={initialSlot?.property}
+      initialSlot={initialSlot}
       handoffReader={editorWork.reader}
       handoffReaderLive={editorWork.live}
       {...(creditHandoff ? { creditTargetHandoff: creditHandoff } : {})}

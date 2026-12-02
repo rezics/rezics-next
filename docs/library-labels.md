@@ -143,6 +143,18 @@ only effective assignments with live same-owner parents. Duplicate assignment re
 Mutation receipts retain minimal outcomes and undo revisions, never names or private display fields.
 All catalogue and assignment mutations, including both restores, require `library_entry:update`.
 
+**WEB BULK LABEL DECISION:** An ordinary personal shelf retains up to 100 exact selected Entries across cursor pages
+for the same owner, type, state, order, locale and label action grant. A change to those operands retires the selection.
+
+Before label review and again before confirmation, refresh the bounded native windows from which the selected Entries
+came, using their original cursors. A reset cursor, stale or vanished Entry, or loss of visibility produces a per-Entry
+unavailable outcome. Only freshly verified Entries proceed to the existing per-Entry label assignment or exact
+unassignment command. An uncertain result retains its original sender, key and operands for individual retry across
+cursor pages of the same owned Shelf population.
+
+Entry status changes and Entry removal use the current page selection. Label consolidation uses its own reviewed
+assignment selection. Browser acceptance is tracked separately.
+
 Explicit selected-assignment consolidation uses the [owner journey](library-label-consolidation.md): review up to 16
 assignment identities in four-item pages, confirm the complete evidence, and move one item at a time through native
 target assignment followed by safely addressed source unassignment. The typed client exposes review, confirm, apply,

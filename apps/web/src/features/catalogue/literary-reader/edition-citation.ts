@@ -1,10 +1,11 @@
 import { pickLanguage } from '@rezics/composition';
-import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
-import { LANGUAGE_PROPERTY, originalLanguage } from '../../../subject/language';
+import { canonicalLanguageKey, type ReleasedRelationDirectionResult } from '@rezics/definitions';
+import { baseLocale } from '../../../paraglide/runtime.js';
+import { LANGUAGE_PROPERTY, languageName, originalLanguage } from '../../../subject/language';
 import type { Reader } from '../../../subject/reader';
 import type { Related, Subject } from '../../../subject/read-contract';
 import { timePresentation } from '../../../subject/time-presentation';
-import { isRecord, pageText, type Snak } from '../../pages/shared';
+import { isRecord, pageText, type Snak, type Stmt } from '../../pages/shared';
 import { literaryGrain, literarySelected, type LiteraryDefinitions } from './model';
 
 export type EditionCitationInput = {
@@ -23,6 +24,29 @@ function text(value: unknown): string | undefined {
 
 function valueOf(snak: Snak): unknown {
   return snak.value.type === 'value' ? snak.value.content : undefined;
+}
+
+function recordedEditionLanguages(statements: readonly Stmt[]) {
+  return statements.flatMap((statement) => {
+    const tag = text(valueOf(statement));
+    const canonical = canonicalLanguageKey(tag);
+    if (!tag || !canonical) return [];
+    return [{ tag, canonical, statement: statement.id, rank: statement.rank }];
+  });
+}
+
+function primaryEditionLanguage(languages: ReturnType<typeof recordedEditionLanguages>): string | undefined {
+  const preferred = languages.filter(({ rank }) => rank === 'preferred');
+  const strongest = new Set((preferred.length ? preferred : languages).map(({ canonical }) => canonical));
+  if (strongest.size === 1) return strongest.values().next().value;
+}
+
+/** CSL 1.0.2 uses an ISO 639-1 code with an optional two-letter region. */
+function cslEditionLanguage(tag: string | undefined): string | undefined {
+  if (!tag) return;
+  const { language, region } = new Intl.Locale(tag);
+  if (!/^[a-z]{2}$/u.test(language) || !languageName(language, baseLocale)) return;
+  return region && /^[A-Z]{2}$/u.test(region) ? `${language}-${region}` : language;
 }
 
 function pageCount(value: unknown): string | undefined {
@@ -72,6 +96,11 @@ export function editionCitation({
     );
   };
   const values = (property: string, datatype: string) => statements(property, datatype).map(valueOf);
+  const languageStatements = statements(LANGUAGE_PROPERTY, 'string');
+  const editionLanguages = grain === 'edition' ? recordedEditionLanguages(languageStatements) : [];
+  const primaryLanguage = primaryEditionLanguage(editionLanguages);
+  const original = originalLanguage(subject);
+  const itemLocale = grain === 'edition' ? (primaryLanguage ?? original ?? baseLocale) : locale;
   const creditNames = (property: string) =>
     statements(property, 'wikibase-item').flatMap((statement) => {
       const target = valueOf(statement);
@@ -79,7 +108,9 @@ export function editionCitation({
       const summary = related[target];
       if (!summary) return [];
       const creditedAs = statement.qualifiers.find((snak) => snak.property.id === 'wdt:P1932');
-      const name = (creditedAs && text(valueOf(creditedAs))) ?? text(pageText(summary.labels, locale).text);
+      const name =
+        (creditedAs && text(valueOf(creditedAs))) ??
+        text(pageText(summary.labels, itemLocale, grain === 'edition' ? original : undefined).text);
       return name ? [name] : [];
     });
   const names = (property: string) => {
@@ -94,21 +125,27 @@ export function editionCitation({
       if (value !== undefined) return value;
     }
   };
-  const languages = values(LANGUAGE_PROPERTY, 'string').map(text).filter((value) => value !== undefined);
   const publishers = creditNames('schema:publisher');
+  const language =
+    grain === 'edition'
+      ? cslEditionLanguage(primaryLanguage)
+      : pickLanguage(
+          languageStatements.map((statement) => text(valueOf(statement))).filter((tag) => tag !== undefined),
+          locale,
+        );
 
   return {
     id: subject.id,
     type: 'book' as const,
-    title: text(pageText(subject.labels, locale, originalLanguage(subject)).text),
+    title: text(pageText(subject.labels, itemLocale, original).text),
     author: names('schema:author'),
     translator: names('schema:translator'),
     illustrator: names('schema:illustrator'),
     editor: names('schema:editor'),
     contributor: names('schema:contributor'),
     publisher: publishers.join('; ') || undefined,
-    issued: first(values('schema:datePublished', 'time'), (value) => publicationDate(value, locale)),
-    language: pickLanguage(languages, locale),
+    issued: first(values('schema:datePublished', 'time'), (value) => publicationDate(value, itemLocale)),
+    language,
     ISBN: grain === 'edition' ? first(values('schema:isbn', 'external-id'), text) : undefined,
     'number-of-pages': grain === 'edition' ? first(values('schema:numberOfPages', 'quantity'), pageCount) : undefined,
     source: 'REZICS',
@@ -118,6 +155,9 @@ export function editionCitation({
         revision: subject.revision,
         release: subject.release,
         catalogueRelease: digest,
+        ...(editionLanguages.length
+          ? { languageEvidence: editionLanguages.map(({ tag, statement, rank }) => ({ tag, statement, rank })) }
+          : {}),
       },
     },
   };

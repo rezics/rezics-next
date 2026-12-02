@@ -28,13 +28,16 @@ two signed-in accounts, Reader and Editor policy, a stale draft write and intent
 an old receipt, and the independently selected public revision. The Realm scenario uses an explicitly shared Realm,
 proves membership-derived read or edit, removes current membership, and checks access from the same credential.
 
-Acceptance remains pending for native execution, the served two-account editor journey, narrow-screen and keyboard
-interaction, and native bounds. The browser case should open the copied notebook link in the recipient session, prove
-the reader sees a read-only draft, collide independent edits, compare the saved versions beside the retained local
-draft and retry after explicitly adopting the latest head. Check denial after role removal without refreshing the
-credential. The terminal-erasure case must follow a collaborator-authored revision stored in another owner's notebook
-and prove prescribed disposal, including its private snapshot and any selected public copy. That cleanup requires
-an indexed collaborator-author locator and a bounded source-owner disposition before member-data activation.
+The browser case reuses the native Knowledge fixture and grants the platform gate to two separate signed-in
+accounts. It opens the copied notebook link as the recipient, checks the read-only draft, promotes the recipient,
+then collides two independent edits. It compares the saved versions beside the retained local draft, adopts the
+latest head and retries. It checks revoked access using the recipient's existing browser session and independently
+reads the originally selected public revision. [Native browser case](../apps/web/tests/native/knowledge-collaboration.host.test.ts)
+
+Execution of the native API and browser cases, narrow-screen and keyboard review, and native bounds remain pending.
+The terminal-erasure case must follow a collaborator-authored revision stored in another owner's notebook and prove
+prescribed disposal, including its private snapshot and any selected public copy. That cleanup requires an indexed
+collaborator-author locator and a bounded source-owner disposition before member-data activation.
 
 ## First-release scenarios
 

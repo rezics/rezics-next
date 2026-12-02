@@ -21,6 +21,7 @@ import {
 import { originalLanguage } from '../../subject/language';
 import { defaultReader } from '../../subject/reader';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
+import { relationHasTargetSlot } from '../../subject/relation-candidates';
 import type { Related } from '../../subject/types';
 
 export { synopsisVisit };
@@ -186,7 +187,7 @@ export function explainSubjectSources(
     const comparable =
       definitions?.types[subject.type]?.properties?.includes(property) &&
       definitions.properties[property] &&
-      (!relation || relation.group === 'classification');
+      !relationHasTargetSlot(property, relation);
     const allowed =
       actions.state === 'available' &&
       actions.actions.some(

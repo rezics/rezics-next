@@ -270,9 +270,9 @@ test('ordinary selected-family seed publishes current VNDB release dates and sta
       });
       expect(result.results[0]?.status).toBe(201);
     };
-    async function acceptAdopt(subjectId: string, property: string) {
+    async function acceptAdopt(subjectId: string, property: string, target?: string) {
       const page = await editor.http(
-        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100' })}`,
+        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100', ...(target ? { target } : {}) })}`,
       );
       expect(page.status).toBe(200);
       const listing = page.body as { candidates: Candidate[]; adoption: { head: number } | null };
@@ -285,6 +285,7 @@ test('ordinary selected-family seed publishes current VNDB release dates and sta
       const adopted = await editor.http(`/v1/subjects/${subjectId}:adopt`, {
         context: globalContext,
         property,
+        ...(target ? { target } : {}),
         mode: 'replace',
         expected_head: listing.adoption?.head ?? null,
         selection: [{ candidate: candidate.id, rank: candidate.statement.rank ?? 'normal' }],
@@ -410,7 +411,7 @@ test('ordinary selected-family seed publishes current VNDB release dates and sta
       extras,
     });
     expect(idOf(refreshed.readings.find((row) => row.externalId === 'r1')!)).toBe(exactId);
-    await acceptAdopt(workId!, 'schema:keywords');
+    await acceptAdopt(workId!, 'schema:keywords', statusId);
     expect((await read(workId!)).subject.statements['schema:keywords']?.map((item) => item.value.content)).toEqual([
       statusId,
     ]);

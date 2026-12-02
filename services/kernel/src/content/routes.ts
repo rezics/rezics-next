@@ -2062,6 +2062,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                   ...(query.q === undefined ? {} : { q: query.q }),
                   ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
                 },
+                ...(query.reviewTotal === '1' ? { includeReviewTotal: true as const } : {}),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
               },
@@ -2075,6 +2076,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               next: page.nextCursor,
               context: page.context,
               ...(page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
+              ...(page.reviewTotal ? { reviewTotal: page.reviewTotal } : {}),
               reactionsAsOf: page.reactionsAsOf,
             };
           }),

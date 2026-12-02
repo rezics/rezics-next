@@ -1,13 +1,13 @@
 WITH input AS MATERIALIZED (
   SELECT :route::integer AS route, :subject_id::uuid AS subject_id, :candidate_id::uuid AS candidate_id
 ), persisted AS (
-  SELECT c.candidate_id, c.slot_id, c.property, c.statement, c.release, c.revision, c.relation
+  SELECT c.candidate_id, c.slot_id, c.property, c.statement, c.release, c.revision
   FROM input
   JOIN semantic.candidate c
     ON c.route = input.route AND c.subject_id = input.subject_id AND c.candidate_id = input.candidate_id
 ), compact AS (
   SELECT f.statement_id AS candidate_id, f.slot_id, f.property, f.body AS statement,
-         r.release, r.revision, f.relation
+         r.release, r.revision
   FROM input
   JOIN semantic.fact f
     ON f.route = input.route AND f.subject_id = input.subject_id AND f.statement_id = input.candidate_id
@@ -27,7 +27,7 @@ WITH input AS MATERIALIZED (
     )
 )
 SELECT candidate_id::text AS "candidateId", slot_id::text AS "slotId", property,
-       statement, release, revision, relation
+       statement, release, revision
 FROM (
   SELECT * FROM persisted
   UNION ALL
