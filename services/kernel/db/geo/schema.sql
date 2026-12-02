@@ -28,6 +28,30 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: gazetteer_boundary_binding; Type: TABLE; Schema: geo; Owner: -
+--
+
+CREATE TABLE geo.gazetteer_boundary_binding (
+    source text NOT NULL,
+    external_id text NOT NULL,
+    wikidata_id text NOT NULL,
+    record_revision text NOT NULL,
+    digest text NOT NULL
+);
+
+
+--
+-- Name: gazetteer_boundary_candidate; Type: TABLE; Schema: geo; Owner: -
+--
+
+CREATE TABLE geo.gazetteer_boundary_candidate (
+    candidate_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    snapshot jsonb NOT NULL
+);
+
+
+--
 -- Name: gazetteer_candidate; Type: TABLE; Schema: geo; Owner: -
 --
 
@@ -127,8 +151,26 @@ CREATE TABLE geo.gazetteer_version (
     geometry_version_id uuid,
     parent_claims jsonb NOT NULL,
     geometry_claim_id text,
-    CONSTRAINT gazetteer_version_generation_check CHECK ((generation > 0))
+    boundary_candidate_id uuid,
+    CONSTRAINT gazetteer_version_generation_check CHECK ((generation > 0)),
+    CONSTRAINT gazetteer_version_selected_geometry CHECK ((((num_nonnulls(geometry_claim_id, boundary_candidate_id) = 0) AND (geometry_version_id IS NULL)) OR ((num_nonnulls(geometry_claim_id, boundary_candidate_id) = 1) AND (geometry_version_id IS NOT NULL) AND (geometry_version_id = version_id))))
 );
+
+
+--
+-- Name: gazetteer_boundary_binding gazetteer_boundary_binding_pkey; Type: CONSTRAINT; Schema: geo; Owner: -
+--
+
+ALTER TABLE ONLY geo.gazetteer_boundary_binding
+    ADD CONSTRAINT gazetteer_boundary_binding_pkey PRIMARY KEY (source, external_id);
+
+
+--
+-- Name: gazetteer_boundary_candidate gazetteer_boundary_candidate_pkey; Type: CONSTRAINT; Schema: geo; Owner: -
+--
+
+ALTER TABLE ONLY geo.gazetteer_boundary_candidate
+    ADD CONSTRAINT gazetteer_boundary_candidate_pkey PRIMARY KEY (candidate_id);
 
 
 --
@@ -210,6 +252,13 @@ CREATE INDEX gazetteer_search_parent_postal_prefix ON geo.gazetteer_search_paren
 
 
 --
+-- Name: gazetteer_search_parent_subject; Type: INDEX; Schema: geo; Owner: -
+--
+
+CREATE INDEX gazetteer_search_parent_subject ON geo.gazetteer_search_parent USING btree (parent_id, subject_id);
+
+
+--
 -- Name: gazetteer_search_postal_prefix; Type: INDEX; Schema: geo; Owner: -
 --
 
@@ -261,6 +310,14 @@ ALTER TABLE ONLY geo.gazetteer_search_parent
 
 ALTER TABLE ONLY geo.gazetteer_search
     ADD CONSTRAINT gazetteer_search_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES geo.gazetteer_head(subject_id);
+
+
+--
+-- Name: gazetteer_version gazetteer_version_boundary_candidate_id_fkey; Type: FK CONSTRAINT; Schema: geo; Owner: -
+--
+
+ALTER TABLE ONLY geo.gazetteer_version
+    ADD CONSTRAINT gazetteer_version_boundary_candidate_id_fkey FOREIGN KEY (boundary_candidate_id) REFERENCES geo.gazetteer_boundary_candidate(candidate_id);
 
 
 --

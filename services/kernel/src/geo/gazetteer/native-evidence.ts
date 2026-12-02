@@ -7,7 +7,7 @@ import { partitionOf, routeOf } from '../../route/contract.ts';
 import { readAuthorizedSubjectIdentity, subjectReadEligibility } from '../../semantic/eligibility.ts';
 import { FencePending, fencedIds } from '../../semantic/fences.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
-import type { PlaceSource } from './contract.ts';
+import type { PlaceGeometrySource } from './contract.ts';
 import type { PlaceReadEvidence } from './reads.ts';
 import type { PlaceSubject, PlaceWriteEvidence } from './writes.ts';
 
@@ -51,7 +51,7 @@ export async function readPlaceSubjectInSnapshot(
 async function isCurrentSource(
   client: Pick<PoolClient, 'query'>,
   routeKey: Uint8Array,
-  source: PlaceSource,
+  source: PlaceGeometrySource,
 ): Promise<boolean> {
   try {
     // Content owns the tuple and its home. A pending or moved home does not prove the source clear.

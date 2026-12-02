@@ -10,6 +10,12 @@ import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest } from '../../http/request.ts';
 import { AuthenticationError, type AccountActor, type Actor } from '../../request/access.ts';
 import {
+  PlaceBoundaryCandidateSchema,
+  PlaceBoundaryProposalSchema,
+  PlaceBoundaryReviewSchema,
+  type PlaceBoundaryGeometry,
+} from './boundary-contract.ts';
+import {
   PlaceAddressSchema,
   PlaceAdoptionSchema,
   PlaceConflictError,
@@ -23,8 +29,20 @@ import {
   PlaceSnapshotSchema,
 } from './contract.ts';
 import { PLACE_LOOKUP_MAX_LIMIT, PLACE_LOOKUP_MAX_RADIUS_METERS, reversePlaces, searchPlaces } from './lookup.ts';
-import { createPlaceLookupPorts, readPlaceCandidate, readPlaceDetails, type PlaceReadEvidence } from './reads.ts';
-import { adoptPlaceImport, proposePlaceImport, retirePlace, type PlaceWriteEvidence } from './writes.ts';
+import {
+  createPlaceLookupPorts,
+  readPlaceBoundaryCandidate,
+  readPlaceCandidate,
+  readPlaceDetails,
+  type PlaceReadEvidence,
+} from './reads.ts';
+import {
+  adoptPlaceImport,
+  proposePlaceBoundary,
+  proposePlaceImport,
+  retirePlace,
+  type PlaceWriteEvidence,
+} from './writes.ts';
 
 type WriteAction = 'geo:import' | 'geo:manage';
 type PlaceAction = 'geo:read' | WriteAction;
@@ -44,6 +62,7 @@ export type PlaceRoutePorts = {
     subjectIds: readonly string[],
   ): PlaceWriteEvidence | Promise<PlaceWriteEvidence>;
   assertAccess(actor: AccountActor, action: PlaceAction, deadline: number): Promise<void>;
+  validateBoundary?(geometry: PlaceBoundaryGeometry, deadline: number): Promise<void>;
 };
 
 const places = '/v1/geo/places';
@@ -103,9 +122,10 @@ const adoptionResult = t.Object({ subjectId: uuid, versionId: uuid }, closed);
 const retirementResult = t.Object({ subjectId: uuid, retiredVersionId: uuid }, closed);
 
 function detail(
-  operationId: `geo.place_${'search' | 'reverse' | 'get' | 'candidate' | 'propose' | 'adopt' | 'retire'}`,
+  operationId: `geo.place_${'search' | 'reverse' | 'get' | 'candidate' | 'propose' | 'boundary_candidate' | 'propose_boundary' | 'adopt' | 'retire'}`,
   action: PlaceAction,
   write = false,
+  bodyLimit = action === 'geo:import' ? 128 * 1024 : 8 * 1024,
 ) {
   const exposure =
     action === 'geo:read' ? 'gate:geo_read' : action === 'geo:import' ? 'gate:geo_import' : 'gate:geo_manage';
@@ -113,7 +133,7 @@ function detail(
     operationId,
     'x-action': action,
     'x-exposure': exposure,
-    'x-body-limit': action === 'geo:import' ? 128 * 1024 : 8 * 1024,
+    'x-body-limit': bodyLimit,
     'x-private-response': true,
     ...(write
       ? {
@@ -302,6 +322,58 @@ export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRout
             job.deadline,
             (outcome) => session.record(outcome),
             proposePlaceImport,
+          ),
+        );
+        set.status = 201;
+        return result;
+      },
+    )
+    .post(
+      customMethod(places, 'boundaryCandidate'),
+      {
+        body: PlaceBoundaryCandidateSchema,
+        response: { 200: PlaceBoundaryReviewSchema, ...failures },
+        detail: detail('geo.place_boundary_candidate', 'geo:manage'),
+      },
+      async ({ actor, body, job, admission, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await admission.run('normal', job, () =>
+          read(actor, 'geo:manage', job.deadline, (pool, evidence) =>
+            readPlaceBoundaryCandidate(pool, body, evidence, job.deadline),
+          ),
+        );
+        requireLiveJob(job);
+        return result;
+      },
+    )
+    .post(
+      customMethod(places, 'proposeBoundary'),
+      {
+        headers,
+        body: PlaceBoundaryProposalSchema,
+        response: { 201: PlaceBoundaryCandidateSchema, ...writeFailures },
+        detail: detail('geo.place_propose_boundary', 'geo:import', true, 192 * 1024),
+      },
+      async ({ actor, body, headers, job, admission, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await admission.run('normal', job, () =>
+          write(
+            actor,
+            'geo:import',
+            'geo.place.propose_boundary',
+            body,
+            [],
+            headers[IDEMPOTENCY_HEADER],
+            job.deadline,
+            (outcome) => session.record(outcome),
+            (pool, input, command, evidence) => {
+              const config = ready();
+              if (!config.validateBoundary) throw new ProblemError('dependency_unavailable');
+              const validateBoundary = config.validateBoundary.bind(config);
+              return proposePlaceBoundary(pool, input, command, evidence, (geometry) =>
+                validateBoundary(geometry, job.deadline),
+              );
+            },
           ),
         );
         set.status = 201;
