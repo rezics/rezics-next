@@ -1664,8 +1664,9 @@ function emptyIndexedMetadataCandidate(row: Population) {
   );
 }
 
-function discoveryIndexTerms(partition: number, owner: string, kind?: DiscoveryMetadataKind) {
-  return [{ term: { partition } }, { term: { owner } }, ...(kind ? [{ term: { kind } }] : [])];
+function discoveryIndexTerms(partition: number | readonly number[], owner: string, kind?: DiscoveryMetadataKind) {
+  const homes = typeof partition === 'number' ? { term: { partition } } : { terms: { partition } };
+  return [homes, { term: { owner } }, ...(kind ? [{ term: { kind } }] : [])];
 }
 
 async function readDiscoveryIndexHits(
@@ -1931,9 +1932,10 @@ async function certifyEmptyDiscoveryFrontiers(
         pool,
         search,
         target,
-        rows.map(({ partition, owner }) => {
-          if (owner === 'accounts' || owner === 'semantic') return discoveryIndexTerms(partition, owner);
-          return discoveryIndexTerms(partition, owner === 'collection' ? 'commerce' : 'content', owner);
+        [...Map.groupBy(rows, (row) => row.owner)].map(([owner, members]) => {
+          const homes = members.map(({ partition }) => partition);
+          if (owner === 'accounts' || owner === 'semantic') return discoveryIndexTerms(homes, owner);
+          return discoveryIndexTerms(homes, owner === 'collection' ? 'commerce' : 'content', owner);
         }),
       );
       if (!empty) return [];
@@ -2958,23 +2960,23 @@ async function advanceDiscoveryTurn(
     const readInvalidation = review?.populationInvalidationPending?.bind(review);
     let reviewInvalidationPending = readInvalidation ? await searchTurnCall(readInvalidation) : false;
     const pending = phase === 'populating' ? 'NOT complete' : 'NOT certified';
+    // Each owner can prove up to 100 empty homes. Unproved rows keep the ordinary per-turn budget.
     const populations = await withSearchConnection(
       pool,
       async (client) =>
         (
           await client.query<Population>(
             `SELECT partition_no AS partition,owner,after_route,after_id::text,continuation #>> '{}' AS continuation,position::text,
-      revision::text,claim_revision::text,indexed::text,census::text,reconcile_position::text,native_complete,native_epoch FROM search.discovery_population
-      WHERE prefix=$1 AND generation=$2 AND ${pending}
-      AND ($5::int[] IS NULL OR partition_no=ANY($5))
-      AND ($4::boolean = false OR owner <> 'review') ORDER BY partition_no,owner LIMIT $3`,
-            [
-              prefix,
-              target.generation,
-              DISCOVERY_POPULATIONS_PER_ADVANCE,
-              reviewInvalidationPending,
-              partitions ?? null,
-            ],
+               revision::text,claim_revision::text,indexed::text,census::text,reconcile_position::text,native_complete,native_epoch
+             FROM (
+               SELECT p.*,dense_rank() OVER (ORDER BY partition_no) AS home_rank
+               FROM search.discovery_population p
+               WHERE prefix=$1 AND generation=$2 AND ${pending}
+                 AND ($5::int[] IS NULL OR partition_no=ANY($5))
+                 AND ($4::boolean=false OR owner<>'review')
+             ) pending_homes
+             WHERE home_rank<=$3::integer ORDER BY partition_no,owner`,
+            [prefix, target.generation, DISCOVERY_CUT_BATCH_SIZE, reviewInvalidationPending, partitions ?? null],
           )
         ).rows,
     );
@@ -3002,7 +3004,7 @@ async function advanceDiscoveryTurn(
         return 'retiring';
       }
       const results = await mapBounded(
-        populations.filter((row) => !settled.has(row)),
+        populations.filter((row) => !settled.has(row)).slice(0, DISCOVERY_POPULATIONS_PER_ADVANCE),
         Math.min(DISCOVERY_POPULATION_CONCURRENCY, Math.max(1, (pool.options.max ?? 10) - 1)),
         (batch) => {
           const reads = phase === 'populating' ? discoveryPageReadBatch(batch, checkCapability) : undefined;
