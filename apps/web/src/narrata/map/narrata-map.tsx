@@ -88,7 +88,7 @@ const Passage = memo(function Passage({ data }: NodeProps<FlowNode>) {
         variant="outline"
         aria-haspopup="dialog"
         className={cn(
-          'nodrag nopan relative flex h-full w-full flex-col items-start justify-center gap-0.5 rounded-xl bg-card px-3 text-start whitespace-normal shadow-xs',
+          'nodrag relative flex cursor-grab select-none active:cursor-grabbing h-full w-full flex-col items-start justify-center gap-0.5 rounded-xl bg-card px-3 text-start whitespace-normal shadow-xs',
           'hover:border-[var(--narrata-choice)] hover:bg-card focus-visible:border-[var(--narrata-choice)]',
           node.status === 'ending' && 'border-[var(--narrata-ending)]',
           node.status === 'boundary' && 'border-dashed text-muted-foreground',
@@ -462,6 +462,8 @@ function MapCanvas({
                 zoomOnScroll
                 preventScrolling
                 zoomOnDoubleClick={false}
+                panOnDrag
+                paneDragThreshold={4}
                 panActivationKeyCode={null}
                 minZoom={0.035}
                 maxZoom={2}

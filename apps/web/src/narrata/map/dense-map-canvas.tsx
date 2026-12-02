@@ -499,7 +499,8 @@ function startCanvas(
   }
 
   function start(event: PointerEvent) {
-    if (event.button !== 0 || pointers.size >= 2) return;
+    if ((event.button !== 0 && event.button !== 1) || pointers.size >= 2) return;
+    if (event.button === 1) event.preventDefault();
     const position = local(event);
     pointers.set(event.pointerId, { start: position, last: position, moved: false });
     if (pointers.size === 2) for (const pointer of pointers.values()) pointer.moved = true;
@@ -537,7 +538,8 @@ function startCanvas(
     pointers.delete(event.pointerId);
     const position = local(event);
     const found = nodeAt(position.x, position.y, camera, scene);
-    if (event.type === 'pointerup' && !pointer.moved && !pointers.size && found) callbacks().onActivate(found, canvas);
+    if (event.type === 'pointerup' && event.button === 0 && !pointer.moved && !pointers.size && found)
+      callbacks().onActivate(found, canvas);
     hover(event.type === 'pointerup' && event.pointerType !== 'touch' && !pointers.size ? found : null);
   }
 
