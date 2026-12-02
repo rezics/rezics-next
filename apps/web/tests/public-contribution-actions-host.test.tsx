@@ -846,7 +846,7 @@ test('prepared current advice keeps native watch custody through uncertain readb
 });
 
 test.each(['discussion', 'reviews', 'posts'] as const)(
-  'prepared %s reactions retain the native uncertain command through readback and retry',
+  'prepared %s reactions admit one pending vote and retain its native command through readback and retry',
   async (view) => {
     const dom = await installDom();
     const client = new QueryClient();
@@ -905,17 +905,21 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
     };
     type Transport = NonNullable<import('../src/threads/thread-reactions').ThreadReactionsProps['preparedTransport']>;
     const commands: Parameters<Transport['change']>[0][] = [];
+    const firstWrite = Promise.withResolvers<Awaited<ReturnType<Transport['change']>>>();
+    const refresh = Promise.withResolvers<void>();
+    const refreshAdvice = mock(() => refresh.promise);
     let reads = 0;
     const transport: Transport = {
       async change(command) {
         commands.push(command);
-        return commands.length === 1 ? { ok: false, reason: 'unavailable' } : { ok: true };
+        return commands.length === 1 ? firstWrite.promise : { ok: true };
       },
-      async read() {
+      async read({ data }) {
         reads++;
-        return { ok: true, value: 'upvote', counts: { upvote: 2 } };
+        return { ok: true, value: data.kind, counts: { upvote: 2 } };
       },
     };
+    const voteButtons = () => [...node.querySelectorAll<HTMLButtonElement>('button[data-slot="reaction-vote-button"]')];
     const paint = async (advice = source, count = 1, lease = reactionLease) =>
       act(async () => {
         root.render(
@@ -926,6 +930,7 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
                 counts={{ upvote: count }}
                 value={null}
                 returnTo="/en/accounts/author/posts?cursor=original%2B%2F%3D#reply"
+                refreshAdvice={refreshAdvice}
                 preparedTransport={transport}
               />
             </ContributionActionsCapabilities>
@@ -946,10 +951,13 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
       }
       await paint();
       expect(commands).toHaveLength(0);
-      await act(async () => node.querySelector<HTMLButtonElement>('button[data-slot="reaction-vote-button"]')!.click());
+      await act(async () => voteButtons()[0]!.click());
       expect(commands).toHaveLength(1);
       expect(commands[0]!.data).toEqual({ target: kind, id, kind: 'upvote', expectedReader: id });
       expect(new Headers(commands[0]!.headers).get('X-CSRF-Token')).toBe('original-credential');
+      expect(voteButtons()[1]!.disabled).toBe(true);
+      await act(async () => voteButtons()[1]!.click());
+      await act(async () => firstWrite.resolve({ ok: false, reason: 'unavailable' }));
       // New read advice and totals do not acknowledge the lost command or start another write/read.
       await paint({ ...source }, 2);
       expect(reads).toBe(0);
@@ -979,9 +987,15 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
         new Headers(commands[0]!.headers).get('Idempotency-Key'),
       );
       expect(reads).toBe(1);
+      expect(refreshAdvice).toHaveBeenCalledTimes(1);
+      await act(async () => refresh.resolve());
       await paint();
       expect(commands).toHaveLength(2);
       expect(node.querySelector('[role="status"]')).toBeNull();
+      expect(voteButtons()[1]!.disabled).toBe(false);
+      await act(async () => voteButtons()[1]!.click());
+      expect(commands).toHaveLength(3);
+      expect(commands[2]!.data.kind).toBe('downvote');
       await paint(
         {
           ...source,
@@ -999,7 +1013,7 @@ test.each(['discussion', 'reviews', 'posts'] as const)(
         { ...reactionLease },
       );
       expect(node.querySelector('button')).toBeNull();
-      expect(commands).toHaveLength(2);
+      expect(commands).toHaveLength(3);
     } finally {
       await act(async () => root.unmount());
       client.clear();
