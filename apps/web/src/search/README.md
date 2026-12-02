@@ -299,6 +299,11 @@ preparing. Retry keyboard focus binds to the executed request, reader, locale, c
 observation. Realm catalogue More replaces at most 20 rows; failed continuations keep the admitted window; a native
 409 restarts the first page. Decision: focused adapter tests pin this journey through installed Kernel clients;
 named stories stay unchanged; seeded browser cells wait for stack releases.
+Closing Search replaces the current history entry with the host path and its own query, including any shelf
+cursor. When the shell saw the same host at a section anchor immediately before Search, it restores that anchor.
+A direct or reloaded Search link closes to its host even on the first client render. The phone Close control and
+keyboard Escape use the same destination. [Book discovery return study](../../../../docs/research/book-discovery-return-astra.md)
+
 The panel starts its current read from the committed fragment in the browser. Public Search uses anonymous admission.
 Resource membership and a selected `ratingPopulation` use a browser-owned personal query. The browser's
 reader string is only a cache identity hint. Each protected Search, kind and facet server function calls
