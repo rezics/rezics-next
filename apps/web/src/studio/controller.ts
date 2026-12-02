@@ -77,6 +77,11 @@ export type StudioState = Readonly<{
   deviceAutosaveSuspended: boolean;
 }>;
 const failure = (kind: StudioFailure['kind']): StudioFailure => ({ kind, message: workspaceFailureMessage(kind) });
+const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function sameSubjects(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
 
 function sameTarget(a: PublicationTarget, b: PublicationTarget): boolean {
   if (a.kind === 'article') return b.kind === 'article' && sameExact(a.document, b.document);
@@ -627,7 +632,35 @@ export class StudioController {
       true,
     );
   };
-  save = async (): Promise<boolean> => {
+  canEditBookCatalogueSubjects = (): boolean => {
+    const source = this.state.selected?.source;
+    return (
+      source?.visibility === 'draft' &&
+      source.permissions.edit &&
+      !!source.native &&
+      this.port.canEditBookCatalogueSubjects?.(source.revision.exact.postId) === true
+    );
+  };
+
+  saveBookCatalogueSubjects = async (subjectIds: readonly string[]): Promise<boolean> => {
+    const native = this.state.selected?.source.native;
+    if (
+      !native ||
+      !this.canEditBookCatalogueSubjects() ||
+      !this.canMutate() ||
+      this.state.deviceNativeBlocked ||
+      this.state.deviceAutosaveSuspended ||
+      subjectIds.length > 128 ||
+      new Set(subjectIds).size !== subjectIds.length ||
+      !subjectIds.every((id) => subjectId.test(id))
+    )
+      return false;
+    return sameSubjects(subjectIds, native.subjectIds) || this.saveWorkingDraft(subjectIds);
+  };
+
+  save = (): Promise<boolean> => this.saveWorkingDraft();
+
+  private async saveWorkingDraft(bookSubjectIds?: readonly string[]): Promise<boolean> {
     const selected = this.state.selected;
     if (
       !this.current() ||
@@ -640,21 +673,21 @@ export class StudioController {
       return false;
     if (!this.saveAttempt) {
       if (selected.snapshotPending || selected.invalid || selected.uploading || !selected.title.trim()) return false;
-      if (!selected.dirty) return true;
+      if (!selected.dirty && bookSubjectIds === undefined) return true;
       this.saveAttempt = {
         projectId: this.input.projectId,
         postId: selected.source.revision.exact.postId,
         expectedRevisionId: selected.source.revision.exact.revisionId,
-        title: selected.title.trim(),
-        body: selected.body,
-        mediaIds: this.documentMediaIds(selected.body),
+        title: selected.dirty ? selected.title.trim() : selected.source.revision.title,
+        body: selected.dirty ? selected.body : selected.source.revision.body,
+        mediaIds: selected.dirty ? this.documentMediaIds(selected.body) : selected.source.revision.mediaIds,
         idempotencyKey: crypto.randomUUID(),
         ...(selected.source.native
           ? {
               native: {
                 boardId: selected.source.native.boardId,
                 licence: selected.source.native.licence,
-                subjectIds: [...selected.source.native.subjectIds],
+                subjectIds: [...(bookSubjectIds ?? selected.source.native.subjectIds)],
                 visibility: 'draft' as const,
               },
             }
@@ -662,6 +695,10 @@ export class StudioController {
       };
     }
     const attempt = this.saveAttempt;
+    const savedSubjects = attempt.native?.subjectIds;
+    const subjectChange =
+      savedSubjects !== undefined && !sameSubjects(savedSubjects, selected.source.native?.subjectIds ?? []);
+    const metadataOnly = subjectChange && attempt.body === selected.source.revision.body;
     return this.run<StudioSelection>(
       'save',
       async (signal) => {
@@ -679,7 +716,8 @@ export class StudioController {
           revision.exact.postId !== attempt.postId ||
           revision.title !== attempt.title ||
           !(await validRevision(revision)) ||
-          serializeDocument(revision.body) !== serializeDocument(attempt.body)
+          serializeDocument(revision.body) !== serializeDocument(attempt.body) ||
+          (subjectChange && (!result.value.native || !sameSubjects(savedSubjects, result.value.native.subjectIds)))
         )
           return { ok: false, error: failure('uncertain') };
         return result;
@@ -691,14 +729,18 @@ export class StudioController {
         const newer =
           live.snapshotPending ||
           live.invalid ||
-          live.title.trim() !== attempt.title ||
-          serializeDocument(live.body) !== serializeDocument(attempt.body);
+          (metadataOnly && attempt.title === selected.source.revision.title ? live.title : live.title.trim()) !==
+            attempt.title ||
+          serializeDocument(live.body) !==
+            serializeDocument(metadataOnly ? workingBody(selected.source, attempt.body) : attempt.body);
         this.complete(newer ? 'saved-newer' : 'saved', {
           selected: {
             ...live,
             source: selection,
             dirty: newer,
-            ...(!newer ? { title: selection.revision.title, body: selection.revision.body } : {}),
+            ...(!newer
+              ? { title: selection.revision.title, body: metadataOnly ? live.body : selection.revision.body }
+              : {}),
           },
           documents: this.updateSummary(selection),
           review: null,
@@ -706,7 +748,7 @@ export class StudioController {
       },
       true,
     );
-  };
+  }
   documentMediaIds(body: DocumentSnapshot): readonly string[] {
     const ids = new Set<string>();
     const visit = (node: DocumentSnapshot['doc']) => {

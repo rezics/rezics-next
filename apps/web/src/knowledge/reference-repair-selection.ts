@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
 import type { AuthoringLocation } from '../threads/authoring-departure';
+import { knowledgeOwnerExposureRevision } from './navigation-return';
 import { isKnowledgeId, type KnowledgePrivateAddress, type KnowledgePrivateHead } from './private-knowledge';
 import type { KnowledgeReference, KnowledgeReferenceTarget } from './reference-model';
 
@@ -37,9 +38,11 @@ function observationForRepair(client: QueryClient, viewer: string | null) {
 export function referenceRepairExposure(client: QueryClient, viewer: string | null): string | null {
   const observation = observationForRepair(client, viewer);
   if (!observation) return null;
-  const state = client.getQueryState(viewerExposureQuery(observation).queryKey);
-  if (state?.status !== 'success' || state.isInvalidated) return null;
-  return JSON.stringify([observation.id, state.dataUpdateCount, state.dataUpdatedAt]);
+  const state = client.getQueryState<ViewerExposure>(viewerExposureQuery(observation).queryKey);
+  const proof = state?.data;
+  if (state?.status !== 'success' || !proof || proof.subject !== viewer || (proof.state && proof.state !== 'ready'))
+    return null;
+  return knowledgeOwnerExposureRevision(observation, state);
 }
 
 export function rememberReferenceRepair(

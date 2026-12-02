@@ -12633,6 +12633,7 @@
   "studio_book_add_part": "Add part",
   "studio_book_busy": "Finish the current book operation first.",
   "studio_book_catalogue": "Catalogue",
+  "studio_book_catalogue_subjects_save": "Save subject references",
   "studio_book_chapter_unavailable": "This book or one of its exact chapter versions is unavailable.",
   "studio_book_denied": "Your current session cannot perform this book action.",
   "studio_book_edit_chapter": "Edit chapter “{title}”",
