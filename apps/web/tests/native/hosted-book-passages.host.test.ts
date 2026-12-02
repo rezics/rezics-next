@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import type { Locator } from 'playwright';
 import { hostedBookHref } from '../../src/books/reader/address';
 import { startAuthStack, type NativeAuthStack } from './auth-stack';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture';
@@ -191,6 +192,168 @@ nativeTest(
         entry.blockId,
       );
       expect(new URL(page.url()).searchParams.get('bodyRevision')).toBe(exact.targetRevisionId);
+    }
+  },
+);
+
+nativeTest(
+  'CI-READ-01 exact device quote returns across chapters at the second offset in one paragraph',
+  180_000,
+  async () => {
+    const quotation = 'The ferry came back after dusk.';
+    const paragraph = `The keeper wrote: ${quotation} On the next line she repeated: ${quotation} The tide was still low.`;
+    const secondOffset = paragraph.lastIndexOf(quotation);
+    const nextTitle = 'The morning tide';
+    const nextBody = 'The first morning boat carried an empty lantern back across the harbor.';
+    const fixture = await createPrepublishedReaderControl(
+      stack,
+      Array.from({ length: 18 }, (_, index) =>
+        index === 11 ? paragraph : `Harbor entry ${index + 1}. The keeper watched the boats cross by the breakwater.`,
+      ).join('\n'),
+      {
+        publicationTitle: 'Two chapters at the ferry',
+        chapterTitle: 'The evening notes',
+        nextChapter: { title: nextTitle, body: nextBody },
+      },
+    );
+    const next = fixture.nextChapter;
+    if (!next) throw new Error('The quotation witness requires two published chapters');
+    const exact = {
+      view: 'chapter' as const,
+      subject: fixture.subjectId,
+      release: fixture.publicationRevisionId,
+      occurrence: fixture.occurrenceId,
+      bodyPost: fixture.chapter.postId,
+      bodyRevision: fixture.chapter.revisionId,
+      bodySha256: fixture.chapter.sha256,
+    };
+    const href = hostedBookHref(fixture.catalogueId, 'en', exact);
+    const browser = (await auth.context('bob')).browser();
+    if (!browser) throw new Error('The native Auth fixture needs its Chromium browser');
+    const phone = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      locale: 'en',
+      reducedMotion: 'reduce',
+      ignoreHTTPSErrors: new URL(auth.origin).hostname === 'auth.native.rezics.com',
+    });
+    try {
+      const journey = await auth.signIn('bob', { context: phone, returnTo: href });
+      const page = journey.continueOnPage();
+      page.setDefaultTimeout(24_000);
+      await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+      expect(await page.evaluate(() => navigator.maxTouchPoints)).toBeGreaterThan(0);
+      const article = page.locator('article.book-reading-display');
+      const original = article.getByText(paragraph, { exact: true });
+      await original.waitFor();
+      const blockId = await original.evaluate((node) =>
+        node.closest('p[data-block-id]')?.getAttribute('data-block-id'),
+      );
+      if (!blockId) throw new Error('The two quotation occurrences need the same stable paragraph');
+
+      const summary = page
+        .locator('[data-slot="reading-position"] summary')
+        .filter({ hasText: /^Saved on this device\.$/ });
+      const device = summary.locator('xpath=..');
+      const bookmark = 'Second evening quote';
+      const saved = device.getByRole('button', { name: bookmark, exact: true });
+      const clearSelection = () => page.evaluate(() => document.getSelection()?.removeAllRanges());
+      const tap = async (control: Locator) => {
+        await control.scrollIntoViewIfNeeded();
+        await page.evaluate(
+          () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+        );
+        await control.tap();
+      };
+      const enter = async (control: Locator) => {
+        await control.focus();
+        expect(await control.evaluate((element) => document.activeElement === element)).toBe(true);
+        await control.press('Enter');
+      };
+      const expectExactRange = async (stage: string) => {
+        try {
+          await page.waitForFunction(
+            ({ id, text, start }) => {
+              const paragraph = document.activeElement;
+              if (!(paragraph instanceof HTMLParagraphElement) || paragraph.getAttribute('data-block-id') !== id)
+                return false;
+              const selection = document.getSelection();
+              if (!selection?.rangeCount || selection.isCollapsed || selection.toString() !== text) return false;
+              const range = selection.getRangeAt(0);
+              if (!paragraph.contains(range.startContainer) || !paragraph.contains(range.endContainer)) return false;
+              const rect = range.getBoundingClientRect();
+              if (!rect.height || rect.bottom <= 0 || rect.top >= window.innerHeight) return false;
+              const prefix = range.cloneRange();
+              prefix.selectNodeContents(paragraph);
+              prefix.setEnd(range.startContainer, range.startOffset);
+              if (prefix.toString().length !== start) return false;
+              prefix.setEnd(range.endContainer, range.endOffset);
+              return prefix.toString().length === start + text.length;
+            },
+            { id: blockId, text: quotation, start: secondOffset },
+            { timeout: 8_000 },
+          );
+        } catch (error) {
+          throw new Error(`CI-READ-01 ${stage} did not focus and select the exact second quotation range`, {
+            cause: error,
+          });
+        }
+      };
+
+      await tap(summary);
+      await device.getByRole('textbox', { name: 'Bookmark name' }).fill(bookmark);
+      await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
+      await tap(device.getByRole('button', { name: 'Find matches', exact: true }));
+      const candidates = device.getByRole('listitem').filter({
+        has: page.getByRole('button', { name: 'Save this occurrence', exact: true }),
+      });
+      await candidates.nth(1).waitFor();
+      expect(await candidates.count()).toBe(2);
+      expect(await candidates.nth(1).textContent()).toContain('On the next line she repeated:');
+      await tap(candidates.nth(1).getByRole('button', { name: 'Save this occurrence', exact: true }));
+      await saved.waitFor();
+      await clearSelection();
+      await tap(saved);
+      await expectExactRange('same-chapter touch reopen');
+      console.info('CI-READ-01 same-paragraph second range and focus verified by touch');
+
+      const nextLink = page
+        .getByRole('navigation', { name: 'Chapter navigation', exact: true })
+        .getByRole('link', { name: /^Next chapter\b/ });
+      await enter(nextLink);
+      await page.waitForURL((url) => url.searchParams.get('occurrence') === next.occurrenceId);
+      await article.getByText(nextBody, { exact: true }).waitFor();
+      expect(new URL(page.url()).searchParams.get('bodyRevision')).toBe(next.post.revisionId);
+      expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('');
+
+      if (!(await device.evaluate((element) => (element as HTMLDetailsElement).open))) await enter(summary);
+      await saved.waitFor();
+      await enter(saved);
+      await page.waitForURL((url) => url.searchParams.get('occurrence') === fixture.occurrenceId);
+      await original.waitFor();
+      await expectExactRange('cross-chapter keyboard reopen');
+      const returned = new URL(page.url());
+      expect(returned.pathname).toBe(new URL(href, stack.web).pathname);
+      for (const [name, value] of Object.entries(exact)) expect(returned.searchParams.get(name)).toBe(value);
+      expect(returned.href).not.toContain(blockId);
+      expect(returned.href).not.toContain(encodeURIComponent(quotation));
+      await stack.syncKernelRequests();
+      const nativeBodies = stack.kernelRequests().flatMap(({ fixtureRequest, url, responseStatus }) => {
+        const address = new URL(url, stack.kernelOrigin);
+        return !fixtureRequest &&
+          responseStatus === 200 &&
+          address.pathname.startsWith(`/v1/hostedCatalogues/${fixture.catalogueId}/occurrences/`) &&
+          address.pathname.endsWith('/body') &&
+          address.searchParams.get('revisionId') === exact.release
+          ? [address.searchParams.get('targetSha256')]
+          : [];
+      });
+      expect(nativeBodies).toContain(exact.bodySha256);
+      expect(nativeBodies).toContain(next.post.sha256);
+      console.info('CI-READ-01 exact original chapter and second range returned by keyboard');
+    } finally {
+      await phone.close();
     }
   },
 );
