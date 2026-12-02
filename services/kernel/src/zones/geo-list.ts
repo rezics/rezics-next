@@ -1,5 +1,6 @@
 import type { GeoTypeListRead, PageRead, PageReadPlan, TypeListGeoMatch } from '@rezics/composition';
 import type { FilterDocument } from '@rezics/filter';
+import type { GeoClusterPage, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
@@ -41,7 +42,7 @@ type ZoneGeoList = {
   next: string | null;
 };
 
-/** Search owns matching, distance/ranking and page completeness; Zone supplies its exact source and current route. */
+/** Search owns matching, page completeness and clusters. Zone supplies its exact source and current route. */
 export async function readZoneGeoList(
   dependencies: ZoneSourceDependencies,
   input: {
@@ -53,20 +54,21 @@ export async function readZoneGeoList(
     descriptor: GeoTypeListRead;
     consumer: string;
     cursor?: string;
+    geoClusters?: GeoScopedClusterRequest;
     languages?: readonly string[];
     revalidate(): Promise<void>;
   },
-): Promise<ZoneGeoList | { status: 'preparing'; next: string }> {
+): Promise<ZoneGeoList | GeoClusterPage | { status: 'preparing'; next: string }> {
   const { access, clock, routeKey, search } = dependencies;
   if (!search) return zoneUnavailable();
-  const { descriptor, actor, deadline, at, release, languages, cursor } = input;
+  const { descriptor, actor, deadline, at, release, languages, cursor, geoClusters } = input;
   const request = {
     ...descriptor.body,
     filter: exactGeoFilter(input.sources, descriptor.body.filter),
     ...(cursor ? { cursor } : {}),
     ...(languages ? { languages: [...languages] } : {}),
   };
-  let result: ZoneGeoList | undefined;
+  let result: ZoneGeoList | GeoClusterPage | undefined;
   try {
     await search.search(
       actor.kind === 'account' ? `account:${actor.accountId}` : 'anonymous',
@@ -77,7 +79,18 @@ export async function readZoneGeoList(
         deadline,
         scope: { actor, access, nativeT: at, deadline, routeKey },
         geoConsumer: input.consumer,
+        ...(geoClusters
+          ? {
+              geoClusters: {
+                request: geoClusters,
+                complete(page: GeoClusterPage) {
+                  result = page;
+                },
+              },
+            }
+          : {}),
         async complete(page) {
+          if (geoClusters) return input.revalidate();
           const summaries = await readSubjectSummaries(
             { ...dependencies, actor, deadline },
             page.subjects.map(({ id }) => id),
@@ -95,18 +108,20 @@ export async function readZoneGeoList(
     );
   } catch (error) {
     const preparing = geoSearchPreparationNext(error);
-    if (preparing) {
+    if (preparing && !geoClusters) {
       await input.revalidate();
       return { status: 'preparing', next: preparing };
     }
     if (error instanceof ProblemError) {
       if (error.code === 'search_restart_required') {
-        if (cursor) throw new ProblemError('stale_cursor');
+        if (geoClusters?.cursor ?? cursor) throw new ProblemError('stale_cursor');
+        if (geoClusters) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
         return zoneUnavailable();
       }
       if (error.code === 'invalid_request' && error.errors?.some(({ pointer }) => pointer === '/cursor'))
         throw new ProblemError('invalid_cursor');
-      if (error.code === 'index_not_ready' || error.code === 'unsupported_query') return zoneUnavailable();
+      if (!geoClusters && (error.code === 'index_not_ready' || error.code === 'unsupported_query'))
+        return zoneUnavailable();
     }
     throw error;
   }

@@ -16,7 +16,9 @@ const rules: TagParseRule[] = [
     }),
   },
 ];
-const parser = new DOMParser(textDocumentSchema, [...rules, ...DOMParser.schemaRules(textDocumentSchema)]);
+// ProseMirror updates matched rules in place. Keep the cached parser's rules independent.
+const schemaRules = DOMParser.fromSchema(textDocumentSchema).rules.map((rule) => ({ ...rule }));
+const parser = new DOMParser(textDocumentSchema, [...rules, ...schemaRules]);
 
 /** Convert caller-built, inert text markup into the same snapshot used by the editor. */
 export function textSnapshotFromDom(root: Element): DocumentSnapshot {

@@ -2,8 +2,10 @@ import type { GeoLocation } from '@rezics/geo-contract';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isLocale } from '../../paraglide/runtime.js';
+import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../../search/search-input/intake';
 import { sessionCsrfToken } from '../../session/query';
 import {
+  geographySearchCursorLimit,
   geoSearch,
   parseGeoBox,
   type GeoDetails,
@@ -39,8 +41,18 @@ function parseWebGeoRequest(input: WebGeoRequest): WebGeoRequest {
     throw new Error('Invalid geography request');
   const { locale, expectedReader } = input;
   if (input.kind === 'query') {
-    const { cursor, search, window } = input.query;
-    if (cursor !== undefined && (typeof cursor !== 'string' || cursor.length === 0 || cursor.length > 4096))
+    const { cursor, search, searchVisit, window } = input.query;
+    if (
+      searchVisit !== undefined &&
+      (typeof searchVisit !== 'string' ||
+        !searchVisit ||
+        searchVisit.length > SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT ||
+        Object.keys(search).length > 0 ||
+        window?.kind !== 'viewport')
+    )
+      throw new Error('Invalid exact Search visit');
+    const cursorLimit = searchVisit ? geographySearchCursorLimit : 4096;
+    if (cursor !== undefined && (typeof cursor !== 'string' || cursor.length === 0 || cursor.length > cursorLimit))
       throw new Error('Invalid geography cursor');
     if (
       window?.kind === 'viewport' &&
@@ -68,7 +80,12 @@ function parseWebGeoRequest(input: WebGeoRequest): WebGeoRequest {
       if (search[key] !== undefined && clean[key] === undefined && !(key === 'layer' && search.layer === 'all'))
         throw new Error('Invalid geography filter');
     }
-    return { locale, expectedReader, kind: 'query', query: { search: clean, window, ...(cursor ? { cursor } : {}) } };
+    return {
+      locale,
+      expectedReader,
+      kind: 'query',
+      query: { search: clean, window, ...(cursor ? { cursor } : {}), ...(searchVisit ? { searchVisit } : {}) },
+    };
   }
   if (input.kind === 'placements') {
     if (!Array.isArray(input.subjectIds) || input.subjectIds.length < 1 || input.subjectIds.length > 100)

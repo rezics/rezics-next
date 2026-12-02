@@ -183,7 +183,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       },
       languages: ['zh-Hant'],
       descriptions: true,
-      sort: 'relevance',
+      properties: ['schema:author', 'schema:genre', 'schema:datePublished'],
       limit: 10,
       kindPage: { limit: 8 },
       emptyRecoveryActions: [
@@ -194,13 +194,20 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       ],
     };
     const authoredFilter = { and: [request.filter] } satisfies DiscoveryFilterDocument;
-    async function send(limit: number, cursor?: string, filter: DiscoveryFilterDocument = request.filter) {
+    const editorRequest = {
+      ...request,
+      filter: authoredFilter,
+      properties: ['schema:datePublished', 'schema:birthDate', 'schema:startDate'],
+      emptyRecoveryActions: [{ kind: 'edit-query' }],
+    };
+    async function send(limit: number, cursor?: string, form: 'facets' | 'editor' = 'facets') {
+      const submitted = form === 'editor' ? editorRequest : request;
       const before = observations.length;
       const start = performance.now();
       const response = await fetch(new URL('/v1/subjects:search', origin), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...request, filter, limit, ...(cursor ? { cursor } : {}) }),
+        body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
       });
       const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string } = await response.json();
       const ms = performance.now() - start;
@@ -256,8 +263,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
-    const split = page(await send(1, undefined, authoredFilter), predecessor.generation);
-    expect(split.hits).toEqual(first.hits.slice(0, 1));
+    const editorPage = page(await send(10, undefined, 'editor'), predecessor.generation);
+    exactHits(editorPage.hits, ordered);
+    expect(editorPage.next).toBeNull();
+    const split = page(await send(1, undefined, 'editor'), predecessor.generation);
+    expect(split.hits).toEqual(editorPage.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
     const { rows: groupedProof } = await fixture.inspect<{ eligible: boolean }>(
       `SELECT semantic.discovery_book_view_capture(capture) AS eligible
@@ -295,8 +305,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const shared = await engine.request('GET', '/_alias/' + alias);
       expect(Object.keys(shared.body as object)).toEqual([discoveryIndexName(prefix, replacement.generation)]);
       expect(await bookView()).toEqual(predecessor);
-      const last = page(await send(1, split.next!, authoredFilter), predecessor.generation);
-      expect(last.hits).toEqual(first.hits.slice(1));
+      const last = page(await send(1, split.next!, 'editor'), predecessor.generation);
+      expect(last.hits).toEqual(editorPage.hits.slice(1));
       expect(last.next).toBeNull();
       const during = page(await send(1), predecessor.generation);
       expect(during.hits).toEqual(first.hits.slice(0, 1));

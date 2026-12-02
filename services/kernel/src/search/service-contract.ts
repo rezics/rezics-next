@@ -1,3 +1,4 @@
+import type { GeoClusterPage, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import type { RecoveryCut } from './recovery-cut.ts';
 import type { DiscoveryFilterDocument, FilterDocument, FilterRelease, SpoilerThreshold } from '@rezics/filter';
 import type { AdmissionYield } from '../http/request.ts';
@@ -112,6 +113,8 @@ export type PublicSearchReadContext = Readonly<{
   scope?: LeafOptions;
   /** Stable owner binding for a configured geographic list; never a client selector. */
   geoConsumer?: string;
+  /** Aggregate only the complete, authorized native catalogue selection. */
+  geoClusters?: Readonly<{ request: GeoScopedClusterRequest; complete(page: GeoClusterPage): void }>;
   realmAuthority?: RealmRatingQuery['authority'];
   /** Internal saved Collection read: retain its admitted meaning and bind continuation to its native identity. */
   savedCollection?: Readonly<{
