@@ -75,7 +75,11 @@ export const Rich: Story = {
     );
     const links = within(reading.getByRole('region', { name: m.agent_links() }));
     await expect(links.getByRole('link', { name: fieldnotesIdentity })).toHaveAttribute('href', fieldnotesIdentity);
-    await userEvent.click(within(about).getByText(m.subject_summary_expand()));
+    const expand = within(about).getByText(m.subject_summary_expand()).closest('summary')!;
+    await expect(expand).toHaveAttribute('data-slot', 'native-disclosure-summary');
+    expand.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(expand).toHaveFocus();
     await expect(within(about).getByText(fieldnotesLastParagraph, { exact: false })).toBeVisible();
 
     const image = within(media);

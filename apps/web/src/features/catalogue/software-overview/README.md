@@ -43,9 +43,9 @@ Call `softwareOverviewReading(page, read, locale, reader)` for a successful, unf
 `subjectBody(page)` read. Keep the composition-owned SubjectHeader, square its existing cover at the small size
 (96 px), and place `SoftwareOverviewLead` before the existing action group. Leave view tabs in their existing
 slot. Replace the former agent publication overlay for this reading. Within the existing `PageData` and artwork
-boundary, render `SoftwareOverview` with the native Summary composition as its children; render other composition
-nodes in their original order outside that region. The feature adds no locale message keys or prefetches. One
-existing media metadata read occurs for each explicit selection or retry.
+boundary, render `SoftwareOverview` with the native Summary composition as its children. Summary owns text
+expansion through `@rezics/ui/native-disclosure`. Render other composition nodes in their original order outside
+that region. One existing media metadata read occurs for each explicit selection or retry.
 
 ## Story artwork
 
