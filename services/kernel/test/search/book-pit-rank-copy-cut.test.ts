@@ -275,7 +275,38 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     if (successor.status !== 'retained') throw new Error(JSON.stringify(successor));
     assert.equal(successor.queried.snapshot.observation, stable.result.queried.snapshot.observation);
     assert.deepEqual(await readCut(successor.queried.snapshot.observation), stable.cut);
-    await custody.release(lease.use, context());
+    // The preflight reference can plan the same page even after PIT rotation.
+    const page = crypto.randomUUID();
+    const pageDeadline = context().deadline;
+    const planned = await q(
+      pageControls.plan(1),
+      0,
+      successor.queried.snapshot.observation,
+      page,
+      lease.use.token,
+      Date.now(),
+      pageDeadline,
+      null,
+      0,
+      null,
+      303,
+      '{}',
+    );
+    assert.deepEqual(planned.rows, [{ id: page }]);
+    const references = () =>
+      q(
+        'SELECT token FROM search.public_filter_reference WHERE partition_no=0 AND observation=$1',
+        lease.use.observation,
+      );
+    assert.deepEqual((await references()).rows, [{ token: lease.use.token }]);
+    const released = await custody.release(lease.use, context());
+    assert.equal(released.status, 'released');
+    assert.equal((await references()).rowCount, 0);
+    const separate = await custody.acquire(current.result.queried, context(), true);
+    if (separate.status !== 'acquired') throw new Error(JSON.stringify(separate));
+    assert.equal(released.cost.inputKeys + separate.cost.inputKeys, 14);
+    assert.equal(released.cost.statements + separate.cost.statements, 5);
+    await custody.release(separate.use, context());
   } finally {
     await custody.close();
     await pool.end();

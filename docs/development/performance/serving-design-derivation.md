@@ -685,6 +685,24 @@ used scripted responses. Installed HTTP, OpenSearch closure, mixed-load latency 
 multiple requests still need their own verification. [Native close control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-pit-close-pg19/native.log) ·
 [OpenSearch exact PIT deletion](https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/)
 
+An open request page now carries its settled-withdrawal preflight reference into the first ranked
+window on the same observation, including when the engine rotated the PIT ID. It also carries the
+exact adopted work from handoff. The native reservation compares that work before dispatch. START,
+FINAL and page disposal still run, and a failed capture returns its reference before retiring
+the claim. A detached capture releases its own reference at the end of preflight.
+
+The PostgreSQL comparison priced the avoided release and reacquisition at 14 native input keys
+and five standalone SQL submissions, including transaction boundaries. Applying that difference
+to the three historical closure cases gives 959, 977 and 986 keys for the same request shapes.
+With three rotations, the optional rank guard would still need at least 19 fewer keys for a
+stable interval and 30 fewer keys for the one-copy control on this ledger. A home revision alone
+cannot replace FINAL privacy evidence. Deleting an unselected raw Book's privacy row can leave
+that revision unchanged. The next foreground proof to compare is the exact parent withdrawal
+proof currently constructed at handoff and again at START. It can be shared only if both roles
+bind the same native observation and START still proves its own reference and pending coverage.
+[Native reference control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
+[Request wiring](../../../services/kernel/src/search/public-filter-consumer.ts)
+
 For each ranked Book PIT window, the committed reserve now precedes one combined index
 qualification. The native Book view, generation state, exact mounted kinds, active Definitions
 head and release digest are checked in one PostgreSQL statement. One OpenSearch index read

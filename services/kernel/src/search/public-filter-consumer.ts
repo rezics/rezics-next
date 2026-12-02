@@ -1428,10 +1428,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   }
   type Page = {
     context: PublicFilterConsumerContext;
+    ownsCapture: boolean;
     predecessor?: PublicFilterConsumer;
     bookBinding?: boolean;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'> & {
       queried: PublicFilterQueriedObservation;
+      adoptedWork?: string;
     };
     completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
     captureWitness?: PublicFilterCaptureWitness;
@@ -1454,9 +1456,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     use: CustodyUse | null;
   };
   const captures = new WeakMap<Extract<PublicFilterConsumerCapture, { status: 'captured' }>, Page>();
-  function newPage(context: PublicFilterConsumerContext): Page {
+  function newPage(context: PublicFilterConsumerContext, ownsCapture = false): Page {
     return {
       context,
+      ownsCapture,
       m: meter(context),
       id: null,
       queried: null,
@@ -2463,6 +2466,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     books: readonly string[],
     m: Meter,
     context: PublicFilterConsumerContext,
+    page: Page,
   ) {
     const registry = config.registry;
     if (!registry || q.snapshot.kind !== 'pit' || books.length < 1 || books.length > 8)
@@ -2473,9 +2477,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return discoveryDocumentId(registry, { id, route, owner: 'semantic', kind: 'schema:Book' });
     });
     const pit = q.snapshot.pit;
-    const acquired = m.take(await custody.acquire(q, context));
-    if (acquired.status !== 'acquired') throw new ConsumerFailure('observation_lost');
+    const acquired = await custody.acquire(q, context);
     try {
+      m.take(acquired);
+      if (acquired.status !== 'acquired') throw new ConsumerFailure('observation_lost');
       const { status, body } = await m.native.request<unknown>(
         'POST',
         '/_search',
@@ -2495,9 +2500,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       m.cost.engineIteratorSteps += body._shards.total * values.length;
       if (status !== 200 || !record(body.hits) || !Array.isArray(body.hits.hits) || body.hits.hits.length !== 0)
         throw new ConsumerFailure('source_pending');
+      if (page.ownsCapture) page.use = acquired.use;
       return q;
     } finally {
-      await releaseUse(acquired.use, context, m);
+      if (acquired.status === 'acquired' && page.use !== acquired.use) await releaseUse(acquired.use, context, m);
     }
   }
 
@@ -3056,16 +3062,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         recovered.status === 'begun'
       ) {
         if (freshPit.withdrawnDiscoveryBooks) {
-          q = await verifyDiscoveryBookWithdrawals(q, freshPit.withdrawnDiscoveryBooks, m, context);
+          q = await verifyDiscoveryBookWithdrawals(q, freshPit.withdrawnDiscoveryBooks, m, context, page);
           work.queried = q;
         }
         // The transfer adopts the prepared Source cut before the first ranked candidate.
-        const moved = m.takePreparation(await freshPit.transfer(q, encoded, boundedWork({ ...work, adopted: true })));
+        const adoptedWork = boundedWork({ ...work, adopted: true });
+        const moved = m.takePreparation(await freshPit.transfer(q, encoded, adoptedWork));
         if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
         m.cost.frontierWrites += 2;
         const cut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
         if (servingSubject) page.bookCut = cut;
-        else page.capturedCut = { ...cut, queried: structuredClone(q) };
+        else
+          page.capturedCut = {
+            ...cut,
+            queried: structuredClone(q),
+            ...(page.use && { adoptedWork }),
+          };
         markUnpublishedIndependentPit(q);
         return { status: 'captured', queried: q, repair: job, cost: m.cost };
       }
@@ -3759,6 +3771,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     } catch (error) {
       return failure(error, m);
     } finally {
+      if (unpublished && page?.use?.observation === unpublished.bootstrap) {
+        const use = page.use;
+        page.use = null;
+        // Release the failed capture's reference before attempting claim retirement.
+        await releaseUse(use, context, m).catch(() => {});
+      }
       if (unpublished && grantedOpen && !claimRetirement) {
         // No signed cursor has escaped this fresh invocation. Its persisted claim is
         // also the retry point if the cleanup reply or the original HTTP open was lost.
@@ -3807,8 +3825,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // catalogue consumer needs its actual root-bound native resolver; it
       // cannot borrow this request's finite selected Type registrations.
       if (publicFilterCatalogue(q.consumer, mixed) !== null) throw new ConsumerFailure('registration_missing');
-      if (page?.use) use = page.use;
-      else {
+      if (page?.use) {
+        if (page.use.observation !== q.snapshot.observation) return m.unavailable('observation_lost');
+        use = page.use;
+      } else {
         const acquired = m.take(await custody.acquire(q, context, true));
         if (acquired.status !== 'acquired') return m.unavailable('observation_lost');
         use = acquired.use;
@@ -3848,7 +3868,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (page && cut.bookPopulation) page.bookPopulation = cut.bookPopulation;
       const loaded = localRefill
         ? { work: decodeWork(localRefill.work), encoded: localRefill.work }
-        : await load({ consumer: q.consumer, job: q.snapshot.observation }, m, page, enrolledWork);
+        : await load(
+            { consumer: q.consumer, job: q.snapshot.observation },
+            m,
+            page,
+            (page?.id === null && prefix === undefined ? retainedCut?.adoptedWork : undefined) ?? enrolledWork,
+          );
       const { work } = loaded;
       if (!work.adopted || !isDeepStrictEqual(work.bootstrap.covered, cut.covered))
         return m.unavailable('observation_lost');
@@ -5067,7 +5092,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (!retained || retained.context.deadline !== incoming.deadline) throw new ConsumerFailure('observation_lost');
       captures.delete(capture);
     }
-    const page = retained ?? newPage(Object.freeze({ deadline: incoming.deadline }));
+    const page = retained ?? newPage(Object.freeze({ deadline: incoming.deadline }), true);
     const context = page.context;
     let disposal: Promise<void> | undefined;
     let exhaustion: Promise<void> | undefined;
