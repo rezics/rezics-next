@@ -452,7 +452,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, withNewBook);
 
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
-    await native.indexing('paused');
+    // A worker shutdown closes its dependency gates. Restart through normal worker boot.
+    await native.backgroundWork('paused');
     try {
       const hidden = await fixture.request(
         'editor',
@@ -479,7 +480,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         expect(current.body.next).toBeUndefined();
       }
     } finally {
-      await native.indexing('running');
+      await native.backgroundWork('running');
     }
     await afterPublication(
       'Normal publication never restored the complete current page',

@@ -21,6 +21,7 @@ import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/seman
 import readReleaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { capture, costOf, withoutCatalogStatements, openGrowthDatabase } from '../support/growth.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import { statementBindings } from './support/sql-guard.ts';
 
@@ -57,6 +58,7 @@ const kernel = createKernel({
   pool,
   routeKey,
   access: access.access,
+  receiptKeys: testReceiptKeys(),
   writeRate: createWriteRateLimiter({
     secret: 'semantic-relation-facet-source-test-secret',
     overrides: JSON.stringify(
