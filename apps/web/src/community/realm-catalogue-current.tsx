@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
@@ -11,6 +11,9 @@ import { useSpacePageLifetime } from './space-page-lifetime';
 import { realmCatalogueEntry } from './realm-catalogue-entry';
 import { RealmCatalogueNavigation } from './realm-catalogue-navigation';
 import { RealmCatalogueSearch } from '../search/search';
+
+const subscribeStandalone = () => () => {};
+const currentStandalone = () => true;
 
 /**
  * The route host owns read/session admission. This smaller boundary owns only a local entry visit:
@@ -35,6 +38,11 @@ export function RealmCatalogueCurrent({
   visible?: boolean;
 }) {
   const lifetime = useSpacePageLifetime();
+  const readerCurrent = useSyncExternalStore(
+    lifetime?.subscribe ?? subscribeStandalone,
+    lifetime?.current ?? currentStandalone,
+    lifetime ? () => false : currentStandalone,
+  );
   const session = useSession();
   const location = useLocation();
   const locale = getLocale();
@@ -82,8 +90,9 @@ export function RealmCatalogueCurrent({
       current.current === source &&
       isCurrentSource?.() !== false &&
       admitted &&
+      readerCurrent &&
       (!lifetime || lifetime.current()),
-    [source, isCurrentSource, admitted, lifetime],
+    [source, isCurrentSource, admitted, readerCurrent, lifetime],
   );
   const community = realm?.presentation?.state === 'available' ? realm.presentation.value : null;
   const preset = useMemo((): HeaderSearchPreset | null => {
