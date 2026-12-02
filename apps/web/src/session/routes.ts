@@ -19,10 +19,12 @@ import { LOGIN_RETURN_COOKIE, recoveryReturnLocale, safeRecoveryReturn } from '.
 import { accountSwitchReturnTarget, returnTarget } from './return-target';
 import {
   nativeHandoffCompletePath,
+  nativeHandoffPreparation,
+  nativeHandoffPreparePath,
   nativeHandoffReturnPath,
   nativeHandoffSeconds,
-  nativeHostedBookReturn,
   nativeLoginBinding,
+  nativeReturnTarget,
   readNativeHandoffCompletion,
 } from './native-handoff';
 import type { Session } from './store';
@@ -47,7 +49,8 @@ function oidcFailureNames(error: unknown): string {
 
 async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const url = new URL(request.url);
-  const native = nativeLoginBinding(url, env.NATIVE_SIGN_IN_ORIGIN);
+  const sharedLinksEnabled = env.NATIVE_SHARED_LINKS_ENABLED === 'true';
+  const native = nativeLoginBinding(url, env.NATIVE_SIGN_IN_ORIGIN, sharedLinksEnabled);
   const switches = url.searchParams.getAll('switch_account');
   const switchAccount = switches.length > 0;
   if (
@@ -57,7 +60,7 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     throw invalid();
   const target = url.searchParams.get('return_to');
   const returnTo = native
-    ? nativeHostedBookReturn(target ?? '', url.origin)
+    ? nativeReturnTarget(target ?? '', url.origin, sharedLinksEnabled)
     : switchAccount
       ? accountSwitchReturnTarget(target, url.origin)
       : returnTarget(target, url.origin);
@@ -111,6 +114,9 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
       (transaction.native.origin !== url.origin || transaction.native.origin !== env.NATIVE_SIGN_IN_ORIGIN))
   )
     throw invalid();
+  if (transaction.native) {
+    nativeReturnTarget(transaction.returnTo, url.origin, env.NATIVE_SHARED_LINKS_ENABLED === 'true');
+  }
   if (url.searchParams.has('error')) {
     const locale = recoveryReturnLocale(transaction.returnTo);
     // The consumed authorization cannot reopen a guarded route after cancellation.
@@ -178,6 +184,7 @@ async function completeNativeHandoff(request: Request, env: SessionEnv): Promise
   const { grant, ...binding } = await readNativeHandoffCompletion(request, env.NATIVE_SIGN_IN_ORIGIN);
   const record = await env.SESSIONS.get(env.SESSIONS.idFromName(`native-handoff:${grant}`)).takeNativeHandoff(binding);
   if (!record) throw invalid();
+  const returnTo = nativeReturnTarget(record.returnTo, binding.origin, env.NATIVE_SHARED_LINKS_ENABLED === 'true');
 
   // The confidential refresh repeats Auth's current session, Access, client and consent checks.
   // Consume first so racing completions cannot replay the single-use refresh token.
@@ -207,7 +214,7 @@ async function completeNativeHandoff(request: Request, env: SessionEnv): Promise
       idToken: tokens.id_token ?? record.session.idToken,
       expiresAt: Date.now() + SESSION_SECONDS * 1000,
     },
-    record.returnTo,
+    returnTo,
   );
 }
 
@@ -258,6 +265,12 @@ export async function authRequest(
       response = problemResponse(problem(405, 'invalid_request', 'Invalid Request'), { allow: method });
     } else if (path === '/auth/sign-in') response = await signIn(request, env);
     else if (path === '/auth/callback') response = await callback(request, env);
+    else if (path === nativeHandoffPreparePath)
+      response = nativeHandoffPreparation(
+        request,
+        env.NATIVE_SIGN_IN_ORIGIN,
+        env.NATIVE_SHARED_LINKS_ENABLED === 'true',
+      );
     else if (path === nativeHandoffCompletePath) response = await completeNativeHandoff(request, env);
     else if (path === nativeHandoffReturnPath) response = new Response(null, { status: 404 });
     else if (path === '/auth/sign-out') response = await signOut(request, env, endedSession);

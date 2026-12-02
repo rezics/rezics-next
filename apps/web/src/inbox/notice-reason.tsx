@@ -37,6 +37,13 @@ export function inboxNoticeReason(
       hasDestination,
     );
   switch (notice.kind) {
+    case 'geo_subscription':
+      return optionalNotice(
+        'geo_subscription',
+        m.inbox_geo_subscription_reason(),
+        m.settings_notification_geo_subscription(),
+        hasDestination,
+      );
     case 'reply':
       return optionalNotice('reply', m.inbox_notice_reason_reply(), m.settings_notification_reply(), hasDestination);
     case 'mention':

@@ -97,7 +97,8 @@ function kindLabel(item: ResolvedInboxPage['items'][number]) {
 }
 
 function mutableConversation(item: ResolvedInboxPage['items'][number]): string | null {
-  if (item.kind === 'moderation_decision' || item.target?.state !== 'available') return null;
+  if (item.kind === 'moderation_decision' || item.kind === 'geo_subscription' || item.target?.state !== 'available')
+    return null;
   const open = item.actions?.open;
   if (open?.kind === 'thread' && open.threadId === item.target.threadId) return open.threadId;
   if (open?.kind === 'thread_post' && open.threadId === item.target.threadId && open.postId === item.target.postId)

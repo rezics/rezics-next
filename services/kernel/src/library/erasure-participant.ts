@@ -211,7 +211,7 @@ export function registerLibraryErasure(context: WorkContext, maintenance?: Shelf
         cursor.publicationsComplete = (await publicationPage(accountId)).exhausted;
         publicationPages++;
       }
-      const kinds = ['entry', 'copy', 'follow'] as const;
+      const kinds = ['entry', 'copy', 'follow', 'geo_subscription'] as const;
       while (
         cursor.countsComplete &&
         cursor.factKind < kinds.length &&
