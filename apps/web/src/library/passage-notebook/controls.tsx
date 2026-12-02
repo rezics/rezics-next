@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
@@ -100,7 +101,7 @@ export function PassageNotebookDownload({ visit }: { visit: ExportVisit }) {
 
   return (
     <details className="space-y-3 rounded-lg border p-4">
-      <summary className="w-fit cursor-pointer font-medium">{m.library_passage_notebook_title()}</summary>
+      <LibraryDisclosureSummary className="w-fit">{m.library_passage_notebook_title()}</LibraryDisclosureSummary>
       <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>
         {m.library_passage_notebook_download()}
       </Button>
@@ -284,7 +285,7 @@ export function PassageNotebookRestore({ scope }: { scope: ArchiveScope }) {
   const locked = busy || uncertain;
   return (
     <details className="space-y-3 rounded-lg border p-4">
-      <summary className="w-fit cursor-pointer font-medium">{m.library_passage_notebook_title()}</summary>
+      <LibraryDisclosureSummary className="w-fit">{m.library_passage_notebook_title()}</LibraryDisclosureSummary>
       <ImportFileField
         label={m.library_passage_notebook_file()}
         accept=".json,application/json"

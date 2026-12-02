@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -386,7 +387,7 @@ export function PrivateDiaryPage({
                       '[&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]',
                     ].join(' ')}
                   >
-                    <summary
+                    <LibraryDisclosureSummary
                       className={buttonVariants({
                         variant: 'outline',
                         className:
@@ -394,7 +395,7 @@ export function PrivateDiaryPage({
                       })}
                     >
                       {m.library_diary_year_heading({ year: address.year })}
-                    </summary>
+                    </LibraryDisclosureSummary>
                     <div className="mt-3 min-w-0">
                       <ReportedYearPanel
                         year={address.year}

@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { pageText } from '../../features/pages/shared';
@@ -669,9 +670,9 @@ export function CollectionSaveReview({
       data-plan-collection={plan.collectionId}
     >
       <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary className="cursor-pointer rounded-lg font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+        <LibraryDisclosureSummary className="rounded-lg font-semibold focus-visible:outline">
           {m.collection_review_heading()}
-        </summary>
+        </LibraryDisclosureSummary>
         <div className="mt-3 space-y-4">
           <p className="text-sm text-muted-foreground">{m.collection_review_native_help()}</p>
           <ReviewPresentationSummary kind={plan.after.presentationKind} types={types} />

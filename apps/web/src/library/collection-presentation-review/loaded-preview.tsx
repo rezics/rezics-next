@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MemberListRow } from '@rezics/ui/list-presentation';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { m } from '../../paraglide/messages.js';
@@ -46,9 +47,12 @@ export function LoadedOccurrencePreview({
         <p className="text-sm">{m.collection_choice_loaded_count({ count: members.length })}</p>
       </div>
       {context.types.length ? (
-        <details className="min-w-0 rounded-lg border border-border p-3" data-loaded-type-context>
-          <summary className="cursor-pointer font-medium">{m.collection_choice_mixed_context()}</summary>
-          <p className="py-2 text-sm text-muted-foreground">{m.collection_choice_mixed_context_help()}</p>
+        <NativeDisclosure
+          label={m.collection_choice_mixed_context()}
+          className="bg-transparent"
+          data-loaded-type-context
+        >
+          <p className="mb-2 text-sm text-muted-foreground">{m.collection_choice_mixed_context_help()}</p>
           <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
             {context.types.map((type) => (
               <li key={type.type} className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3 [overflow-wrap:anywhere]">
@@ -58,7 +62,7 @@ export function LoadedOccurrencePreview({
               </li>
             ))}
           </ul>
-        </details>
+        </NativeDisclosure>
       ) : null}
       {context.unavailable ? (
         <p className="text-sm text-muted-foreground" data-preview-unavailable-members>

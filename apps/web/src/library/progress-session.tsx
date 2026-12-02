@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { hostedBookHref } from '../books/reader/address';
 import { hostedCheckpointHref } from './hosted-checkpoint-source';
@@ -643,9 +644,9 @@ function progressHistoryPreview(change: ProgressChange, occurrence: number) {
         <ProgressHistoryFacts change={change} preview />
       </div>
       <details className="min-w-0 space-y-3">
-        <summary className={historyDisclosureClass}>
+        <LibraryDisclosureSummary className={historyDisclosureClass}>
           {m.library_progress_history_reader_change_details({ number: occurrence })}
-        </summary>
+        </LibraryDisclosureSummary>
         <ProgressHistoryFacts change={change} />
       </details>
     </div>
@@ -660,9 +661,9 @@ function ProgressHistoryUnit({ value, occurrence }: { value: string; occurrence:
         {historyExcerpt(value)}
       </p>
       <details className="min-w-0 space-y-3">
-        <summary className={historyDisclosureClass}>
+        <LibraryDisclosureSummary className={historyDisclosureClass}>
           {m.library_progress_history_reader_unit_details({ number: occurrence })}
-        </summary>
+        </LibraryDisclosureSummary>
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{value}</p>
       </details>
     </div>
@@ -2089,9 +2090,7 @@ function ProgressRecordingMeaning({ session }: { session: ProgressSessionView })
         : m.library_progress_units_meaning();
   return (
     <details className="space-y-3 text-sm text-muted-foreground">
-      <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {m.library_progress_profile_rules()}
-      </summary>
+      <LibraryDisclosureSummary>{m.library_progress_profile_rules()}</LibraryDisclosureSummary>
       <dl className="grid gap-3 sm:grid-cols-2">
         <div>
           <dt>{m.library_progress_mode()}</dt>

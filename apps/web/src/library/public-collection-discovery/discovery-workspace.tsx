@@ -1,5 +1,6 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode, Ref } from 'react';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -33,8 +34,8 @@ export function PublicCollectionDiscoveryWorkspace({
           <p className="max-w-3xl text-muted-foreground">{m.collection_discovery_intro({}, options)}</p>
         </div>
       </header>
-      <details className="group border-y border-border" data-slot="public-collection-discovery-refine-region">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+      <details className="border-y border-border" data-slot="public-collection-discovery-refine-region">
+        <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center gap-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
           <SlidersHorizontal aria-hidden="true" className="size-4 text-muted-foreground" />
           {m.collection_filters({}, options)}
           <span className="ms-auto min-w-0 text-end font-normal text-muted-foreground">
@@ -42,8 +43,7 @@ export function PublicCollectionDiscoveryWorkspace({
               ? m.collection_discovery_order_popular({}, options)
               : m.collection_discovery_order_recent({}, options)}
           </span>
-          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
-        </summary>
+        </NativeDisclosureSummary>
         <div className="min-w-0 max-w-3xl border-t border-border/60 py-4">{refinement}</div>
       </details>
       {selection.presentationKind || selection.curator || selection.subject ? (
