@@ -15,6 +15,7 @@ final class MobileLinks {
     private static final String SUBJECT_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
     private static final String LOCALE = "/(?:en|de|es|fr|ja|ko|zh-Hans|zh-Hant)";
     private static final Pattern SUBJECT_PATH = Pattern.compile(LOCALE + "/subjects/" + SUBJECT_ID + "(?:/([^/]+))?");
+    private static final Pattern SUBJECT_WEBSITE_PATH = Pattern.compile(LOCALE + "/subjects/" + SUBJECT_ID + "(?:/.*)?");
     private static final Pattern COLLECTION_PATH = Pattern.compile(LOCALE + "/collections/" + UUID_PATTERN);
     private static final Pattern SUBJECT_REALM = Pattern.compile("realm=" + SUBJECT_ID);
     private static final Pattern SUBJECT_SLUG = Pattern.compile("[\\p{L}\\p{M}\\p{N}]+(?:-[\\p{L}\\p{M}\\p{N}]+)*");
@@ -77,6 +78,15 @@ final class MobileLinks {
 
     boolean isSharedReturnPath(String path) {
         return path != null && path.startsWith("/") && path.equals(sharedPath(webOrigin + path));
+    }
+
+    boolean isSharedWebsiteFallback(String incoming) {
+        if (!sharedLinksEnabled) return false;
+        URI uri = parse(incoming);
+        if (uri == null || !"https".equals(uri.getScheme()) || !allowedOrigin(origin(uri))) return false;
+        String path = uri.getRawPath();
+        return (SUBJECT_WEBSITE_PATH.matcher(path).matches() || COLLECTION_PATH.matcher(path).matches())
+            && sharedPath(incoming) == null;
     }
 
     String nativeReturnPath(String path) {
