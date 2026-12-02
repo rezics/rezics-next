@@ -266,6 +266,7 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
       if ('orderId' in result.data) return { kind: 'accepted', id: result.data.orderId };
       if (command.kind === 'place-prediction') return { kind: 'accepted', id: command.market };
     }
+    if (result.status === 404 && command.kind === 'transfer') return { kind: 'denied', transferUnavailable: true };
     if (
       result.status === 404 &&
       (command.kind === 'list-item' ||

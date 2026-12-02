@@ -22,6 +22,7 @@ const lookupMessages = {
 };
 const transferMessages = {
   denied: m.economy_denied,
+  recipient: m.economy_wallet_recipient_missing,
   conflict: m.economy_wallet_transfer_conflict,
   rejected: m.economy_command_rejected,
   uncertain: m.economy_command_uncertain,
@@ -133,6 +134,7 @@ export function WalletTransferForm({
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current || (retained && retained.asset !== asset)) return;
+    const replaying = !!retained;
     let command = retained;
     if (!command) {
       if (!reviewing || !recipient) return;
@@ -148,14 +150,19 @@ export function WalletTransferForm({
     setTransferError(null);
     try {
       const result = await submit(command);
-      if (result.kind !== 'accepted') setTransferError(result.kind);
-      if (result.kind === 'uncertain' || result.kind === 'denied') return;
+      const transferUnavailable = result.kind === 'denied' && result.transferUnavailable;
+      if (result.kind !== 'accepted') setTransferError(transferUnavailable ? 'recipient' : result.kind);
+      if (result.kind === 'uncertain' || (result.kind === 'denied' && (replaying || !transferUnavailable))) return;
       storage.accept(command);
       setRetained(null);
       setReviewing(false);
       if (result.kind === 'accepted') {
         setReceipt(result.id);
         setFocus('heading');
+      } else if (transferUnavailable) {
+        setRecipient(null);
+        setCandidate(null);
+        setFocus('handle');
       } else {
         setFocus(recipient ? 'amount' : 'handle');
       }
@@ -191,7 +198,12 @@ export function WalletTransferForm({
           {m.economy_wallet_view_receipt()}
         </EconomyLink>
       ) : retained && retained.asset !== asset ? (
-        <EconomyLink href={economyHref(locale, { kind: 'wallet', search: { asset: retained.asset, after } })}>
+        <EconomyLink
+          href={economyHref(locale, {
+            kind: 'wallet',
+            search: { asset: retained.asset, ...(after ? { after } : {}) },
+          })}
+        >
           {m.economy_wallet_resume_transfer()}
         </EconomyLink>
       ) : reviewing || retained ? (

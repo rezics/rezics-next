@@ -34,6 +34,21 @@ export function readEconomyTestFundingConfig(env: NodeJS.ProcessEnv): TestFundin
   return { assetId, namespace, mode };
 }
 
+/** Bind the same explicitly configured port for the development host and its Auth action catalogue. */
+export function bindEconomyTestFunding(
+  pool: Pool,
+  config: {
+    economyTestFunding?: TestFundingConfig;
+    economyBookId?: string;
+    economyNode?: string;
+  },
+  environment: NodeJS.ProcessEnv['NODE_ENV'],
+): EconomyTestFundingPort | undefined {
+  const { economyTestFunding, economyBookId: bookId, economyNode: node } = config;
+  if (environment !== 'development' || !economyTestFunding || !bookId || !node) return;
+  return createNativeEconomyTestFunding(pool, { ...economyTestFunding, bookId, node }, environment).port;
+}
+
 function transaction<Value>(pool: Pool, deadline: number, work: (client: PoolClient) => Promise<Value>) {
   return withBoundedCommandConnection(pool, deadline, async (client) => {
     await client.query('BEGIN');
@@ -54,9 +69,12 @@ function requireResult<Value>(outcome: { kind: 'ok'; value: Value } | { kind: st
 }
 
 /** Synthetic test deposits and withdrawals. The request path queues work and keeps actor locks until commit. */
-export function createNativeEconomyTestFunding(pool: Pool, config: EconomyTestFundingBinding) {
+export function createNativeEconomyTestFunding(
+  pool: Pool,
+  config: EconomyTestFundingBinding,
+  environment = process.env.NODE_ENV,
+) {
   const { assetId, bookId, namespace, node } = config;
-  const environment = process.env.NODE_ENV;
   if (
     (environment !== 'development' && environment !== 'test') ||
     config.mode !== 'test' ||

@@ -9,7 +9,7 @@ import { withCommittedSpotWake } from './composition/economy-spot-wake.ts';
 import { createNativeEconomyAuction, readEconomyAuctionConfig } from './composition/economy-auction.ts';
 import { createNativeEconomyMarket, readEconomyMarketConfig } from './composition/economy-market.ts';
 import { createNativeEconomyMarketRepair } from './composition/economy-market-repair.ts';
-import { createNativeEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
+import { bindEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
 import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
 import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
@@ -329,10 +329,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyAuction === undefined
         ? undefined
         : createNativeEconomyAuction(pool, { ...config.economyAuction, ...economyConfig }).port;
-    const economyTestFunding =
-      process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyTestFunding === undefined
-        ? undefined
-        : createNativeEconomyTestFunding(pool, { ...config.economyTestFunding, ...economyConfig }).port;
+    const economyTestFunding = bindEconomyTestFunding(pool, config, process.env.NODE_ENV);
     const economyPrediction =
       process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyPrediction === undefined
         ? undefined

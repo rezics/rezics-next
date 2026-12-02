@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { m } from '../paraglide/messages.js';
-import { isPositiveUnits, walletStatementEntryHref } from './address';
+import { isPositiveUnits, walletFundingSectionId, walletStatementEntryHref } from './address';
 import { formatEconomyAmount } from './amount';
 import { pendingCommand, type CommandOutcome, type FundingCommand } from './commands';
 import { EconomyFacts, EconomyLink, EconomyNotice } from './frame';
@@ -47,8 +47,6 @@ const requestMessages = {
   'storage-unavailable': m.economy_command_storage,
 };
 
-export const walletFundingSectionId = 'wallet-funding';
-
 function settled(phase: FundingPhase) {
   return phase === 'confirmed' || phase === 'refused' || phase === 'reversed';
 }
@@ -82,12 +80,10 @@ function FundingProgress({
 
   if (isPending) return <p role="status">{m.economy_funding_loading()}</p>;
   if (isError || !data || data.kind !== 'found') {
+    const failure = data?.kind === 'found' ? 'unavailable' : (data?.kind ?? 'unavailable');
     return (
       <div className="space-y-3">
-        <EconomyNotice
-          kind={isError || !data || data.kind === 'found' ? 'unavailable' : data.kind}
-          retry={() => void refetch({ cancelRefetch: false })}
-        />
+        <EconomyNotice kind={isError ? 'unavailable' : failure} retry={() => void refetch({ cancelRefetch: false })} />
         {canSubmit && <EconomyLink href={newIntentHref}>{m.economy_funding_new()}</EconomyLink>}
       </div>
     );

@@ -132,3 +132,13 @@ export function walletStatementEntryHref(locale: string, asset: string, transact
     '#wallet-statement'
   );
 }
+
+export const walletFundingSectionId = 'wallet-funding';
+
+export function walletFundingHref(locale: string, search: WalletSearch, intent?: string) {
+  const { intent: _previous, ...selection } = search;
+  return (
+    economyHref(locale, { kind: 'wallet', search: { ...selection, ...(intent ? { intent } : {}) } }) +
+    `#${walletFundingSectionId}`
+  );
+}

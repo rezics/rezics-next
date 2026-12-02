@@ -5,7 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
 import { useSession } from '../session/query';
-import { economyHref, type EconomyDestination, type MarketSearch } from './address';
+import { economyHref, walletFundingHref, type EconomyDestination, type MarketSearch } from './address';
 import { AuctionView } from './auctions';
 import { EconomyFrame, EconomyNotice } from './frame';
 import { ItemView } from './items';
@@ -20,7 +20,7 @@ import {
 import { SpotView } from './spot';
 import type { SubmitEconomyCommand } from './spot-order-form';
 import { WalletView, walletSectionIds } from './wallet';
-import { WalletFunding, walletFundingSectionId } from './wallet-funding';
+import { WalletFunding } from './wallet-funding';
 import { WalletTransferForm } from './wallet-transfer';
 
 export function EconomyCurrent({
@@ -123,7 +123,7 @@ export function EconomyCurrent({
         headers: { 'X-CSRF-Token': session.csrfToken },
       });
       if (!stillOwns()) return { kind: 'denied' };
-      if (result.kind === 'denied') refresh();
+      if (result.kind === 'denied' && !result.transferUnavailable) refresh();
       return result;
     } catch {
       return { kind: 'uncertain' };
@@ -158,39 +158,34 @@ export function EconomyCurrent({
               submit={submit}
             />
           ),
-          funding: data.admission.testFunding && data.data.funding && (
-            <WalletFunding
-              key={`${observation.subject}:${data.data.funding.id}:${destination.search.intent ?? ''}`}
-              asset={data.data.funding}
-              subject={observation.subject}
-              locale={locale}
-              intentId={destination.search.intent}
-              canSubmit={!!session.csrfToken && !!data.admission.beginTestFunding}
-              submit={submit}
-              readIntent={async (intentId, signal) => {
-                if (signal.aborted || !stillOwns()) return { kind: 'denied' };
-                const result = await readEconomyFundingIntent({
-                  data: { subject: observation.subject, locale, intentId },
-                  signal,
-                });
-                if (!stillOwns()) return { kind: 'denied' };
-                if (result.kind === 'denied') refresh();
-                return result;
-              }}
-              openIntent={(intent) => {
-                if (stillOwns())
-                  window.location.assign(
-                    economyHref(locale, { kind: 'wallet', search: { ...destination.search, intent } }) +
-                      `#${walletFundingSectionId}`,
-                  );
-              }}
-              newIntentHref={
-                economyHref(locale, { kind: 'wallet', search: { ...destination.search, intent: undefined } }) +
-                `#${walletFundingSectionId}`
-              }
-              onSettled={refresh}
-            />
-          ),
+          funding: data.admission.testFunding &&
+            data.data.funding &&
+            (destination.search.intent || (session.csrfToken && data.admission.beginTestFunding)) && (
+              <WalletFunding
+                key={`${observation.subject}:${data.data.funding.id}:${destination.search.intent ?? ''}`}
+                asset={data.data.funding}
+                subject={observation.subject}
+                locale={locale}
+                intentId={destination.search.intent}
+                canSubmit={!!session.csrfToken && !!data.admission.beginTestFunding}
+                submit={submit}
+                readIntent={async (intentId, signal) => {
+                  if (signal.aborted || !stillOwns()) return { kind: 'denied' };
+                  const result = await readEconomyFundingIntent({
+                    data: { subject: observation.subject, locale, intentId },
+                    signal,
+                  });
+                  if (!stillOwns()) return { kind: 'denied' };
+                  if (result.kind === 'denied') refresh();
+                  return result;
+                }}
+                openIntent={(intent) => {
+                  if (stillOwns()) window.location.assign(walletFundingHref(locale, destination.search, intent));
+                }}
+                newIntentHref={walletFundingHref(locale, destination.search)}
+                onSettled={refresh}
+              />
+            ),
         }
       : {};
 
