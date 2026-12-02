@@ -3331,6 +3331,46 @@ exact profile pin with an explicit unavailable marker when that meaning cannot b
   at 64, 512 and 4096, across owner, same-partition foreign and other-partition pools, while holding profile meanings
   fixed. The controller owns execution.
 
+### Geographic condition subscriptions
+
+An account admitted by the explicit `geo_read` gate can save up to twenty private conditions. A condition selects an
+approved Earth AdministrativeArea by Subject ID or a fixed CRS84 center and a radius from 1 to 100,000 metres.
+Administrative areas use the current adopted polygon with the Geo intersection predicate. Radius uses the Geo
+ellipsoidal distance predicate. Saving a radius retains the submitted fixed center. The subscription manager has
+no device location permission, observation stream, or background location record.
+
+Current readers need `geo:read`. Create, edit, pause, resume and delete need `geo:subscribe` with own-account
+authority. Reads are private and uncached. Writes use native idempotency keys and an exact expected revision for
+existing subscriptions. A changed active revision starts a new enrollment at the command's authoritative time.
+Enrollment is silent. A source committed before its cutoff does not generate a notice, and an edit, pause or
+delete immediately removes the old revision from disclosure. Source changes never recreate a missing subscription.
+An account erasure deletes the saved criteria through the Library participant and its Inbox through Content.
+
+Gazetteer point adoption supplies exact original before and after versions through the native outbox. Work
+rechecks the retained, permitted source, current projected version and native Subject disclosure. A publicly
+readable new point entering or leaving a saved condition can generate an Inbox notice. Withdrawal, unsupported
+or withheld geometry, superseded versions and private Subjects do not provide a visible notice. A change to an
+area boundary changes its current query and can hide an existing notice whose geometry no longer matches. A
+boundary change alone does not publish a place event. Public Realm work adoption can notify for an approved
+point attached to the published Subject or one of its currently public Place relations. At most nineteen
+disclosed Place relations and the target itself are considered within the bounded activity read. Missing
+complete relation proof refuses the activity. The exact current public publication also has to remain readable.
+
+The worker seeks one page of twenty candidate subscriptions by area Subject or by 5-degree radius-center cell
+and subscription ID. Its coarse inverse considers both Gazetteer versions and wraps at the antimeridian.
+Work holds no recipient transaction during Geo or Subject reads. Inbox finalization applies the existing native
+notification preference and uses an opaque ID derived from the subscription revision, target, original event
+and transition. The recipient transaction fences the active subscription and direct grant and makes the
+notification decision durable. Retrying a lost acknowledgement reuses it. Inbox list, count and detail
+recheck current grant, subscription, target, source and condition. The notice body carries neutral copy and a
+native Subject destination. Content erases and expires its opaque context with the notice.
+
+Acceptance sources are `test/library/geo-subscription-work.test.ts`, the account route and erasure suites,
+the Content Inbox assertions, and the Web geo-subscriptions transport and mounted journey.
+The cross-owner native journey uses a publicly approved place entering, leaving and returning, a public Realm
+publication with a Place, matched and overlapping saved conditions, and changes of gate, preference, source
+adoption and account state while delivery is in flight.
+
 ### Follow
 
 The retained native inputs are `test/library/follow-counts-outcomes.test.ts`,
