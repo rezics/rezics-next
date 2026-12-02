@@ -132,16 +132,23 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     // No reservation/output/grant is created here: this is the producer's already-admitted job locator.
     await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
   }
-  async function publishBookView(target: DiscoveryTarget, deadline: number) {
-    if (paused || stopped || deadline <= Date.now()) return false;
+  async function attemptBookPublication(target: DiscoveryTarget, deadline: number, repairDeadline = deadline) {
+    if (paused || stopped || deadline <= Date.now()) return 'waiting';
+    let repairRequired = false;
     try {
-      return await track(deadline, () => options.runtime.publishBookView(target, { deadline }));
+      const result = await track(deadline, () => options.runtime.publishBookView(target, { deadline }));
+      if (result.status !== 'repair') return result.status;
+      repairRequired = true;
+      // Publication has released its transaction. Retain only the repair from its exact native proof.
+      if (!paused && !stopped && repairDeadline > Date.now())
+        await track(repairDeadline, () => enqueueRepair(result.job, repairDeadline));
+      return 'repair';
     } catch (error) {
       if (
         error instanceof SearchUnavailableError ||
         (error instanceof ProblemError && error.code === 'deadline_exceeded')
       )
-        return false;
+        return repairRequired ? 'repair' : 'waiting';
       throw error;
     }
   }
@@ -291,12 +298,18 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
 
   return {
     enqueueRepair,
-    publishBookView,
+    async publishBookView(target: DiscoveryTarget, deadline: number) {
+      return (await attemptBookPublication(target, deadline)) === 'published';
+    },
     prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: 'home' | 'book-filters' = 'home') {
       if (paused || stopped || deadline <= Date.now()) return Promise.resolve(false);
       return track(deadline, async () => {
         try {
-          if (population === 'book-filters') await publishBookView(target, Math.min(deadline, Date.now() + 3_000));
+          if (
+            population === 'book-filters' &&
+            (await attemptBookPublication(target, Math.min(deadline, Date.now() + 3_000), deadline)) === 'repair'
+          )
+            return false;
           const job = await options.runtime.prepareDefaultHome(target, { deadline }, population);
           if (!job || paused || stopped) return false;
           await enqueueRepair(job, deadline);
