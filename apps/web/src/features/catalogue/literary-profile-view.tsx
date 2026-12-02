@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import {
   CatalogueCurrentReading,
@@ -1088,7 +1089,9 @@ function LiteraryCorrection({
               >
                 {visible && (
                   <>
-                    <summary className={disclosureSummary}>{m.literary_relations({}, o)}</summary>
+                    <NativeDisclosureSummary className={disclosureSummary}>
+                      {m.literary_relations({}, o)}
+                    </NativeDisclosureSummary>
                     <p className="my-4 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
                       {m.literary_relations_help({}, o)}
                     </p>
@@ -1106,7 +1109,9 @@ function LiteraryCorrection({
               >
                 {visible && (
                   <>
-                    <summary className={disclosureSummary}>{m.authored_title({}, o)}</summary>
+                    <NativeDisclosureSummary className={disclosureSummary}>
+                      {m.authored_title({}, o)}
+                    </NativeDisclosureSummary>
                     <p className="my-4 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
                       {m.literary_authored_help({}, o)}
                     </p>

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { flushSync } from 'react-dom';
 import { rememberTransferReturn, type TransferReturnEntry } from './operator-transfer-return';
 import { OperatorTransferReturnView } from './operator-transfer-return-view';
@@ -1064,7 +1065,9 @@ export function OperatorTransferPage({
               {errorMessage(result)}
               {result.status ? (
                 <details>
-                  <summary className="auth-disclosure">{m.auth_transfer_handoff_diagnostics()}</summary>
+                  <NativeDisclosureSummary className="auth-disclosure">
+                    {m.auth_transfer_handoff_diagnostics()}
+                  </NativeDisclosureSummary>
                   {result.status}
                   {result.code && /^[a-z][a-z0-9_]{0,79}$/.test(result.code) ? ` · ${result.code}` : ''}
                 </details>
@@ -1081,7 +1084,9 @@ export function OperatorTransferPage({
                 {m.auth_transfer_handoff_download_acceptance()}
               </Button>
               <details>
-                <summary className="auth-disclosure">{m.auth_transfer_handoff_technical()}</summary>
+                <NativeDisclosureSummary className="auth-disclosure">
+                  {m.auth_transfer_handoff_technical()}
+                </NativeDisclosureSummary>
                 <Field>
                   <FieldLabel htmlFor="transfer-accepted">{m.auth_transfer_acceptance()}</FieldLabel>
                   <Textarea id="transfer-accepted" value={attempt.reference} readOnly />
@@ -1094,7 +1099,9 @@ export function OperatorTransferPage({
             <div role="status">
               <h2>{m.auth_transfer_acknowledged()}</h2>
               <details>
-                <summary className="auth-disclosure">{m.auth_transfer_handoff_technical()}</summary>
+                <NativeDisclosureSummary className="auth-disclosure">
+                  {m.auth_transfer_handoff_technical()}
+                </NativeDisclosureSummary>
                 <Field>
                   <FieldLabel htmlFor="transfer-acknowledgment">{m.auth_transfer_acceptance()}</FieldLabel>
                   <Textarea id="transfer-acknowledgment" value={result.reference} readOnly />
@@ -1168,7 +1175,9 @@ export function OperatorTransferPage({
               <h2>{m.auth_transfer_handoff_review_heading()}</h2>
               {fileField('request')}
               <details>
-                <summary className="auth-disclosure">{m.auth_transfer_handoff_manual_request()}</summary>
+                <NativeDisclosureSummary className="auth-disclosure">
+                  {m.auth_transfer_handoff_manual_request()}
+                </NativeDisclosureSummary>
                 <Field>
                   <FieldLabel htmlFor="transfer-request-input">{m.auth_transfer_request()}</FieldLabel>
                   <Textarea
@@ -1221,7 +1230,9 @@ export function OperatorTransferPage({
               </>
             ) : null}
             <details>
-              <summary className="auth-disclosure">{m.auth_transfer_handoff_technical()}</summary>
+              <NativeDisclosureSummary className="auth-disclosure">
+                {m.auth_transfer_handoff_technical()}
+              </NativeDisclosureSummary>
               <dl>
                 <dt>{m.auth_transfer_version()}</dt>
                 <dd>{attempt.request.expectedVersion}</dd>
@@ -1273,7 +1284,9 @@ export function OperatorTransferPage({
                     </p>
                     {fileField('acceptance')}
                     <details>
-                      <summary className="auth-disclosure">{m.auth_transfer_handoff_manual_acceptance()}</summary>
+                      <NativeDisclosureSummary className="auth-disclosure">
+                        {m.auth_transfer_handoff_manual_acceptance()}
+                      </NativeDisclosureSummary>
                       <Field>
                         <FieldLabel htmlFor="transfer-acceptance">{m.auth_transfer_acceptance()}</FieldLabel>
                         <Textarea
@@ -1353,7 +1366,9 @@ export function OperatorTransferPage({
               <dd>{current.previous.operatorAccountId}</dd>
             </dl>
             <details>
-              <summary className="auth-disclosure">{m.auth_transfer_handoff_technical()}</summary>
+              <NativeDisclosureSummary className="auth-disclosure">
+                {m.auth_transfer_handoff_technical()}
+              </NativeDisclosureSummary>
               <dl>
                 <dt>{m.auth_transfer_version()}</dt>
                 <dd>{current.expectedVersion}</dd>
@@ -1364,7 +1379,9 @@ export function OperatorTransferPage({
           </div>
         ) : null}
         <details>
-          <summary className="auth-disclosure">{m.auth_transfer_guide_heading()}</summary>
+          <NativeDisclosureSummary className="auth-disclosure">
+            {m.auth_transfer_guide_heading()}
+          </NativeDisclosureSummary>
           <div className="space-y-3">
             <p>{m.auth_transfer_handoff_explanation()}</p>
             <ol className="list-decimal space-y-3 ps-6">

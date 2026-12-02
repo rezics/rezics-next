@@ -1,5 +1,6 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Award, ChevronDown, LockKeyhole } from 'lucide-react';
+import { Award, LockKeyhole } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -130,11 +131,10 @@ function AchievementRow({
             <p className="mt-1 text-sm text-muted-foreground">
               Earned <AchievementDate value={row.earnedAt} />
             </p>
-            <details className="group mt-2">
-              <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium text-primary outline-offset-4 [&::-webkit-details-marker]:hidden">
+            <details className="mt-2">
+              <NativeDisclosureSummary className="min-h-11 w-fit content-center rounded-md text-sm font-medium text-primary outline-offset-4">
                 Evidence and history
-                <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
-              </summary>
+              </NativeDisclosureSummary>
               <div className="grid gap-4 pb-1 text-sm">
                 <div>
                   <h3 className="mb-1 font-medium">Qualifying contributions</h3>

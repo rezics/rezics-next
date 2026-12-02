@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -295,7 +296,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
         if (event.currentTarget.open && isCurrent()) setHasOpened(true);
       }}
     >
-      <summary className="cursor-pointer font-medium">{m.library_collection_metadata_history()}</summary>
+      <LibraryDisclosureSummary>{m.library_collection_metadata_history()}</LibraryDisclosureSummary>
       <div className="space-y-4 pt-3">
         {cursor !== null ? (
           <Button

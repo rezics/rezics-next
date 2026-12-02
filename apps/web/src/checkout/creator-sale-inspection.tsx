@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -167,7 +168,9 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
         </p>
       </section>
       <details className="min-w-0 rounded-lg border p-4">
-        <summary className="cursor-pointer font-medium">{m.creator_review_historical_detail()}</summary>
+        <NativeDisclosureSummary className="cursor-pointer font-medium">
+          {m.creator_review_historical_detail()}
+        </NativeDisclosureSummary>
         <div className="space-y-4 pt-4">
           <p className="text-sm text-muted-foreground">{m.creator_review_historical_terms_hint()}</p>
           <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -245,7 +248,9 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
           </Select>
         </Field>
         <details className="min-w-0 rounded-lg border p-3">
-          <summary className="cursor-pointer text-sm font-medium">{m.creator_review_reference_preview()}</summary>
+          <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
+            {m.creator_review_reference_preview()}
+          </NativeDisclosureSummary>
           <pre className="min-w-0 select-text whitespace-pre-wrap pt-3 font-mono text-sm [overflow-wrap:anywhere]">
             {referenceText}
           </pre>

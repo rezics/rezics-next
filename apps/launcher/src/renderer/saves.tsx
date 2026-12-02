@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   minecraftLoaderNames,
   type AutomaticBackupStatus,
@@ -328,19 +329,22 @@ export function Saves({
       {action.pending && <Pending>Working on saves…</Pending>}
       {history.pending && !history.data && <Pending>Loading save history…</Pending>}
       {issues && issues.length > 0 && (
-        <details className="rounded-md border p-3">
-          <summary className="cursor-pointer font-medium">
+        <div className="rounded-md border p-3">
+          <p className="font-medium">
             {issues.length} {issues.length === 1 ? 'backup record' : 'backup records'} could not be read
-          </summary>
-          <ul className="mt-2 grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {issues.map(({ id, reason }) => (
-              <li className="grid" key={id}>
-                <code>{id}</code>
-                <span>{reason === 'invalid-metadata' ? 'Invalid metadata' : 'Metadata unavailable'}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
+          </p>
+          <details>
+            <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
+            <ul className="mt-2 grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {issues.map(({ id, reason }) => (
+                <li className="grid" key={id}>
+                  <code>{id}</code>
+                  <span>{reason === 'invalid-metadata' ? 'Invalid metadata' : 'Metadata unavailable'}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
       )}
       {history.data?.snapshots.length === 0 && issues?.length === 0 && (
         <EmptyState density="compact" headingLevel={3} title="No local backups yet." />

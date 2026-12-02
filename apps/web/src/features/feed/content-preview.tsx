@@ -1,3 +1,4 @@
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -14,16 +15,14 @@ export function ContentPreviewDisclosure({
 }) {
   const options = { locale: locale as Locale };
   return (
-    <div className="group/content-preview min-w-0" data-slot="content-preview-disclosure">
-      {preview ? <div className="group-has-[>details[open]]/content-preview:hidden">{preview}</div> : null}
-      <details className="group/body mt-1">
-        <summary className="flex w-fit max-w-full cursor-pointer items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11">
-          <span className="group-open/body:hidden">{m.subject_summary_expand({}, options)}</span>
-          <span className="hidden group-open/body:inline">{m.subject_summary_collapse({}, options)}</span>
-        </summary>
-        <div className="mt-2 min-w-0">{children}</div>
-      </details>
-    </div>
+    <NativeTextDisclosure
+      data-slot="content-preview-disclosure"
+      preview={preview}
+      moreLabel={m.subject_summary_expand({}, options)}
+      lessLabel={m.subject_summary_collapse({}, options)}
+    >
+      {children}
+    </NativeTextDisclosure>
   );
 }
 

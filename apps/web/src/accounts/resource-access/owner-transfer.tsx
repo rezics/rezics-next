@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useAccessDraft } from './departure';
 import type { AccessDraftStore } from './draft';
 import { recipientRequest } from './request';
@@ -39,9 +40,9 @@ export function IdentityFacts({ entries }: { entries: ReadonlyArray<readonly [st
 export function IdentityDetails({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
   return (
     <details className="min-w-0" aria-label={m.access_identity_details()}>
-      <summary className="cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
         {m.access_identity_details()}
-      </summary>
+      </NativeDisclosureSummary>
       <IdentityFacts entries={entries} />
     </details>
   );

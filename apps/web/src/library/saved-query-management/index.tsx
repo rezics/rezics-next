@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -333,9 +334,9 @@ function SavedQueryManagementLifetime({
                 )}
               </dl>
               <details className="min-w-0">
-                <summary className="cursor-pointer content-center rounded-md py-2 text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <LibraryDisclosureSummary className="rounded-md py-2 text-muted-foreground">
                   {m.catalogue_technical_details()} · {m.library_saved_query_management_collection_id()}
-                </summary>
+                </LibraryDisclosureSummary>
                 <dl className="grid min-w-0 gap-2 pt-2">
                   <dt className="font-medium">{m.library_saved_query_management_collection_id()}</dt>
                   <dd className="select-text break-all font-mono">{state.intent.command.request.data.collectionId}</dd>

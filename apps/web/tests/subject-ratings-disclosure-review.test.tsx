@@ -153,8 +153,9 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     expect(summary.getAttribute('role')).toBeNull();
     expect(summary.getAttribute('aria-expanded')).toBeNull();
     expect(summary.querySelector('button, a, input, svg, [aria-hidden="true"]')).toBeNull();
-    for (const token of ['list-item', 'list-inside']) expect(summary.classList.contains(token)).toBe(true);
-    for (const token of ['flex', 'grid', 'list-none']) expect(summary.classList.contains(token)).toBe(false);
+    expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
+    for (const token of ['flex', 'grid', 'list-item', 'list-inside'])
+      expect(summary.classList.contains(token)).toBe(false);
     target(summary);
     return details;
   };

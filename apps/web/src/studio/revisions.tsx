@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { documentParagraphs, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -222,7 +223,7 @@ export function ExactVersionDetails({ exact }: { exact: ExactDocument }) {
   const options = { locale: getLocale() };
   return (
     <details className="studio-technical min-w-0">
-      <summary className={control}>{m.studio_revision_exact({}, options)}</summary>
+      <NativeDisclosureSummary className={control}>{m.studio_revision_exact({}, options)}</NativeDisclosureSummary>
       <dl>
         <dt>{m.studio_revision_post({}, options)}</dt>
         <dd>{exact.postId}</dd>

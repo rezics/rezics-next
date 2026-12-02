@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { EditionMetadata, EditionSubjectIdentity } from './edition-api';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -43,9 +44,9 @@ export function EditionIdentitySummary({ edition }: { edition: EditionMetadata }
 export function EditionTechnicalDetails({ edition }: { edition: EditionMetadata }) {
   return (
     <details className="min-w-0 text-xs">
-      <summary className="min-h-11 cursor-pointer content-center rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
         {m.edition_identity_details()}
-      </summary>
+      </NativeDisclosureSummary>
       <dl className="space-y-3 [overflow-wrap:anywhere]">
         {[
           [m.creator_editions_reference(), edition.editionId],

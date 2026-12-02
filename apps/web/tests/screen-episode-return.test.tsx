@@ -287,7 +287,7 @@ test('stale windows restart explicitly, dependency failures retry the exact curs
 
     await navigate(`/en/subjects/${seriesId}/the-observatory?realm=${contextId}&screenCursor=failed-window`);
     const retry = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.correction_retry({}, { locale: 'en' }),
+      (button) => button.textContent === m.status_retry({}, { locale: 'en' }),
     );
     expect(retry).toBeTruthy();
     await act(async () => retry!.click());

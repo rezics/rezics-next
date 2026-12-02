@@ -15,8 +15,8 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
   superseded pre-release contracts or data.
 - Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
   in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
-- When designing, building or reviewing UI, look for the whole interaction across pages. Follow
-  [shared interface components](docs/development/feature-design.md#shared-interface-components) before composing it from primitives.
+- When designing, building or reviewing UI, look for the whole interaction across pages. Use
+  [shared interface components](docs/development/feature-design.md#shared-interface-components) for standard controls.
 - Use [long-task exploration](.agents/skills/long-task-exploration/SKILL.md) before a costly unproven choice,
   when evidence challenges the plan, or when a checkpoint yields no evidence that changes the next action.
 - Follow the [worktree lifecycle](CONTRIBUTING.md#worktree-lifecycle) through automatic closeout and use the

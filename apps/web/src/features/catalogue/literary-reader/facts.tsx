@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Related, Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
@@ -97,7 +98,11 @@ export function LiteraryFacts({
                     remainder.some((statement) => currentFocus === `direct:${property}:${statement.id}`) || undefined
                   }
                 >
-                  <summary className={style.disclosure}>{m.literary_reader_more_values({}, o)}</summary>
+                  <NativeDisclosureSummary
+                    className={style.disclosure}
+                    moreLabel={m.literary_reader_more_values({}, o)}
+                    lessLabel={m.disclosure_show_less({}, o)}
+                  />
                   <div className="space-y-3">{remainder.map(assertion)}</div>
                 </details>
               )}

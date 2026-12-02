@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { pickText } from '@rezics/composition';
@@ -498,7 +499,9 @@ function GraphMeaning({
         </div>
       )}
       <details className="min-w-0 border-t pt-2">
-        <summary className={`${linkClass} cursor-pointer`}>{m.catalogue_technical_details({}, o)}</summary>
+        <DisclosureSummary className={`${linkClass} cursor-pointer`}>
+          {m.catalogue_technical_details({}, o)}
+        </DisclosureSummary>
         <dl className="mt-2 space-y-3 text-sm">
           <div>
             <dt className="text-muted-foreground">{m.specialist_identity_subject_id({}, o)}</dt>
@@ -575,9 +578,9 @@ function GraphBranches({
               {branch.direction === 'in' ? m.graph_explore_in({}, o) : m.graph_explore_out({}, o)}
             </p>
             <details>
-              <summary className={`${linkClass} cursor-pointer text-sm`}>
+              <DisclosureSummary className={`${linkClass} cursor-pointer text-sm`}>
                 {m.catalogue_technical_details({}, o)}
-              </summary>
+              </DisclosureSummary>
               <dl className="space-y-2 text-sm">
                 <div>
                   <dt>{m.specialist_identity_subject_id({}, o)}</dt>

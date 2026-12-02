@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
@@ -170,7 +171,7 @@ export function CollectionApplicationFilter({
   const selected = value[0];
   return (
     <details className="grid min-w-0 space-y-3 rounded-md border p-3">
-      <summary className="cursor-pointer font-medium">{m.collection_application_filter()}</summary>
+      <LibraryDisclosureSummary>{m.collection_application_filter()}</LibraryDisclosureSummary>
       <EntityPicker
         label={m.library_collection_find_subject()}
         search={searchContentSubjects}

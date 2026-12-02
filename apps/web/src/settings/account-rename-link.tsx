@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -35,9 +36,9 @@ export function AccountRenameLink({
             {identity.handle ? `@${identity.handle}` : m.settings_account_rename_handleless()}
           </p>
           <details className="min-w-0 max-w-full text-sm text-muted-foreground">
-            <summary className="min-h-11 max-w-full cursor-pointer content-center rounded-sm whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="min-h-11 max-w-full cursor-pointer content-center rounded-sm whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
               {m.settings_account_reference_details()}
-            </summary>
+            </NativeDisclosureSummary>
             <p className="max-w-full py-2 [overflow-wrap:anywhere]">
               {m.settings_account_rename_identity({ account: identity.accountId })}
             </p>

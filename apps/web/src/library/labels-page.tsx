@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import {
   useEffect,
@@ -852,9 +853,9 @@ export function LabelsPageView({
             </Button>
           </div>
           <details className="text-sm text-muted-foreground">
-            <summary className={`${actionClass} w-fit cursor-pointer text-start`}>
+            <LibraryDisclosureSummary className={`${actionClass} w-fit cursor-pointer text-start`}>
               {m.library_labels_name_guidance()}
-            </summary>
+            </LibraryDisclosureSummary>
             <p id="create-name-help" className="pt-2">
               {m.library_label_name_input_help()}
             </p>
@@ -971,14 +972,14 @@ export function LabelsPageView({
                             className="min-w-0 max-w-full open:basis-full"
                             open={fieldError(operation, label.id) || undefined}
                           >
-                            <summary
+                            <LibraryDisclosureSummary
                               className={buttonVariants({
                                 variant: 'outline',
                                 className: `${actionClass} cursor-pointer`,
                               })}
                             >
                               {operation === 'rename' ? m.library_label_rename() : m.library_label_delete()}
-                            </summary>
+                            </LibraryDisclosureSummary>
                             <div className="space-y-3 py-3">
                               {operation === 'delete' ? (
                                 <p className="break-words [overflow-wrap:anywhere]">

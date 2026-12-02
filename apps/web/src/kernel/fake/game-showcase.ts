@@ -21,8 +21,12 @@ import {
   gameSubjects,
   gameSubjectMap,
   gameSubjectRead,
+  gamePageSubjectRead,
   gameSummary,
   gameReleaseCard,
+  gameReleases,
+  gameSynopsisDocument,
+  gameSynopsisId,
   isGameShowcase,
 } from '../fixtures/game-showcase';
 import type { FakeRoute } from '../fake-modules';
@@ -34,7 +38,7 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
-export type GameShowcaseState = 'rich' | 'sparse' | 'release-failure' | 'review-failure';
+export type GameShowcaseState = 'rich' | 'sparse' | 'release-failure' | 'release-withheld' | 'review-failure';
 let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
 const entries = new Map<string, { state: string; revision: number }>();
@@ -204,7 +208,15 @@ export function gameRelationPage(
     freshness,
     ...(releasePage
       ? {
-          workReleaseCards: { state: 'available', cards: page.rows.map((row) => gameReleaseCard(row.subject, locale)) },
+          workReleaseCards: {
+            state: 'available',
+            cards: page.rows.map((row) => {
+              const card = gameReleaseCard(row.subject, locale);
+              if (scenario === 'release-withheld' && row.subject === gameReleases[4]!.id)
+                card.fields['schema:publisher'] = { state: 'withheld' };
+              return card;
+            }),
+          },
         }
       : {}),
   };
@@ -234,7 +246,7 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
-      reads[key] = { status: 200, body: gameSubjectRead(id, locale) };
+      reads[key] = { status: 200, body: gamePageSubjectRead(id, locale) };
     } else if (selected && selected !== key) {
       reads[key] = { status: 204, body: null };
     } else if (
@@ -337,6 +349,12 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 export const routes: FakeRoute[] = [
   { method: 'POST', path: '/v1/pages:read', story: pageAnswer },
+  {
+    method: 'GET',
+    path: /^\/v1\/documents\/([^/]+)$/,
+    story: ({ match }) =>
+      match?.[1] === gameSynopsisId ? { status: 200, document: gameSynopsisDocument() } : undefined,
+  },
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)$/,

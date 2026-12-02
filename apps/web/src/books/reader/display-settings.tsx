@@ -1,6 +1,7 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import './display-settings.css';
 
@@ -112,11 +113,10 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
     </fieldset>
   );
   return (
-    <details data-slot="book-display-settings" className="group/display min-w-0 border-b pb-3">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium wrap-anywhere sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+    <details data-slot="book-display-settings" className="min-w-0 border-b pb-3">
+      <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium wrap-anywhere sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
         {m.book_reader_display_settings({}, options)}
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/display:rotate-180" />
-      </summary>
+      </NativeDisclosureSummary>
       <div className="grid min-w-0 gap-5 pt-4 sm:grid-cols-2">
         <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-medium">{m.book_reader_display_size({}, options)}</legend>

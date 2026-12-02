@@ -12,7 +12,7 @@ import { accountOf, viewIsPublic, type AccountProfile } from './account-read';
 import { countFromLinks, sumCounts, type Count } from '../count';
 import { bestRank, isRecord, type Stmt } from './shared';
 import { relationPreviewCount } from './subject-relations-preview';
-import type { SubjectCommunity } from './subject-community';
+import { communityWindowCount, type SubjectCommunity } from './subject-community';
 import type { ProfileBound } from '../catalogue/music-reader';
 import { m } from '../../paraglide/messages.js';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
@@ -293,6 +293,7 @@ function previewCount(
   node: Node,
   read: { kind: string; id?: string; limit?: number } | undefined,
   result: Read | undefined,
+  countReviews: boolean,
 ): { items: number; count?: Count; more?: boolean } | undefined {
   if (!read || result?.status !== 200 || !isRecord(result.body)) return;
   const body = result.body;
@@ -308,7 +309,11 @@ function previewCount(
       ...(mappedCount ? { count: mappedCount } : {}),
     };
   }
-  if (read.kind === 'subjectThreads' && Array.isArray(body.threads)) return { items: body.threads.length };
+  if (read.kind === 'subjectThreads' && Array.isArray(body.threads)) {
+    const items = body.threads.length;
+    const count = countReviews ? communityWindowCount(items, body.next) : undefined;
+    return { items, ...(count ? { count } : {}) };
+  }
   if (read.kind === 'relations' && Array.isArray(body.relations)) {
     const count =
       isRecord(body.count) && typeof body.count.value === 'number'
@@ -457,6 +462,8 @@ export function subjectTabs(page: {
   >();
   const openReads = new Set<View>();
   for (const node of walk(document.content)) {
+    // The rating headline can lead to Reviews but supplies no review rows.
+    if (node.type === 'RatingSummary') continue;
     const view = previewedView(node);
     if (!view || !defined.has(view)) continue;
     const sum = sums.get(view) ?? {
@@ -470,7 +477,14 @@ export function subjectTabs(page: {
     const planned = key === undefined ? undefined : plan.reads[key];
     if (planned && (planned.kind !== 'subjectThreads' || (key !== undefined && page.reads[key]?.status === 200)))
       openReads.add(view);
-    const counted = previewCount(node, planned, key === undefined ? undefined : page.reads[key]);
+    const region = page.community?.nodes?.[String(node.props.id)];
+    const countReviews = literary && view === 'reviews';
+    const counted =
+      countReviews && region
+        ? region.state === 'ready'
+          ? previewCount(node, planned, { status: 200, body: region }, true)
+          : undefined
+        : previewCount(node, planned, key === undefined ? undefined : page.reads[key], countReviews);
     const list = previewListKey(planned);
     const counts = sum.lists.get(list) ?? [];
     counts.push(counted?.count);

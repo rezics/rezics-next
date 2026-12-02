@@ -1,17 +1,21 @@
-import type { SubjectRead, WorkReleaseCard } from '@rezics/client';
+import type { KernelClient, SubjectRead, WorkReleaseCard } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import definitions from '../recorded/definitions-release.json';
+import synopsis from './game-synopsis.json';
 
 /** Invented game, release catalogue and people. Never a provider recording or a real game's bibliography. */
 export const gameId = (n: number) => `0193d000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const game = { id: gameId(1), label: 'Harbour Lights' };
 export const gameSparse = { id: gameId(2), label: 'Harbour Lights: The Uncharted Shore' };
 export const gameStudio = { id: gameId(3), label: 'North Quay Studio' };
+export const gameCoDeveloper = { id: gameId(11), label: 'Breakwater Workshop' };
 export const gamePublisher = { id: gameId(4), label: 'Paper Lantern Interactive' };
+export const gameCoPublisher = { id: gameId(12), label: 'Tidepool Editions' };
 export const gameDirector = { id: gameId(5), label: 'Mira Aoki' };
 export const gameComposer = { id: gameId(6), label: 'Jonas Vale' };
 export const gameSeries = { id: gameId(7), label: 'Stories from the North Quay' };
+export const gameSynopsisId = gameId(90);
 export const gameSource = 'https://north-quay.example/harbour-lights/catalogue';
 export const gameDefinitions = definitions.release as Release;
 export const gameDigest = definitions.digest;
@@ -19,6 +23,7 @@ type Subject = SubjectRead['subject'];
 type Statement = Subject['statements'][string][number];
 type Snak = Statement['qualifiers'][number];
 type Summary = NonNullable<SubjectRead['summary']> & { label: { value: string; language: string } };
+type GameDocument = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['documents']>['get']>>['data']>['document'];
 let serial = 10000;
 export const gameSnak = (property: string, content: unknown): Snak => ({
   property: { id: property, data_type: gameDefinitions.properties[property]!.datatype },
@@ -59,8 +64,11 @@ function subject(n: number, type: string, label: string, rows: Statement[] = [],
   };
 }
 const primary = subject(1, 'schema:VideoGame', game.label, [
+  gameStatement('schema:abstract', { language: 'en', document: gameSynopsisId, digest: synopsis.digest }),
   gameStatement('wdt:P178', gameStudio.id),
+  gameStatement('wdt:P178', gameCoDeveloper.id),
   gameStatement('schema:publisher', gamePublisher.id),
+  gameStatement('schema:publisher', gameCoPublisher.id),
   gameStatement('schema:director', gameDirector.id),
   gameStatement('schema:author', gameDirector.id),
   gameStatement('schema:musicBy', gameComposer.id),
@@ -90,7 +98,7 @@ primary.labels = {
 };
 primary.aliases = { en: ['Harbor Lights', 'North Quay Stories: Harbour Lights'], ja: ['みなとのあかり'] };
 primary.descriptions = {
-  en: 'Keep the lighthouse shining. A story-driven exploration game about a coastal town, the people who leave and the people who stay.\n\nReturn to North Quay as Iona, an apprentice lighthouse keeper. Mend the lamp, chart the islands and learn why the night ferry has stopped calling. Days follow the tide: explore the harbour, restore its forgotten paths and choose which neighbours to spend the evening with.\n\nConversations, hand-drawn maps and small environmental puzzles carry the story. There is no combat and no countdown. A missed conversation can be found again on another tide. The changing weather and a score built from piano, strings and distant ship bells make each crossing feel different.\n\nThe original story stands on its own. The Last Ferry is a separate add-on, while the Complete release bundles both works. Platform and language availability belong to the exact releases below.',
+  en: 'Keep the lighthouse shining. Explore a coastal town, mend its lamp and learn why the night ferry has stopped calling.',
   ja: '灯台の明かりを守り、潮の満ち引きとともに変わる港町を歩く物語。見習い灯台守イオナが、島々を巡り、住人たちの声に耳を傾けます。',
   'zh-Hant':
     '讓燈塔繼續發光。回到北碼頭，修復舊路、探索島嶼，在潮汐之間聆聽居民的故事。沒有戰鬥，也沒有倒數；錯過的對話會在下一次潮水回來。',
@@ -136,6 +144,8 @@ const people = [
   subject(8, 'schema:Person', 'Leila Mori', [], 'Art director and illustrator of the North Quay maps.'),
   subject(9, 'schema:Person', 'Sam Rivera', [], 'English voice of Iona.'),
   subject(10, 'schema:Person', 'Haru Sato', [], 'Japanese localization and dialogue adaptation.'),
+  subject(11, 'schema:Organization', gameCoDeveloper.label, [], 'Co-developer of the Harbour Lights work.'),
+  subject(12, 'schema:Organization', gameCoPublisher.label, [], 'Co-publisher of the Harbour Lights work.'),
 ];
 primary.statements['schema:illustrator'] = [gameStatement('schema:illustrator', gameId(8))];
 primary.statements['schema:contributor'] = [
@@ -170,6 +180,7 @@ export const gameAddon = subject(
   ],
   'A separate add-on story following Tariq on the winter ferry route. Requires the base game.',
 );
+primary.statements['rezics:expansionCounterpart'] = [gameStatement('rezics:expansionCounterpart', gameAddon.id)];
 export const gameRelated = [
   subject(
     71,
@@ -278,7 +289,13 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
     // The native association is multivalued only when the installed release admits it. This catalogue
     // describes the add-on in prose rather than inventing a second exampleOfWork assertion.
     item.descriptions.en += ' Includes The Last Ferry add-on.';
+    item.statements['schema:publisher']!.push(gameStatement('schema:publisher', gameCoPublisher.id));
     item.statements['rezics:releaseSupersedes'] = [gameStatement('rezics:releaseSupersedes', gameId(100))];
+  }
+  if (index === 4) {
+    delete item.statements['schema:publisher'];
+    delete item.statements['wdt:P178'];
+    delete item.statements['schema:producer'];
   }
   item.aliases = { en: [spec.name] };
   return item;
@@ -361,6 +378,29 @@ export function gameSubjectRead(id: string, locale = 'en', context = PAGE_GLOBAL
   );
   return { subject: { ...item, context }, summary: gameSummary(id, locale), related, account: null };
 }
+export function gameSynopsisDocument(): GameDocument {
+  return {
+    id: gameSynopsisId,
+    subjectId: game.id,
+    candidateId: primary.statements['schema:abstract']![0]!.id,
+    revision: 1,
+    origin: 'account',
+    author: '01a17a3a-20f5-72aa-9f14-f4cc56678188',
+    licence: 'CC0-1.0',
+    language: 'en',
+    digest: synopsis.digest,
+    availability: 'available',
+    body: synopsis.body as NonNullable<GameDocument['body']>,
+  };
+}
+
+export function gamePageSubjectRead(id: string, locale: string) {
+  const read = gameSubjectRead(id, locale);
+  if (id !== game.id) return read;
+  const document = gameSynopsisDocument();
+  return { ...read, documents: { [document.candidateId]: document } };
+}
+
 export function gameReleaseCard(id: string, locale: string): WorkReleaseCard {
   const read = gameSubjectRead(id, locale);
   const properties = [

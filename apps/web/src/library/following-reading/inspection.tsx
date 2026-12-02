@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -239,9 +240,9 @@ export function FollowingInspection({
         ) : null}
       </div>
       <details className="group min-w-0 border-t border-border pt-2">
-        <summary className="cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+        <LibraryDisclosureSummary className="py-2 text-sm text-muted-foreground outline-offset-4">
           {m.following_reading_details()}
-        </summary>
+        </LibraryDisclosureSummary>
         <div className="min-w-0 space-y-5 pt-3">
           <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
             <p>{reason}</p>

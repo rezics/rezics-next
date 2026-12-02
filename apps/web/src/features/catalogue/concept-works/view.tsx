@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { FilterError, parseFilter, type FilterDocument, type FilterQualifier } from '@rezics/filter';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -361,9 +362,9 @@ function ConceptWorksVisit({
 
       {read.works?.state === 'available' && roleAvailableForRoute(read, route) && route.scheme && (
         <details className="rounded-lg border border-border/60 p-3" open={!!route.conditionText}>
-          <summary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
+          <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
             {m.concept_tagged_works_additional({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           <ConditionEditor
             value={requestCondition(route.conditionText)}
             onChange={(condition) => onChange?.({ condition, cursor: undefined })}

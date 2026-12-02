@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportDetails } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -252,7 +253,7 @@ export function MalRetainedSource({ id }: { id: string }) {
   }, [port, id, opened]);
   return (
     <details onToggle={(event) => setOpened(event.currentTarget.open)}>
-      <summary className="cursor-pointer py-2">{m.library_mal_label_source()}</summary>
+      <LibraryDisclosureSummary className="py-2">{m.library_mal_label_source()}</LibraryDisclosureSummary>
       {xml === null ? (
         <p>{m.library_mal_unavailable()}</p>
       ) : (

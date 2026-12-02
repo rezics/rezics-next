@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -104,18 +105,21 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
       {scanning.pending && <Pending>Scanning for visual novels…</Pending>}
       <Failure error={scanning.error} />
       {scan?.errors.length ? (
-        <details>
-          <summary>
+        <div>
+          <p>
             {scan.errors.length} scan {scan.errors.length === 1 ? 'issue' : 'issues'}
-          </summary>
-          <ul className="mt-2 grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {scan.errors.map(({ path, message }, index) => (
-              <li key={`${path}:${index}`}>
-                {path} · {message}
-              </li>
-            ))}
-          </ul>
-        </details>
+          </p>
+          <details>
+            <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
+            <ul className="mt-2 grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {scan.errors.map(({ path, message }, index) => (
+                <li key={`${path}:${index}`}>
+                  {path} · {message}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
       ) : null}
       {scan?.installations.length === 0 && (
         <EmptyState

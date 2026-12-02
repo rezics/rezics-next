@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -537,7 +538,9 @@ function CatalogueFileProfileLive({
                   fallbackFocus={() => heading.current}
                 />
                 <details className="space-y-3">
-                  <summary className={summaryClass}>{m.release_fidelity_current_edit({}, o)}</summary>
+                  <NativeDisclosureSummary className={summaryClass}>
+                    {m.release_fidelity_current_edit({}, o)}
+                  </NativeDisclosureSummary>
                   <SubjectFacts
                     initial={{ ok: true, public: read.public, release: read.release, source: null }}
                     locale={locale}

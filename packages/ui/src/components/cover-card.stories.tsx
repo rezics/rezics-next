@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
@@ -376,7 +377,7 @@ function IndependentControlsExample() {
                 Follow series
               </button>
               <details>
-                <summary>Read supplied note</summary>
+                <NativeDisclosureSummary>Read supplied note</NativeDisclosureSummary>
                 <p>The full supplied note stays available after opening this disclosure.</p>
               </details>
             </>
