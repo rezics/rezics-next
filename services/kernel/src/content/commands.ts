@@ -41,6 +41,7 @@ import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import questionScaleRead from '../rating/question-scale-read.sql';
 import { InvalidDocumentError, validateContentDocument, type ValidatedContentDocument } from './document.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
+import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
 import { prepareCommunityPollSubjects } from './community-poll-subjects.ts';
 import { claimMedia, InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
@@ -1312,6 +1313,7 @@ async function writePostRevision(
         throw new InvalidDocumentError('Board mismatch');
       const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
+      const previousSubjectIds = isFirstPost ? storedSubjectIds(previous.subject_ids) : null;
       if (revision.title !== undefined) {
         if (!isFirstPost) throw new InvalidDocumentError('Only an opening revision may change the thread title');
         if (
@@ -1365,6 +1367,25 @@ async function writePostRevision(
         command.time,
         currentCitation,
       );
+      if (
+        revision.subjectIds !== undefined &&
+        previousSubjectIds &&
+        (revisedSubjectIds.length !== previousSubjectIds.length ||
+          revisedSubjectIds.some((id, index) => id !== previousSubjectIds[index]))
+      ) {
+        // The revision insert acquires the authority-home lock before we lock the publication pointer.
+        const catalogue = await hostedCatalogue(tx, value.itemId, true);
+        if (
+          catalogue &&
+          (catalogue.thread_id !== value.threadId ||
+            catalogue.publication_id !== null ||
+            expectedRevisionId === null ||
+            previous.visibility !== 'draft' ||
+            container.current.thread.visibility !== 'draft' ||
+            visibility !== 'draft')
+        )
+          throw new RevisionPreconditionError();
+      }
       const changed = await updateHead.run(tx, {
         route: r,
         thread_id: value.threadId,
@@ -1430,7 +1451,7 @@ async function writePostRevision(
           kind: container.current.thread.kind,
           subjectIds: indexSubjectIds,
           activityAt: eventActivityAt(command.time),
-          ...(isFirstPost ? { previousSubjectIds: storedSubjectIds(previous.subject_ids) } : {}),
+          ...(previousSubjectIds ? { previousSubjectIds } : {}),
         },
         firstPublication,
       );
