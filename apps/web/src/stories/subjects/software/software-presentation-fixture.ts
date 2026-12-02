@@ -34,14 +34,14 @@ export const fieldnotesPresentation = {
     },
     {
       icon: 'downloads',
-      value: '8,420',
+      value: '8.4K',
       label: 'Downloads per month',
-      detail: 'This fictional catalogue reports 8,420 downloads over one month.',
+      detail: 'This fictional catalogue estimates 8,400 downloads over one month.',
     },
   ],
   release: {
     title: `Changes in version ${fieldnotesCurrent.version}`,
-    notes: ['Find an observation by its place name from the map.'],
+    notes: ['Find an observation by its place name from the map.'] as const,
   },
   links: [
     { label: 'Project website', href: fieldnotesWebsite },

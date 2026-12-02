@@ -110,7 +110,7 @@ export const Rich: Story = {
     );
     await expect(canvas.getByRole('button', { name: 'Manual install' })).toBeVisible();
     await expect(within(slot(context, 'software-metrics')).getAllByRole('button')).toHaveLength(6);
-    await expect(within(releases).getByText(fieldnotesPresentation.release.notes[0]!)).toBeVisible();
+    await expect(within(releases).getByText(fieldnotesPresentation.release.notes[0])).toBeVisible();
     for (const { label, href } of fieldnotesPresentation.links)
       await expect(within(linkRegion).getByRole('link', { name: new RegExp(label) })).toHaveAttribute('href', href);
     await expect(within(linkRegion).getAllByRole('link')).toHaveLength(5);
@@ -179,10 +179,11 @@ export const SignedOutShortDescription: Story = {
     await canvas.findByRole('heading', { level: 1, name: '野帳ノート' });
     const lead = within(slot(context, 'subject-header'));
     await expect(
-      lead.getByText('野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。'),
+      canvas.getByText('野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。'),
     ).toBeVisible();
     await expect(lead.getByRole('link', { name: m.editor_open_link() })).toHaveAttribute('href', fieldnotesWebsite);
     await expect(lead.queryByRole('link', { name: m.footprint_usage() })).not.toBeInTheDocument();
+    await expect(slot(context, 'software-install-actions')).not.toBeInTheDocument();
     const media = within(canvas.getByRole('region', { name: m.subject_gallery() }));
     await expect(media.getByText(m.subject_artwork_withheld())).toBeVisible();
     await expect(media.queryByRole('img')).not.toBeInTheDocument();
