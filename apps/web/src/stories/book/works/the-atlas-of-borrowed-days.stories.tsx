@@ -108,7 +108,22 @@ export const Home: Story = {
     await expect(lead).not.toContainElement(bar);
     await expect(bar.querySelector('[data-view="overview"]')).toHaveAttribute('aria-current', 'page');
     const author = canvas.getByRole('region', { name: m.subject_about_author() });
-    const review = await canvas.findByRole('link', { name: bookReviewTitles[0]! });
+    const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const rows = within(community).getAllByRole('article');
+    await expect(rows).toHaveLength(10);
+    await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
+      m.subject_book_review_window({ first: '1', last: '10', count: '10+' }),
+    );
+    await expect(community.querySelector('details[open]')).toBeNull();
+    const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
+    const short = within(rows[4]!);
+    await waitFor(() => expect(short.getByText(m.subject_summary_expand(), { exact: true })).not.toBeVisible());
+    await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
+    const more = within(community).getByRole('link', { name: m.subject_book_more_reviews() });
+    await expect(rows[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const ratings = canvasElement.querySelector('[data-slot="work-ratings"]');
+    await waitFor(() => expect(ratings).toHaveTextContent(new Intl.NumberFormat(getLocale()).format(1165746)));
+
     for (const region of [author, review])
       await expect(bar.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(within(author).getByRole('link', { name: bookAuthor.label })).toBeVisible();
@@ -116,6 +131,31 @@ export const Home: Story = {
     await expect(within(author).queryByRole('link', { name: bookIllustrator.label })).toBeNull();
   },
 };
+export const CommunityReviewDisclosure: Story = {
+  name: 'Interaction · read the rest of a community review',
+  tags: ['interaction'],
+  render: () => <BookStory />,
+  play: async (context) => {
+    const canvas = within(context.canvasElement);
+    const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const [first, second] = within(community).getAllByRole('article');
+    const row = within(first!);
+    const detail = first!.querySelector<HTMLDetailsElement>('[data-slot="native-text-disclosure"] > details')!;
+    const summary = detail.querySelector('summary')!;
+    const full = within(detail.querySelector<HTMLElement>('div')!);
+    const tail = full.getByText(/I came back the evening after I finished/);
+    await expect(tail).not.toBeVisible();
+    await userEvent.click(row.getByText(m.subject_summary_expand(), { exact: true }));
+    await expect(detail).toHaveAttribute('open');
+    await expect(summary).toHaveFocus();
+    await expect(tail).toBeVisible();
+    await expect(second!.querySelector('details[open]')).toBeNull();
+    await userEvent.click(row.getByText(m.subject_summary_collapse(), { exact: true }));
+    await expect(detail).not.toHaveAttribute('open');
+    await expect(tail).not.toBeVisible();
+  },
+};
+
 export const Editions: Story = {
   render: () => <BookStory view="editions" />,
   play: async (context) => {

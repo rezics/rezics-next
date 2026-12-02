@@ -32,6 +32,9 @@ import { useReaderFocus } from './reading/focus';
 import { EditionInspection, type EditionSelection } from './reading/edition';
 import { RetiredReading, SafeNavigation } from './reading/recovery';
 import { gameReaderReturnMessage, resolveGameReaderReturn } from './reading/return';
+import { GameLeadMediaContext } from './reading/lead';
+import { GameOverviewRequirements } from './reading/requirements';
+import { GameEditionPreview, GameExpansionPreview } from './reading/related';
 import type { GameClassificationReturn } from '../game-current-visit-descriptor';
 import {
   GameDestination,
@@ -56,7 +59,10 @@ type Props = GameReaderAddress & {
   reading?: WorkReadingPort;
   /** The page's existing header and About/Summary mounts. */
   lead?: ReactNode;
+  media?: ReactNode;
   about?: ReactNode;
+  community?: ReactNode;
+  visitHref?: string | undefined;
   destinations?: GameDestinations;
 };
 
@@ -174,6 +180,7 @@ export function GameReader({ compact = false, ...props }: Props) {
           <>
             {props.lead}
             {props.about}
+            {props.community}
             {readerHeading}
             {props.returnSelection ? <p role="status">{m.game_visit_selection_unavailable({}, o)}</p> : null}
             <RetiredReading {...props} />
@@ -196,7 +203,10 @@ function GameWindow({
   transport,
   compact = false,
   lead,
+  media,
   about,
+  community,
+  visitHref,
   destinations,
   readerHeading,
   initial,
@@ -361,6 +371,12 @@ function GameWindow({
     );
   const editionSection = page?.admitted ? (
     <div data-slot="game-release-options" className="min-w-0 space-y-2">
+      {community ? (
+        <>
+          <h2 className="text-xl font-semibold">{m.subject_editions({}, o)}</h2>
+          <GameEditionPreview page={page} locale={locale} realm={realm} />
+        </>
+      ) : null}
       {destinations?.editions ? (
         <GameDestination href={destinations.editions} target="_blank" rel="noopener" onClick={focus.navigate}>
           {m.subject_section_more({ label: m.subject_editions({}, o) }, o)}
@@ -516,19 +532,82 @@ function GameWindow({
   return (
     <div className="min-w-0 space-y-6" aria-busy={busy}>
       {lead ? (
-        <GameLeadContext
-          value={
-            page?.admitted ? (
-              <GameLeadFactRows page={page} locale={locale} spoiler={spoiler} link={Link} destinations={destinations} />
-            ) : null
-          }
-        >
-          {lead}
-        </GameLeadContext>
+        <GameLeadMediaContext value={page?.admitted ? media : null}>
+          <GameLeadContext
+            value={
+              page?.admitted ? (
+                <GameLeadFactRows
+                  page={page}
+                  locale={locale}
+                  spoiler={spoiler}
+                  link={Link}
+                  destinations={destinations}
+                />
+              ) : null
+            }
+          >
+            {lead}
+          </GameLeadContext>
+        </GameLeadMediaContext>
       ) : null}
-      {editionSection}
-      {expansion ? <FactRows data-slot="game-expansions">{renderField(expansion)}</FactRows> : null}
-      {about}
+      <div
+        className={cn(
+          'min-w-0 space-y-6',
+          community && 'lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)] lg:items-start lg:gap-6 lg:space-y-0',
+        )}
+      >
+        <div className="min-w-0 space-y-6">
+          {editionSection}
+          {expansion && page ? (
+            <GameExpansionPreview
+              field={expansion}
+              page={page}
+              locale={locale}
+              spoiler={spoiler}
+              realm={realm}
+              href={destinations?.relations}
+            />
+          ) : null}
+          {about}
+          {destinations?.requirements ? (
+            <GameOverviewRequirements
+              href={destinations.requirements}
+              page={page}
+              locale={locale}
+              realm={realm}
+              visitHref={visitHref}
+              unavailable={busy || !!failure}
+            />
+          ) : null}
+        </div>
+        {community && page?.admitted ? (
+          <aside
+            aria-label={m.game_profile_classification({}, o)}
+            className="min-w-0 space-y-3 border-t border-border pt-4"
+          >
+            <GameLeadFactRows
+              page={page}
+              locale={locale}
+              spoiler={spoiler}
+              link={Link}
+              slot="game-capabilities"
+              properties={['schema:numberOfPlayers', 'wdt:P408', 'schema:inLanguage']}
+            />
+            <nav aria-label={m.subject_details({}, o)} className="min-w-0 divide-y divide-border">
+              {destinations?.details ? (
+                <GameDestination href={destinations.details}>{m.subject_details({}, o)}</GameDestination>
+              ) : null}
+              {destinations?.credits ? (
+                <GameDestination href={destinations.credits}>{m.subject_credits({}, o)}</GameDestination>
+              ) : null}
+              {destinations?.relations ? (
+                <GameDestination href={destinations.relations}>{m.subject_relations({}, o)}</GameDestination>
+              ) : null}
+            </nav>
+          </aside>
+        ) : null}
+      </div>
+      {community}
       {readerHeading}
       {busy ? <p role="status">{m.candidate_loading({}, o)}</p> : null}
       {missingReturnTarget ? (

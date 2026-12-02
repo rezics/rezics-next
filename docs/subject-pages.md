@@ -197,8 +197,9 @@ The hosted chapter body and hosted Contents kept by the reader retain their own 
 
 Book Overview keeps the shelf state and collection shortcut together. Library options disclose progress, copies
 and public collections. More → Book language offers admitted synopsis languages and updates the displayed title
-and synopsis without changing the interface locale. Reviews use unboxed rows, a linked title, a collapsible
-opening text and the shared feed engagement bar. The bar reads reactions and comment counts from the same native
+and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in native order, with the reviewer
+beside the text on desktop and above it on phone, a six-line initial excerpt for long reviews, and a link to the
+canonical Reviews view after the window. Reviews use unboxed rows, a linked title, and the shared feed engagement bar. The bar reads reactions and comment counts from the same native
 card; write controls remain subject to that card's current advice.
 
 The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions

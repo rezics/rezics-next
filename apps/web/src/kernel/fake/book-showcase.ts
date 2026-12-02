@@ -116,11 +116,16 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
       const base = withBookReviewAuthor(communityThread(kind, false, subject), kind === 'review' ? index : 0);
       const example = kind === 'review' ? atlasReviewExamples[index] : undefined;
       const threadId = bookId((kind === 'review' ? 1000 : 1100) + index);
+      const createdAt = example ? `2026-10-${24 - index}T00:00:00.000Z` : base.createdAt;
       return {
         ...base,
         id: threadId,
         title,
+        createdAt,
         licence: 'CC0-1.0',
+        ...(example?.spoiler && base.card?.state === 'current' && base.card.presentation.state === 'current'
+          ? { card: { ...base.card, presentation: { ...base.card.presentation, spoiler: true } } }
+          : {}),
         firstPost: {
           id: bookId((kind === 'review' ? 1200 : 1300) + index),
           threadId,
@@ -132,7 +137,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
           subjectIds: [id],
           visibility: 'published',
           securityRevision: '1',
-          createdAt: base.createdAt,
+          createdAt,
           revisedAt: null,
           mediaIds: [],
           revisionId: bookId((kind === 'review' ? 1400 : 1500) + index),
@@ -443,7 +448,7 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       if (!isBookShowcase(match?.[1])) return;
       const figure =
-        ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'subject-ratings-global'].aggregate;
+        ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'book-showcase-ratings'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
       return {
         status: 200,

@@ -31,7 +31,7 @@ import { StreamHeading } from './view-heading';
 import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
-import { SubjectReviewBody, SubjectReviewScore } from './subject-review-row';
+import { BookReviewRow, SubjectReviewBody, SubjectReviewScore } from './subject-review-row';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
@@ -140,7 +140,7 @@ export function SubjectCommunityRegion({
   preparedTransport,
   preparedWatch,
   previewLimit,
-  showCount = false,
+  bookReviews = false,
 }: {
   id: string;
   kind: CommunityKind;
@@ -157,7 +157,7 @@ export function SubjectCommunityRegion({
   preparedWatch?: ThreadWatchProps['native'];
   /** Presentation bound after admission; full routes retain their ordinary native window. */
   previewLimit?: number;
-  showCount?: boolean;
+  bookReviews?: boolean;
 }) {
   const options = { locale: locale as never };
   const community = useContext(SubjectCommunityContext);
@@ -213,11 +213,15 @@ export function SubjectCommunityRegion({
       heading.current?.focus();
   }, [reading.key, reading.available]);
   const review = kind === 'review';
-  const title = review ? m.subject_reviews({}, options) : m.subject_discussion({}, options);
+  const title = bookReviews
+    ? m.subject_book_community_reviews({}, options)
+    : review
+      ? m.subject_reviews({}, options)
+      : m.subject_discussion({}, options);
   const threads = region.state === 'ready' ? region.threads : [];
   const empty = region.state === 'ready' && threads.length === 0;
   const next = region.state === 'ready' ? region.next : null;
-  const count = showCount && !paged && threads.length > 0 ? communityWindowCount(threads.length, next) : undefined;
+  const count = bookReviews && !paged && threads.length > 0 ? communityWindowCount(threads.length, next) : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
@@ -279,23 +283,35 @@ export function SubjectCommunityRegion({
           className={headingClass}
         >
           {title}
-          {count && (
-            <span className="ms-2 text-lg font-normal text-muted-foreground">{formatCount(count, locale)}</span>
-          )}
         </StreamHeading>
-        {!paged && region.state === 'ready' && (
+        {!bookReviews && !paged && region.state === 'ready' && (
           <a data-slot="see-all" className={actionClass} href={href}>
             {m.home_see_all({}, options)}
           </a>
         )}
       </div>
+      {bookReviews && count && (
+        <p data-slot="book-review-window" className="text-sm text-muted-foreground tabular-nums">
+          {m.subject_book_review_window(
+            {
+              first: new Intl.NumberFormat(locale).format(1),
+              last: new Intl.NumberFormat(locale).format(rows.length),
+              count: formatCount(count, locale),
+            },
+            options,
+          )}
+        </p>
+      )}
       {currentContext && currentSubject && currentPlace && (
         <p
           data-slot="community-current-context"
           data-context-subject-id={currentContext.subjectId}
           data-context-place-kind={currentContext.place.kind}
           data-context-place-id={currentContext.place.id}
-          className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
+          className={cn(
+            'break-words text-sm text-muted-foreground [overflow-wrap:anywhere]',
+            bookReviews && currentContext.place.kind === 'global' && 'sr-only',
+          )}
         >
           {m.subject_community_context_current({ subject: currentSubject, place: currentPlace }, options)}
         </p>
@@ -369,9 +385,34 @@ export function SubjectCommunityRegion({
                 {...(preparedWatch ? { preparedWatch } : {})}
               />
             );
+            const reviewDetails = review && (
+              <details className="min-w-0 text-sm text-muted-foreground">
+                <DisclosureSummary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                  {m.subject_details({}, options)}
+                </DisclosureSummary>
+                <div className="mt-2 space-y-2">
+                  <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
+                  {!compact && (
+                    <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
+                      {m.subject_community_board({}, options)}
+                    </a>
+                  )}
+                </div>
+              </details>
+            );
             return (
               <li key={key} data-row-key={key} className="min-w-0">
-                {review ? (
+                {bookReviews ? (
+                  <BookReviewRow
+                    thread={thread}
+                    author={authors?.[thread.authorId]}
+                    href={threadHref}
+                    locale={locale}
+                    now={now}
+                    details={reviewDetails}
+                    actions={interactions}
+                  />
+                ) : review ? (
                   <article data-slot="subject-review" className="min-w-0 space-y-3 py-5 sm:py-7">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                       <ContentItemHeading
@@ -394,19 +435,7 @@ export function SubjectCommunityRegion({
                       now={now}
                       locale={locale}
                     />
-                    <details className="min-w-0 text-sm text-muted-foreground">
-                      <DisclosureSummary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                        {m.subject_details({}, options)}
-                      </DisclosureSummary>
-                      <div className="mt-2 space-y-2">
-                        <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
-                        {!compact && (
-                          <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
-                            {m.subject_community_board({}, options)}
-                          </a>
-                        )}
-                      </div>
-                    </details>
+                    {reviewDetails}
                     <SubjectReviewBody
                       key={thread.postRevisionId ?? thread.summary}
                       thread={thread}
@@ -500,6 +529,11 @@ export function SubjectCommunityRegion({
           {...(returnTo ? { returnTo } : {})}
           retryHref={retryHref}
         />
+      )}
+      {bookReviews && !paged && region.state === 'ready' && (
+        <a data-slot="see-all" className={actionClass} href={href}>
+          {next ? m.subject_book_more_reviews({}, options) : m.home_see_all({}, options)}
+        </a>
       )}
       {next && !compact && (
         <a data-slot="community-next" className={actionClass} href={nextHref}>

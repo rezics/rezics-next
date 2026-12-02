@@ -109,7 +109,7 @@ async function pageSubjectRead(id: string, locale: string, context?: string) {
 const bookComments: Record<string, readonly [string, string]> = {
   'dream-of-the-red-chamber': [
     'A family seen from inside its household',
-    'The garden brings different generations together before the novel begins to pull them apart. I kept returning to the poems and the ordinary conversations between the larger family scenes.\n\nThe younger characters can speak to each other in ways that would be impossible in front of their elders. That makes the garden feel like a place with rules of its own.\n\nThe household looks different when the poems lead the way back into the novel.',
+    'The garden brings different generations together before the novel begins to pull them apart. I kept returning to the poems and the ordinary conversations between the larger family scenes.\n\nThe younger characters can speak to each other in ways that would be impossible in front of their elders. That makes the garden feel like a place with rules of its own.\n\nA shared errand can put two people on equal footing just long enough for a conversation. Later, someone remembers who was present and tells the story in a different way. I kept noticing those changes on rereading. They made the small scenes in the garden as consequential as the formal visits. The little misunderstandings matter because the novel gives even a hurried remark time to come back.\n\nThe household looks different when the poems lead the way back into the novel.',
   ],
   'war-and-peace': [
     'The shifts between drawing rooms and battlefields',

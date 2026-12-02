@@ -13,6 +13,8 @@ export type GameDestinations = {
   credits?: string | undefined;
   relations?: string | undefined;
   details?: string | undefined;
+  gallery?: string | undefined;
+  requirements?: string | undefined;
 };
 
 export const GameLeadContext = createContext<ReactNode>(null);
@@ -30,15 +32,19 @@ export function GameLeadFactRows({
   spoiler,
   link,
   destinations,
+  properties = leadProperties,
+  slot = 'game-lead-facts',
 }: {
   page: GameReaderReady;
   locale: string;
   spoiler: number;
   link: WorkReadingLink;
   destinations?: GameDestinations | undefined;
+  properties?: readonly string[];
+  slot?: string;
 }) {
   const fields = new Map(page.groups.flatMap(({ fields }) => fields.map((field) => [field.property, field])));
-  const preview = leadProperties.flatMap((property) => {
+  const preview = properties.flatMap((property) => {
     const field = fields.get(property);
     if (!field) return [];
     const statements = field.statements.filter((statement) => spoilerLevel(statement) <= spoiler);
@@ -46,7 +52,7 @@ export function GameLeadFactRows({
   });
   if (!preview.length) return null;
   return (
-    <FactRows data-slot="game-lead-facts">
+    <FactRows data-slot={slot}>
       {preview.map((field) => (
         <GameFactRow
           key={field.property}

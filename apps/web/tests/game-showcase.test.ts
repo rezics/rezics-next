@@ -6,6 +6,7 @@ import {
   gameSparse,
   gameDefinitions,
   gameDigest,
+  gameGallery,
   gameReleases,
   gameSubjects,
   gameSubjectMap,
@@ -24,7 +25,8 @@ import {
 } from '../src/features/catalogue/game-reader/model';
 import { gameDateLabel, gameDatePresentation } from '../src/features/catalogue/game-reader/date';
 import { subjectTabs } from '../src/features/pages/views';
-import { QUESTION } from '../src/kernel/fake/ratings';
+import { GLOBAL, QUESTION } from '../src/kernel/fake/ratings';
+import { readGameReleaseRequirements } from '../src/features/catalogue/game-requirements/read';
 
 const kernel = () => createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
 const headers = { authorization: 'Bearer story-viewer' };
@@ -33,6 +35,8 @@ afterEach(() => selectGameShowcase());
 const views: View[] = [
   'overview',
   'editions',
+  'gallery',
+  'requirements',
   'contents',
   'characters',
   'credits',
@@ -106,6 +110,42 @@ test('each disclosed release has an exact destination, comparison, native date a
   expect(gameDatePresentation(dates[4]!, gameDigest, 'en').kind).toBe('tba');
   const initial = gameOverviewInitial(gameShowcasePage(), { ...reading, editions: [], editionsAdmitted: false });
   expect(initial?.ok && initial.editions).toEqual(reading.editions);
+});
+
+test('the rich catalogue publishes the Gallery and work/exact Requirements views with genuine fixture media', async () => {
+  const client = kernel();
+  const gallery = gameShowcasePage(game.id, 'gallery');
+  const mounted = leaf(gallery, 'catalogue-gallery-subject').body as ReturnType<typeof gameSubjectRead>;
+  expect(mounted.subject.statements['rezics:galleryImage']).toHaveLength(11);
+  expect(mounted.subject.statements['rezics:expansionCounterpart']).toHaveLength(58);
+  const art = await client.media.presentations.post({ ids: gameGallery.map(({ id }) => id) });
+  expect(art.status).toBe(200);
+  expect(art.data?.images.map(({ id }) => id)).toEqual(gameGallery.map(({ id }) => id));
+  const requirements = gameShowcasePage(game.id, 'requirements');
+  expect(leaf(requirements, 'requirements-releases').status).toBe(200);
+  const [original, sparse] = gameReleases;
+  expect(gameShowcasePage(original!.id, 'requirements').views).toContain('requirements');
+  const windows = readGameReleaseRequirements(gameSubjectRead(original!.id), gameDefinitions, 'en');
+  expect(windows[0]?.tiers.map(({ statements }) => statements[0]!.qualifiers.length)).toEqual([6, 6]);
+  expect(readGameReleaseRequirements(gameSubjectRead(sparse!.id), gameDefinitions, 'en')).toEqual([]);
+});
+
+test('the rich review population has a bounded last page and a matching rating histogram', async () => {
+  const client = kernel();
+  const endpoint = client.subjects({ id: game.id });
+  const request = { kind: 'review' as const, place: GLOBAL, limit: 12 };
+  const first = await endpoint.threads.get({ query: request });
+  expect(first.data?.threads).toHaveLength(12);
+  expect(first.data?.next).toBe('game:review:12');
+  const last = await endpoint.threads.get({ query: { ...request, cursor: 'game:review:4256' } });
+  expect(last.data?.threads).toHaveLength(1);
+  expect(last.data?.next).toBeNull();
+  const exact = last.data?.threads[0]!;
+  expect((await client.threads({ id: exact.id }).get()).data?.thread.id).toBe(exact.id);
+  const ratings = await endpoint.ratings.get({ query: { question: QUESTION } });
+  const figure = ratings.data?.figures.find(({ population }) => population === GLOBAL);
+  expect(figure?.count).toBe(4257);
+  expect(figure?.histogram?.reduce((sum, count) => sum + count, 0)).toBe(4257);
 });
 
 test('the mounted game embeds the original synopsis and a withheld comparison leaves other release facts available', async () => {

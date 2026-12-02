@@ -1749,7 +1749,7 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
         {...(readingOverview && kind === 'review'
           ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
           : {})}
-        showCount={literaryOverview && kind === 'review'}
+        bookReviews={literaryOverview && kind === 'review'}
       />
     </div>
   );
