@@ -98,9 +98,11 @@ export function LiteraryFacts({
                     remainder.some((statement) => currentFocus === `direct:${property}:${statement.id}`) || undefined
                   }
                 >
-                  <NativeDisclosureSummary className={style.disclosure}>
-                    {m.literary_reader_more_values({}, o)}
-                  </NativeDisclosureSummary>
+                  <NativeDisclosureSummary
+                    className={style.disclosure}
+                    moreLabel={m.literary_reader_more_values({}, o)}
+                    lessLabel={m.disclosure_show_less({}, o)}
+                  />
                   <div className="space-y-3">{remainder.map(assertion)}</div>
                 </details>
               )}

@@ -15,8 +15,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const Editions = ({
-  heading = '3 editions of Dune',
-  editions = ['Chilton, 1965', 'Ace, 1990', 'Ace, 2019'],
+  heading = '3 editions of Letters to the Breakwater',
+  editions = ['Kestrel Press, 1968', 'Estuary Books, 1992', 'Stormglass Press, 2018'],
   ...props
 }: { heading?: string; editions?: string[] } & React.ComponentProps<typeof Collapsible>) => (
   <Collapsible className="flex w-80 flex-col gap-2" {...props}>
@@ -44,7 +44,7 @@ export const Default: Story = {
     await userEvent.click(trigger);
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
     await expect(trigger).toHaveAccessibleName('Show less');
-    await expect(await canvas.findByText('Ace, 1990')).toBeVisible();
+    await expect(await canvas.findByText('Estuary Books, 1992')).toBeVisible();
     await userEvent.click(trigger);
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
   },
@@ -55,7 +55,7 @@ export const OpenByDefault: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByText('Ace, 2019')).toBeVisible();
+    await expect(canvas.getByText('Stormglass Press, 2018')).toBeVisible();
   },
 };
 
@@ -63,7 +63,7 @@ export const KeyboardAndDisabled: Story = {
   render: () => (
     <div className="flex flex-col gap-6">
       <Editions />
-      <Editions disabled heading="No other editions" editions={['Chilton, 1965', 'Not available']} />
+      <Editions disabled heading="No other editions" editions={['Kestrel Press, 1968', 'Not available']} />
     </div>
   ),
   async play({ canvasElement }) {
@@ -81,16 +81,16 @@ export const LongAndCjkText: Story = {
   render: () => (
     <Editions
       defaultOpen
-      heading="沙丘：共 3 個版本，包含繁體中文與日本語（ハヤカワ文庫）譯本"
+      heading="防波堤來信：共 3 個版本，包含繁體中文與日本語（潮止めの手紙）譯本"
       editions={[
-        '時報文化，2021（繁體中文）',
-        'Ace Books, anniversary hardcover edition with an introduction by Brian Herbert',
+        '青潮書房，2021（繁體中文）',
+        'Estuary Books, anniversary hardcover edition with an introduction by Mira Vale',
       ]}
     />
   ),
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: /^沙丘/ })).toBeVisible();
-    await expect(canvas.getByText(/^Ace Books/)).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: /^防波堤來信/ })).toBeVisible();
+    await expect(canvas.getByText(/^Estuary Books/)).toBeVisible();
   },
 };

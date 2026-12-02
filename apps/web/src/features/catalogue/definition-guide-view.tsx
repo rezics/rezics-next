@@ -54,9 +54,7 @@ const linkClassName = buttonVariants({
   variant: 'link',
   className: 'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start',
 });
-// Keep native summary display and its disclosure marker, including keyboard activation.
-const summaryClassName =
-  'max-w-full cursor-pointer whitespace-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const summaryClassName = 'min-h-11 min-w-11 max-w-full content-center whitespace-normal';
 
 type GuideFocusIntent = {
   opener: HTMLElement;
