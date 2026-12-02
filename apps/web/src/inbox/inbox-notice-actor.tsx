@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
-import { Bell, Flag, Gavel, MessageCircleReply } from 'lucide-react';
+import { Bell, Flag, Gavel, MapPin, MessageCircleReply } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedInboxPage } from './inbox-read';
 import type { InboxContentPort } from './ports/content';
@@ -35,13 +35,15 @@ export function inboxNoticeActorPresentation(
   const actorId =
     actor?.state === 'available' ? actor.accountId : actor || hiddenLegacy ? null : (input.actorId ?? null);
   const label =
-    actor?.state === 'available'
-      ? actor.displayName.trim() || m.inbox_actor_unknown()
-      : actor?.state === 'system' || (!actor && (input.reportId || input.kind === 'moderation_decision'))
-        ? m.inbox_actor_moderation()
-        : actor?.state === 'withheld' || hiddenLegacy
-          ? m.inbox_actor_unknown()
-          : input.actorName || m.inbox_actor_unknown();
+    input.kind === 'geo_subscription'
+      ? m.inbox_kind_geo_subscription()
+      : actor?.state === 'available'
+        ? actor.displayName.trim() || m.inbox_actor_unknown()
+        : actor?.state === 'system' || (!actor && (input.reportId || input.kind === 'moderation_decision'))
+          ? m.inbox_actor_moderation()
+          : actor?.state === 'withheld' || hiddenLegacy
+            ? m.inbox_actor_unknown()
+            : input.actorName || m.inbox_actor_unknown();
   const available = actor?.state === 'available';
   const identity = available ? actor.displayName.trim() || label : input.actorName || label;
   const initialSource = available || actor ? identity : (actorId ?? identity);
@@ -79,13 +81,15 @@ export function InboxNoticeActorVisual({
     );
   const iconKind = notice.reportId ? 'report_outcome' : notice.kind;
   const Icon =
-    iconKind === 'report_outcome'
-      ? Flag
-      : notice.watch || iconKind === 'thread_watch' || iconKind === 'board_activity'
-        ? Bell
-        : iconKind === 'moderation_decision'
-          ? Gavel
-          : MessageCircleReply;
+    iconKind === 'geo_subscription'
+      ? MapPin
+      : iconKind === 'report_outcome'
+        ? Flag
+        : notice.watch || iconKind === 'thread_watch' || iconKind === 'board_activity'
+          ? Bell
+          : iconKind === 'moderation_decision'
+            ? Gavel
+            : MessageCircleReply;
   return (
     <span aria-hidden="true" className={fallbackClassName}>
       <span data-icon-kind={iconKind}>

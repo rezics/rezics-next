@@ -56,9 +56,11 @@ function recoveryPage(
           ? m.settings_notification_thread_watch()
           : kind === 'board_activity'
             ? m.settings_notification_board_activity()
-            : kind === 'moderation_decision'
-              ? m.settings_notification_moderation_decision()
-              : kind;
+            : kind === 'geo_subscription'
+              ? m.settings_notification_geo_subscription()
+              : kind === 'moderation_decision'
+                ? m.settings_notification_moderation_decision()
+                : kind;
   const values = (preferences: Exclude<NotificationPatch, null>) =>
     `<ul>${Object.entries(preferences)
       .map(
