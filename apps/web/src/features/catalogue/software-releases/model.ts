@@ -191,6 +191,15 @@ export async function readSoftwareCurrentRelease(
   }
 }
 
+function historyAdmitted(definitions: Definitions): boolean {
+  const relation = definitions.properties[releaseOfSoftware];
+  return (
+    definitions.types[softwareReleaseType]?.properties.includes(releaseOfSoftware) === true &&
+    relation?.targets?.includes(softwareApplicationType) === true &&
+    relation.relation?.inverse === 'rezics:softwareReleases'
+  );
+}
+
 /** One authorized inverse window, retaining native order and continuation on sparse pages. */
 export async function readSoftwareReleaseHistory(
   client: KernelClient,
@@ -200,14 +209,7 @@ export async function readSoftwareReleaseHistory(
   options: ReadOptions & { cursor?: string } = {},
 ): Promise<SoftwareHistory> {
   const { subject } = read;
-  const relation = definitions.properties[releaseOfSoftware];
-  if (
-    read.account ||
-    softwareReadingKind(definitions, subject.type) !== 'application' ||
-    !definitions.types[softwareReleaseType]?.properties.includes(releaseOfSoftware) ||
-    !relation?.targets?.includes(softwareApplicationType) ||
-    relation.relation?.inverse !== 'rezics:softwareReleases'
-  )
+  if (read.account || softwareReadingKind(definitions, subject.type) !== 'application' || !historyAdmitted(definitions))
     return { state: 'unsupported' };
   const { cursor } = options;
   if (cursor !== undefined && !validCursor(cursor)) return { state: 'restart' };
@@ -255,10 +257,14 @@ export function projectSoftwareReleaseHistory(
     limit?: number | undefined;
   },
 ): SoftwareHistory {
+  if (!historyAdmitted(definitions)) return { state: 'unsupported' };
   if (status === 400 && cursor !== undefined) return { state: 'restart' };
   if (status !== 200) return { state: concealed(status) ? 'withheld' : 'unavailable' };
   if (
     !uuid.test(application) ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > softwareHistoryLimit ||
     !record(body) ||
     !Array.isArray(body.links) ||
     body.links.length > limit ||
