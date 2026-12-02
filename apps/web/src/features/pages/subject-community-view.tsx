@@ -396,13 +396,18 @@ export function SubjectCommunityRegion({
         : undefined;
   const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
   const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
+  const nativeReviewTotal = region.state === 'ready' ? region.reviewTotal : undefined;
   const knownReviewTotal =
-    !region.request?.reviewQuery && region.request?.place === PAGE_GLOBAL_CONTEXT ? audience?.reviewTotal : undefined;
+    nativeReviewTotal?.state === 'exact'
+      ? nativeReviewTotal.value
+      : nativeReviewTotal === undefined && !region.request?.reviewQuery && region.request?.place === PAGE_GLOBAL_CONTEXT
+        ? audience?.reviewTotal
+        : undefined;
   const count =
     bookReviews && !region.request?.cursor && threads.length > 0
       ? knownReviewTotal !== undefined && knownReviewTotal >= threads.length
         ? { relation: 'exact' as const, value: knownReviewTotal }
-        : communityWindowCount(threads.length, next)
+        : communityWindowCount(threads.length, next, nativeReviewTotal)
       : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;

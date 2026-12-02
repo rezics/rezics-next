@@ -32,7 +32,7 @@ import { buildShowcaseManifest, showcaseDigest } from '../src/dev-fixtures/showc
 
 function tables(parents: string[], categories: Record<string, string>): CrossMediaTables {
   const records: Record<string, Record<string, unknown>[]> = {
-    tags_vn: [{ tag: 'g1', vid: 'v2002', vote: '3', spoiler: '1', ignore: 'f', lie: 'f' }],
+    tags_vn: [{ tag: 'g1', vid: 'v2002', uid: null, vote: '3', spoiler: '1', ignore: 'f', lie: 'f' }],
     tags: parseAuthoredVndbCopy(
       'tags',
       'id\tcat\tdefaultspoil\tsearchable\tapplicable\tname\talias\tdescription',

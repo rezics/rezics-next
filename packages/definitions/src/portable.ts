@@ -92,6 +92,16 @@ export type RelationDefinition = {
   filter?: string | string[];
   slotKey?: string;
 };
+/** Native Concept classification candidates compete only for the same target. */
+export function isTargetSlottedClassification(
+  property: string,
+  relation: Pick<RelationDefinition, 'group'> | undefined,
+): boolean {
+  return (
+    relation?.group === 'classification' &&
+    (property === 'schema:genre' || property === 'schema:keywords' || property === 'wdt:P106')
+  );
+}
 export type RelationDirection = 'forward' | 'inverse';
 export type ReleasedRelationQualifierMeaning = {
   id: string;

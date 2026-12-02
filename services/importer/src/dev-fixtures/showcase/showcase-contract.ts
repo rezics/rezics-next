@@ -33,6 +33,8 @@ export const showcaseLimits = Object.freeze({
   candidates: 8192,
   vocabulary: 512,
   candidatesPerRecord: 128,
+  // 256 selected direct memberships and up to 256 independently cited weights.
+  vndbTagCandidatesPerWork: 512,
   reviewPage: 100,
   omissions: 320,
 });

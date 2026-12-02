@@ -2218,6 +2218,8 @@ interface follows that delivery. Catalogue inspection requires `moderation:read_
 Use newest-first native keyset pages of at most 50 reports, without board traversal or browser refill.
 Keep submitted evidence separate from currently readable Subject content. Reuse native dismissal and Semantic's
 existing Subject visibility/takedown operations; never offer a Content appeal for a catalogue sanction.
+An admitted pending report can be dismissed even when its Subject is unavailable to the ordinary reader.
+Dismissal uses the exact selected report ID and repeats Global `moderation:takedown` checks at the native command.
 An actioned report stays actioned after restoration. Private-reader retirement clears evidence and action drafts
 on viewer or credential replacement; uncertain writes retain their original intent and idempotency key for
 explicit recovery. A denied queue stays concealed and a dependency failure offers explicit retry.

@@ -907,9 +907,9 @@ admission it checks that restoring the edge waits on the hold, then conflicts wi
 
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 
-Decision: a Person's released `wdt:P106` occupation targeting exactly `skos:Concept` is admitted as a native relation; other classification statements remain descriptive facts.
+The released Concept-valued `schema:genre`, `schema:keywords` and Person `wdt:P106` properties use target slots. Each Concept has its own bounded candidate selection, so a Work can have hundreds of independently reviewed labels. Classifications such as platform and Concept-to-Scheme membership retain their descriptive property slots.
 
-The per-subject cap of 512 applies to descriptive facts, including labels, descriptions, aliases, classifications and every other non-relation statement. A statement is a relation when its property in the release used to write it declares a group of `order`, `derivation`, `world`, `membership`, `association`, `credit` or `appearance`, or is the declared Person occupation exception above. Relation statements do not count toward that cap. The per-command limit remains 512 facts, so large casts are written across commands.
+The per-subject cap of 512 applies to descriptive facts, including labels, descriptions, aliases, classifications and every other non-relation statement. A statement is a relation when its property in the release used to write it declares a group of `order`, `derivation`, `world`, `membership`, `association`, `credit` or `appearance`, or is one of the Concept-targeted classifications above. Relation statements do not count toward that cap. The per-command limit remains 512 facts, so large casts are written across commands.
 
 Relations retain ordinary candidates, Context acceptance/adoption, revisions, disputes, references and history.
 Slots use `(subject, property, target)` plus an optional `relation.slotKey` item qualifier
