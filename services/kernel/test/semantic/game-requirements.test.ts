@@ -86,7 +86,11 @@ test('exact game requirements compile, validate and round trip through the ordin
       expect((read.body.subject as Subject).statements[minimum]).toBeUndefined();
       expect((read.body.subject as Subject).statements[recommended]).toBeUndefined();
     }
-    for (const holder of [work, addOn]) {
+    const rejected: { kind: string; status: number; code: unknown }[] = [];
+    for (const [kind, holder] of [
+      ['work', work],
+      ['add-on', addOn],
+    ] as const) {
       const response = await fixture.request(
         'editor',
         'POST',
@@ -94,18 +98,18 @@ test('exact game requirements compile, validate and round trip through the ordin
         { statement: correction },
         discoveryKey(),
       );
-      expect(response.status).toBe(422);
+      rejected.push({ kind, status: response.status, code: response.body.code });
     }
 
     const invalid = [
-      { ...initial, value: { type: 'somevalue' } },
-      { ...initial, qualifiers: [] },
-      { ...initial, qualifiers: [measured('+1'), measured('+2')] },
-      { ...initial, qualifiers: [measured('+0')] },
-      { ...initial, references: [] },
-      { ...initial, value: { type: 'value', content: work.id } },
-    ];
-    for (const statement of invalid) {
+      ['unknown platform', { ...initial, value: { type: 'somevalue' } }],
+      ['no components', { ...initial, qualifiers: [] }],
+      ['duplicate component', { ...initial, qualifiers: [measured('+1'), measured('+2')] }],
+      ['zero memory', { ...initial, qualifiers: [measured('+0')] }],
+      ['no references', { ...initial, references: [] }],
+      ['wrong platform type', { ...initial, value: { type: 'value', content: work.id } }],
+    ] as const;
+    for (const [kind, statement] of invalid) {
       const proposed = await fixture.request(
         'editor',
         'POST',
@@ -113,7 +117,7 @@ test('exact game requirements compile, validate and round trip through the ordin
         { statement },
         discoveryKey(),
       );
-      expect(proposed.status, JSON.stringify(proposed.body)).toBe(422);
+      rejected.push({ kind: `propose: ${kind}`, status: proposed.status, code: proposed.body.code });
       const created = await fixture.request(
         'editor',
         'POST',
@@ -125,8 +129,15 @@ test('exact game requirements compile, validate and round trip through the ordin
         },
         discoveryKey(),
       );
-      expect(created.status, JSON.stringify(created.body)).toBe(422);
+      rejected.push({ kind: `create: ${kind}`, status: created.status, code: created.body.code });
     }
+    expect(rejected).toEqual(
+      ['work', 'add-on', ...invalid.flatMap(([kind]) => [`propose: ${kind}`, `create: ${kind}`])].map((kind) => ({
+        kind,
+        status: 400,
+        code: 'invalid_request',
+      })),
+    );
   } finally {
     await fixture.close();
   }
