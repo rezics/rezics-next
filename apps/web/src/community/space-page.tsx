@@ -9,7 +9,7 @@ import { RealmCommunityBoards } from './realm-community/boards';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmCommunityTags } from './realm-community/tags';
 import { RealmCommunityPolls } from './realm-community/polls';
-import { useOperationAdmission } from '../kernel/exposure';
+import { usePollDirectoryAdmission } from './realm-community/polls-admission';
 import { RealmViewNavigation } from './realm-community/view-navigation';
 import { realmVisit, realmViewHref } from './realm-community/views';
 import { CommunitySectionNavigation } from './realm-community/navigation';
@@ -687,7 +687,7 @@ function SpaceHome({
   const showCommunity = presentationCurrent && page.realm && page.realm.presentation?.state !== 'hidden';
   const showViews = Boolean(visit && showCommunity);
   const currentView = showViews ? visit?.view : undefined;
-  const pollAdmission = useOperationAdmission('thread.list_polls');
+  const pollAdmission = usePollDirectoryAdmission(showViews);
   const readingSchedule = showCommunity && managementReader ? page.realm?.readingSchedule : undefined;
   const scheduleHead = page.realm?.nativeSource?.realm.headRevisionId;
   const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
