@@ -1988,6 +1988,23 @@ The private choice stays in the ballot row. History applies its native minimizat
 and event. Permanent opening erasure clears the question and option targets. Restorable deletion preserves the
 poll for a later authorized restore.
 
+### Realm poll directory
+
+`GET /v1/realms/{realmId}/polls` lists open or closed polls whose discussion, opening, Board, Realm and Space
+are currently public. The caller must also retain Realm read authority and an exact `gate:community_poll_directory`
+platform grant. The response has no tally, choices, voter data or total. A sealed viewer-, Realm-, status- and
+limit-bound cursor resumes the directory when the bounded source window includes another visible result. The
+existing Thread remains the voting and closing destination.
+
+### Cost for the Realm poll directory
+
+- Touches: one Realm-scoped poll-index range, current opening and Board disclosure for the bounded candidate page,
+  and current Realm and platform authority.
+- Bound: one keyset page with at most 20 results and 41 raw keys. No tally, document body or earlier page is read.
+  Closed time and deadline use the poll's native opening rules.
+- Growth check: compare first, deep, denied and sparse pages while growing unrelated Realms and withdrawn
+  sources at three scales. Native growth evidence remains pending.
+
 ## Reviews
 
 Global Context may hold several reviews boards, and a Realm one.
@@ -4433,6 +4450,28 @@ released before another home or disclosure work. Generation/revision/native home
 and disclosure dependencies are rechecked after pages; changes refuse the page. Deadlines
 and exact LeafOptions reach both capabilities; bigint positions and epochs remain lossless.
 Production lifecycle registration belongs to live maintenance.
+
+### Realm discussion tags
+
+`GET /v1/realms/{realmId}/threadTags` requires current Realm read authority and the exact `gate:realm_thread_tags`
+platform grant. It projects explicit published discussion opening references to current public terminal `skos:Concept`
+Subjects. Replies, prose mentions, other Subject types, redirected references and private opening or container data
+supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
+The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
+Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
+The response may include a count for a fully examined tag group. Selection uses the exact tag and Realm, including
+when the tag is outside the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
+
+### Cost for Realm discussion tags
+
+- Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
+  exact Board and opening metadata, and current Realm and platform authority.
+- Bound: eight directory keys including lookahead, six count witnesses plus one lookahead per key, and twelve selected
+  discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
+  disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
+  never read.
+- Growth check: vary unrelated Realms, unrelated tags and hidden or withdrawn source rows while holding the requested
+  keyset fixed. Measure native index work for first, deep, sparse and denied reads at three scales. Evidence is pending.
 
 ## Realm Subject live lifecycle and ancestor observations
 

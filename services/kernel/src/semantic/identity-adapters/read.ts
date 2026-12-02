@@ -20,3 +20,4 @@ export type {
   IdentityRatingReviewUnavailableReason,
   IdentityRepairEvidence,
 } from './identity-epoch-read.ts';
+export { readConceptSubjectIds } from './concept-subject-ids.ts';

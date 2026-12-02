@@ -2,12 +2,15 @@ WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :thread_id::uuid AS thread_id, :question::text AS question,
          :closes_at::nullable(timestamptz) AS closes_at, :choices::jsonb AS choices
 ), new_poll AS (
-  INSERT INTO content.community_poll (route, thread_id, question, closes_at)
-  SELECT i.route, i.thread_id, i.question, i.closes_at
+  INSERT INTO content.community_poll (route, thread_id, question, closes_at, realm_id, directory_published)
+  SELECT i.route, i.thread_id, i.question, i.closes_at, b.realm_id,
+         b.realm_id IS NOT NULL AND t.visibility = 'published' AND opening.visibility = 'published'
   FROM input i
   JOIN content.thread t ON (t.route, t.thread_id) = (i.route, i.thread_id)
   JOIN content.post opening ON (opening.route, opening.thread_id, opening.post_id) =
     (t.route, t.thread_id, t.first_post_id)
+  JOIN content.board b ON (b.route, b.board_id) =
+    (get_byte(uuid_send(t.board_id), 10) * 256 + get_byte(uuid_send(t.board_id), 11), t.board_id)
   WHERE opening.availability = 'available' AND NOT opening.author_erased
     AND opening.visibility IN ('published', 'protected')
     AND t.kind = 'discussion' AND t.availability = 'available' AND t.visibility IN ('published', 'protected')
