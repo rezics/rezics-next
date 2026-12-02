@@ -247,7 +247,7 @@ export const ReporterUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const list = await inboxNoticeList(canvasElement);
     await reportNoticeDestination(list);
-    await expect(list.queryByText(m.inbox_unavailable_item())).toBeNull();
+    await expect(within(list).queryByText(m.inbox_unavailable_item())).toBeNull();
   },
 };
 
