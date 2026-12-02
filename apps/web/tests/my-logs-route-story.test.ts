@@ -1,11 +1,16 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createKernelClient } from '@rezics/client';
+import * as start from '../.storybook/react-start';
 import { storyViewerId } from '../src/kernel/fake';
 import { myLogsStoryActivity, routes, setMyLogsStory } from '../src/kernel/fake/my-logs';
 import { loadMyPublishedLogs } from '../src/library/logs-read';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
+
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
+afterAll(() => mock.restore());
 
 const authorization = 'Bearer current-owner-token';
 const env = {
@@ -59,7 +64,7 @@ function transport() {
   return { client, calls };
 }
 
-test('signed-out and restarted-empty stories enter the actual history route', () => {
+test('signed-out and restarted-empty stories enter the actual history route', async () => {
   const logs = source('../src/stories/library-my-logs.stories.tsx');
   const phone = source('../src/stories/published-log-history-phone.stories.tsx');
   const signedOut = logs.slice(logs.indexOf('export const SignedOut'));
@@ -67,9 +72,25 @@ test('signed-out and restarted-empty stories enter the actual history route', ()
   expect(signedOut).toContain('myLogsStoryActivity().listReads');
   expect(signedOut).toContain('`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/library/logs`)}`');
   expect(signedOut).not.toContain('MyLogsPageView');
-  expect(source('../src/session/guard.ts')).toContain(
-    'href: `/auth/sign-in?return_to=${encodeURIComponent(url.pathname + url.search)}`',
-  );
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { Route } = await import('../src/routes/library/logs');
+  const { requireSignedIn } = await import('../src/session/guard');
+  const { sessionQuery } = await import('../src/session/query');
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const publicHref = '/fr/library/logs?cursor=expired-epoch';
+  queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+  try {
+    expect(Route.options.beforeLoad).toBe(requireSignedIn);
+    await expect(requireSignedIn({ context: { queryClient }, location: { publicHref } })).rejects.toMatchObject({
+      options: {
+        href: `/auth/sign-in?return_to=${encodeURIComponent(publicHref)}`,
+        statusCode: 302,
+        reloadDocument: true,
+      },
+    });
+  } finally {
+    queryClient.clear();
+  }
   const restartedEmpty = phone.slice(
     phone.indexOf('export const RestartedEmpty'),
     phone.indexOf('export const SignedOutRecovery'),
