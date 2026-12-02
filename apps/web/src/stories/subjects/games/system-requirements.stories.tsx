@@ -64,9 +64,8 @@ export const WorkReleaseFilter: Story = {
   args: { scenario: 'work' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const filter = await canvas.findByRole<HTMLSelectElement>('combobox');
-    const linux = [...filter.options].find((option) => option.text === 'Linux');
-    await userEvent.selectOptions(filter, linux!);
+    const filter = await canvas.findByRole('combobox');
+    await userEvent.selectOptions(filter, within(filter).getByRole('option', { name: 'Linux' }));
     await expect(canvas.getByRole('link', { name: 'Harbour standalone release' })).toHaveAttribute(
       'href',
       expect.stringContaining('/requirements'),

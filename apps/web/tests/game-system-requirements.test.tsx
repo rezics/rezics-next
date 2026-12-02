@@ -96,6 +96,7 @@ test('mounted release and work sections support filtering, sparse evidence and e
     );
     await filter('Linux');
     expect(host.textContent).toContain('4 GiB');
+    expect(host.textContent).toContain('20 GB');
     expect(host.textContent).not.toContain('16 GiB');
     await act(async () => root.render(release(sparse)));
     expect(host.textContent).toContain(copy.emptyRelease);

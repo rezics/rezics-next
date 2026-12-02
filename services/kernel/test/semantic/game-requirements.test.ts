@@ -95,7 +95,7 @@ test('exact game requirements compile, validate and round trip through the ordin
       expect(response.status).toBe(422);
     }
 
-    const invalid: StatementInput[] = [
+    const invalid = [
       { ...initial, value: { type: 'somevalue' } },
       { ...initial, qualifiers: [] },
       { ...initial, qualifiers: [measured('+1'), measured('+2')] },
