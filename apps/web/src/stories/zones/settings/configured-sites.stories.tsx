@@ -1,7 +1,11 @@
 import type { Meta } from '@storybook/react-vite';
 import { editions, zoneEditionDirectoryPath } from '../../../kernel/fake/zone-static-editions';
 import { exploreZonePreviewId } from '../../../kernel/fake/zone-explore';
-import { configuredStaticZoneHomeFake, staticZoneHomeFake } from '../../../zones/static-fakes';
+import {
+  configuredStaticEmptyFake,
+  configuredStaticZoneHomeFake,
+  staticZoneHomeFake,
+} from '../../../zones/static-fakes';
 import { SiltglassEncyclopedia } from '../../work-encyclopedia/siltglass-encyclopedia';
 import { archiveZone, readSiltglassPage } from '../../work-encyclopedia/siltglass-fixture';
 import { installRoutedZoneFixture } from './routed-fixture';
@@ -27,6 +31,16 @@ const tideglass = { id: configuredStaticZoneHomeFake.zone.id };
 const siltglass = { id: archiveZone.id, recordedPage: readSiltglassPage };
 
 export const TideglassAtlas = settingsStory(tideglass);
+export const QuietCabinet = {
+  ...settingsStory({ id: configuredStaticEmptyFake.zone.id }),
+  parameters: {
+    docs: {
+      description: {
+        story: 'Quiet Cabinet has saved names and a home route with an intentionally empty page composition.',
+      },
+    },
+  },
+};
 export const FieldNotes = settingsStory({ id: staticZoneHomeFake.zone.id });
 export const SiltglassArchive = {
   render: () => (
