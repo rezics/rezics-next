@@ -1834,6 +1834,32 @@ $$;
 
 
 --
+-- Name: refresh_community_poll_directory(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.refresh_community_poll_directory() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- A Thread and its opening are co-routed. Board publication remains a read-time parent check.
+  UPDATE content.community_poll p
+  SET directory_published = t.visibility = 'published' AND t.availability = 'available'
+    AND opening.visibility = 'published' AND opening.availability = 'available' AND NOT opening.author_erased
+  FROM content.thread t
+  JOIN content.post opening ON (opening.route, opening.thread_id, opening.post_id) =
+    (t.route, t.thread_id, t.first_post_id)
+  WHERE (p.route, p.thread_id) = (NEW.route, NEW.thread_id)
+    AND (p.route, p.thread_id) = (t.route, t.thread_id)
+    AND p.realm_id IS NOT NULL AND p.question IS NOT NULL
+    AND p.directory_published IS DISTINCT FROM
+      (t.visibility = 'published' AND t.availability = 'available' AND opening.visibility = 'published'
+        AND opening.availability = 'available' AND NOT opening.author_erased);
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: register_hosted_publication_retention_pending(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -2349,6 +2375,9 @@ CREATE TABLE content.community_poll (
     question text,
     closes_at timestamp with time zone,
     closed_at timestamp with time zone,
+    realm_id uuid,
+    directory_published boolean DEFAULT false NOT NULL,
+    directory_ends_at timestamp with time zone GENERATED ALWAYS AS (COALESCE(LEAST(closed_at, closes_at), 'infinity'::timestamp with time zone)) STORED,
     CONSTRAINT community_poll_question_check CHECK ((((char_length(question) >= 1) AND (char_length(question) <= 500)) AND (btrim(question) <> ''::text)))
 );
 
@@ -7670,6 +7699,13 @@ CREATE INDEX catalogue_report_candidate_page_idx ON content.catalogue_report_can
 
 
 --
+-- Name: community_poll_public_directory; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX community_poll_public_directory ON content.community_poll USING btree (realm_id, directory_ends_at DESC, thread_id DESC) WHERE ((realm_id IS NOT NULL) AND directory_published AND (question IS NOT NULL));
+
+
+--
 -- Name: conversation_activity_board_frontier_pending_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -8952,6 +8988,13 @@ CREATE TRIGGER post_publication_authority AFTER INSERT OR DELETE OR UPDATE OF vi
 
 
 --
+-- Name: post post_refresh_community_poll_directory; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER post_refresh_community_poll_directory AFTER UPDATE OF visibility, availability, author_erased ON content.post FOR EACH ROW WHEN (((new.reply_to_post_id IS NULL) AND ((new.visibility IS DISTINCT FROM old.visibility) OR (new.availability IS DISTINCT FROM old.availability) OR (new.author_erased IS DISTINCT FROM old.author_erased)))) EXECUTE FUNCTION content.refresh_community_poll_directory();
+
+
+--
 -- Name: post post_restored_hosted_locator; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -9103,6 +9146,13 @@ CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXEC
 --
 
 CREATE TRIGGER thread_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, availability, board_id, first_post_id ON content.thread FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+
+--
+-- Name: thread thread_refresh_community_poll_directory; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER thread_refresh_community_poll_directory AFTER UPDATE OF visibility, availability ON content.thread FOR EACH ROW WHEN (((new.kind = 'discussion'::text) AND ((new.visibility IS DISTINCT FROM old.visibility) OR (new.availability IS DISTINCT FROM old.availability)))) EXECUTE FUNCTION content.refresh_community_poll_directory();
 
 
 --

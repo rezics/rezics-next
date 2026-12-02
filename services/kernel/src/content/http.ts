@@ -8,6 +8,7 @@ import { contentDeclaration } from './register.ts';
 import { hostedChapterRoutes } from './hosted-chapters-routes.ts';
 import { knowledgeRoutes } from './knowledge-routes.ts';
 import { revisionDisclosureRoutes } from './revision-disclosure-routes.ts';
+import { communityPollDirectoryRoutes } from './community-poll-directory-routes.ts';
 import { NATIVE_CONTENT_ACTIONS } from './actions.ts';
 
 /** Explicit operands for Content's HTTP surface. The trusted kernel composition constructs each object; no
@@ -26,6 +27,7 @@ export function mountContentHttp(
   app: Parameters<typeof subjectReactionRoutes>[0],
   dependencies: ContentHttpDependencies,
 ) {
+  communityPollDirectoryRoutes(searched, dependencies.content);
   const chapters = hostedChapterRoutes(contentRoutes(searched, dependencies.content), dependencies.content);
   const knowledge = knowledgeRoutes(chapters, dependencies.content);
   const content = revisionDisclosureRoutes(knowledge, dependencies.content);
@@ -37,6 +39,7 @@ export function mountContentHttp(
 
 /** The route surface Content contributes to the kernel's composed type. */
 export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
+  ReturnType<typeof communityPollDirectoryRoutes> &
   ReturnType<typeof hostedChapterRoutes> &
   ReturnType<typeof revisionDisclosureRoutes> &
   ReturnType<typeof knowledgeRoutes> &

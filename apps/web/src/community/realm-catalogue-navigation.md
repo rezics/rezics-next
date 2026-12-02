@@ -29,6 +29,14 @@ Opening a subject from catalogue results retains the exact query, filter, facets
 selection in its Search return. The Subject Connections action restores the results on the same page.
 Invalid, non-Realm, cross-locale, private or oversized Search URLs do not become in-page returns.
 
+## Realm poll discovery
+
+Polls appears with current `thread.list_polls` admission and uses the same Realm view on the Realm and canonical
+Space routes. The status and continuation use `pollStatus` and `pollCursor`. Opening a result lands at the existing
+Thread poll. The Thread offers a return only when its current Board belongs to the directory Realm and the reader
+retains the platform grant. That return restores the exact status and cursor. Catalogue Search uses its own return
+allowlist and cursor.
+
 ## Rating meaning and unavailable seams
 
 Decision: RealmHome provides no authorized rating choices or readiness, so rating discovery opens

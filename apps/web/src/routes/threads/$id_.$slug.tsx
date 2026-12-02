@@ -131,6 +131,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
             ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
           },
           deps.boardReturn,
+          deps.pollReturn,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -155,6 +156,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
             ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
           },
           deps.boardReturn,
+          deps.pollReturn,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -171,6 +173,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           mode === 'anonymous' &&
           deps.cursor === undefined &&
           deps.post === undefined &&
+          deps.pollReturn === undefined &&
           page.thread.availability === 'available' &&
           page.thread.firstPost.availability === 'available',
       };
@@ -321,7 +324,7 @@ function ThreadPage() {
   const id = Route.useParams().id;
   const slug = Route.useParams().slug;
   const search = threadSearch(Route.useSearch());
-  const { cursor, post, boardReturn } = search;
+  const { cursor, post, boardReturn, pollReturn } = search;
   const locale = getLocale();
   const resume = threadLocation(
     locale,
@@ -333,6 +336,7 @@ function ThreadPage() {
       ...(search.historyRevision ? { revisionId: search.historyRevision } : {}),
     },
     boardReturn,
+    pollReturn,
   );
   const returnTo = location.hash.replace(/^#/, '') === 'reply' ? `${resume.split('#')[0]}#reply` : resume;
   const routeSearch = JSON.stringify(location.search);
@@ -634,6 +638,7 @@ function ThreadPage() {
         post,
         { token: search.historyReturn, revisionId: search.historyRevision },
         boardReturn,
+        pollReturn,
       );
       if (!current()) throw new Error('Thread reader changed');
       accepted = true;

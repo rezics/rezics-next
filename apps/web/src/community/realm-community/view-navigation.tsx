@@ -8,6 +8,7 @@ const viewLabels = {
   home: () => m.nav_home(),
   categories: () => m.realm_view_categories(),
   tags: () => m.realm_view_tags(),
+  polls: () => m.realm_view_polls(),
   catalogue: () => m.realm_view_catalogue(),
   publications: () => m.realm_view_publications(),
   about: () => m.realm_view_about(),
@@ -18,11 +19,13 @@ export function RealmViewNavigation({
   view,
   path,
   settings,
+  polls,
   current,
 }: {
   view: RealmView;
   path: string;
   settings: boolean;
+  polls: boolean;
   current: () => boolean;
 }) {
   const navigate = useNavigate();
@@ -32,7 +35,7 @@ export function RealmViewNavigation({
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-border pb-2 sm:gap-x-2"
     >
       {realmViews
-        .filter((item) => item !== 'settings' || settings)
+        .filter((item) => (item !== 'settings' || settings) && (item !== 'polls' || polls))
         .map((item) => {
           const href = realmViewHref(path, item);
           return (

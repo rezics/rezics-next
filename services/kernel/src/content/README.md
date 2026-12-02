@@ -1977,6 +1977,23 @@ The private choice stays in the ballot row. History applies its native minimizat
 and event. Permanent opening erasure clears the question and option targets. Restorable deletion preserves the
 poll for a later authorized restore.
 
+### Realm poll directory
+
+`GET /v1/realms/{realmId}/polls` lists open or closed polls whose discussion, opening, Board, Realm and Space
+are currently public. The caller must also retain Realm read authority and an exact `gate:community_poll_directory`
+platform grant. The response has no tally, choices, voter data or total. A sealed viewer-, Realm-, status- and
+limit-bound cursor resumes the directory when the bounded source window includes another visible result. The
+existing Thread remains the voting and closing destination.
+
+### Cost for the Realm poll directory
+
+- Touches: one Realm-scoped poll-index range, current opening and Board disclosure for the bounded candidate page,
+  and current Realm and platform authority.
+- Bound: one keyset page with at most 20 results and 41 raw keys. No tally, document body or earlier page is read.
+  Closed time and deadline use the poll's native opening rules.
+- Growth check: compare first, deep, denied and sparse pages while growing unrelated Realms and withdrawn
+  sources at three scales. Native growth evidence remains pending.
+
 ## Reviews
 
 Global Context may hold several reviews boards, and a Realm one.
