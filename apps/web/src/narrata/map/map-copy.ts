@@ -1,0 +1,49 @@
+import type { NarrataMapChoiceStatus, NarrataMapStatus } from './map-model';
+
+export interface NarrataMapLabels {
+  readonly back: string;
+  readonly choices: string;
+  readonly close: string;
+  readonly drillDown: string;
+  readonly empty: string;
+  readonly fitView: string;
+  readonly mapControls: string;
+  readonly openChapter: string;
+  readonly related: string;
+  readonly zoomIn: string;
+  readonly zoomOut: string;
+  readonly status: Readonly<Record<NarrataMapStatus, string>>;
+  readonly choiceStatus: Readonly<Record<NarrataMapChoiceStatus, string>>;
+}
+
+export function narrataMapLabels(locale: string): NarrataMapLabels {
+  const t = (en: string, zh: string, tw: string) => (locale === 'zh-Hans' ? zh : locale === 'zh-Hant' ? tw : en);
+  return {
+    back: t('Back to previous map', '返回上一级地图', '返回上一層地圖'),
+    choices: t('Choices', '选项', '選項'),
+    close: t('Close details', '关闭详情', '關閉詳細資料'),
+    drillDown: t('Open detailed map', '打开详细地图', '開啟詳細地圖'),
+    empty: t('There are no chapters to show yet.', '暂时没有可显示的章节。', '目前沒有可顯示的章節。'),
+    fitView: t('Fit map to view', '显示整张地图', '顯示整張地圖'),
+    mapControls: t('Map controls', '地图控件', '地圖控制項'),
+    openChapter: t('Open chapter', '打开章节', '開啟章節'),
+    related: t('Connected points', '相连节点', '相連節點'),
+    zoomIn: t('Zoom in', '放大', '放大'),
+    zoomOut: t('Zoom out', '缩小', '縮小'),
+    status: {
+      visited: t('Visited', '已访问', '已造訪'),
+      ending: t('Ending reached', '已达成结局', '已達成結局'),
+      chapter: t('Chapter', '章节', '章節'),
+      group: t('Group', '分组', '分組'),
+      section: t('Section', '分区', '分區'),
+      boundary: t('Outside this section', '在此分区之外', '在此分區之外'),
+    },
+    choiceStatus: {
+      taken: t('Taken', '已选择', '已選擇'),
+      available: t('Available', '可选择', '可選擇'),
+      unavailable: t('Unavailable', '不可选择', '無法選擇'),
+    },
+  };
+}
+
+export const defaultNarrataMapLabels = narrataMapLabels('en');

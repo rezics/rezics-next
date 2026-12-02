@@ -30,6 +30,7 @@ const settingsReturnSections = new Set([
 ]);
 
 const signedInPaths = [
+  /^\/books\/[^/]+\/play(?:\/|$)/,
   /^\/collections\/[^/]+\/publish(?:\/|$)/,
   /^\/(?:drafts|operations|studio)(?:\/|$)/,
   /^\/boards\/[^/]+\/moderation(?:\/|$)/,

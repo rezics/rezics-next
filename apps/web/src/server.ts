@@ -475,6 +475,16 @@ async function fetchRequest(request: Request): Promise<Response> {
     );
   }
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname.startsWith('/api/narrata/')) {
+    const limited = await limitRead(request, env as typeof env & ReadRateLimitEnv, `narrata:${readLimitKey(request)}`);
+    if (limited) return limited;
+    try {
+      const { narrataReaderResponse } = await import('./narrata/reader.server');
+      return await narrataReaderResponse(request, env);
+    } catch (error) {
+      return problemResponse(error, { 'cache-control': 'private, no-store' });
+    }
+  }
   if (url.pathname === hostedEpubPath) {
     const refused = await limitRead(
       request,

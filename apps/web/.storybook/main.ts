@@ -185,6 +185,7 @@ const config: StorybookConfig = {
         '@rezics/composition > typebox',
         '@rezics/composition > @noble/hashes/sha2.js',
         '@rezics/composition > @noble/hashes/utils.js',
+        '@xyflow/react',
         ...(development
           ? [
               ...webViteWalkClientOptimizeDeps.include,

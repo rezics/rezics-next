@@ -15,6 +15,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { narrataPlayLabel } from '../narrata/book';
 
 /** The books_ segment keeps the localized reader URL while mounting it beside the Book catalogue. */
 export const Route = createFileRoute('/books_/$id/read')({
@@ -84,6 +86,13 @@ function BookReaderRoute() {
   return (
     <>
       {downloads}
+      {visit.state === 'ready' && visit.narrataPlayHref ? (
+        <div className="mx-auto max-w-3xl px-4 pt-4">
+          <a className={buttonVariants({ variant: 'outline' })} href={visit.narrataPlayHref}>
+            {narrataPlayLabel(locale)}
+          </a>
+        </div>
+      ) : null}
       <HostedBookVisitView
         visit={visit}
         navigation={navigation}
