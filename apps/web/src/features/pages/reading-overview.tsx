@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, type ReactNode } from 'react';
 import { platformRegistry } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
@@ -120,9 +121,9 @@ export function ReadingOverviewSections({ children }: { children?: ReactNode }) 
 export function ReadingOverviewTools({ children, locale }: { children?: ReactNode; locale: string }) {
   return (
     <details data-slot="reading-overview-tools" className="group min-w-0 border-t border-border pt-5">
-      <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="no-underline flex cursor-pointer items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.subject_details({}, { locale: locale as never })}
-      </summary>
+      </NativeDisclosureSummary>
       <div className="min-w-0 space-y-6 pt-5 [overflow-wrap:anywhere]">{children}</div>
     </details>
   );

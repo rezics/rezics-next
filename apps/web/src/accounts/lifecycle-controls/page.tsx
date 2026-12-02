@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import {
   useCallback,
@@ -36,9 +37,9 @@ const identityLabel = (identity: DisplayIdentity) =>
 function AccountDetails({ accountId }: { accountId: string }) {
   return (
     <details>
-      <summary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
         {m.lifecycle_identity_details()}
-      </summary>
+      </NativeDisclosureSummary>
       <dl className="mt-2 flex flex-col gap-1">
         <dt className="text-sm text-muted-foreground">{m.lifecycle_account_id()}</dt>
         <dd className="select-all break-all font-mono text-sm">{accountId}</dd>
@@ -480,9 +481,9 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
           )}
           {locked && <p>{m.lifecycle_locked()}</p>}
           <details>
-            <summary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
               {m.lifecycle_operation_details()}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="mt-2 flex flex-col gap-3 text-sm">
               <p>{m.lifecycle_operation_help()}</p>
               <dl className="flex flex-col gap-1">
@@ -525,9 +526,9 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
         </div>
       </div>
       <details>
-        <summary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
           {m.lifecycle_technical_details()}
-        </summary>
+        </NativeDisclosureSummary>
         <div className="mt-2 flex flex-col gap-3 text-sm text-muted-foreground">
           <p>{m.lifecycle_protocol_help()}</p>
           <p>{m.lifecycle_availability_help()}</p>

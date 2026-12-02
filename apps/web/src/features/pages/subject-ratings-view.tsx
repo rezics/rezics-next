@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useState, type ContextType, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -37,7 +38,7 @@ import type { SubjectRatingFormHint } from './rating-actions';
 import { OverviewSection } from './overview-section';
 
 const summaryClass =
-  'hitbox-y-[8px] list-item list-inside min-h-7 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'hitbox-y-[8px] min-h-7 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClass =
   'hitbox-[8px] inline-flex min-h-7 min-w-7 max-w-full items-center text-start text-sm font-medium whitespace-normal wrap-anywhere text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -422,7 +423,7 @@ export function RatingEvidence({
         />
       )}
       <details data-slot="rating-provenance" className="border-t text-sm">
-        <summary className={summaryClass}>{m.subject_ratings_provenance({}, options)}</summary>
+        <DisclosureSummary className={summaryClass}>{m.subject_ratings_provenance({}, options)}</DisclosureSummary>
         <div className="mt-4 space-y-3 pb-3 wrap-anywhere text-muted-foreground">
           {question && (
             <p data-slot="rating-question-revision">
@@ -549,7 +550,7 @@ function ImportedRatingSources({
               {m.subject_ratings_imported({ count: number(item.count), date: date(item.asOf) }, options)}
             </p>
             <details className="text-xs text-muted-foreground">
-              <summary className={summaryClass}>{m.rating_source_details({}, options)}</summary>
+              <DisclosureSummary className={summaryClass}>{m.rating_source_details({}, options)}</DisclosureSummary>
               <div className="mt-4 space-y-2 pb-2">
                 {item.sourceRecordId &&
                   (href ? (
@@ -660,7 +661,7 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
     ));
   return (
     <details data-slot="rating-comparisons" className="text-sm">
-      <summary className={summaryClass}>{m.subject_ratings_comparisons({}, options)}</summary>
+      <DisclosureSummary className={summaryClass}>{m.subject_ratings_comparisons({}, options)}</DisclosureSummary>
       <ul className="mt-3 grid gap-4 sm:grid-cols-2">{rows(initial)}</ul>
       {remaining.length > 0 && (
         <>

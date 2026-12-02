@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 
 type Excerpt = { text: string; complete: boolean };
@@ -38,30 +39,22 @@ export function SubjectPassage({
   if (excerpt.complete) return children;
   const options = { locale: locale as never };
   return (
-    <details
+    <NativeTextDisclosure
       data-slot="summary-disclosure"
-      className="group space-y-3"
-      {...(open === undefined ? {} : { open })}
-      {...(onOpenChange ? { onToggle: (event) => onOpenChange(event.currentTarget.open) } : {})}
-    >
-      <summary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4">
-        {excerpt.text && (
-          <span
-            lang={language}
-            className="mb-2 block max-w-prose text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere] group-open:hidden"
-          >
+      open={open}
+      onOpenChange={onOpenChange}
+      moreLabel={m.subject_summary_expand({}, options)}
+      lessLabel={m.subject_summary_collapse({}, options)}
+      preview={
+        excerpt.text ? (
+          <p lang={language} className="max-w-prose text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
             {excerpt.text}…
-          </span>
-        )}
-        <span className="text-sm font-medium text-primary underline underline-offset-4 group-open:hidden">
-          {m.subject_summary_expand({}, options)}
-        </span>
-        <span className="hidden text-sm font-medium text-primary underline underline-offset-4 group-open:inline">
-          {m.subject_summary_collapse({}, options)}
-        </span>
-      </summary>
+          </p>
+        ) : null
+      }
+    >
       {children}
-    </details>
+    </NativeTextDisclosure>
   );
 }
 

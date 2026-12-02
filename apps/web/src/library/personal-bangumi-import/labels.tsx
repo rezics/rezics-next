@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type {
@@ -500,7 +501,7 @@ export function BangumiLabelAdoption({
 
   return (
     <details className="rounded-md border p-4" data-bangumi-labels={ordinal}>
-      <summary className="cursor-pointer py-2 font-medium">{m.library_bangumi_label_adoption()}</summary>
+      <LibraryDisclosureSummary className="py-2">{m.library_bangumi_label_adoption()}</LibraryDisclosureSummary>
       <div className="space-y-4 pt-3">
         {staleCommand ? <p role="status">{m.library_bangumi_label_prior_command_pending()}</p> : null}
         {!current.pages.length ? <p className="text-sm">{m.library_bangumi_label_not_loaded()}</p> : null}

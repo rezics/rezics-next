@@ -229,7 +229,7 @@ export function ScreenEpisodeList({
                 retry();
               }}
             >
-              {m.correction_retry({}, o)}
+              {m.status_retry({}, o)}
             </button>
           ) : null}
         </div>

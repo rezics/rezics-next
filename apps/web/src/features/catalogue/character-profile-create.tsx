@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useId, useRef, useState, useLayoutEffect, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -894,7 +895,9 @@ function CharacterProfileCreateLive({
                   <>
                     <EditorFailure reason="stale" locale={locale} />
                     <details className="min-w-0 text-sm">
-                      <summary className="cursor-pointer">{m.catalogue_creation_technical_details({}, o)}</summary>
+                      <NativeDisclosureSummary className="cursor-pointer">
+                        {m.catalogue_creation_technical_details({}, o)}
+                      </NativeDisclosureSummary>
                       <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                         <code>{JSON.stringify(fact, null, 2)}</code>
                       </pre>
@@ -979,9 +982,9 @@ function CharacterProfileCreateLive({
           )}
           {!!failure.errors?.length && (
             <details className="min-w-0 text-sm">
-              <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+              <NativeDisclosureSummary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 {m.catalogue_creation_technical_details({}, o)}
-              </summary>
+              </NativeDisclosureSummary>
               <pre
                 tabIndex={0}
                 className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"

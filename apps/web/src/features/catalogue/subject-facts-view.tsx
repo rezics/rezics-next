@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
@@ -21,7 +22,8 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { FactRow, FactRows, FactValue } from '../pages/fact-rows';
+import { pageText } from '../pages/shared';
 import { subjectHref } from '../../subject/subject-href';
 import {
   CandidateReview,
@@ -155,23 +157,24 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
               <div className="min-w-0 text-base leading-relaxed">
                 <PartValue part={statement} read={read} locale={locale} />
               </div>
-              <dl className="min-w-0 space-y-2 text-sm">
-                {statement.qualifiers.map((part, index) => (
-                  <div key={index} className="min-w-0 space-y-1">
-                    <dt
-                      className="text-muted-foreground"
-                      lang={pageText(read.release.properties[part.property.id]?.labels, locale).lang}
-                    >
-                      {pageText(read.release.properties[part.property.id]?.labels, locale).text ||
-                        m.subject_value_unlabelled({}, o)}
-                      :{' '}
-                    </dt>
-                    <dd className="min-w-0">
-                      <PartValue part={part} read={read} locale={locale} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              {!!statement.qualifiers.length && (
+                <FactRows>
+                  {statement.qualifiers.map((part, index) => {
+                    const label = pageText(read.release.properties[part.property.id]?.labels, locale);
+                    return (
+                      <FactRow
+                        key={index}
+                        label={label.text || m.subject_value_unlabelled({}, o)}
+                        labelLang={label.lang}
+                      >
+                        <FactValue>
+                          <PartValue part={part} read={read} locale={locale} />
+                        </FactValue>
+                      </FactRow>
+                    );
+                  })}
+                </FactRows>
+              )}
               <StatementReferenceGroups
                 references={statement.references}
                 locale={locale}
@@ -1131,9 +1134,9 @@ function SubjectFactsLive({
       {current && (
         <>
           <details className="border-y border-border/70">
-            <summary className="min-h-10 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
               {m.facts_other_editors({}, o)}
-            </summary>
+            </NativeDisclosureSummary>
             <nav
               aria-label={m.facts_other_editors({}, o)}
               className="flex min-w-0 flex-wrap gap-2 pb-3 [&_a]:h-auto [&_a]:min-h-10 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words"

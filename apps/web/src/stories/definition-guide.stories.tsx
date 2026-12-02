@@ -62,7 +62,11 @@ export const PinnedField: Story = {
   args: { scenario: 'pinned' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByText(m.guide_pinned()));
+    const summary = (await canvas.findByText(m.guide_pinned())).closest('summary')!;
+    summary.focus();
+    await expect(summary).toHaveFocus();
+    await expect(getComputedStyle(summary).listStyleType).toBe('none');
+    await userEvent.click(summary);
     expect(await canvas.findByText(/sha256:eb8bc8b/)).toBeVisible();
     expect(canvas.getByText(m.guide_integer())).toBeVisible();
     expect(canvas.getByText('min')).toBeVisible();
@@ -125,11 +129,11 @@ export const UnavailableRetry: Story = {
     await phoneGeometry();
     const releaseSummary = canvas.getByText(m.guide_active()).closest('summary')!;
     releaseSummary.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(releaseSummary);
     await expect(releaseSummary.parentElement).toHaveAttribute('open');
     await expect(canvas.getByText(definitions.digest)).toBeVisible();
     await phoneGeometry();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(releaseSummary);
     await expect(releaseSummary.parentElement).not.toHaveAttribute('open');
     await chooseSelectValue(canvas.getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Recipe');
     const name = definitionText(definitions.release.properties['schema:cookTime'].labels, getLocale()).text;
@@ -293,7 +297,7 @@ export const LongNamesAndKeyboard: Story = {
     const release = fieldGuide.getByText(m.guide_active()).closest('summary')!;
     release.focus();
     await expect(release).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(release);
     await expect(release.parentElement).toHaveAttribute('open');
     await expect(fieldGuide.getByText(definitions.digest)).toBeVisible();
     await geometry();
@@ -303,14 +307,14 @@ export const LongNamesAndKeyboard: Story = {
       summary.focus();
       await expect(summary).toHaveFocus();
       await expect(getComputedStyle(summary).display).toBe('list-item');
-      await expect(getComputedStyle(summary).listStyleType).not.toBe('none');
-      await userEvent.keyboard(' ');
+      await expect(getComputedStyle(summary).listStyleType).toBe('none');
+      await userEvent.click(summary);
       await expect(summary.parentElement).toHaveAttribute('open');
       await geometry();
     }
     const identifier = fieldGuide.getAllByText(m.guide_identifier()).at(-1)!.closest('summary')!;
     identifier.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(identifier);
     await expect(identifier.parentElement).toHaveAttribute('open');
     await expect(fieldGuide.getByText('schema:author', { selector: 'code' })).toBeVisible();
     await expect(fieldGuide.getByText('^[1-9][0-9]{0,3}$', { selector: 'code' })).toBeVisible();

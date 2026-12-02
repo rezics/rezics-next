@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useMemo, type ReactNode } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
@@ -160,7 +161,7 @@ function Association({
       )}
       {!!statement.references.length && (
         <details>
-          <summary className={linkClass}>{m.correction_references({}, o)}</summary>
+          <DisclosureSummary className={linkClass}>{m.correction_references({}, o)}</DisclosureSummary>
           <ol className="space-y-3">
             {statement.references.map((reference, index) => (
               <li key={index}>
@@ -180,7 +181,7 @@ function Association({
       )}
       <FactInspectionEntry statement={statement} reading={reading} />
       <details>
-        <summary className={linkClass}>{m.concept_visit_assertion({}, o)}</summary>
+        <DisclosureSummary className={linkClass}>{m.concept_visit_assertion({}, o)}</DisclosureSummary>
         <dl className="space-y-1">
           <dt>{m.concept_visit_holder({}, o)}</dt>
           <dd>

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -116,7 +117,9 @@ function AssociationStatement({
       })}
       {descriptorFailed && <p role="status">{m.character_relationships_descriptor_unavailable({}, o)}</p>}
       <details className="space-y-2">
-        <summary className={characterRelationshipsSummaryClass}>{m.sources_citations({}, o)}</summary>
+        <DisclosureSummary className={characterRelationshipsSummaryClass}>
+          {m.sources_citations({}, o)}
+        </DisclosureSummary>
         {row.statement.references.length ? (
           row.statement.references.map((reference, index) => (
             <div key={index} className="space-y-2 border-s-2 border-border ps-3">
@@ -341,9 +344,9 @@ export function CharacterRelationshipsGroups({
                       />
                     )}
                     <details className="rounded-lg border border-border p-3 text-sm">
-                      <summary className={characterRelationshipsSummaryClass}>
+                      <DisclosureSummary className={characterRelationshipsSummaryClass}>
                         {m.catalogue_technical_details({}, o)}
-                      </summary>
+                      </DisclosureSummary>
                       <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
                         <div>
                           <dt>{m.character_relationships_holder({}, o)}</dt>

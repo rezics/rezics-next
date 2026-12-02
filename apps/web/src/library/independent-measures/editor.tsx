@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -41,9 +42,7 @@ function recordingNotice(measure: IndependentMeasure): string | null {
 function MeasureDetails({ measure }: { measure: IndependentMeasure }) {
   return (
     <details className="text-sm text-muted-foreground">
-      <summary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {m.library_progress_details()}
-      </summary>
+      <LibraryDisclosureSummary>{m.library_progress_details()}</LibraryDisclosureSummary>
       <dl className="grid gap-3 pb-2 sm:grid-cols-2">
         <div>
           <dt>{m.library_progress_unit()}</dt>
@@ -112,9 +111,7 @@ export function IndependentMeasuresReadout({
         ))}
       </dl>
       <details className="text-sm text-muted-foreground">
-        <summary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.library_progress_details()}
-        </summary>
+        <LibraryDisclosureSummary>{m.library_progress_details()}</LibraryDisclosureSummary>
         <p>{m.library_progress_measures_shared_revision({ revision })}</p>
         <p className="mt-2">{m.library_progress_measures_intro()}</p>
       </details>

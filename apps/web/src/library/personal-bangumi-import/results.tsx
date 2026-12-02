@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportEmpty, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
@@ -38,7 +39,7 @@ function Outcome({
       ) : null}
       {outcome.retained.length ? (
         <details>
-          <summary className="cursor-pointer py-2">{m.library_bangumi_retained_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_bangumi_retained_summary()}</LibraryDisclosureSummary>
           <p className="h-auto text-sm [overflow-wrap:anywhere]">
             {m.library_bangumi_retained_fields({ fields: outcome.retained.join(', ') })}
           </p>

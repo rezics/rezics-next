@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import type { CollectionComparisonDefinitions } from './collection-comparison/model';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
@@ -79,14 +80,14 @@ export function CollectionMetadataEditor({
         open={detailsOpen || invalidText}
         onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
       >
-        <summary
+        <LibraryDisclosureSummary
           id="collection-edit-details-trigger"
           ref={detailsSummaryRef}
           aria-controls="collection-edit-fields"
-          className="scroll-mt-4 cursor-pointer rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="scroll-mt-4 rounded-lg font-semibold"
         >
           {m.library_collection_details()}
-        </summary>
+        </LibraryDisclosureSummary>
         <div id="collection-edit-fields" className="min-w-0 space-y-5 pt-3">
           <Field className="min-w-0 gap-2">
             <FieldLabel htmlFor="collection-edit-title">{m.library_collection_title()}</FieldLabel>
@@ -368,12 +369,12 @@ export function CollectionMemberList({
                   data-collection-note-editor
                   open={textSubmitted && !!collectionTextIssue('note', member.note) ? true : undefined}
                 >
-                  <summary
-                    className="cursor-pointer text-sm text-primary"
+                  <LibraryDisclosureSummary
+                    className="text-sm text-primary"
                     aria-label={actionLabel(m.library_member_note())}
                   >
                     {m.library_member_note()}
-                  </summary>
+                  </LibraryDisclosureSummary>
                   <Field className="min-w-0 gap-1">
                     <FieldLabel htmlFor={noteId}>{m.library_member_note()}</FieldLabel>
                     <Textarea

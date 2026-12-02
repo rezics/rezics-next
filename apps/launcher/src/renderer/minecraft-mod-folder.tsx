@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { MinecraftModFolder, MinecraftModFolderFile } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
@@ -122,14 +123,17 @@ export function MinecraftModFolderPanel({
       )}
       {!pending && !error && folder?.files.length === 0 && <p className="muted">No mod JARs found.</p>}
       {!error && files.length > 0 && (
-        <details>
-          <summary>Pack and manual files ({files.length})</summary>
-          <ul className="rows mt-2" aria-label="Pack and manual mod files">
-            {files.map((file) => (
-              <ModFolderRow key={file.name} file={file} action={toggle(file)} />
-            ))}
-          </ul>
-        </details>
+        <div>
+          <p>Pack and manual files ({files.length})</p>
+          <details>
+            <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
+            <ul className="rows mt-2" aria-label="Pack and manual mod files">
+              {files.map((file) => (
+                <ModFolderRow key={file.name} file={file} action={toggle(file)} />
+              ))}
+            </ul>
+          </details>
+        </div>
       )}
     </section>
   );

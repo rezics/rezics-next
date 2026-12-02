@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { AccessSnapshot, Change, Grant } from './data';
 import { resourceName } from './owner-transfer.tsx';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
@@ -90,7 +91,7 @@ function GrantValue({
         })}
       </p>
       <details className="text-sm">
-        <summary>{m.access_identity_valid()}</summary>
+        <NativeDisclosureSummary>{m.access_identity_valid()}</NativeDisclosureSummary>
         <code className="break-all">{valid}</code>
       </details>
     </section>

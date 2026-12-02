@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { View } from '@rezics/composition';
 import { useEffect, useRef } from 'react';
 import { Check, ChevronDown, Languages } from 'lucide-react';
@@ -103,7 +104,7 @@ export function ViewTabs({
               open.querySelector('summary')?.focus();
             }}
           >
-            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3">
+            <NativeDisclosureSummary className="no-underline flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3">
               <span className="truncate">
                 {activeSecondary
                   ? labels.names[activeSecondary.view]
@@ -113,20 +114,20 @@ export function ViewTabs({
                 aria-hidden="true"
                 className="size-3.5 shrink-0 transition-transform group-open/more:rotate-180"
               />
-            </summary>
+            </NativeDisclosureSummary>
             <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] min-w-48 max-w-[min(18rem,85vw)] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
               {secondary.map((tab) => item(tab, true))}
               {workLanguage && (
                 <li className={secondary.length ? 'mt-1 border-t border-border pt-1' : undefined}>
                   <details className="group/languages" data-slot="book-language">
-                    <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                    <NativeDisclosureSummary className="no-underline flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                       <Languages aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                       {m.subject_book_language({}, { locale: locale as never })}
                       <ChevronDown
                         aria-hidden="true"
                         className="ms-auto size-3.5 shrink-0 group-open/languages:rotate-180"
                       />
-                    </summary>
+                    </NativeDisclosureSummary>
                     <ul className="ms-4 border-s border-border ps-1">
                       {workLanguage.choices.map((language) => (
                         <li key={language}>

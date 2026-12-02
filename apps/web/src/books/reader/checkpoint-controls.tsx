@@ -1,5 +1,6 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Bookmark, ChevronDown } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -126,13 +127,12 @@ export function HostedBookCheckpointControls({
           </Button>
         ) : null}
         {saved ? (
-          <details className="group min-w-0 max-w-full text-sm">
-            <summary
-              className={`inline-flex cursor-pointer list-none items-center gap-2 rounded-md px-2 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden ${control}`}
+          <details className="min-w-0 max-w-full text-sm">
+            <NativeDisclosureSummary
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-md px-2 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${control}`}
             >
               {m.book_reader_checkpoint_details({}, options)}
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
-            </summary>
+            </NativeDisclosureSummary>
             <div className="grid min-w-0 justify-items-start gap-2 border-s ps-3 pb-2 [overflow-wrap:anywhere]">
               {resume ? (
                 <p className="max-w-prose leading-relaxed">

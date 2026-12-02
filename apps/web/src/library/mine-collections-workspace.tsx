@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ContentItem } from '@rezics/ui/content-item';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -104,12 +105,9 @@ function MineCollectionsPinManagement({
       ) : null}
       {visible ? (
         <details className="rounded-xl border border-border/60 bg-muted/20 p-3">
-          <summary
-            ref={openerRef}
-            className="cursor-pointer text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
-          >
+          <LibraryDisclosureSummary ref={openerRef} className="text-sm focus-visible:outline">
             {m.library_pin_pinned_section()}
-          </summary>
+          </LibraryDisclosureSummary>
           <section aria-label={m.library_pin_pinned_section()} className="mt-3">
             <ul className="space-y-1">
               {availablePins.map((pin) => (

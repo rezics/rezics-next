@@ -3,6 +3,9 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { View } from '@rezics/composition';
 import {
   book,
+  bookAuthor,
+  bookCoauthor,
+  bookIllustrator,
   bookContents,
   bookEditions,
   bookParts,
@@ -10,7 +13,7 @@ import {
   bookSummary,
   bookRealm,
 } from '../../../kernel/fixtures/book-showcase';
-import { bookDiscussionTitles } from '../../../kernel/fake/book-showcase';
+import { bookDiscussionTitles, bookReviewTitles } from '../../../kernel/fake/book-showcase';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -59,7 +62,39 @@ async function historyTo(context: Context, direction: 'back' | 'forward', view: 
   await atView(context, view);
 }
 
-export const Home: Story = { render: () => <BookStory />, play: bookReady };
+export const Home: Story = {
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { canvasElement } = context;
+    const lead = canvasElement.querySelector('[data-book-lead]')!;
+    const canvas = within(canvasElement);
+    const byline = within(lead.querySelector<HTMLElement>('[data-slot="subject-creators"]')!);
+    for (const credit of [bookAuthor, bookCoauthor, bookIllustrator]) {
+      await expect(byline.getByRole('link', { name: credit.label })).toHaveAttribute(
+        'href',
+        expect.stringContaining(credit.id),
+      );
+    }
+    await expect(byline.getByText('(Illustrator)')).toBeVisible();
+    await expect(byline.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
+    await expect(within(lead as HTMLElement).getByRole('link', { name: m.book_reader_open_books() })).toBeVisible();
+    const editions = lead.querySelector('[data-slot="subject-list"]')!;
+    await expect(
+      within(editions as HTMLElement).getByRole('link', { name: bookEditions[0]!.labels.en! }),
+    ).toBeVisible();
+    const bar = tabs(canvasElement);
+    await expect(lead).not.toContainElement(bar);
+    await expect(bar.querySelector('[data-view="overview"]')).toHaveAttribute('aria-current', 'page');
+    const author = canvas.getByRole('region', { name: m.subject_about_author() });
+    const review = await canvas.findByRole('link', { name: bookReviewTitles[0]! });
+    for (const region of [author, review])
+      await expect(bar.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(within(author).getByRole('link', { name: bookAuthor.label })).toBeVisible();
+    await expect(within(author).queryByRole('link', { name: bookCoauthor.label })).toBeNull();
+    await expect(within(author).queryByRole('link', { name: bookIllustrator.label })).toBeNull();
+  },
+};
 export const Editions: Story = {
   render: () => <BookStory view="editions" />,
   play: async (context) => {
@@ -159,6 +194,10 @@ export const TabNavigationInteraction: Story = {
     const frameUrl = window.location.href;
     await bookReady(context);
     // Visit the full route compositions, then return the main entry to its Overview.
+    await expect(
+      context.canvasElement.querySelector('[data-book-lead]')!.compareDocumentPosition(tabs(context.canvasElement)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     for (const view of supportedViews.slice(1)) {
       await visit(context, view);
       await expect(tabs(context.canvasElement).querySelector(`a[data-view="${view}"]`)).toHaveAttribute(

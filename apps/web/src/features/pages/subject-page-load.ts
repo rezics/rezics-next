@@ -137,6 +137,7 @@ export async function loadSubjectPage(
       page: {
         ...page,
         subject: page.subject ?? null,
+        ...(view ? { requestedView: view } : {}),
         ...(options.realm ? { requestedRealm: options.realm } : {}),
         ...(options.board ? { board: options.board, requestedBoard: options.board } : {}),
         ...(termsAuthority ? { termsAuthority } : {}),

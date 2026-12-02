@@ -845,7 +845,7 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     await view.settle(() => !!group());
     expect(view.host.querySelectorAll('details[data-inbox-conversation]')).toHaveLength(1);
     expect(group()?.open).toBe(false);
-    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
+    expect(group()?.previousElementSibling?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
     expect(
       [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),
     ).toEqual(['chosen', 'sibling']);
@@ -869,7 +869,7 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     expect(attempts.map(({ accountId, noticeId }) => [accountId, noticeId])).toEqual([['alice', 'chosen']]);
     expect(row('sibling')?.dataset.unread).toBe('true');
     expect(row('other-thread')?.dataset.unread).toBe('true');
-    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_notice_unread());
+    expect(group()?.previousElementSibling?.textContent).toContain(m.inbox_notice_unread());
 
     await view.click(m.inbox_kind_mention());
     await view.settle(() => !row('chosen') && !group());

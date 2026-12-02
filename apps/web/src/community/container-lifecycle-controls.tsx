@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -437,9 +438,9 @@ function LifecycleControlsView({
               <div className="min-w-0 space-y-2 text-sm">
                 {state.outcome !== 'conflict' ? <p role="alert">{m.container_lifecycle_refused()}</p> : null}
                 <details className="min-w-0">
-                  <summary className="cursor-pointer font-medium underline underline-offset-4">
+                  <NativeDisclosureSummary className="cursor-pointer font-medium underline underline-offset-4">
                     {m.community_management_details_problem_summary()}
-                  </summary>
+                  </NativeDisclosureSummary>
                   <dl className="grid min-w-0 gap-2 pt-2 sm:grid-cols-2">
                     <div className="min-w-0 space-y-1">
                       <dt className="text-muted-foreground">{m.community_management_details_status()}</dt>
@@ -584,9 +585,9 @@ function LifecycleControlsView({
         ) : null}
         {showRetainedReason ? (
           <details className="min-w-0">
-            <summary className="cursor-pointer font-medium underline underline-offset-4">
+            <NativeDisclosureSummary className="cursor-pointer font-medium underline underline-offset-4">
               {m.container_lifecycle_reason()}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="pt-2">
               <Field>
                 <FieldLabel htmlFor={`${id}-reason`}>{m.container_lifecycle_reason()}</FieldLabel>

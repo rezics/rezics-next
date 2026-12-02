@@ -1,6 +1,6 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { bookPreferredLanguages, type BookLanguageSource } from './languages';
 import { createBookLanguageVisit } from './language-state';
@@ -36,15 +36,14 @@ export function BookLanguageControls({
     <details
       key={JSON.stringify(page.address)}
       data-slot="book-language-controls"
-      className="group/languages min-w-0 border-b pb-3"
+      className="min-w-0 border-b pb-3"
       onToggle={(event) => {
         if (event.currentTarget.open && state.state === 'idle') void visit.load(null);
       }}
     >
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-8">
+      <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-8">
         {m.book_reader_language_heading({}, options)}
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/languages:rotate-180" />
-      </summary>
+      </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 pt-3" aria-busy={busy}>
         <p className="text-sm text-muted-foreground">
           {m.book_reader_language_served(

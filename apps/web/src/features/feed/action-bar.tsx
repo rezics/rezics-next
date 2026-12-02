@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { websiteSignInHref } from '../../session/return-target';
 import {
   useContext,
@@ -158,9 +159,9 @@ function subjectReactionFallback(
       <div className="flex min-w-0 flex-wrap items-center gap-1">
         {unavailable ? (
           <details>
-            <summary className="cursor-pointer rounded-sm py-1 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="cursor-pointer rounded-sm py-1 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
               {m.reaction_reactions({}, options)} · {m.feed_action_unavailable({}, options)}
-            </summary>
+            </NativeDisclosureSummary>
             <div className="flex flex-wrap items-center gap-1 py-1">{controls}</div>
           </details>
         ) : (

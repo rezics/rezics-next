@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -276,7 +277,7 @@ function FilteredAddLifetime({
       </p>
       {source.filter === undefined ? null : (
         <details>
-          <summary>{m.library_filtered_add_filter()}</summary>
+          <LibraryDisclosureSummary>{m.library_filtered_add_filter()}</LibraryDisclosureSummary>
           <pre className="whitespace-pre-wrap break-all">
             {journey?.capture.request.selection.filter ?? JSON.stringify(source.filter)}
           </pre>

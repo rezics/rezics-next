@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
 import { Fragment, useState, type ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
@@ -110,7 +111,9 @@ export function LiteraryAssertionView({
         )}
       {statement.references.length > 0 && (
         <details className="min-w-0 text-sm">
-          <summary className={literaryStyle.disclosure}>{m.subject_sources({}, o)}</summary>
+          <NativeDisclosureSummary className={literaryStyle.disclosure}>
+            {m.subject_sources({}, o)}
+          </NativeDisclosureSummary>
           <ol className="space-y-3 border-l border-border pl-3">
             {statement.references.map((reference, index) => (
               <li key={index}>
@@ -275,9 +278,9 @@ export function LiteraryNativeWindow({
                   )}
                   {compact || volume ? (
                     <details className="text-sm">
-                      <summary className="w-fit cursor-pointer py-0.5 text-xs text-muted-foreground hover:text-foreground">
+                      <NativeDisclosureSummary className="w-fit cursor-pointer py-0.5 text-xs text-muted-foreground hover:text-foreground">
                         {m.subject_details({}, o)}
-                      </summary>
+                      </NativeDisclosureSummary>
                       <div className="space-y-2 py-2">{evidence}</div>
                     </details>
                   ) : (

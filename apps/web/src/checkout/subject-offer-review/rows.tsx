@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -105,9 +106,9 @@ export function SubjectOfferRows({
                   <p className="max-w-prose text-sm text-muted-foreground">{m.subject_choice_full({}, { locale })}</p>
                 )}
                 <details className="min-w-0">
-                  <summary className="cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <NativeDisclosureSummary className="cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     {m.commerce_full_title({}, { locale })}
-                  </summary>
+                  </NativeDisclosureSummary>
                   <p className="break-words py-2 text-sm [overflow-wrap:anywhere]">{offer.title}</p>
                 </details>
               </div>

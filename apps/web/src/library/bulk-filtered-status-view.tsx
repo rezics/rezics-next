@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -311,7 +312,7 @@ function FilteredStatusForm({
             <code>{operation.id}</code>
           </p>
           <details>
-            <summary className="flex items-center">{m.library_filtered_status_predicate()}</summary>
+            <LibraryDisclosureSummary>{m.library_filtered_status_predicate()}</LibraryDisclosureSummary>
             <pre className="whitespace-pre-wrap break-all">
               {operation.selectionSource?.filter ?? m.library_filtered_status_no_predicate()}
             </pre>

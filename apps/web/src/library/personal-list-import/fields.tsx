@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { m } from '../../paraglide/messages.js';
 import type { VndbRow, VndbSourceValue } from './contract';
 
@@ -66,7 +67,7 @@ export function VndbEvidence({ row }: { row: VndbRow }) {
       ) : null}
       {notes.length ? (
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer py-2 font-medium">{m.library_vndb_notes_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_vndb_notes_summary()}</LibraryDisclosureSummary>
           <ul className="space-y-2">
             {notes.map(([name, value]) => (
               <FieldValue key={name} name={name} value={value} />
@@ -77,7 +78,7 @@ export function VndbEvidence({ row }: { row: VndbRow }) {
       ) : null}
       <p className="text-sm text-muted-foreground">{m.library_vndb_private_facts()}</p>
       <details className="rounded-md border p-3" data-vndb-unmapped>
-        <summary className="cursor-pointer py-2 font-medium">{m.library_vndb_unmapped_summary()}</summary>
+        <LibraryDisclosureSummary className="py-2">{m.library_vndb_unmapped_summary()}</LibraryDisclosureSummary>
         <p className="mb-2 text-sm text-muted-foreground">{row.retainedReason}</p>
         <pre className="h-auto max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{evidence}</pre>
       </details>

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { KnowledgeDetails, KnowledgeValue } from './workspace';
 import { BookOpen, FileText } from 'lucide-react';
 import { KnowledgeOrganizationOwner } from './organization-page';
@@ -405,9 +406,9 @@ function KnowledgeOutlineOwner({
             if (event.currentTarget.open) setOrganizationOpened(true);
           }}
         >
-          <summary className="cursor-pointer text-sm font-medium">
+          <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
             {m.knowledge_navigation_organization({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           {organizationOpened && (
             <KnowledgeOrganizationOwner
               frontier={organizationFrontier}

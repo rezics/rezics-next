@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -546,7 +547,9 @@ function WorkPartsPageLive({
                               <p>{m.work_parts_assertion_unavailable({}, o)}</p>
                             )}
                             <details className="rounded-lg border border-border p-3 text-sm">
-                              <summary className={summaryClassName}>{m.catalogue_technical_details({}, o)}</summary>
+                              <NativeDisclosureSummary className={summaryClassName}>
+                                {m.catalogue_technical_details({}, o)}
+                              </NativeDisclosureSummary>
                               <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
                                 <div>
                                   <dt>{m.work_parts_holder({}, o)}</dt>
@@ -637,7 +640,9 @@ function WorkPartsPageLive({
               </>
             )}
             <details className="rounded-lg border border-border p-4 text-sm">
-              <summary className={summaryClassName}>{m.catalogue_technical_details({}, o)}</summary>
+              <NativeDisclosureSummary className={summaryClassName}>
+                {m.catalogue_technical_details({}, o)}
+              </NativeDisclosureSummary>
               <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
                 <div>
                   <dt>{m.creator_editions_subject({}, o)}</dt>
@@ -660,7 +665,9 @@ function WorkPartsPageLive({
         {drafts.map((draft) => (
           <section key={draft.instance} className="space-y-3 border-t border-border pt-6">
             <details className="text-sm">
-              <summary className={summaryClassName}>{m.catalogue_technical_details({}, o)}</summary>
+              <NativeDisclosureSummary className={summaryClassName}>
+                {m.catalogue_technical_details({}, o)}
+              </NativeDisclosureSummary>
               <p className="mt-3 break-all">
                 {m.work_parts_holder({}, o)}: <code>{draft.id}</code>
               </p>

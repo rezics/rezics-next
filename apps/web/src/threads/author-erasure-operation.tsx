@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -416,9 +417,9 @@ export function AuthorErasureOperationPage({
           ) : null}
           {counters && operation ? (
             <details className="min-w-0 text-sm leading-relaxed">
-              <summary className="relative z-10 w-fit max-w-full cursor-pointer break-words rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <NativeDisclosureSummary className="relative z-10 w-fit max-w-full cursor-pointer break-words rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 {m.author_erasure_interface_count_details()}
-              </summary>
+              </NativeDisclosureSummary>
               <p className="mt-2 max-w-prose break-words text-muted-foreground">
                 {m.author_erasure_interface_count_details_copy()}
               </p>
