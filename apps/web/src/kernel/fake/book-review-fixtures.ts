@@ -155,6 +155,9 @@ const people = [
   { id: '0193b700-0000-7000-8000-000000000004', handle: 'leonie-reed', displayName: 'Léonie Reed' },
 ];
 
+export const atlasShowcaseReviewer = people[1]!;
+export const harbourShowcaseReviewer = people[2]!;
+
 export function bookReviewReaderAuthor(id: string) {
   const person = people.find((entry) => entry.id === id);
   return person ? [{ id, handle: person.handle, displayName: person.displayName, avatar: null }] : [];

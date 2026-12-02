@@ -1,3 +1,4 @@
+import { subjectReactionKinds } from '../../features/pages/reaction-page-admission';
 import {
   PAGE_GLOBAL_CONTEXT,
   planReads,
@@ -11,6 +12,7 @@ import {
 import profileJson from '@rezics/composition/profiles/platform.json';
 import { fromPlainText } from '@rezics/document';
 import gameGalleryMedia from '../fixtures/game-gallery-media.json';
+import preferences from '../recorded/settings-preferences.json';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import {
   game,
@@ -34,8 +36,9 @@ import {
 import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
+import { bookReviewReaderAuthor, withBookReviewAuthor } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
-import { storyViewerId } from './identities';
+import { storyAccountId, storyViewerId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
@@ -51,6 +54,16 @@ let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
 const entries = new Map<string, { state: string; revision: number }>();
 const votes = new Map<string, { units: number; revision: number }>();
+type SubjectReaction = (typeof subjectReactionKinds)[number];
+const reactions = new Map<string, SubjectReaction>();
+const reactionSummary = (id: string) => {
+  const member = reactions.get(id);
+  const counts = subjectReactionKinds.flatMap((kind) => {
+    const count = (id === game.id && kind === 'like' ? 34 : 0) + Number(kind === member);
+    return count ? [{ kind, count }] : [];
+  });
+  return { counts, watermark: null };
+};
 export const gameEntryState = (index: number) =>
   gameDefinitions.libraryProfiles!['game.playing']!.entryStateSet!.states[index]!.id;
 
@@ -60,11 +73,23 @@ export function selectGameShowcase(state: GameShowcaseState = 'rich') {
   failures.clear();
   entries.clear();
   votes.clear();
+  reactions.clear();
   if (state !== 'sparse') {
     entries.set(game.id, { state: gameEntryState(1), revision: 1 });
     votes.set(game.id, { units: 17, revision: 1 });
   }
 }
+let fixturePreferences: 'blur' | 'show' | undefined;
+
+export function prepareGameShowcase(state: GameShowcaseState, suitability?: 'blur' | 'show') {
+  selectGameShowcase(state);
+  fixturePreferences = suitability;
+  return () => {
+    fixturePreferences = undefined;
+    selectGameShowcase();
+  };
+}
+
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 export const gameReviewTitles = [
   'A place worth coming home to',
@@ -97,6 +122,12 @@ const reviewHistogram = Array.from({ length: 21 }, (_, unit) =>
 const reviewMean = reviewHistogram.reduce((sum, count, unit) => sum + count * unit, 0) / reviewCount;
 
 type GameThreadKind = 'review' | 'discussion';
+
+function gameThreadBase(subjectId: string, kind: GameThreadKind) {
+  return 1_000_000 + Number(subjectId.slice(-12)) * 50_000 + (kind === 'review' ? 0 : 25_000);
+}
+
+export const harbourShowcaseReviewId = gameId(gameThreadBase(game.id, 'review'));
 function threadCount(kind: GameThreadKind, subjectId: string) {
   const type = gameSubjectMap.get(subjectId)?.type;
   if (!type || !['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].includes(type) || subjectId === gameSparse.id)
@@ -119,7 +150,7 @@ function threadAt(
     : kind === 'review'
       ? `Playing ${item.labels.en}`
       : `Questions about ${item.labels.en}`;
-  const identity = 1000000 + Number(subjectId.slice(-12)) * 50000 + (kind === 'review' ? 0 : 25000);
+  const identity = gameThreadBase(subjectId, kind);
   const base = communityThread(kind, false, { id: subjectId, label: item.labels.en! });
   const id = gameId(identity + index);
   const row: ReturnType<typeof communityThread> = {
@@ -157,7 +188,9 @@ function threadAt(
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,
   };
-  return primary && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
+  return primary && kind === 'review' && index === 0
+    ? withShowcaseReviewReport(withBookReviewAuthor(row, 2), member)
+    : row;
 }
 const collectionMembers = [game.id, gameId(71), gameId(72)];
 function collections() {
@@ -317,6 +350,8 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
           count: page.count,
         },
       };
+    } else if (read.kind === 'reactions') {
+      reads[key] = { status: 200, body: reactionSummary(id) };
     } else if (read.kind === 'collections') {
       const page = windowOf(subjectCollections(id), read.limit, node);
       reads[key] = { status: 200, body: { collections: page.rows, count: page.count, next: page.next } };
@@ -396,6 +431,47 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 export const routes: FakeRoute[] = [
   {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/reactions$/,
+    story: ({ match }) => {
+      const id = match?.[1];
+      if (isGameShowcase(id)) return { status: 200, ...reactionSummary(id) };
+    },
+  },
+  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/subjects\/([^/]+)\/reaction$/,
+    story: async ({ request, match }) => {
+      const id = match?.[1];
+      if (!isGameShowcase(id)) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      if (method === 'GET') return { status: 200, kind: reactions.get(id) ?? null };
+      if (method === 'DELETE') {
+        reactions.delete(id);
+      } else {
+        const { kind } = (await request.json()) as { kind?: SubjectReaction };
+        if (!kind || !subjectReactionKinds.includes(kind)) return { status: 400, code: 'invalid_reaction' };
+        reactions.set(id, kind);
+      }
+      return { status: 204 };
+    },
+  })),
+  {
+    method: 'GET',
+    path: /^\/v1\/accounts\/([^/]+)\/preferences$/,
+    story: ({ match }) =>
+      !fixturePreferences || match?.[1] !== storyAccountId()
+        ? undefined
+        : {
+            ...preferences,
+            status: 200,
+            spoilerLevel: 0,
+            suitability: fixturePreferences,
+            reading: { ...preferences.reading, effective: { spoilerLevel: 0, suitability: fixturePreferences } },
+          },
+  },
+
+  {
     method: 'POST',
     path: '/v1/media/presentations',
     story: async ({ request }) => {
@@ -416,7 +492,7 @@ export const routes: FakeRoute[] = [
             width: 960,
             height: 540,
             variants: [
-              { format: 'webp', width: 480, height: 270 },
+              { format: 'webp', width: 320, height: 180 },
               { format: 'webp', width: 960, height: 540 },
             ],
             placeholder: null,
@@ -603,18 +679,7 @@ export const routes: FakeRoute[] = [
       const thread = threadAt(kind, owner, member, index);
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(
-        thread,
-        [],
-        [
-          {
-            id: communityAuthor.id,
-            displayName: communityAuthor.displayName,
-            handle: communityAuthor.handle,
-            avatar: null,
-          },
-        ],
-      );
+      const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
       if (member) {
         page.viewer = { kind: 'account', id: storyViewerId };
         page.watch = { state: 'unavailable', retryable: true };

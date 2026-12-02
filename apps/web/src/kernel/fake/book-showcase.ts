@@ -132,7 +132,8 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
   const subject = { id, label: bookSubjectMap.get(id)!.labels.en! };
   return (kind === 'review' ? bookReviewTitles : bookDiscussionTitles).map(
     (title, index): ReturnType<typeof communityThread> => {
-      const base = withBookReviewAuthor(communityThread(kind, false, subject), kind === 'review' ? index : 0);
+      const author = kind === 'review' ? (id === book.id && index < 2 ? 1 - index : index) : 0;
+      const base = withBookReviewAuthor(communityThread(kind, false, subject), author);
       const example = kind === 'review' ? atlasReviewExamples[index] : undefined;
       const threadId = bookId((kind === 'review' ? 1000 : 1100) + index);
       const createdAt = example ? `2026-10-${24 - index}T00:00:00.000Z` : base.createdAt;
