@@ -39,6 +39,7 @@ import { ScreenReadingBinding } from './screen-reading-binding';
 import { CharacterReadingBinding } from './character-reading-binding';
 import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
+import { GameLeadFacts } from '../catalogue/game-reader/reading/presentation';
 import { SoftwareOverview, SoftwareOverviewLead } from '../catalogue/software-overview/view';
 import type { SoftwareOverviewReading } from '../catalogue/software-overview/model';
 import { CharacterRelationshipsSlot, SubjectPurchaseSlot } from './subject-slots';
@@ -131,6 +132,7 @@ type Options = {
   naturalDates?: boolean;
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
+  gameLead?: ReturnType<typeof pageText> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
 };
@@ -167,7 +169,9 @@ const PageContext = createContext<{
   agentHeader: boolean;
   sources: Sources | null;
   link: PageLink;
+  gameLead?: { summaryId: string; text: string };
   software?: {
+    detailsHref?: string | undefined;
     reading: SoftwareOverviewReading;
     summaryId: string;
     related: Related;
@@ -287,6 +291,7 @@ function foldName(text: string): string {
 function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, options: Options) {
   const { subject, summary } = read;
   const software = options.software?.subject === subject.id ? options.software : undefined;
+  const gameLead = options.subject === subject.id ? options.gameLead : undefined;
   const original = originalLanguage(subject);
   const selected = options.contentLanguage ? pickText(subject.labels, options.contentLanguage, original) : undefined;
   const label = selected?.text
@@ -398,7 +403,13 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
             </p>
           )}
           {options.subject === subject.id && <WorkRatingHeadline locale={options.locale} />}
+          {gameLead && (
+            <p lang={gameLead.lang} className="max-w-prose text-sm text-pretty wrap-anywhere">
+              {gameLead.text}
+            </p>
+          )}
           {software && <SoftwareOverviewLead reading={software} locale={options.locale} />}
+          <GameLeadFacts />
         </div>
         <div
           data-slot="subject-primary-actions"
@@ -877,6 +888,8 @@ export function PageData({
   headerActions,
   readingView,
   software,
+  softwareDetailsHref,
+  gameLead,
   contentLanguage,
   artworkSource,
   children,
@@ -927,6 +940,8 @@ export function PageData({
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
   software?: SoftwareOverviewReading | undefined;
+  gameLead?: ReturnType<typeof pageText> | undefined;
+  softwareDetailsHref?: string | undefined;
   /** The authentic caller source retires non-cover image state even when metadata is identical. */
   artworkSource?: object;
   children?: ReactNode;
@@ -966,6 +981,7 @@ export function PageData({
     naturalDates: readingDomain !== undefined,
     literaryOverview: readingDomain === 'book',
     software,
+    gameLead,
     ...(headerActions ? { headerActions } : {}),
   };
   const prepared = new Map<string, PreparedRead>();
@@ -1159,8 +1175,19 @@ export function PageData({
                   agentHeader: profile !== undefined,
                   sources,
                   link,
+                  ...(gameLead && firstSummary
+                    ? { gameLead: { summaryId: firstSummary.id, text: gameLead.text } }
+                    : {}),
                   ...(software && firstSummary && overviewRelated
-                    ? { software: { reading: software, summaryId: firstSummary.id, related: overviewRelated, reader } }
+                    ? {
+                        software: {
+                          reading: software,
+                          summaryId: firstSummary.id,
+                          related: overviewRelated,
+                          reader,
+                          detailsHref: softwareDetailsHref,
+                        },
+                      }
                     : {}),
                   ...(zoneRatio ? { ratio: zoneRatio } : {}),
                 }}
@@ -1209,12 +1236,14 @@ function SubjectHeader(props: Record<string, unknown>) {
 }
 
 function SubjectSummary(props: Record<string, unknown>) {
-  const { software, locale } = useContext(PageContext);
+  const { software, gameLead, locale } = useContext(PageContext);
+  if (gameLead && gameLead.summaryId === props.id)
+    return <overview.Summary {...props} descriptionLead={gameLead.text} />;
   if (!software || software.summaryId !== props.id) return <overview.Summary {...props} />;
-  const { reading, related, reader } = software;
+  const { reading, related, reader, detailsHref } = software;
   const lead = reading.description.text.trim().split(/\r?\n\s*\r?\n/, 1)[0];
   return (
-    <SoftwareOverview reading={reading} locale={locale} related={related} reader={reader}>
+    <SoftwareOverview reading={reading} locale={locale} related={related} reader={reader} detailsHref={detailsHref}>
       <overview.Summary {...props} descriptionLead={lead && lead.length <= 160 ? lead : undefined} />
     </SoftwareOverview>
   );
