@@ -58,9 +58,12 @@ type MessageRow = {
 type Send = { clientMessageId: string; body: string };
 export type InboxCursor = Readonly<{ at: string; conversationId: string }>;
 
+export type PreferMessagingOwner = (candidates: readonly string[]) => Promise<string | undefined>;
+
 type MessagingWritePorts = {
   requireAccounts(accountIds: readonly string[]): Promise<void>;
   signal(change: MessagingSignal): Promise<void>;
+  preferOwner: PreferMessagingOwner;
 };
 
 const notFound = () => new MessagingError('not_found');
@@ -244,11 +247,11 @@ export class MessagingStore {
     const {
       rows: [existing],
     } = await this.db.query<{ id: string }>(
-      `SELECT id FROM messaging.conversation WHERE direct_first = $1 AND direct_second = $2 FOR UPDATE`,
+      `SELECT id FROM messaging.conversation WHERE direct_first = $1 AND direct_second = $2`,
       [first, second],
     );
     if (!existing) throw notFound();
-    const member = await this.viewerRow(existing.id);
+    const member = await this.lockViewer(existing.id);
     await this.writes!.requireAccounts([this.viewer, accountId]);
     const initial = await this.replay(member, input.clientMessageId, body);
     return { entry: await this.detail(existing.id), initialMessageId: initial?.id ?? null };
@@ -271,12 +274,12 @@ export class MessagingStore {
     if (!created) {
       const {
         rows: [existing],
-      } = await this.db.query<{ id: string; title: string }>(
-        `SELECT id, title FROM messaging.conversation WHERE title_author_id = $1 AND group_create_key = $2 FOR UPDATE`,
+      } = await this.db.query<{ id: string }>(
+        `SELECT id FROM messaging.conversation WHERE title_author_id = $1 AND group_create_key = $2`,
         [this.viewer, key],
       );
       if (!existing) throw notFound();
-      if (existing.title !== title) throw conflict();
+      await this.lockViewer(existing.id);
       await this.writes!.requireAccounts([this.viewer]);
       return this.detail(existing.id);
     }
@@ -364,6 +367,11 @@ export class MessagingStore {
     await this.deleteMember(conversationId, this.viewer);
 
     if (viewer.kind === 'direct') {
+      if (!viewer.accepted) {
+        await this.db.query('DELETE FROM messaging.message WHERE conversation_id = $1 AND position = 1', [
+          conversationId,
+        ]);
+      }
       await this.db.query(`DELETE FROM messaging.member WHERE conversation_id = $1 AND state = 'invited'`, [
         conversationId,
       ]);
@@ -375,7 +383,7 @@ export class MessagingStore {
         [conversationId],
       );
     } else if (viewer.owner_account_id === this.viewer) {
-      await settleMessagingOwner(this.db, conversationId);
+      await settleMessagingOwner(this.db, conversationId, this.writes!.preferOwner);
     }
     await this.writes!.signal({ conversationId, messageId: null });
     return { ok: true as const };
@@ -450,7 +458,12 @@ export class MessagingStore {
   }
 
   private async lockViewer(conversationId: string) {
-    await this.db.query('SELECT id FROM messaging.conversation WHERE id = $1 FOR UPDATE', [conversationId]);
+    const result = await this.db.query(
+      `SELECT c.id FROM messaging.conversation c JOIN messaging.member m ON m.conversation_id = c.id
+       WHERE c.id = $1 AND m.account_id = $2 FOR UPDATE OF c`,
+      [conversationId, this.viewer],
+    );
+    if (result.rowCount !== 1) throw notFound();
     return this.viewerRow(conversationId);
   }
 
@@ -524,18 +537,22 @@ export class MessagingStore {
 }
 
 /** The caller owns the conversation lock and has removed the departing owner. */
-export async function settleMessagingOwner(db: Pick<PoolClient, 'query'>, conversationId: string) {
-  const {
-    rows: [replacement],
-  } = await db.query<{ account_id: string }>(
+export async function settleMessagingOwner(
+  db: Pick<PoolClient, 'query'>,
+  conversationId: string,
+  preferOwner: PreferMessagingOwner,
+) {
+  const { rows } = await db.query<{ account_id: string }>(
     `SELECT account_id FROM messaging.member
-     WHERE conversation_id = $1 AND state = 'active' ORDER BY member_since, account_id LIMIT 1`,
-    [conversationId],
+     WHERE conversation_id = $1 AND state = 'active' ORDER BY member_since, account_id LIMIT $2`,
+    [conversationId, MESSAGING_MEMBER_LIMIT],
   );
-  if (replacement) {
+  if (rows.length) {
+    const candidates = rows.map(({ account_id }) => account_id);
+    const replacement = (await preferOwner(candidates)) ?? candidates[0]!;
     await db.query('UPDATE messaging.conversation SET owner_account_id = $2 WHERE id = $1', [
       conversationId,
-      replacement.account_id,
+      replacement,
     ]);
     return;
   }

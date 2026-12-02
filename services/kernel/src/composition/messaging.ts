@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { Value } from 'typebox/value';
 import { ACCESS_EVENTS } from '../access/events.ts';
+import { preferMessagingOwner } from '../access/gates/messaging-admission.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { purgeMessagingAccountPage, purgeRetiredConversationPage } from '../messaging/retention.ts';
 import { routeOf } from '../route/route.ts';
@@ -33,7 +34,13 @@ export const messagingRetentionWorkModule: WorkModule = {
           const { accountId } = event.data;
           const route = routeOf(accountId);
           if (route === null) throw new TypeError('Invalid Messaging erasure account');
-          while (!(await page((client) => purgeMessagingAccountPage(client, route, accountId)))) {
+          while (
+            !(await page((client) =>
+              purgeMessagingAccountPage(client, route, accountId, (candidates) =>
+                preferMessagingOwner(client, candidates),
+              ),
+            ))
+          ) {
             // Each page commits before this tracked Account effect is allowed to settle.
           }
         },

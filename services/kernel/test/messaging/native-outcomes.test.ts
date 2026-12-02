@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
+import { preferMessagingOwner } from '../../src/access/gates/messaging-admission.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
 import { purgeMessagingAccountPage } from '../../src/messaging/retention.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
-import { createNativeContentSystemWithWriteRateOverrides } from '../content/support/native-system.ts';
+import { createNativeContentSystemWithWriteRateOverrides, nativeGrantor } from '../content/support/native-system.ts';
 
 const base = '/v1/messaging/conversations';
 const gate = 'gate:messaging';
@@ -149,7 +150,7 @@ test('native direct request, outsider denial, commit order, offline replay and s
       actions: [gate],
       valid: '(,)',
     };
-    const revoked = await handle(bea, '/v1/grants:revoke', 'POST', revoke);
+    const revoked = await handle(nativeGrantor(system), '/v1/grants:revoke', 'POST', revoke);
     expect(revoked.status, await revoked.text()).toBe(200);
     expect(await request(bea, path, 403)).toMatchObject({ code: 'platform_closed' });
     expect(await request(bea, `${path}/messages`, 403, 'POST', reply)).toMatchObject({ code: 'platform_closed' });
@@ -257,7 +258,12 @@ test('the Account terminal point redacts history before bounded native cleanup',
       let complete = false;
       for (let page = 0; page < 4 && !complete; page++) {
         await client.query('BEGIN');
-        complete = await purgeMessagingAccountPage(client, routeOf(departing.accountId)!, departing.accountId);
+        complete = await purgeMessagingAccountPage(
+          client,
+          routeOf(departing.accountId)!,
+          departing.accountId,
+          (candidates) => preferMessagingOwner(client, candidates),
+        );
         await client.query('COMMIT');
       }
       expect(complete).toBe(true);

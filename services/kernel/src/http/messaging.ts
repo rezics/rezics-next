@@ -2,7 +2,7 @@ import { t } from 'elysia';
 import type { Pool, PoolClient } from 'pg';
 import { readAccountCommandState, readPublicIdentityObservations } from '../access/account-data.ts';
 import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
-import { lockMessagingAccounts } from '../access/gates/messaging-admission.ts';
+import { lockMessagingAccounts, preferMessagingOwner } from '../access/gates/messaging-admission.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedCommandConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import {
@@ -30,69 +30,6 @@ import type { Admission, AdmissionYield, JobContext } from './request.ts';
 
 const prefix = '/v1/messaging/conversations';
 const idPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
-const id = t.String({ pattern: idPattern, minLength: 36, maxLength: 36 });
-const closed = { additionalProperties: false } as const;
-const nullableId = t.Union([id, t.Null()]);
-const timestamp = t.String({ maxLength: 40 });
-const body = t.String({ minLength: 1, maxLength: MESSAGING_BODY_LIMIT });
-const cursor = t.String({ minLength: 1, maxLength: 4096 });
-const membership = t.Union([t.Literal('active'), t.Literal('invited')]);
-const message = t.Object(
-  { id, senderAccountId: nullableId, body: t.Union([body, t.Null()]), createdAt: t.Union([timestamp, t.Null()]) },
-  closed,
-);
-const read = {
-  readThroughMessageId: nullableId,
-  unreadCount: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
-};
-const account = {
-  accountId: id,
-  displayName: t.Union([t.String(), t.Null()]),
-  handle: t.Union([t.String(), t.Null()]),
-};
-const summary = {
-  id,
-  kind: t.Union([t.Literal('direct'), t.Literal('group')]),
-  title: t.Union([t.String({ maxLength: MESSAGING_TITLE_LIMIT }), t.Null()]),
-  ownerAccountId: nullableId,
-  peerAccountId: nullableId,
-  peer: t.Union([t.Object(account, closed), t.Null()]),
-  state: t.Union([t.Literal('pending'), t.Literal('open'), t.Literal('closed')]),
-  membership,
-  membershipId: id,
-  updatedAt: timestamp,
-  latestMessage: t.Union([message, t.Null()]),
-  ...read,
-};
-const detail = t.Object(
-  {
-    ...summary,
-    members: t.Array(t.Object({ ...account, membership, membershipId: id }, closed), {
-      maxItems: MESSAGING_MEMBER_LIMIT,
-    }),
-  },
-  closed,
-);
-const params = t.Object({ conversationId: id }, closed);
-const tenure = t.Object({ membershipId: id }, closed);
-const target = t.Object({ accountId: id }, closed);
-const applied = t.Object({ ok: t.Literal(true) }, closed);
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('account_suspended', 'forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict'),
-  413: problemSchema('content_too_large'),
-  429: problemSchema('rate_limited'),
-  503: problemSchema(
-    'deadline_exceeded',
-    'dependency_unavailable',
-    'overloaded',
-    'partition_unavailable',
-    'rate_limit_unavailable',
-  ),
-};
 
 function routeDetail(operation: string, mutation = false) {
   return {
@@ -172,6 +109,70 @@ async function projectDetail(client: PoolClient, entry: Summary & { members: Mes
 type Operation<T> = (store: MessagingStore, client: PoolClient, accountId: string) => Promise<T>;
 
 export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, tokens: KeyRing) {
+  const id = t.String({ pattern: idPattern, minLength: 36, maxLength: 36 });
+  const closed = { additionalProperties: false } as const;
+  const nullableId = t.Union([id, t.Null()]);
+  const timestamp = t.String({ maxLength: 40 });
+  const body = t.String({ minLength: 1, maxLength: MESSAGING_BODY_LIMIT });
+  const cursor = t.String({ minLength: 1, maxLength: 4096 });
+  const membership = t.Union([t.Literal('active'), t.Literal('invited')]);
+  const message = t.Object(
+    { id, senderAccountId: nullableId, body: t.Union([body, t.Null()]), createdAt: t.Union([timestamp, t.Null()]) },
+    closed,
+  );
+  const read = {
+    readThroughMessageId: nullableId,
+    unreadCount: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+  };
+  const account = {
+    accountId: id,
+    displayName: t.Union([t.String(), t.Null()]),
+    handle: t.Union([t.String(), t.Null()]),
+  };
+  const summary = {
+    id,
+    kind: t.Union([t.Literal('direct'), t.Literal('group')]),
+    title: t.Union([t.String({ maxLength: MESSAGING_TITLE_LIMIT }), t.Null()]),
+    ownerAccountId: nullableId,
+    peerAccountId: nullableId,
+    peer: t.Union([t.Object(account, closed), t.Null()]),
+    state: t.Union([t.Literal('pending'), t.Literal('open'), t.Literal('closed')]),
+    membership,
+    membershipId: id,
+    updatedAt: timestamp,
+    latestMessage: t.Union([message, t.Null()]),
+    ...read,
+  };
+  const detail = t.Object(
+    {
+      ...summary,
+      members: t.Array(t.Object({ ...account, membership, membershipId: id }, closed), {
+        maxItems: MESSAGING_MEMBER_LIMIT,
+      }),
+    },
+    closed,
+  );
+  const params = t.Object({ conversationId: id }, closed);
+  const tenure = t.Object({ membershipId: id }, closed);
+  const target = t.Object({ accountId: id }, closed);
+  const applied = t.Object({ ok: t.Literal(true) }, closed);
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('account_suspended', 'forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict'),
+    413: problemSchema('content_too_large'),
+    429: problemSchema('rate_limited'),
+    503: problemSchema(
+      'deadline_exceeded',
+      'dependency_unavailable',
+      'overloaded',
+      'partition_unavailable',
+      'rate_limit_unavailable',
+    ),
+  };
+
   async function run<T>(ctx: RouteRequest, work: Operation<T>, mutation = false): Promise<T> {
     ctx.set.headers['cache-control'] = 'private, no-store';
     const { actor, admission, job } = ctx;
@@ -210,6 +211,7 @@ export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, t
               }
             },
             signal: (change) => emitMessagingChange(client, change),
+            preferOwner: (candidates) => preferMessagingOwner(client, candidates),
           });
           const response = await work(store, client, accountId);
           await authorizeViewer(client);

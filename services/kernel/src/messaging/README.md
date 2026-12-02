@@ -10,13 +10,17 @@ The exact grant stays closed to anonymous users, public openings and generic gat
 A direct request atomically creates one conversation for the unordered pair and records a required first message.
 Only the requesting account and the named recipient can see the pending request. The recipient can preview the
 first message and accept or decline. Ordinary history and further sending require acceptance. A closed direct
-conversation cannot send. An active remaining member may read their previously accepted history.
+conversation cannot send. An active remaining member may read their previously accepted history. For a closed
+direct conversation, a non-null latest message identifies previously accepted history, including an anonymous marker.
+Closing a request before acceptance erases its preview and returns a null latest message. A closed pair retains its custody claim
+until Account erasure so a delayed initial request cannot recreate a conversation after both accounts leave.
 
 A group has one owner and at most 32 active or invited accounts. The owner invites and removes accounts and can
 transfer ownership to an active member. An invitation discloses the group name and current owner. The invitee
 can accept or decline. Group history starts after the high-water mark at acceptance. Removal or departure ends
 all access immediately. A later invitation starts a new tenure. An owner who leaves transfers ownership to the
-earliest active remaining member, or closes the group when there are none. Leaving does not remove another
+earliest eligible active member. If every remaining active member currently lacks platform access, the earliest
+retains ownership for when access returns. The group closes when no active member remains. Leaving does not remove another
 person's history.
 
 ## Durable message order and read state
@@ -42,7 +46,8 @@ arithmetic independent of conversation size. One append updates at most 32 inbox
 
 ## HTTP
 
-Paths below share the `/v1/messaging` prefix. The mounted declaration and generated client own exact schemas.
+Paths below share the `/v1/messaging` prefix. The mounted declaration and generated client own exact schemas. Group creation binds its idempotency key to the
+first successful request. Reuse it to recover the original group, and use a new key for a new group.
 
 | Method and path | Result |
 | --- | --- |
