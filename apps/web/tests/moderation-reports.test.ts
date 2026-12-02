@@ -897,6 +897,57 @@ test('simultaneous default report readers keep private viewers, credentials and 
   expect(received.every((request) => request.cache === 'no-store')).toBe(true);
 });
 
+test('takedown pins the current opening revision and preserves the native conflict', async () => {
+  const { createKernelClient } = await import('@rezics/client');
+  const { sendModerationReportAction } = await import('../src/moderation/actions');
+  const { reviewedModerationRevision } = await import('../src/moderation/target-content');
+  const threadId = id(60);
+  const current = {
+    key: `thread:${threadId}`,
+    kind: 'thread' as const,
+    value: {
+      id: threadId,
+      availability: 'available',
+      firstPost: { id: id(61), threadId, revisionId: id(62), availability: 'available', body: 'The current opening' },
+    },
+  };
+  const expectedRevisionId = reviewedModerationRevision(current);
+  expect(expectedRevisionId).toBe(id(62));
+  expect(
+    reviewedModerationRevision({
+      ...current,
+      value: { ...current.value, firstPost: { ...current.value.firstPost, threadId: id(65) } },
+    }),
+  ).toBeNull();
+
+  const client = createKernelClient('https://kernel.test', {
+    fetch: Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        expect(new URL(request.url).pathname).toBe(`/v1/threads/${threadId}:takeDown`);
+        expect(await request.json()).toEqual({ reason: 'Policy reason', expectedRevisionId });
+        return Response.json({ code: 'precondition_failed' }, { status: 412 });
+      },
+      { preconnect() {} },
+    ),
+  });
+  expect(
+    await sendModerationReportAction(
+      client,
+      {
+        action: 'take-down',
+        reportId: id(63),
+        targetKind: 'thread',
+        targetId: threadId,
+        reason: 'Policy reason',
+        expectedRevisionId: expectedRevisionId!,
+        idempotencyKey: crypto.randomUUID(),
+      },
+      'Bearer moderator',
+    ),
+  ).toEqual({ ok: false, state: 'conflict' });
+});
+
 test('The default Reports queue dismisses only explicitly selected loaded pending reports through existing native commands, retaining per-item outcomes and exact uncertain retry without crossing viewer or page generations', async () => {
   const { dirname } = await import('node:path');
   const { Window } = await import(

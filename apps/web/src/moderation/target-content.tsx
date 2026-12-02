@@ -12,9 +12,55 @@ import { exactRevisionHref } from '../threads/exact-revision-href';
 import { revisionDocumentImage } from '../threads/exact-revision-media';
 import { threadLocation } from '../threads/thread-href';
 import type { ResolvedReportTarget } from './reports-read';
+import { isReporterStatusId } from './reporter-status-model';
 import { moderationEvidence, type ModerationEvidence } from './target-context';
 
 export type ModerationTarget = ResolvedReportTarget;
+
+function object(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function nativeTarget(target: ModerationTarget) {
+  const envelope = object(target.value);
+  return object(envelope?.[target.kind] ?? envelope);
+}
+
+function availablePost(value: Record<string, unknown> | null) {
+  return value?.availability === 'available' && !value.removed && value.body ? value : null;
+}
+
+/** Use only the current document on screen, never the separately submitted report revision. */
+export function reviewedModerationRevision(target: ModerationTarget): string | null {
+  const evidence = moderationEvidence(target.value);
+  if (evidence) {
+    const revision = evidence.post?.revisionId;
+    return evidence.state === 'available' &&
+      !evidence.exact &&
+      evidence.kind === target.kind &&
+      `${evidence.kind}:${evidence.id}` === target.key &&
+      isReporterStatusId(revision)
+      ? revision
+      : null;
+  }
+  const current = nativeTarget(target);
+  if (
+    !current ||
+    current.availability !== 'available' ||
+    current.removed ||
+    `${target.kind}:${current.id}` !== target.key
+  )
+    return null;
+  const post = target.kind === 'thread' ? availablePost(object(current.firstPost)) : availablePost(current);
+  if (!post || (target.kind === 'thread' && post.threadId !== current.id) || !isReporterStatusId(post.revisionId))
+    return null;
+  try {
+    if (typeof post.body !== 'string') parseDocument(post.body);
+    return post.revisionId;
+  } catch {
+    return null;
+  }
+}
 
 /** Production presentation boundary shared by reports, appeals and their canonical stories. */
 export function moderationTargetContent(target: ModerationTarget | undefined): ReactNode {
@@ -26,10 +72,8 @@ export function moderationTargetContent(target: ModerationTarget | undefined): R
   }
   // Older component recordings have no native identity or enrichment. They still use the same document renderer.
   if (!target?.value || typeof target.value !== 'object') return m.moderation_target_unavailable();
-  const data = target.value as Record<string, unknown>;
-  const raw = data[target.kind] ?? data;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return m.moderation_target_unavailable();
-  const resource = raw as Record<string, unknown>;
+  const resource = nativeTarget(target);
+  if (!resource) return m.moderation_target_unavailable();
   if (resource.id !== undefined && target.key !== `${target.kind}:${resource.id}`)
     return m.moderation_target_unavailable();
   if (resource.availability === 'withheld') return withheld();
@@ -37,8 +81,21 @@ export function moderationTargetContent(target: ModerationTarget | undefined): R
     return erased(target.kind);
   if (resource.availability !== undefined && resource.availability !== 'available')
     return m.moderation_target_unavailable();
-  if (target.kind !== 'post')
-    return typeof resource.title === 'string' && resource.title ? resource.title : m.threads_untitled();
+  if (target.kind !== 'post') {
+    const title = typeof resource.title === 'string' && resource.title ? resource.title : m.threads_untitled();
+    const opening = target.kind === 'thread' ? availablePost(object(resource.firstPost)) : null;
+    if (!opening || opening.threadId !== resource.id) return title;
+    try {
+      return (
+        <div className="space-y-3">
+          <p className="font-medium">{title}</p>
+          {typeof opening.body === 'string' ? opening.body : <DocumentBody document={parseDocument(opening.body)} />}
+        </div>
+      );
+    } catch {
+      return title;
+    }
+  }
   const revision =
     resource.revision && typeof resource.revision === 'object'
       ? (resource.revision as Record<string, unknown>)

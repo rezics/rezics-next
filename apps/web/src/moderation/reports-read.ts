@@ -517,7 +517,7 @@ function reportInspectionEnvelope(
         !isContainer && currentState === 'available'
           ? (record(current.destination) as ReportInspectionRead['destination'])
           : null,
-      canDismiss: currentState === 'available' && viewer.canDismiss,
+      canDismiss: viewer.canDismiss,
       canTakeDown: !isContainer && currentState === 'available' && viewer.canTakeDown,
     },
   };

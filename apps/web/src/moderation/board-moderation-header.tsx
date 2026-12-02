@@ -4,8 +4,9 @@ import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { ModerationScope, moderationLink } from './presentation';
 import type { ReportSelection } from './reports-read';
+import { boardPublicationSignalsHref } from './publication-signals/model';
 
-type BoardModerationTab = 'reports' | 'appeals';
+type BoardModerationTab = 'reports' | 'appeals' | 'signals';
 
 export function BoardModerationHeader({
   boardId,
@@ -37,6 +38,10 @@ export function BoardModerationHeader({
   const query = new URLSearchParams(selection);
   if (threadId) query.set('thread', threadId);
   if (postId) query.set('post', postId);
+  const signalHref = boardId && localizeHref(boardPublicationSignalsHref(boardId));
+  const tabs: BoardModerationTab[] = ['reports', 'appeals'];
+  if (activeTab === 'signals' || (admitted && activeTab === 'reports' && signalHref && !threadId && !postId))
+    tabs.push('signals');
   return (
     <>
       <header className="space-y-4">
@@ -58,8 +63,13 @@ export function BoardModerationHeader({
         </div>
       </header>
       <nav aria-label={m.moderation_tabs_label()} className="flex min-w-0 flex-wrap gap-2 border-b pb-2">
-        {(['reports', 'appeals'] as const).map((tab) => {
-          const label = tab === 'appeals' ? m.moderation_appeals_tab() : m.moderation_reports_tab();
+        {tabs.map((tab) => {
+          const label =
+            tab === 'signals'
+              ? m.moderation_signals_title()
+              : tab === 'appeals'
+                ? m.moderation_appeals_tab()
+                : m.moderation_reports_tab();
           if (activeTab === tab)
             return (
               <span
@@ -72,7 +82,7 @@ export function BoardModerationHeader({
             );
           const params = new URLSearchParams(query);
           if (tab === 'appeals') params.set('tab', 'appeals');
-          const href = `${queuePath}?${params}`;
+          const href = tab === 'signals' && signalHref ? signalHref : `${queuePath}?${params}`;
           return (
             <a
               key={tab}

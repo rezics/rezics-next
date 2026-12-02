@@ -276,3 +276,23 @@ Decision: My reports opens at `/moderation/reports`; its status return uses a fi
 `reporter-history/journey.ts` owns prepared browser admission and page replacement through the shared private-reader lifetime; the localized Reports route mounts it through `view.tsx`.
 
 Decision: served history next/previous/first/select/restart commit closed route operands; retry/refresh reload the same address. The loader alone publishes each new private visit, and sparse frontiers retain continuation without claiming completed emptiness. Invalid status return operands recover to My reports.
+
+## Exact takedown from report review
+
+A Post or Thread takedown from Board or Workbench review sends the current Post revision shown in the evidence.
+For a Thread, this is the current opening Post revision. Submitted report evidence remains an independent historical
+read. A missing current revision prevents takedown. A native 412 retires the reviewed command and requires a current
+read before a new decision. An uncertain acknowledgement retains the same target, revision and idempotency key.
+Native dismissal advice may still permit resolving the report when its current target has already been taken down.
+
+## Board publication signals
+
+The standalone Board review destination at `/boards/{id}/moderation/signals` is reachable from admitted Board
+Reports and the Board Workbench. The read delegates authorization and target disclosure to the native
+`GET /v1/boards/{id}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
+10-item page. The route owns signed-in visit, Board/cursor, locale, and session replacement. Sparse continuation,
+denial, expiry, unavailability, and completed emptiness have different presentations.
+
+A rapid-posting signal shows its detection time and rule threshold with an exact Post and revision reference.
+The inspection link opens the ordinary current Post reader with the native Thread and Post IDs. Open the recorded version separately through the exact revision reader and its current disclosure check. Optional automated assessment advice may disclose its category, confidence and priority
+without creating a report or a moderation command. Board rows retain native order.

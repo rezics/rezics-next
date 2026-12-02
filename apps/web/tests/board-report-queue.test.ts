@@ -156,6 +156,7 @@ test('real stale conflict requires current-state recovery, keeps the reason and 
       reportId: report.id,
       targetKind: 'post' as const,
       targetId: report.target.id,
+      expectedRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000053',
       reason: reportDecisionReason(draft),
     };
     const action = (input: import('../src/moderation/actions').ReportActionInput) =>
@@ -187,7 +188,7 @@ test('real stale conflict requires current-state recovery, keeps the reason and 
     expect(requests[1]!.key).not.toBe(requests[0]!.key);
     if (status === 422) {
       expect(requests[1]!.url).toContain('/posts/current-target:takeDown');
-      expect(requests[1]!.body).toEqual({ reason: draft.trim() });
+      expect(requests[1]!.body).toEqual({ reason: draft.trim(), expectedRevisionId: intent.expectedRevisionId });
     }
     await review.submit(current, action);
     expect(requests).toHaveLength(2);
@@ -205,6 +206,7 @@ test('native denied outcomes differ from uncertain transport retry with the exac
     reportId: report.id,
     targetKind: 'post' as const,
     targetId: report.target.id,
+    expectedRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000053',
     reason: 'Preserved reason.',
   };
   for (const [status, state] of [

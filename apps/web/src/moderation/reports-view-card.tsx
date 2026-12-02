@@ -10,7 +10,7 @@ import { reportDecisionReason } from './actions';
 import { createReportReviewAction, type ReportQueueAction, type ReportReviewResult } from './reports-view-action';
 import type { Report, ReportTargetValue, ResolvedReportTarget } from './reports-read';
 import type { ReportsBulkAction } from './reports-bulk-action';
-import { moderationTargetContent } from './target-content';
+import { moderationTargetContent, reviewedModerationRevision } from './target-content';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import {
@@ -77,6 +77,16 @@ export function ReportReviewCard({
   const id = useId();
   const targetType = report.target.kind;
   const contentTarget = targetType === 'board' || targetType === 'thread' || targetType === 'post';
+  const expectedRevisionId =
+    target?.key === `${targetType}:${report.target.id}` && (targetType === 'post' || targetType === 'thread')
+      ? reviewedModerationRevision(target)
+      : null;
+  const takeDownTarget =
+    targetType === 'board'
+      ? { targetKind: 'board' as const }
+      : (targetType === 'post' || targetType === 'thread') && expectedRevisionId
+        ? { targetKind: targetType, expectedRevisionId }
+        : null;
   const [reason, setReason] = useState('');
   const currentOwner = useRef(intentOwner);
   currentOwner.current = intentOwner;
@@ -159,7 +169,7 @@ export function ReportReviewCard({
       confirmed ||
       report.outcome ||
       failure ||
-      ((!contentTarget || takenDown) && action === 'take-down') ||
+      ((!takeDownTarget || takenDown) && action === 'take-down') ||
       (actionAdvice !== undefined && !actionAdvice[action === 'dismiss' ? 'dismiss' : 'takeDown'])
     )
       return;
@@ -174,11 +184,11 @@ export function ReportReviewCard({
     const intent =
       confirmation.action === 'dismiss'
         ? { action: confirmation.action, reportId: report.id }
-        : contentTarget
+        : takeDownTarget
           ? {
               action: confirmation.action,
               reportId: report.id,
-              targetKind: targetType,
+              ...takeDownTarget,
               targetId: report.target.id,
               reason: confirmation.reason,
             }
@@ -367,7 +377,7 @@ export function ReportReviewCard({
                       maxLength={1024}
                       rows={4}
                       value={reason}
-                      disabled={bulkBlocked || pending || failure === 'uncertain'}
+                      disabled={!takeDownTarget || bulkBlocked || pending || failure === 'uncertain'}
                       aria-describedby={`${id}-hint`}
                       onChange={(event) => {
                         setReason(event.target.value);
@@ -386,7 +396,7 @@ export function ReportReviewCard({
                       type="submit"
                       variant="destructive"
                       className={moderationControl}
-                      disabled={blocked || takenDown || (actionAdvice !== undefined && !actionAdvice.takeDown)}
+                      disabled={!takeDownTarget || blocked || takenDown || actionAdvice?.takeDown === false}
                       onClick={(event) => {
                         submitSource.current = keyboardSource(event);
                       }}

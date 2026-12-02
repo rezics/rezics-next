@@ -133,7 +133,20 @@ function RefreshedQueue(args: ReportQueueProps) {
       {...args}
       targets={
         refreshed
-          ? [{ key: `post:${postReport.target.id}`, kind: 'post', value: { post: { body: refreshedText } } }]
+          ? [
+              {
+                key: `post:${postReport.target.id}`,
+                kind: 'post',
+                value: {
+                  post: {
+                    id: postReport.target.id,
+                    availability: 'available',
+                    revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000054',
+                    body: refreshedText,
+                  },
+                },
+              },
+            ]
           : args.targets
       }
       onRefresh={async () => {

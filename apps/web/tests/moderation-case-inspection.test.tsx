@@ -45,6 +45,33 @@ const envelope = {
   },
 };
 
+test('a removed current target still honors a native dismissal decision', async () => {
+  const client = {
+    reports: () => ({
+      get: async () => ({
+        data: {
+          ...envelope,
+          inspection: {
+            ...envelope.inspection,
+            currentTarget: { state: 'taken-down', value: null, destination: null },
+            viewer: { canDismiss: true, canTakeDown: false },
+          },
+        },
+        error: null,
+      }),
+    }),
+  } as unknown as KernelClient;
+  const page = await readModerationReportPage(
+    client,
+    { reportId, boardId: 'board-opened' },
+    'Bearer moderator',
+    'viewer-1',
+  );
+
+  expect(page.inspection).toMatchObject({ currentState: 'taken-down', canDismiss: true, canTakeDown: false });
+  expect(page.targets[0]?.value).toBeNull();
+});
+
 test('a stable case request performs one exact report GET and keeps the captured cursor only for return', async () => {
   const search = parseWorkbenchCaseSearch({
     boardId: 'board-opened',

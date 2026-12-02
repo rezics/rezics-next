@@ -13,3 +13,7 @@ input. Longer references and subsequent command outcomes use illustrative presen
 Directory** are moderator surfaces for selecting and inspecting queues. **Decisions → Case Inspection** and **Board Decision History**
 cover moderator evidence and history. The **Recipient Decision** shows a decision to the affected person, including their appeal states.
 The [recipient decision region archive](?path=/story/patterns-moderation-decision--open) retains the former standalone canvas.
+
+**Queues → Automated Signals** opens the Board signals route with a native-shaped response fixture. **Review Queue**
+walks detection, an exact current Post address, sparse continuation, and First page. **Denied** verifies that private
+signal evidence and continuation remain absent after native refusal.
