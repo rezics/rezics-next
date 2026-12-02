@@ -247,12 +247,12 @@ export function DeviceVerificationPage() {
                 {m.auth_consent_decline()}
               </Button>
             </AuthActions>
-            {page.pending ? null : (
-              <AuthHelp aria-label={m.auth_login_help()}>
-                <a href={deviceSwitchAccountHref}>{m.auth_login_switch_account()}</a>
-              </AuthHelp>
-            )}
           </AuthTaskSection>
+        ) : null}
+        {page.kind === 'forbidden' || ((page.kind === 'code' || page.kind === 'review') && !page.pending) ? (
+          <AuthHelp aria-label={m.auth_login_help()}>
+            <a href={deviceSwitchAccountHref}>{m.auth_login_switch_account()}</a>
+          </AuthHelp>
         ) : null}
         {page.kind === 'outcome' ? (
           <AuthTaskSection>
