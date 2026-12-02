@@ -74,9 +74,10 @@ export interface ReactionsProps {
   value: ReactionKind | null;
   /**
    * Persists the viewer's one reaction. Resolve when it is saved.
+   * Return 'reconciled' when controlled counts and selection already contain the authoritative readback.
    * Reject to roll the optimistic counts and selection back.
    */
-  onChange: (kind: ReactionKind | null) => Promise<void>;
+  onChange: (kind: ReactionKind | null) => Promise<void | 'reconciled'>;
   /** False blocks further selections while the original change settles, preserving its queue and optimistic view. */
   queueChanges?: boolean;
   /** Kind names and UI strings. Omitted strings keep the English defaults. */
@@ -380,7 +381,10 @@ export const Reactions = (props: ReactionsProps) => {
       queue.failure = null;
       publish(queue);
       try {
-        await onChange(next);
+        if ((await onChange(next)) === 'reconciled') {
+          queue.overlay = null;
+          publish(queue);
+        }
       } catch {
         if (isCurrent(queue) && queue.overlay === (pending ?? previous)) {
           queue.overlay = previous;

@@ -164,7 +164,8 @@ reaction controls and any recovery for that paused action. Library's Liked inven
 own read and write contracts.
 
 `VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
-read. A detail owner can supply its existing refresh callback with `settleWithRead: false`. Unknown writes retain
+read. The next queued vote starts from that readback and the controls keep their focus. A detail owner can supply
+its existing refresh callback with `settleWithRead: false`. Unknown writes retain
 their immutable current-visit command and an explicit retry. A refused change restores the last projection and
 announces the native failure. Commands run only on user activation. A replaced source, account or token retires
 its pending vote and share feedback.
