@@ -54,6 +54,17 @@ function MessagesRoutePage() {
     () => (observer && credential ? browserMessagingDeliveryPort(observer.subject, credential) : null),
     [credential, observer],
   );
+  const subscribeDeliveryRetirement = useCallback(
+    (retire: () => void) => {
+      const check = () => {
+        if (lifetime.getSnapshot() !== snapshot) retire();
+      };
+      const unsubscribe = lifetime.subscribeRetirement(check);
+      check();
+      return unsubscribe;
+    },
+    [lifetime, snapshot],
+  );
 
   const recheck = useCallback(async () => {
     if (!observer || lifetime.getSnapshot() !== snapshot) return;
@@ -98,6 +109,7 @@ function MessagesRoutePage() {
       search={search}
       port={port}
       deliveryPort={deliveryPort}
+      subscribeDeliveryRetirement={subscribeDeliveryRetirement}
       locale={getLocale()}
       closed={closed}
     />

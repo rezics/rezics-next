@@ -7,6 +7,7 @@ import {
   type MessagingDeliveryPage,
 } from '../src/messaging/realtime';
 import { activeMessagingHistoryPoint, recoverActiveMessagingHistory } from '../src/messaging/recover-history';
+import { refreshMessagingQueries } from '../src/messaging/window';
 
 type Driver = Parameters<typeof followMessagingDelivery>[0];
 
@@ -84,6 +85,50 @@ test('replays an unapplied Messaging cursor, alerts once for a live message, and
     controller.abort();
     vi.useRealTimers();
     await running.catch(() => {});
+  }
+});
+
+test('a Messaging change replaces an active read that started before delivery', async () => {
+  const cache = new QueryClient();
+  const key = ['messaging', 'visit', 'list'] as const;
+  const staleRead = Promise.withResolvers<string>();
+  const staleStarted = Promise.withResolvers<AbortSignal>();
+  const freshRead = Promise.withResolvers<string>();
+  const freshStarted = Promise.withResolvers<void>();
+  let reads = 0;
+  cache.setQueryData(key, 'cached');
+  const observer = new QueryObserver(cache, {
+    queryKey: key,
+    staleTime: Infinity,
+    queryFn({ signal }) {
+      if (++reads === 1) {
+        staleStarted.resolve(signal);
+        return staleRead.promise;
+      }
+      freshStarted.resolve();
+      return freshRead.promise;
+    },
+  });
+  const unmount = observer.subscribe(() => {});
+  const background = observer.refetch();
+  const controller = new AbortController();
+  let applying: Promise<boolean> | undefined;
+  try {
+    const staleSignal = await staleStarted.promise;
+    applying = refreshMessagingQueries(cache, { queryKey: key }, controller.signal);
+    expect(staleSignal.aborted).toBe(true);
+    await freshStarted.promise;
+    staleRead.resolve('superseded');
+    freshRead.resolve('current');
+    expect(await applying).toBe(true);
+    expect(cache.getQueryData(key)).toBe('current');
+  } finally {
+    controller.abort();
+    staleRead.resolve('superseded');
+    freshRead.resolve('current');
+    await Promise.allSettled([background, applying]);
+    unmount();
+    cache.clear();
   }
 });
 

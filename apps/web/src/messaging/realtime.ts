@@ -25,6 +25,7 @@ type DeliveryReader = {
   read(input: DeliveryRead, signal: AbortSignal): Promise<DeliveryResult>;
   apply(input: MessagingDeliveryUpdate, signal: AbortSignal): boolean | void | Promise<boolean | void>;
   closed(kind: 'closed' | 'denied'): void;
+  observeNotifications?(enabled: boolean): void;
   notify?(change: MessageChange): void;
 };
 
@@ -47,7 +48,14 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /** Keep one request and one unapplied page in flight for the current viewer. */
-export async function followMessagingDelivery({ read, apply, closed, notify, signal }: DeliveryReader): Promise<void> {
+export async function followMessagingDelivery({
+  read,
+  apply,
+  closed,
+  observeNotifications,
+  notify,
+  signal,
+}: DeliveryReader): Promise<void> {
   const notified = new Set<string>();
   let after: string | null = null;
   let recovering = true;
@@ -109,6 +117,7 @@ export async function followMessagingDelivery({ read, apply, closed, notify, sig
     recovering = refresh || page.hasMore;
     after = page.cursor;
     notificationsEnabled = page.notificationsEnabled;
+    observeNotifications?.(notificationsEnabled);
 
     if (notify) {
       for (const change of page.changes) {

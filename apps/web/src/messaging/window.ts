@@ -1,9 +1,24 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, type QueryClient, type QueryFilters } from '@tanstack/react-query';
 import type { Page, Result } from './model';
 
 const refreshInterval = 10_000;
 
 export type WindowPage<T extends Page<unknown>> = { cursor: string | null; result: Result<T> };
+
+/** A feed cursor can advance after affected active queries have read beyond the change. */
+export async function refreshMessagingQueries(cache: QueryClient, filters: QueryFilters, signal: AbortSignal) {
+  const active = { ...filters, type: 'active' as const };
+  await cache.cancelQueries(active);
+  if (signal.aborted) return false;
+  await cache.invalidateQueries(filters, { throwOnError: true });
+  return (
+    !signal.aborted &&
+    cache
+      .getQueryCache()
+      .findAll(active)
+      .every(({ state }) => !state.isInvalidated && state.fetchStatus !== 'paused')
+  );
+}
 
 export async function readMessagingWindowPage<T extends Page<unknown>>(
   cursor: string | null,

@@ -14,7 +14,7 @@ import { MessagingStart } from './groups';
 import { ConversationPanel, findRecipient } from './thread';
 import { MessagingStatus } from './status';
 import { useMessagingCommands, useMessagingCreationKey } from './commands';
-import { distinctById, useMessagingWindow } from './window';
+import { distinctById, refreshMessagingQueries, useMessagingWindow } from './window';
 import type { MessagingCommand, MessagingPort, MessagingSearch } from './model';
 import type { MessagingDeliveryUpdate } from './realtime';
 import type { browserMessagingDeliveryPort } from './realtime-port';
@@ -34,6 +34,7 @@ export function MessagingWorkspace({
   conversationId,
   closed,
   deliveryPort,
+  subscribeDeliveryRetirement,
 }: {
   port: MessagingPort;
   locale: Locale;
@@ -41,6 +42,7 @@ export function MessagingWorkspace({
   conversationId?: string | undefined;
   closed: () => void;
   deliveryPort?: ReturnType<typeof browserMessagingDeliveryPort> | null;
+  subscribeDeliveryRetirement?: ((retire: () => void) => () => void) | undefined;
 }) {
   const [scope] = useState(() => ['messaging', crypto.randomUUID()] as const);
   const list = useMessagingWindow([...scope, 'list'], port.list);
@@ -91,7 +93,8 @@ export function MessagingWorkspace({
         );
         if (signal.aborted) return false;
       }
-      await cache.invalidateQueries(
+      const refreshed = await refreshMessagingQueries(
+        cache,
         {
           queryKey: scope,
           predicate: ({ queryKey: [, , resource, conversation] }) => {
@@ -104,13 +107,12 @@ export function MessagingWorkspace({
             );
           },
         },
-        { cancelRefetch: false, throwOnError: true },
+        signal,
       );
-      if (!signal.aborted) {
-        const point = activeMessagingHistoryPoint(cache, [...scope, 'history']);
-        if (point && historyChanged(point.conversationId)) appliedHistory.current = point;
-      }
-      return !signal.aborted;
+      if (!refreshed) return false;
+      const point = activeMessagingHistoryPoint(cache, [...scope, 'history']);
+      if (point && historyChanged(point.conversationId)) appliedHistory.current = point;
+      return true;
     },
     [cache, deliveryPort, port.history, scope],
   );
@@ -118,6 +120,7 @@ export function MessagingWorkspace({
     port: deliveryPort ?? null,
     apply: applyDelivery,
     closed,
+    subscribeRetirement: subscribeDeliveryRetirement,
     notificationTitle: m.nav_messages({}, { locale }),
   });
   const navigate = useNavigate();
