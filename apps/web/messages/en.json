@@ -10180,6 +10180,8 @@
   "profile_contribution_actions_unavailable": "Private actions are unavailable. You can still open each contribution.",
   "profile_contribution_context_unavailable": "Original context is unavailable. Open the contribution to read its current context.",
   "profile_contribution_historical_citation": "This citation records the rating at publication; it is not a current rating.",
+  "profile_contribution_open_post": "Open post in {title}",
+  "profile_contribution_open_thread": "Open thread {title}",
   "profile_contribution_return_recovered": "The original contribution or destination is no longer on this page. Continue with the current contributions.",
   "profile_reader_page_incomplete": "This page of {label} is not the complete list.",
   "profile_reading_closed": "Personal reading preferences are currently closed. Cautious defaults apply.",

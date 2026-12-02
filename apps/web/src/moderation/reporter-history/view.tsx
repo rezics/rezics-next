@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { m } from '../../paraglide/messages.js';
@@ -478,34 +478,31 @@ function HistoryEntry({
               {selected ? m.reporter_history_selected() : m.reporter_history_select()}
             </Button>
             {statusHref ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
-                nativeButton={false}
-                render={
-                  <a
-                    href={statusHref}
-                    data-reporter-status
-                    onClick={(event) => {
-                      if (
-                        !onOpenStatus ||
-                        event.defaultPrevented ||
-                        event.button !== 0 ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      event.preventDefault();
-                      void onOpenStatus(entry.id, query.cursor);
-                    }}
-                  />
-                }
+              <a
+                href={statusHref}
+                data-reporter-status
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'sm',
+                  className: 'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere',
+                })}
+                onClick={(event) => {
+                  if (
+                    !onOpenStatus ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  void onOpenStatus(entry.id, query.cursor);
+                }}
               >
                 {m.reporter_status_view()}
-              </Button>
+              </a>
             ) : (
               <Button
                 type="button"

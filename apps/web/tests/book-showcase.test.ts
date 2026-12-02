@@ -176,6 +176,45 @@ test('edition and series continuations retain statement identity, language and s
   expect(bookParts[0]!.statements['wdt:P361']![0]!.value).toMatchObject({ content: book.id });
 });
 
+test('the Atlas exact Contents return reads only its selected native relationship window', async () => {
+  const kernel = client();
+  const part = bookParts[0]!;
+  const interludes = bookContents.filter(({ statements }) => {
+    const value = statements['wdt:P361']![0]!.value;
+    return value.type === 'value' && value.content === part.id;
+  });
+  const selected = await kernel.pages.$read.post({
+    target: { subject: part.id, view: 'contents' },
+    stream: 'parts',
+  });
+  expect(selected.status).toBe(200);
+  const page = selected.data as ReturnType<typeof bookShowcasePage>;
+  expect(page.streams).toEqual({
+    entries: [
+      { node: 'parts', property: 'wdt:P361', direction: 'inverse' },
+      { node: 'episodes', property: 'schema:isPartOf', direction: 'inverse' },
+    ],
+    selected: 'parts',
+  });
+  expect(leaf(page, 'parts')).toMatchObject({
+    status: 200,
+    body: {
+      links: interludes.map(({ id, statements }) => ({ subject: id, statement: statements['wdt:P361']![0]!.id })),
+      next: null,
+    },
+  });
+  expect(leaf(page, 'episodes')).toEqual({ status: 204, body: {} });
+
+  const alternative = await kernel.pages.$read.post({
+    target: { subject: part.id, view: 'contents' },
+    stream: 'episodes',
+  });
+  const alternatePage = alternative.data as ReturnType<typeof bookShowcasePage>;
+  expect(alternatePage.streams?.selected).toBe('episodes');
+  expect(leaf(alternatePage, 'parts')).toEqual({ status: 204, body: {} });
+  expect(leaf(alternatePage, 'episodes')).toMatchObject({ status: 200, body: { links: [], next: null } });
+});
+
 test('a failed editions leaf recovers through the ordinary route while reviews remain readable', async () => {
   selectBookShowcase('failure');
   const kernel = client();

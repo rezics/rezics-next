@@ -1,4 +1,5 @@
 export { PageReadError, pageReadError } from './page-read-failure';
+import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
@@ -596,6 +597,7 @@ export function SubjectPage({
   curation?: ReactNode;
 }) {
   const overview = view === 'overview';
+  const pageStreamHeading = useContext(PageStreamHeadingContext);
   const read = subjectBody(page);
   const semanticProfiles = read
     ? selectSubjectPageProfiles({
@@ -1571,6 +1573,7 @@ export function SubjectPage({
         reader={reader ?? defaultReader}
         view={view}
         compactContents={view === 'contents'}
+        pageOwnsTitle={framed && view === 'editions' && pageStreamHeading === undefined}
         {...(realm !== undefined ? { realm } : {})}
         continuation={page.continuation}
         selectedNode={selectedNode}

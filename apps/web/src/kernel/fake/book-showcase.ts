@@ -5,6 +5,7 @@ import {
   platformRegistry,
   profileDigest,
   resolveView,
+  walkStructuralContent,
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
@@ -258,6 +259,7 @@ export function bookShowcasePage(
     locale?: string;
     realm?: string;
     continuation?: PageContinuation;
+    stream?: string;
     member?: boolean;
     failEditions?: boolean;
     withholdFirstAuthor?: boolean;
@@ -278,7 +280,23 @@ export function bookShowcasePage(
     ...(options.continuation ? { continuation: options.continuation } : {}),
     ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
   });
-  const selected = options.continuation ? plan.nodes[options.continuation.node] : undefined;
+  const relationStreams: NonNullable<SubjectPageData['streams']>['entries'] = [];
+  if (view !== 'overview') {
+    for (const node of walkStructuralContent(platformRegistry, resolved.document.content)) {
+      const key = plan.nodes[node.props.id];
+      const read = key === undefined ? undefined : plan.reads[key];
+      if (node.props.paged === true && (read?.kind === 'links' || read?.kind === 'relations'))
+        relationStreams.push({
+          node: node.props.id,
+          property: read.property,
+          direction: read.kind === 'links' ? 'inverse' : 'forward',
+        });
+    }
+  }
+  const requestedStream = options.stream ?? options.continuation?.node;
+  const activeStream = relationStreams.find(({ node }) => node === requestedStream);
+  const selectedNode = activeStream?.node ?? options.continuation?.node;
+  const selected = selectedNode === undefined ? undefined : plan.nodes[selectedNode];
   const reads: SubjectPageData['reads'] = {};
   const catalogueDirections: NonNullable<NonNullable<SubjectPageData['catalogue']>['directions']> = [];
   const admittedDirections = new Set<string>();
@@ -328,8 +346,12 @@ export function bookShowcasePage(
       reads[key] = { status: 200, body };
       continue;
     }
-    if (selected && selected !== key) {
-      reads[key] = { status: 204, body: null };
+    if (
+      selected &&
+      selected !== key &&
+      (read.kind === 'links' || read.kind === 'relations' || read.kind === 'subjectThreads')
+    ) {
+      reads[key] = { status: 204, body: {} };
       continue;
     }
     if (options.failEditions && node === 'editions') {
@@ -391,6 +413,9 @@ export function bookShowcasePage(
       directions: catalogueDirections,
     },
     reads,
+    ...(relationStreams.length
+      ? { streams: { entries: relationStreams, ...(activeStream ? { selected: activeStream.node } : {}) } }
+      : {}),
     ...(options.continuation ? { continuation: options.continuation } : {}),
   };
 }
@@ -399,6 +424,7 @@ type PageInput = {
   target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
+  stream?: string;
 };
 const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const visit = selected;
@@ -413,6 +439,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       locale: input.languages?.[0] ?? language(request),
       ...('realm' in target && target.realm ? { realm: target.realm } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
+      ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       failEditions,
       withholdFirstAuthor: visit.scenario === 'withheld-author',

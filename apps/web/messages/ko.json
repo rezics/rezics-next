@@ -9903,6 +9903,8 @@
   "profile_contribution_actions_unavailable": "비공개 작업을 사용할 수 없습니다. 각 기여는 계속 열 수 있습니다.",
   "profile_contribution_context_unavailable": "원래 맥락을 불러올 수 없습니다. 기여 내용을 열어 현재 맥락을 확인하세요.",
   "profile_contribution_historical_citation": "이 인용은 게시 당시의 평가를 기록한 것이며 현재 평가가 아닙니다.",
+  "profile_contribution_open_post": "‘{title}’의 게시물 열기",
+  "profile_contribution_open_thread": "‘{title}’ 스레드 열기",
   "profile_contribution_return_recovered": "원래 기여나 목적지가 이 페이지에 더 이상 없습니다. 현재 기여 목록에서 계속 둘러보세요.",
   "profile_reader_page_incomplete": "{label}의 이 페이지는 전체 목록이 아닙니다.",
   "profile_reading_closed": "개인 읽기 설정은 현재 닫혀 있습니다. 보수적인 기본값이 적용됩니다.",

@@ -172,6 +172,7 @@ function ContributionVisit({
       }}
       title={title}
       {...(href ? { href } : {})}
+      {...(kind === 'reply' ? { primaryLinkLabel: m.profile_contribution_open_post({ title }, options) } : {})}
       headingLevel={3}
       context={<span data-profile-contribution-kind={kind}>{feedCardKindLabel(kind, locale)}</span>}
       metadata={
@@ -242,6 +243,7 @@ function ContributionVisit({
               {key(item.threadId) ? (
                 <a
                   href={threadLocation(locale, threadAddress(item.threadId, thread.title))}
+                  aria-label={m.profile_contribution_open_thread({ title }, options)}
                   className={feedCardLinkClassName}
                 >
                   <bdi>{title}</bdi>
