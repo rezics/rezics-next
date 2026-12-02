@@ -29,6 +29,7 @@ import type { Partition } from '../../partition/partition.ts';
 import { nativeIdentityCapabilities } from '../identity-adapter-bind.ts';
 import type { IdentityNativeReaders, NativeIdentityCapabilities } from '../identity-adapter-port.ts';
 import type { IdentityIntent, IdentityJobRef, IdentityMapping } from './identity-epoch-contract.ts';
+import { createIdentityBasisObserver } from './home-birth-basis.ts';
 import selectRemainder from '../identity-epoch-mapping-remainder.sql';
 import owners from '../identity-epoch-read-owners.sql';
 import sources from '../identity-epoch-read-sources.sql';
@@ -808,42 +809,18 @@ function homeFrom(row: HomeRow | undefined, partition: number): HomeIdentity {
 export async function readIdentityHome(client: PoolClient, partition: number): Promise<HomeIdentity> {
   if (!Number.isInteger(partition) || partition < 0 || partition >= 4096) throw new RangeError('Invalid identity home');
   const result = await client.query<HomeRow>(
-    `SELECT partition_no,epoch,node,write_state,moved_to,generation::text,pending::text
+    `SELECT partition_no,epoch,node,write_state,moved_to,(generation+birth_revision)::text AS generation,pending::text
      FROM semantic.identity_home WHERE partition_no=$1 AND (write_state<>'active' OR control_epoch IS NOT NULL)`,
     [partition],
   );
   return homeFrom(result.rows[0], partition);
 }
 
-type ObservedIdentityBasis = { basis: string; structural: string };
 export type IdentityBasisReadOptions = { deadline: number; freshSearch?: boolean };
-
-async function readIdentityShards(client: PoolClient): Promise<ObservedIdentityBasis | null> {
-  // The primary key admits exactly shards 0..63. Hash their ordered bytes before crossing the wire.
-  const { rows } = await client.query<{ basis: string | null }>(
-    `SELECT CASE WHEN count(*)=64 AND bool_and(active_homes=64 AND pending=0)
-       THEN encode(sha256(convert_to('rezics.identity-basis.v2','UTF8') ||
-                          string_agg(basis,''::bytea ORDER BY shard)),'hex')
-     END AS basis FROM semantic.identity_basis_shard`,
-  );
-  const basis = rows[0]?.basis;
-  return basis ? { basis, structural: basis } : null;
-}
-
-async function readFreshSearchShards(client: PoolClient): Promise<ObservedIdentityBasis | null> {
-  const { rows } = await client.query<ObservedIdentityBasis>(
-    `SELECT encode(sha256(convert_to('rezics.identity-basis.v2','UTF8') ||
-                          string_agg(basis,''::bytea ORDER BY shard)),'hex') AS basis,
-            encode(sha256(string_agg(uuid_send(read_lineage)||int8send(structural_revision),
-                                    ''::bytea ORDER BY shard)),'hex') AS structural
-       FROM semantic.identity_basis_shard
-       HAVING count(*)=64 AND bool_and(active_homes=64 AND pending=0)`,
-  );
-  return rows[0] ?? null;
-}
 
 async function readIdentityBasisWith(
   capabilities: NativeIdentityCapabilities,
+  collect: ReturnType<typeof createIdentityBasisObserver>,
   pool: Pool,
   options: IdentityBasisReadOptions,
 ): Promise<BasisRead> {
@@ -852,12 +829,14 @@ async function readIdentityBasisWith(
   const observe = capabilities.read.withReadStatement ?? capabilities.read.withReadTransaction;
   try {
     requireAccessDeadline(deadline);
-    const read = options.freshSearch ? readFreshSearchShards : readIdentityShards;
+    const read = (client: PoolClient) => collect(pool, client);
     const first = await withRequestDeadline(deadline, () => observe(pool, read, deadline));
     requireAccessDeadline(deadline);
     const second = await withRequestDeadline(deadline, () => observe(pool, read, deadline));
     requireAccessDeadline(deadline);
-    if (!first || !second || first.structural !== second.structural) return { state: 'not_ready' };
+    if (!first || !second) return { state: 'not_ready' };
+    const witness = options.freshSearch ? 'structural' : 'basis';
+    if (first[witness] !== second[witness]) return { state: 'not_ready' };
     return { state: 'ready', basis: { digest: second.basis } };
   } catch (error) {
     // Cleanup can outlast the deadline after the transaction has already selected its failure.
@@ -872,6 +851,7 @@ const readersByCapabilities = new WeakMap<NativeIdentityCapabilities, IdentityNa
 export function createIdentityReaders(capabilities: NativeIdentityCapabilities): IdentityNativeReaders {
   const cached = readersByCapabilities.get(capabilities);
   if (cached) return cached;
+  const collect = createIdentityBasisObserver();
   const readers: IdentityNativeReaders = Object.freeze({
     readIdentityMappings: (pool: Pool, originals: readonly string[], options?: IdentityMappingReadOptions) =>
       readIdentityMappingsWith(capabilities, pool, originals, options),
@@ -882,7 +862,7 @@ export function createIdentityReaders(capabilities: NativeIdentityCapabilities):
     readIdentityRatingEvidenceInTransaction,
     readIdentityRepairEvidenceInTransaction,
     readIdentityBasis: (pool: Pool, options: IdentityBasisReadOptions) =>
-      readIdentityBasisWith(capabilities, pool, options),
+      readIdentityBasisWith(capabilities, collect, pool, options),
     readIdentityHome,
   });
   readersByCapabilities.set(capabilities, readers);

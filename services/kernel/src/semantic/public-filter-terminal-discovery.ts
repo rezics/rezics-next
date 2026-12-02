@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import { freshSearchIdentityBasisSql } from './identity-adapters/search-basis-sql.ts';
+import { identityStructuralHistorySql } from './identity-adapters/search-basis-sql.ts';
 import type { PublicFilterDependencyKey } from './public-filter-source-contract.ts';
 
 /** The request owns its actual MVCC snapshot; only the durable mixed parent identifies the directory
@@ -66,7 +66,7 @@ location AS MATERIALIZED (
 SELECT p.bootstrap,p.definition,p.registration,p.generation::text,p.covered_generation::text,p.coverage_root,p.source_id,
   p.configuration,p.owner_epoch,p.release_head,p.physical_generation,p.allocation,identity.structural AS identity_history,
   i.domain::text AS request_domain, coalesce(i.started,pg_current_snapshot())::text AS started
-FROM i CROSS JOIN population p CROSS JOIN (${freshSearchIdentityBasisSql}) identity
+FROM i CROSS JOIN population p CROSS JOIN (${identityStructuralHistorySql}) identity
 WHERE access.discovery_population_current(coalesce(i.started,pg_current_snapshot()))
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_head WHERE population_fenced)
   AND NOT EXISTS (SELECT FROM keys k LEFT JOIN LATERAL (SELECT source_epoch,source_position
