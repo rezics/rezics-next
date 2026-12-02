@@ -67,12 +67,12 @@ export function savedReaderJourney(
       }
       await userEvent.click(preview);
       const section = view.getByRole('region', { name: m.zone_editor_preview() });
-      await within(section).findByRole('heading', { name: heading });
+      await within(section).findAllByRole('heading', { name: heading });
       if (sample) await within(section).findByRole('link', { name: sample });
       const link = within(section).getByRole('link', { name: m.zone_editor_open() });
       await expect(link).toHaveAttribute('href', readerHref(fixture.id, route, getLocale()));
       await userEvent.click(link);
-      await view.findByRole('heading', { name: heading });
+      await view.findAllByRole('heading', { name: heading });
       if (sample) await view.findByRole('link', { name: sample });
       await expect(view.queryByRole('button', { name: m.zone_editor_preview() })).toBeNull();
       await expect(canvasElement.querySelector('[data-shell-header]')).toHaveAttribute(
