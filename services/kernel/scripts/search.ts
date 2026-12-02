@@ -240,6 +240,27 @@ async function rebuild(): Promise<void> {
   }
 }
 
+async function bookReady(): Promise<void> {
+  const { ConfigError } = await import('../src/commerce/config.ts');
+  const { readSearchConfig } = await import('../src/search/config.ts');
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new ConfigError('DATABASE_URL');
+  const config = readSearchConfig(process.env);
+  if (!config) throw new ConfigError('OPENSEARCH_URL');
+  const { readBookReadiness } = await import('../src/search/book-readiness.ts');
+  const { createPool } = await import('../src/database/pool.ts');
+  const { createOpenSearch } = await import('../src/search/opensearch.ts');
+  const pool = createPool(databaseUrl);
+  try {
+    const search = createOpenSearch(config.url, { timeoutMs: 3_000 });
+    const result = await readBookReadiness(pool, search, config.prefix, Date.now() + 15_000);
+    console.log(JSON.stringify(result));
+    if (result.status !== 'ready') process.exitCode = 1;
+  } finally {
+    await pool.end();
+  }
+}
+
 async function main(): Promise<void> {
   const action = process.argv[2] ?? 'up';
   if (action === 'up') await up();
@@ -256,6 +277,7 @@ async function main(): Promise<void> {
     }
     await up();
   } else if (action === 'rebuild') await rebuild();
+  else if (action === 'book-ready') await bookReady();
   else throw new Error(`Unknown search action: ${action}`);
 }
 
