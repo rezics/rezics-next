@@ -5,6 +5,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { PendingPage } from '../../shell/pending';
 import { createBooksPreview } from '../../zones/previews/books';
 import { followZoneHome } from '../zone-navigation';
+import { EditorialZoneSettings } from './editorial-settings';
 import { zonePreviewState, ZonePreview } from './preview';
 
 const SampleBookOverview = lazy(() =>
@@ -161,4 +162,50 @@ export const ReadingGuide: Story = {
     '',
     'Follow the Jia household through its family relationships.',
   ),
+};
+
+export const Settings: Story = {
+  render: () => <EditorialZoneSettings zone={preview} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the sample’s existing home, navigation and curated pages. Save stores changes for this Storybook visit. Preview uses the same reader and fixture as the editorial home.',
+      },
+    },
+  },
+};
+
+export const SettingsReadingJourney: Story = {
+  ...Settings,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Preview saved Zone' }));
+    const home = await canvas.findByRole('heading', { level: 1, name: 'Books' });
+    await expect(home).toBeInTheDocument();
+    await expect(canvas.getByRole('region', { name: 'Explore the classics' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to settings' }));
+
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Pages' }));
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Page to configure or preview' }),
+      'guides/read-classics',
+    );
+    const title = canvas.getByRole('textbox', { name: 'Page title' });
+    await expect(title).toHaveValue('Explore the classics');
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Reading the classics together');
+    await expect(canvas.getByRole('button', { name: 'Preview saved Zone' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Save changes' }));
+    await userEvent.click(canvas.getByRole('tab', { name: 'Home' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Preview saved Zone' }));
+
+    const guide = await canvas.findByRole('region', { name: 'Reading the classics together' });
+    await userEvent.click(within(guide).getByRole('link', { name: 'Reading the classics together' }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Reading the classics together' })).toBeVisible();
+    await expect(canvas.getByText('Follow the Rostovs and Bolkonskys through the Napoleonic wars.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: 'Back to home' }));
+    await expect(await canvas.findByRole('region', { name: 'Reading the classics together' })).toBeVisible();
+  },
 };

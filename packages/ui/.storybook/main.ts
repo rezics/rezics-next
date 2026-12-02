@@ -29,6 +29,7 @@ const config: StorybookConfig = {
     viewportStoryGlobals: true,
     componentsManifest: true,
     docgenServer: false,
+    sidebarOnboardingChecklist: false,
   } as NonNullable<StorybookConfig['features']> & { viewportStoryGlobals: true },
   stories: [
     ...(testPackage !== 'editor' ? ['../src/**/*.stories.tsx'] : []),
@@ -41,6 +42,7 @@ const config: StorybookConfig = {
       method: 'alphabetical',
       locales: 'en',
       order: [
+        'Overview',
         'Actions',
         'Forms',
         'Navigation',

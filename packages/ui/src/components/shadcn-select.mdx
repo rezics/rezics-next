@@ -1,0 +1,47 @@
+import { ArgTypes, Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './shadcn-select.stories';
+
+<Meta of={Stories} />
+
+# Select
+
+Use Select for a field with a fixed set of choices. This example follows the Library shelf field: the current shelf
+has a human-readable label before opening the popup, and the form submits a stable shelf value.
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Place</th>
+      <th scope="col">Supply</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Field and trigger</th>
+      <td>A visible label connected to the trigger, plus any description.</td>
+    </tr>
+    <tr>
+      <th scope="row">Select root</th>
+      <td>The form name, the current value, and the items needed to label that value before the popup opens.</td>
+    </tr>
+    <tr>
+      <th scope="row">Items</th>
+      <td>
+        The same stable values used by the form. Use <code>null</code> for the empty choice so the named field submits
+        an empty string.
+      </td>
+    </tr>
+    <tr>
+      <th scope="row">Owner</th>
+      <td>Validation and persistence. Keep unavailable choices disabled.</td>
+    </tr>
+  </tbody>
+</table>
+
+<Canvas of={Stories.Default} />
+
+Start from a stored shelf with <a href="./?path=/story/forms-select--selected" target="_parent">Selected</a>. Open the list with Enter, move with
+the arrow keys, and use Escape to dismiss it. With the Japanese locale selected, the field and choices use Japanese
+copy and submit the same values. Review the same story in both themes and at phone 390 and desktop 1280.
+
+<ArgTypes of={Stories.Default} include={['defaultValue', 'required', 'disabled', 'onValueChange']} />

@@ -25,6 +25,8 @@ const genres = genreLabels.map((genre) =>
 );
 const categories = new Map([...statuses, ...genres].map((view) => [view.route, view]));
 
+export const mangaCatalogueLinkedRoutes = [byGenre.route, ...categories.keys()];
+
 function heading(text: string): CompositionNode {
   return { type: 'Heading', props: { id: 'title', level: 1, text } };
 }

@@ -27,6 +27,8 @@ const views = new Map(
   ),
 );
 
+export const animeSeasonRoutes = [...views.keys()];
+
 export function animeSeasonDocument(zone: string, route: string): CompositionDocument | undefined {
   const selected = views.get(route);
   if (!selected) return;

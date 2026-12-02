@@ -1,0 +1,2954 @@
+[
+  [
+    {
+      "id": "c24",
+      "name": "Kuranari Takeshi",
+      "original": "倉成 武",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Age", "values": [{ "text": "20" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Antenna", "href": "https://vndb.org/i14" },
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Shaggy", "href": "https://vndb.org/i1285" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky", "href": "https://vndb.org/i997" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Olive", "href": "https://vndb.org/i127" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Tall", "href": "https://vndb.org/i3347" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Jeans", "href": "https://vndb.org/i175" },
+            { "text": "Oversized Clothing", "href": "https://vndb.org/i2106" },
+            { "text": "T-shirt", "href": "https://vndb.org/i162" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Mobile Phone", "href": "https://vndb.org/i478" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Altruistic", "href": "https://vndb.org/i441" },
+            { "text": "Brave", "href": "https://vndb.org/i1252" },
+            { "text": "Competitive", "href": "https://vndb.org/i1307" },
+            { "text": "Optimist", "href": "https://vndb.org/i1093" },
+            { "text": "Ore", "href": "https://vndb.org/i227" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Proactive", "href": "https://vndb.org/i74" },
+            { "text": "Stubborn", "href": "https://vndb.org/i575" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Butt Monkey", "href": "https://vndb.org/i1603" },
+            { "text": "Researcher", "href": "https://vndb.org/i1483" },
+            { "text": "University Student", "href": "https://vndb.org/i489" }
+          ]
+        },
+        { "label": "Engages in", "values": [{ "text": "Cooking", "href": "https://vndb.org/i86" }] },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
+        { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c23",
+      "name": "Shounen",
+      "original": "少年",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Names", "values": [{ "text": "Kid" }, { "text": "少年 · Shounen" }], "stack": true },
+        {
+          "label": "Aliases",
+          "values": [{ "text": "Boy" }, { "text": "Kiddo" }, { "text": "少ちゃん · Shou-chan" }],
+          "stack": true
+        },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Antenna", "href": "https://vndb.org/i14" },
+            { "text": "Bowl Cut", "href": "https://vndb.org/i1570" },
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Short", "href": "https://vndb.org/i3348" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Hoodie", "href": "https://vndb.org/i451" },
+            { "text": "Shorts", "href": "https://vndb.org/i176" },
+            { "text": "Sleeveless Sweater", "href": "https://vndb.org/i3035" },
+            { "text": "Sweater", "href": "https://vndb.org/i64" },
+            { "text": "T-shirt", "href": "https://vndb.org/i162" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Notebook", "href": "https://vndb.org/i1224" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Absentminded", "href": "https://vndb.org/i929" },
+            { "text": "Boku", "href": "https://vndb.org/i226" },
+            { "text": "Moody", "href": "https://vndb.org/i1329" },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Reserved", "href": "https://vndb.org/i249" },
+            { "text": "Shy", "href": "https://vndb.org/i250" },
+            { "text": "Timid", "href": "https://vndb.org/i452" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Drawing", "href": "https://vndb.org/i1135" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Amnesia", "href": "https://vndb.org/i91" },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Headache", "href": "https://vndb.org/i450" },
+            { "text": "Weak Memory", "href": "https://vndb.org/i1267" }
+          ]
+        }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c32",
+      "name": "Akanegasaki Sora",
+      "original": "茜ヶ崎 空",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "空ピー · Sorapi" }], "stack": true },
+        { "label": "Birthday", "values": [{ "text": "2 April" }] },
+        { "label": "Age", "values": [{ "text": "24" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Long", "href": "https://vndb.org/i22" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Medium Breasts", "href": "https://vndb.org/i3154" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Tall", "href": "https://vndb.org/i3347" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Chinese Dress", "href": "https://vndb.org/i453" },
+            { "text": "Sandals", "href": "https://vndb.org/i456" },
+            { "text": "Shawl", "href": "https://vndb.org/i454" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Altruistic", "href": "https://vndb.org/i441" },
+            { "text": "Curious", "href": "https://vndb.org/i1159" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Hard Worker", "href": "https://vndb.org/i76" },
+            { "text": "Honest", "href": "https://vndb.org/i822" },
+            { "text": "Nature Lover", "href": "https://vndb.org/i780" },
+            { "text": "Refined", "href": "https://vndb.org/i470" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Coworker", "href": "https://vndb.org/i446" },
+            { "text": "Engineer", "href": "https://vndb.org/i369" },
+            { "text": "Guide", "href": "https://vndb.org/i460" }
+          ]
+        },
+        { "label": "Engages in", "values": [{ "text": "Computering", "href": "https://vndb.org/i892" }] },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
+        { "label": "Voiced by", "values": [{ "text": "Kasahara Hiroko", "href": "https://vndb.org/s566" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c30",
+      "name": "Komachi Tsugumi",
+      "original": "小町 つぐみ",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "つぐみん · Tsugumin" }], "stack": true },
+        { "label": "Birthday", "values": [{ "text": "5 July" }] },
+        { "label": "Age", "values": [{ "text": "23" }] },
+        { "label": "Blood type", "values": [{ "text": "AB" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i4" },
+            { "text": "Sidehair", "href": "https://vndb.org/i1682" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" },
+            { "text": "Waist Length+", "href": "https://vndb.org/i23" }
+          ]
+        },
+        {
+          "label": "Eyes",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i109" },
+            { "text": "Tsurime", "href": "https://vndb.org/i918" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Medium Breasts", "href": "https://vndb.org/i3154" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Belt", "href": "https://vndb.org/i449" },
+            { "text": "Blouse", "href": "https://vndb.org/i950" },
+            { "text": "Boots", "href": "https://vndb.org/i179" },
+            { "text": "Corset", "href": "https://vndb.org/i895" },
+            { "text": "Dress", "href": "https://vndb.org/i137" },
+            { "text": "Formal Shirt", "href": "https://vndb.org/i3414" },
+            { "text": "Gothic", "href": "https://vndb.org/i465" },
+            { "text": "Ribbon Tie", "href": "https://vndb.org/i998" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Suspenders", "href": "https://vndb.org/i973" },
+            { "text": "Tube Top Bra", "href": "https://vndb.org/i2781" },
+            { "text": "Waitstaff Uniform", "href": "https://vndb.org/i1619" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Drill [Tool]", "href": "https://vndb.org/i1588" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Apathetic", "href": "https://vndb.org/i4148" },
+            { "text": "Classic Tsundere", "href": "https://vndb.org/i365" },
+            { "text": "Cold-hearted", "href": "https://vndb.org/i468" },
+            { "text": "Cynic", "href": "https://vndb.org/i245" },
+            { "text": "Distrustful", "href": "https://vndb.org/i467" },
+            { "text": "Kuudere", "href": "https://vndb.org/i220" },
+            { "text": "Loner", "href": "https://vndb.org/i1747" },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Pragmatic", "href": "https://vndb.org/i1303" },
+            { "text": "Quiet", "href": "https://vndb.org/i3058" },
+            { "text": "Reserved", "href": "https://vndb.org/i249" },
+            { "text": "Sharp-tongued", "href": "https://vndb.org/i1338" },
+            { "text": "Short-tempered", "href": "https://vndb.org/i469" },
+            { "text": "Smart", "href": "https://vndb.org/i716" },
+            { "text": "Strange", "href": "https://vndb.org/i663" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Kigurumi", "href": "https://vndb.org/i903" },
+            { "text": "Teasing", "href": "https://vndb.org/i406" }
+          ]
+        },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
+        { "label": "Voiced by", "values": [{ "text": "Asakawa Yuu", "href": "https://vndb.org/s81" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c31",
+      "name": "Matsunaga Sara",
+      "original": "松永 沙羅",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "マヨ · Mayo" }], "stack": true },
+        { "label": "Birthday", "values": [{ "text": "21 January" }] },
+        { "label": "Age", "values": [{ "text": "16" }] },
+        { "label": "Blood type", "values": [{ "text": "A" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" },
+            { "text": "Twin Tails", "href": "https://vndb.org/i19" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Small Breasts", "href": "https://vndb.org/i3153" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Dress Shoes", "href": "https://vndb.org/i68" },
+            { "text": "Puffy Sleeves", "href": "https://vndb.org/i1462" },
+            { "text": "Ribbon Hair Tie", "href": "https://vndb.org/i1061" },
+            { "text": "Ribbon Tie", "href": "https://vndb.org/i998" },
+            { "text": "School Uniform", "href": "https://vndb.org/i62" },
+            { "text": "Shirt", "href": "https://vndb.org/i160" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Vest", "href": "https://vndb.org/i163" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Handbag", "href": "https://vndb.org/i585" },
+            { "text": "Laptop", "href": "https://vndb.org/i1614" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Chuunibyou", "href": "https://vndb.org/i1156" },
+            { "text": "De gozaru", "href": "https://vndb.org/i2854" },
+            { "text": "Funny", "href": "https://vndb.org/i604" },
+            { "text": "Genius", "href": "https://vndb.org/i692" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Eleventh Grader", "href": "https://vndb.org/i3119" },
+            { "text": "Imouto Act", "href": "https://vndb.org/i3206" },
+            { "text": "Kouhai", "href": "https://vndb.org/i445" },
+            { "text": "Ninja", "href": "https://vndb.org/i387" },
+            { "text": "Schoolmate", "href": "https://vndb.org/i442" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Cooking", "href": "https://vndb.org/i86" },
+            { "text": "Daydreaming", "href": "https://vndb.org/i2811" },
+            { "text": "Flirting", "href": "https://vndb.org/i755" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }
+          ]
+        },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
+        { "label": "Voiced by", "values": [{ "text": "Ueda Kana", "href": "https://vndb.org/s17" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c28",
+      "name": "Tanaka Yubiseiharukana",
+      "original": "田中 優美清春香菜",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [
+            { "text": "なっきゅ · Nakkyu" },
+            { "text": "田中 優 · Tanaka Yu" },
+            { "text": "You" },
+            { "text": "Yu" }
+          ],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "30 March" }] },
+        { "label": "Age", "values": [{ "text": "18" }] },
+        { "label": "Blood type", "values": [{ "text": "O" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Bob Cut", "href": "https://vndb.org/i20" },
+            { "text": "Orange", "href": "https://vndb.org/i1305" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Amber", "href": "https://vndb.org/i108" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Small Breasts", "href": "https://vndb.org/i3153" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Boots", "href": "https://vndb.org/i179" },
+            { "text": "Bra", "href": "https://vndb.org/i931" },
+            { "text": "Clothing with Ribbons", "href": "https://vndb.org/i1010" },
+            { "text": "Detached Sleeves", "href": "https://vndb.org/i789" },
+            { "text": "Knee-high Socks", "href": "https://vndb.org/i183" },
+            { "text": "Name Tag", "href": "https://vndb.org/i1281" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "String Ribbon Tie", "href": "https://vndb.org/i1463" },
+            { "text": "Sundress", "href": "https://vndb.org/i1582" },
+            { "text": "Tank Top", "href": "https://vndb.org/i541" },
+            { "text": "Uniform", "href": "https://vndb.org/i61" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Handbag", "href": "https://vndb.org/i585" },
+            { "text": "Notebook", "href": "https://vndb.org/i1224" },
+            { "text": "Pen", "href": "https://vndb.org/i1351" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Childishly Violent", "href": "https://vndb.org/i1617" },
+            { "text": "Energetic", "href": "https://vndb.org/i724" },
+            { "text": "Family Oriented", "href": "https://vndb.org/i2861" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Moody", "href": "https://vndb.org/i1329" },
+            { "text": "Opportunistic", "href": "https://vndb.org/i3913" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Romantic", "href": "https://vndb.org/i2944" },
+            { "text": "Superstitious", "href": "https://vndb.org/i3274" },
+            { "text": "Talkative", "href": "https://vndb.org/i1249" },
+            { "text": "Tomboy", "href": "https://vndb.org/i626" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Ane Act", "href": "https://vndb.org/i3281" },
+            { "text": "Daughter", "href": "https://vndb.org/i290" },
+            { "text": "Guide", "href": "https://vndb.org/i460" },
+            { "text": "Half-orphan", "href": "https://vndb.org/i928" },
+            { "text": "Part-time Worker", "href": "https://vndb.org/i994" },
+            { "text": "Schoolmate", "href": "https://vndb.org/i442" },
+            { "text": "Senpai", "href": "https://vndb.org/i444" },
+            { "text": "University Student", "href": "https://vndb.org/i489" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Bad Cooking", "href": "https://vndb.org/i3445" },
+            { "text": "Computering", "href": "https://vndb.org/i892" },
+            { "text": "Investigation", "href": "https://vndb.org/i477" },
+            { "text": "Medication", "href": "https://vndb.org/i474" }
+          ]
+        },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
+        { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c27",
+      "name": "Yagami Koko",
+      "original": "八神 ココ",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Names",
+          "values": [{ "text": "Yagami Coco" }, { "text": "八神 ココ · Yagami Koko" }],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "17 December" }] },
+        { "label": "Age", "values": [{ "text": "14" }] },
+        { "label": "Blood type", "values": [{ "text": "B" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Hair Beads", "href": "https://vndb.org/i1103" },
+            { "text": "Odango", "href": "https://vndb.org/i17" },
+            { "text": "Parted to Side", "href": "https://vndb.org/i1091" },
+            { "text": "Pink", "href": "https://vndb.org/i8" },
+            { "text": "Shoulder-length", "href": "https://vndb.org/i26" },
+            { "text": "Wavy", "href": "https://vndb.org/i24" }
+          ]
+        },
+        {
+          "label": "Eyes",
+          "values": [
+            { "text": "Red", "href": "https://vndb.org/i115" },
+            { "text": "Tareme", "href": "https://vndb.org/i917" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Flat Chest", "href": "https://vndb.org/i3152" },
+            { "text": "Kid", "href": "https://vndb.org/i118" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Short", "href": "https://vndb.org/i3348" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Teen", "href": "https://vndb.org/i54" },
+            { "text": "Younger Appearance", "href": "https://vndb.org/i731" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bell (accessory)", "href": "https://vndb.org/i562" },
+            { "text": "Loose String Ribbon Tie", "href": "https://vndb.org/i3379" },
+            { "text": "Rubber Band With Beads", "href": "https://vndb.org/i1049" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Sweater", "href": "https://vndb.org/i64" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Playing Cards", "href": "https://vndb.org/i2836" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Airhead", "href": "https://vndb.org/i229" },
+            { "text": "Cheerful", "href": "https://vndb.org/i2443" },
+            { "text": "Clumsy", "href": "https://vndb.org/i525" },
+            { "text": "Energetic", "href": "https://vndb.org/i724" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Funny", "href": "https://vndb.org/i604" },
+            { "text": "Honest", "href": "https://vndb.org/i822" },
+            { "text": "Immature", "href": "https://vndb.org/i891" },
+            { "text": "Mischievous", "href": "https://vndb.org/i1053" },
+            { "text": "Naive", "href": "https://vndb.org/i628" },
+            { "text": "Puffy", "href": "https://vndb.org/i1211" },
+            { "text": "Romantic", "href": "https://vndb.org/i2944" },
+            { "text": "Sensitive", "href": "https://vndb.org/i1559" },
+            { "text": "Third Person", "href": "https://vndb.org/i1214" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Ninth Grader", "href": "https://vndb.org/i3117" },
+            { "text": "Pet Owner", "href": "https://vndb.org/i760" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Bad Cooking", "href": "https://vndb.org/i3445" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Accident", "href": "https://vndb.org/i267" },
+            { "text": "Delusion", "href": "https://vndb.org/i3345" },
+            { "text": "Disaster", "href": "https://vndb.org/i89" }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Mochizuki Hisayo", "href": "https://vndb.org/s1588" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c103515",
+      "name": "Pipi",
+      "original": "ピピ",
+      "role": "side",
+      "portrait": "250:300",
+      "facts": [
+        { "label": "Names", "values": [{ "text": "Pipi" }, { "text": "ピピ · Pipi" }], "stack": true },
+        { "label": "Alias", "values": [{ "text": "PiPi (Remake)" }], "stack": true },
+        { "label": "Age", "values": [{ "text": "3" }] },
+        { "label": "Hair", "values": [{ "text": "White", "href": "https://vndb.org/i11" }] },
+        { "label": "Eyes", "values": [{ "text": "Black", "href": "https://vndb.org/i109" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Four-Legged", "href": "https://vndb.org/i2039" },
+            { "text": "Fur", "href": "https://vndb.org/i713" },
+            { "text": "Furry Tail", "href": "https://vndb.org/i2386" },
+            { "text": "Non-Humanoid", "href": "https://vndb.org/i4043" },
+            { "text": "Tiny", "href": "https://vndb.org/i1017" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bell (accessory)", "href": "https://vndb.org/i562" },
+            { "text": "Pet Collar", "href": "https://vndb.org/i2466" }
+          ]
+        },
+        { "label": "Personality", "values": [{ "text": "Energetic", "href": "https://vndb.org/i724" }] },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Dog", "href": "https://vndb.org/i735" },
+            { "text": "Pet", "href": "https://vndb.org/i1369" }
+          ]
+        },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] }
+      ],
+      "identity": "Sex: Female"
+    }
+  ],
+  [
+    {
+      "id": "c24",
+      "name": "Kuranari Takeshi",
+      "original": "倉成 武",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Age", "values": [{ "text": "20" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Antenna", "href": "https://vndb.org/i14" },
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Shaggy", "href": "https://vndb.org/i1285" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky", "href": "https://vndb.org/i997" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Olive", "href": "https://vndb.org/i127" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Tall", "href": "https://vndb.org/i3347" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Jeans", "href": "https://vndb.org/i175" },
+            { "text": "Oversized Clothing", "href": "https://vndb.org/i2106" },
+            { "text": "T-shirt", "href": "https://vndb.org/i162" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Mobile Phone", "href": "https://vndb.org/i478" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Altruistic", "href": "https://vndb.org/i441" },
+            { "text": "Brave", "href": "https://vndb.org/i1252" },
+            { "text": "Competitive", "href": "https://vndb.org/i1307" },
+            { "text": "Optimist", "href": "https://vndb.org/i1093" },
+            { "text": "Ore", "href": "https://vndb.org/i227" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Proactive", "href": "https://vndb.org/i74" },
+            { "text": "Stubborn", "href": "https://vndb.org/i575" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Butt Monkey", "href": "https://vndb.org/i1603" },
+            { "text": "Researcher", "href": "https://vndb.org/i1483" },
+            { "text": "University Student", "href": "https://vndb.org/i489" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Cooking", "href": "https://vndb.org/i86" },
+            { "text": "Drinking", "href": "https://vndb.org/i262", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c23",
+      "name": "Shounen",
+      "original": "少年",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Names", "values": [{ "text": "Kid" }, { "text": "少年 · Shounen" }], "stack": true },
+        {
+          "label": "Aliases",
+          "values": [{ "text": "Boy" }, { "text": "Kiddo" }, { "text": "少ちゃん · Shou-chan" }],
+          "stack": true
+        },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Antenna", "href": "https://vndb.org/i14" },
+            { "text": "Bowl Cut", "href": "https://vndb.org/i1570" },
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Scar", "href": "https://vndb.org/i131", "spoiler": true },
+            { "text": "Short", "href": "https://vndb.org/i3348" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Hoodie", "href": "https://vndb.org/i451" },
+            { "text": "Shorts", "href": "https://vndb.org/i176" },
+            { "text": "Sleeveless Sweater", "href": "https://vndb.org/i3035" },
+            { "text": "Sweater", "href": "https://vndb.org/i64" },
+            { "text": "T-shirt", "href": "https://vndb.org/i162" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Notebook", "href": "https://vndb.org/i1224" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Absentminded", "href": "https://vndb.org/i929" },
+            { "text": "Altruistic", "href": "https://vndb.org/i441", "spoiler": true },
+            { "text": "Boku", "href": "https://vndb.org/i226" },
+            { "text": "Immature", "href": "https://vndb.org/i891", "spoiler": true },
+            { "text": "Moody", "href": "https://vndb.org/i1329" },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Reserved", "href": "https://vndb.org/i249" },
+            { "text": "Shy", "href": "https://vndb.org/i250" },
+            { "text": "Timid", "href": "https://vndb.org/i452" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Lonely", "href": "https://vndb.org/i1274", "spoiler": true },
+            { "text": "Precog", "href": "https://vndb.org/i532", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Drawing", "href": "https://vndb.org/i1135" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Amnesia", "href": "https://vndb.org/i91" },
+            { "text": "Bedridden", "href": "https://vndb.org/i2253", "spoiler": true },
+            { "text": "Bone Fracture", "href": "https://vndb.org/i422", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fainting", "href": "https://vndb.org/i1491", "spoiler": true },
+            { "text": "Grief", "href": "https://vndb.org/i1500", "spoiler": true },
+            { "text": "Hallucination", "href": "https://vndb.org/i3346", "spoiler": true },
+            { "text": "Headache", "href": "https://vndb.org/i450" },
+            { "text": "Mental Breakdown", "href": "https://vndb.org/i2336", "spoiler": true },
+            { "text": "Nightmares", "href": "https://vndb.org/i1484", "spoiler": true },
+            { "text": "Panic Disorder", "href": "https://vndb.org/i3536", "spoiler": true },
+            { "text": "Weak Memory", "href": "https://vndb.org/i1267" }
+          ]
+        }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c32",
+      "name": "Akanegasaki Sora",
+      "original": "茜ヶ崎 空",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "空ピー · Sorapi" }], "stack": true },
+        { "label": "Birthday", "values": [{ "text": "2 April" }] },
+        { "label": "Age", "values": [{ "text": "24" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Long", "href": "https://vndb.org/i22" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Intangible", "href": "https://vndb.org/i1957", "spoiler": true },
+            { "text": "Medium Breasts", "href": "https://vndb.org/i3154" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Tall", "href": "https://vndb.org/i3347" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Chinese Dress", "href": "https://vndb.org/i453" },
+            { "text": "Sailor School Uniform", "href": "https://vndb.org/i1723", "spoiler": true },
+            { "text": "Sandals", "href": "https://vndb.org/i456" },
+            { "text": "Shawl", "href": "https://vndb.org/i454" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Altruistic", "href": "https://vndb.org/i441" },
+            { "text": "Curious", "href": "https://vndb.org/i1159" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Hard Worker", "href": "https://vndb.org/i76" },
+            { "text": "Honest", "href": "https://vndb.org/i822" },
+            { "text": "Ignorant", "href": "https://vndb.org/i236", "spoiler": true },
+            { "text": "Nature Lover", "href": "https://vndb.org/i780" },
+            { "text": "Refined", "href": "https://vndb.org/i470" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Artificial Intelligence", "href": "https://vndb.org/i457", "spoiler": true },
+            { "text": "Coworker", "href": "https://vndb.org/i446" },
+            { "text": "Engineer", "href": "https://vndb.org/i369" },
+            { "text": "Guide", "href": "https://vndb.org/i460" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Computering", "href": "https://vndb.org/i892" },
+            { "text": "Daydreaming", "href": "https://vndb.org/i2811", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Tutoring", "href": "https://vndb.org/i3599", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Kasahara Hiroko", "href": "https://vndb.org/s566" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c30",
+      "name": "Komachi Tsugumi",
+      "original": "小町 つぐみ",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "つぐみん · Tsugumin" }], "stack": true },
+        { "label": "Birthday", "values": [{ "text": "5 July" }] },
+        { "label": "Age", "values": [{ "text": "23" }] },
+        { "label": "Blood type", "values": [{ "text": "AB" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i4" },
+            { "text": "Sidehair", "href": "https://vndb.org/i1682" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" },
+            { "text": "Waist Length+", "href": "https://vndb.org/i23" }
+          ]
+        },
+        {
+          "label": "Eyes",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i109" },
+            { "text": "Tsurime", "href": "https://vndb.org/i918" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Medium Breasts", "href": "https://vndb.org/i3154" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bandages", "href": "https://vndb.org/i193", "spoiler": true },
+            { "text": "Belt", "href": "https://vndb.org/i449" },
+            { "text": "Blouse", "href": "https://vndb.org/i950" },
+            { "text": "Boots", "href": "https://vndb.org/i179" },
+            { "text": "Corset", "href": "https://vndb.org/i895" },
+            { "text": "Dress", "href": "https://vndb.org/i137" },
+            { "text": "Formal Shirt", "href": "https://vndb.org/i3414" },
+            { "text": "Gothic", "href": "https://vndb.org/i465" },
+            { "text": "Ribbon Tie", "href": "https://vndb.org/i998" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Suspenders", "href": "https://vndb.org/i973" },
+            { "text": "Tube Top Bra", "href": "https://vndb.org/i2781" },
+            { "text": "Waitstaff Uniform", "href": "https://vndb.org/i1619" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Drill [Tool]", "href": "https://vndb.org/i1588" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Apathetic", "href": "https://vndb.org/i4148" },
+            { "text": "Classic Tsundere", "href": "https://vndb.org/i365" },
+            { "text": "Cold-hearted", "href": "https://vndb.org/i468" },
+            { "text": "Cynic", "href": "https://vndb.org/i245" },
+            { "text": "Distrustful", "href": "https://vndb.org/i467" },
+            { "text": "Fear of Commitment", "href": "https://vndb.org/i2727", "spoiler": true },
+            { "text": "Kuudere", "href": "https://vndb.org/i220" },
+            { "text": "Loner", "href": "https://vndb.org/i1747" },
+            { "text": "Low Self-esteem", "href": "https://vndb.org/i253", "spoiler": true },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Pragmatic", "href": "https://vndb.org/i1303" },
+            { "text": "Quiet", "href": "https://vndb.org/i3058" },
+            { "text": "Reserved", "href": "https://vndb.org/i249" },
+            { "text": "Sharp-tongued", "href": "https://vndb.org/i1338" },
+            { "text": "Short-tempered", "href": "https://vndb.org/i469" },
+            { "text": "Smart", "href": "https://vndb.org/i716" },
+            { "text": "Strange", "href": "https://vndb.org/i663" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Lonely", "href": "https://vndb.org/i1274", "spoiler": true },
+            { "text": "Pet Owner", "href": "https://vndb.org/i760", "spoiler": true },
+            { "text": "Precog", "href": "https://vndb.org/i532", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Domestic Violence", "href": "https://vndb.org/i257", "spoiler": true },
+            { "text": "Kigurumi", "href": "https://vndb.org/i903" },
+            { "text": "Teasing", "href": "https://vndb.org/i406" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Accident", "href": "https://vndb.org/i267", "spoiler": true },
+            { "text": "Bone Fracture", "href": "https://vndb.org/i422", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Flirting", "href": "https://vndb.org/i1244", "spoiler": true },
+            { "text": "Piggyback Ride", "href": "https://vndb.org/i1916", "spoiler": true },
+            { "text": "Surgery", "href": "https://vndb.org/i1610", "spoiler": true },
+            { "text": "Wounding", "href": "https://vndb.org/i421", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in (Sexual)",
+          "values": [{ "text": "Off-screen Sex Only", "href": "https://vndb.org/i3787", "spoiler": true }],
+          "sexual": true
+        },
+        { "label": "Voiced by", "values": [{ "text": "Asakawa Yuu", "href": "https://vndb.org/s81" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c31",
+      "name": "Matsunaga Sara",
+      "original": "松永 沙羅",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "マヨ · Mayo" }], "stack": true },
+        { "label": "Birthday", "values": [{ "text": "21 January" }] },
+        { "label": "Age", "values": [{ "text": "16" }] },
+        { "label": "Blood type", "values": [{ "text": "A" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" },
+            { "text": "Twin Tails", "href": "https://vndb.org/i19" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Small Breasts", "href": "https://vndb.org/i3153" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Dress Shoes", "href": "https://vndb.org/i68" },
+            { "text": "New Type School Swimsuit", "href": "https://vndb.org/i1347", "spoiler": true },
+            { "text": "Pendant Necklace", "href": "https://vndb.org/i920", "spoiler": true },
+            { "text": "Puffy Sleeves", "href": "https://vndb.org/i1462" },
+            { "text": "Ribbon Hair Tie", "href": "https://vndb.org/i1061" },
+            { "text": "Ribbon Tie", "href": "https://vndb.org/i998" },
+            { "text": "School Uniform", "href": "https://vndb.org/i62" },
+            { "text": "Shirt", "href": "https://vndb.org/i160" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Vest", "href": "https://vndb.org/i163" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Handbag", "href": "https://vndb.org/i585" },
+            { "text": "Laptop", "href": "https://vndb.org/i1614" },
+            { "text": "Tantou", "href": "https://vndb.org/i1210", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Chuunibyou", "href": "https://vndb.org/i1156" },
+            { "text": "De gozaru", "href": "https://vndb.org/i2854" },
+            { "text": "Father Complex", "href": "https://vndb.org/i1471", "spoiler": true },
+            { "text": "Funny", "href": "https://vndb.org/i604" },
+            { "text": "Genius", "href": "https://vndb.org/i692" },
+            { "text": "Secretive", "href": "https://vndb.org/i154", "spoiler": true },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Coder", "href": "https://vndb.org/i542", "spoiler": true },
+            { "text": "Eleventh Grader", "href": "https://vndb.org/i3119" },
+            { "text": "Hacker", "href": "https://vndb.org/i376", "spoiler": true },
+            { "text": "Imouto Act", "href": "https://vndb.org/i3206" },
+            { "text": "Kouhai", "href": "https://vndb.org/i445" },
+            { "text": "Lonely", "href": "https://vndb.org/i1274", "spoiler": true },
+            { "text": "Ninja", "href": "https://vndb.org/i387" },
+            { "text": "Orphan", "href": "https://vndb.org/i85", "spoiler": true },
+            { "text": "School Extraordinary Club Member", "href": "https://vndb.org/i1378", "spoiler": true },
+            { "text": "Schoolmate", "href": "https://vndb.org/i442" },
+            { "text": "School PC Club Member", "href": "https://vndb.org/i1438", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Computering", "href": "https://vndb.org/i892", "spoiler": true },
+            { "text": "Cooking", "href": "https://vndb.org/i86" },
+            { "text": "Daydreaming", "href": "https://vndb.org/i2811" },
+            { "text": "Flirting", "href": "https://vndb.org/i755" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" },
+            { "text": "Stargazing", "href": "https://vndb.org/i3439", "spoiler": true },
+            { "text": "Swimming", "href": "https://vndb.org/i767", "spoiler": true }
+          ]
+        },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
+        { "label": "Voiced by", "values": [{ "text": "Ueda Kana", "href": "https://vndb.org/s17" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c28",
+      "name": "Tanaka Yubiseiharukana",
+      "original": "田中 優美清春香菜",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [
+            { "text": "なっきゅ · Nakkyu" },
+            { "text": "田中 優 · Tanaka Yu" },
+            { "text": "You" },
+            { "text": "Yu" }
+          ],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "30 March" }] },
+        { "label": "Age", "values": [{ "text": "18" }] },
+        { "label": "Blood type", "values": [{ "text": "O" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Bob Cut", "href": "https://vndb.org/i20" },
+            { "text": "Orange", "href": "https://vndb.org/i1305" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Amber", "href": "https://vndb.org/i108" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Small Breasts", "href": "https://vndb.org/i3153" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Boots", "href": "https://vndb.org/i179" },
+            { "text": "Bra", "href": "https://vndb.org/i931" },
+            { "text": "Clothing with Ribbons", "href": "https://vndb.org/i1010" },
+            { "text": "Detached Sleeves", "href": "https://vndb.org/i789" },
+            { "text": "Knee-high Socks", "href": "https://vndb.org/i183" },
+            { "text": "Name Tag", "href": "https://vndb.org/i1281" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "String Ribbon Tie", "href": "https://vndb.org/i1463" },
+            { "text": "Sundress", "href": "https://vndb.org/i1582" },
+            { "text": "Tank Top", "href": "https://vndb.org/i541" },
+            { "text": "Uniform", "href": "https://vndb.org/i61" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Handbag", "href": "https://vndb.org/i585" },
+            { "text": "Notebook", "href": "https://vndb.org/i1224" },
+            { "text": "Pen", "href": "https://vndb.org/i1351" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Childishly Violent", "href": "https://vndb.org/i1617" },
+            { "text": "Energetic", "href": "https://vndb.org/i724" },
+            { "text": "Family Oriented", "href": "https://vndb.org/i2861" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Moody", "href": "https://vndb.org/i1329" },
+            { "text": "Opportunistic", "href": "https://vndb.org/i3913" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Romantic", "href": "https://vndb.org/i2944" },
+            { "text": "Superstitious", "href": "https://vndb.org/i3274" },
+            { "text": "Talkative", "href": "https://vndb.org/i1249" },
+            { "text": "Tomboy", "href": "https://vndb.org/i626" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Ane Act", "href": "https://vndb.org/i3281" },
+            { "text": "Daughter", "href": "https://vndb.org/i290" },
+            { "text": "Guide", "href": "https://vndb.org/i460" },
+            { "text": "Hacker", "href": "https://vndb.org/i376", "spoiler": true },
+            { "text": "Half-orphan", "href": "https://vndb.org/i928" },
+            { "text": "Part-time Worker", "href": "https://vndb.org/i994" },
+            { "text": "Schoolmate", "href": "https://vndb.org/i442" },
+            { "text": "Senpai", "href": "https://vndb.org/i444" },
+            { "text": "University Student", "href": "https://vndb.org/i489" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Bad Cooking", "href": "https://vndb.org/i3445" },
+            { "text": "Computering", "href": "https://vndb.org/i892" },
+            { "text": "Investigation", "href": "https://vndb.org/i477" },
+            { "text": "Medication", "href": "https://vndb.org/i474" },
+            { "text": "Surgery", "href": "https://vndb.org/i3638", "spoiler": true }
+          ]
+        },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] },
+        { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c27",
+      "name": "Yagami Koko",
+      "original": "八神 ココ",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Names",
+          "values": [{ "text": "Yagami Coco" }, { "text": "八神 ココ · Yagami Koko" }],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "17 December" }] },
+        { "label": "Age", "values": [{ "text": "14" }] },
+        { "label": "Blood type", "values": [{ "text": "B" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Hair Beads", "href": "https://vndb.org/i1103" },
+            { "text": "Odango", "href": "https://vndb.org/i17" },
+            { "text": "Parted to Side", "href": "https://vndb.org/i1091" },
+            { "text": "Pink", "href": "https://vndb.org/i8" },
+            { "text": "Shoulder-length", "href": "https://vndb.org/i26" },
+            { "text": "Wavy", "href": "https://vndb.org/i24" }
+          ]
+        },
+        {
+          "label": "Eyes",
+          "values": [
+            { "text": "Red", "href": "https://vndb.org/i115" },
+            { "text": "Tareme", "href": "https://vndb.org/i917" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Flat Chest", "href": "https://vndb.org/i3152" },
+            { "text": "Kid", "href": "https://vndb.org/i118" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Short", "href": "https://vndb.org/i3348" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Teen", "href": "https://vndb.org/i54" },
+            { "text": "Younger Appearance", "href": "https://vndb.org/i731" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bell (accessory)", "href": "https://vndb.org/i562" },
+            { "text": "Loose String Ribbon Tie", "href": "https://vndb.org/i3379" },
+            { "text": "Rubber Band With Beads", "href": "https://vndb.org/i1049" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Sweater", "href": "https://vndb.org/i64" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Playing Cards", "href": "https://vndb.org/i2836" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Airhead", "href": "https://vndb.org/i229" },
+            { "text": "Cheerful", "href": "https://vndb.org/i2443" },
+            { "text": "Clumsy", "href": "https://vndb.org/i525" },
+            { "text": "Energetic", "href": "https://vndb.org/i724" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Funny", "href": "https://vndb.org/i604" },
+            { "text": "Honest", "href": "https://vndb.org/i822" },
+            { "text": "Immature", "href": "https://vndb.org/i891" },
+            { "text": "Mischievous", "href": "https://vndb.org/i1053" },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034", "spoiler": true },
+            { "text": "Naive", "href": "https://vndb.org/i628" },
+            { "text": "Puffy", "href": "https://vndb.org/i1211" },
+            { "text": "Romantic", "href": "https://vndb.org/i2944" },
+            { "text": "Sensitive", "href": "https://vndb.org/i1559" },
+            { "text": "Third Person", "href": "https://vndb.org/i1214" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Daughter", "href": "https://vndb.org/i290", "spoiler": true },
+            { "text": "Ghost", "href": "https://vndb.org/i718", "spoiler": true },
+            { "text": "Ninth Grader", "href": "https://vndb.org/i3117" },
+            { "text": "Pet Owner", "href": "https://vndb.org/i760" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Bad Cooking", "href": "https://vndb.org/i3445" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Accident", "href": "https://vndb.org/i267" },
+            { "text": "Bedridden", "href": "https://vndb.org/i2253", "spoiler": true },
+            { "text": "Delusion", "href": "https://vndb.org/i3345" },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fainting", "href": "https://vndb.org/i1491", "spoiler": true },
+            { "text": "Forgotten", "href": "https://vndb.org/i3063", "spoiler": true },
+            { "text": "Illness", "href": "https://vndb.org/i482", "spoiler": true },
+            { "text": "Piggyback Ride", "href": "https://vndb.org/i1916", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Mochizuki Hisayo", "href": "https://vndb.org/s1588" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c149389",
+      "name": "Chami",
+      "original": "チャミ",
+      "role": "side",
+      "portrait": "246:287",
+      "facts": [
+        { "label": "Aliases", "values": [{ "text": "Chami-chan" }, { "text": "Hammy" }], "stack": true },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i4" },
+            { "text": "White", "href": "https://vndb.org/i11" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Fur", "href": "https://vndb.org/i713" },
+            { "text": "Furry Tail", "href": "https://vndb.org/i2386" },
+            { "text": "Non-Humanoid", "href": "https://vndb.org/i4043" },
+            { "text": "Whiskers", "href": "https://vndb.org/i3800" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Friend", "href": "https://vndb.org/i313" },
+            { "text": "Pet", "href": "https://vndb.org/i1369" },
+            { "text": "Rodent", "href": "https://vndb.org/i3399" }
+          ]
+        },
+        { "label": "Subject of", "values": [{ "text": "Disaster", "href": "https://vndb.org/i89" }] }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c103515",
+      "name": "Pipi",
+      "original": "ピピ",
+      "role": "side",
+      "portrait": "250:300",
+      "facts": [
+        { "label": "Names", "values": [{ "text": "Pipi" }, { "text": "ピピ · Pipi" }], "stack": true },
+        { "label": "Alias", "values": [{ "text": "PiPi (Remake)" }], "stack": true },
+        { "label": "Age", "values": [{ "text": "3" }] },
+        { "label": "Hair", "values": [{ "text": "White", "href": "https://vndb.org/i11" }] },
+        { "label": "Eyes", "values": [{ "text": "Black", "href": "https://vndb.org/i109" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Four-Legged", "href": "https://vndb.org/i2039" },
+            { "text": "Fur", "href": "https://vndb.org/i713" },
+            { "text": "Furry Tail", "href": "https://vndb.org/i2386" },
+            { "text": "Non-Humanoid", "href": "https://vndb.org/i4043" },
+            { "text": "Tiny", "href": "https://vndb.org/i1017" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bell (accessory)", "href": "https://vndb.org/i562" },
+            { "text": "Pet Collar", "href": "https://vndb.org/i2466" }
+          ]
+        },
+        { "label": "Personality", "values": [{ "text": "Energetic", "href": "https://vndb.org/i724" }] },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Dog", "href": "https://vndb.org/i735" },
+            { "text": "Pet", "href": "https://vndb.org/i1369" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true }
+          ]
+        }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c103516",
+      "name": "Tanaka Youichi",
+      "original": "田中 陽一",
+      "role": "side",
+      "portrait": "211:300",
+      "facts": [
+        { "label": "Aliases", "values": [{ "text": "Researcher" }, { "text": "Tanaka Yöichi" }], "stack": true },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Adult", "href": "https://vndb.org/i120" },
+            { "text": "Pale", "href": "https://vndb.org/i59" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Belt", "href": "https://vndb.org/i449" },
+            { "text": "Formal Shirt", "href": "https://vndb.org/i3414" },
+            { "text": "Lab Coat", "href": "https://vndb.org/i497" },
+            { "text": "Necktie", "href": "https://vndb.org/i157" },
+            { "text": "Trousers", "href": "https://vndb.org/i66" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Genius", "href": "https://vndb.org/i692" },
+            { "text": "Ware", "href": "https://vndb.org/i1056" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Coder", "href": "https://vndb.org/i542" },
+            { "text": "Employee", "href": "https://vndb.org/i319" },
+            { "text": "Father", "href": "https://vndb.org/i288" },
+            { "text": "Husband", "href": "https://vndb.org/i281" },
+            { "text": "Not a Virgin", "href": "https://vndb.org/i739" },
+            { "text": "Researcher", "href": "https://vndb.org/i1483" }
+          ]
+        },
+        { "label": "Engages in", "values": [{ "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }] },
+        { "label": "Subject of", "values": [{ "text": "Disappearance", "href": "https://vndb.org/i1482" }] }
+      ],
+      "identity": "Sex: Male"
+    }
+  ],
+  [
+    {
+      "id": "c88537",
+      "name": "Blick Winkel",
+      "original": "ブリックヴィンケル",
+      "role": "protagonists",
+      "portrait": "256:256",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [
+            { "text": "BW" },
+            { "text": "Onii-chan (by Coco)" },
+            { "text": "The Third Eye" },
+            { "text": "The Third Perspective" }
+          ],
+          "stack": true
+        },
+        { "label": "Body", "values": [{ "text": "Intangible", "href": "https://vndb.org/i1957" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Adaptable", "href": "https://vndb.org/i3904" },
+            { "text": "Boku", "href": "https://vndb.org/i226" },
+            { "text": "Kind", "href": "https://vndb.org/i515" },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Observant", "href": "https://vndb.org/i2945" },
+            { "text": "Pretending", "href": "https://vndb.org/i239" },
+            { "text": "Protective", "href": "https://vndb.org/i725" },
+            { "text": "Taciturn", "href": "https://vndb.org/i1379" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Ani Act", "href": "https://vndb.org/i3692" },
+            { "text": "Comrade", "href": "https://vndb.org/i315" },
+            { "text": "Construct", "href": "https://vndb.org/i1036" },
+            { "text": "Deity", "href": "https://vndb.org/i676" },
+            { "text": "Non-human", "href": "https://vndb.org/i714" },
+            { "text": "No Visual Appearance", "href": "https://vndb.org/i2393" },
+            { "text": "Telepath", "href": "https://vndb.org/i831", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Astral Projection", "href": "https://vndb.org/i2040", "spoiler": true },
+            { "text": "Benevolent Possession", "href": "https://vndb.org/i1289", "spoiler": true },
+            { "text": "Breaking the Fourth Wall", "href": "https://vndb.org/i2496", "spoiler": true },
+            { "text": "Dimensional Travel", "href": "https://vndb.org/i711" },
+            { "text": "Impersonation", "href": "https://vndb.org/i3396", "spoiler": true },
+            { "text": "Letter Writing", "href": "https://vndb.org/i3236", "spoiler": true },
+            { "text": "Manipulation", "href": "https://vndb.org/i2934", "spoiler": true },
+            { "text": "Memory Alteration", "href": "https://vndb.org/i3704", "spoiler": true },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" },
+            { "text": "Planning", "href": "https://vndb.org/i256", "spoiler": true },
+            { "text": "Time Travel", "href": "https://vndb.org/i696" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Amnesia", "href": "https://vndb.org/i91", "spoiler": true },
+            { "text": "Gaslighting", "href": "https://vndb.org/i3919", "spoiler": true },
+            { "text": "Memory Alteration", "href": "https://vndb.org/i2109", "spoiler": true },
+            { "text": "Platonic Route Only", "href": "https://vndb.org/i3794" },
+            { "text": "Shared Body", "href": "https://vndb.org/i1268", "spoiler": true },
+            { "text": "Time Loop", "href": "https://vndb.org/i697", "spoiler": true }
+          ]
+        }
+      ],
+      "identity": "Sex: Sexless, Gender: Ambiguous"
+    },
+    {
+      "id": "c25",
+      "name": "Hokuto",
+      "original": "ホクト",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [
+            { "text": "Boy" },
+            { "text": "Hokutan" },
+            { "text": "Kid" },
+            { "text": "Kiddo" },
+            { "text": "Shounen" }
+          ],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "21 January" }] },
+        { "label": "Age", "values": [{ "text": "16" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Ahoge", "href": "https://vndb.org/i13" },
+            { "text": "Blond", "href": "https://vndb.org/i5" },
+            { "text": "Curtained", "href": "https://vndb.org/i25" },
+            { "text": "Parted to Side", "href": "https://vndb.org/i1091" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Scar", "href": "https://vndb.org/i131", "spoiler": true },
+            { "text": "Short", "href": "https://vndb.org/i3348" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Belt", "href": "https://vndb.org/i449" },
+            { "text": "Formal Shirt", "href": "https://vndb.org/i3414" },
+            { "text": "Jeans", "href": "https://vndb.org/i175" },
+            { "text": "Shirt", "href": "https://vndb.org/i160" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Notebook", "href": "https://vndb.org/i1224" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Boku", "href": "https://vndb.org/i226" },
+            { "text": "Brave", "href": "https://vndb.org/i1252" },
+            { "text": "Donkan", "href": "https://vndb.org/i75" },
+            { "text": "Emotional", "href": "https://vndb.org/i1146" },
+            { "text": "Family Oriented", "href": "https://vndb.org/i2861", "spoiler": true },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Naive", "href": "https://vndb.org/i628" },
+            { "text": "Protective", "href": "https://vndb.org/i725" },
+            { "text": "Reserved", "href": "https://vndb.org/i249" },
+            { "text": "Serious", "href": "https://vndb.org/i821" },
+            { "text": "Sister Complex", "href": "https://vndb.org/i1045", "spoiler": true },
+            { "text": "Stubborn", "href": "https://vndb.org/i575" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Boyfriend", "href": "https://vndb.org/i310", "spoiler": true },
+            { "text": "High School Student", "href": "https://vndb.org/i502", "spoiler": true },
+            { "text": "Illegitimate Child", "href": "https://vndb.org/i1539", "spoiler": true },
+            { "text": "Orphan", "href": "https://vndb.org/i85", "spoiler": true },
+            { "text": "Precog", "href": "https://vndb.org/i532" },
+            { "text": "Son", "href": "https://vndb.org/i289", "spoiler": true },
+            { "text": "Spy", "href": "https://vndb.org/i391", "spoiler": true },
+            { "text": "Superhuman", "href": "https://vndb.org/i503", "spoiler": true },
+            { "text": "Telepath", "href": "https://vndb.org/i831", "spoiler": true },
+            { "text": "Twin Brother", "href": "https://vndb.org/i293", "spoiler": true },
+            { "text": "Ward", "href": "https://vndb.org/i318", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Astral Projection", "href": "https://vndb.org/i2040", "spoiler": true },
+            { "text": "Benevolent Possession", "href": "https://vndb.org/i1289", "spoiler": true },
+            { "text": "Breaking the Fourth Wall", "href": "https://vndb.org/i2496", "spoiler": true },
+            { "text": "Escape From Confinement", "href": "https://vndb.org/i1490", "spoiler": true },
+            { "text": "Graduation", "href": "https://vndb.org/i1659", "spoiler": true },
+            { "text": "Impersonation", "href": "https://vndb.org/i3396", "spoiler": true },
+            { "text": "Investigation", "href": "https://vndb.org/i477" },
+            { "text": "Stargazing", "href": "https://vndb.org/i3439", "spoiler": true },
+            { "text": "Swimming", "href": "https://vndb.org/i767" },
+            { "text": "Time Travel", "href": "https://vndb.org/i696", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Amnesia", "href": "https://vndb.org/i91" },
+            { "text": "Benevolent Possession", "href": "https://vndb.org/i1287", "spoiler": true },
+            { "text": "Bone Fracture", "href": "https://vndb.org/i422", "spoiler": true },
+            { "text": "Child Abandonment", "href": "https://vndb.org/i1846", "spoiler": true },
+            { "text": "Child Abuse", "href": "https://vndb.org/i277", "spoiler": true },
+            { "text": "Completely Avoidable Death", "href": "https://vndb.org/i3144", "spoiler": true },
+            { "text": "Confinement", "href": "https://vndb.org/i475", "spoiler": true },
+            { "text": "Delusion", "href": "https://vndb.org/i3345", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fainting", "href": "https://vndb.org/i1491" },
+            { "text": "Gaslighting", "href": "https://vndb.org/i3919", "spoiler": true },
+            { "text": "Guilt", "href": "https://vndb.org/i3384", "spoiler": true },
+            { "text": "Hallucination", "href": "https://vndb.org/i3346", "spoiler": true },
+            { "text": "Headache", "href": "https://vndb.org/i450" },
+            { "text": "Human Subject Research", "href": "https://vndb.org/i1404", "spoiler": true },
+            { "text": "Kidnapping", "href": "https://vndb.org/i667", "spoiler": true },
+            { "text": "Memory Alteration", "href": "https://vndb.org/i2109", "spoiler": true },
+            { "text": "Nightmares", "href": "https://vndb.org/i1484", "spoiler": true },
+            { "text": "Psychosis", "href": "https://vndb.org/i430", "spoiler": true },
+            { "text": "Time Loop", "href": "https://vndb.org/i697", "spoiler": true },
+            { "text": "Torture", "href": "https://vndb.org/i401", "spoiler": true },
+            { "text": "Uncontrollable Superpowers", "href": "https://vndb.org/i3085", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c26",
+      "name": "Kuranari Takeshi",
+      "original": "倉成 武",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "たけぴょん · Takepyon" }], "stack": true },
+        { "label": "Age", "values": [{ "text": "20" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i4" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Blue", "href": "https://vndb.org/i110" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Olive", "href": "https://vndb.org/i127" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Jeans", "href": "https://vndb.org/i175" },
+            { "text": "T-shirt", "href": "https://vndb.org/i162" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Mobile Phone", "href": "https://vndb.org/i478" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Altruistic", "href": "https://vndb.org/i441" },
+            { "text": "Brave", "href": "https://vndb.org/i1252" },
+            { "text": "Charismatic", "href": "https://vndb.org/i1756" },
+            { "text": "Competitive", "href": "https://vndb.org/i1307" },
+            { "text": "Confident", "href": "https://vndb.org/i864" },
+            { "text": "Curious", "href": "https://vndb.org/i1159" },
+            { "text": "Family Oriented", "href": "https://vndb.org/i2861" },
+            { "text": "Funny", "href": "https://vndb.org/i604" },
+            { "text": "Idealist", "href": "https://vndb.org/i1495" },
+            { "text": "Ore", "href": "https://vndb.org/i227" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Proactive", "href": "https://vndb.org/i74" },
+            { "text": "Protective", "href": "https://vndb.org/i725" },
+            { "text": "Relaxed", "href": "https://vndb.org/i432" },
+            { "text": "Sharp-tongued", "href": "https://vndb.org/i1338" },
+            { "text": "Sleepyhead", "href": "https://vndb.org/i1442" },
+            { "text": "Stubborn", "href": "https://vndb.org/i575" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Butt Monkey", "href": "https://vndb.org/i1603" },
+            { "text": "Father", "href": "https://vndb.org/i288", "spoiler": true },
+            { "text": "Friend", "href": "https://vndb.org/i313" },
+            { "text": "Immortal", "href": "https://vndb.org/i858", "spoiler": true },
+            { "text": "Parent Act", "href": "https://vndb.org/i3277", "spoiler": true },
+            { "text": "Telepath", "href": "https://vndb.org/i831", "spoiler": true },
+            { "text": "University Student", "href": "https://vndb.org/i489" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Breaking the Fourth Wall", "href": "https://vndb.org/i2496", "spoiler": true },
+            { "text": "Cooking", "href": "https://vndb.org/i86" },
+            { "text": "Escape From Confinement", "href": "https://vndb.org/i1490", "spoiler": true },
+            { "text": "Flirting", "href": "https://vndb.org/i755" },
+            { "text": "Self-sacrifice", "href": "https://vndb.org/i685", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Benevolent Possession", "href": "https://vndb.org/i1287", "spoiler": true },
+            { "text": "Completely Unavoidable Death", "href": "https://vndb.org/i3852", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Guilt", "href": "https://vndb.org/i3384", "spoiler": true },
+            { "text": "Impersonation", "href": "https://vndb.org/i3397", "spoiler": true },
+            { "text": "Phasmophobia", "href": "https://vndb.org/i2929" },
+            { "text": "Resurrection", "href": "https://vndb.org/i641", "spoiler": true },
+            { "text": "Survival", "href": "https://vndb.org/i1280" },
+            { "text": "Suspended Animation", "href": "https://vndb.org/i912", "spoiler": true },
+            { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in (Sexual)",
+          "values": [{ "text": "Off-screen Sex Only", "href": "https://vndb.org/i3787", "spoiler": true }],
+          "sexual": true
+        },
+        { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c24",
+      "name": "Kuranari Takeshi",
+      "original": "倉成 武",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Alias", "values": [{ "text": "桑古木 涼権S · Kaburaki Ryougo", "spoiler": true }], "stack": true },
+        { "label": "Age", "values": [{ "text": "20" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Antenna", "href": "https://vndb.org/i14" },
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Shaggy", "href": "https://vndb.org/i1285" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky", "href": "https://vndb.org/i997" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Olive", "href": "https://vndb.org/i127" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Tall", "href": "https://vndb.org/i3347" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" },
+            { "text": "Younger Appearance", "href": "https://vndb.org/i731", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Jeans", "href": "https://vndb.org/i175" },
+            { "text": "Oversized Clothing", "href": "https://vndb.org/i2106" },
+            { "text": "T-shirt", "href": "https://vndb.org/i162" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Mobile Phone", "href": "https://vndb.org/i478" },
+            { "text": "Notebook", "href": "https://vndb.org/i1224", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Altruistic", "href": "https://vndb.org/i441" },
+            { "text": "Brave", "href": "https://vndb.org/i1252" },
+            { "text": "Competitive", "href": "https://vndb.org/i1307" },
+            { "text": "Honorable", "href": "https://vndb.org/i431", "spoiler": true },
+            { "text": "Optimist", "href": "https://vndb.org/i1093" },
+            { "text": "Ore", "href": "https://vndb.org/i227" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Pretending", "href": "https://vndb.org/i239", "spoiler": true },
+            { "text": "Proactive", "href": "https://vndb.org/i74" },
+            { "text": "Stubborn", "href": "https://vndb.org/i575" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Butt Monkey", "href": "https://vndb.org/i1603" },
+            { "text": "Comrade", "href": "https://vndb.org/i315", "spoiler": true },
+            { "text": "Coworker", "href": "https://vndb.org/i446", "spoiler": true },
+            { "text": "Immortal", "href": "https://vndb.org/i858", "spoiler": true },
+            { "text": "Precog", "href": "https://vndb.org/i532", "spoiler": true },
+            { "text": "Researcher", "href": "https://vndb.org/i1483" },
+            { "text": "Secret Identity", "href": "https://vndb.org/i776", "spoiler": true },
+            { "text": "University Student", "href": "https://vndb.org/i489" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Breaking the Fourth Wall", "href": "https://vndb.org/i2496", "spoiler": true },
+            { "text": "Bribery", "href": "https://vndb.org/i2696", "spoiler": true },
+            { "text": "Confinement", "href": "https://vndb.org/i1751", "spoiler": true },
+            { "text": "Cooking", "href": "https://vndb.org/i86" },
+            { "text": "Drinking", "href": "https://vndb.org/i262", "spoiler": true },
+            { "text": "Gaslighting", "href": "https://vndb.org/i3914", "spoiler": true },
+            { "text": "Impersonation", "href": "https://vndb.org/i3396", "spoiler": true },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009", "spoiler": true },
+            { "text": "Planning", "href": "https://vndb.org/i256", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fixation with Former Lover", "href": "https://vndb.org/i3383", "spoiler": true },
+            { "text": "Grief", "href": "https://vndb.org/i1500", "spoiler": true },
+            { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true },
+            { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Hoshi Souichirou", "href": "https://vndb.org/s114" }] }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c23",
+      "name": "Shounen",
+      "original": "少年",
+      "role": "protagonists",
+      "portrait": "255:300",
+      "facts": [
+        { "label": "Names", "values": [{ "text": "Kid" }, { "text": "少年 · Shounen" }], "stack": true },
+        {
+          "label": "Aliases",
+          "values": [
+            { "text": "Boy" },
+            { "text": "桑古木 涼権S · Kaburaki Ryougo", "spoiler": true },
+            { "text": "Kiddo" },
+            { "text": "少ちゃん · Shou-chan" }
+          ],
+          "stack": true
+        },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Antenna", "href": "https://vndb.org/i14" },
+            { "text": "Bowl Cut", "href": "https://vndb.org/i1570" },
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Scar", "href": "https://vndb.org/i131", "spoiler": true },
+            { "text": "Short", "href": "https://vndb.org/i3348" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Hoodie", "href": "https://vndb.org/i451" },
+            { "text": "Shorts", "href": "https://vndb.org/i176" },
+            { "text": "Sleeveless Sweater", "href": "https://vndb.org/i3035" },
+            { "text": "Sweater", "href": "https://vndb.org/i64" },
+            { "text": "T-shirt", "href": "https://vndb.org/i162" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Notebook", "href": "https://vndb.org/i1224" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Absentminded", "href": "https://vndb.org/i929" },
+            { "text": "Altruistic", "href": "https://vndb.org/i441", "spoiler": true },
+            { "text": "Boku", "href": "https://vndb.org/i226" },
+            { "text": "Deredere", "href": "https://vndb.org/i224", "spoiler": true },
+            { "text": "Immature", "href": "https://vndb.org/i891", "spoiler": true },
+            { "text": "Moody", "href": "https://vndb.org/i1329" },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Reserved", "href": "https://vndb.org/i249" },
+            { "text": "Shy", "href": "https://vndb.org/i250" },
+            { "text": "Timid", "href": "https://vndb.org/i452" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Lonely", "href": "https://vndb.org/i1274", "spoiler": true },
+            { "text": "Precog", "href": "https://vndb.org/i532", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Drawing", "href": "https://vndb.org/i1135" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Amnesia", "href": "https://vndb.org/i91" },
+            { "text": "Bedridden", "href": "https://vndb.org/i2253", "spoiler": true },
+            { "text": "Bone Fracture", "href": "https://vndb.org/i422", "spoiler": true },
+            { "text": "Completely Avoidable Death", "href": "https://vndb.org/i3144", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fainting", "href": "https://vndb.org/i1491", "spoiler": true },
+            { "text": "Grief", "href": "https://vndb.org/i1500", "spoiler": true },
+            { "text": "Hallucination", "href": "https://vndb.org/i3346", "spoiler": true },
+            { "text": "Headache", "href": "https://vndb.org/i450" },
+            { "text": "Impersonation", "href": "https://vndb.org/i3397", "spoiler": true },
+            { "text": "Memory Alteration", "href": "https://vndb.org/i2109", "spoiler": true },
+            { "text": "Mental Breakdown", "href": "https://vndb.org/i2336", "spoiler": true },
+            { "text": "Nightmares", "href": "https://vndb.org/i1484", "spoiler": true },
+            { "text": "Panic Disorder", "href": "https://vndb.org/i3536", "spoiler": true },
+            { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true },
+            { "text": "Weak Memory", "href": "https://vndb.org/i1267" }
+          ]
+        }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c32",
+      "name": "Akanegasaki Sora",
+      "original": "茜ヶ崎 空",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [
+            { "text": "LM-QS16 (Remake)S", "spoiler": true },
+            { "text": "LM-RSDS-4913A (Original)S", "spoiler": true },
+            { "text": "空ピー · Sorapi" }
+          ],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "2 April" }] },
+        { "label": "Age", "values": [{ "text": "24" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Long", "href": "https://vndb.org/i22" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Intangible", "href": "https://vndb.org/i1957", "spoiler": true },
+            { "text": "Medium Breasts", "href": "https://vndb.org/i3154" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Tall", "href": "https://vndb.org/i3347" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Chinese Dress", "href": "https://vndb.org/i453" },
+            { "text": "Sailor School Uniform", "href": "https://vndb.org/i1723", "spoiler": true },
+            { "text": "Sandals", "href": "https://vndb.org/i456" },
+            { "text": "Shawl", "href": "https://vndb.org/i454" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Altruistic", "href": "https://vndb.org/i441" },
+            { "text": "Curious", "href": "https://vndb.org/i1159" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Hard Worker", "href": "https://vndb.org/i76" },
+            { "text": "Honest", "href": "https://vndb.org/i822" },
+            { "text": "Ignorant", "href": "https://vndb.org/i236", "spoiler": true },
+            { "text": "Jealous", "href": "https://vndb.org/i1284", "spoiler": true },
+            { "text": "Nature Lover", "href": "https://vndb.org/i780" },
+            { "text": "Refined", "href": "https://vndb.org/i470" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Artificial Intelligence", "href": "https://vndb.org/i457", "spoiler": true },
+            { "text": "Coworker", "href": "https://vndb.org/i446" },
+            { "text": "Daughter", "href": "https://vndb.org/i290", "spoiler": true },
+            { "text": "Engineer", "href": "https://vndb.org/i369" },
+            { "text": "Guide", "href": "https://vndb.org/i460" },
+            { "text": "Robot", "href": "https://vndb.org/i458", "spoiler": true },
+            { "text": "Younger Sister", "href": "https://vndb.org/i958", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Computering", "href": "https://vndb.org/i892" },
+            { "text": "Daydreaming", "href": "https://vndb.org/i2811", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Split Personality", "href": "https://vndb.org/i275", "spoiler": true },
+            { "text": "Tutoring", "href": "https://vndb.org/i3599", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Kasahara Hiroko", "href": "https://vndb.org/s566" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c30",
+      "name": "Komachi Tsugumi",
+      "original": "小町 つぐみ",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [{ "text": "小町 月海S · Komachi Tsugumi", "spoiler": true }, { "text": "つぐみん · Tsugumin" }],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "5 July" }] },
+        { "label": "Age", "values": [{ "text": "23" }] },
+        { "label": "Blood type", "values": [{ "text": "AB" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i4" },
+            { "text": "Sidehair", "href": "https://vndb.org/i1682" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" },
+            { "text": "Waist Length+", "href": "https://vndb.org/i23" }
+          ]
+        },
+        {
+          "label": "Eyes",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i109" },
+            { "text": "Tsurime", "href": "https://vndb.org/i918" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Medium Breasts", "href": "https://vndb.org/i3154" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Scar", "href": "https://vndb.org/i131", "spoiler": true },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119" },
+            { "text": "Younger Appearance", "href": "https://vndb.org/i731", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bandages", "href": "https://vndb.org/i193", "spoiler": true },
+            { "text": "Belt", "href": "https://vndb.org/i449" },
+            { "text": "Blouse", "href": "https://vndb.org/i950" },
+            { "text": "Boots", "href": "https://vndb.org/i179" },
+            { "text": "Corset", "href": "https://vndb.org/i895" },
+            { "text": "Dress", "href": "https://vndb.org/i137" },
+            { "text": "Formal Shirt", "href": "https://vndb.org/i3414" },
+            { "text": "Gothic", "href": "https://vndb.org/i465" },
+            { "text": "Pendant Necklace", "href": "https://vndb.org/i920", "spoiler": true },
+            { "text": "Ribbon Tie", "href": "https://vndb.org/i998" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Suspenders", "href": "https://vndb.org/i973" },
+            { "text": "Tube Top Bra", "href": "https://vndb.org/i2781" },
+            { "text": "Waitstaff Uniform", "href": "https://vndb.org/i1619" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Drill [Tool]", "href": "https://vndb.org/i1588" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Apathetic", "href": "https://vndb.org/i4148" },
+            { "text": "Classic Tsundere", "href": "https://vndb.org/i365" },
+            { "text": "Cold-hearted", "href": "https://vndb.org/i468" },
+            { "text": "Cynic", "href": "https://vndb.org/i245" },
+            { "text": "Distrustful", "href": "https://vndb.org/i467" },
+            { "text": "Fear of Commitment", "href": "https://vndb.org/i2727", "spoiler": true },
+            { "text": "Kuudere", "href": "https://vndb.org/i220" },
+            { "text": "Loner", "href": "https://vndb.org/i1747" },
+            { "text": "Low Self-esteem", "href": "https://vndb.org/i253", "spoiler": true },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034" },
+            { "text": "Nihilist", "href": "https://vndb.org/i3460", "spoiler": true },
+            { "text": "Pragmatic", "href": "https://vndb.org/i1303" },
+            { "text": "Quiet", "href": "https://vndb.org/i3058" },
+            { "text": "Reserved", "href": "https://vndb.org/i249" },
+            { "text": "Sharp-tongued", "href": "https://vndb.org/i1338" },
+            { "text": "Short-tempered", "href": "https://vndb.org/i469" },
+            { "text": "Smart", "href": "https://vndb.org/i716" },
+            { "text": "Strange", "href": "https://vndb.org/i663" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Homeless", "href": "https://vndb.org/i839", "spoiler": true },
+            { "text": "Immortal", "href": "https://vndb.org/i858", "spoiler": true },
+            { "text": "Lonely", "href": "https://vndb.org/i1274", "spoiler": true },
+            { "text": "Mother", "href": "https://vndb.org/i287", "spoiler": true },
+            { "text": "Pet Owner", "href": "https://vndb.org/i760", "spoiler": true },
+            { "text": "Precog", "href": "https://vndb.org/i532", "spoiler": true },
+            { "text": "Single Parent", "href": "https://vndb.org/i2511", "spoiler": true },
+            { "text": "Superhuman", "href": "https://vndb.org/i503", "spoiler": true },
+            { "text": "Title Character", "href": "https://vndb.org/i3417", "spoiler": true },
+            { "text": "Unemployed", "href": "https://vndb.org/i364", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Animal Abuse", "href": "https://vndb.org/i2839", "spoiler": true },
+            { "text": "Child Abandonment", "href": "https://vndb.org/i2728", "spoiler": true },
+            { "text": "Childbirth", "href": "https://vndb.org/i1121", "spoiler": true },
+            { "text": "Domestic Violence", "href": "https://vndb.org/i257", "spoiler": true },
+            { "text": "Escape From Confinement", "href": "https://vndb.org/i1490", "spoiler": true },
+            { "text": "Infiltration", "href": "https://vndb.org/i1965", "spoiler": true },
+            { "text": "Kigurumi", "href": "https://vndb.org/i903" },
+            { "text": "Revenge", "href": "https://vndb.org/i612", "spoiler": true },
+            { "text": "Suicide Ideation", "href": "https://vndb.org/i3893", "spoiler": true },
+            { "text": "Teasing", "href": "https://vndb.org/i406" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Accident", "href": "https://vndb.org/i267", "spoiler": true },
+            { "text": "Bone Fracture", "href": "https://vndb.org/i422", "spoiler": true },
+            { "text": "Child Abuse", "href": "https://vndb.org/i277", "spoiler": true },
+            { "text": "Completely Avoidable Death", "href": "https://vndb.org/i3144", "spoiler": true },
+            { "text": "Confinement", "href": "https://vndb.org/i475", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fixation with Former Lover", "href": "https://vndb.org/i3383", "spoiler": true },
+            { "text": "Flirting", "href": "https://vndb.org/i1244", "spoiler": true },
+            { "text": "Genetic Research", "href": "https://vndb.org/i608", "spoiler": true },
+            { "text": "Grief", "href": "https://vndb.org/i1500", "spoiler": true },
+            { "text": "Human Subject Research", "href": "https://vndb.org/i1404", "spoiler": true },
+            { "text": "Kidnapping", "href": "https://vndb.org/i667", "spoiler": true },
+            { "text": "Manipulation", "href": "https://vndb.org/i2935", "spoiler": true },
+            { "text": "Piggyback Ride", "href": "https://vndb.org/i1916", "spoiler": true },
+            { "text": "Pregnancy", "href": "https://vndb.org/i484", "spoiler": true },
+            { "text": "Surgery", "href": "https://vndb.org/i1610", "spoiler": true },
+            { "text": "Survival", "href": "https://vndb.org/i1280", "spoiler": true },
+            { "text": "Torture", "href": "https://vndb.org/i401", "spoiler": true },
+            { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true },
+            { "text": "Wounding", "href": "https://vndb.org/i421", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in (Sexual)",
+          "values": [{ "text": "Off-screen Sex Only", "href": "https://vndb.org/i3787", "spoiler": true }],
+          "sexual": true
+        },
+        { "label": "Voiced by", "values": [{ "text": "Asakawa Yuu", "href": "https://vndb.org/s81" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c31",
+      "name": "Matsunaga Sara",
+      "original": "松永 沙羅",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [{ "text": "倉成 沙羅S · Kuranari Sara", "spoiler": true }, { "text": "マヨ · Mayo" }],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "21 January" }] },
+        { "label": "Age", "values": [{ "text": "16" }] },
+        { "label": "Blood type", "values": [{ "text": "A" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Brown", "href": "https://vndb.org/i6" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" },
+            { "text": "Twin Tails", "href": "https://vndb.org/i19" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Brown", "href": "https://vndb.org/i53" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Small Breasts", "href": "https://vndb.org/i3153" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Dress Shoes", "href": "https://vndb.org/i68" },
+            { "text": "New Type School Swimsuit", "href": "https://vndb.org/i1347", "spoiler": true },
+            { "text": "Pendant Necklace", "href": "https://vndb.org/i920", "spoiler": true },
+            { "text": "Puffy Sleeves", "href": "https://vndb.org/i1462" },
+            { "text": "Ribbon Hair Tie", "href": "https://vndb.org/i1061" },
+            { "text": "Ribbon Tie", "href": "https://vndb.org/i998" },
+            { "text": "School Uniform", "href": "https://vndb.org/i62" },
+            { "text": "Shirt", "href": "https://vndb.org/i160" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Vest", "href": "https://vndb.org/i163" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Handbag", "href": "https://vndb.org/i585" },
+            { "text": "Handgun", "href": "https://vndb.org/i212", "spoiler": true },
+            { "text": "Knife", "href": "https://vndb.org/i201", "spoiler": true },
+            { "text": "Laptop", "href": "https://vndb.org/i1614" },
+            { "text": "Tantou", "href": "https://vndb.org/i1210", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Chuunibyou", "href": "https://vndb.org/i1156" },
+            { "text": "De gozaru", "href": "https://vndb.org/i2854" },
+            { "text": "Father Complex", "href": "https://vndb.org/i1471", "spoiler": true },
+            { "text": "Funny", "href": "https://vndb.org/i604" },
+            { "text": "Genius", "href": "https://vndb.org/i692" },
+            { "text": "Secretive", "href": "https://vndb.org/i154", "spoiler": true },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Assassin", "href": "https://vndb.org/i383", "spoiler": true },
+            { "text": "Coder", "href": "https://vndb.org/i542", "spoiler": true },
+            { "text": "Daughter", "href": "https://vndb.org/i290", "spoiler": true },
+            { "text": "Eleventh Grader", "href": "https://vndb.org/i3119" },
+            { "text": "Hacker", "href": "https://vndb.org/i376", "spoiler": true },
+            { "text": "Illegitimate Child", "href": "https://vndb.org/i1539", "spoiler": true },
+            { "text": "Imouto Act", "href": "https://vndb.org/i3206" },
+            { "text": "Kouhai", "href": "https://vndb.org/i445" },
+            { "text": "Lonely", "href": "https://vndb.org/i1274", "spoiler": true },
+            { "text": "Ninja", "href": "https://vndb.org/i387" },
+            { "text": "Orphan", "href": "https://vndb.org/i85", "spoiler": true },
+            { "text": "School Extraordinary Club Member", "href": "https://vndb.org/i1378", "spoiler": true },
+            { "text": "Schoolmate", "href": "https://vndb.org/i442" },
+            { "text": "School PC Club Member", "href": "https://vndb.org/i1438", "spoiler": true },
+            { "text": "Secret Identity", "href": "https://vndb.org/i776", "spoiler": true },
+            { "text": "Spy", "href": "https://vndb.org/i391", "spoiler": true },
+            { "text": "Superhuman", "href": "https://vndb.org/i503", "spoiler": true },
+            { "text": "Twin Sister", "href": "https://vndb.org/i296", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Attempted Murder", "href": "https://vndb.org/i1468", "spoiler": true },
+            { "text": "Computering", "href": "https://vndb.org/i892", "spoiler": true },
+            { "text": "Cooking", "href": "https://vndb.org/i86" },
+            { "text": "Daydreaming", "href": "https://vndb.org/i2811" },
+            { "text": "Flirting", "href": "https://vndb.org/i755" },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" },
+            { "text": "Redemption", "href": "https://vndb.org/i3479", "spoiler": true },
+            { "text": "Stargazing", "href": "https://vndb.org/i3439", "spoiler": true },
+            { "text": "Swimming", "href": "https://vndb.org/i767", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Child Abandonment", "href": "https://vndb.org/i1846", "spoiler": true },
+            { "text": "Child Abuse", "href": "https://vndb.org/i277", "spoiler": true },
+            { "text": "Completely Avoidable Death", "href": "https://vndb.org/i3144", "spoiler": true },
+            { "text": "Confinement", "href": "https://vndb.org/i475", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Drowning Torture", "href": "https://vndb.org/i2676", "spoiler": true },
+            { "text": "Fainting", "href": "https://vndb.org/i1491", "spoiler": true },
+            { "text": "Human Subject Research", "href": "https://vndb.org/i1404", "spoiler": true },
+            { "text": "Kidnapping", "href": "https://vndb.org/i667", "spoiler": true },
+            { "text": "Piggyback Ride", "href": "https://vndb.org/i1916", "spoiler": true },
+            { "text": "Platonic Route Only", "href": "https://vndb.org/i3794", "spoiler": true },
+            { "text": "Torture", "href": "https://vndb.org/i401", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Ueda Kana", "href": "https://vndb.org/s17" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c29",
+      "name": "Tanaka Yubiseiakikana",
+      "original": "田中 優美清秋香菜",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [{ "text": "Nakkyu" }, { "text": "You" }, { "text": "You'aki'" }, { "text": "Yu" }],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "22 September" }] },
+        { "label": "Age", "values": [{ "text": "18" }] },
+        { "label": "Blood type", "values": [{ "text": "O" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Bob Cut", "href": "https://vndb.org/i20" },
+            { "text": "Orange", "href": "https://vndb.org/i1305" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Amber", "href": "https://vndb.org/i108" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Small Breasts", "href": "https://vndb.org/i3153" },
+            { "text": "Teen", "href": "https://vndb.org/i54" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Boots", "href": "https://vndb.org/i179" },
+            { "text": "Bra", "href": "https://vndb.org/i931" },
+            { "text": "Clothing with Ribbons", "href": "https://vndb.org/i1010" },
+            { "text": "Detached Sleeves", "href": "https://vndb.org/i789" },
+            { "text": "Knee-high Socks", "href": "https://vndb.org/i183" },
+            { "text": "Name Tag", "href": "https://vndb.org/i1281" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "String Ribbon Tie", "href": "https://vndb.org/i1463" },
+            { "text": "Sundress", "href": "https://vndb.org/i1582" },
+            { "text": "Tank Top", "href": "https://vndb.org/i541" },
+            { "text": "Uniform", "href": "https://vndb.org/i61" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Handbag", "href": "https://vndb.org/i585" },
+            { "text": "Notebook", "href": "https://vndb.org/i1224", "spoiler": true },
+            { "text": "Pen", "href": "https://vndb.org/i1351" },
+            { "text": "Wrench", "href": "https://vndb.org/i2158" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Atheist", "href": "https://vndb.org/i874" },
+            { "text": "Childishly Violent", "href": "https://vndb.org/i1617" },
+            { "text": "Dogmatic", "href": "https://vndb.org/i3916" },
+            { "text": "Energetic", "href": "https://vndb.org/i724" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Moody", "href": "https://vndb.org/i1329" },
+            { "text": "Opportunistic", "href": "https://vndb.org/i3913" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Pragmatic", "href": "https://vndb.org/i1303" },
+            { "text": "Rebellious", "href": "https://vndb.org/i2023" },
+            { "text": "Stubborn", "href": "https://vndb.org/i575" },
+            { "text": "Talkative", "href": "https://vndb.org/i1249" },
+            { "text": "Tomboy", "href": "https://vndb.org/i626" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Ane Act", "href": "https://vndb.org/i3281" },
+            { "text": "Clone", "href": "https://vndb.org/i400", "spoiler": true },
+            { "text": "Daughter", "href": "https://vndb.org/i290" },
+            { "text": "Girlfriend", "href": "https://vndb.org/i311", "spoiler": true },
+            { "text": "Granddaughter", "href": "https://vndb.org/i300", "spoiler": true },
+            { "text": "Guide", "href": "https://vndb.org/i460" },
+            { "text": "Hacker", "href": "https://vndb.org/i376", "spoiler": true },
+            { "text": "Half-orphan", "href": "https://vndb.org/i928" },
+            { "text": "Orphan", "href": "https://vndb.org/i85", "spoiler": true },
+            { "text": "Part-time Worker", "href": "https://vndb.org/i994" },
+            { "text": "Pet Owner", "href": "https://vndb.org/i760" },
+            { "text": "School Extraordinary Club Member", "href": "https://vndb.org/i1378", "spoiler": true },
+            { "text": "Schoolmate", "href": "https://vndb.org/i442" },
+            { "text": "School PC Club Member", "href": "https://vndb.org/i1438", "spoiler": true },
+            { "text": "Senpai", "href": "https://vndb.org/i444" },
+            { "text": "University Student", "href": "https://vndb.org/i489" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Bad Cooking", "href": "https://vndb.org/i3445" },
+            { "text": "Computering", "href": "https://vndb.org/i892" },
+            { "text": "Investigation", "href": "https://vndb.org/i477" },
+            { "text": "Medication", "href": "https://vndb.org/i474" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Completely Avoidable Death", "href": "https://vndb.org/i3144", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Manipulation", "href": "https://vndb.org/i2935", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c28",
+      "name": "Tanaka Yubiseiharukana",
+      "original": "田中 優美清春香菜",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Aliases",
+          "values": [
+            { "text": "なっきゅ · Nakkyu" },
+            { "text": "田中 優 · Tanaka Yu" },
+            { "text": "Tanaka YukieS", "spoiler": true },
+            { "text": "You" },
+            { "text": "You'haru'S", "spoiler": true },
+            { "text": "Yu" }
+          ],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "30 March" }] },
+        { "label": "Age", "values": [{ "text": "18" }] },
+        { "label": "Blood type", "values": [{ "text": "O" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Bob Cut", "href": "https://vndb.org/i20" },
+            { "text": "Orange", "href": "https://vndb.org/i1305" },
+            { "text": "Short", "href": "https://vndb.org/i29" },
+            { "text": "Spiky Bangs", "href": "https://vndb.org/i1021" },
+            { "text": "Straight", "href": "https://vndb.org/i30" }
+          ]
+        },
+        { "label": "Eyes", "values": [{ "text": "Amber", "href": "https://vndb.org/i108" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Small Breasts", "href": "https://vndb.org/i3153" },
+            { "text": "Teen", "href": "https://vndb.org/i54" },
+            { "text": "Young-adult", "href": "https://vndb.org/i119", "spoiler": true },
+            { "text": "Younger Appearance", "href": "https://vndb.org/i731", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Boots", "href": "https://vndb.org/i179" },
+            { "text": "Bra", "href": "https://vndb.org/i931" },
+            { "text": "Clothing with Ribbons", "href": "https://vndb.org/i1010" },
+            { "text": "Detached Sleeves", "href": "https://vndb.org/i789" },
+            { "text": "Knee-high Socks", "href": "https://vndb.org/i183" },
+            { "text": "Name Tag", "href": "https://vndb.org/i1281" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "String Ribbon Tie", "href": "https://vndb.org/i1463" },
+            { "text": "Sundress", "href": "https://vndb.org/i1582" },
+            { "text": "Tank Top", "href": "https://vndb.org/i541" },
+            { "text": "Uniform", "href": "https://vndb.org/i61" }
+          ]
+        },
+        {
+          "label": "Items",
+          "values": [
+            { "text": "Handbag", "href": "https://vndb.org/i585" },
+            { "text": "Hypodermic Needle", "href": "https://vndb.org/i786", "spoiler": true },
+            { "text": "Notebook", "href": "https://vndb.org/i1224" },
+            { "text": "Pen", "href": "https://vndb.org/i1351" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Childishly Violent", "href": "https://vndb.org/i1617" },
+            { "text": "Energetic", "href": "https://vndb.org/i724" },
+            { "text": "Family Oriented", "href": "https://vndb.org/i2861" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Genius", "href": "https://vndb.org/i692", "spoiler": true },
+            { "text": "Moody", "href": "https://vndb.org/i1329" },
+            { "text": "Opportunistic", "href": "https://vndb.org/i3913" },
+            { "text": "Outgoing", "href": "https://vndb.org/i248" },
+            { "text": "Romantic", "href": "https://vndb.org/i2944" },
+            { "text": "Superstitious", "href": "https://vndb.org/i3274" },
+            { "text": "Talkative", "href": "https://vndb.org/i1249" },
+            { "text": "Tomboy", "href": "https://vndb.org/i626" },
+            { "text": "Watashi", "href": "https://vndb.org/i1408" },
+            { "text": "Workaholic", "href": "https://vndb.org/i1535", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Ane Act", "href": "https://vndb.org/i3281" },
+            { "text": "Archeologist", "href": "https://vndb.org/i1094", "spoiler": true },
+            { "text": "Daughter", "href": "https://vndb.org/i290" },
+            { "text": "Guide", "href": "https://vndb.org/i460" },
+            { "text": "Hacker", "href": "https://vndb.org/i376", "spoiler": true },
+            { "text": "Half-orphan", "href": "https://vndb.org/i928" },
+            { "text": "Immortal", "href": "https://vndb.org/i858", "spoiler": true },
+            { "text": "Mother", "href": "https://vndb.org/i287", "spoiler": true },
+            { "text": "Older Sister", "href": "https://vndb.org/i959", "spoiler": true },
+            { "text": "Orphan", "href": "https://vndb.org/i85", "spoiler": true },
+            { "text": "Part-time Worker", "href": "https://vndb.org/i994" },
+            { "text": "Pet Owner", "href": "https://vndb.org/i760", "spoiler": true },
+            { "text": "Pseudonym", "href": "https://vndb.org/i3123", "spoiler": true },
+            { "text": "Researcher", "href": "https://vndb.org/i1483", "spoiler": true },
+            { "text": "Schoolmate", "href": "https://vndb.org/i442" },
+            { "text": "Secret Identity", "href": "https://vndb.org/i776", "spoiler": true },
+            { "text": "Senpai", "href": "https://vndb.org/i444" },
+            { "text": "Single Parent", "href": "https://vndb.org/i2511", "spoiler": true },
+            { "text": "University Student", "href": "https://vndb.org/i489" },
+            { "text": "Unwilling Antagonist", "href": "https://vndb.org/i3235", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Bad Cooking", "href": "https://vndb.org/i3445" },
+            { "text": "Breaking the Fourth Wall", "href": "https://vndb.org/i2496", "spoiler": true },
+            { "text": "Computering", "href": "https://vndb.org/i892" },
+            { "text": "Impersonation", "href": "https://vndb.org/i3396", "spoiler": true },
+            { "text": "Investigation", "href": "https://vndb.org/i477" },
+            { "text": "Manipulation", "href": "https://vndb.org/i2934", "spoiler": true },
+            { "text": "Medication", "href": "https://vndb.org/i474" },
+            { "text": "Planning", "href": "https://vndb.org/i256", "spoiler": true },
+            { "text": "Surgery", "href": "https://vndb.org/i3638", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Blackmail", "href": "https://vndb.org/i278", "spoiler": true },
+            { "text": "Completely Avoidable Death", "href": "https://vndb.org/i3144", "spoiler": true },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Guilt", "href": "https://vndb.org/i3384", "spoiler": true },
+            { "text": "Heart Disease", "href": "https://vndb.org/i3400", "spoiler": true },
+            { "text": "Phobia", "href": "https://vndb.org/i2411", "spoiler": true },
+            { "text": "Survival", "href": "https://vndb.org/i1280", "spoiler": true },
+            { "text": "Terminal Illness", "href": "https://vndb.org/i273", "spoiler": true },
+            { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Shitaya Noriko", "href": "https://vndb.org/s71" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c27",
+      "name": "Yagami Koko",
+      "original": "八神 ココ",
+      "role": "main",
+      "portrait": "255:300",
+      "facts": [
+        {
+          "label": "Names",
+          "values": [{ "text": "Yagami Coco" }, { "text": "八神 ココ · Yagami Koko" }],
+          "stack": true
+        },
+        { "label": "Birthday", "values": [{ "text": "17 December" }] },
+        { "label": "Age", "values": [{ "text": "14" }] },
+        { "label": "Blood type", "values": [{ "text": "B" }] },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Hair Beads", "href": "https://vndb.org/i1103" },
+            { "text": "Odango", "href": "https://vndb.org/i17" },
+            { "text": "Parted to Side", "href": "https://vndb.org/i1091" },
+            { "text": "Pink", "href": "https://vndb.org/i8" },
+            { "text": "Shoulder-length", "href": "https://vndb.org/i26" },
+            { "text": "Wavy", "href": "https://vndb.org/i24" }
+          ]
+        },
+        {
+          "label": "Eyes",
+          "values": [
+            { "text": "Red", "href": "https://vndb.org/i115" },
+            { "text": "Tareme", "href": "https://vndb.org/i917" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Flat Chest", "href": "https://vndb.org/i3152" },
+            { "text": "Kid", "href": "https://vndb.org/i118" },
+            { "text": "Pale", "href": "https://vndb.org/i59" },
+            { "text": "Short", "href": "https://vndb.org/i3348" },
+            { "text": "Slim", "href": "https://vndb.org/i55" },
+            { "text": "Teen", "href": "https://vndb.org/i54" },
+            { "text": "Younger Appearance", "href": "https://vndb.org/i731" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bell (accessory)", "href": "https://vndb.org/i562" },
+            { "text": "Loose String Ribbon Tie", "href": "https://vndb.org/i3379" },
+            { "text": "Rubber Band With Beads", "href": "https://vndb.org/i1049" },
+            { "text": "Skirt", "href": "https://vndb.org/i172" },
+            { "text": "Sweater", "href": "https://vndb.org/i64" }
+          ]
+        },
+        { "label": "Items", "values": [{ "text": "Playing Cards", "href": "https://vndb.org/i2836" }] },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Airhead", "href": "https://vndb.org/i229" },
+            { "text": "Cheerful", "href": "https://vndb.org/i2443" },
+            { "text": "Clumsy", "href": "https://vndb.org/i525" },
+            { "text": "Energetic", "href": "https://vndb.org/i724" },
+            { "text": "Friendly", "href": "https://vndb.org/i251" },
+            { "text": "Funny", "href": "https://vndb.org/i604" },
+            { "text": "Honest", "href": "https://vndb.org/i822" },
+            { "text": "Immature", "href": "https://vndb.org/i891" },
+            { "text": "Mischievous", "href": "https://vndb.org/i1053" },
+            { "text": "Mysterious", "href": "https://vndb.org/i1034", "spoiler": true },
+            { "text": "Naive", "href": "https://vndb.org/i628" },
+            { "text": "Puffy", "href": "https://vndb.org/i1211" },
+            { "text": "Romantic", "href": "https://vndb.org/i2944" },
+            { "text": "Sensitive", "href": "https://vndb.org/i1559" },
+            { "text": "Third Person", "href": "https://vndb.org/i1214" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Daughter", "href": "https://vndb.org/i290", "spoiler": true },
+            { "text": "Daughter Act", "href": "https://vndb.org/i3286", "spoiler": true },
+            { "text": "Ghost", "href": "https://vndb.org/i718", "spoiler": true },
+            { "text": "Immortal", "href": "https://vndb.org/i858", "spoiler": true },
+            { "text": "Imouto Act", "href": "https://vndb.org/i3206", "spoiler": true },
+            { "text": "Lonely", "href": "https://vndb.org/i1274", "spoiler": true },
+            { "text": "Ninth Grader", "href": "https://vndb.org/i3117" },
+            { "text": "Pet Owner", "href": "https://vndb.org/i760" },
+            { "text": "Precog", "href": "https://vndb.org/i532", "spoiler": true },
+            { "text": "Psychic", "href": "https://vndb.org/i531", "spoiler": true },
+            { "text": "Superhuman", "href": "https://vndb.org/i503", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Astral Projection", "href": "https://vndb.org/i2040", "spoiler": true },
+            { "text": "Bad Cooking", "href": "https://vndb.org/i3445" },
+            { "text": "Benevolent Possession", "href": "https://vndb.org/i1289", "spoiler": true },
+            { "text": "Breaking the Fourth Wall", "href": "https://vndb.org/i2496", "spoiler": true },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" },
+            { "text": "Singing", "href": "https://vndb.org/i346", "spoiler": true },
+            { "text": "Time Manipulation", "href": "https://vndb.org/i3412", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Accident", "href": "https://vndb.org/i267" },
+            { "text": "Bedridden", "href": "https://vndb.org/i2253", "spoiler": true },
+            { "text": "Completely Avoidable Death", "href": "https://vndb.org/i3144", "spoiler": true },
+            { "text": "Delusion", "href": "https://vndb.org/i3345" },
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fainting", "href": "https://vndb.org/i1491", "spoiler": true },
+            { "text": "Forgotten", "href": "https://vndb.org/i3063", "spoiler": true },
+            { "text": "Guilt", "href": "https://vndb.org/i3384", "spoiler": true },
+            { "text": "Human Subject Research", "href": "https://vndb.org/i1404", "spoiler": true },
+            { "text": "Illness", "href": "https://vndb.org/i482", "spoiler": true },
+            { "text": "Piggyback Ride", "href": "https://vndb.org/i1916", "spoiler": true },
+            { "text": "Suspended Animation", "href": "https://vndb.org/i912", "spoiler": true },
+            { "text": "Time Loop", "href": "https://vndb.org/i697", "spoiler": true },
+            { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }
+          ]
+        },
+        { "label": "Voiced by", "values": [{ "text": "Mochizuki Hisayo", "href": "https://vndb.org/s1588" }] }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c149389",
+      "name": "Chami",
+      "original": "チャミ",
+      "role": "side",
+      "portrait": "246:287",
+      "facts": [
+        { "label": "Aliases", "values": [{ "text": "Chami-chan" }, { "text": "Hammy" }], "stack": true },
+        {
+          "label": "Hair",
+          "values": [
+            { "text": "Black", "href": "https://vndb.org/i4" },
+            { "text": "White", "href": "https://vndb.org/i11" }
+          ]
+        },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Fur", "href": "https://vndb.org/i713" },
+            { "text": "Furry Tail", "href": "https://vndb.org/i2386" },
+            { "text": "Non-Humanoid", "href": "https://vndb.org/i4043" },
+            { "text": "Whiskers", "href": "https://vndb.org/i3800" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Friend", "href": "https://vndb.org/i313" },
+            { "text": "Immortal", "href": "https://vndb.org/i858", "spoiler": true },
+            { "text": "Pet", "href": "https://vndb.org/i1369" },
+            { "text": "Rodent", "href": "https://vndb.org/i3399" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Resurrection", "href": "https://vndb.org/i641", "spoiler": true },
+            { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true }
+          ]
+        }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c103515",
+      "name": "Pipi",
+      "original": "ピピ",
+      "role": "side",
+      "portrait": "250:300",
+      "facts": [
+        { "label": "Names", "values": [{ "text": "Pipi" }, { "text": "ピピ · Pipi" }], "stack": true },
+        {
+          "label": "Aliases",
+          "values": [{ "text": "LM-QSS17 (Remake)S", "spoiler": true }, { "text": "PiPi (Remake)" }],
+          "stack": true
+        },
+        { "label": "Age", "values": [{ "text": "3" }] },
+        { "label": "Hair", "values": [{ "text": "White", "href": "https://vndb.org/i11" }] },
+        { "label": "Eyes", "values": [{ "text": "Black", "href": "https://vndb.org/i109" }] },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Four-Legged", "href": "https://vndb.org/i2039" },
+            { "text": "Fur", "href": "https://vndb.org/i713" },
+            { "text": "Furry Tail", "href": "https://vndb.org/i2386" },
+            { "text": "Non-Humanoid", "href": "https://vndb.org/i4043" },
+            { "text": "Tiny", "href": "https://vndb.org/i1017" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Bell (accessory)", "href": "https://vndb.org/i562" },
+            { "text": "Pet Collar", "href": "https://vndb.org/i2466" }
+          ]
+        },
+        { "label": "Personality", "values": [{ "text": "Energetic", "href": "https://vndb.org/i724" }] },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Dog", "href": "https://vndb.org/i735" },
+            { "text": "Pet", "href": "https://vndb.org/i1369" },
+            { "text": "Robot", "href": "https://vndb.org/i458", "spoiler": true },
+            { "text": "Younger Sister", "href": "https://vndb.org/i958", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [{ "text": "Invisibility", "href": "https://vndb.org/i2379", "spoiler": true }]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Disaster", "href": "https://vndb.org/i89" },
+            { "text": "Fake Death", "href": "https://vndb.org/i845", "spoiler": true },
+            { "text": "Shared Body", "href": "https://vndb.org/i1268", "spoiler": true },
+            { "text": "Unavoidable Death", "href": "https://vndb.org/i3937", "spoiler": true }
+          ]
+        }
+      ],
+      "identity": "Sex: Female"
+    },
+    {
+      "id": "c103516",
+      "name": "Tanaka Youichi",
+      "original": "田中 陽一",
+      "role": "side",
+      "portrait": "211:300",
+      "facts": [
+        { "label": "Aliases", "values": [{ "text": "Researcher" }, { "text": "Tanaka Yöichi" }], "stack": true },
+        {
+          "label": "Body",
+          "values": [
+            { "text": "Adult", "href": "https://vndb.org/i120" },
+            { "text": "Pale", "href": "https://vndb.org/i59" }
+          ]
+        },
+        {
+          "label": "Clothes",
+          "values": [
+            { "text": "Belt", "href": "https://vndb.org/i449" },
+            { "text": "Formal Shirt", "href": "https://vndb.org/i3414" },
+            { "text": "Lab Coat", "href": "https://vndb.org/i497" },
+            { "text": "Necktie", "href": "https://vndb.org/i157" },
+            { "text": "Trousers", "href": "https://vndb.org/i66" }
+          ]
+        },
+        {
+          "label": "Personality",
+          "values": [
+            { "text": "Genius", "href": "https://vndb.org/i692" },
+            { "text": "Honorable", "href": "https://vndb.org/i431", "spoiler": true },
+            { "text": "Ware", "href": "https://vndb.org/i1056" }
+          ]
+        },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Coder", "href": "https://vndb.org/i542" },
+            { "text": "Employee", "href": "https://vndb.org/i319" },
+            { "text": "Father", "href": "https://vndb.org/i288" },
+            { "text": "Husband", "href": "https://vndb.org/i281" },
+            { "text": "Not a Virgin", "href": "https://vndb.org/i739" },
+            { "text": "Researcher", "href": "https://vndb.org/i1483" }
+          ]
+        },
+        {
+          "label": "Engages in",
+          "values": [
+            { "text": "Investigation", "href": "https://vndb.org/i477", "spoiler": true },
+            { "text": "Not Sexually Involved", "href": "https://vndb.org/i1009" },
+            { "text": "Self-sacrifice", "href": "https://vndb.org/i685", "spoiler": true }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [
+            { "text": "Blackmail", "href": "https://vndb.org/i278", "spoiler": true },
+            { "text": "Completely Unavoidable Death", "href": "https://vndb.org/i3852", "spoiler": true },
+            { "text": "Confinement", "href": "https://vndb.org/i475", "spoiler": true },
+            { "text": "Disappearance", "href": "https://vndb.org/i1482" },
+            { "text": "Disaster", "href": "https://vndb.org/i89", "spoiler": true },
+            { "text": "Fake Death", "href": "https://vndb.org/i845", "spoiler": true },
+            { "text": "Kidnapping", "href": "https://vndb.org/i667", "spoiler": true },
+            { "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }
+          ]
+        }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c149084",
+      "name": "Morino Shigezou",
+      "original": "守野 茂蔵博",
+      "role": "appearance",
+      "facts": [
+        {
+          "label": "Names",
+          "values": [{ "text": "Shigezo Morino" }, { "text": "守野 茂蔵博 · Morino Shigezou" }],
+          "stack": true
+        },
+        { "label": "Alias", "values": [{ "text": "Dr. Morino" }], "stack": true },
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Famous", "href": "https://vndb.org/i812" },
+            { "text": "Father", "href": "https://vndb.org/i288" },
+            { "text": "No Visual Appearance", "href": "https://vndb.org/i2393" },
+            { "text": "Parent Act", "href": "https://vndb.org/i3277", "spoiler": true },
+            { "text": "Present in Flashbacks Only", "href": "https://vndb.org/i2975" },
+            { "text": "Researcher", "href": "https://vndb.org/i1483" }
+          ]
+        },
+        { "label": "Engages in", "values": [{ "text": "Genetic Research", "href": "https://vndb.org/i967" }] },
+        { "label": "Subject of", "values": [{ "text": "Grief", "href": "https://vndb.org/i1500", "spoiler": true }] }
+      ],
+      "identity": "Sex: Male"
+    },
+    {
+      "id": "c103518",
+      "name": "Yagami Takeshi",
+      "original": "八神 岳士",
+      "role": "appearance",
+      "facts": [
+        {
+          "label": "Role",
+          "values": [
+            { "text": "Father", "href": "https://vndb.org/i288" },
+            { "text": "Researcher", "href": "https://vndb.org/i1483" }
+          ]
+        },
+        {
+          "label": "Subject of",
+          "values": [{ "text": "Viral Infection", "href": "https://vndb.org/i463", "spoiler": true }]
+        }
+      ],
+      "identity": "Sex: Male"
+    }
+  ]
+]
