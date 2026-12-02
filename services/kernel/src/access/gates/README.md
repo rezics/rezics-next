@@ -32,6 +32,11 @@ current `gate:economy` identity grant on the Global Context, plus the regular na
 The account grant uses one temporal full-key probe. The group remains closed to platform-wide opening and to
 wildcard and broad-account grant admission. Govern individual grants through the ordinary Global access controls.
 
+Content favorites use the same direct-account rule via `gate:content_favorites`, scoped to the mounted list and
+manage actions. Exposure discovery includes each visible `content_favorite.*` operation so a read-only first-party
+session can open its list while save, note, move and remove controls still require command scope. The exact grant
+is checked independently of current source disclosure. Grant management uses the normal Global Context controls.
+
 Entries that are not mounted routes apply the same rule through `admitGroup` (`admission.ts`), which `admitExposure`
 also calls: an open group admits everyone, a closed one only an account holding `gate:<group>` or `gate:any` on the
 Global Context. The `organizations` group closes organization creation. The Auth host's account-operation approval for
