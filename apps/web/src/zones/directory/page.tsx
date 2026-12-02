@@ -76,7 +76,7 @@ export function ZoneDirectoryPage({
             ? {
                 kind: 'results',
                 rows: (
-                  <ul aria-label={title} className="grid gap-4 sm:grid-cols-2">
+                  <ul role="list" aria-label={title} className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
                     {page.zones.map((zone) => (
                       <li key={zone.id} className="min-w-0">
                         <ZoneDirectoryCard zone={zone} locale={locale} />
