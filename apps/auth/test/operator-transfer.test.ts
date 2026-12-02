@@ -231,14 +231,19 @@ test('stale step-up retains the account tuple key and opaque reference and requi
         password: 'secret',
         ...OPERATOR_MANAGEMENT_PROFILE,
       });
+      return Response.json({ status: 'second_factor_required', challenge_id: 'C'.repeat(43) }, { status: 202 });
+    }
+    if (path === '/signin/authenticator') {
+      expect(JSON.parse(String(init?.body))).toEqual({
+        challenge_id: 'C'.repeat(43),
+        method: 'backup_code',
+        code: 'abcd-1234-ef01-2345-6789',
+      });
       fresh = true;
-      return Response.json(
-        nativeSignInProof(
-          JSON.parse(String(init?.body)) as { client_id: string; scope: string[] },
-          'pwd',
-          attempt.accountId,
-        ),
-      );
+      return Response.json({
+        ...nativeSignInProof(OPERATOR_MANAGEMENT_PROFILE, 'pwd', attempt.accountId),
+        amr: ['pwd', 'otp', 'mfa'],
+      });
     }
     approvals++;
     return fresh
@@ -248,7 +253,21 @@ test('stale step-up retains the account tuple key and opaque reference and requi
   const original = structuredClone(attempt);
   expect(await submitTransferAttempt(attempt, retain(attempt))).toMatchObject({ reason: 'step-up' });
   expect(attempt).toEqual(original);
-  expect(await reauthenticateTransfer(attempt.accountId, 'human@example.test', 'secret')).toBeNull();
+  const authentication = await reauthenticateTransfer(attempt.accountId, {
+    email: 'human@example.test',
+    password: 'secret',
+  });
+  expect(authentication?.kind).toBe('factor');
+  expect(fresh).toBe(false);
+  expect(attempt).toEqual(original);
+  if (authentication?.kind !== 'factor') throw new Error('Expected a second-factor challenge');
+  expect(
+    await reauthenticateTransfer(attempt.accountId, {
+      challenge: authentication.challenge,
+      method: 'backup_code',
+      code: 'abcd-1234-ef01-2345-6789',
+    }),
+  ).toBeNull();
   expect(approvals).toBe(1);
   expect(attempt).toEqual(original);
 });

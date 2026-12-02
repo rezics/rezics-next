@@ -158,6 +158,12 @@ Once it succeeds, check a known public Book through ordinary filtered Search,
 including continuation and Detail, before sending Book traffic. Each visitor request still owns its current
 authority check. Kernel health remains independent of Book admission.
 
+When an explicit restore reports `current-proof`, run the same command with `--recover`.
+It can renew the selected original's receipt under the existing publication locks. If the physical checkpoint
+changed and the original preparation remains replayable, the command retains that exact repair for the ordinary
+worker and reports `repair-queued`. Repeat the recovery check after that work settles. An unavailable observation
+keeps admission waiting. Routine worker polling keeps its published-view fast path.
+
 A correctness run with a longer cold window reached 4,096 certified homes for all five owners. The final
 generation check still reopened frontiers as canonical recovery moved the shared home heads. Its indexed work
 inventory counted 4,094 pending homes while the writable canonical view already excluded untouched installation

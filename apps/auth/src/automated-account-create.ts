@@ -15,7 +15,12 @@ import {
 } from '@rezics/auth-contract';
 import { authPost } from './api';
 import { signInResult } from './sign-in';
-import { submitSignIn } from './sign-in-transport';
+import {
+  inlineFactorResult,
+  submitInlineAuthentication,
+  type InlineAuthenticationProof,
+  type InlineFactorResult,
+} from './inline-reauthentication';
 import { loadManagementSession } from './management-operations';
 import { normalizeSignupHandle } from './signup';
 import { privateAuthRead } from './private-auth-read';
@@ -558,17 +563,18 @@ export async function submitAutomatedAttempt(
 /** Native sign-in materializes only existing current consent. No creation effect. */
 export async function reauthenticateAutomated(
   accountId: string,
-  email: string,
-  password: string,
+  proof: InlineAuthenticationProof,
   isCurrent: () => boolean = () => true,
   signal?: AbortSignal,
-): Promise<AutomatedOutcome | null> {
+): Promise<AutomatedOutcome | InlineFactorResult | null> {
   const current = () => isCurrent() && !signal?.aborted;
   const before = await loadManagementSession(signal);
   if (!current()) return { kind: 'unavailable' };
   if (before.kind !== 'ready' || before.accountId !== accountId) return { kind: 'refused' };
-  const result = await submitSignIn('/signin', { email, password, ...AUTOMATED_PROFILE }, AUTOMATED_PROFILE);
+  const result = await submitInlineAuthentication(proof, AUTOMATED_PROFILE);
   if (!current()) return { kind: 'unavailable' };
+  const factor = inlineFactorResult(result, proof);
+  if (factor) return factor;
   if (!result.ok) return signInResult(result).reason === 'unavailable' ? { kind: 'unavailable' } : { kind: 'refused' };
   const sessionAfterSignIn = await boundSession(accountId, signal);
   return current() ? sessionAfterSignIn : { kind: 'unavailable' };

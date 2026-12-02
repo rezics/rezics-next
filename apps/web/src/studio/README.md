@@ -18,6 +18,28 @@ becomes observable when a current server check is possible.
 [Protected-vault cases](device-draft-vault.test.ts) cover the storage boundary. The shared verifier owns native
 browser evidence for disconnect, closed-page reopen, revision conflict, account switch and grant loss.
 
+## Book manuscript import
+
+An author with the explicit `studio_book_import` account grant opens **Import Book chapters** on a private Hosted
+Book draft. One EPUB proposes new root chapters in reading order. Ordered Markdown chapter files each propose one
+root chapter. The author can include, rename, reorder and read the proposed chapters through the shared Document
+reader before writing. The optional Book title and chapter languages are suggestions. Media references appear as
+review notices, with available alt text preserved. The preview keeps selected files in the browser.
+
+The preview allows one ZIP-based EPUB of up to 32 MiB and 2,048 entries, at most 64 chapters, and up to 1 MiB per
+selected source document. Expanded selected input and canonical draft documents have separate 16 MiB totals.
+Each Text snapshot must fit the native 2 MiB body limit. Invalid, unsupported and over-limit input fail before writing.
+
+Studio creates regular private chapter Posts with the Book's selected board, licence and Subjects, then appends the
+confirmed exact Post revisions to the current structure. Each step keeps its own native idempotency key. A lost
+response retries that same step during the visit. A definitive head change requires the author to continue from the
+current draft, retaining chapters already saved. Completed steps stay visible in progress. A failed placement can
+leave its created Post in the account's private draft inventory. The import adds no release or publication consent.
+The existing Hosted publication review selects and reads the exact imported chapter revisions.
+
+[Preview cases](hosted-import-preview.test.ts) · [Write recovery cases](hosted-import-write.test.ts) ·
+[Native import and publication journey](../../tests/native/hosted-book-journey.host.test.ts)
+
 `/studio` is the signed-in account workspace for private discussion drafts. It consumes the bounded Content
 own-drafts inventory, opens only an explicitly selected discussion opening, and uses the existing Studio editor,
 revision history and comparison. The inventory is account scoped; it does not imply project membership. Each page

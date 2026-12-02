@@ -1245,7 +1245,7 @@ test('the default production route reads native contents and exact chapters, the
     await import('@tanstack/react-router');
   const { observeHostedBookVisit } = await import('../src/books/reader/visit');
   const { hostedBookHref } = await import('../src/books/reader/address');
-  const workReturn = `/en/subjects/${ids.author}/the-observatory/contents?node=series-works&cursor=series%2Fpage%3D2#series-works`;
+  const workReturn = `/en/subjects/${ids.author}/the-observatory/editions?node=editions&streamProperty=schema%3AexampleOfWork&streamDirection=inverse&cursor=editions%2Fpage%3D2#literary-reader`;
   const actualVisit = { ...(await import('../src/books/reader/native-visit')) };
   const actualRead = { ...(await import('../src/books/reader/native-read')) };
   const book = createIllustrativeHostedBook('failed-page');
@@ -2943,12 +2943,28 @@ test('Book language choice mints an exact body address while Automatic and chapt
     (element) => element.textContent === m.book_reader_language_automatic(),
   );
   expect(automatic).toBeDefined();
+  expect(automatic!.getAttribute('aria-pressed')).toBe('false');
+  expect(button('frLes volets').getAttribute('aria-pressed')).toBe('true');
   await click(automatic!);
   expect(source.read.mock.calls.at(-1)![0].address.languagePreference?.language).toBeNull();
   await waitForChapter('The keeper opened the eastern shutters.');
   await render({ address: selected });
   await waitForChapter('Le gardien ouvre les volets.');
   expect(source.read.mock.calls.at(-1)![0].address.selection).toEqual(french.selection);
+
+  // A pinned French body can be read with Automatic or with no preference in the address.
+  for (const preference of [{ language: null, preferredLanguages: ['fr'] }, undefined]) {
+    await render({ address: { ...french, ...(preference ? { languagePreference: preference } : {}) } });
+    await waitForChapter('Le gardien ouvre les volets.');
+    const panel = host.querySelector<HTMLDetailsElement>('[data-slot="book-language-controls"]')!;
+    if (!panel.open) await click(panel.querySelector('summary')!);
+    const auto = [...panel.querySelectorAll('button')].find(
+      (item) => item.textContent === m.book_reader_language_automatic(),
+    );
+    expect(auto?.getAttribute('aria-pressed')).toBe(String(preference !== undefined));
+    expect(button('frLes volets').getAttribute('aria-pressed')).toBe('false');
+    expect(panel.textContent).toContain(m.book_reader_language_served({ language: 'fr' }));
+  }
 });
 
 test('Book language metadata pages replace sparsely and retired requests cannot restore private language choices', async () => {

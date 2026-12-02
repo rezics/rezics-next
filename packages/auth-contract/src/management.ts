@@ -1,3 +1,4 @@
+import type { InteractiveAuthenticationMethod } from './sign-in-response-bounds';
 import type { AccountOperation, WorkflowResponsibility } from './index';
 
 /** Registration ceiling only. A live page requests exactly one operation profile. */
@@ -30,7 +31,7 @@ export type ManagementSession = {
   scopes: string[];
   authTime: number;
   authnEpoch: number;
-  amr: ('pwd' | 'pop')[];
+  amr: InteractiveAuthenticationMethod[];
 };
 export type ManagementSessionResult =
   | ({ kind: 'ready' } & ManagementSession)

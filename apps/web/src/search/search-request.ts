@@ -37,10 +37,11 @@ export function isBookCatalogueSearch(params: SearchLoaderDeps): params is Searc
     !params.filter &&
     !params.resourceScope &&
     !params.ratingPopulation &&
+    !params.geo &&
     !params.kinds?.length &&
     !Object.keys(params.facets).length &&
     !Object.keys(params.ranges ?? {}).length &&
-    params.sort !== 'rating'
+    params.sort === undefined
   );
 }
 
@@ -90,6 +91,7 @@ export function discoveryRequest(params: SearchLoaderDeps, languages: string[]):
     ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
     ...(params.cursor ? { cursor: params.cursor } : {}),
     ...(params.sort ? { sort: params.sort } : {}),
+    ...(params.geo ? { geo: params.geo } : {}),
     ...(clauses.length ? { filter: { and: clauses } } : {}),
     ...(kindCountLeaf !== undefined ? { kindCountLeaf } : {}),
     ...(emptyRecoveryActions.length ? { emptyRecoveryActions } : {}),

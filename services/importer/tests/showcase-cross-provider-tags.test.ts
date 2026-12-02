@@ -86,6 +86,21 @@ test('selected parent evidence preserves exact source keys and preferred-parent 
   expect([...(await Array.fromAsync(first.tables.rows('vndb', 'tags_parents')))]).toEqual([]);
 });
 
+test('unrelated VNDB parent inventory cannot exhaust the selected work hierarchy', async () => {
+  const unrelated = Array.from({ length: 1025 }, (_, index) => `g${index + 1000}\tg9999\tt`);
+  const projected = await projectShowcaseTagTables(
+    tables([...unrelated, 'g2\tg3\tf', 'g1\tg2\tt'], { g1: 'cont', g2: 'cont', g3: 'cont' }),
+    ['v2002'],
+  );
+  expect(projected.truncated).toBe(false);
+  expect(projected.invalidParentTags).toEqual([]);
+  expect(projected.gaps).toEqual([]);
+  expect(projected.sourceParents).toEqual([
+    { child: 'g1', parent: 'g2', main: true, category: 'cont', path: '/tags_parents/g1/g2' },
+    { child: 'g2', parent: 'g3', main: false, category: 'cont', path: '/tags_parents/g2/g3' },
+  ]);
+});
+
 test('source parent edges resolve by exact current identities and withhold children outside the category Scheme', async () => {
   const projected = await projectShowcaseTagTables(tables(['g1\tg2\tf'], { g1: 'cont', g2: 'cont' }), ['v2002']);
   const resolved = bindShowcaseTagParents({
@@ -261,7 +276,7 @@ test('parent closure stays bounded and excludes ancestry beyond the retained dic
   );
   expect(result.dictionary.size).toBe(9);
   expect(result.sourceParents).toEqual([]);
-  expect(result.gaps.some((gap) => gap.reason.includes('Missing source tag parent'))).toBe(true);
+  expect(result.gaps.some((gap) => gap.reason.includes('ancestry exceeds closure depth'))).toBe(true);
 });
 
 test('parent publication rereads native metadata before exact proposal replay and stops at its original tuple fence', async () => {
