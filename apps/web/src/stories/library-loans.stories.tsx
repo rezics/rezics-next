@@ -1,7 +1,17 @@
 import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { resetLoansStoryMode, setLoansStoryMode, type LoansStoryMode } from '../kernel/fake/loans';
+import { expect, userEvent, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../.storybook/react-start';
+import {
+  exactLoanStoryIds,
+  illustrativeLoan,
+  loanStoryNonOwner,
+  resetLoansStoryMode,
+  setLoansStoryMode,
+  type LoansStoryMode,
+} from '../kernel/fake/loans';
 import { setCopiesStoryMode } from '../kernel/fake/copies-page-stories';
+import { m } from '../paraglide/messages.js';
 import { PageStory } from './page';
 
 const meta = {
@@ -114,5 +124,79 @@ export const SelectedCopyCreation: Story = {
           'Inspect the copy through the installed Copies route. Keep a Copy field focused while its initial loan read completes, then Review and Close to check the return focus. Choose Record a loan, enter a private counterparty and save. Use the explicit current refresh and check its visible destination. The command captures this copy and revision; loan fields do not join Copy Save.',
       },
     },
+  },
+};
+
+function prepareExactLoanFixture() {
+  const releaseRequests = prepareStoryServerRequests();
+  setLoansStoryMode('open');
+  return () => {
+    resetLoansStoryMode();
+    releaseRequests();
+  };
+}
+
+function ExactLoanStory({ loanId, accountId }: { loanId: string; accountId?: string }) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={accountId}
+      credentialMode="session"
+      path={`/library/loans/${loanId}`}
+      prepareFixture={prepareExactLoanFixture}
+    />
+  );
+}
+
+export const ExactLoanOverdue: Story = {
+  name: 'Illustrative: overdue exact loan and calendar link consent',
+  tags: ['interaction'],
+  render: () => <ExactLoanStory loanId={exactLoanStoryIds.overdue} />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await expect(await main.findByText(m.library_loans_overdue(), { exact: true })).toBeVisible();
+    await expect(main.getByRole('heading', { name: m.library_loan_exact_heading() })).toBeVisible();
+    await expect(main.getByText(illustrativeLoan().dueOn!)).toBeVisible();
+    await expect(main.getByRole('link', { name: m.library_copy_exact_back_to_loans() })).toBeVisible();
+    await expect(main.getByRole('button', { name: m.library_loans_calendar_download() })).toBeEnabled();
+    const includeLink = main.getByRole('checkbox', { name: m.library_loans_calendar_include_link() });
+    await expect(includeLink).not.toBeChecked();
+    await expect(includeLink).toHaveAccessibleDescription(m.library_loans_calendar_link_help());
+    await userEvent.click(includeLink);
+    await expect(includeLink).toBeChecked();
+    await userEvent.click(includeLink);
+    await expect(includeLink).not.toBeChecked();
+  },
+};
+
+export const ExactLoanUndated: Story = {
+  name: 'Illustrative: undated exact loan',
+  tags: ['interaction'],
+  render: () => <ExactLoanStory loanId={exactLoanStoryIds.undated} />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const [state] = await main.findAllByText(m.library_loans_undated(), { exact: true });
+    await expect(state).toBeVisible();
+    await expect(main.queryByRole('button', { name: m.library_loans_calendar_download() })).not.toBeInTheDocument();
+    const extend = main.getByRole('button', { name: m.library_loans_extend() });
+    await userEvent.click(extend);
+    await expect(await main.findByRole('heading', { name: m.library_loans_extend() })).toHaveFocus();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_back() }));
+    await expect(extend).toHaveFocus();
+  },
+};
+
+export const ExactLoanConcealed: Story = {
+  name: 'Illustrative: another account opens the exact loan link',
+  render: () => <ExactLoanStory loanId={exactLoanStoryIds.overdue} accountId={loanStoryNonOwner} />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await expect(await main.findByText(m.library_loan_exact_forbidden(), { exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: m.library_copy_exact_back_to_loans() })).toBeVisible();
+    const loan = illustrativeLoan();
+    await expect(main.queryByText(loan.copyId, { exact: true })).not.toBeInTheDocument();
+    await expect(main.queryByText(loan.dueOn!, { exact: true })).not.toBeInTheDocument();
+    await expect(main.queryByRole('button', { name: m.library_loans_extend() })).not.toBeInTheDocument();
+    await expect(main.queryByRole('button', { name: m.library_loans_calendar_download() })).not.toBeInTheDocument();
   },
 };

@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
-import { setCopiesStoryMode, type CopiesStoryMode } from '../kernel/fake/copies-page-stories';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import {
+  exactCopyStoryFixture as exactCopy,
+  exactCopyStoryRead,
+  setCopiesStoryMode,
+  type CopiesStoryMode,
+} from '../kernel/fake/copies-page-stories';
+import { storyViewerId } from '../kernel/fake/identities';
 import { useState } from 'react';
 import { CopyForm, CopiesPage } from '../library/copies-page';
 import type { CopyItem } from '../library/copies-read';
@@ -81,6 +87,72 @@ export const OneCopy: Story = {
   name: 'Owner, one copy',
   render: () => <CopiesStory mode="one" />,
   play: ready,
+};
+
+const otherCopy = recording.copies[1]!;
+const otherViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+
+function prepareExactCopyFixture() {
+  setCopiesStoryMode('exact-copy');
+  return () => setCopiesStoryMode('many');
+}
+
+function ExactCopyStory({ accountId }: { accountId: string }) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={accountId}
+      credentialMode="session"
+      path={`/library/copies/${exactCopy.id}`}
+      prepareFixture={prepareExactCopyFixture}
+    />
+  );
+}
+
+export const ExactCopyOwner: Story = {
+  name: 'Exact copy, owner',
+  render: () => <ExactCopyStory accountId={storyViewerId} />,
+  async play(context) {
+    await libraryHeadingReady(context, m.library_copy_exact_heading);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    expect(await main.findByText(exactCopy.id, { exact: true })).toBeVisible();
+    const location = within(main.getByRole('group', { name: m.library_copy_location() }));
+    expect(location.getByText(exactCopy.location, { exact: true })).toBeVisible();
+    expect(main.getByText(exactCopy.note, { exact: true })).toBeVisible();
+    expect(main.queryByText(otherCopy.id, { exact: true })).not.toBeInTheDocument();
+    expect(exactCopyStoryRead()).toEqual({ accountId: storyViewerId, id: exactCopy.id, status: 200 });
+
+    const edit = main.getByRole('button', { name: m.library_copy_edit() });
+    await userEvent.click(edit);
+    const page = within(document.body);
+    const dialog = within(await page.findByRole('dialog', { name: m.library_copy_edit() }));
+    const form = within(await dialog.findByRole('form', { name: m.library_copy_edit() }));
+    expect(form.getByRole('button', { name: m.library_copy_save() })).toBeEnabled();
+    await userEvent.click(form.getByRole('button', { name: m.library_copy_cancel() }));
+    await waitFor(() => expect(page.queryByRole('dialog', { name: m.library_copy_edit() })).not.toBeInTheDocument());
+    await waitFor(() => expect(edit).toHaveFocus());
+    expect(main.getByText(exactCopy.note, { exact: true })).toBeVisible();
+  },
+};
+
+export const ExactCopyConcealed: Story = {
+  name: 'Exact copy, concealed from another account',
+  render: () => <ExactCopyStory accountId={otherViewer} />,
+  async play(context) {
+    await libraryHeadingReady(context, m.library_copy_exact_heading);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    await waitFor(() =>
+      expect(exactCopyStoryRead()).toEqual({ accountId: otherViewer, id: exactCopy.id, status: 404 }),
+    );
+    expect(await main.findByText(m.library_copy_detail_forbidden())).toBeVisible();
+    expect(main.queryByText(exactCopy.id, { exact: true })).not.toBeInTheDocument();
+    expect(main.queryByText(exactCopy.note, { exact: true })).not.toBeInTheDocument();
+    expect(main.queryByRole('group', { name: m.library_copy_location() })).not.toBeInTheDocument();
+    expect(main.queryByRole('button', { name: m.library_copy_edit() })).not.toBeInTheDocument();
+    expect(main.queryByRole('button', { name: m.library_copy_save() })).not.toBeInTheDocument();
+    expect(main.queryByRole('button', { name: m.library_copy_delete() })).not.toBeInTheDocument();
+    expect(main.getByRole('link', { name: m.library_copy_heading() })).toBeVisible();
+  },
 };
 
 export const LongContent: Story = {
