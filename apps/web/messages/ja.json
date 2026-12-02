@@ -10632,6 +10632,7 @@
   "realm_status_details_reference": "参照の詳細",
   "realm_tags_empty": "まだタグはありません。",
   "realm_tags_sort_count": "件数",
+  "realm_tags_minimum_topic_count": "{count} 件以上のトピック",
   "realm_tags_topic_count": "{count} 件のトピック",
   "realm_tags_unavailable": "このレルムのタグは利用できません。",
   "realm_view_about": "概要",

@@ -10632,6 +10632,7 @@
   "realm_status_details_reference": "참조 세부 정보",
   "realm_tags_empty": "아직 태그가 없습니다.",
   "realm_tags_sort_count": "개수",
+  "realm_tags_minimum_topic_count": "주제 {count}개 이상",
   "realm_tags_topic_count": "주제 {count}개",
   "realm_tags_unavailable": "이 렐름의 태그를 불러올 수 없습니다.",
   "realm_view_about": "소개",

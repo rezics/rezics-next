@@ -10655,6 +10655,7 @@
   "realm_status_details_reference": "参考信息",
   "realm_tags_empty": "暂无标签。",
   "realm_tags_sort_count": "使用次数",
+  "realm_tags_minimum_topic_count": "至少 {count} 个主题",
   "realm_tags_topic_count": "{count} 个主题",
   "realm_tags_unavailable": "暂时无法获取此领域的标签。",
   "realm_view_about": "关于",

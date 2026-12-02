@@ -119,6 +119,10 @@ longer native observation window. It still checks the same first-response latenc
 other assertions. After a signed Create appears through ordinary Search, replaying its idempotency key must
 return the same body, location and revision tag. The already enrolled editor and acceptor can renew credentials
 during the long fixture waits.
+[The Book condition editor](../../../apps/web/src/search/search-request.ts) can wrap these three predicates in
+another conjunction. Search routing and Semantic Source now recognize the same three positive leaves through
+conjunctions. Compilation, validation and cursor binding retain the submitted tree. The ordinary fixture sends
+its separately paginated query in the editor's shape and checks the stored native capture on the same Book view.
 [HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
 [Original C receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
 

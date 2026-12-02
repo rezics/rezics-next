@@ -336,21 +336,43 @@ async function signinTotp(subject: Person, secret: string, peer?: string) {
 
 test('only a person with the exact platform grant can enroll, and enrollment revokes both old sessions and tokens', async () => {
   const subject = await person(false);
-  const first = sessionCookie(await signin(subject));
+  const ordinary = sessionCookie(
+    await request('/signin', { client_id: 'login', scope: [], email: subject.email, password }),
+  );
   const second = sessionCookie(await signin(subject));
+  const review = { reviewed_account_id: subject.accountId, factor_id: null };
+
+  // Unadmitted sessions and broad grants do not expose the authenticator.
+  expect((await request('/authenticator/status', {}, ordinary)).status).toBe(403);
+  expect((await request('/authenticator/status', {}, second)).status).toBe(403);
+  await installIdentityGrants(kernelPool, platformId, subject.accountId, ['gate:any']);
+  expect((await request('/authenticator/status', {}, ordinary)).status).toBe(403);
+  const needsGrant = await request('/authenticator/setup', review, second);
+  expect(needsGrant.status).toBe(403);
+  expect(await needsGrant.json()).toMatchObject({ error: 'platform_closed' });
+  await installIdentityGrants(kernelPool, platformId, subject.accountId, [gate]);
+
+  // An admitted ordinary session learns only how to enter its own security step-up.
+  const { rows: ordinarySessions } = await authPool.query<{ id: string }>(
+    'SELECT id FROM session WHERE "userId"=$1 AND "clientId"=$2',
+    [subject.accountId, 'login'],
+  );
+  expect(ordinarySessions).toHaveLength(1);
+  const advice = await request('/authenticator/status', {}, ordinary);
+  expect(advice.status).toBe(200);
+  expect(advice.headers.get('cache-control')).toBe('no-store');
+  expect(await advice.json()).toEqual({
+    account_id: subject.accountId,
+    session_id: ordinarySessions[0]!.id,
+    step_up_required: true,
+  });
+  expect((await request('/authenticator/setup', review, ordinary)).status).toBe(403);
+
+  const first = sessionCookie(await signin(subject, ordinary));
   const firstBearer = await token(first);
   const secondBearer = await token(second);
   expect(await authenticate(firstBearer)).toMatchObject({ accountId: subject.accountId });
   expect(await authenticate(secondBearer)).toMatchObject({ accountId: subject.accountId });
-  const review = { reviewed_account_id: subject.accountId, factor_id: null };
-
-  // An ordinary session and a broad platform grant each leave enrollment closed.
-  expect((await request('/authenticator/status', {}, first)).status).toBe(403);
-  await installIdentityGrants(kernelPool, platformId, subject.accountId, ['gate:any']);
-  const needsGrant = await request('/authenticator/setup', review, first);
-  expect(needsGrant.status).toBe(403);
-  expect(await needsGrant.json()).toMatchObject({ error: 'platform_closed' });
-  await installIdentityGrants(kernelPool, platformId, subject.accountId, [gate]);
   expect(await status(first)).toMatchObject({ enabled: false, factor_id: null, step_up_required: false });
 
   // An unconfirmed phone leaves the other password session unchanged.
