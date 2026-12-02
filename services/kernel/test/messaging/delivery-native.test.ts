@@ -213,6 +213,42 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
     });
     expect((await sync(phone, afterExit.cursor)).changes).toEqual(livePage.changes);
 
+    // Five authorized waits compete for the same account's four idle slots.
+    const devices = [phone, desktop, phone, desktop, phone];
+    const observer = observeSql(pool);
+    const snapshots = devices.map((_, index) =>
+      observer.hold({ statement: deliveryRead.sql, occurrence: index + 1 }, 'after'),
+    );
+    const barriers = [...snapshots];
+    const waits = devices.map((viewer) => handle(viewer, changesPath(livePage.cursor, true)));
+    const first = Promise.race(waits);
+    const completedEarly = first.then((response) => {
+      throw new Error(`Messaging capacity request finished before its empty transaction committed: ${response.status}`);
+    });
+    const readCount = () => observer.records.filter(({ statement }) => statement === deliveryRead.sql).length;
+    try {
+      await Promise.race([Promise.all(snapshots.map(({ entered }) => entered)), completedEarly]);
+      // Wait for all COMMIT results before releasing the requests together into idle admission.
+      const commits = devices.map((_, index) => observer.hold({ statement: 'COMMIT', occurrence: index + 1 }, 'after'));
+      barriers.push(...commits);
+      for (const snapshot of snapshots) snapshot.release();
+      await Promise.race([Promise.all(commits.map(({ entered }) => entered)), completedEarly]);
+      for (const commit of commits) commit.release();
+
+      expect((await first).status).toBe(200);
+      expect(readCount()).toBe(5);
+      for (const response of await Promise.all(waits)) {
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('private, no-store');
+        expect(await response.json()).toEqual({ ...livePage, changes: [] });
+      }
+      expect(readCount()).toBe(9);
+    } finally {
+      for (const barrier of barriers) barrier.release();
+      await Promise.allSettled(waits);
+      await observer.close();
+    }
+
     // Revoking the exact grant after the first empty snapshot stops the second read.
     const revoked = await pollAcross(desktop, livePage.cursor, () =>
       json(nativeGrantor(system), '/v1/grants:revoke', 200, 'POST', {

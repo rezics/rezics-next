@@ -12,7 +12,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'The Display settings route with synthetic Library types and a local layout draft.',
+        component: 'Library type selection, layout drafts and saved preferences on the installed Display route.',
       },
     },
   },
@@ -22,43 +22,77 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+type Interaction = Parameters<NonNullable<Story['play']>>[0];
+
+async function draftMovieTable({ canvas, canvasElement, userEvent }: Interaction) {
+  const main = within(await canvas.findByRole('main'));
+  const types = within(await main.findByRole('region', { name: m.settings_shelf_types_heading() }));
+  const popup = within(canvasElement.ownerDocument.body);
+  const save = main.getByRole('button', { name: m.settings_shelf_save() });
+  const preferences = readingPageFixture()!;
+
+  async function selectCurrentType() {
+    const type = await types.findByRole('combobox', { name: m.settings_shelf_type() });
+    await userEvent.click(type);
+    const menu = within(await popup.findByRole('listbox'));
+    const choices = menu.getAllByRole('option', { name: (name) => name !== m.settings_shelf_type_choose() });
+    await expect(choices).toHaveLength(1);
+    await userEvent.click(choices[0]!);
+  }
+
+  await expect(save).toBeDisabled();
+  await userEvent.click(types.getByRole('button', { name: m.settings_shelf_types_load() }));
+  await selectCurrentType();
+  await expect(await types.findByText('schema:Book', { exact: true })).toBeVisible();
+  await expect(types.getByText(m.settings_shelf_type_inherits({ layout: m.library_layout_grid() }))).toBeVisible();
+
+  await userEvent.click(types.getByRole('button', { name: m.library_types_next() }));
+  await expect(await types.findByRole('button', { name: m.library_collections_previous() })).toBeEnabled();
+  await waitFor(() => expect(types.getByRole('heading', { name: m.settings_shelf_types_heading() })).toHaveFocus());
+  await expect(types.queryByText('schema:Book', { exact: true })).not.toBeInTheDocument();
+  await selectCurrentType();
+  await expect(await types.findByText('schema:Movie', { exact: true })).toBeVisible();
+
+  await userEvent.click(types.getByRole('combobox', { name: m.settings_shelf_type_layout() }));
+  const layouts = within(await popup.findByRole('listbox'));
+  await userEvent.click(layouts.getByRole('option', { name: m.library_layout_table() }));
+  await expect(await types.findByText(m.settings_shelf_type_unsaved())).toBeVisible();
+  await expect(types.getByText(m.settings_shelf_type_override({ layout: m.library_layout_table() }))).toBeVisible();
+  await expect(save).toBeEnabled();
+  await expect(preferences.calls).toHaveLength(0);
+  return { main, save, preferences };
+}
+
 export const TypeLayoutDraft: Story = {
   name: 'Library type layout draft',
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const main = within(await canvas.findByRole('main'));
-    const types = within(await main.findByRole('region', { name: m.settings_shelf_types_heading() }));
-    const popup = within(canvasElement.ownerDocument.body);
-    const save = main.getByRole('button', { name: m.settings_shelf_save() });
-    const preferences = readingPageFixture()!;
+  play: async (context) => {
+    await draftMovieTable(context);
+  },
+};
 
-    async function selectCurrentType() {
-      const type = await types.findByRole('combobox', { name: m.settings_shelf_type() });
-      await userEvent.click(type);
-      const menu = within(await popup.findByRole('listbox'));
-      const choices = menu.getAllByRole('option', { name: (name) => name !== m.settings_shelf_type_choose() });
-      await expect(choices).toHaveLength(1);
-      await userEvent.click(choices[0]!);
-    }
+export const SaveLayoutReadback: Story = {
+  name: 'Retry the layout save and read it back',
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=lost#display" />,
+  play: async (context) => {
+    const { userEvent } = context;
+    const { main, save, preferences } = await draftMovieTable(context);
+    await userEvent.click(save);
+    const retry = await main.findByRole('button', { name: m.settings_shelf_retry() });
+    await expect(preferences.calls).toHaveLength(1);
+    const [original] = preferences.calls;
+    await expect(original).toMatchObject({ expectedVersion: 0, shelf: { layouts: { 'schema:Movie': 'table' } } });
+    const readsBeforeRetry = preferences.reads();
+    await userEvent.click(retry);
 
-    await expect(save).toBeDisabled();
-    await userEvent.click(types.getByRole('button', { name: m.settings_shelf_types_load() }));
-    await selectCurrentType();
-    await expect(await types.findByText('schema:Book', { exact: true })).toBeVisible();
-    await expect(types.getByText(m.settings_shelf_type_inherits({ layout: m.library_layout_grid() }))).toBeVisible();
-
-    await userEvent.click(types.getByRole('button', { name: m.library_types_next() }));
-    await expect(await types.findByRole('button', { name: m.library_collections_previous() })).toBeEnabled();
-    await waitFor(() => expect(types.getByRole('heading', { name: m.settings_shelf_types_heading() })).toHaveFocus());
-    await expect(types.queryByText('schema:Book', { exact: true })).not.toBeInTheDocument();
-    await selectCurrentType();
-    await expect(await types.findByText('schema:Movie', { exact: true })).toBeVisible();
-
-    await userEvent.click(types.getByRole('combobox', { name: m.settings_shelf_type_layout() }));
-    const layouts = within(await popup.findByRole('listbox'));
-    await userEvent.click(layouts.getByRole('option', { name: m.library_layout_table() }));
-    await expect(await types.findByText(m.settings_shelf_type_unsaved())).toBeVisible();
-    await expect(types.getByText(m.settings_shelf_type_override({ layout: m.library_layout_table() }))).toBeVisible();
-    await expect(save).toBeEnabled();
-    await expect(preferences.calls).toHaveLength(0);
+    const confirmed = m.settings_shelf_write_confirmed({ version: '1' });
+    await expect(await main.findByText(confirmed)).toBeVisible();
+    const saveAfterRead = await main.findByRole('button', { name: m.settings_shelf_save() });
+    await expect(preferences.calls).toEqual([original, original]);
+    await expect(preferences.reads()).toBeGreaterThan(readsBeforeRetry);
+    await expect(preferences.current()).toMatchObject({ version: 1, shelf: { layouts: { 'schema:Movie': 'table' } } });
+    await userEvent.click(main.getByRole('button', { name: m.settings_shelf_use_current() }));
+    await expect(main.queryByText(confirmed)).not.toBeInTheDocument();
+    await expect(saveAfterRead).toBeDisabled();
   },
 };
