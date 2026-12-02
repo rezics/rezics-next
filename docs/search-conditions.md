@@ -199,7 +199,7 @@ Search evaluates its other conditions and resource disclosure against each bound
 Continuations bind the normalized request, reader, native rank or source cut and the geographic projection.
 The native result rechecks Subject and Geo disclosure before exposure. Each Geo-qualified hit carries the admitted
 location version. A map can batch-read only those Subjects and display only the matching immutable versions.
-If a bounded distance turn cannot prove a useful page or its end, it checkpoints the native raw position and
+If a bounded geographic turn cannot prove a useful page or its end, it checkpoints the native raw position and
 already selected Subject locators in existing Scope preparation and returns readiness. A retry with the same
 request and current reader resumes that position. A successful page rehydrates the selected Subjects and
 rechecks the native Search and Geo cuts. Geo-bearing saved Collection rules remain private while Geo

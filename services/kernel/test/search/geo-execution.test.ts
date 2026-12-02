@@ -5,10 +5,13 @@ import {
   geoSearchAfter,
   matchSearchGeo,
   readGeoDistancePage,
+  readGeoRankPage,
   readGeoSearchAfter,
   searchGeoCohort,
   type GeoDistanceProgress,
+  type GeoPageProgress,
 } from '../../src/search/geo-execution.ts';
+import type { SearchSortValue } from '../../src/search/cursor.ts';
 import { discoveryCandidateScanBound } from '../../src/search/service-request.ts';
 
 const id = (ordinal: number) => `018f0000-0000-7000-8000-${ordinal.toString(16).padStart(12, '0')}`;
@@ -106,6 +109,37 @@ test('separate distance turns retain both accepted and all-withheld source progr
   expect(durable?.ids).toEqual([id(1)]);
   expect(await retry()).toEqual({ values: [id(1), id(28)], exhausted: true, after: undefined });
   expect(new Set(f.rawReads.map(({ after }) => after)).size).toBe(f.rawReads.length);
+});
+
+test('sparse geographic filters keep the authoritative native ranked sequence across persisted turns', async () => {
+  const ranks = Array.from({ length: 23 }, (_, ordinal) => ({
+    subjectId: id(22 - ordinal),
+    after: [100 - ordinal, id(22 - ordinal)] as const,
+    value: [1, 16, 20].includes(ordinal) ? id(22 - ordinal) : undefined,
+  }));
+  const current = new Map(ranks.flatMap(({ subjectId, value }) => (value ? [[subjectId, value] as const] : [])));
+  let durable: GeoPageProgress<readonly SearchSortValue[]> | undefined;
+  const retry = (after?: readonly SearchSortValue[]) =>
+    readGeoRankPage({
+      limit: 2,
+      ...(after ? { after } : {}),
+      ...(durable ? { progress: structuredClone(durable) } : {}),
+      async saveProgress(progress) {
+        durable = structuredClone(progress);
+      },
+      async read(after, size) {
+        const start = after ? ranks.findIndex(({ subjectId }) => subjectId === after[1]) + 1 : 0;
+        return ranks.slice(start, start + size);
+      },
+      async readCandidates(ids) {
+        return new Map(ids.flatMap((id) => (current.has(id) ? [[id, current.get(id)!] as const] : [])));
+      },
+    });
+  for (let turn = 0; turn < 2; turn++) await expect(retry()).rejects.toMatchObject({ code: 'index_not_ready' });
+  const page = await retry();
+  expect(page).toEqual({ values: [id(21), id(6)], exhausted: false, after: ranks[16]!.after });
+  durable = undefined;
+  expect(await retry(page.after)).toEqual({ values: [id(2)], exhausted: true, after: undefined });
 });
 
 test('distance foreground prefix and disclosure work stay bounded across dense and sparse growth', async () => {

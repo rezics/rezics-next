@@ -3,6 +3,9 @@ import {
   geoSearchAfter,
   matchSearchGeo,
   readGeoDistancePage,
+  readGeoRankPage,
+  type GeoPagePosition,
+  type GeoPageProgress,
   readGeoSearchAfter,
   searchGeoCohort,
 } from './geo-execution.ts';
@@ -1296,7 +1299,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       }
       if (cursor?.ok && geo) cursor = { ...cursor, after: readGeoSearchAfter(geo, cursor.after) };
       const geographicCohort = geo && !distanceOrder ? await sourceRequest(() => searchGeoCohort(geo)) : undefined;
-      const directGeo = geo !== undefined && (distanceOrder || geographicCohort !== undefined);
+      const directGeo = geo !== undefined;
 
       const cursorIndexUuid = cursor?.ok ? cursor.indexUuid : undefined;
       const retained = cursor?.ok ? retainedSearchContinuation(cursor.after) : null;
@@ -1894,74 +1897,111 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (rankPage && rankCandidates?.size !== rankPage.hits.length)
           throw new ProblemError('search_restart_required');
         const readGeoHits = async (
-          ids: readonly string[],
+          ids: readonly string[] | undefined,
           after: readonly SearchSortValue[] | undefined,
           size: number,
         ) => {
-          if (ids.length === 0) return { hits: [] };
-          const filters = [{ ids: { values: ids } }, ...(plan.filter ? [plan.filter] : [])];
-          return indexRequest(() =>
+          if (ids?.length === 0) return { hits: [] };
+          const filter =
+            ids === undefined
+              ? plan.filter
+              : { bool: { filter: [{ ids: { values: ids } }, ...(plan.filter ? [plan.filter] : [])] } };
+          const page = await indexRequest(() =>
             searchSubjectHits(client, prefix, {
               ...plan,
               ...(matchEvidencePlan ? { query: matchEvidencePlan.query, matchEvidence: matchEvidencePlan } : {}),
-              filter: { bool: { filter: filters } },
+              ...(filter === undefined ? {} : { filter }),
               generation,
               size,
               ...(after === undefined ? {} : { after }),
             }),
           );
+          overflow ||= page.overflow === true;
+          return page;
         };
-        const distanceScope =
-          geo && distanceOrder
+        const geoScope =
+          geo && publicFilters && directIndexUuid
             ? createHash('sha256')
                 .update(
                   canonicalize({
-                    kind: 'geo-distance',
+                    kind: 'geo-page',
                     request: binding.request,
                     geo: geo.basis,
                     index: directIndexUuid,
+                    cohort: geographicCohort ? [...geographicCohort].sort() : null,
                     start: cursor?.after ?? null,
                   })!,
                 )
                 .digest('hex')
             : undefined;
-        const distanceProgress = distanceScope
-          ? await sourceRequest(() => scopePreparation.geoDistance(distanceScope, deadline))
-          : undefined;
-        const distance =
-          geo && distanceOrder
-            ? await readGeoDistancePage({
-                geo,
-                limit,
-                ...(cursor?.after === undefined ? {} : { after: cursor.after }),
-                ...(distanceProgress ? { progress: distanceProgress.frontier } : {}),
-                ...(distanceScope
-                  ? {
-                      async saveProgress(progress) {
-                        await assertDirectIndex();
-                        await assertCurrentRelease();
-                        if (!(await sourceRequest(() => geo.current())))
-                          throw new ProblemError('search_restart_required');
-                        const owner = createHash('sha256').update(principal).digest('hex');
-                        await sourceRequest(() =>
-                          scopePreparation.saveGeoDistance(distanceScope, owner, distanceProgress, progress, deadline),
-                        );
-                      },
-                    }
-                  : {}),
-                async readCandidates(ids) {
-                  const page = await readGeoHits(ids, undefined, ids.length);
-                  overflow ||= 'overflow' in page && page.overflow === true;
-                  const checked = await checkCandidates(page.hits);
-                  return new Map([...checked].map(([hit, value]) => [hit.id, value]));
-                },
-              })
-            : undefined;
-        const useful = distance
+        let settleGeoPage: (() => Promise<void>) | undefined;
+        type NativeGeoPage = {
+          exhausted: boolean;
+          values: IndexedSubject[];
+          after: readonly SearchSortValue[] | undefined;
+        };
+        async function prepareGeoPage<Position extends GeoPagePosition>(
+          run: (preparation: {
+            progress?: GeoPageProgress<Position>;
+            saveProgress?(progress: GeoPageProgress<Position>): Promise<void>;
+          }) => Promise<NativeGeoPage>,
+        ): Promise<NativeGeoPage> {
+          if (!geoScope || !geo) return run({});
+          const record = await sourceRequest(() => scopePreparation.geoPage<Position>(geoScope, deadline));
+          try {
+            const page = await run({
+              ...(record ? { progress: record.progress } : {}),
+              async saveProgress(progress) {
+                await assertDirectIndex();
+                await assertCurrentRelease();
+                if (!(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
+                const owner = createHash('sha256').update(principal).digest('hex');
+                await sourceRequest(() => scopePreparation.saveGeoPage(geoScope, owner, record, progress, deadline));
+              },
+            });
+            if (record) settleGeoPage = () => scopePreparation.settleGeoPage(geoScope, record, deadline);
+            return page;
+          } catch (error) {
+            if (record && error instanceof ProblemError && error.code === 'search_restart_required')
+              await sourceRequest(() => scopePreparation.resetGeoPage(geoScope, record, deadline));
+            throw error;
+          }
+        }
+        const readGeoCandidates = async (ids: readonly string[]) => {
+          const page = await readGeoHits(ids, undefined, ids.length);
+          const checked = await checkCandidates(page.hits);
+          return new Map([...checked].map(([hit, value]) => [hit.id, value]));
+        };
+        const geographicPage = !geo
+          ? undefined
+          : distanceOrder
+            ? await prepareGeoPage<string>((preparation) =>
+                readGeoDistancePage({
+                  ...preparation,
+                  geo,
+                  limit,
+                  ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                  readCandidates: readGeoCandidates,
+                }),
+              )
+            : await prepareGeoPage<readonly SearchSortValue[]>((preparation) =>
+                readGeoRankPage({
+                  ...preparation,
+                  limit,
+                  ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                  readCandidates: readGeoCandidates,
+                  async read(after, size) {
+                    const page = await readGeoHits(geographicCohort, after, size);
+                    const checked = await checkCandidates(page.hits);
+                    return page.hits.map((hit) => ({ subjectId: hit.id, after: hit.sort, value: checked.get(hit) }));
+                  },
+                }),
+              );
+        const useful = geographicPage
           ? {
-              status: distance.exhausted ? ('exhausted' as const) : ('filled' as const),
-              values: distance.values,
-              frontier: { after: distance.after, ratingPhase: undefined },
+              status: geographicPage.exhausted ? ('exhausted' as const) : ('filled' as const),
+              values: geographicPage.values,
+              frontier: { after: geographicPage.after, ratingPhase: undefined },
             }
           : terminal && terminalCandidates
             ? {
@@ -1985,11 +2025,6 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     ...(ratingPhase === undefined ? {} : { ratingPhase }),
                   },
                   read: async ({ after, ratingPhase: phase, size }) => {
-                    if (geographicCohort !== undefined) {
-                      const page = await readGeoHits(geographicCohort, after, size);
-                      overflow ||= 'overflow' in page && page.overflow === true;
-                      return page;
-                    }
                     const page = await indexRequest(() =>
                       searchSubjectHits(client, prefix, {
                         ...plan,
@@ -2189,6 +2224,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         await ((bookPage &&
           composedBookCurrent('releaseCurrent', bookPage, JSON.stringify(releaseBinding), assertCurrentRelease)) ??
           assertCurrentRelease());
+        if (settleGeoPage) await sourceRequest(settleGeoPage);
         if (geo && !(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
         if (terminal && !(await sourceRequest(terminal.finish))) throw indexNotReady();
         published = true;

@@ -21,7 +21,7 @@ import type { SearchHit } from './query.ts';
 import { ScopeWork, zeroScopeWork } from './scope-work.ts';
 import type { ConceptBrowseBinding, ConceptDescendantSelection } from './concept-browse.ts';
 import { cleanupConceptBrowses } from './concept-browse-store.ts';
-import type { GeoDistanceProgress } from './geo-execution.ts';
+import type { GeoPagePosition, GeoPageProgress } from './geo-execution.ts';
 import orderedStateSql from './scope-ordered-state.sql';
 import orderedSaveSql from './scope-ordered-save.sql';
 import orderedPageSql from './scope-ordered-page.sql';
@@ -130,7 +130,11 @@ export type ScopePreparationRecord = {
   expires_at: string;
 };
 
-type GeoScopeRecord = Readonly<{ frontier: GeoDistanceProgress; revision: string }>;
+type GeoScopeRecord<Position extends GeoPagePosition> = Readonly<{
+  progress: GeoPageProgress<Position>;
+  revision: string;
+  expires_at: string;
+}>;
 const GEO_SCOPE_LIFETIME_MS = 15 * 60_000;
 const GEO_SCOPE_ACCOUNT_LIMIT = 32;
 
@@ -140,44 +144,50 @@ export function createScopePreparationStore(pool: Pool, prefix: string, work?: W
     return withScopePreparationConnection(pool, deadline, (client) => client.query<Row>(sql, values));
   }
   return {
-    async geoDistance(scopeId: string, deadline: number): Promise<GeoScopeRecord | undefined> {
-      const result = await query<GeoScopeRecord>(
+    async geoPage<Position extends GeoPagePosition>(scopeId: string, deadline: number) {
+      const result = await query<GeoScopeRecord<Position>>(
         deadline,
-        `SELECT frontier,revision::text FROM search.scope_preparation
-         WHERE partition_no=0 AND prefix=$1 AND scope_id=$2 AND state='ready'
-           AND definition->>'kind'='geo-distance' AND expires_at>$3`,
+        `SELECT ordered_state AS progress,revision::text,expires_at::text FROM search.scope_preparation
+         WHERE partition_no=0 AND prefix=$1 AND scope_id=$2 AND state IN ('ready','retained')
+           AND definition->>'kind'='geo-page' AND expires_at>$3`,
         [prefix, scopeId, Date.now()],
       );
       return result.rows[0];
     },
-    /** Retain only native positions and Subject locators; the live reader checks them again before use. */
-    async saveGeoDistance(
+    /** Retain native positions and Subject locators. They are never reusable permission. */
+    async saveGeoPage<Position extends GeoPagePosition>(
       scopeId: string,
       owner: string,
-      previous: GeoScopeRecord | undefined,
-      progress: GeoDistanceProgress,
+      previous: GeoScopeRecord<Position> | undefined,
+      progress: GeoPageProgress<Position>,
       deadline: number,
     ): Promise<void> {
       const now = Date.now();
-      const frontier = JSON.stringify(progress);
+      const state = JSON.stringify(progress);
       if (previous) {
         await query(
           deadline,
-          `UPDATE search.scope_preparation SET frontier=$4,revision=revision+1
+          `UPDATE search.scope_preparation SET ordered_state=$4,revision=revision+1
            WHERE partition_no=0 AND prefix=$1 AND scope_id=$2 AND revision=$3
-             AND state='ready' AND definition->>'kind'='geo-distance' AND expires_at>$5`,
-          [prefix, scopeId, previous.revision, frontier, now],
+             AND state='ready' AND definition->>'kind'='geo-page' AND expires_at=$5 AND expires_at>$6`,
+          [prefix, scopeId, previous.revision, state, previous.expires_at, now],
         );
         return;
       }
       await withScopePreparationTransaction(pool, deadline, async (client) => {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-          JSON.stringify(['search.geo-distance', prefix, owner]),
+          JSON.stringify(['search.geo-page', prefix, owner]),
         ]);
+        await client.query(
+          `DELETE FROM search.scope_preparation
+           WHERE partition_no=0 AND prefix=$1 AND scope_id=$2
+             AND definition->>'kind'='geo-page' AND expires_at<=$3`,
+          [prefix, scopeId, now],
+        );
         const active = await client.query(
           `SELECT scope_id FROM search.scope_preparation
            WHERE partition_no=0 AND prefix=$1 AND definition->>'owner'=$2
-             AND definition->>'kind'='geo-distance' AND expires_at>$3
+             AND definition->>'kind'='geo-page' AND state='ready' AND expires_at>$3
            LIMIT $4`,
           [prefix, owner, now, GEO_SCOPE_ACCOUNT_LIMIT],
         );
@@ -185,19 +195,30 @@ export function createScopePreparationStore(pool: Pool, prefix: string, work?: W
           throw new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
         await client.query(
           `INSERT INTO search.scope_preparation
-           (partition_no,prefix,scope_id,definition,frontier,due_at,expires_at,state)
-           VALUES (0,$1,$2,$3,$4,$5,$6,'ready')
+           (partition_no,prefix,scope_id,definition,frontier,ordered_state,due_at,expires_at,state)
+           VALUES (0,$1,$2,$3,'{}'::jsonb,$4,$5,$6,'ready')
            ON CONFLICT (partition_no,prefix,scope_id) DO NOTHING`,
-          [
-            prefix,
-            scopeId,
-            JSON.stringify({ kind: 'geo-distance', owner }),
-            frontier,
-            now,
-            now + GEO_SCOPE_LIFETIME_MS,
-          ],
+          [prefix, scopeId, JSON.stringify({ kind: 'geo-page', owner }), state, now, now + GEO_SCOPE_LIFETIME_MS],
         );
       });
+    },
+    async resetGeoPage(scopeId: string, previous: GeoScopeRecord<GeoPagePosition>, deadline: number) {
+      await query(
+        deadline,
+        `DELETE FROM search.scope_preparation
+         WHERE partition_no=0 AND prefix=$1 AND scope_id=$2 AND definition->>'kind'='geo-page'
+           AND revision=$3 AND expires_at=$4`,
+        [prefix, scopeId, previous.revision, previous.expires_at],
+      );
+    },
+    async settleGeoPage(scopeId: string, previous: GeoScopeRecord<GeoPagePosition>, deadline: number) {
+      await query(
+        deadline,
+        `UPDATE search.scope_preparation SET state='retained'
+         WHERE partition_no=0 AND prefix=$1 AND scope_id=$2 AND definition->>'kind'='geo-page'
+           AND revision=$3 AND expires_at=$4 AND state='ready'`,
+        [prefix, scopeId, previous.revision, previous.expires_at],
+      );
     },
     async retain(
       scopeId: string,
@@ -587,7 +608,7 @@ export function createScopePreparationStore(pool: Pool, prefix: string, work?: W
         deadline,
         `DELETE FROM search.scope_preparation WHERE (partition_no,prefix,scope_id) IN (
            SELECT partition_no,prefix,scope_id FROM search.scope_preparation
-           WHERE partition_no=0 AND prefix=$1 AND definition->>'kind'='geo-distance' AND expires_at<=$2
+           WHERE partition_no=0 AND prefix=$1 AND definition->>'kind'='geo-page' AND expires_at<=$2
            ORDER BY expires_at,scope_id LIMIT 16 FOR UPDATE SKIP LOCKED
          )`,
         [prefix, Date.now()],

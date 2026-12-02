@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { ProblemError } from '../http/problem-error.ts';
 import type { SearchSortValue } from './cursor.ts';
 import type { SearchGeoMatch, SearchGeoObservation } from './geo-contract.ts';
@@ -104,38 +105,55 @@ export async function matchSearchGeo(geo: SearchGeoObservation, ids: readonly st
   return matched;
 }
 
-/** Apply current Search predicates within each bounded native Geo prefix before settling the page. */
-export type GeoDistanceProgress = Readonly<{
-  frontier: string;
+export type GeoPagePosition = string | readonly SearchSortValue[];
+export type GeoPageProgress<Position extends GeoPagePosition> = Readonly<{
+  frontier: Position;
   ids: readonly string[];
-  lastAccepted: string | null;
+  lastAccepted: Position | null;
 }>;
+export type GeoDistanceProgress = GeoPageProgress<string>;
 
-export async function readGeoDistancePage<Value>(input: {
-  geo: SearchGeoObservation;
-  after?: readonly SearchSortValue[];
+type GeoOrderedCandidate<Position, Value> = {
+  subjectId: string;
+  after: Position;
+  value: Value | undefined;
+};
+type GeoOrderedPageInput<Position extends GeoPagePosition, Value> = {
   limit: number;
-  progress?: GeoDistanceProgress;
-  saveProgress?(progress: GeoDistanceProgress): Promise<void>;
+  progress?: GeoPageProgress<Position>;
+  saveProgress?(progress: GeoPageProgress<Position>): Promise<void>;
   readCandidates(ids: readonly string[]): Promise<ReadonlyMap<string, Value>>;
-}) {
-  const { geo, limit, readCandidates } = input;
+};
+
+async function readGeoOrderedPage<Position extends GeoPagePosition, Value>(
+  input: GeoOrderedPageInput<Position, Value> & {
+    after: Position | null;
+    validPosition(value: unknown): value is Position;
+    read(
+      after: Position | null,
+      size: number,
+    ): Promise<{
+      candidates: readonly GeoOrderedCandidate<Position, Value>[];
+      frontier?: Position;
+      exhausted: boolean;
+    }>;
+  },
+) {
+  const { limit, progress, readCandidates, validPosition } = input;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid Geo Search page size');
-  const afterValue = input.after?.[0];
-  if (input.after !== undefined && (input.after.length !== 1 || !position(afterValue)))
-    throw new ProblemError('search_restart_required');
-  const { progress } = input;
   if (
     progress &&
-    (!position(progress.frontier) ||
-      progress.frontier === afterValue ||
+    (!validPosition(progress.frontier) ||
+      isDeepStrictEqual(progress.frontier, input.after) ||
+      !Array.isArray(progress.ids) ||
       progress.ids.length > limit ||
       new Set(progress.ids).size !== progress.ids.length ||
       progress.ids.some((id) => !subjectId.test(id)) ||
-      (progress.ids.length ? !position(progress.lastAccepted) : progress.lastAccepted !== null))
+      (progress.ids.length ? !validPosition(progress.lastAccepted) : progress.lastAccepted !== null))
   )
     unavailable();
-  const initial = progress?.frontier ?? (typeof afterValue === 'string' ? afterValue : null);
+
+  const initial = progress?.frontier ?? input.after;
   let after = initial;
   let remaining = discoveryCandidateScanBound(limit);
   const retained = progress?.ids ?? [];
@@ -157,29 +175,81 @@ export async function readGeoDistancePage<Value>(input: {
   }
   for (let round = 0; round < GEO_SEARCH_ROUNDS && remaining > 0; round++) {
     const size = Math.min(GEO_SEARCH_PREFIX_LIMIT, 2 * Math.max(1, limit - ids.length) + 1, remaining);
-    const page = await prefix(geo, after, size);
+    const page = await input.read(after, size);
     remaining -= page.candidates.length;
-    const accepted = page.candidates.length
-      ? await readCandidates(page.candidates.map(({ subjectId: id }) => id))
-      : new Map<string, Value>();
     for (const candidate of page.candidates) {
       if (seen.has(candidate.subjectId)) unavailable();
       seen.add(candidate.subjectId);
-      const value = accepted.get(candidate.subjectId);
-      if (value === undefined) continue;
+      if (candidate.value === undefined) continue;
       if (ids.length === limit)
-        return { values: await acceptedValues(), exhausted: false as const, after: [lastAccepted!] };
-      values.push(value);
+        return { values: await acceptedValues(), exhausted: false as const, after: lastAccepted! };
+      values.push(candidate.value);
       ids.push(candidate.subjectId);
       lastAccepted = candidate.after;
     }
-    const tail = page.candidates.at(-1);
-    if (page.exhausted) {
-      return { values: await acceptedValues(), exhausted: true as const, after: undefined };
-    }
-    after = tail?.after ?? page.frontier ?? after;
+    if (page.exhausted) return { values: await acceptedValues(), exhausted: true as const, after: undefined };
+    const frontier = page.candidates.at(-1)?.after ?? page.frontier;
+    if (!validPosition(frontier) || isDeepStrictEqual(frontier, after)) unavailable();
+    after = frontier;
   }
-  if (input.saveProgress && after !== null && after !== initial)
+  if (input.saveProgress && after !== null && !isDeepStrictEqual(after, initial))
     await input.saveProgress({ frontier: after, ids, lastAccepted });
   unavailable();
+}
+
+/** Apply current Search predicates within each bounded native Geo prefix before settling the page. */
+export async function readGeoDistancePage<Value>(
+  input: GeoOrderedPageInput<string, Value> & {
+    geo: SearchGeoObservation;
+    after?: readonly SearchSortValue[];
+  },
+) {
+  const after = input.after?.[0];
+  if (input.after !== undefined && (input.after.length !== 1 || !position(after)))
+    throw new ProblemError('search_restart_required');
+  const page = await readGeoOrderedPage({
+    ...input,
+    after: typeof after === 'string' ? after : null,
+    validPosition: position,
+    async read(after, size) {
+      const page = await prefix(input.geo, after, size);
+      const accepted = page.candidates.length
+        ? await input.readCandidates(page.candidates.map(({ subjectId: id }) => id))
+        : new Map<string, Value>();
+      return { ...page, candidates: page.candidates.map((c) => ({ ...c, value: accepted.get(c.subjectId) })) };
+    },
+  });
+  return { ...page, after: page.after === undefined ? undefined : [page.after] };
+}
+
+function rankPosition(value: unknown): value is readonly SearchSortValue[] {
+  return (
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= 8 &&
+    value.every((key) => key === null || typeof key === 'string' || (typeof key === 'number' && Number.isFinite(key)))
+  );
+}
+
+/** Preserve the native Search tuple when Geo is a condition and another sort owns the order. */
+export async function readGeoRankPage<Value>(
+  input: GeoOrderedPageInput<readonly SearchSortValue[], Value> & {
+    after?: readonly SearchSortValue[];
+    read(
+      after: readonly SearchSortValue[] | undefined,
+      size: number,
+    ): Promise<readonly GeoOrderedCandidate<readonly SearchSortValue[], Value>[]>;
+  },
+) {
+  if (input.after !== undefined && !rankPosition(input.after)) throw new ProblemError('search_restart_required');
+  return readGeoOrderedPage({
+    ...input,
+    after: input.after ?? null,
+    validPosition: rankPosition,
+    async read(after, size) {
+      const candidates = await input.read(after ?? undefined, size);
+      if (candidates.length > size || candidates.some((row) => !rankPosition(row.after))) unavailable();
+      return { candidates, exhausted: candidates.length === 0 };
+    },
+  });
 }
