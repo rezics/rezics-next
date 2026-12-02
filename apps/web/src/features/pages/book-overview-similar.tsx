@@ -14,7 +14,7 @@ import {
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { subjectHref } from '../../subject/subject-href';
-import { statementItems, type Item, type OverviewValue } from './overview';
+import { OutgoingRelations, statementItems, type Item, type OverviewValue } from './overview';
 import { OverviewSection, useOverview, viewHref } from './overview-section';
 import { subjectCanonicalQuery, subjectRatingQuery } from './subject-queries';
 import { hasPublicMean } from './subject-ratings';
@@ -26,7 +26,9 @@ const shelfOptions = { align: 'start', slidesToScroll: 'auto' } as const;
 
 export function BookOverviewSimilar({ node }: { node: string }) {
   const state = useOverview(node);
-  if (!state?.section?.ok || state.section.read.kind !== 'relations') return null;
+  if (!state) return null;
+  if (!state.section?.ok) return <OutgoingRelations id={node} property={similarBookProperty} />;
+  if (state.section.read.kind !== 'relations') return null;
   const { section, value } = state;
   const items = statementItems(section, similarBookProperty, 12, value)?.items;
   const unique = new Map<string, Item>();
@@ -41,7 +43,7 @@ export function BookOverviewSimilar({ node }: { node: string }) {
     if (!unique.has(item.id)) unique.set(item.id, item);
   }
   const href = viewHref(value, 'relations', similarBookProperty);
-  if (!unique.size || !href) return null;
+  if (!unique.size || !href) return <OutgoingRelations id={node} property={similarBookProperty} />;
   return (
     <SimilarRail
       key={JSON.stringify([value.subject, value.locale, value.context?.id, [...unique.keys()]])}

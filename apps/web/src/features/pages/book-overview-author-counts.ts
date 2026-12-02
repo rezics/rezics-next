@@ -1,6 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { countFromLinks } from '../count';
+import { countFromLinks, type Count } from '../count';
+
+import type { SessionEnv } from '../../session/client';
+
+type AuthorCounts = { books: Count | undefined; followers: number | undefined };
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -10,7 +14,7 @@ export const readBookOverviewAuthorCounts = createServerFn({ method: 'GET', stri
       throw new Error('Invalid author address');
     return input;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data }): Promise<AuthorCounts> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     const [{ kernelClient }, { readTargetFollowCount }, { prepareSession, sessionSubject, viewerCredential }, { env }] =
@@ -30,7 +34,11 @@ export const readBookOverviewAuthorCounts = createServerFn({ method: 'GET', stri
       .then(({ data, status, error }) => (status === 200 && !error ? countFromLinks(data?.count, 0) : undefined))
       .catch(() => undefined);
     const followers = async () => {
-      if (data.viewer === null || (await prepareSession(request, env)) || sessionSubject(request) !== data.viewer)
+      if (
+        data.viewer === null ||
+        (await prepareSession(request, env as Partial<SessionEnv>)) ||
+        sessionSubject(request) !== data.viewer
+      )
         return undefined;
       const authorization = viewerCredential(request);
       if (!authorization) return undefined;
