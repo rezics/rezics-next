@@ -198,6 +198,7 @@ export const LongReviewTitles: Story = {
 };
 
 export const LongSubjectContext: Story = {
+  args: { state: 'empty' },
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const summary = (await canvas.findByText(m.literary_reader_read_more())).closest('summary')!;

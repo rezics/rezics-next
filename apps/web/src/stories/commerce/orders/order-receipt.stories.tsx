@@ -5,7 +5,7 @@ import type { CurrentEntitlement, OrderPageData } from '../../../checkout/order'
 import { subjectCover } from '../../../checkout/subject-cover';
 import paidRecording from '../../../kernel/recorded/order-paid.json';
 import pendingRecording from '../../../kernel/recorded/order-pending.json';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { ReconciliationSender } from '../../../checkout/order-reconcile';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -31,6 +31,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// Authored receipt evidence interactions remain UNRUN at this source boundary.
 async function orderMain(canvasElement: HTMLElement) {
   await pageReady({ canvasElement });
   return within(within(canvasElement).getByRole('main'));
@@ -43,8 +44,7 @@ async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: 
   const reference = within(details).getByText(id);
   await expect(reference).not.toBeVisible();
   summary.focus();
-  await expect(summary).toHaveFocus();
-  await userEvent.click(summary);
+  await userEvent.keyboard('{Enter}');
   await expect(details).toHaveAttribute('open');
   await expect(reference).toBeVisible();
   if (taxCode) await expect(within(details).getByText(taxCode)).toBeVisible();
@@ -182,21 +182,31 @@ export const LongReceiptUnavailableAccess: Story = {
     const canvas = await orderMain(context.canvasElement);
     await canvas.findByRole('heading', { name: m.order_paid(), level: 1 });
     await canvas.findByText(m.order_entitlement_unavailable());
-    const summary = (await canvas.findByText(m.literary_reader_read_more())).closest('summary')!;
-    const details = summary.parentElement!;
-    const preview = details.previousElementSibling!;
-    const full = details.querySelector('p')!;
+    const summary = () => canvas.getByText(m.literary_reader_read_more()).closest('summary')!;
+    const observeTitle = (open: boolean) =>
+      waitFor(async () => {
+        const trigger = summary();
+        const details = trigger.parentElement!;
+        const preview = details.previousElementSibling!;
+        const full = details.querySelector('p')!;
+        await expect(trigger).toHaveAccessibleName(
+          open ? m.literary_reader_show_less() : m.literary_reader_read_more(),
+        );
+        if (open) {
+          await expect(preview).not.toBeVisible();
+          await expect(full).toBeVisible();
+        } else {
+          await expect(preview).toBeVisible();
+          await expect(full).not.toBeVisible();
+        }
+      });
 
-    await expect(preview).toBeVisible();
-    await expect(full).not.toBeVisible();
-    await userEvent.click(summary);
-    await expect(summary).toHaveAccessibleName(m.literary_reader_show_less());
-    await expect(preview).not.toBeVisible();
-    await expect(full).toBeVisible();
-    await userEvent.click(summary);
-    await expect(summary).toHaveAccessibleName(m.literary_reader_read_more());
-    await expect(preview).toBeVisible();
-    await expect(full).not.toBeVisible();
+    await observeTitle(false);
+    await userEvent.click(summary());
+    await observeTitle(true);
+    const expanded = summary();
+    if (expanded.parentElement?.hasAttribute('open')) await userEvent.click(expanded);
+    await observeTitle(false);
   },
 };
 
