@@ -3,6 +3,12 @@ import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT } from './page-conte
 import Type, { type TSchema } from 'typebox';
 import type { FilterDocument } from '@rezics/filter';
 import { publicFilterProp, typeListFilter } from './filter.ts';
+import {
+  geoTypeListProp,
+  typeListSearchOptions,
+  type GeoTypeListOptions,
+  type TypeListSearchOptions,
+} from './geo-type-list.ts';
 import type { SubjectReviewQuery } from './subject-review-query.ts';
 
 import {
@@ -53,8 +59,16 @@ type InferredStatementRead = {
     filter: { statement: { property: string; in: string[] } };
     sort: 'name';
     limit: number;
+    geo?: never;
   };
 };
+
+type TypeListRead<Options extends TypeListSearchOptions = TypeListSearchOptions> = {
+  kind: 'search';
+  cursor?: string;
+  body: { filter: PageFilter; limit: number } & Options;
+};
+export type GeoTypeListRead = TypeListRead<GeoTypeListOptions>;
 
 export type PageRead =
   | { kind: 'members'; source: MemberSource; filter?: string; sort: 'id'; limit: number; cursor?: string }
@@ -95,15 +109,7 @@ export type PageRead =
   | { kind: 'accountThreads'; id: string; threadKind: 'discussion' | 'review'; limit: number }
   | { kind: 'accountPosts'; id: string; limit: number }
   | { kind: 'accountCollections'; id: string; limit: number }
-  | {
-      kind: 'search';
-      cursor?: string;
-      body: {
-        filter: PageFilter;
-        sort: 'name' | 'collections';
-        limit: number;
-      };
-    }
+  | TypeListRead
   | InferredStatementRead;
 
 type ComponentRead = (props: CompositionNode['props'], page: PageContext) => PageRead | null;
@@ -235,7 +241,7 @@ function isSafeString(schema: SchemaNode): boolean {
 
 /** Every string this schema can accept is a safety string or a literal. `label` is `<Type>.<prop>`. */
 function assertAdmitted(schema: SchemaNode, label: string): void {
-  if (schema === publicFilterProp) return;
+  if (schema === publicFilterProp || schema === geoTypeListProp) return;
   if (safetyKind(schema) === 'localizedText') {
     if (!isLocalizedText(schema)) refuse(label);
     return;
@@ -645,8 +651,9 @@ export const platformRegistry = defineRegistry({
           title: localizedText({ maxLength: 120 }),
           types: Type.Array(curie(), { minItems: 1, maxItems: 8, uniqueItems: true }),
           filter: publicFilterProp,
+          geo: geoTypeListProp,
           paged: Type.Optional(Type.Boolean()),
-          sort: enumeration(['name', 'collections']),
+          sort: enumeration(['name', 'collections', 'distance']),
           limit: Type.Integer({ minimum: 1, maximum: 24 }),
         },
         closed,
@@ -655,7 +662,7 @@ export const platformRegistry = defineRegistry({
         kind: 'search',
         body: {
           filter: typeListFilter(props.types as string[], props.filter),
-          sort: props.sort as 'name' | 'collections',
+          ...typeListSearchOptions(props.sort, props.geo),
           limit: props.paged === true ? Math.min(12, props.limit as number) : (props.limit as number),
         },
       }),
