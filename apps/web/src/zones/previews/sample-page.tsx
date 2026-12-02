@@ -5,6 +5,7 @@ import { ArrowLeft, ImageOff, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
+import type { DiscoveryHomeData } from './discovery-home';
 import './sample-page.css';
 
 export type SampleVisit = {
@@ -21,10 +22,15 @@ export type SampleDestination = {
   search?: Readonly<Record<string, string>>;
   zone?: string;
 };
-export type SamplePage = { title: string; render: (visit: SampleVisit) => ReactNode };
+export type SamplePage = {
+  title: string;
+  list?: SampleList;
+  render: (visit: SampleVisit, zone: SampleZone) => ReactNode;
+};
 export type SampleZone = {
   name: string;
-  slug: string;
+  slug: 'books' | 'games' | 'software' | 'zones' | 'realms';
+  home: DiscoveryHomeData;
   menu: readonly { label: string; links: readonly SampleDestination[] }[];
   pages: ReadonlyMap<string, SamplePage>;
 };
@@ -89,7 +95,7 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
         trail={[]}
       >
         <div ref={content} className="zone-sample-content">
-          {page.render(visit)}
+          {page.render(visit, zone)}
         </div>
       </SecondaryNavigation>
     </section>

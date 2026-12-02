@@ -267,7 +267,7 @@ function directory({
     { label: 'Categories', links: categories.map(({ destination }) => destination) },
   ];
   const pages = new Map<string, SamplePage>([
-    ['', { title: name, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
+    ['', { title: name, render: (visit, zone) => <DiscoveryHome data={zone.home} visit={visit} /> }],
     [
       catalogue.path,
       { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
@@ -294,7 +294,7 @@ function directory({
       ),
     );
   }
-  return { slug, name, menu, pages };
+  return { slug, name, home, menu, pages };
 }
 
 export const zonesPreview = directory({
