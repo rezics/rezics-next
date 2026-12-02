@@ -413,11 +413,13 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
     allowDefiniteRelationNonmatches?: true,
     initialBookTerms?: Parameters<typeof currentDiscoveryCandidates>[4]['initialBookTerms'],
     requestFilter = filter,
+    currentBookTextBatch?: Parameters<typeof currentDiscoveryCandidates>[4]['currentBookTextBatch'],
   ) =>
     currentDiscoveryCandidates(mounted, candidates, requestFilter, bundledRelease, {
       ...context,
       ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches }),
       ...(initialBookTerms === undefined ? {} : { initialBookTerms }),
+      ...(currentBookTextBatch === undefined ? {} : { currentBookTextBatch }),
       textQuery: parseText('海風'),
       currentTextProjection: 'terms',
       currentTextMatches: async (subject) => subject.labels.some(({ value }) => value.includes('海風')),
@@ -495,6 +497,22 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   const wideResult = await read(true, terms, wideFilter);
   expect([...wideResult.keys()]).toEqual(candidates.slice(1));
   expect(selectCurrentPredicatePage(candidates, wideResult, { limit: 1, exhausted: true }).consumed).toBe(2);
+  const checkedText: string[][] = [];
+  const batch = async (subjects: readonly IndexedSubject[]) => {
+    checkedText.push(subjects.map(({ id }) => id));
+    return subjects.map(() => true);
+  };
+  expect(await read(true, terms, wideFilter, batch)).toEqual(wideResult);
+  expect(checkedText).toEqual([[rows[1]!.id]]);
+  await expect(read(true, terms, wideFilter, async () => ['not_proven'])).rejects.toMatchObject({
+    code: 'index_not_ready',
+  });
+  await expect(
+    read(true, terms, wideFilter, async (subjects) => {
+      currentRelation = false;
+      return batch(subjects);
+    }),
+  ).rejects.toMatchObject({ code: 'index_not_ready' });
   currentRelation = false;
   await expect(read(true, terms, wideFilter)).rejects.toMatchObject({ code: 'index_not_ready' });
   const belowRange = new Map(
@@ -505,7 +523,7 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   );
   const anchorCount = anchorPages;
   expect((await read(true, belowRange, wideFilter)).size).toBe(0);
-  expect(grouped).toBe(2);
+  expect(grouped).toBe(5);
   expect(anchorPages).toBe(anchorCount + 1);
 
   // The same exact scalar rejection avoids even a one-tag read. It still

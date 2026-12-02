@@ -2,6 +2,7 @@ import { allCurrentMatch, anyCurrentMatch, notCurrentMatch } from '../current-fi
 import { publicNames } from '../document-names.ts';
 import type { IndexedSubject, RelationFacetMatch } from '../source.ts';
 import { conjunctiveSeparators, type TextNode } from '../text.ts';
+import { SearchAnalysisTokenLimitError } from '../engine-analysis.ts';
 import { CJK_ANALYZER, NAME_PREFIX_ANALYZER, type EngineToken } from './admission.ts';
 
 export type CurrentTextAnalyzer = typeof CJK_ANALYZER | typeof NAME_PREFIX_ANALYZER;
@@ -14,6 +15,7 @@ export const CURRENT_TEXT_LIMITS = Object.freeze({
   scanBytes: 32 * 1024,
   batchBytes: 4 * 1024,
   batchesPerSubject: 9,
+  subjectsPerGroup: 16,
   concurrency: 16,
   retainedValues: 4096,
   retainedBytes: 4 * 1024 * 1024,
@@ -89,7 +91,7 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
     }
   }
 
-  async function analyze(analyzer: Analyzer, texts: readonly string[]): Promise<readonly Tokens[]> {
+  async function analyze(analyzer: Analyzer, texts: readonly string[], grouped = false): Promise<readonly Tokens[]> {
     const reads = new Map<string, Tokens | Promise<Tokens>>();
     const missing: string[] = [];
     for (const text of new Set(texts)) {
@@ -137,7 +139,15 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
       }
     }
     // Each caller holds its own result across concurrent admissions and retention eviction.
-    return Promise.all(texts.map((text) => reads.get(text)!));
+    const requested = texts.map((text) => reads.get(text)!);
+    if (!grouped) return Promise.all(requested);
+    // Drain the group before retrying a token-capped batch. Transport and
+    // validation failures still withhold the complete window.
+    const settled = await Promise.allSettled(requested);
+    const failures = settled.filter((result) => result.status === 'rejected');
+    if (failures.length)
+      throw (failures.find(({ reason }) => !(reason instanceof SearchAnalysisTokenLimitError)) ?? failures[0]!).reason;
+    return settled.map((result) => (result as PromiseFulfilledResult<Tokens>).value);
   }
 
   function queryLeaves(query: TextNode): Map<string, { kind: 'term' | 'phrase'; value: string }> {
@@ -160,12 +170,12 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
     return leaves;
   }
 
-  async function matchesText(subject: IndexedSubject, query: TextNode): Promise<RelationFacetMatch> {
-    const { values: texts, complete } = uniqueValues(subject, true);
-    const leaves = queryLeaves(query);
-    const inputs = [...new Set([...leaves.values()].map(({ value }) => value).concat(texts))];
-    const analyzed = await analyze(CJK_ANALYZER, inputs);
-    const byText = new Map(inputs.map((text, index) => [text, analyzed[index]!]));
+  function evaluateText(
+    query: TextNode,
+    leaves: ReturnType<typeof queryLeaves>,
+    { values: texts, complete }: ReturnType<typeof uniqueValues>,
+    byText: ReadonlyMap<string, Tokens>,
+  ): RelationFacetMatch {
     const currentValues = texts.map((text) => byText.get(text)!);
     const all = new Set(currentValues.flatMap((tokens) => tokens.map(({ token }) => token)));
     const leafMatches = new Map<string, RelationFacetMatch>();
@@ -228,6 +238,33 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
     return evaluate(query);
   }
 
+  async function matchesTexts(subjects: readonly IndexedSubject[], query: TextNode): Promise<RelationFacetMatch[]> {
+    if (!subjects.length) return [];
+    const leaves = queryLeaves(query);
+    const literals = [...leaves.values()].map(({ value }) => value);
+    const matches: RelationFacetMatch[] = [];
+    for (let offset = 0; offset < subjects.length; offset += CURRENT_TEXT_LIMITS.subjectsPerGroup) {
+      const selected = subjects.slice(offset, offset + CURRENT_TEXT_LIMITS.subjectsPerGroup);
+      const values = selected.map((subject) => uniqueValues(subject, true));
+      const inputs = [...new Set([...literals, ...values.flatMap(({ values }) => values)])];
+      try {
+        const analyzed = await analyze(CJK_ANALYZER, inputs, selected.length > 1);
+        const byText = new Map(inputs.map((text, index) => [text, analyzed[index]!]));
+        for (const value of values) matches.push(evaluateText(query, leaves, value, byText));
+      } catch (error) {
+        if (selected.length === 1 || !(error instanceof SearchAnalysisTokenLimitError)) throw error;
+        // Preserve the original per-Subject admission for text whose
+        // combined tokens exceed the physical response cap.
+        for (const subject of selected) matches.push(await matchesText(subject, query));
+      }
+    }
+    return matches;
+  }
+
+  async function matchesText(subject: IndexedSubject, query: TextNode): Promise<RelationFacetMatch> {
+    return (await matchesTexts([subject], query))[0]!;
+  }
+
   async function matchesPrefix(subject: IndexedSubject, prefix: string): Promise<RelationFacetMatch> {
     const { values: names, complete } = uniqueValues(subject, false);
     const inputs = [...new Set([prefix, ...names])];
@@ -244,5 +281,5 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
     return matched ? true : complete ? false : 'not_proven';
   }
 
-  return { matchesText, matchesPrefix };
+  return { matchesText, matchesTexts, matchesPrefix };
 }

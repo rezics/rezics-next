@@ -40,6 +40,12 @@ class SearchAnalysisOverloadedError extends SearchUnavailableError {
   }
 }
 
+export class SearchAnalysisTokenLimitError extends SearchUnavailableError {
+  constructor() {
+    super('OpenSearch analysis exceeded its token limit');
+  }
+}
+
 function analysisHttpFailure(status: number, body: unknown): never {
   const message = `OpenSearch analysis returned HTTP ${status}`;
   if (status === 429 && record(body) && record(body.error)) {
@@ -48,6 +54,15 @@ function analysisHttpFailure(status: number, body: unknown): never {
       // Let Work back off after the Search turn settles. Do not issue another request in this turn.
       throw new SearchAnalysisOverloadedError(message);
     }
+  }
+  if ((status === 400 || status === 500) && record(body) && record(body.error)) {
+    const { type, reason } = body.error;
+    if (
+      type === 'illegal_state_exception' &&
+      typeof reason === 'string' &&
+      /^The number of tokens produced by calling _analyze has exceeded the allowed maximum of \[\d+\]\./.test(reason)
+    )
+      throw new SearchAnalysisTokenLimitError();
   }
   return unavailable(message);
 }
@@ -186,12 +201,8 @@ async function readAnalysisTokens(
     throw error;
   }
   if (response.status !== 200) analysisHttpFailure(response.status, response.body);
-  if (
-    !record(response.body) ||
-    !Array.isArray(response.body.tokens) ||
-    response.body.tokens.length > ENGINE_ANALYSIS_LIMITS.tokens
-  )
-    unavailable();
+  if (!record(response.body) || !Array.isArray(response.body.tokens)) unavailable();
+  if (response.body.tokens.length > ENGINE_ANALYSIS_LIMITS.tokens) throw new SearchAnalysisTokenLimitError();
   const tokens = response.body.tokens.map((token) => readToken(token, request.normalizer === NAME_KEY_NORMALIZER));
   // These installed text analyzers omit empty terms. Accepting one makes every name match an empty prefix.
   // Keep normalizers separate: removing an ignorable character can legitimately produce an empty key.

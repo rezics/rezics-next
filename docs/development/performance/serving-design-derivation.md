@@ -797,6 +797,23 @@ remain open.
 [Global figure reads](../../../services/kernel/src/rating/public-figure-views.sql) ·
 [Figure observation control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-figure-observation/native.log)
 
+For a published Book window, current text confirmation sends the Books that passed native
+visibility, tag, word-count and anchor checks through the pinned analyzer in groups of up
+to 16. Each original retains its own bounded text and match decision. Retained relation
+proofs are revalidated after analysis, before selecting and hydrating the results.
+The analyzer enforces its existing per-request byte and token bounds. On an explicit
+token-limit response, the affected group uses the original per-Book analyzer path.
+
+An adapter control with 102 distinct cold names submitted 7 analysis requests instead of
+102, with equal per-Book decisions for each of the single-term and two-term requests.
+A cross-home disclosure control sent only the accepted tag match to analysis, preserved the
+raw rank of the rejected Book, and refused both undecidable text and relation evidence that
+changed during analysis. The engine transport is scripted. Installed latency and the
+separate whole-query proof for new higher-ranked Books remain open.
+[Analysis work control](../../../services/kernel/test/search/current-text.test.ts) ·
+[Cross-home disclosure and revalidation](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts) ·
+[OpenSearch analysis token limit](https://github.com/opensearch-project/OpenSearch/blob/3.9.0/server/src/main/java/org/opensearch/action/admin/indices/analyze/TransportAnalyzeAction.java#L453-L470)
+
 Book allocation observes the active release and exact named allocation in one native statement
 when the release body is already verified. A cold body is read by digest on the same checkout.
 When the request's selection matches a live factory's allocation, release digest and kind directory,

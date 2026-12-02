@@ -63,8 +63,6 @@ import type {
   PublicDiscoveryConsumerOperations,
   PublicFilterConsumerUnavailable,
 } from './public-filter-consumer-contract.ts';
-import type { IndexedSubject } from './source.ts';
-import type { TextNode } from './text.ts';
 import {
   installPublicFilterCoveragePage,
   openPublicFilterCoveragePage,
@@ -290,13 +288,13 @@ export function createDefaultDiscoverySearch(
       analyze: (index, analyzer, texts) => analyzeInstalledMany(config.search, index, { analyzer, text: texts }),
     });
   const textDisclosures = new Map<string, ReturnType<SearchDisclosureApplication['currentText']>>();
-  const currentTextMatches = (physicalTarget: string, subject: IndexedSubject, query: TextNode) => {
+  const textDisclosure = (physicalTarget: string) => {
     let disclosure = textDisclosures.get(physicalTarget);
     if (!disclosure) disclosure = disclosureApplication.currentText(physicalTarget);
     textDisclosures.delete(physicalTarget);
     textDisclosures.set(physicalTarget, disclosure);
     if (textDisclosures.size > 4) textDisclosures.delete(textDisclosures.keys().next().value!);
-    return disclosure.matchesText(subject, query);
+    return disclosure;
   };
   let work: ReturnType<typeof createWorkClient> | undefined;
   const pending = new Set<Promise<unknown>>();
@@ -516,7 +514,8 @@ export function createDefaultDiscoverySearch(
           ),
         now: () => config.clock().getTime(),
         resolve: async () => ({ ...current, registry }),
-        currentTextMatches,
+        currentTextMatches: (target, subject, query) => textDisclosure(target).matchesText(subject, query),
+        currentBookTextMatches: (target, subjects, query) => textDisclosure(target).matchesTexts(subjects, query),
         currentTextProjection: 'terms',
         ...(book && config.observeServing && { observeSubjectRefusal: (reason) => observe('current', reason) }),
         async prepare(job) {

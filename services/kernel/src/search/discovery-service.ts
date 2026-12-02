@@ -186,6 +186,11 @@ type DiscoveryConfiguration = {
     subject: IndexedSubject,
     query: TextNode,
   ) => Promise<RelationFacetMatch>;
+  currentBookTextMatches?: (
+    physicalTarget: string,
+    subjects: readonly IndexedSubject[],
+    query: TextNode,
+  ) => Promise<readonly RelationFacetMatch[]>;
   prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };
 
@@ -592,6 +597,12 @@ function executeDiscoverySearch(
             ...(bookTerms !== undefined &&
               currentContext.currentTextProjection === 'terms' && {
                 initialBookTerms: bookTerms,
+                ...(bookView &&
+                  admitted.text &&
+                  config.currentBookTextMatches && {
+                    currentBookTextBatch: (subjects: readonly IndexedSubject[]) =>
+                      config.currentBookTextMatches!(queried.consumer.physicalTarget, subjects, admitted.text!),
+                  }),
               }),
             ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
           },

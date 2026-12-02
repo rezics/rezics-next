@@ -393,6 +393,7 @@ type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
   allowDefiniteRelationNonmatches?: true;
   initialBookTerms?: DiscoveryEngineResult['bookTerms'];
+  currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
   observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
 };
 
@@ -568,6 +569,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
                 currentText: (subject: IndexedSubject) => context.currentTextMatches!(subject, context.textQuery!),
               }),
         relationProperties: currentRelationProperties(currentFilter, release),
+        ...(context.currentBookTextBatch && { currentTextBatch: context.currentBookTextBatch }),
         ...(context.allowDefiniteRelationNonmatches && {
           allowDefiniteRelationNonmatches: true,
           candidateTermsDeadline: context.deadline,

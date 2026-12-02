@@ -56,6 +56,72 @@ test('current-text analyzer concurrency is the installed owner limit', () => {
   expect(CURRENT_TEXT_LIMITS.concurrency).toBe(ENGINE_ANALYSIS_LIMITS.concurrency);
 });
 
+test('a cold Book window shares native analysis and keeps per-Book match decisions', async () => {
+  const books = Array.from({ length: 102 }, (_, index) =>
+    releasedMultilingualSubject({
+      labels: [{ language: 'zh', value: index % 2 ? `海風 book ${index}` : `山海 book ${index}` }],
+      aliases: [],
+      descriptions: [],
+      statements: [],
+    }),
+  );
+  for (const input of ['海風', '海風 book']) {
+    const query = parseText(input);
+    const scalarCalls: (readonly string[])[] = [];
+    const groupedCalls: (readonly string[])[] = [];
+    const scalar = createCurrentTextDisclosure(
+      analyzing((_, texts) => scalarCalls.push(texts)),
+      'subjects-test-1',
+    );
+    const grouped = createCurrentTextDisclosure(
+      analyzing((_, texts) => groupedCalls.push(texts)),
+      'subjects-test-1',
+    );
+    const reference = [];
+    for (const book of books) reference.push(await scalar.matchesText(book, query));
+    expect(reference).toEqual(books.map((_, index) => index % 2 === 1));
+    expect(await grouped.matchesTexts(books, query)).toEqual(reference);
+    expect(scalarCalls).toHaveLength(102);
+    expect(groupedCalls).toHaveLength(7);
+  }
+});
+
+test('a combined token-limit failure falls back to independent native Book analysis', async () => {
+  const books = ['海風航誌', '海風書庫'].map((value) =>
+    releasedMultilingualSubject({ labels: [{ language: 'zh', value }], aliases: [], descriptions: [], statements: [] }),
+  );
+  const calls: (readonly string[])[] = [];
+  const query = parseText('海風航誌');
+  const search = client(async (_method, _path, body) => {
+    const { text } = body as { text: readonly string[] };
+    calls.push(text);
+    if (calls.length === 1)
+      throw new OpenSearchError(500, {
+        error: {
+          type: 'illegal_state_exception',
+          reason: 'The number of tokens produced by calling _analyze has exceeded the allowed maximum of [4096].',
+        },
+      });
+    return { status: 200, body: { tokens: tokens(text) } };
+  });
+  const matcher = createCurrentTextDisclosure(search, 'subjects-test-1');
+  expect(await matcher.matchesTexts(books, query)).toEqual([true, false]);
+  expect(calls).toEqual([['海風航誌', '海風書庫'], ['海風航誌'], ['海風書庫']]);
+
+  for (const status of [429, 200]) {
+    let attempts = 0;
+    const failing = createCurrentTextDisclosure(
+      client(async () => {
+        attempts++;
+        return { status, body: {} };
+      }),
+      'subjects-test-1',
+    );
+    await expect(failing.matchesTexts(books, query)).rejects.toBeInstanceOf(SearchUnavailableError);
+    expect(attempts).toBe(1);
+  }
+});
+
 test('current-text uses the queried generation analyzers for terms, phrases and prefixes', async () => {
   const seen: string[] = [];
   const disclosure = createCurrentTextDisclosure(

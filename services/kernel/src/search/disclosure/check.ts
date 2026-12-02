@@ -210,6 +210,8 @@ export async function checkHits<NativeHit extends Hit>(
     allowDefiniteRelationNonmatches?: true;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
     currentText?: (subject: IndexedSubject) => Promise<RelationFacetMatch>;
+    /** Admit the current text of a qualified window in bounded physical analyzer groups. */
+    currentTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
     /** The caller's text and presentation use only the catalogue term projection. */
     candidateTermsDeadline?: number;
   },
@@ -272,11 +274,6 @@ export async function checkHits<NativeHit extends Hit>(
   let relationRejected = false;
   let sourceChanged = false;
   let textRejected = false;
-  const currentTextMatch = async (subject: IndexedSubject): Promise<RelationFacetMatch> => {
-    const match = options?.currentText ? await options.currentText(subject) : true;
-    textRejected ||= match === 'not_proven';
-    return match;
-  };
   const hints = new Map<string, number>();
   if (plan) {
     for (const [name, clause] of clauses) {
@@ -308,6 +305,17 @@ export async function checkHits<NativeHit extends Hit>(
   const outcomes: RelationFacetMatch[] | undefined = options?.includeOutcomes
     ? hits.map(() => 'not_proven')
     : undefined;
+  type CurrentTextCandidate = { hit: NativeHit; subject: IndexedSubject; index: number };
+  const textCandidates: CurrentTextCandidate[] = [];
+  const recordText = ({ hit, subject, index }: CurrentTextCandidate, match: RelationFacetMatch) => {
+    textRejected ||= match === 'not_proven';
+    if (outcomes) outcomes[index] = match;
+    if (match === true) checked[index] = { hit, subject };
+  };
+  const checkCurrentText = async (candidate: CurrentTextCandidate) => {
+    if (options?.currentTextBatch) textCandidates.push(candidate);
+    else recordText(candidate, options?.currentText ? await options.currentText(candidate.subject) : true);
+  };
   const partitions = [...groups];
   const termIds = [...groups.values()].flatMap(({ ids }) => [...ids]);
   const termSnapshots =
@@ -540,9 +548,7 @@ export async function checkHits<NativeHit extends Hit>(
           })
         )
           continue;
-        const match = await currentTextMatch(subject);
-        if (outcomes) outcomes[index] = match;
-        if (match === true) checked[index] = { hit, subject };
+        await checkCurrentText({ hit, subject, index });
       }
       const pending = [...points.values()];
       pagePoints.push(...pending);
@@ -630,10 +636,8 @@ export async function checkHits<NativeHit extends Hit>(
             continue;
           }
           const result = outcomesBySubject.get(subject.id)!;
-          let match = result.match;
-          if (match === true) match = await currentTextMatch(subject);
-          if (outcomes) outcomes[index] = match;
-          if (match === true) checked[index] = { hit, subject };
+          if (result.match === true) await checkCurrentText({ hit, subject, index });
+          else if (outcomes) outcomes[index] = result.match;
           relationRejected ||= result.relationRejected;
         }
       });
@@ -705,6 +709,16 @@ export async function checkHits<NativeHit extends Hit>(
   }
   for (const dispatch of dispatches) await dispatch();
   lifetime.throwIfFailed();
+  if (options?.currentTextBatch && textCandidates.length) {
+    const matches = await options.currentTextBatch(textCandidates.map(({ subject }) => subject));
+    if (!Array.isArray(matches) || matches.length !== textCandidates.length)
+      throw new Error('Incomplete current text matches');
+    for (const [index, candidate] of textCandidates.entries()) {
+      const match = matches[index];
+      if (match !== true && match !== false && match !== 'not_proven') throw new Error('Invalid current text match');
+      recordText(candidate, match);
+    }
+  }
   if (sourceChanged || (retained && !(await retained.revalidate())) || (bookPage && !(await bookPage.revalidate())))
     return {
       passed: [],
