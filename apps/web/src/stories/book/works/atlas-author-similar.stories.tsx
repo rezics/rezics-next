@@ -25,7 +25,7 @@ export const Overview: Story = {
     await expect(isAfter(tabs(canvasElement), author)).toBe(true);
     await expect(isAfter(author, rail)).toBe(true);
 
-    const profile = within(author).getByRole('link', { name: bookAuthor.label, exact: true });
+    const profile = within(author).getByRole('link', { name: bookAuthor.label });
     await expect(profile).toHaveAttribute('href', expect.stringContaining(bookAuthor.id));
     await waitFor(() => expect(author.querySelectorAll('[data-slot="book-author-biography"] p')).toHaveLength(3));
     await expect(await within(author).findByText('68 books')).toBeVisible();
@@ -33,27 +33,32 @@ export const Overview: Story = {
     const follow = await within(author).findByRole('button', { name: m.library_follow() });
     await waitFor(() => expect(follow).toBeEnabled());
     await userEvent.click(follow);
-    await expect(await within(author).findByRole('button', { name: m.library_follow_unfollow() })).toBeVisible();
+    const unfollow = await within(author).findByRole('button', { name: m.library_follow_unfollow() });
+    await userEvent.click(unfollow);
+    await expect(await within(author).findByRole('button', { name: m.library_follow() })).toBeEnabled();
 
     const shelf = rail.querySelector('[data-slot="carousel-content"]')!;
     const viewport = shelf.parentElement!;
-    const slides = [...shelf.querySelectorAll('[data-slot="carousel-item"]')];
+    const cards = [...shelf.querySelectorAll('[data-slot="cover-card"]')];
     const fullyVisible = () => {
       const area = viewport.getBoundingClientRect();
-      return slides.filter((slide) => {
-        const box = slide.getBoundingClientRect();
+      return cards.filter((card) => {
+        const box = card.getBoundingClientRect();
         return box.width > 0 && box.left >= area.left - 1 && box.right <= area.right + 1;
       });
     };
-    await expect(slides).toHaveLength(atlasSimilarBooks.length);
+    await expect(cards).toHaveLength(atlasSimilarBooks.length);
     const wide = window.innerWidth >= 1024;
     await waitFor(() => expect(fullyVisible()).toHaveLength(wide ? 4 : 2));
     await expect(fullyVisible()[0]).toHaveTextContent(atlasSimilarBooks[0]!.title);
+    await expect(await within(rail).findByText('Ada Finch')).toBeVisible();
     await expect(await within(rail).findByText('6,174')).toBeVisible();
     const next = await within(rail).findByRole('button', { name: 'Next similar books' });
     await userEvent.click(next);
-    await waitFor(() => expect(fullyVisible()).not.toContain(slides[0]));
-    await expect(within(rail).getByRole('button', { name: 'Previous similar books' })).toBeVisible();
+    await waitFor(() => expect(fullyVisible()).not.toContain(cards[0]));
+    const previous = await within(rail).findByRole('button', { name: 'Previous similar books' });
+    await userEvent.click(previous);
+    await waitFor(() => expect(fullyVisible()[0]).toBe(cards[0]));
     const all = within(rail).getByRole('link', { name: 'All similar books' });
     const destination = new URL(all.getAttribute('href')!, window.location.origin);
     await expect(destination.pathname).toContain('/relations');

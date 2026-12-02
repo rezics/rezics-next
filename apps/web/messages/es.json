@@ -13077,6 +13077,8 @@
   "subject_relation_unavailable": "Esta relación no está disponible.",
   "subject_relations": "Relaciones",
   "subject_relations_more": "Más relaciones",
+  "subject_review_profile_followers": "{count} seguidores",
+  "subject_review_profile_reviews": "{count} reseñas",
   "subject_reviews": "Reseñas",
   "subject_reviews_empty": "Aún no hay reseñas.",
   "subject_reviews_unavailable": "Las reseñas aún no están abiertas. Cuando se abran, puedes escribir la primera.",

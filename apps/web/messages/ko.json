@@ -13077,6 +13077,8 @@
   "subject_relation_unavailable": "이 관계는 사용할 수 없습니다.",
   "subject_relations": "관계",
   "subject_relations_more": "관계 더 보기",
+  "subject_review_profile_followers": "팔로워 {count}명",
+  "subject_review_profile_reviews": "리뷰 {count}개",
   "subject_reviews": "리뷰",
   "subject_reviews_empty": "아직 리뷰가 없습니다.",
   "subject_reviews_unavailable": "리뷰는 아직 열리지 않았습니다. 열리면 첫 리뷰를 쓸 수 있습니다.",

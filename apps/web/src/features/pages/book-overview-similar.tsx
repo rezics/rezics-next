@@ -14,7 +14,7 @@ import {
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { subjectHref } from '../../subject/subject-href';
-import { statementItems, type Item, type OverviewValue } from './overview';
+import { OutgoingRelations, statementItems, type Item, type OverviewValue } from './overview';
 import { OverviewSection, useOverview, viewHref } from './overview-section';
 import { subjectCanonicalQuery, subjectRatingQuery } from './subject-queries';
 import { hasPublicMean } from './subject-ratings';
@@ -26,7 +26,8 @@ const shelfOptions = { align: 'start', slidesToScroll: 'auto' } as const;
 
 export function BookOverviewSimilar({ node }: { node: string }) {
   const state = useOverview(node);
-  if (!state?.section?.ok || state.section.read.kind !== 'relations') return null;
+  if (!state) return null;
+  if (!state.section?.ok) return <OutgoingRelations id={node} property={similarBookProperty} />;
   const { section, value } = state;
   const items = statementItems(section, similarBookProperty, 12, value)?.items;
   const unique = new Map<string, Item>();
@@ -41,7 +42,7 @@ export function BookOverviewSimilar({ node }: { node: string }) {
     if (!unique.has(item.id)) unique.set(item.id, item);
   }
   const href = viewHref(value, 'relations', similarBookProperty);
-  if (!unique.size || !href) return null;
+  if (!unique.size || !href) return <OutgoingRelations id={node} property={similarBookProperty} />;
   return (
     <SimilarRail
       key={JSON.stringify([value.subject, value.locale, value.context?.id, [...unique.keys()]])}
@@ -115,10 +116,13 @@ function SimilarRail({
       }
       className="border-t border-border pt-5"
     >
-      <Carousel opts={shelfOptions} setApi={setApi} aria-labelledby={`${node}-title`}>
+      <Carousel opts={shelfOptions} setApi={setApi} role="group" aria-labelledby={`${node}-title`}>
         <CarouselContent>
           {items.map((item, index) => (
-            <CarouselItem key={item.id} className="basis-[44%] sm:basis-1/3 lg:basis-1/4">
+            <CarouselItem
+              key={item.id}
+              className="basis-[44%] sm:basis-1/3 lg:basis-1/4 [&_[data-slot=cover-card-title]]:text-start [&_[data-slot=cover-card-title]]:text-sm"
+            >
               <SimilarBook
                 item={item}
                 value={value}
@@ -131,13 +135,13 @@ function SimilarRail({
           <>
             {position.current > 0 && (
               <CarouselPrevious
-                className="start-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                className="left-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
                 aria-label="Previous similar books"
               />
             )}
             {position.current + 1 < position.pages && (
               <CarouselNext
-                className="end-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                className="right-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
                 aria-label="Next similar books"
               />
             )}
@@ -194,17 +198,25 @@ function SimilarBook({ item, value, visible }: { item: Item; value: OverviewValu
         labels: value.labels.cover,
       }}
       density="large"
-      secondary={author && <span lang={author.lang}>{author.text}</span>}
-      meta={
-        figure && (
-          <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-            <Star className="size-3.5 fill-current text-amber-600" aria-hidden="true" />
-            <span className="font-medium text-foreground">
-              {new Intl.NumberFormat(value.locale, { maximumFractionDigits: 2 }).format(figure.mean)}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{new Intl.NumberFormat(value.locale).format(figure.count)}</span>
-          </span>
+      secondary={
+        (author || figure) && (
+          <div className="grid justify-items-start gap-0.5 text-start">
+            {author && (
+              <span lang={author.lang} className="text-xs">
+                {author.text}
+              </span>
+            )}
+            {figure && (
+              <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <Star className="size-3.5 fill-current text-amber-600" aria-hidden="true" />
+                <span className="font-medium text-foreground">
+                  {new Intl.NumberFormat(value.locale, { maximumFractionDigits: 2 }).format(figure.mean)}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{new Intl.NumberFormat(value.locale).format(figure.count)}</span>
+              </span>
+            )}
+          </div>
         )
       }
     />

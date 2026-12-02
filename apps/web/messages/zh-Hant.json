@@ -13077,6 +13077,8 @@
   "subject_relation_unavailable": "此關係無法使用。",
   "subject_relations": "關聯",
   "subject_relations_more": "更多關聯",
+  "subject_review_profile_followers": "{count} 位追蹤者",
+  "subject_review_profile_reviews": "{count} 則評論",
   "subject_reviews": "評論",
   "subject_reviews_empty": "暫無評論。",
   "subject_reviews_unavailable": "評論尚未開放。開放後，你可以寫下第一則評論。",

@@ -435,7 +435,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
   };
-  const cover = (size: 'sm' | 'md' | 'lg' | 'fill') => (
+  const cover = (size: 'sm' | 'md' | 'lg' | 'fill', ratio?: CoverRatio) => (
     <SubjectPageCover
       subject={coverFor}
       cover={coverOf(summary)}
@@ -448,8 +448,8 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       openLabel={m.subject_cover_open({ title }, { locale: options.locale as never })}
       closeLabel={m.subject_cover_close({}, { locale: options.locale as never })}
       locale={options.locale}
-      ratio={software ? '1:1' : (options.frame.ratio ?? '5:7')}
-      {...(software || size === 'lg' ? { priority: true } : { decorative: true })}
+      ratio={ratio ?? (software ? '1:1' : (options.frame.ratio ?? '5:7'))}
+      {...(software || size === 'lg' || size === 'fill' ? { priority: true } : { decorative: true })}
     />
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
@@ -504,7 +504,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         id="subject-identity"
         data-slot="subject-header"
         data-subject-family="software"
-        className="mx-auto flex w-[90%] min-w-0 flex-wrap items-center justify-center gap-4 py-6 sm:justify-start sm:gap-6 sm:py-8 2xl:w-[min(100%,64rem)]"
+        className="mx-auto flex w-[90%] min-w-0 flex-wrap items-center justify-center gap-4 py-6 sm:flex-none! sm:justify-start sm:gap-6 sm:py-8 2xl:w-[min(100%,64rem)]"
       >
         {coverOf(summary) && <div className="size-24 shrink-0 sm:m-2 sm:size-32">{cover('fill')}</div>}
         <div
@@ -527,7 +527,15 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
                 ))
               : null}
           </SoftwareDeveloperLine>
-          <SoftwareSecondaryActions locale={options.locale}>{options.headerActions}</SoftwareSecondaryActions>
+          <SoftwareSecondaryActions locale={options.locale}>
+            {options.headerActions}
+            {options.subject === subject.id && (
+              <SubjectPurchaseSlot
+                context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+                region="both"
+              />
+            )}
+          </SoftwareSecondaryActions>
         </div>
         <div
           data-slot="subject-primary-actions"
@@ -535,12 +543,6 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         >
           <SoftwareProjectAction reading={software} locale={options.locale} />
         </div>
-        {options.subject === subject.id && (
-          <SubjectPurchaseSlot
-            context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
-            region="both"
-          />
-        )}
       </header>
     );
   }
@@ -548,18 +550,15 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     return (
       <GameLeadLayout
         title={
-          <h1 lang={label.lang} className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 lang={label.lang} className="text-xl font-semibold tracking-tight md:text-[1.625rem]">
             {title}
           </h1>
         }
-        portrait={cover('sm')}
-        identity={
-          <>
-            <WorkRatingHeadline locale={options.locale} />
-            {gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
-            <GameLeadFacts />
-          </>
-        }
+        portrait={cover('fill', '15:7')}
+        fallbackPortrait={cover('sm')}
+        identity={<GameLeadFacts />}
+        summary={gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
+        rating={<WorkRatingHeadline locale={options.locale} />}
         actions={options.headerActions}
       />
     );

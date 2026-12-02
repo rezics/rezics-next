@@ -70,7 +70,9 @@ function DocumentImageDisclosure({
   const admitted = image !== null && fallback !== null;
   const recovering = phase === 'retrying';
   const available = admitted && phase !== 'failed' && !recovering;
-  const sizes = '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
+  const sizes = stage
+    ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
+    : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
   const srcSet = (values: typeof variants) =>
     image
       ? values.map((variant) => `${coverSrc(image.id, variant.format, variant.width)} ${variant.width}w`).join(', ')
@@ -125,7 +127,7 @@ function DocumentImageDisclosure({
           decoding="async"
           className={
             stage
-              ? 'block h-auto max-h-full w-auto max-w-full rounded-lg object-contain'
+              ? 'block size-full object-contain'
               : feedHref
                 ? 'block size-full object-contain'
                 : 'block h-auto max-w-full rounded-xl'
@@ -161,7 +163,7 @@ function DocumentImageDisclosure({
           >
             {picture}
           </a>
-        ) : (
+        ) : stage && available && inspectable ? null : (
           picture
         )
       ) : null}
@@ -190,7 +192,14 @@ function DocumentImageDisclosure({
         </>
       ) : null}
       {available && image && inspectable ? (
-        <DocumentImageInspector image={image} alt={alt} locale={locale} onUnavailable={failInspection} stage={stage} />
+        <DocumentImageInspector
+          image={image}
+          alt={alt}
+          locale={locale}
+          onUnavailable={failInspection}
+          stage={stage}
+          stageImage={stage && !feedHref ? picture : null}
+        />
       ) : null}
       {credit ? (
         <figcaption

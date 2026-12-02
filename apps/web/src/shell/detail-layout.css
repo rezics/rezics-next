@@ -7,13 +7,13 @@
   max-width: none;
 }
 
-[data-shell-layout='wide'] :is([data-slot='view-tabs'], [data-slot='invitation']) {
+[data-software-layout] :is([data-slot='view-tabs'], [data-slot='invitation']) {
   width: 90%;
   margin-inline: auto;
 }
 
 @media (width >= 96rem) {
-  [data-shell-layout='wide'] :is([data-slot='view-tabs'], [data-slot='invitation']) {
+  [data-software-layout] :is([data-slot='view-tabs'], [data-slot='invitation']) {
     width: min(100%, 64rem);
   }
 }

@@ -13077,6 +13077,8 @@
   "subject_relation_unavailable": "この関係は利用できません。",
   "subject_relations": "関連",
   "subject_relations_more": "関連をさらに表示",
+  "subject_review_profile_followers": "フォロワー {count} 人",
+  "subject_review_profile_reviews": "レビュー {count} 件",
   "subject_reviews": "レビュー",
   "subject_reviews_empty": "レビューはまだありません。",
   "subject_reviews_unavailable": "レビューはまだ公開されていません。公開されたら、最初のレビューを書けます。",
