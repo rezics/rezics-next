@@ -43,6 +43,12 @@ export const GEO_READ_GATE = 'geo_read';
 export const GEO_IMPORT_GATE = 'geo_import';
 export const GEO_MANAGE_GATE = 'geo_manage';
 
+/** Studio admissions borrow the ordinary action scope and require the exact Global account grant. */
+export const studioFeatureGates = new Map([
+  ['studio_device_drafts', 'post:revise'],
+  ['studio_book_import', 'thread:create'],
+]);
+
 export function isGeoExposureGroup(group: string): boolean {
   return group === GEO_READ_GATE || group === GEO_IMPORT_GATE || group === GEO_MANAGE_GATE;
 }
@@ -51,12 +57,14 @@ export function isGeoExposureGroup(group: string): boolean {
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
     group === ACCOUNT_AUTHENTICATOR_GATE ||
+    studioFeatureGates.has(group) ||
     group === PAYMENT_METHODS_GATE ||
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
     group === DEVICE_AUTHORIZATION_GATE ||
     group === 'content_favorites' ||
+    group === 'knowledge_collaboration' ||
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_SPACE_XP_GATE ||

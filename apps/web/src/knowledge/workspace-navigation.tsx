@@ -21,6 +21,7 @@ export function KnowledgeWorkspaceNavigation({
   operations,
   admission,
   canCreateChild,
+  allowSubjectFilter = true,
   current,
   notebookReturn,
 }: {
@@ -32,6 +33,7 @@ export function KnowledgeWorkspaceNavigation({
   operations: KnowledgePrivateOperations;
   admission: 'unknown' | 'available' | 'denied' | 'unavailable';
   canCreateChild: boolean;
+  allowSubjectFilter?: boolean;
   current: () => boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -117,7 +119,7 @@ export function KnowledgeWorkspaceNavigation({
           {m.knowledge_workspace_navigation_open({}, options)}
         </Button>
         <div id={regionId} hidden={!open}>
-          {open && admission === 'available' ? (
+          {open && admission === 'available' && allowSubjectFilter ? (
             <EntityPicker
               label={m.collection_application_filter({}, options)}
               search={searchContentSubjects}

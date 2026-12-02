@@ -99,6 +99,10 @@ export function CONTENT_EVENTS() {
           { notebookId: UUID, metadataRevisionId: UUID },
           { additionalProperties: false },
         ),
+        'com.rezics.content.knowledge.collaborator.changed.v1': Type.Object(
+          { notebookId: UUID },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.knowledge.document.created.v1': Type.Object(
           { notebookId: UUID, documentId: UUID, placementId: UUID, revisionId: UUID, structureRevisionId: UUID },
           { additionalProperties: false },

@@ -50,7 +50,7 @@ import { realmReadingReturn, realmReadingSelection, realmShelfReturn } from './r
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
 import { useRealmPublicationCompletion } from './application/publication-completion';
-import { useSpaceReadingReturn, useSupplyingShelfCompletion } from './space-reading';
+import { localizedSpaceHref, useSpaceReadingReturn, useSupplyingShelfCompletion } from './space-reading';
 import { PostActions } from '../report/content-actions';
 
 export type { RealmShelfTransport } from './contract/visit';
@@ -714,12 +714,13 @@ function SpaceHome({
     ) : null;
   const { Follow: FollowTargetControl, ResourceAccess: ResourceAccessLink, Heading: PageHeading } = application;
   const coverSrc = application.coverSrc;
+  const participationReturn = showViews ? localizedSpaceHref(application.href, locale) : readingReturn;
   const participation = !spaceRemoved ? (
     <div className="flex min-w-0 flex-col items-stretch gap-5 sm:flex-row sm:flex-wrap sm:items-start">
       <SpaceFollowSection
         targetId={page.space.id}
         Follow={FollowTargetControl}
-        returnTo={readingReturn}
+        returnTo={participationReturn}
         locale={locale}
         session={followSession}
         showsRealm={Boolean(showCommunity)}
@@ -728,7 +729,7 @@ function SpaceHome({
         <RealmMembership
           realm={page.realm}
           spaceId={page.space.id}
-          returnTo={readingReturn}
+          returnTo={participationReturn}
           onCompleted={onRealmCompleted}
           sourceIdentity={nativeHomeSourceIdentity(page)}
           {...(nativeObservation ? { nativeObservation } : {})}

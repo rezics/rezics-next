@@ -2,6 +2,7 @@ import { checkDocument, normalizeDocument, serializeDocument, type DocumentSnaps
 import { editionDocumentDigest } from '../content-editions/edition-model';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { workspaceFailureMessage, workspaceFeedbackMessage, workspaceOperationMessage } from './workspace-language';
+import type { DeviceDraft } from './device-draft';
 import { bookChapterOccurrences, bookPublicationTarget, bookTocIndex, bookTocRows } from './book-toc';
 import {
   sameExact,
@@ -72,6 +73,8 @@ export type StudioState = Readonly<{
   issue: StudioFailure | null;
   message: string;
   failedDocumentCursor: string | null;
+  deviceNativeBlocked: boolean;
+  deviceAutosaveSuspended: boolean;
 }>;
 const failure = (kind: StudioFailure['kind']): StudioFailure => ({ kind, message: workspaceFailureMessage(kind) });
 
@@ -234,6 +237,8 @@ export class StudioController {
   private editorSequence = 0;
   private workingSequence = 0;
   private saveAttempt: DraftSave | null = null;
+  private deviceCurrent: StudioSelection | null = null;
+  private deviceSaveFence: ((signal: AbortSignal) => Promise<boolean>) | null = null;
   private reapplyAttempt: DraftBlockReapply | null = null;
   private createAttempt: { projectId: string; title: string; idempotencyKey: string } | null = null;
   private nativeCreateAttempt: (NativeDraftCreate & { projectId: string; idempotencyKey: string }) | null = null;
@@ -267,6 +272,8 @@ export class StudioController {
       issue: null,
       message: '',
       failedDocumentCursor: null,
+      deviceNativeBlocked: false,
+      deviceAutosaveSuspended: false,
     };
   }
   snapshot = (): StudioState => this.state;
@@ -402,6 +409,100 @@ export class StudioController {
   changeBody = (body: DocumentSnapshot) => this.edit({ body, snapshotPending: false, invalid: false, dirty: true });
   uploadState = (uploading: boolean) => this.edit({ uploading });
 
+  /** Read the native head independently of both the working editor and its original read receipt. */
+  async readDeviceDraftHead(postId: string, signal: AbortSignal): Promise<StudioResult<StudioSelection>> {
+    const selected = this.state.selected;
+    if (!this.current() || signal.aborted || selected?.source.revision.exact.postId !== postId)
+      return { ok: false, error: failure('denied') };
+    const threadId = selected.source.native?.threadId ?? null;
+    const result = this.port.readCurrentDraft
+      ? await this.port.readCurrentDraft(
+          { projectId: this.input.projectId, postId, threadId, deviceRecovery: true },
+          signal,
+        )
+      : await this.port.open({ projectId: this.input.projectId, postId }, signal);
+    if (signal.aborted || !this.current() || this.state.selected?.source.revision.exact.postId !== postId)
+      return { ok: false, error: failure('denied') };
+    if (!result.ok) return result;
+    const latest = result.value;
+    if (
+      latest.visibility !== 'draft' ||
+      !latest.permissions.edit ||
+      latest.revision.exact.postId !== postId ||
+      (latest.native?.threadId ?? null) !== threadId
+    )
+      return { ok: false, error: failure('denied') };
+    if (!(await validRevision(latest.revision))) return { ok: false, error: failure('invalid') };
+    return result;
+  }
+
+  restoreDeviceDraft(draft: DeviceDraft, current: StudioSelection): boolean {
+    const live = this.state.selected;
+    if (
+      !this.canMutate() ||
+      !live?.source.permissions.edit ||
+      live.dirty ||
+      live.snapshotPending ||
+      live.uploading ||
+      live.source.revision.exact.postId !== current.revision.exact.postId ||
+      draft.base.exact.postId !== current.revision.exact.postId
+    )
+      return false;
+    this.deviceCurrent = current;
+    const source = { ...current, revision: draft.base };
+    this.patch({
+      selected: {
+        ...working(source, ++this.editorSequence),
+        title: draft.local.title,
+        body: workingBody(source, draft.local.body),
+        dirty: true,
+        conflicted: !sameExact(draft.base.exact, current.revision.exact),
+      },
+      documents: this.updateSummary(current),
+      review: null,
+    });
+    return true;
+  }
+
+  observeDeviceDraftHead(current: StudioSelection) {
+    const live = this.state.selected;
+    if (!this.current() || !live || live.source.revision.exact.postId !== current.revision.exact.postId) return;
+    this.deviceCurrent = current;
+    if (sameExact(live.source.revision.exact, current.revision.exact)) return;
+    if (live.dirty || this.saveAttempt) {
+      // An exact replay may still settle an in-flight save. Keep its frozen intent independently.
+      if (!this.saveAttempt) this.patch({ selected: { ...live, conflicted: true }, review: null });
+      return;
+    }
+    this.patch({
+      selected: working(current, ++this.editorSequence),
+      documents: this.updateSummary(current),
+      review: null,
+    });
+  }
+
+  bindDeviceSaveFence(fence: (signal: AbortSignal) => Promise<boolean>) {
+    this.deviceSaveFence = fence;
+    this.patch({ deviceAutosaveSuspended: true });
+    return () => {
+      if (this.deviceSaveFence !== fence) return;
+      this.deviceSaveFence = null;
+      this.patch({ deviceAutosaveSuspended: false });
+    };
+  }
+
+  setDeviceNativeBlocked(blocked: boolean) {
+    if (blocked !== this.state.deviceNativeBlocked) this.patch({ deviceNativeBlocked: blocked, review: null });
+  }
+
+  retireDeviceSelection(postId: string) {
+    if (this.state.selected?.source.revision.exact.postId !== postId) return;
+    this.request?.abort();
+    this.saveAttempt = null;
+    this.deviceCurrent = null;
+    this.patch({ selected: null, historical: null, review: null });
+  }
+
   open = async (postId: string): Promise<boolean> => {
     if (
       !this.canMutate() ||
@@ -410,6 +511,7 @@ export class StudioController {
       this.state.selected?.snapshotPending
     )
       return false;
+    this.deviceCurrent = null;
     // Never leave an old readable body beneath a new selection or a refused read.
     this.patch({
       selected: null,
@@ -436,16 +538,22 @@ export class StudioController {
   discard = () => {
     if (!this.canMutate() || !this.state.selected || this.state.selected.uploading) return;
     const selected = this.state.selected;
+    const current =
+      this.deviceCurrent?.revision.exact.postId === selected.source.revision.exact.postId ? this.deviceCurrent : null;
+    this.deviceCurrent = null;
     this.complete('discarded', {
-      selected: working(selected.source, ++this.editorSequence),
+      selected: working(current ?? selected.source, ++this.editorSequence),
+      ...(current ? { documents: this.updateSummary(current) } : {}),
       issue: null,
       review: null,
     });
   };
   readConflictRevision = async (signal: AbortSignal): Promise<StudioResult<StudioRevision>> => {
     const selected = this.state.selected;
-    if (signal.aborted || !this.current() || !selected?.conflicted || !this.port.readCurrentDraft)
-      return { ok: false, error: failure('unavailable') };
+    if (signal.aborted || !this.current() || !selected?.conflicted) return { ok: false, error: failure('unavailable') };
+    if (this.deviceCurrent && !sameExact(selected.source.revision.exact, this.deviceCurrent.revision.exact))
+      return { ok: true, value: this.deviceCurrent.revision };
+    if (!this.port.readCurrentDraft) return { ok: false, error: failure('unavailable') };
     const source = selected.source;
     const { postId, revisionId } = source.revision.exact;
     const threadId = source.native?.threadId ?? null;
@@ -525,6 +633,7 @@ export class StudioController {
       !this.current() ||
       this.state.operation ||
       !selected?.source.permissions.edit ||
+      this.state.deviceNativeBlocked ||
       selected.conflicted ||
       (this.hasUnresolvedCommand() && !this.saveAttempt)
     )
@@ -556,6 +665,10 @@ export class StudioController {
     return this.run<StudioSelection>(
       'save',
       async (signal) => {
+        if (this.deviceSaveFence && !(await this.deviceSaveFence(signal)))
+          return { ok: false, error: failure('unavailable') };
+        if (signal.aborted || !this.current() || this.state.deviceNativeBlocked)
+          return { ok: false, error: failure('unavailable') };
         const result = await this.port.saveDraft(attempt, signal);
         if (!result.ok) {
           if (result.error.kind !== 'uncertain' && result.error.kind !== 'unavailable') this.saveAttempt = null;
@@ -573,6 +686,7 @@ export class StudioController {
       },
       (selection) => {
         this.saveAttempt = null;
+        this.deviceCurrent = null;
         const live = this.state.selected!;
         const newer =
           live.snapshotPending ||
@@ -593,7 +707,7 @@ export class StudioController {
       true,
     );
   };
-  private documentMediaIds(body: DocumentSnapshot): readonly string[] {
+  documentMediaIds(body: DocumentSnapshot): readonly string[] {
     const ids = new Set<string>();
     const visit = (node: DocumentSnapshot['doc']) => {
       if (node.type === 'image' && typeof node.attrs?.src === 'string') ids.add(node.attrs.src);
