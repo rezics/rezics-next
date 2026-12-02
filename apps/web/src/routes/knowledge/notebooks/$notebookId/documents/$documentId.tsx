@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, useLoaderData } from '@tanstack/react-router';
-import { KnowledgePrivatePage } from '../../../../../knowledge/private-page';
+import { KnowledgeCollaborationDocumentRoute } from '../../../../../knowledge/notebook-collaboration-route';
 import { parseKnowledgePrivateAddress } from '../../../../../knowledge/private-knowledge';
 import { m } from '../../../../../paraglide/messages.js';
 import { pageHead } from '../../../../../shell/head';
@@ -21,5 +21,5 @@ export const Route = createFileRoute('/knowledge/notebooks/$notebookId/documents
 
 function KnowledgePrivateDocumentRoute() {
   const address = useLoaderData({ from: '/knowledge/notebooks/$notebookId/documents/$documentId' });
-  return <KnowledgePrivatePage address={{ kind: 'resume', ...address }} />;
+  return <KnowledgeCollaborationDocumentRoute address={address} />;
 }

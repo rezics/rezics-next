@@ -1,4 +1,5 @@
 import { Cover } from '@rezics/ui/cover';
+import { pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
@@ -66,14 +67,18 @@ function PollOptionTitle({ option }: { option: ThreadPoll['options'][number] }) 
 export function CommunityPoll({
   owner,
   isCurrent,
+  focusOnOpen = false,
   transport = native,
 }: {
   owner: Owner;
   isCurrent: () => boolean;
+  focusOnOpen?: boolean;
   transport?: CommunityPollTransport;
 }) {
   const heading = useId();
   const group = useId();
+  const section = useRef<HTMLElement>(null);
+  const focused = useRef(false);
   const visit = useRef<AbortController | null>(null);
   const changing = useRef(false);
   const retained = useRef<PollCommand | null>(null);
@@ -156,6 +161,13 @@ export function CommunityPoll({
     setBusy(false);
   }
 
+  useEffect(() => {
+    if (!focusOnOpen || focused.current || !section.current || !isCurrent()) return;
+    focused.current = true;
+    section.current.focus({ preventScroll: true });
+    section.current.scrollIntoView?.({ block: 'start' });
+  }, [focusOnOpen, isCurrent, view]);
+
   if (!isCurrent() || view.state === 'denied') return null;
   if (view.state === 'unavailable') {
     return (
@@ -188,7 +200,14 @@ export function CommunityPoll({
     : null;
 
   return (
-    <section aria-labelledby={heading} aria-busy={busy} className="min-w-0 space-y-3">
+    <section
+      ref={section}
+      id={pollDirectoryAnchor}
+      tabIndex={-1}
+      aria-labelledby={heading}
+      aria-busy={busy}
+      className="min-w-0 scroll-mt-24 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <div className="space-y-1">
         <h2 id={heading} className="font-semibold">
           {poll.question}

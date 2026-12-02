@@ -28,6 +28,8 @@
     "content.thread.standing": ["post:create", "media:create", "reaction:set", "report:create"],
     "content.post.owner": ["post:read", "post:revise", "post:sell", "post:erase", "media:create"],
     "content.edition.owner": ["edition:read", "edition:sell", "edition:unpublish"],
+    "content.knowledge_notebook.reader": ["knowledge_notebook:read"],
+    "content.knowledge_notebook.editor": ["knowledge_notebook:read", "knowledge_notebook:revise"],
     "content.post.standing": ["reaction:set", "report:create"],
     "content.authored_field.owner": ["document:erase"],
     "content.media.owner": ["media:read_reservation", "media:read", "media:complete", "media:erase"],
@@ -71,6 +73,9 @@
     },
     "content.edition": {
       "owner": "content.edition.owner",
+      "standing": []
+    },
+    "content.knowledge_notebook": {
       "standing": []
     },
     "content.authored_field": {

@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { MessagingSignal } from './contract.ts';
 import { appendMessagingDelivery, eraseMessagingDelivery } from './delivery-store.ts';
-import { settleMessagingOwner } from './store.ts';
+import { settleMessagingOwner, type PreferMessagingOwner } from './store.ts';
 
 type Connection = Pick<PoolClient, 'query'>;
 const pageLimit = 64;
@@ -18,7 +18,12 @@ export async function emitMessagingChange(client: Connection, change: MessagingS
 }
 
 /** Requires the native terminal Account obligation and the caller's writable transaction. */
-export async function purgeMessagingAccountPage(client: Connection, route: number, accountId: string) {
+export async function purgeMessagingAccountPage(
+  client: Connection,
+  route: number,
+  accountId: string,
+  preferOwner: PreferMessagingOwner,
+) {
   const terminal = await client.query(
     `SELECT e.account_id FROM access.erasure e JOIN access.account a USING (route, account_id)
      WHERE e.route = $1 AND e.account_id = $2 AND a.state = 'deleted' AND a.authn_fenced FOR UPDATE OF e`,
@@ -77,7 +82,7 @@ export async function purgeMessagingAccountPage(client: Connection, route: numbe
         [row.id],
       );
     } else {
-      if (row.owner_account_id === accountId) await settleMessagingOwner(client, row.id);
+      if (row.owner_account_id === accountId) await settleMessagingOwner(client, row.id, preferOwner);
       if (row.title_author_id === accountId) {
         await client.query(
           `UPDATE messaging.conversation SET title = 'Group conversation', title_author_id = NULL, group_create_key = NULL
@@ -110,7 +115,13 @@ export async function purgeRetiredConversationPage(client: Connection) {
     [retired.id, pageLimit],
   );
   if (rowCount === 0) {
-    await client.query('DELETE FROM messaging.conversation WHERE id = $1', [retired.id]);
+    await client.query('DELETE FROM messaging.conversation WHERE id = $1 AND direct_first IS NULL', [retired.id]);
+    // A closed pair keeps only its contact claim so an offline first-send retry cannot recreate it.
+    await client.query(
+      `UPDATE messaging.conversation SET retired_at = NULL, position = 0, accepted = false, created_at = 'epoch'
+       WHERE id = $1`,
+      [retired.id],
+    );
   }
   return true;
 }

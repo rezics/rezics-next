@@ -8,9 +8,13 @@ import {
 import type { SpacePageData } from './space';
 import type { SpacePageLifetime } from './space-page-lifetime';
 
+export function localizedSpaceHref(href: string, locale: string) {
+  return /^\/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)\//.test(href) ? href : `/${locale}${href}`;
+}
+
 /** Only admitted shelf reads can advance this visit's public return address. */
 export function useSpaceReadingReturn(page: SpacePageData, href: string, locale: string) {
-  const localizedHref = /^\/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)\//.test(href) ? href : `/${locale}${href}`;
+  const localizedHref = localizedSpaceHref(href, locale);
   const initialReturn =
     realmReadingReturn(localizedHref, locale) ??
     (page.realm ? `/${locale}/realms/${page.realm.id}` : localizedHref.split(/[?#]/, 1)[0]!);

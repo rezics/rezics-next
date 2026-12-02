@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { parseRealmView } from '../community/realm-community/views';
+import type { RealmView } from '../community/realm-community/views';
 import { realmReadingSearch } from '../community/realm-reading-return';
 import { locales } from '../paraglide/runtime.js';
 import { parseSearch } from '../router-search';
@@ -12,6 +12,14 @@ import { searchLoaderDeps, searchParams } from './search-params';
 const origin = 'https://rezics.invalid';
 const returnFragment = '#search-results';
 const returnLimit = 2048;
+const overlayRealmViews: ReadonlySet<unknown> = new Set<RealmView>([
+  'home',
+  'categories',
+  'tags',
+  'catalogue',
+  'publications',
+  'about',
+]);
 const homePath = new RegExp(`^/(${locales.join('|')})/?$`);
 const searchPath = new RegExp(`^/(${locales.join('|')})/search$`);
 const realmPath = new RegExp(
@@ -68,8 +76,10 @@ export function realmCatalogueReturnHref(value: unknown, locale?: string): strin
       return;
     const host = parseSearch(url.search);
     if (overlay && Object.keys(host).some((key) => !community || !['node', 'cursor', 'view'].includes(key))) return;
-    const view = parseRealmView(host.view);
-    if (host.view !== undefined && (!community || !view || view === 'settings' || (!overlay && view !== 'catalogue')))
+    if (
+      host.view !== undefined &&
+      (!community || (overlay ? !overlayRealmViews.has(host.view) : host.view !== 'catalogue'))
+    )
       return;
     if (community && !validShelfSearch(host)) return;
     const params = overlay ? parseSearch(overlay.search) : host;

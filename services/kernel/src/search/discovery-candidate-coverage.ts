@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
 import candidateCoverage from './discovery-candidate-coverage.sql';
@@ -9,6 +10,7 @@ import { discoveryIndexName } from './indices.ts';
 import { FEED_PAGE_LIMIT } from '../content/contract/index.ts';
 import { homeDiscoverySelection } from '../content/feed-discovery.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
+import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { SEARCH_GLOBAL_CONTEXT } from './global-context.ts';
 
 type CoverageTarget = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
@@ -62,6 +64,18 @@ export function bookFilterPopulationPlan(
     size: 3,
     pageSize: 1,
   };
+}
+
+/** Match the exact background capture returned by Source after repair. */
+export function isBookFilterPopulationCapture(
+  capture: DiscoveryConsumerCaptureInput,
+  registry: DiscoveryRegistry,
+  release: FilterRelease,
+): boolean {
+  const plan = bookFilterPopulationPlan(registry, release);
+  if (!plan || capture.sort !== plan.sort || capture.size !== plan.size || capture.pageSize !== plan.pageSize)
+    return false;
+  return isDeepStrictEqual(capture, compileDiscoveryCapture(plan, registry, release));
 }
 
 /** A point observation of the named candidate's original preparation, not an activation fence. */

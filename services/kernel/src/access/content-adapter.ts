@@ -68,6 +68,22 @@ import { createResourceCreationManifest } from './creation-manifest.ts';
 export type { createResourceCreationManifest } from './creation-manifest.ts';
 import { initializeResourceGrants } from './resource-initialization.ts';
 export type { initializeResourceGrants } from './resource-initialization.ts';
+import {
+  isActiveKnowledgeAccount,
+  prepareKnowledgeCollaboratorRecipient,
+  purgeKnowledgeCollaborationRoles,
+  readKnowledgeCollaborationRolePage,
+  replaceKnowledgeCollaborationRole,
+} from './knowledge-collaboration-grants.ts';
+export type {
+  isActiveKnowledgeAccount,
+  prepareKnowledgeCollaboratorRecipient,
+  purgeKnowledgeCollaborationRoles,
+  readKnowledgeCollaborationRolePage,
+  replaceKnowledgeCollaborationRole,
+  KnowledgeCollaboratorRole,
+  KnowledgeCollaboratorSubject,
+} from './knowledge-collaboration-grants.ts';
 import { ensureStandingParentGrant, installStandingParentGrant } from './standing-parent.ts';
 export type { ensureStandingParentGrant, installStandingParentGrant } from './standing-parent.ts';
 import { readViewerActions } from './viewer-actions.ts';
@@ -100,20 +116,25 @@ export function createNativeContentAccess(): ContentAccessPort {
     deadlineClient,
     durableInitiatorCommitment,
     initializeResourceGrants,
+    isActiveKnowledgeAccount,
     ensureStandingParentGrant,
     installStandingParentGrant,
     notificationAllowed,
     parentCreationAuthorization,
     permissionEvidenceDeadline,
+    prepareKnowledgeCollaboratorRecipient,
+    purgeKnowledgeCollaborationRoles,
     readAccount,
     readAccountDiscoverySummaries,
     readAssignment,
     readErasureStatus,
+    readKnowledgeCollaborationRolePage,
     readNativeAccessTime,
     readPublicIdentities,
     readPublicIdentityObservations,
     readViewerActions,
     recordLateErasureItem,
+    replaceKnowledgeCollaborationRole,
     requireCommandAdmission,
     resolveLateErasureItem,
     resolveRetention,

@@ -132,6 +132,18 @@ classes:
     description: A named administrative region represented as a place, distinct from a venue within it.
     annotations:
       schema_org_type: https://schema.org/AdministrativeArea
+  City:
+    is_a: AdministrativeArea
+    class_uri: schema:City
+    description: A city with a distinct name and identity in the geographic catalogue.
+    annotations:
+      schema_org_type: https://schema.org/City
+  Country:
+    is_a: AdministrativeArea
+    class_uri: schema:Country
+    description: A named country represented as an administrative place.
+    annotations:
+      schema_org_type: https://schema.org/Country
   Event:
     is_a: Thing
     class_uri: schema:Event

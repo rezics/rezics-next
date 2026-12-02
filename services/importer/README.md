@@ -354,6 +354,10 @@ Decision: shared reviewed Bangumi/VNDB tags finish as one journaled flow with se
 
 Decision: reviewed Bangumi binding recovery treats only native normal/preferred statements and candidates as current evidence. Deprecated source equivalence and alternate candidates remain history and do not block or certify a separately selected exact mapping.
 
+Decision: VNDB tag parent limits apply to the closure of selected works, independent of the size and order of the public `tags_parents` inventory. The imported COPY table is replayable. A frontier scan retains only selected children and runs at most nine times, including a final read to distinguish roots from over-depth paths. The existing 512-Concept and 1,024-edge limits remain. Malformed, conflicting, incomplete or over-depth parent evidence withholds dependent associations. Unrelated table rows never enter the closure, evidence gaps or work publication.
+
+The reviewed VNDB work-tag flow holds an incomplete Work's refresh when its selected source rows exceed the 64-association Work budget or when its rows are dropped at the shared COPY projection limit. Distinct qualifying source tag IDs count before narrowing to already reviewed Concepts. Existing importer-owned tag candidates retain their ownership and current selection until a complete refresh is available. Other facts retain the ordinary importer path. This admission budget is separate from Semantic's 32-candidate property-level adoption limit for `schema:genre` and `schema:keywords`. Larger native selections require a classification slot or publication contract change in Semantic.
+
 Decision: selected Bangumi staff Scheme and role Concepts certify exact source URI, identity and Scheme membership only through independently read native normal or preferred statements. Scan every statement so deprecated alternatives cannot hide a current exact binding; deprecated-only evidence is history for both recovery occupancy and final creator readback.
 
 Publication reads derive the selection from live candidate ranks, adoption mode/head and deletion tombstones.
@@ -453,3 +457,42 @@ Acquisition and staging are linear in supplied bytes; per-record conversion/publ
 | Coordinator                   | Acquire/convert/stage once to EOF before effects, seal with prefix pages of 100, then keyset reconcile: O(input bytes+S log R).                          | `tests/importer-reconciliation-growth.test.ts`, `tests/importer-growth.test.ts`                                             |
 | Session ownership             | Exact source lease; acquire ≤2 point statements, busy ≤1 plus transaction controls.                                                                      | `tests/importer-reconciliation-growth.test.ts`, `tests/import-session.test.ts`                                              |
 | Kernel writes/fences          | Per record q≤300; envelopes ≤100 commands/65,536 bytes; planning/dispatch bounded by q and exact tuple fences.                                           | `tests/import-fetch-growth.test.ts`, `tests/importer-growth.test.ts`                                                        |
+
+### Geographic place proposals
+
+Use the ordinary on-demand tool with one explicit Subject and one Wikidata item.
+
+```sh
+bun services/importer/src/on-demand/cli.ts place-acquire --item Q733748 --languages en,ja > .temp/tokyo-dome.json
+bun services/importer/src/on-demand/cli.ts place-submit --api https://api.rezics.example \
+  --subject <place-subject-uuid> --snapshot .temp/tokyo-dome.json --key <stable-request-key>
+```
+
+The authenticated submit command requires `geo:import`. A receipt supplies the exact candidate
+ID for an independently authorized `geo:manage` reviewer. A candidate is eligible for selection
+only on the explicitly corresponding Subject. Retry the same retained snapshot and key against the
+same API origin when delivery is uncertain. Retain the same language profile across refreshes.
+
+The input is [CC0 structured data](https://www.wikidata.org/wiki/Wikidata:Licensing) from
+[Special:EntityData](https://www.wikidata.org/wiki/Wikidata:Data_access/en). Each snapshot retains
+the exact item, revision, SHA-256 of its input bytes and pinned citation. The converter keeps source
+language for labels, aliases and street addresses, separates country claims from immediate
+administrative parent claims, and preserves Earth point claim identifiers for the reviewer. Omitted
+qualified, historical or conflicting source claims in the review gaps do not change the adopted
+version. A postal code is indexed only when explicitly asserted. The fixed review input is
+[`wikidata-gazetteer.jsonl`](tests/fixtures/wikidata-gazetteer.jsonl). Its lines are field excerpts
+from the cited revisions for controlled verification.
+
+A licensed MLIT N03 municipal boundary travels separately from the Wikidata name and address snapshot.
+Use [the MLIT boundary extractor and fixed captures](src/dev-fixtures/geo/fixtures/README.md), then submit
+one retained boundary to the exact REZICS Subject.
+
+```sh
+bun services/importer/src/on-demand/cli.ts place-boundary-submit --api https://api.rezics.example \
+  --subject <administrative-subject-uuid> --snapshot .temp/boundary.json --key <stable-request-key>
+```
+
+The importer receives a boundary candidate ID. A manager verifies the exact municipality correspondence
+and adopts it with `geometry: {boundaryCandidateId}`. Adopted MLIT polygons have a separate source fence
+and identify the archive, reference date, municipal record, and SHA-256. Attribution and coordinate
+processing are recorded with the fixed capture.

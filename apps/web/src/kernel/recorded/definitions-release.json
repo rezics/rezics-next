@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:161a6a33e0b25bec6e1480d866df5d6dc7a73601dad14211f471d63370567a13",
+  "digest": "sha256:a5cc5ffdc98757e844b2f304cd104a85a67a0d12951d40883b2a0c361d66f802",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -56,6 +56,8 @@
         "mappings": ["wd:Q95074"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:characterAge",
+          "rezics:characterBirthday",
           "rezics:characterRival",
           "rezics:relatedCharacterIdentity",
           "schema:abstract",
@@ -2836,7 +2838,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.15" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.16" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {
@@ -9145,6 +9147,59 @@
           "minLength": 1,
           "maxLength": 1500,
           "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        }
+      },
+      "rezics:characterAge": {
+        "iri": "https://rezics.com/vocab/characterAge",
+        "labels": {
+          "de": "angegebenes Alter",
+          "en": "stated age",
+          "es": "edad declarada",
+          "fr": "âge indiqué",
+          "ja": "設定年齢",
+          "ko": "설정 나이",
+          "zh-Hans": "设定年龄",
+          "zh-Hant": "設定年齡"
+        },
+        "mappings": [],
+        "datatype": "quantity",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["amount", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "amount": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "lowerBound": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "upperBound": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "unit": { "enum": ["http://www.wikidata.org/entity/Q577"] }
+          }
+        },
+        "units": ["http://www.wikidata.org/entity/Q577"],
+        "minimum": 0
+      },
+      "rezics:characterBirthday": {
+        "iri": "https://rezics.com/vocab/characterBirthday",
+        "labels": {
+          "de": "Geburtstag",
+          "en": "birthday",
+          "es": "cumpleaños",
+          "fr": "anniversaire",
+          "ja": "誕生日",
+          "ko": "생일",
+          "zh-Hans": "生日",
+          "zh-Hant": "生日"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^--(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$(?![\\s\\S])"
         }
       }
     },

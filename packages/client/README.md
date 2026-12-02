@@ -21,6 +21,9 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
+Knowledge portability uses the mounted notebook and account methods. The client type binding fills the exact
+paths while declarations are pending and prefers the generated methods after publication.
+
 Decision: `POST /v1/definitions/imports` (`definitions.import`) is admitted by the generated
 `definitions.imports` route. Callers keep authenticated transport and do not hand-edit declarations.
 ClientApp SharedRoutes yields to that generated method when emission includes it and otherwise

@@ -404,6 +404,7 @@ export function SearchPage({
     enabled:
       !!data?.discovery &&
       !!data.queryState &&
+      !data.queryState.geo &&
       !filtersOnly &&
       !(data.discovery.status === 'restart' && searchRequiresCurrentReader(data.queryState)),
   });
@@ -426,7 +427,7 @@ export function SearchPage({
     type,
     facets: selectedFacets,
     cursor,
-    sort: data?.sort === 'rating' ? 'rating' : undefined,
+    sort: data?.sort === 'rating' || data?.sort === 'distance' ? data.sort : undefined,
     ratingPopulation: data?.ratingPopulation,
   };
   const committedState: SearchLoaderDeps = fixedResourceScope
@@ -457,6 +458,7 @@ export function SearchPage({
     recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
     checkpoint: discovery?.status === 'ready' ? discovery.page.as_of : result?.as_of,
     enabled: !filtersOnly && isCurrent(),
+    resultReturn: overlay && isBookCatalogueSearch(committedState),
   });
   const stateKey = JSON.stringify([committedState, locale]);
   const composition = useConditionComposition(stateKey);
@@ -606,6 +608,17 @@ export function SearchPage({
         type: undefined,
       },
       { type },
+    );
+  if (committedState.geo)
+    add(
+      'geo',
+      m.search_input_field_geo({}, options),
+      {
+        ...committedState,
+        geo: undefined,
+        sort: committedState.sort === 'distance' ? undefined : committedState.sort,
+      },
+      { geo: committedState.geo },
     );
   for (const kind of committedState.kinds ?? []) {
     const choice =
@@ -867,8 +880,10 @@ export function SearchPage({
     if (url.origin !== anchor.ownerDocument.location.origin || !['http:', 'https:'].includes(url.protocol)) return;
     const [, params, route] = router.getMatchedRoutes(deLocalizeUrl(url).pathname);
     if ((!route?.options.component && !route?.options.loader && !route?.options.beforeLoad) || params['**']) return;
+    const destination = `${url.pathname}${url.search}${url.hash}`;
+    if (event.detail === 0) windowNavigation.captureResult(anchor, destination);
     event.preventDefault();
-    navigate(`${url.pathname}${url.search}${url.hash}`);
+    navigate(destination);
   }
   const clearResourceLanguage = () =>
     setDraft((previous) => ({
@@ -1156,7 +1171,8 @@ export function SearchPage({
         {filterCopy.help}
       </p>
       <input type="hidden" name="q" value={query} />
-      {data?.sort === 'rating' && <input type="hidden" name="sort" value="rating" />}
+      {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
+      {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
       {committedState.ratingPopulation && (
         <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
       )}
@@ -1657,7 +1673,7 @@ export function SearchPage({
           >
             {filterControls}
             <div className="min-w-0 space-y-4">
-              {!embedded && data?.recovery?.status === 'ready' && data.queryState && (
+              {!embedded && data?.recovery?.status === 'ready' && data.queryState && !data.queryState.geo && (
                 <QuerySharePreview
                   key={JSON.stringify([stateKey, locale, session])}
                   locale={locale}

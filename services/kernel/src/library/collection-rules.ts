@@ -2,13 +2,15 @@ import { requireLibraryDomain } from './domain-binding.ts';
 import { admitFilter, FilterError, parseFilter, walkFilter, type FilterDocument } from '@rezics/filter';
 import type { Pool, PoolClient } from 'pg';
 import type { AuthoritativeTime, CommandAttempt, CommandTransaction } from '../command/command.ts';
+import { authoritativeTimeValue } from '../command/command.ts';
+import { authorizeExposureGroup } from '../access/gates/admission.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, AccessCheck, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { GeoSearchCriteriaError, parseGeoSearchCriteria, type GeoSearchCriteria } from '@rezics/geo-contract';
 import { runLibraryBoundedStep } from './collection-command-work.ts';
 import { collectionMutationApplication } from './collection-mutation.ts';
 import type { CollectionDraft } from './collection-model.ts';
-import type { PreparationDefinition } from './members-preparation.ts';
 import { collectionRuleReadPlan, executeCollectionRuleRead } from './collection-rule-read-bounds.ts';
 import {
   collectionRuleInsertPlan,
@@ -27,8 +29,9 @@ function ruleAuthority() {
 export type CollectionRuleSource = Readonly<{ kind: 'owner' | 'catalogue' }>;
 /** Uses the actual common preparation order declaration; no caller-local sort language. */
 export type CollectionRule = Readonly<{
-  filter: FilterDocument;
-  sort: Extract<PreparationDefinition['sort'], 'id'>;
+  filter?: FilterDocument;
+  geo?: GeoSearchCriteria;
+  sort: 'id' | 'distance';
   source: CollectionRuleSource;
 }>;
 export type AdmittedCollectionRule = CollectionRule & Readonly<{ releaseDigest: string }>;
@@ -43,11 +46,11 @@ type Client = Pick<PoolClient, 'query'>;
 /** Shared parser owns every predicate node, including nested and saved-filter operands. */
 export function parseCollectionRule(input: unknown): CollectionRule {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ProblemError('invalid_request');
-  if (Object.keys(input).some((key) => key !== 'filter' && key !== 'sort' && key !== 'source') || !('filter' in input))
+  if (Object.keys(input).some((key) => key !== 'filter' && key !== 'geo' && key !== 'sort' && key !== 'source'))
     throw new ProblemError('invalid_request');
   const sort = 'sort' in input ? input.sort : 'id';
   if (typeof sort !== 'string') throw new ProblemError('invalid_request');
-  if (sort !== 'id') throw new ProblemError('unsupported_query');
+  if (sort !== 'id' && sort !== 'distance') throw new ProblemError('unsupported_query');
   const sourceValue = 'source' in input ? input.source : { kind: 'owner' };
   if (
     !sourceValue ||
@@ -58,8 +61,21 @@ export function parseCollectionRule(input: unknown): CollectionRule {
     (sourceValue.kind !== 'owner' && sourceValue.kind !== 'catalogue')
   )
     throw new ProblemError('invalid_request');
+  let geo: GeoSearchCriteria | undefined;
+  if ('geo' in input) {
+    try {
+      geo = parseGeoSearchCriteria(input.geo);
+    } catch (error) {
+      if (!(error instanceof GeoSearchCriteriaError)) throw error;
+      throw new ProblemError('invalid_request', { errors: [{ pointer: '/geo', code: 'invalid_format' }] });
+    }
+  }
+  if (geo && sourceValue.kind !== 'catalogue') throw new ProblemError('unsupported_query');
+  if (sort === 'distance' && geo?.window.kind !== 'radius') throw new ProblemError('unsupported_query');
+  if (!geo && !('filter' in input)) throw new ProblemError('invalid_request');
   try {
-    return { filter: parseFilter(input.filter), sort, source: { kind: sourceValue.kind } };
+    const filter = 'filter' in input ? parseFilter(input.filter) : undefined;
+    return { ...(filter ? { filter } : {}), ...(geo ? { geo } : {}), sort, source: { kind: sourceValue.kind } };
   } catch (error) {
     if (error instanceof FilterError) throw new ProblemError(error.problem, { errors: error.errors });
     throw error;
@@ -67,7 +83,8 @@ export function parseCollectionRule(input: unknown): CollectionRule {
 }
 
 /** All expanded leaves count, including negative and nonmatching branches. No fact IO or grant inference. */
-export function collectionRuleActions(filter: FilterDocument): readonly string[] {
+export function collectionRuleActions(filter: FilterDocument | undefined): readonly string[] {
+  if (!filter) return [];
   const actions = new Set<string>();
   for (const node of walkFilter(filter)) {
     if (!('owner' in node)) continue;
@@ -87,12 +104,15 @@ export async function admitCollectionRule(pool: Pool, rule: CollectionRule): Pro
   const current = await requireLibraryDomain().identityDisclosure.readActiveRelease(pool);
   if (!current) throw new ProblemError('semantic_not_ready');
   try {
-    const filter = admitFilter(rule.filter, current.release as Parameters<typeof admitFilter>[1], { owner: true });
+    const filter = rule.filter
+      ? admitFilter(rule.filter, current.release as Parameters<typeof admitFilter>[1], { owner: true })
+      : undefined;
     // OWNER rules compile against Commerce's private population. Catalogue rules retain shared Search meaning;
     // their execution admission belongs to the installed Search Source and is not certified by this write.
-    if (rule.source.kind === 'owner') ruleAuthority().compileOwnerFilter(filter);
+    if (rule.source.kind === 'owner' && filter) ruleAuthority().compileOwnerFilter(filter);
     return {
-      filter,
+      ...rule,
+      ...(filter ? { filter } : {}),
       sort: rule.sort,
       source: rule.source,
       releaseDigest: current.digest,
@@ -125,13 +145,20 @@ export async function prepareCollectionRuleWrite(
     if (!(error instanceof ProblemError)) throw error;
     // The editor reads an expanded AST. If a caller supplies an unresolved saved operand, its complete
     // private dependency set is unknown: it cannot disclose a receipt by authorizing only visible leaves.
-    if ([...walkFilter(rule.filter)].some((node) => 'saved' in node)) throw error;
+    if (rule.filter && [...walkFilter(rule.filter)].some((node) => 'saved' in node)) throw error;
     failure = error;
   }
   return {
     rule: admitted,
     failure,
-    checks: await prepareCollectionRuleAuthority(config, actor, admitted?.filter ?? rule.filter, attempt, deadline),
+    checks: await prepareCollectionRuleAuthority(
+      config,
+      actor,
+      admitted?.filter ?? rule.filter,
+      attempt,
+      deadline,
+      rule.geo,
+    ),
   };
 }
 
@@ -139,13 +166,28 @@ export async function prepareCollectionRuleWrite(
 export async function prepareCollectionRuleAuthority(
   config: { pool: Pool; access: Access },
   actor: AccountActor,
-  filter: FilterDocument,
+  filter: FilterDocument | undefined,
   attempt: CommandAttempt | { time: AuthoritativeTime; read: true },
   deadline: number,
+  geo?: GeoSearchCriteria,
 ): Promise<readonly AccessCheck[]> {
   const route = routeOf(actor.accountId);
   if (route === null) throw ruleAuthority().denied();
   const checks: AccessCheck[] = [];
+  if (geo) {
+    const authorize = (time: AuthoritativeTime, client?: Parameters<AccessCheck>[0]) =>
+      authorizeExposureGroup({
+        access: config.access,
+        actor,
+        group: 'geo_read',
+        clientAction: 'geo:read',
+        context: { pool: config.pool, deadline, time },
+        at: authoritativeTimeValue(time),
+        ...(client ? { client } : {}),
+      });
+    if (!(await authorize(attempt.time))) throw ruleAuthority().denied();
+    checks.push((client, time) => (time ? authorize(time, client) : Promise.resolve(false)));
+  }
   for (const action of collectionRuleActions(filter)) {
     if (!actor.scopes.includes(action))
       throw new ProblemError('forbidden', {
@@ -199,9 +241,13 @@ export async function readSavedCollectionRule(
   const row = await runLibraryBoundedStep(plan.operation, plan.total, () =>
     executeCollectionRuleRead({ query: client.query.bind(client) }, plan),
   );
-  if (!row || row.releaseDigest === null || row.filter === null || row.sort === null || row.source === null)
-    return null;
-  const rule = parseCollectionRule({ filter: JSON.parse(row.filter), sort: row.sort, source: { kind: row.source } });
+  if (!row || row.releaseDigest === null || row.sort === null || row.source === null) return null;
+  const rule = parseCollectionRule({
+    ...(row.filter === null ? {} : { filter: JSON.parse(row.filter) }),
+    ...(row.geo == null ? {} : { geo: JSON.parse(row.geo) }),
+    sort: row.sort,
+    source: { kind: row.source },
+  });
   return {
     ...rule,
     revision: Number(row.ruleRevision),
@@ -228,7 +274,8 @@ export async function insertSavedCollection(
     visibility: draft.visibility,
     presentation_kind: draft.presentationKind ?? null,
     cover_media_id: draft.coverMediaId ?? null,
-    filter: JSON.stringify(rule.filter),
+    filter: rule.filter ? JSON.stringify(rule.filter) : null,
+    geo: rule.geo ? JSON.stringify(rule.geo) : null,
     sort: rule.sort,
     source: rule.source.kind,
     release_digest: rule.releaseDigest,
@@ -253,7 +300,8 @@ export async function updateSavedCollectionRule(
     route,
     collection_id: collectionId,
     revision,
-    filter: JSON.stringify(rule.filter),
+    filter: rule.filter ? JSON.stringify(rule.filter) : null,
+    geo: rule.geo ? JSON.stringify(rule.geo) : null,
     sort: rule.sort,
     source: rule.source.kind,
     release_digest: rule.releaseDigest,

@@ -7,7 +7,9 @@ import { mediaRoutes } from './media-routes.ts';
 import { contentDeclaration } from './register.ts';
 import { hostedChapterRoutes } from './hosted-chapters-routes.ts';
 import { knowledgeRoutes } from './knowledge-routes.ts';
+import { knowledgeCollaborationRoutes } from './knowledge-collaboration-routes.ts';
 import { revisionDisclosureRoutes } from './revision-disclosure-routes.ts';
+import { communityPollDirectoryRoutes } from './community-poll-directory-routes.ts';
 import { NATIVE_CONTENT_ACTIONS } from './actions.ts';
 import { favoriteRoutes } from './favorite-routes.ts';
 
@@ -27,9 +29,11 @@ export function mountContentHttp(
   app: Parameters<typeof subjectReactionRoutes>[0],
   dependencies: ContentHttpDependencies,
 ) {
+  communityPollDirectoryRoutes(searched, dependencies.content);
   const chapters = hostedChapterRoutes(contentRoutes(searched, dependencies.content), dependencies.content);
   const knowledge = knowledgeRoutes(chapters, dependencies.content);
   const content = revisionDisclosureRoutes(knowledge, dependencies.content);
+  knowledgeCollaborationRoutes(knowledge, dependencies.content);
   favoriteRoutes(content as unknown as Parameters<typeof favoriteRoutes>[0], dependencies.content);
   noticeRoutes(content as unknown as Parameters<typeof noticeRoutes>[0], dependencies.notice);
   subjectReactionRoutes(app, dependencies.content);
@@ -39,10 +43,12 @@ export function mountContentHttp(
 
 /** The route surface Content contributes to the kernel's composed type. */
 export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
+  ReturnType<typeof communityPollDirectoryRoutes> &
   ReturnType<typeof hostedChapterRoutes> &
   ReturnType<typeof favoriteRoutes> &
   ReturnType<typeof revisionDisclosureRoutes> &
   ReturnType<typeof knowledgeRoutes> &
+  ReturnType<typeof knowledgeCollaborationRoutes> &
   ReturnType<typeof noticeRoutes> &
   ReturnType<typeof subjectReactionRoutes> &
   ReturnType<typeof mediaRoutes>;

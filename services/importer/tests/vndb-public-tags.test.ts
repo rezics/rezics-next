@@ -15,6 +15,7 @@ import {
   projectVndbPublicTag,
   projectVndbPublicTagAssociation,
   VNDB_PUBLIC_TAG_COLUMNS,
+  vndbPublicTagLimits,
 } from '../src/providers/vndb/vndb-tables.ts';
 import { importVndbPublicTags } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
@@ -265,6 +266,34 @@ test('operator plans authored public tags and imports exact genre proposals thro
         .filter((command) => command.op === 'propose' && command.statement.property.id === 'schema:genre')
         .map((command) => command.key),
     ).toEqual(expect.arrayContaining(keys));
+
+    const excessiveTags = Array.from({ length: vndbPublicTagLimits.perWork + 1 }, (_, index) => `g${index + 1000}`);
+    const refreshCommands: BatchCommand[] = [];
+    const refresh = await importVndbPublicTags({
+      tables: {
+        async *rows(provider, table) {
+          if (provider === 'vndb' && table === 'tags_vn') {
+            yield* parseAuthoredVndbCopy(
+              'tags_vn',
+              associationHeader,
+              excessiveTags.map((tag) => `2026-10-24\t${tag}\tv410\tu9001\t3\t0\tf\tf\t\\N`),
+            );
+          } else if (provider === 'vndb' && table === 'tags') {
+            yield* parseAuthoredVndbCopy(
+              'tags',
+              tagsHeader,
+              excessiveTags.map((tag) => `${tag}\tcont\t0\tt\tt\tTag ${tag}\t\\N\t\\N`),
+            );
+          } else yield* authoredTables().rows(provider, table);
+        },
+      },
+      path: join(directory, 'state.sqlite'),
+      port: reviewedPort(refreshCommands),
+      bindings: restored,
+    });
+    expect(refresh.status).toBe('imported-with-gaps');
+    expect(refresh.admitted).toEqual([]);
+    expect(refreshCommands).toEqual([]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

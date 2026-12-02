@@ -76,6 +76,7 @@ test('Connections returns to the current Realm overlay and keeps the two indepen
   expect(
     realmCatalogueReturnHref(searchOverlayHref('/en/spaces/reading?view=settings', filters), 'en'),
   ).toBeUndefined();
+  expect(realmCatalogueReturnHref(searchOverlayHref('/en/spaces/reading?view=polls', filters), 'en')).toBeUndefined();
 });
 
 test('Realm route preserves Search query state beside its independent shelf cursor', () => {

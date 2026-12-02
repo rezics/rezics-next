@@ -1,0 +1,46 @@
+{
+  "labels": {
+    "en": "Music venues",
+    "zh-Hant": "音樂場館",
+    "zh-Hans": "音乐场馆",
+    "ja": "音楽会場",
+    "ko": "음악 공연장",
+    "de": "Musikspielstätten",
+    "fr": "Salles de concert",
+    "es": "Recintos musicales"
+  },
+  "pages": [
+    {
+      "route": "",
+      "document": {
+        "root": {
+          "props": {}
+        },
+        "content": [
+          {
+            "type": "TypeList",
+            "props": {
+              "id": "music-venues",
+              "title": {
+                "en": "Music venues near central Tokyo",
+                "zh-Hant": "東京都心附近的音樂場館",
+                "zh-Hans": "东京都心附近的音乐场馆",
+                "ja": "東京都心近くの音楽会場",
+                "ko": "도쿄 도심 인근 음악 공연장",
+                "de": "Musikspielstätten nahe dem Zentrum von Tokio",
+                "fr": "Salles de concert près du centre de Tokyo",
+                "es": "Recintos musicales cerca del centro de Tokio"
+              },
+              "types": ["schema:MusicVenue"],
+              "geo": { "window": { "kind": "radius", "center": [139.691667, 35.689444], "radiusMeters": 12000 } },
+              "sort": "distance",
+              "limit": 12,
+              "paged": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scope": ["geo/music-venues"]
+}

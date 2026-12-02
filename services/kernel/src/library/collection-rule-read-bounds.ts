@@ -3,6 +3,7 @@ import { statementBytes } from '../database/statement-bytes.ts';
 /** Closed nine-axis declaration for the exact saved-rule point read. */
 import { declareBound, withinCeiling, type Bound } from '@rezics/bounds';
 import { FILTER_LIMITS } from '@rezics/filter';
+import { GEO_SEARCH_CRITERIA_MAX_BYTES } from '@rezics/geo-contract';
 import type { PoolClient } from 'pg';
 import read from './collection-rules-read.sql';
 import { COLLECTION_PUBLICATION_STEP_CEILING } from './collection-publication-bounds.ts';
@@ -24,7 +25,10 @@ function MAX_FILTER_JSON_BYTES() {
   );
 }
 function MAX_RULE_PROJECTION_BYTES() {
-  return memoizedValue(MAX_RULE_PROJECTION_BYTES, () => MAX_FILTER_JSON_BYTES() + 36 + 36 + 36 + 32 + 16 + 64);
+  return memoizedValue(
+    MAX_RULE_PROJECTION_BYTES,
+    () => MAX_FILTER_JSON_BYTES() + 2 * GEO_SEARCH_CRITERIA_MAX_BYTES + 36 + 36 + 36 + 32 + 16 + 64,
+  );
 }
 
 export type CollectionRuleReadPlan = Readonly<{

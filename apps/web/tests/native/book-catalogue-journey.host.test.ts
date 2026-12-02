@@ -3,6 +3,7 @@ import { expect as browserExpect } from 'playwright/test';
 import type { Page, Response } from 'playwright';
 import { resolve } from 'node:path';
 import { parseLegacySearchPage } from '../../src/search/discovery.ts';
+import { readSearchOverlay } from '../../src/search/search-overlay-address.ts';
 import {
   startBookCatalogueJourneyFixture,
   type BookCatalogueIdentity,
@@ -69,6 +70,27 @@ nativeAfterAll(lifecycle, 240_000);
 
 const identities = () => [fixture.subjects.book, fixture.subjects.series, fixture.subjects.edition] as const;
 const types = ['schema:Book', 'schema:BookSeries', 'bf:Instance'] as const;
+const searchResultsSelector = '#header-search-results';
+const searchResultLinkSelector = 'a:is([data-slot="list-row-link"], [data-slot="cover-card-title"])[href]';
+
+function subjectPathPrefix(id: string): string {
+  return `/en/subjects/${encodeURIComponent(id)}/`;
+}
+
+function assertSearchAddress(href: string, type: BookCatalogueType, query?: string): string {
+  const address = new URL(href);
+  expect(address.origin).toBe(new URL(fixture.stack.web).origin);
+  expect(address.pathname).toBe('/en');
+  expect(address.search).toBe('');
+  const overlay = readSearchOverlay(address.hash);
+  if (!overlay) throw new Error(`Expected a Home Search overlay at ${href}`);
+  expect(overlay.filters).toBe(false);
+  expect(overlay.zone).toBeUndefined();
+  const fields = new URLSearchParams(overlay.search);
+  expect(fields.getAll('q')).toEqual(query === undefined ? [] : [query]);
+  expect(fields.getAll('type')).toEqual([type]);
+  return `${address.pathname}${address.hash}`;
+}
 
 function readerMemory(stageName: string, page: Page): void {
   if (process.env.NATIVE_WEB_BOOK_MEMORY !== '1') return;
@@ -84,26 +106,33 @@ function readerMemory(stageName: string, page: Page): void {
 }
 
 function exactSearchLink(page: Page, subject: BookCatalogueIdentity) {
-  return page.locator(`#search-results a[data-slot="list-row-link"][href*="${subject.id}"]`);
+  return page
+    .locator(searchResultsSelector)
+    .locator(`${searchResultLinkSelector}[href^="${subjectPathPrefix(subject.id)}"]`);
 }
 
-async function assertSearchResult(page: Page, subject: BookCatalogueIdentity): Promise<void> {
-  const results = page.locator('#search-results');
+async function assertSearchResult(page: Page, subject: BookCatalogueIdentity, query: string): Promise<void> {
+  const results = page.locator(searchResultsSelector);
   await browserExpect(results).toBeVisible();
+  const coverage = page.locator('[data-search-overlay-results] [data-search-coverage]');
+  // This disclosure is rendered from the completed Search response. Its technical details retain the raw Type.
+  await browserExpect(coverage.locator('code'), 'executed Search query and Type').toHaveText([query, subject.type], {
+    timeout: 20_000,
+  });
   const expected = identities();
   await browserExpect(async () => {
     // Hydration can replace the current result list. Match and exclude identities in one rendered snapshot.
-    const rendered = await results.locator('a[data-slot="list-row-link"]').evaluateAll(
-      (links, ids) =>
-        ids.map((id) =>
+    const rendered = await results.locator(searchResultLinkSelector).evaluateAll(
+      (links, paths) =>
+        paths.map((path) =>
           links
-            .filter((link) => link.getAttribute('href')?.includes(id))
+            .filter((link) => link.getAttribute('href')?.startsWith(path))
             .map((link) => ({
               text: (link as HTMLElement).innerText,
               visible: link.getClientRects().length > 0 && getComputedStyle(link).visibility === 'visible',
             })),
         ),
-      expected.map(({ id }) => id),
+      expected.map(({ id }) => subjectPathPrefix(id)),
     );
     for (const [index, other] of expected.entries()) {
       const matching = rendered[index]!;
@@ -117,9 +146,12 @@ async function assertSearchResult(page: Page, subject: BookCatalogueIdentity): P
   }).toPass({ timeout: 5_000 });
 }
 
-async function reportBookSearchFailure(
-  browserResponses: readonly { boundary: 'document' | 'server function'; status: number }[],
-) {
+type SearchResponse = { status: number } & (
+  | { boundary: 'document'; path: string; method: string }
+  | { boundary: 'server function' }
+);
+
+async function reportBookSearchFailure(browserResponses: readonly SearchResponse[]) {
   const { stack, marker, subjects } = fixture;
   await stack.syncKernelRequests();
   const kernelRequests = stack
@@ -171,10 +203,11 @@ async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, obser
   await browserExpect(link).toBeVisible();
   const destination = await link.getAttribute('href');
   expect(destination, `canonical Search supplied a destination for ${subject.id}`).toBeTruthy();
-  const searchUrl = page.url();
+  const searchDocument = page.url().split('#', 1)[0];
   let searchDocuments = 0;
   const observeDocument = (response: Response) => {
-    if (response.request().isNavigationRequest() && response.url() === searchUrl) searchDocuments++;
+    if (response.request().isNavigationRequest() && response.url().split('#', 1)[0] === searchDocument)
+      searchDocuments++;
   };
   if (observeClick) page.on('response', observeDocument);
   const witness = observeClick
@@ -220,7 +253,7 @@ async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, obser
       });
     }
   }
-  await page.waitForURL((url) => decodeURIComponent(url.pathname).includes(subject.id), {
+  await page.waitForURL((url) => url.pathname.startsWith(subjectPathPrefix(subject.id)), {
     waitUntil: 'domcontentloaded',
   });
   await pageReady(page, `reader ${subject.type}`);
@@ -259,8 +292,8 @@ async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, obser
 }
 
 function watchBookResult(page: Page, href: string) {
-  return page.evaluateHandle((href) => {
-    const selector = `#search-results a[data-slot="list-row-link"][href=${CSS.escape(href)}]`;
+  const watch = ({ resultLinks, href }: { resultLinks: string; href: string }) => {
+    const selector = `${resultLinks}[href=${CSS.escape(href)}]`;
     const report = {
       replacements: 0,
       detachments: 0,
@@ -310,21 +343,20 @@ function watchBookResult(page: Page, href: string) {
     };
     const deadline = window.setTimeout(stop, 45_000);
     return stop;
-  }, href);
+  };
+  return page.evaluateHandle(watch, { resultLinks: `${searchResultsSelector} ${searchResultLinkSelector}`, href });
 }
 
-async function returnToSearch(page: Page, subject: BookCatalogueIdentity, marker: string) {
+async function returnToSearch(page: Page, subject: BookCatalogueIdentity, marker: string, searchUrl: string) {
   const { type } = subject;
   await page.goBack({ waitUntil: 'domcontentloaded' });
   if (type === 'schema:Book') readerMemory('reader Back arrived at Search', page);
+  await browserExpect(page).toHaveURL(new URL(searchUrl, fixture.stack.web).href);
   await pageReady(page, `Search return after ${type} reader`);
-  const address = new URL(page.url());
-  expect(address.pathname).toBe('/en/search');
-  expect(address.searchParams.get('q')).toBe(marker);
-  expect(address.searchParams.get('type')).toBe(type);
-  await assertSearchResult(page, subject);
+  const url = assertSearchAddress(page.url(), type, marker);
+  await assertSearchResult(page, subject, marker);
   if (type === 'schema:Book') readerMemory('reader Back restored typed Search', page);
-  return { type, url: `${address.pathname}${address.search}` };
+  return { type, url, subjectId: subject.id };
 }
 
 async function readNativeEntry(
@@ -392,16 +424,23 @@ async function runBookCatalogueJourney(): Promise<void> {
   const searchForm = books.locator('form[data-slot="book-catalogue-search"]');
   await searchForm.locator('input[name="q"]').fill(marker);
   const origin = new URL(stack.web).origin;
-  const browserResponses: { boundary: 'document' | 'server function'; status: number }[] = [];
+  const browserResponses: SearchResponse[] = [];
   const observeSearchResponse = (response: Response) => {
     const url = new URL(response.url());
-    if (url.origin !== origin || browserResponses.length >= 12) return;
-    if (url.pathname === '/en/search' && response.request().isNavigationRequest())
-      browserResponses.push({ boundary: 'document', status: response.status() });
-    else if (url.pathname.startsWith('/_serverFn/'))
+    if (url.origin !== origin) return;
+    const request = response.request();
+    if ((url.pathname === '/en/search' || url.pathname === '/en') && request.isNavigationRequest())
+      browserResponses.push({
+        boundary: 'document',
+        path: `${url.pathname}${url.search}`,
+        method: request.method(),
+        status: response.status(),
+      });
+    else if (url.pathname.startsWith('/_serverFn/') && browserResponses.length < 12)
       browserResponses.push({ boundary: 'server function', status: response.status() });
   };
   let formSearch: Page;
+  let formSearchUrl: string;
   books.context().on('response', observeSearchResponse);
   try {
     const submitted = books.context().waitForEvent('page');
@@ -412,14 +451,21 @@ async function runBookCatalogueJourney(): Promise<void> {
     formSearch = await submitted;
     await formSearch.waitForLoadState('domcontentloaded');
     await pageReady(formSearch, 'Books search handoff');
-    const formSearchAddress = new URL(formSearch.url());
-    expect(formSearchAddress.pathname).toBe('/en/search');
-    expect(formSearchAddress.searchParams.get('q')).toBe(marker);
-    expect(formSearchAddress.searchParams.get('type')).toBe('schema:Book');
-    await assertSearchResult(formSearch, subjects.book);
+    formSearchUrl = assertSearchAddress(formSearch.url(), subjects.book.type, marker);
+    const documents = browserResponses.filter((response) => response.boundary === 'document');
+    const entry = documents.find(({ path }) => new URL(path, origin).pathname === '/en/search');
+    if (!entry) throw new Error('The Books search form did not reach the /en/search document');
+    expect(entry).toMatchObject({ method: 'GET', status: 307 });
+    const submittedFields = new URL(entry.path, origin).searchParams;
+    expect(submittedFields.getAll('q')).toEqual([marker]);
+    expect(submittedFields.getAll('type')).toEqual([subjects.book.type]);
+    expect(documents).toContainEqual({ boundary: 'document', method: 'GET', path: '/en', status: 200 });
+    await assertSearchResult(formSearch, subjects.book, marker);
     stage('Books search', {
-      url: `${formSearchAddress.pathname}${formSearchAddress.search}`,
-      type: formSearchAddress.searchParams.get('type'),
+      url: formSearchUrl,
+      query: marker,
+      type: subjects.book.type,
+      documents,
       fixtureIdentity: { id: subjects.book.id, type: subjects.book.type },
       nativeDefaultHits: fixture.search.subjects.map(({ id, type }) => ({ id, type })),
     });
@@ -436,7 +482,12 @@ async function runBookCatalogueJourney(): Promise<void> {
 
   // Keep the Book's Library popup for the write after checking Back on its Search tab.
   const { readerUrl: bookReaderUrl, shelf: bookShelf } = await openReaderShelf(formSearch, subjects.book, true);
-  const searches = [await returnToSearch(formSearch, subjects.book, marker)];
+  const searches = [await returnToSearch(formSearch, subjects.book, marker, formSearchUrl)];
+  const panel = formSearch.locator('[data-search-overlay-panel]');
+  await panel.getByRole('button', { name: 'Close search', exact: true }).click();
+  await browserExpect(formSearch).toHaveURL(new URL('/en', origin).href);
+  await browserExpect(panel).toHaveCount(0);
+  stage('Books search overlay closed', { url: new URL(formSearch.url()).pathname });
   await formSearch.close();
 
   await browserExpect(bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` })).toBeVisible();
@@ -477,7 +528,7 @@ async function runBookCatalogueJourney(): Promise<void> {
 
   await bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` }).click();
   await bookShelf.getByRole('menuitem', { name: 'Open subject page', exact: true }).click();
-  await bookShelf.waitForURL((url) => decodeURIComponent(url.pathname).includes(subjects.book.id), {
+  await bookShelf.waitForURL((url) => url.pathname.startsWith(subjectPathPrefix(subjects.book.id)), {
     waitUntil: 'domcontentloaded',
   });
   await pageReady(bookShelf, 'Library return to Book detail');
@@ -509,11 +560,12 @@ async function runBookCatalogueJourney(): Promise<void> {
     expect(await browse.getAttribute('target')).toBe('_blank');
     const href = await browse.getAttribute('href');
     expect(href).toBeTruthy();
-    expect(exactType(new URL(href!, stack.web).href)).toBe(type);
-    const browsePage = await openNewTabFromLink(books, browse, `released-type browse ${type}`);
-    const browseAddress = new URL(browsePage.url());
+    const browseAddress = new URL(href!, stack.web);
     expect(browseAddress.pathname).toBe('/en/search');
-    expect(browseAddress.searchParams.get('type')).toBe(type);
+    expect(browseAddress.searchParams.getAll('type')).toEqual([type]);
+    const browsePage = await openNewTabFromLink(books, browse, `released-type browse ${type}`);
+    assertSearchAddress(browsePage.url(), type);
+    // A fresh typed GET through the Browse destination keeps the HTTP check at the document boundary.
     browseAddress.searchParams.set('q', marker);
     const queryResponse = await browsePage.goto(browseAddress.href, { waitUntil: 'domcontentloaded' });
     if (queryResponse?.status() !== 200)
@@ -521,17 +573,19 @@ async function runBookCatalogueJourney(): Promise<void> {
     await pageReady(browsePage, `canonical Search for ${type}`);
     const subject =
       type === 'schema:Book' ? subjects.book : type === 'schema:BookSeries' ? subjects.series : subjects.edition;
-    await assertSearchResult(browsePage, subject);
+    const searchUrl = assertSearchAddress(browsePage.url(), type, marker);
+    await assertSearchResult(browsePage, subject, marker);
     stage('released-type Search', {
       type,
-      url: `${browseAddress.pathname}${browseAddress.search}`,
+      url: searchUrl,
+      query: marker,
       identity: { id: subject.id, type: subject.type },
       response: queryResponse.status(),
     });
     if (type !== 'schema:Book') {
       const { shelf } = await openReaderShelf(browsePage, subject);
       await shelf.close();
-      searches.push(await returnToSearch(browsePage, subject, marker));
+      searches.push(await returnToSearch(browsePage, subject, marker, searchUrl));
     }
     await browsePage.close();
   }
