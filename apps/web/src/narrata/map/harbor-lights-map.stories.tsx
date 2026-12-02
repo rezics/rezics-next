@@ -281,7 +281,7 @@ export const DenseMapWalk: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await page.findByRole('option', { name: stormSignalTitle[0] }));
     const dialog = within(await page.findByRole('dialog', { name: stormSignalTitle[0] }));
-    await expect(await dialog.findByText('Go back for the runner')).toBeVisible();
+    await waitFor(() => expect(dialog.getByText('Go back for the runner')).toBeVisible());
     await userEvent.click(dialog.getByRole('button', { name: 'Close details' }));
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'My storm route' }));
