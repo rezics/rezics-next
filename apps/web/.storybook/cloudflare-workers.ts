@@ -1,5 +1,11 @@
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
-import { requestForStory, storyAccountId, storyServerOrigin, storySessionCsrfToken } from './react-start';
+import {
+  requestForStory,
+  runStorySessionReadFixture,
+  storyAccountId,
+  storyServerOrigin,
+  storySessionCsrfToken,
+} from './react-start';
 import { storyKernelOrigin as kernelOrigin } from './kernel-origin';
 const runtime = globalThis as typeof globalThis & { __rezicsStoryFetchInstalled?: boolean };
 
@@ -37,7 +43,10 @@ if (typeof window !== 'undefined' && !runtime.__rezicsStoryFetchInstalled) {
 }
 
 const session = {
-  signedIn: async () => ({ signedIn: true, subject: storyAccountId(), csrfToken: storySessionCsrfToken() }),
+  signedIn: async () => {
+    runStorySessionReadFixture();
+    return { signedIn: true, subject: storyAccountId(), csrfToken: storySessionCsrfToken() };
+  },
   credentialIfFresh: async () => ({
     status: 'active' as const,
     accessToken: 'recorded-story-token',

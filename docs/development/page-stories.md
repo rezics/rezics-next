@@ -106,7 +106,19 @@ The published catalogue at `97a23d0e409` indexed all eleven entries. Browser acc
 | Web `/library/insights`, open a genuine empty year, retry the private overview and withhold it after refusal | apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#OpenEmptyYear, apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#RetryRead, apps/web/src/stories/library/reading/reading-insights-route.stories.tsx#DeniedReader | `pages-library-reading-insights-route--open-empty-year`, `pages-library-reading-insights-route--retry-read`, `pages-library-reading-insights-route--denied-reader` |
 | Auth `/device`, signed-out return, explicit approval, missing platform grant and recovery from a stale review | apps/auth/src/stories/account/security/device-authorization.stories.tsx#SignedOut, apps/auth/src/stories/account/security/device-authorization.stories.tsx#GrantedApproval, apps/auth/src/stories/account/security/device-authorization.stories.tsx#MissingGrant, apps/auth/src/stories/account/security/device-authorization.stories.tsx#StaleReviewRecovery | `pages-account-device-authorization--signed-out`, `pages-account-device-authorization--granted-approval`, `pages-account-device-authorization--missing-grant`, `pages-account-device-authorization--stale-review-recovery` |
 
-These stories use synthetic account responses. Build and browser acceptance are pending.
+These stories use synthetic account responses. The published catalogue at `30ea08f445ef` indexed all ten
+new entries and retained the seven Check-in IDs. Browser acceptance is pending.
+
+## Exact Collection sharing and installed Settings recovery
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Web `/collections/$id/members/$memberId`, copy and return to one occurrence among duplicates, with concealed missing and restricted addresses | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#ReadExactOccurrence, apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#MissingOccurrence, apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#RestrictedCollection | `pages-collection-exact-member-share--read-exact-occurrence`, `pages-collection-exact-member-share--missing-occurrence`, `pages-collection-exact-member-share--restricted-collection` |
+| Shared `/settings#account`, recover the initial session read and recheck the session after an unconfirmed sign-out POST | apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#RetryInitialSession, apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#ReviewSessionAfterSignOutPost | `pages-account-settings-installed-recovery--retry-initial-session`, `pages-account-settings-installed-recovery--review-session-after-sign-out-post` |
+
+Collection requests use a synthetic fixture at the anonymous point-read boundary. Settings uses the installed
+session guard and recovery control. The sign-out story captures the native form submission in the iframe.
+Browser acceptance, including the full sign-out redirect, is pending.
 
 ## Subject Sources visit
 
