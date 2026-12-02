@@ -4,6 +4,9 @@ import type { CompositionDocument } from './registry.ts';
 /** The closed list of subject views, in the order a page offers them. */
 export const VIEWS = [
   'overview',
+  'gallery',
+  'requirements',
+  'releases',
   'editions',
   'contents',
   'characters',

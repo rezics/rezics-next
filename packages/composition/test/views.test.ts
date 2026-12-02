@@ -88,6 +88,9 @@ test('the views a page defines are those of any template in the order, in the do
   expect(definedViews(value, { type: 'schema:Recipe' })).toEqual(['overview', 'details']);
   expect(VIEWS).toEqual([
     'overview',
+    'gallery',
+    'requirements',
+    'releases',
     'editions',
     'contents',
     'characters',

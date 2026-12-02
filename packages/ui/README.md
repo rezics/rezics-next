@@ -535,6 +535,16 @@ The variant and placeholder code lives in `media-image-sources.ts`, so `Cover` c
 
 The content-owned `NativeDocumentImage` keeps its wrapper where derivative failure must stay bound to the native `id` plus digest identity and hide source credit when no derivative remains available. A changed `id` or digest clears that failure and remounts the admitted image so stale errors cannot suppress or reuse it.
 
+## Gallery
+
+Use `Gallery` from `@rezics/ui/gallery` for explicitly selected images and external videos. The caller provides the
+permitted entries, localized labels, image renderer and credit. A labeled native selector and Previous/Next buttons
+move within the admitted entries. Each selection mounts one image or video. The image renderer keeps its owning
+media disclosure and retry. A video loads after the reader chooses Load video. The player reports provider errors
+and startup timeouts, offers retry and retains the source link. A safe HTTPS source without inline playback uses a
+labeled outbound action. The layout stacks the media and controls on phones and places the controls beside the
+media on wider screens. Review `Media/Gallery` in Storybook.
+
 ## Entity picker
 
 `EntityPicker` chooses subjects by searching. Import it from `@rezics/ui/entity-picker`. The site passes `search(text, signal)`, which resolves `{ id, title, types, typeLabel, year?, cover }[]`, and the `src` builder `Cover` needs.

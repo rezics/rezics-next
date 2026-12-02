@@ -14,7 +14,9 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import type { typeFrame as TypeFrame } from '../../subject/definitions';
 import { validatePageBoard, validatePageRealm, validatePageNode, validateViewCursor } from './view-cursor';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
-import { subjectRead } from './subject-read';
+import { subjectBody, subjectRead } from './subject-read';
+import { composedSubjectRead } from '../catalogue/music-reader';
+import { readSoftwareCurrentRelease, softwareApplicationType } from '../catalogue/software-releases/model';
 import { isRecord } from './shared';
 import type { SubjectPageData } from './page-model';
 import { loadContextSubject } from './context-subject';
@@ -146,7 +148,32 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
           data.realm === undefined && authorization === undefined && cardLocale !== undefined
             ? projectShareCardPage(enriched, { id: data.id, locale: cardLocale })
             : undefined;
-        const composed = await withComposedCommunity(client, enriched, signal);
+        const software =
+          enriched.kind === 'page' &&
+          !enriched.page.account &&
+          (data.view === undefined || data.view === 'overview') &&
+          subject?.subject.type === softwareApplicationType
+            ? subjectBody(enriched.page)
+            : undefined;
+        const softwareDefinitions = enriched.kind === 'page' ? enriched.page.catalogue?.definitions : undefined;
+        const [composed, softwareCurrent] = await Promise.all([
+          withComposedCommunity(client, enriched, signal),
+          software && softwareDefinitions
+            ? readWithin(
+                (currentSignal) =>
+                  readSoftwareCurrentRelease(client, composedSubjectRead(software), softwareDefinitions, data.locale, {
+                    ...(authorization ? { headers: { authorization } } : {}),
+                    signal: currentSignal,
+                  }),
+                signal,
+                3_000,
+              ).catch(() => {
+                assertSubjectPageReadActive(signal);
+                return { state: 'unavailable' as const };
+              })
+            : undefined,
+        ]);
+        if (softwareCurrent && composed.kind === 'page') composed.page.softwareCurrent = softwareCurrent;
         return { ...composed, shareCard };
       };
       const [composed, frame] = await Promise.all([

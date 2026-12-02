@@ -1,0 +1,14 @@
+properties:
+  rezics:galleryImage: '圖庫圖片'
+  rezics:galleryVideo: '圖庫影片'
+  rezics:galleryImagePurpose: '圖片用途'
+  rezics:galleryVideoPurpose: '影片用途'
+  rezics:galleryCaption: '媒體說明'
+  rezics:galleryCredit: '影片署名'
+propertyDescriptions:
+  rezics:galleryImage: '選入此圖庫的已上傳圖片。署名及授權資訊記錄在媒體項目中。'
+  rezics:galleryVideo: '選入此圖庫的外部影片的公開觀看網址。'
+  rezics:galleryImagePurpose: '圖片用於呈現螢幕內容時，請選用 screenshot。'
+  rezics:galleryVideoPurpose: '影片用作作品預告時，請選用 trailer。'
+  rezics:galleryCaption: '以指定語言簡要描述這張圖片或這段影片。'
+  rezics:galleryCredit: '外部影片的署名資訊。請將依據記錄在該陳述的參考資料中。'

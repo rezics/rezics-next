@@ -23,6 +23,8 @@ import { CatalogueFileReaderOverview, CatalogueFileReturnLink } from '../catalog
 import { catalogueFileSourceId, fileEvidenceAt } from '../catalogue/catalogue-file-reader/navigation';
 import { isScreenType } from '../catalogue/screen-profile';
 import { composedSubjectRead } from '../catalogue/music-reader';
+import { projectSoftwareFacts } from '../catalogue/software-releases/model';
+import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
 import { MusicAlbumOverview } from '../catalogue/music-reader-view';
 import { MusicReleaseOverview } from '../catalogue/music-release-reader/entry';
 import { musicReleaseEntry } from '../catalogue/music-release-reader/model';
@@ -67,6 +69,8 @@ import { DefaultReaderProvider } from '../../shell/current-reading';
 import { WorkRatings } from './work-ratings';
 import { WorkRatingSourcesProvider } from './work-rating-sources';
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -160,10 +164,22 @@ import type {
 function FramedIdentity() {
   return null;
 }
+const SoftwareSummaryContext = createContext<{ id: string; facts: ReactNode } | undefined>(undefined);
+
+function SummaryWithSoftwareFacts(props: Record<string, unknown>) {
+  const software = useContext(SoftwareSummaryContext);
+  return (
+    <>
+      <dataComponents.Summary {...props} />
+      {software?.id === props.id ? software?.facts : null}
+    </>
+  );
+}
+
 function createPageComponents() {
   // Candidate value readers can enter through data -> overview -> community -> subject.
   // Resolve the registries on first render, after that import cycle has initialized.
-  const page = { ...layoutComponents, ...dataComponents };
+  const page = { ...layoutComponents, ...dataComponents, Summary: SummaryWithSoftwareFacts };
   return { page, framed: { ...page, SubjectHeader: FramedIdentity, AccountIdentity: FramedIdentity } };
 }
 let componentSets: ReturnType<typeof createPageComponents> | undefined;
@@ -859,6 +875,32 @@ export function SubjectPage({
       ? editionTranslatorScope(literarySubject, page.catalogue, realm, page.context)
       : undefined;
   const publicationReader = reader ?? defaultReader;
+  const softwareFacts =
+    overview && !page.account && read && releasedDefinitions
+      ? projectSoftwareFacts(composedSubjectRead(read), releasedDefinitions, locale)
+      : undefined;
+  const softwareHistoryHref =
+    softwareFacts?.kind === 'application' && read && page.views?.includes('releases')
+      ? contextHref(
+          subjectUrlForView(
+            subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale),
+            'releases',
+          ),
+          realm,
+        )
+      : undefined;
+  const softwareOverviewFacts =
+    softwareFacts?.kind === 'application' ? (
+      <SoftwareApplicationFacts
+        fields={softwareFacts}
+        current={page.softwareCurrent}
+        historyHref={softwareHistoryHref}
+        locale={locale}
+        realm={realm}
+      />
+    ) : softwareFacts?.kind === 'release' ? (
+      <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} />
+    ) : null;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
       ? recipePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
@@ -1198,6 +1240,9 @@ export function SubjectPage({
   ]);
   const CompositionRoot = readingOverview ? BookOverviewRoot : PageRoot;
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
+  const softwareSummary = softwareOverviewFacts
+    ? composition.remaining.content.find(({ type }) => type === 'Summary')?.props.id
+    : undefined;
   const readingParts = useMemo(() => readingOverviewParts(composition.remaining), [composition.remaining]);
   const peopleParts = useMemo(() => peopleOverviewParts(composition.remaining), [composition.remaining]);
   const contextAndNames = (
@@ -1819,12 +1864,17 @@ export function SubjectPage({
                             )}
                           </BookOverviewSections>
                         ) : (
-                          <CompositionRender
-                            document={composition.remaining}
-                            definitions={pageDefinitions}
-                            components={pageComponents(framed)}
-                            root={CompositionRoot}
-                          />
+                          <SoftwareSummaryContext.Provider
+                            value={softwareSummary ? { id: softwareSummary, facts: softwareOverviewFacts } : undefined}
+                          >
+                            {!softwareSummary && softwareOverviewFacts}
+                            <CompositionRender
+                              document={composition.remaining}
+                              definitions={pageDefinitions}
+                              components={pageComponents(framed)}
+                              root={CompositionRoot}
+                            />
+                          </SoftwareSummaryContext.Provider>
                         )}
                       </SubjectCommunityVerificationContext.Provider>
                     </SubjectCommunityContext.Provider>

@@ -70,6 +70,7 @@ export type {
   TemplateTarget,
 } from './profile.ts';
 export { isView, VIEWS, type View, type ViewDocuments } from './views.ts';
+export { isCatalogueDetailViewDocument, resolveCatalogueSubjectView } from './catalogue-detail-views.ts';
 export {
   MAX_PROFILE_BYTES,
   MAX_PROFILE_TEMPLATES,

@@ -49,6 +49,9 @@ import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pag
 
 const viewLabel = {
   overview: () => m.subject_overview(),
+  gallery: () => m.subject_gallery(),
+  requirements: () => m.subject_requirements(),
+  releases: () => m.subject_releases(),
   editions: () => m.subject_editions(),
   contents: () => m.subject_contents(),
   characters: () => m.subject_characters(),

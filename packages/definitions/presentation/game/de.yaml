@@ -3,6 +3,14 @@ types:
   wd:Q20631656: 'Release'
   wd:Q209163: 'Add-on'
 properties:
+  rezics:gameMinimumSystemRequirements: "Mindestanforderungen"
+  rezics:gameRecommendedSystemRequirements: "Empfohlene Systemanforderungen"
+  rezics:gameRequirementOperatingSystem: "Betriebssystem"
+  rezics:gameRequirementArchitecture: "Architektur"
+  rezics:gameRequirementProcessor: "Prozessor"
+  rezics:gameRequirementGraphics: "Grafik"
+  rezics:gameRequirementMemory: "Arbeitsspeicher"
+  rezics:gameRequirementStorage: "Speicherplatz"
   schema:gamePlatform: Spielplattform
   schema:gtin: GTIN
   wdt:P2899: Mindestalter

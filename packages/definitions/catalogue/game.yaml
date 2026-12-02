@@ -13,6 +13,7 @@ default_range: string
 imports:
   - linkml:types
   - core
+  - gallery
   - book
   - classification
   - anime
@@ -25,6 +26,8 @@ classes:
       Shared video game work fields; source identifiers are declared on concrete profiles.
       Sources: https://schema.org/VideoGame and https://www.wikidata.org/wiki/Q7889.
     slots:
+      - galleryImage
+      - galleryVideo
       - stylisticallyComparableTo
       - alternateName
       - creativeWorkStatus
@@ -81,6 +84,8 @@ classes:
       - developer
       - exampleOfWork
       - gamePlatform
+      - gameMinimumSystemRequirements
+      - gameRecommendedSystemRequirements
       - gtin
       - image
       - name
@@ -173,6 +178,8 @@ classes:
     exact_mappings:
       - wd:Q209163
     slots:
+      - galleryImage
+      - galleryVideo
       - bangumiSubjectId
       - alternateName
       - gamePlatform
@@ -235,6 +242,74 @@ slots:
       inverse: rezics:gameOnPlatform
       relation_order: name
       qualifiers: inLanguage
+  gameMinimumSystemRequirements:
+    slot_uri: rezics:gameMinimumSystemRequirements
+    description: >-
+      A published minimum system configuration for this exact release on the named platform.
+      Component qualifiers and citations describe this configuration together.
+    range: Concept
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      inverse: none
+      relation_order: name
+      qualifiers: gameRequirementOperatingSystem gameRequirementArchitecture gameRequirementProcessor gameRequirementGraphics gameRequirementMemory gameRequirementStorage
+  gameRecommendedSystemRequirements:
+    slot_uri: rezics:gameRecommendedSystemRequirements
+    description: >-
+      A published recommended system configuration for this exact release on the named platform.
+      Component qualifiers and citations describe this configuration together.
+    range: Concept
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      inverse: none
+      relation_order: name
+      qualifiers: gameRequirementOperatingSystem gameRequirementArchitecture gameRequirementProcessor gameRequirementGraphics gameRequirementMemory gameRequirementStorage
+  gameRequirementOperatingSystem:
+    slot_uri: rezics:gameRequirementOperatingSystem
+    description: An explicitly identified operating system or version required by this configuration.
+    range: Concept
+    annotations:
+      datatype: wikibase-item
+  gameRequirementArchitecture:
+    slot_uri: rezics:gameRequirementArchitecture
+    description: An explicitly identified processor architecture required by this configuration.
+    range: Concept
+    annotations:
+      datatype: wikibase-item
+  gameRequirementProcessor:
+    slot_uri: rezics:gameRequirementProcessor
+    description: An explicitly identified processor, model or family named in this configuration.
+    range: Concept
+    annotations:
+      datatype: wikibase-item
+  gameRequirementGraphics:
+    slot_uri: rezics:gameRequirementGraphics
+    description: An explicitly identified graphics processor, model or family named in this configuration.
+    range: Concept
+    annotations:
+      datatype: wikibase-item
+  gameRequirementMemory:
+    slot_uri: rezics:gameRequirementMemory
+    description: The stated system memory in bytes, without assumptions about ambiguous source units.
+    range: decimal
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: wd:Q8799
+      minimum_exclusive: true
+  gameRequirementStorage:
+    slot_uri: rezics:gameRequirementStorage
+    description: The stated storage space in bytes, without assumptions about ambiguous source units.
+    range: decimal
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: wd:Q8799
+      minimum_exclusive: true
   gtin:
     slot_uri: schema:gtin
     description: Global Trade Item Number for the release.

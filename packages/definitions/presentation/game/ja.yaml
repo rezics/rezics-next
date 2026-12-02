@@ -3,6 +3,14 @@ types:
   wd:Q20631656: 'リリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  rezics:gameMinimumSystemRequirements: "最低動作環境"
+  rezics:gameRecommendedSystemRequirements: "推奨動作環境"
+  rezics:gameRequirementOperatingSystem: "オペレーティングシステム"
+  rezics:gameRequirementArchitecture: "アーキテクチャ"
+  rezics:gameRequirementProcessor: "プロセッサー"
+  rezics:gameRequirementGraphics: "グラフィックス"
+  rezics:gameRequirementMemory: "メモリー"
+  rezics:gameRequirementStorage: "ストレージ"
   schema:gamePlatform: ゲームプラットフォーム
   schema:gtin: GTIN
   wdt:P2899: 下限年齢

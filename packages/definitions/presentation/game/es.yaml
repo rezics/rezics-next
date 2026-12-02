@@ -3,6 +3,14 @@ types:
   wd:Q20631656: 'versión'
   wd:Q209163: 'complemento'
 properties:
+  rezics:gameMinimumSystemRequirements: "Requisitos mínimos del sistema"
+  rezics:gameRecommendedSystemRequirements: "Requisitos recomendados del sistema"
+  rezics:gameRequirementOperatingSystem: "Sistema operativo"
+  rezics:gameRequirementArchitecture: "Arquitectura"
+  rezics:gameRequirementProcessor: "Procesador"
+  rezics:gameRequirementGraphics: "Gráficos"
+  rezics:gameRequirementMemory: "Memoria"
+  rezics:gameRequirementStorage: "Almacenamiento"
   schema:gamePlatform: plataforma de juego
   schema:gtin: GTIN
   wdt:P2899: edad mínima

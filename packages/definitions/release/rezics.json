@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.14"
+    "version": "1.0.15"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -151,6 +151,8 @@
         "rezics:crossMediaCounterpart",
         "rezics:editionCounterpart",
         "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -328,6 +330,8 @@
         "rezics:crossMediaCounterpart",
         "rezics:editionCounterpart",
         "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -436,6 +440,8 @@
         "rezics:crossMediaCounterpart",
         "rezics:editionCounterpart",
         "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -545,6 +551,8 @@
         "rezics:crossMediaCounterpart",
         "rezics:editionCounterpart",
         "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -1324,48 +1332,6 @@
         "zh-Hant": "由 AniDB 識別並與其發佈的檔案關聯的來源群組。其身分與各檔案及出版發行版分開保留。"
       }
     },
-    "schema:SoftwareApplication": {
-      "iri": "http://schema.org/SoftwareApplication",
-      "labels": {
-        "de": "Softwareanwendung",
-        "en": "software application",
-        "es": "aplicación de software",
-        "fr": "application logicielle",
-        "ja": "ソフトウェアアプリケーション",
-        "ko": "소프트웨어 애플리케이션",
-        "zh-Hans": "软件应用程序",
-        "zh-Hant": "軟體應用程式"
-      },
-      "mappings": [
-        "wd:Q166142"
-      ],
-      "bases": [
-        "schema:Thing"
-      ],
-      "properties": [
-        "schema:image",
-        "schema:name",
-        "schema:sameAs",
-        "schema:url"
-      ],
-      "facets": [],
-      "coverRatio": "5:7",
-      "listPresentation": {
-        "imageAspect": "portrait",
-        "keyFacts": []
-      },
-      "schemaOrgType": "https://schema.org/SoftwareApplication",
-      "descriptions": {
-        "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
-        "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
-        "es": "Una aplicación identificable, como un lector; las obras de videojuegos y sus lanzamientos tienen tipos propios.",
-        "fr": "Une application identifiable, comme un logiciel de lecture ; les jeux et leurs éditions ont des types distincts.",
-        "ja": "閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。",
-        "ko": "독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.",
-        "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
-        "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
-      }
-    },
     "wd:Q2620972": {
       "iri": "http://www.wikidata.org/entity/Q2620972",
       "labels": {
@@ -1462,6 +1428,8 @@
         "rezics:crossMediaCounterpart",
         "rezics:editionCounterpart",
         "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -1571,6 +1539,8 @@
         "rezics:crossMediaCounterpart",
         "rezics:editionCounterpart",
         "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -1663,6 +1633,8 @@
       "mappings": [],
       "bases": [],
       "properties": [
+        "rezics:gameMinimumSystemRequirements",
+        "rezics:gameRecommendedSystemRequirements",
         "rezics:releaseSupersedes",
         "schema:alternateName",
         "schema:author",
@@ -2260,6 +2232,86 @@
         "zh-Hant": "具名稱的創作作品系列，可包含非虛構或不同媒介作品；個人策劃的清單屬於收藏集。"
       }
     },
+    "schema:SoftwareApplication": {
+      "iri": "http://schema.org/SoftwareApplication",
+      "labels": {
+        "de": "Softwareanwendung",
+        "en": "software application",
+        "es": "aplicación de software",
+        "fr": "application logicielle",
+        "ja": "ソフトウェアアプリケーション",
+        "ko": "소프트웨어 애플리케이션",
+        "zh-Hans": "软件应用程序",
+        "zh-Hant": "軟體應用程式"
+      },
+      "mappings": [
+        "wd:Q166142"
+      ],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:currentSoftwareRelease",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
+        "rezics:softwareLicense",
+        "schema:image",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url"
+      ],
+      "facets": [],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": []
+      },
+      "schemaOrgType": "https://schema.org/SoftwareApplication",
+      "descriptions": {
+        "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
+        "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
+        "es": "Una aplicación identificable, como un lector; las obras de videojuegos y sus lanzamientos tienen tipos propios.",
+        "fr": "Une application identifiable, comme un logiciel de lecture ; les jeux et leurs éditions ont des types distincts.",
+        "ja": "閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。",
+        "ko": "독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.",
+        "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
+        "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
+      }
+    },
+    "rezics:SoftwareRelease": {
+      "iri": "https://rezics.com/vocab/SoftwareRelease",
+      "labels": {
+        "de": "Softwareveröffentlichung",
+        "en": "software release",
+        "es": "lanzamiento de software",
+        "fr": "version logicielle",
+        "ja": "ソフトウェアリリース",
+        "ko": "소프트웨어 출시판",
+        "zh-Hans": "软件发行版",
+        "zh-Hant": "軟體發行版"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:releaseOfSoftware",
+        "rezics:softwareLicense",
+        "schema:datePublished",
+        "schema:image",
+        "schema:name",
+        "schema:sameAs",
+        "schema:softwareVersion",
+        "schema:url"
+      ],
+      "facets": [],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": []
+      },
+      "schemaOrgType": "https://schema.org/Thing"
+    },
     "wd:Q689445": {
       "iri": "http://www.wikidata.org/entity/Q689445",
       "labels": {
@@ -2288,6 +2340,8 @@
         "rezics:crossMediaCounterpart",
         "rezics:editionCounterpart",
         "rezics:expansionCounterpart",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -8312,6 +8366,224 @@
         "zh-Hant": "具署名的配音者，可用角色限定詞指明所飾演的角色。"
       }
     },
+    "rezics:galleryCaption": {
+      "iri": "https://rezics.com/vocab/galleryCaption",
+      "labels": {
+        "de": "Bild- oder Videobeschreibung",
+        "en": "gallery caption",
+        "es": "descripción del elemento",
+        "fr": "légende du média",
+        "ja": "メディアの説明",
+        "ko": "미디어 설명",
+        "zh-Hans": "媒体说明",
+        "zh-Hant": "媒體說明"
+      },
+      "mappings": [],
+      "datatype": "monolingualtext",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "text",
+          "language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Eine kurze Beschreibung des Mediums in der angegebenen Sprache.",
+        "en": "A short description of the media in the stated language.",
+        "es": "Descripción breve del elemento en el idioma indicado.",
+        "fr": "Une courte description du média dans la langue indiquée.",
+        "ja": "指定した言語でメディアの内容を短く説明します。",
+        "ko": "지정한 언어로 미디어의 내용을 짧게 설명합니다.",
+        "zh-Hans": "用指定语言简要描述这张图片或这段视频。",
+        "zh-Hant": "以指定語言簡要描述這張圖片或這段影片。"
+      }
+    },
+    "rezics:galleryCredit": {
+      "iri": "https://rezics.com/vocab/galleryCredit",
+      "labels": {
+        "de": "Videoquellenangabe",
+        "en": "video credit",
+        "es": "créditos del vídeo",
+        "fr": "crédit de la vidéo",
+        "ja": "動画のクレジット",
+        "ko": "동영상 출처 표기",
+        "zh-Hans": "视频署名",
+        "zh-Hant": "影片署名"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500
+      },
+      "descriptions": {
+        "de": "Die Quellenangabe für das externe Video. Belege gehören in die Referenzen der Aussage.",
+        "en": "The attribution for the external video. Record its evidence in the statement references.",
+        "es": "Atribución del vídeo externo. Guarda las pruebas en las referencias de la afirmación.",
+        "fr": "L’attribution de la vidéo externe. Ajoutez les justificatifs aux références de l’affirmation.",
+        "ja": "外部動画のクレジットです。根拠は記述の出典に記録します。",
+        "ko": "외부 동영상의 출처 표기입니다. 근거는 진술의 출처에 기록합니다.",
+        "zh-Hans": "外部视频的署名信息。请将依据记录在该陈述的参考资料中。",
+        "zh-Hant": "外部影片的署名資訊。請將依據記錄在該陳述的參考資料中。"
+      }
+    },
+    "rezics:galleryImage": {
+      "iri": "https://rezics.com/vocab/galleryImage",
+      "labels": {
+        "de": "Galeriebild",
+        "en": "gallery image",
+        "es": "imagen de la galería",
+        "fr": "image de la galerie",
+        "ja": "ギャラリー画像",
+        "ko": "갤러리 이미지",
+        "zh-Hans": "画廊图片",
+        "zh-Hant": "圖庫圖片"
+      },
+      "mappings": [],
+      "datatype": "media",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:galleryCaption",
+        "rezics:galleryImagePurpose",
+        "rezics:spoilerLevel",
+        "schema:position"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$(?![\\s\\S])"
+      },
+      "descriptions": {
+        "de": "Ein hochgeladenes Bild für diese Galerie. Quellenangabe und Lizenz stehen im Medieneintrag.",
+        "en": "An uploaded image selected for this gallery. Its media record supplies the credit and licence.",
+        "es": "Imagen subida para esta galería. Los créditos y la licencia se guardan en el registro multimedia.",
+        "fr": "Une image téléversée pour cette galerie. Le crédit et la licence figurent dans la fiche du média.",
+        "ja": "このギャラリーに掲載するアップロード済みの画像です。クレジットとライセンスはメディアに記録します。",
+        "ko": "이 갤러리에 넣을 업로드 이미지입니다. 출처 표기와 라이선스는 미디어에 기록합니다.",
+        "zh-Hans": "选入此画廊的已上传图片。署名和许可信息记录在媒体条目中。",
+        "zh-Hant": "選入此圖庫的已上傳圖片。署名及授權資訊記錄在媒體項目中。"
+      }
+    },
+    "rezics:galleryImagePurpose": {
+      "iri": "https://rezics.com/vocab/galleryImagePurpose",
+      "labels": {
+        "de": "Bildzweck",
+        "en": "image purpose",
+        "es": "función de la imagen",
+        "fr": "rôle de l’image",
+        "ja": "画像の用途",
+        "ko": "이미지 용도",
+        "zh-Hans": "图片用途",
+        "zh-Hant": "圖片用途"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^screenshot$"
+      },
+      "descriptions": {
+        "de": "Wähle screenshot für ein Bild des Bildschirminhalts.",
+        "en": "Use screenshot when the image shows what appears on screen.",
+        "es": "Usa screenshot si la imagen muestra lo que aparece en la pantalla.",
+        "fr": "Choisissez screenshot pour une image qui montre le contenu affiché à l’écran.",
+        "ja": "画面の表示内容を撮った画像には screenshot を指定します。",
+        "ko": "화면에 표시된 내용을 담은 이미지에는 screenshot을 사용합니다.",
+        "zh-Hans": "图片用于展示屏幕上的内容时，请选用 screenshot。",
+        "zh-Hant": "圖片用於呈現螢幕內容時，請選用 screenshot。"
+      }
+    },
+    "rezics:galleryVideo": {
+      "iri": "https://rezics.com/vocab/galleryVideo",
+      "labels": {
+        "de": "Galerievideo",
+        "en": "gallery video",
+        "es": "vídeo de la galería",
+        "fr": "vidéo de la galerie",
+        "ja": "ギャラリー動画",
+        "ko": "갤러리 동영상",
+        "zh-Hans": "画廊视频",
+        "zh-Hant": "圖庫影片"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:galleryCaption",
+        "rezics:galleryCredit",
+        "rezics:galleryVideoPurpose",
+        "rezics:spoilerLevel",
+        "schema:position"
+      ],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "Die öffentliche Wiedergabeadresse eines externen Videos in dieser Galerie.",
+        "en": "The public watch URL of an external video selected for this gallery.",
+        "es": "Dirección pública de reproducción de un vídeo externo elegido para esta galería.",
+        "fr": "L’adresse publique de visionnage d’une vidéo externe choisie pour cette galerie.",
+        "ja": "このギャラリーに掲載する外部動画の公開視聴 URL です。",
+        "ko": "이 갤러리에 넣을 외부 동영상의 공개 시청 주소입니다.",
+        "zh-Hans": "选入此画廊的外部视频的公开播放地址。",
+        "zh-Hant": "選入此圖庫的外部影片的公開觀看網址。"
+      }
+    },
+    "rezics:galleryVideoPurpose": {
+      "iri": "https://rezics.com/vocab/galleryVideoPurpose",
+      "labels": {
+        "de": "Videozweck",
+        "en": "video purpose",
+        "es": "función del vídeo",
+        "fr": "rôle de la vidéo",
+        "ja": "動画の用途",
+        "ko": "동영상 용도",
+        "zh-Hans": "视频用途",
+        "zh-Hant": "影片用途"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^trailer$"
+      },
+      "descriptions": {
+        "de": "Wähle trailer, wenn das Video eine Vorschau auf das Werk ist.",
+        "en": "Use trailer when the video is a preview of the work.",
+        "es": "Usa trailer cuando el vídeo sea un avance de la obra.",
+        "fr": "Choisissez trailer si la vidéo est une bande-annonce de l’œuvre.",
+        "ja": "作品の予告編には trailer を指定します。",
+        "ko": "작품의 예고편인 동영상에는 trailer를 사용합니다.",
+        "zh-Hans": "视频用作作品预告时，请选用 trailer。",
+        "zh-Hant": "影片用作作品預告時，請選用 trailer。"
+      }
+    },
     "wdt:P2899": {
       "iri": "http://www.wikidata.org/prop/direct/P2899",
       "labels": {
@@ -8530,6 +8802,45 @@
         "zh-Hant": "此作品或發行版所接續的前一部作品或前一發行版。"
       }
     },
+    "rezics:gameMinimumSystemRequirements": {
+      "iri": "https://rezics.com/vocab/gameMinimumSystemRequirements",
+      "labels": {
+        "de": "Mindestanforderungen",
+        "en": "minimum system requirements",
+        "es": "Requisitos mínimos del sistema",
+        "fr": "Configuration minimale",
+        "ja": "最低動作環境",
+        "ko": "최소 시스템 요구 사항",
+        "zh-Hans": "最低系统要求",
+        "zh-Hant": "最低系統需求"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:gameRequirementArchitecture",
+        "rezics:gameRequirementGraphics",
+        "rezics:gameRequirementMemory",
+        "rezics:gameRequirementOperatingSystem",
+        "rezics:gameRequirementProcessor",
+        "rezics:gameRequirementStorage"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "classification",
+        "order": "name",
+        "inverse": "none"
+      },
+      "targets": [
+        "skos:Concept"
+      ],
+      "descriptions": {
+        "en": "Name the platform for this exact release. Add the known components as qualifiers and cite the source."
+      }
+    },
     "schema:gamePlatform": {
       "iri": "http://schema.org/gamePlatform",
       "labels": {
@@ -8582,6 +8893,239 @@
         "zh-Hans": "游戏或发行版可运行的平台概念，可用语言限定词保留平台与语言的对应。",
         "zh-Hant": "遊戲或發行版可執行的平台概念，可用語言限定詞保留平台與語言的對應。"
       }
+    },
+    "rezics:gameRecommendedSystemRequirements": {
+      "iri": "https://rezics.com/vocab/gameRecommendedSystemRequirements",
+      "labels": {
+        "de": "Empfohlene Systemanforderungen",
+        "en": "recommended system requirements",
+        "es": "Requisitos recomendados del sistema",
+        "fr": "Configuration recommandée",
+        "ja": "推奨動作環境",
+        "ko": "권장 시스템 요구 사항",
+        "zh-Hans": "推荐系统要求",
+        "zh-Hant": "建議系統需求"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:gameRequirementArchitecture",
+        "rezics:gameRequirementGraphics",
+        "rezics:gameRequirementMemory",
+        "rezics:gameRequirementOperatingSystem",
+        "rezics:gameRequirementProcessor",
+        "rezics:gameRequirementStorage"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "classification",
+        "order": "name",
+        "inverse": "none"
+      },
+      "targets": [
+        "skos:Concept"
+      ],
+      "descriptions": {
+        "en": "Name the platform for this exact release. Add the known components as qualifiers and cite the source."
+      }
+    },
+    "rezics:gameRequirementArchitecture": {
+      "iri": "https://rezics.com/vocab/gameRequirementArchitecture",
+      "labels": {
+        "de": "Architektur",
+        "en": "architecture",
+        "es": "Arquitectura",
+        "fr": "Architecture",
+        "ja": "アーキテクチャ",
+        "ko": "아키텍처",
+        "zh-Hans": "架构",
+        "zh-Hant": "架構"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "targets": [
+        "skos:Concept"
+      ]
+    },
+    "rezics:gameRequirementGraphics": {
+      "iri": "https://rezics.com/vocab/gameRequirementGraphics",
+      "labels": {
+        "de": "Grafik",
+        "en": "graphics",
+        "es": "Gráficos",
+        "fr": "Carte graphique",
+        "ja": "グラフィックス",
+        "ko": "그래픽",
+        "zh-Hans": "图形",
+        "zh-Hant": "顯示晶片"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "targets": [
+        "skos:Concept"
+      ]
+    },
+    "rezics:gameRequirementMemory": {
+      "iri": "https://rezics.com/vocab/gameRequirementMemory",
+      "labels": {
+        "de": "Arbeitsspeicher",
+        "en": "memory",
+        "es": "Memoria",
+        "fr": "Mémoire vive",
+        "ja": "メモリー",
+        "ko": "메모리",
+        "zh-Hans": "内存",
+        "zh-Hant": "記憶體"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "unit": {
+            "enum": [
+              "http://www.wikidata.org/entity/Q8799"
+            ]
+          }
+        }
+      },
+      "units": [
+        "http://www.wikidata.org/entity/Q8799"
+      ],
+      "minimum": 0,
+      "minimumExclusive": true
+    },
+    "rezics:gameRequirementOperatingSystem": {
+      "iri": "https://rezics.com/vocab/gameRequirementOperatingSystem",
+      "labels": {
+        "de": "Betriebssystem",
+        "en": "operating system",
+        "es": "Sistema operativo",
+        "fr": "Système d’exploitation",
+        "ja": "オペレーティングシステム",
+        "ko": "운영 체제",
+        "zh-Hans": "操作系统",
+        "zh-Hant": "作業系統"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "targets": [
+        "skos:Concept"
+      ]
+    },
+    "rezics:gameRequirementProcessor": {
+      "iri": "https://rezics.com/vocab/gameRequirementProcessor",
+      "labels": {
+        "de": "Prozessor",
+        "en": "processor",
+        "es": "Procesador",
+        "fr": "Processeur",
+        "ja": "プロセッサー",
+        "ko": "프로세서",
+        "zh-Hans": "处理器",
+        "zh-Hant": "處理器"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "targets": [
+        "skos:Concept"
+      ]
+    },
+    "rezics:gameRequirementStorage": {
+      "iri": "https://rezics.com/vocab/gameRequirementStorage",
+      "labels": {
+        "de": "Speicherplatz",
+        "en": "storage",
+        "es": "Almacenamiento",
+        "fr": "Stockage",
+        "ja": "ストレージ",
+        "ko": "저장 공간",
+        "zh-Hans": "存储空间",
+        "zh-Hant": "儲存空間"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+          },
+          "unit": {
+            "enum": [
+              "http://www.wikidata.org/entity/Q8799"
+            ]
+          }
+        }
+      },
+      "units": [
+        "http://www.wikidata.org/entity/Q8799"
+      ],
+      "minimum": 0,
+      "minimumExclusive": true
     },
     "schema:gtin": {
       "iri": "http://schema.org/gtin",
@@ -9342,6 +9886,116 @@
         "ko": "이 시리즈가 게재된 잡지 같은 더 큰 창작 작품입니다.",
         "zh-Hans": "此系列所刊登于的更大创作作品，如杂志。",
         "zh-Hant": "此系列刊載於的更大創作作品，例如雜誌。"
+      }
+    },
+    "rezics:currentSoftwareRelease": {
+      "iri": "https://rezics.com/vocab/currentSoftwareRelease",
+      "labels": {
+        "de": "Aktuelle Veröffentlichung",
+        "en": "Current release",
+        "es": "Lanzamiento actual",
+        "fr": "Version actuelle",
+        "ja": "現在のリリース",
+        "ko": "현재 출시판",
+        "zh-Hans": "当前发行版",
+        "zh-Hant": "目前發行版"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "targets": [
+        "rezics:SoftwareRelease"
+      ]
+    },
+    "rezics:releaseOfSoftware": {
+      "iri": "https://rezics.com/vocab/releaseOfSoftware",
+      "labels": {
+        "de": "Anwendung",
+        "en": "Application",
+        "es": "Aplicación",
+        "fr": "Application",
+        "ja": "アプリケーション",
+        "ko": "애플리케이션",
+        "zh-Hans": "应用程序",
+        "zh-Hant": "應用程式"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "date",
+        "inverse": "rezics:softwareReleases",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Versionsverlauf",
+          "en": "Release history",
+          "es": "Historial de lanzamientos",
+          "fr": "Historique des versions",
+          "ja": "リリース履歴",
+          "ko": "출시 기록",
+          "zh-Hans": "发行历史",
+          "zh-Hant": "發行記錄"
+        }
+      },
+      "targets": [
+        "schema:SoftwareApplication"
+      ]
+    },
+    "rezics:softwareLicense": {
+      "iri": "https://rezics.com/vocab/softwareLicense",
+      "labels": {
+        "de": "Softwarelizenz",
+        "en": "Software license",
+        "es": "Licencia del software",
+        "fr": "Licence du logiciel",
+        "ja": "ソフトウェアのライセンス",
+        "ko": "소프트웨어 라이선스",
+        "zh-Hans": "软件许可证",
+        "zh-Hant": "軟體授權"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "schema:softwareVersion": {
+      "iri": "http://schema.org/softwareVersion",
+      "labels": {
+        "de": "Softwareversion",
+        "en": "Software version",
+        "es": "Versión del software",
+        "fr": "Version du logiciel",
+        "ja": "ソフトウェアのバージョン",
+        "ko": "소프트웨어 버전",
+        "zh-Hans": "软件版本",
+        "zh-Hant": "軟體版本"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       }
     },
     "wdt:P1889": {

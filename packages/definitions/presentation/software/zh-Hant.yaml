@@ -1,0 +1,9 @@
+types:
+  rezics:SoftwareRelease: '軟體發行版'
+properties:
+  rezics:releaseOfSoftware: '應用程式'
+  rezics:currentSoftwareRelease: '目前發行版'
+  schema:softwareVersion: '軟體版本'
+  rezics:softwareLicense: '軟體授權'
+inverseProperties:
+  rezics:releaseOfSoftware: '發行記錄'

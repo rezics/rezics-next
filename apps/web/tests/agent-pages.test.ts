@@ -117,6 +117,9 @@ const messages: PageMessages = {
 };
 const names: Record<View, string> = {
   overview: 'Overview',
+  gallery: 'Gallery',
+  requirements: 'System requirements',
+  releases: 'Releases',
   editions: 'Editions',
   contents: 'Contents',
   characters: 'Characters',
