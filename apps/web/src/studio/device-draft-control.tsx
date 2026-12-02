@@ -64,6 +64,13 @@ function DeviceDraftSelection({
   useEffect(() => visit?.connect(), [visit]);
 
   if (!granted && !visit) return null;
+  const displayedStatus = visit
+    ? selected.invalid
+      ? 'unavailable'
+      : selected.snapshotPending
+        ? 'saving'
+        : status
+    : status;
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!granted || visit || request.current || window.navigator.onLine === false) return;
@@ -173,7 +180,7 @@ function DeviceDraftSelection({
           </Button>
         </form>
       ) : null}
-      {status ? <p role="status">{copy[status]}</p> : null}
+      {displayedStatus ? <p role="status">{copy[displayedStatus]}</p> : null}
       {visit && status === 'unavailable' ? (
         <Button className="w-fit" variant="outline" onClick={visit.retry}>
           {copy.retry}
