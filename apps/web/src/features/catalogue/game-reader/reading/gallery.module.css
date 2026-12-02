@@ -1,20 +1,14 @@
-.stage [data-slot='gallery'] {
-  grid-template-columns: minmax(0, 1fr);
+.stage {
+  --game-media-band: 92px;
+  container-type: inline-size;
+  position: relative;
 }
 
-.stage [data-slot='gallery'] > div {
-  grid-column-start: 1;
+.stage:has(.controls) .frame:not(:has(picture:not([hidden]))) {
+  padding-block-end: var(--game-media-band);
 }
 
-.stage [data-slot='gallery'] > div:first-child:not([role='group']) {
-  grid-row-start: 2;
-}
-
-.stage [data-slot='gallery'] > div[role='group'] {
-  grid-row-start: 1;
-}
-
-.stage [data-slot='subject-artwork']:not(:has(img)) {
+.frame [data-slot='subject-artwork']:not(:has(picture:not([hidden]))) {
   display: grid;
   aspect-ratio: 16 / 9;
   place-content: center;
@@ -23,4 +17,91 @@
   background-color: var(--muted);
   padding-inline: 1rem;
   text-align: center;
+}
+
+.frame [data-slot='document-image'] {
+  margin-block: 0;
+}
+
+.frame [data-slot='document-image'] picture:not([hidden]) {
+  display: block;
+}
+
+.stage:has(.controls) [data-slot='document-image'] picture:not([hidden]) {
+  margin-block-end: var(--game-media-band);
+}
+
+.frame picture img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--muted);
+}
+
+.controls {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 56.25cqw;
+  padding-block: 4px 0;
+}
+
+.track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 8px) / 3.2);
+  gap: 4px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.choice.choice {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  background: var(--muted);
+}
+
+.choice[aria-pressed='true'] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.thumbnail,
+.thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.number {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-end: 4px;
+  border-radius: var(--radius);
+  padding-inline: 4px;
+  background-color: var(--background);
+  font-size: 0.65rem;
+}
+
+.navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 4px;
+}
+
+@media (min-width: 48rem) {
+  .stage {
+    --game-media-band: calc(100cqw * 0.081 + 30px);
+  }
+  .track {
+    grid-auto-columns: calc((100% - 24px) / 7);
+  }
 }

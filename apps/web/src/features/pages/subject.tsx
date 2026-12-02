@@ -1623,7 +1623,7 @@ export function SubjectPage({
                 softwareAfterAbout={software ? softwareOverviewFacts : undefined}
                 detailsHref={viewHref('details')}
                 gameLead={
-                  gameDescription && gameLeadText && gameLeadText.length <= 160
+                  gameDescription && gameLeadText && gameLeadText.length <= 320
                     ? { ...gameDescription, text: gameLeadText }
                     : undefined
                 }
