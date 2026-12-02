@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import sessionRecording from '../src/kernel/recorded/library-progress-session.json';
 import sessionsRecording from '../src/kernel/recorded/library-progress-sessions.json';
 import {
   libraryProgressStoryLongSubjectLabel,
@@ -17,6 +18,44 @@ const stored = (session: (typeof sessionsRecording.progressSessions)[number]) =>
   session.position,
   session.locator,
 ];
+
+test('the recorded owner index exposes only the exact session with a captured detail', async () => {
+  const { id, subjectId } = sessionRecording.progressSession;
+  const other = sessionsRecording.progressSessions.find((session) => session.subjectId !== subjectId)!;
+  const list = routes.find((route) => route.method === 'GET' && route.path === '/v1/progressSessions')!;
+  const journal = routes.find(
+    (route) => route.method === 'GET' && route.path === `/v1/progressSessions/${id}/journal`,
+  )!;
+  const address = new URL('https://kernel.test/v1/progressSessions');
+  address.searchParams.set('view', 'FULL');
+  const read = () => list.story!({ request: new Request(address), recordings: {}, match: null });
+  setLibraryProgressStoryMode('owner-index');
+  try {
+    address.searchParams.set('subjectId', subjectId);
+    expect(await read()).toEqual({
+      status: 200,
+      progressSessions: sessionsRecording.progressSessions.filter((session) => session.id === id),
+      next: null,
+    });
+    address.searchParams.set('cursor', 'old-window');
+    expect(await read()).toEqual({ status: 409, code: 'stale_cursor' });
+    address.searchParams.delete('cursor');
+    address.searchParams.set('subjectId', other.subjectId);
+    expect(await read()).toMatchObject({ status: 503, code: 'unavailable' });
+    address.searchParams.delete('view');
+    expect(await read()).toBeUndefined();
+    expect(
+      await journal.story!({
+        request: new Request(`https://kernel.test/v1/progressSessions/${id}/journal`),
+        recordings: {},
+        match: null,
+      }),
+    ).toMatchObject({ status: 200, journal: { sessionId: id, revision: 0, reflection: null } });
+    expect(routes.some((route) => route.path === `/v1/progressSessions/${other.id}/journal`)).toBe(false);
+  } finally {
+    setLibraryProgressStoryMode('recorded');
+  }
+});
 
 test('the routed Progress story uses constructed response examples without changing stored or private identity', async () => {
   const list = routes.find((route) => route.method === 'GET' && route.path === '/v1/progressSessions')!;

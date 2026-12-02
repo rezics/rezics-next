@@ -1,3 +1,4 @@
+import type { ProgressSessionJournal } from '@rezics/progress';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
@@ -9,6 +10,7 @@ import { profileSession, profileSessionId } from './progress-profiles';
 
 export type LibraryProgressStoryMode =
   | 'recorded'
+  | 'owner-index'
   | 'none'
   | 'long'
   | 'constructed-unknown-identity'
@@ -119,7 +121,19 @@ function constructedUnknownIdentityList(): KernelRecording {
   return { status: 200, progressSessions, next: libraryProgressStoryNextCursor };
 }
 
-function list(): KernelRecording | undefined {
+function list(request: Request): KernelRecording | undefined {
+  if (mode === 'owner-index') {
+    const search = new URL(request.url).searchParams;
+    const subjectId = search.get('subjectId');
+    if (!subjectId || search.get('view') !== 'FULL') return;
+    if (subjectId !== sessionRecording.progressSession.subjectId) return failed('unavailable');
+    if (search.has('cursor')) return staleCursor();
+    return {
+      status: 200,
+      progressSessions: sessionsRecording.progressSessions.filter((session) => session.id === originalHistorySessionId),
+      next: null,
+    };
+  }
   if (mode === 'unavailable') return failed('unavailable');
   if (mode === 'error') return failed('internal_error');
   if (mode === 'none') return { status: 200, progressSessions: [], next: null };
@@ -144,7 +158,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/progressSessions',
-    story: () => list(),
+    story: ({ request }) => list(request),
   },
   {
     method: 'GET',
@@ -169,6 +183,21 @@ export const routes: FakeRoute[] = [
       if (mode === 'detail-original' && match?.[1] === profileSessionId)
         return { status: 200, progressSession: originalCursorSession };
       return undefined;
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/progressSessions/${originalHistorySessionId}/journal`,
+    story: () => {
+      const journal: ProgressSessionJournal = {
+        sessionId: originalHistorySessionId,
+        revision: 0,
+        startDate: null,
+        finishDate: null,
+        reflection: null,
+        assessment: { meaningRevision: 1, units: null },
+      };
+      return { status: 200, journal };
     },
   },
   {
