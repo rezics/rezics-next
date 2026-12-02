@@ -1,3 +1,7 @@
+import { normalizeReviewTitle, parseSubjectReviewQuery, type SubjectReviewQuery } from '@rezics/composition';
+import { ProblemError } from '../http/problem-error.ts';
+import { revisionCitations } from './review-citations.ts';
+import { assertCurrentRatingQuestionSelection, resolveRatingQuestionSelection } from './review-context-eligibility.ts';
 import { accessCheck } from './access-port.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
 import { CommandUnavailableError } from '../command/command.ts';
@@ -26,11 +30,13 @@ export type SubjectThreadPageInput = {
   place: string;
   kind: SubjectThreadKind;
   boardId?: string;
+  reviewQuery?: SubjectReviewQuery;
   cursor?: string;
   limit?: number;
 };
 export type SubjectThreadPage = {
   context: SubjectThreadContext;
+  reviewQuery?: SubjectReviewQuery;
   entry: SubjectThreadEntry;
   entries: readonly SubjectThreadCardEntry[];
   reactionsAsOf: ReactionCountFreshness | null;
@@ -79,23 +85,39 @@ function binding(subjectId: string, input: SubjectThreadPageInput, actor: Actor)
       kind: input.kind,
       viewer: actor.kind === 'account' ? actor.accountId : null,
       ...(input.boardId === undefined ? {} : { boardId: input.boardId }),
+      ...input.reviewQuery,
     },
   };
 }
 
-function decodeKey(ring: KeyRing, scope: CursorBinding, token: string, epoch: number, now: number): SubjectThreadKey {
+function invalidCursor(filtered: boolean): never {
+  if (filtered) throw new ProblemError('invalid_cursor');
+  throw new TypeError('Invalid content cursor');
+}
+
+function decodeKey(
+  ring: KeyRing,
+  scope: CursorBinding,
+  token: string,
+  epoch: number,
+  now: number,
+  filtered: boolean,
+  questionRevision?: number,
+): SubjectThreadKey {
   const decoded = decodeCursor(ring, scope, token, now);
-  const threadId = decoded.ok && decoded.after.length === 2 ? decoded.after[1] : undefined;
-  const lastActivityAt = decoded.ok && decoded.after.length === 2 ? decoded.after[0] : undefined;
+  const after = decoded.ok ? decoded.after : [];
+  const [lastActivityAt, threadId, revision] = after;
   if (
     !decoded.ok ||
     decoded.epoch !== epoch ||
+    after.length !== (questionRevision === undefined ? 2 : 3) ||
+    revision !== questionRevision ||
     !timestamp(lastActivityAt) ||
     typeof threadId !== 'string' ||
     !UUID.test(threadId) ||
     routeOf(threadId) === null
   )
-    throw new TypeError('Invalid content cursor');
+    invalidCursor(filtered);
   return { lastActivityAt, threadId };
 }
 
@@ -107,6 +129,7 @@ async function pageCandidates(
   limit: number,
   scope: CursorBinding,
   now: number,
+  questionRevision?: number,
 ): Promise<CandidatePage> {
   const route = routeOf(subjectId);
   if (route === null) throw new ContentNotFoundError();
@@ -127,7 +150,17 @@ async function pageCandidates(
     if (!(await subject(client))) throw new ContentNotFoundError();
 
     const after =
-      input.cursor === undefined ? null : decodeKey(dependencies.tokens, scope, input.cursor, partition.epoch, now);
+      input.cursor === undefined
+        ? null
+        : decodeKey(
+            dependencies.tokens,
+            scope,
+            input.cursor,
+            partition.epoch,
+            now,
+            !!input.reviewQuery,
+            questionRevision,
+          );
     const parameters = {
       route,
       subject_id: subjectId,
@@ -150,6 +183,21 @@ async function pageCandidates(
   };
 }
 
+function matchesReview(thread: ThreadView, query: SubjectReviewQuery): boolean {
+  const opening = thread.firstPost;
+  return (
+    thread.kind === 'review' &&
+    thread.visibility === 'published' &&
+    thread.availability === 'available' &&
+    opening.availability === 'available' &&
+    opening.visibility === 'published' &&
+    (query.q === undefined || (thread.title !== null && normalizeReviewTitle(thread.title).includes(query.q))) &&
+    // The exact Subject read has already removed citations the viewer cannot read.
+    (query.ratingQuestionId === undefined ||
+      revisionCitations(opening).some((citation) => citation.questionId === query.ratingQuestionId))
+  );
+}
+
 /** Pages a bounded subject/place/kind index range and discloses every candidate before returning it. */
 export async function listSubjectThreads(
   dependencies: SubjectThreadDependencies,
@@ -164,18 +212,40 @@ export async function listSubjectThreads(
   if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_LIMIT) throw new RangeError('Page limit must be 1 to 20');
   if (input.kind !== 'discussion' && input.kind !== 'review') throw new TypeError('Invalid subject thread kind');
 
+  let reviewQuery: SubjectReviewQuery | undefined;
+  try {
+    reviewQuery = parseSubjectReviewQuery(input.reviewQuery);
+  } catch {
+    throw new ProblemError('invalid_request');
+  }
+  if (reviewQuery && input.kind !== 'review') throw new ProblemError('invalid_request');
+
   const now = dependencies.cursorNow();
   if (!Number.isSafeInteger(now)) throw new TypeError('Invalid content cursor');
-  const scope = binding(subjectId, input, context.actor);
+  const request = { ...input, reviewQuery };
+  const scope = binding(subjectId, request, context.actor);
   // A cursor is bound to subject, place, kind and viewer. Reject a mismatched
   // token before disclosure so it cannot be reported as a missing subject.
   if (input.cursor !== undefined) {
     const decoded = decodeCursor(dependencies.tokens, scope, input.cursor, now);
-    if (!decoded.ok) throw new TypeError('Invalid content cursor');
+    if (!decoded.ok) invalidCursor(!!reviewQuery);
   }
   const pageContext = await prepareSubjectThreadContext(dependencies, subjectId, input.place, input.kind, context);
   const entryPage = await prepareSubjectThreadEntry(dependencies, pageContext.initial, input.boardId, context);
-  const candidates = await pageCandidates(dependencies, subjectId, input, context, limit * SCAN_FACTOR, scope, now);
+  const question =
+    reviewQuery?.ratingQuestionId === undefined
+      ? undefined
+      : await resolveRatingQuestionSelection(dependencies, reviewQuery.ratingQuestionId, context);
+  const candidates = await pageCandidates(
+    dependencies,
+    subjectId,
+    request,
+    context,
+    limit * SCAN_FACTOR,
+    scope,
+    now,
+    question?.question.revision,
+  );
   const entries: ThreadView[] = [];
   const anchors: AnchoredPosition[] = [candidates.anchor];
   let scanned = 0;
@@ -195,7 +265,7 @@ export async function listSubjectThreads(
       scanned++;
       lastScanned = batch[index]!;
       anchors.push(result.anchor);
-      if (result.value) entries.push(result.value);
+      if (result.value && (!reviewQuery || matchesReview(result.value, reviewQuery))) entries.push(result.value);
     }
   }
 
@@ -218,12 +288,14 @@ export async function listSubjectThreads(
       const entry = await entryPage.finish();
       finalEntry = entry.entry;
       anchors.push(...entry.anchors);
+      if (question) await assertCurrentRatingQuestionSelection(dependencies, question, context);
       finalContext = await pageContext.finish();
     },
   );
   anchors.push(...composed.anchors);
   return {
     context: finalContext!,
+    ...(reviewQuery ? { reviewQuery } : {}),
     entry: finalEntry!,
     entries: composed.entries,
     reactionsAsOf: composed.reactionsAsOf,
@@ -234,7 +306,14 @@ export async function listSubjectThreads(
         ? encodeCursor(
             dependencies.tokens,
             scope,
-            { epoch: candidates.anchor.epoch, after: [lastScanned.lastActivityAt, lastScanned.threadId] },
+            {
+              epoch: candidates.anchor.epoch,
+              after: [
+                lastScanned.lastActivityAt,
+                lastScanned.threadId,
+                ...(question === undefined ? [] : [question.question.revision]),
+              ],
+            },
             now,
           )
         : null,

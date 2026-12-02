@@ -1,10 +1,9 @@
 import {
   PAGE_GLOBAL_CONTEXT,
-  definedViews,
   planReads,
   platformRegistry,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
@@ -21,6 +20,7 @@ import {
   animeId,
   animePageSubjectRead,
   animeRealm,
+  animeRelated,
   animeRelease,
   animeSeasons,
   animeSpecial,
@@ -29,9 +29,12 @@ import {
   animeSubjectRead,
   animeSummary,
   animeSynopsisDocument,
+  filmStills,
   isAnimeShowcase,
 } from '../fixtures/anime-showcase';
 import type { FakeRoute } from '../fake-modules';
+import filmMedia from '../fixtures/anime-film-media.json';
+import { subjectReactionKinds } from '../../threads/reaction-request';
 import { communityAuthor, communityBoard, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
@@ -43,6 +46,7 @@ export type AnimeScenario = 'rich' | 'failure' | 'failed-episodes' | 'withheld-e
 let scenario: AnimeScenario | undefined;
 let failPage = false;
 let failEpisodes = false;
+let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
 const entries = new Map<string, { state: string; revision: number }>();
 const votes = new Map<string, { units: number; revision: number }>();
 type ProgressState = {
@@ -69,6 +73,7 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   scenario = next;
   failPage = next === 'failure';
   failEpisodes = next === 'failed-episodes';
+  filmReaction = null;
   entries.clear();
   votes.clear();
   progress.clear();
@@ -101,7 +106,15 @@ const reviewBodies = [
   'I came for the painted skies and stayed for the conversations. The series makes room for people of different ages without turning every encounter into a lesson.',
   'Mika Sen’s score knows when to fall silent. The sound of footsteps on the hill does as much work as the music. The second season changes the setting while keeping that attention to ordinary life.',
 ];
-const filmReviewTitles = ['A city caught between stops', 'The night route has its own pace', 'The final handoff'];
+const filmReviewTitles = [
+  'A city caught between stops',
+  'The night route has its own pace',
+  'The final handoff',
+  'A familiar place at an unfamiliar hour',
+  'Give the letter time',
+  'A clear view from the seawall',
+  'A small story with room to breathe',
+];
 const filmReviewBodies = [
   'The film follows one route closely enough that I began to recognize the regular passengers by the way they waited.',
   'The decision to keep the journey within a single shift gives every detour a purpose. I especially liked the empty stop on the seawall.',
@@ -189,7 +202,7 @@ export function animeRelationRows(id: string, property: string, inverse: boolean
           summary,
           statement,
           assertion: statement,
-          related: animeSubjectRead(owner.id, locale).related,
+          related: animeRelated([statement], locale),
         },
       ];
     }),
@@ -213,8 +226,7 @@ export function animeShowcasePage(
 ): SubjectPageData {
   const locale = options.locale ?? 'en';
   const item = animeSubjectMap.get(id)!;
-  const target = { type: item.type, bases: animeRelease.types[item.type]!.bases };
-  const resolved = resolveView(profile, target, view)!;
+  const { resolved, views } = resolveCatalogueSubjectView(profile, animeRelease, item.type, view)!;
   const context: SelectedContext = options.realm
     ? { id: animeContext, population: { kind: 'realm', id: options.realm, title: 'Observatory night visitors' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
@@ -277,7 +289,7 @@ export function animeShowcasePage(
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
     document: resolved.document,
-    views: definedViews(profile, target),
+    views,
     reads,
     ...(options.continuation ? { continuation: options.continuation } : {}),
   };
@@ -435,7 +447,81 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/documents\/([^/]+)$/,
-    story: ({ match }) => (match?.[1] === animeId(90) ? { status: 200, document: animeSynopsisDocument() } : undefined),
+    story: ({ match }) => {
+      if (match?.[1] === animeId(90)) return { status: 200, document: animeSynopsisDocument() };
+      if (match?.[1] === animeId(94)) return { status: 200, document: animeSynopsisDocument(animeSpecial.id) };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/offers$/,
+    story: ({ match }) =>
+      match?.[1] === animeSpecial.id ? { status: 200, offers: [], next: null, projectionState: 'ready' } : undefined,
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/reactions$/,
+    story: ({ match }) =>
+      match?.[1] === animeSpecial.id
+        ? {
+            status: 200,
+            counts: [
+              { kind: 'like', count: filmReaction === 'like' ? 19 : 18 },
+              ...(filmReaction && filmReaction !== 'like' ? [{ kind: filmReaction, count: 1 }] : []),
+            ],
+            watermark: null,
+          }
+        : undefined,
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/reaction$/,
+    story: ({ request, match }) => {
+      if (match?.[1] !== animeSpecial.id) return;
+      return request.headers.has('authorization')
+        ? { status: 200, kind: filmReaction }
+        : { status: 401, code: 'unauthorized' };
+    },
+  },
+  ...(['PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/subjects\/([^/]+)\/reaction$/,
+    story: async ({ request, match }) => {
+      if (match?.[1] !== animeSpecial.id) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const kind = method === 'PUT' ? ((await request.json()) as { kind?: typeof filmReaction }).kind : null;
+      if (kind !== null && !subjectReactionKinds.some((allowed) => allowed === kind)) {
+        return { status: 400, code: 'invalid_reaction' };
+      }
+      filmReaction = kind ?? null;
+      return { status: 204 };
+    },
+  })),
+  {
+    method: 'POST',
+    path: '/v1/media/presentations',
+    story: async ({ request }) => {
+      const { ids } = (await request.json()) as { ids?: string[] };
+      if (ids?.length !== 1 || !filmStills.some(({ id }) => id === ids[0])) return;
+      const digest = filmMedia[ids[0] as keyof typeof filmMedia];
+      if (!digest) return;
+      return {
+        status: 200,
+        images: [
+          {
+            id: ids[0],
+            containerId: animeSpecial.id,
+            digest,
+            width: 640,
+            height: 360,
+            variants: [{ format: 'webp', width: 640, height: 360 }],
+            placeholder: null,
+            focalPoint: null,
+            credit: { rightsHolder: 'REZICS Film Demo', license: 'CC0-1.0', obligations: [] },
+          },
+        ],
+      };
+    },
   },
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
     method,

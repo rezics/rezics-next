@@ -489,6 +489,21 @@ export const routes: FakeRoute[] = [
   })),
   {
     method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/figure$/,
+    story: ({ match }) => {
+      const id = match?.[1];
+      if (!isGameShowcase(id)) return;
+      const { figure } =
+        ratingsFixtures[id === gameSparse.id ? 'subject-ratings-empty' : 'subject-ratings-global'].preview;
+      return {
+        status: 200,
+        figure:
+          id === game.id ? { ...figure, count: reviewCount, mean: reviewMean / 2, score: reviewMean / 2 } : figure,
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/ratings$/,
     story: ({ request, match }) => {
       const id = match?.[1];

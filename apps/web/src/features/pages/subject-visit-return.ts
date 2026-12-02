@@ -2,7 +2,7 @@ import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
 import { savedQueryDirectoryReturn } from '../../library/saved-query-results';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
-import { isView } from '@rezics/composition';
+import { isView, parseSubjectReviewQuery } from '@rezics/composition';
 import { copiesAddress } from '../../library/copies-query';
 import { zoneVisitReturn as parseZoneVisitReturn } from '../../zones/visit';
 import { releaseVisitReturn as parseReleaseVisitReturn } from '../catalogue/release-fidelity/navigation';
@@ -880,6 +880,15 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       'musicReturnHolder',
       'musicReturnStatement',
     ]);
+    if (subject?.[2] === 'reviews') {
+      allowed.add('q');
+      allowed.add('ratingQuestionId');
+      // The enclosing catch rejects invalid or overlong operands before admitting the address.
+      parseSubjectReviewQuery({
+        q: url.searchParams.get('q') ?? undefined,
+        ratingQuestionId: url.searchParams.get('ratingQuestionId') ?? undefined,
+      });
+    }
     const keys = [...url.searchParams.keys()];
     const nestedVia = url.searchParams.getAll('via');
     if (nestedVia.length) {

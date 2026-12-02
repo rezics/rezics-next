@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { SubjectRead } from '@rezics/client';
@@ -8,7 +9,7 @@ import { releaseDigest, type Release } from '@rezics/definitions';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { bestRank, PlainLink, spoilerLevel, type PageLink, type Stmt } from '../pages/shared';
-import { OverviewSection } from '../pages/overview-section';
+import { OverviewSection, OverviewSectionCount } from '../pages/overview-section';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { catalogueEntries } from './catalogue-entry';
 import { isScreenType, screenReaderVisit, type ScreenReaderVisit } from './screen-profile';
@@ -40,12 +41,18 @@ import {
   type ScreenCurrentVisit,
 } from './screen-current-visit';
 
+import { projectSubjectGallery } from './subject-gallery/model';
+import { subjectViewHref } from '../../subject/subject-href';
+import { relationPreviewCount } from '../pages/subject-relations-preview';
+import { defaultReader } from '../../subject/reader';
 import { ScreenDetailDestination, ScreenFactRows } from './screen-overview-presentation';
 
 const leadCreditProperties = ['schema:director', 'wdt:P58', 'schema:author', 'schema:actor', 'wdt:P725'] as const;
 const leadCreditLimit = 3;
+const castPreviewLimit = 18;
 const castProperties = new Set(['schema:actor', 'wdt:P725']);
 const productionProperty = 'schema:productionCompany';
+const galleryProperties = new Set(['rezics:galleryVideo', 'rezics:galleryImage']);
 const creditRoleProperties = new Set(['wdt:P1932', 'wdt:P3831', 'wdt:P453']);
 
 type ScreenOverviewDestinations = {
@@ -368,6 +375,69 @@ function ScreenCreditHighlights({
   return <ScreenFactRows fields={fields} slot="screen-credit-highlights" locale={locale} />;
 }
 
+function ScreenGalleryPreview({
+  read,
+  release,
+  locale,
+  spoilerLevel,
+  suitability,
+  link,
+}: {
+  read: SubjectRead;
+  release: Release;
+  locale: string;
+  spoilerLevel: number;
+  suitability: 'blur' | 'show';
+  link: PageLink;
+}) {
+  const o = options(locale);
+  const entries = projectSubjectGallery({
+    subject: read.subject,
+    definitions: release,
+    locale,
+    reader: { ...defaultReader, spoilerLevel: spoilerLevel as typeof defaultReader.spoilerLevel, suitability },
+  });
+  if (!entries.length) return null;
+  const label = pickText(read.subject.labels, locale).text;
+  const href = subjectViewHref({ id: read.subject.id, label }, locale, 'gallery');
+  const title = m.subject_gallery({}, o);
+  return (
+    <OverviewSection
+      data-slot="screen-gallery-preview"
+      headingId="screen-gallery-preview-title"
+      title={title}
+      action={<ScreenDetailDestination href={href} label={title} locale={locale} link={link} />}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(
+          [
+            ['video', m.subject_gallery_video({}, o)],
+            ['image', m.subject_gallery_image({}, o)],
+          ] as const
+        ).map(([kind, heading]) => {
+          const items = entries.filter((entry) => entry.kind === kind);
+          if (!items.length) return null;
+          return (
+            <div key={kind} data-screen-media-kind={kind} className="min-w-0 border-t border-border pt-3">
+              <h3 className="flex items-baseline gap-2 text-sm font-semibold">
+                {heading}
+                <OverviewSectionCount count={{ value: items.length, relation: 'exact' }} locale={locale} />
+              </h3>
+              <ul role="list" className="mt-1 divide-y divide-border/70 text-sm text-muted-foreground">
+                {items.slice(0, kind === 'video' ? 6 : 5).map((entry, index) => (
+                  <li key={entry.id} lang={entry.lang} className="py-1.5 wrap-anywhere">
+                    {entry.title ?? m.subject_gallery_entry({ kind: heading, index: index + 1 }, o)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </OverviewSection>
+  );
+}
+
 export function ScreenProfileReader({
   locale,
   compact = false,
@@ -445,14 +515,22 @@ export function ScreenProfileReader({
       }))
     : [];
   const credits = groups.find(({ id }) => id === 'credits')?.fields ?? [];
-  const cast = credits.filter(({ field }) => castProperties.has(field.property));
+  const castFields = credits.filter(({ field }) => castProperties.has(field.property));
+  const castCount =
+    publicRead && castFields.length === 1
+      ? relationPreviewCount(publicRead.subject, castFields[0]!.field.property)
+      : undefined;
+  const castCredits = castFields.flatMap(({ field, statements }) =>
+    statements.map((statement) => ({ field, statement })),
+  );
+  const cast = creditsHref && !inspection ? castCredits.slice(0, castPreviewLimit) : castCredits;
   const crew = credits.filter(
     ({ field }) => !castProperties.has(field.property) && field.property !== productionProperty,
   );
   const metadata = [
     ...groups
       .filter(({ id }) => id !== 'credits' && id !== 'parts' && id !== 'authored')
-      .flatMap(({ fields }) => fields),
+      .flatMap(({ fields }) => fields.filter(({ field }) => !galleryProperties.has(field.property))),
     ...credits.filter(({ field }) => field.property === productionProperty),
   ];
   const secondary = groups.filter(({ id }) => id === 'parts' || id === 'authored');
@@ -491,7 +569,7 @@ export function ScreenProfileReader({
             ? charactersHref
             : undefined,
       value: (
-        <ul role="list" className={creditRows ? 'flex min-w-0 flex-wrap gap-x-6 gap-y-2' : 'grid min-w-0 gap-2'}>
+        <ul role="list" className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
           {statements.map((statement) => (
             <li key={statement.id}>{occurrence(field, statement, true)}</li>
           ))}
@@ -586,26 +664,59 @@ export function ScreenProfileReader({
                 link={link}
                 href={creditsHref}
               />
-              {[
-                { id: 'cast', fields: cast, title: m.subject_cast({}, o) },
-                { id: 'credits', fields: crew, title: m.subject_credits({}, o) },
-              ].map(({ id, fields, title }) =>
-                fields.length ? (
-                  <OverviewSection
-                    key={id}
-                    data-slot={`profile-group-${id}`}
-                    headingId={`screen-${id}-title`}
-                    title={title}
-                    action={
-                      creditsHref ? (
-                        <ScreenDetailDestination href={creditsHref} label={title} locale={locale} link={link} />
-                      ) : null
-                    }
-                  >
-                    <ScreenFactRows fields={factRows(fields, true)} locale={locale} slot={`screen-${id}-facts`} />
-                  </OverviewSection>
-                ) : null,
-              )}
+              <ScreenGalleryPreview
+                read={publicRead}
+                release={release}
+                locale={locale}
+                spoilerLevel={readerSpoilerLevel}
+                suitability={suitability}
+                link={link}
+              />
+              {cast.length ? (
+                <OverviewSection
+                  data-slot="profile-group-cast"
+                  headingId="screen-cast-title"
+                  title={m.subject_cast({}, o)}
+                  count={<OverviewSectionCount count={castCount} locale={locale} />}
+                  action={
+                    creditsHref ? (
+                      <ScreenDetailDestination
+                        href={creditsHref}
+                        label={m.subject_cast({}, o)}
+                        locale={locale}
+                        link={link}
+                      />
+                    ) : null
+                  }
+                >
+                  <ul role="list" data-slot="screen-cast-facts" className="grid min-w-0 sm:grid-cols-2 sm:gap-x-8">
+                    {cast.map(({ field, statement }) => (
+                      <li key={statement.id} className="min-w-0 border-b border-border/70 py-2.5">
+                        {occurrence(field, statement, true)}
+                      </li>
+                    ))}
+                  </ul>
+                </OverviewSection>
+              ) : null}
+              {crew.length ? (
+                <OverviewSection
+                  data-slot="profile-group-credits"
+                  headingId="screen-credits-title"
+                  title={m.subject_credits({}, o)}
+                  action={
+                    creditsHref ? (
+                      <ScreenDetailDestination
+                        href={creditsHref}
+                        label={m.subject_credits({}, o)}
+                        locale={locale}
+                        link={link}
+                      />
+                    ) : null
+                  }
+                >
+                  <ScreenFactRows fields={factRows(crew, true)} locale={locale} slot="screen-credits-facts" />
+                </OverviewSection>
+              ) : null}
             </>
           ) : (
             groups.map(fullGroup)
@@ -675,19 +786,19 @@ export function ScreenProfileReader({
                 undefined
               }
             >
-              <summary
+              <NativeDisclosureSummary
                 className={`${actionClass} cursor-pointer list-none font-medium text-primary marker:content-none`}
               >
                 {titles(group.id, locale)}
-              </summary>
+              </NativeDisclosureSummary>
               <div className="pt-3">{fullGroup(group)}</div>
             </details>
           ))
         : null}
       <details data-slot="screen-reading-details" className="min-w-0 border-t border-border pt-3">
-        <summary className={`${actionClass} cursor-pointer list-none text-primary marker:content-none`}>
+        <NativeDisclosureSummary className={`${actionClass} cursor-pointer list-none text-primary marker:content-none`}>
           {m.subject_sources({}, o)}
-        </summary>
+        </NativeDisclosureSummary>
         <div className="space-y-4 pt-3">
           {compact && <ProfileLibraryNote library={visit.library} locale={locale} kind="screen" />}
           <ProfileBoundNotes bounds={visit.bounds} locale={locale} />

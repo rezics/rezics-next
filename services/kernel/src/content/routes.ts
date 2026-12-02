@@ -2003,7 +2003,11 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       {
         params,
         query: subjectThreadsQuery(),
-        response: { 200: withHeaders(subjectThreadsResponse(), sessionHeader()), ...readFailures() },
+        response: {
+          200: withHeaders(subjectThreadsResponse(), sessionHeader()),
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+        },
         detail: {
           operationId: 'subject_threads.list',
           'x-exposure': 'public',
@@ -2023,6 +2027,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 place: query.place,
                 kind: query.kind,
                 ...(query.board === undefined ? {} : { boardId: query.board }),
+                reviewQuery: { q: query.q, ratingQuestionId: query.ratingQuestionId },
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
               },
@@ -2035,6 +2040,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               threads: [...page.entries],
               next: page.nextCursor,
               context: page.context,
+              ...(page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
               reactionsAsOf: page.reactionsAsOf,
             };
           }),

@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
-import { ZONE_IMAGE_PURPOSES } from '@rezics/composition';
+import { SUBJECT_REVIEW_TITLE_LIMIT, ZONE_IMAGE_PURPOSES } from '@rezics/composition';
 import {
   MediaImportRequestSchema,
   MediaImportAcceptedSchema,
@@ -1342,6 +1342,8 @@ export const SubjectThreadsQuerySchema = t.Object(
     place: ContentIdSchema,
     kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
     board: t.Optional(ContentIdSchema),
+    q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
+    ratingQuestionId: t.Optional(ContentIdSchema),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
   },
@@ -1540,6 +1542,15 @@ export function SubjectThreadsResponseSchema() {
   return memoizedValue(SubjectThreadsResponseSchema, () =>
     t.Object(
       {
+        reviewQuery: t.Optional(
+          t.Object(
+            {
+              q: SubjectThreadsQuerySchema.properties.q,
+              ratingQuestionId: SubjectThreadsQuerySchema.properties.ratingQuestionId,
+            },
+            closed,
+          ),
+        ),
         entry: t.Unsafe<SubjectThreadEntry>(
           t.Union([
             t.Object(

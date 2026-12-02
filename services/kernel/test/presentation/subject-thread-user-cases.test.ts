@@ -8,6 +8,7 @@ import {
   validateProfile,
   type CompositionDocument,
   type PageContinuation,
+  type SubjectReviewQuery,
 } from '@rezics/composition';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
@@ -289,4 +290,34 @@ test('Bind actual discussion and review composition reads and continuation', asy
   const invalid = await page('anonymous', 'reviews', { node: 'reviews', cursor });
   const invalidLeaves = leaves(invalid);
   expect(object(invalidLeaves.reads[invalidLeaves.plan.nodes.reviews!]).status).toBe(400);
+});
+
+test('the configured Subject Reviews read binds its native filter and keeps other views closed to it', async () => {
+  const reviewQuery = { q: ' PUBLIC Review 1 ' };
+  const response = await fixture.request('anonymous', 'POST', '/v1/pages:read', {
+    target: { subject, view: 'reviews', reviewQuery },
+  });
+  expect(response.status, JSON.stringify(response.body)).toBe(200);
+  const plan = planReads(platformRegistry, response.body.document as CompositionDocument, {
+    subject,
+    reviewQuery: { q: 'public review 1' } satisfies SubjectReviewQuery,
+  });
+  const binding = Object.entries(plan.reads).find(([, read]) => read.kind === 'subjectThreads');
+  expect(binding?.[1]).toMatchObject({
+    kind: 'subjectThreads',
+    threadKind: 'review',
+    reviewQuery: { q: 'public review 1' },
+  });
+  const result = object(object(response.body.reads)[binding![0]]);
+  expect(result.status).toBe(200);
+  expect(object(result.body).threads).toEqual([expect.objectContaining({ id: expected.review[1] })]);
+
+  for (const target of [
+    { subject, view: 'discussion', reviewQuery },
+    { subject, reviewQuery },
+    { subject, view: 'reviews', reviewQuery: { q: 'public', body: true } },
+  ]) {
+    const denied = await fixture.request('anonymous', 'POST', '/v1/pages:read', { target });
+    expect(denied.status, JSON.stringify(denied.body)).toBe(400);
+  }
 });

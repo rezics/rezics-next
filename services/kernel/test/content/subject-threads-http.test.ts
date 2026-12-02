@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createKernel } from '../../src/http/kernel.ts';
+import type { ReviewVoteCitation } from '../../src/content/model.ts';
+import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { composeContentFeed } from '../../src/composition/content.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
@@ -66,7 +68,15 @@ async function board(
 async function thread(
   subjectId: string,
   boardId: string,
-  options: { activityAt: string; kind?: 'discussion' | 'review'; visibility?: string; placeId?: string },
+  options: {
+    activityAt: string;
+    kind?: 'discussion' | 'review';
+    visibility?: string;
+    openingVisibility?: string;
+    placeId?: string;
+    title?: string;
+    citations?: readonly ReviewVoteCitation[];
+  },
 ) {
   const id = newId(threadRoute);
   const postId = newId(threadRoute);
@@ -78,7 +88,7 @@ async function thread(
     await db.admin.query(
       `INSERT INTO content.thread
        (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,kind,review_subject_id)
-       VALUES ($1,$2,$3,$4,'Thread title',$5,1,$2,$6,$7,$8,$9)`,
+       VALUES ($1,$2,$3,$4,$10,$5,1,$2,$6,$7,$8,$9)`,
       [
         threadRoute,
         id,
@@ -89,19 +99,30 @@ async function thread(
         options.activityAt,
         options.kind ?? 'discussion',
         options.kind === 'review' ? subjectId : null,
+        options.title ?? 'Thread title',
       ],
     );
     await db.admin.query(
       `INSERT INTO content.post
        (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,$4,$5,'published',1,$3)`,
-      [threadRoute, id, postId, threadAuthorId, revisionId],
+       VALUES ($1,$2,$3,$4,$5,$6,1,$3)`,
+      [threadRoute, id, postId, threadAuthorId, revisionId, options.openingVisibility ?? 'published'],
     );
     await db.admin.query(
       `INSERT INTO content.revision
-       (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-       VALUES ($1,$2,$3,$4,$5,sha256($5),$6,'MIT',$7,$8,'available',$4)`,
-      [threadRoute, id, postId, revisionId, body, `Thread ${id}`, [subjectId], boardId],
+       (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id,vote_citation)
+       VALUES ($1,$2,$3,$4,$5,sha256($5),$6,'MIT',$7,$8,'available',$4,$9)`,
+      [
+        threadRoute,
+        id,
+        postId,
+        revisionId,
+        body,
+        `Thread ${id}`,
+        [subjectId],
+        boardId,
+        options.citations === undefined ? null : JSON.stringify(options.citations),
+      ],
     );
     await db.admin.query(
       `INSERT INTO content.subject_thread
@@ -149,7 +170,8 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
   const operation = openApiDocument(app).paths['/v1/subjects/{id}/threads']?.get;
   expect(operation?.operationId).toBe('subject_threads.list');
   expect(operation?.['x-action']).toBe('subject:read');
-  expect(operation?.parameters).toContainEqual(expect.objectContaining({ name: 'board', in: 'query' }));
+  for (const name of ['board', 'q', 'ratingQuestionId'])
+    expect(operation?.parameters).toContainEqual(expect.objectContaining({ name, in: 'query' }));
   expect(app.routes.filter((route) => route.path === '/v1/subjects/:id/threads')).toHaveLength(1);
 
   const unknown = newId(subjectRoute);
@@ -179,6 +201,9 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
     { place: GLOBAL_CONTEXT },
     { place: GLOBAL_CONTEXT, kind: 'other' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '0' },
+    { place: GLOBAL_CONTEXT, kind: 'discussion', q: 'title' },
+    { place: GLOBAL_CONTEXT, kind: 'review', q: '   ' },
+    { place: GLOBAL_CONTEXT, kind: 'review', ratingQuestionId: 'standard' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '21' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '1.5' },
   ])
@@ -347,4 +372,54 @@ test('anonymous six-review previews use the production deadline and retain their
   const final = await read(first.next);
   expect(final.threads.map((entry: { id: string }) => entry.id)).toEqual(ids.slice(6));
   expect(final.next).toBeNull();
+});
+
+test('title and exact cited criterion search retain the bounded Subject frontier and current disclosure', async () => {
+  const subjectId = await subject();
+  const selectedBoard = await board(subjectId, 'published', null, 'reviews');
+  const otherBoard = await board(subjectId, 'published', null, 'reviews');
+  const privateBoard = await board(subjectId, 'taken_down', null, 'reviews');
+  const ratingQuestionId = newId(0x2201);
+  await db.admin.query(
+    `INSERT INTO rating.question (id, revision, label, grain, minimum_units, maximum_units, step_units)
+     VALUES ($1, 1, 'Translation quality', 'work', 0, 20, 1)`,
+    [ratingQuestionId],
+  );
+
+  const kind = 'review';
+  const title = 'Café [afterword]';
+  const standard = { questionId: STANDARD_QUESTION_ID, revision: 1, units: 10 };
+  const criterion = { questionId: ratingQuestionId, revision: 1, units: 10 };
+  const add = (boardId: string, second: number, fields: Partial<Parameters<typeof thread>[2]>) =>
+    thread(subjectId, boardId, { kind, activityAt: `2026-10-27T02:00:0${second}.000Z`, title, ...fields });
+  const bodyOnly = await add(selectedBoard, 8, { title: 'Another title', citations: [criterion] });
+  await add(privateBoard, 7, { citations: [criterion] });
+  await add(selectedBoard, 6, { openingVisibility: 'taken_down', citations: [criterion] });
+  await add(selectedBoard, 5, { citations: [standard] });
+  const match = await add(otherBoard, 4, { citations: [standard, criterion] });
+
+  const query = { place: GLOBAL_CONTEXT, kind, limit: '1', board: selectedBoard, q: '  CAFÉ [  ', ratingQuestionId };
+  const first = await get(path(subjectId, query));
+  expect(first.response.status).toBe(200);
+  expect(first.body).toMatchObject({ threads: [], next: expect.any(String), entry: { board: { id: selectedBoard } } });
+
+  const cursor = first.body.next as string;
+  const next = await get(path(subjectId, { ...query, cursor, q: 'café [' }));
+  expect(next.response.status).toBe(200);
+  expect(next.body.next).toBeNull();
+  expect(next.body.threads.map((row: { id: string }) => row.id)).toEqual([match]);
+
+  for (const changed of [{ q: 'another' }, { ratingQuestionId: STANDARD_QUESTION_ID }]) {
+    const mismatch = await get(path(subjectId, { ...query, ...changed, cursor }));
+    expect(mismatch.response.status).toBe(400);
+    expect(mismatch.body.code).toBe('invalid_cursor');
+  }
+  const body = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: bodyOnly }));
+  expect(body.response.status).toBe(200);
+  expect(body.body).toMatchObject({ threads: [], next: null });
+
+  await db.admin.query('UPDATE rating.question SET revision = revision + 1 WHERE id = $1', [ratingQuestionId]);
+  const oldCriterion = await get(path(subjectId, { ...query, cursor }));
+  expect(oldCriterion.response.status).toBe(400);
+  expect(oldCriterion.body.code).toBe('invalid_cursor');
 });
