@@ -74,6 +74,11 @@ export function hasNativeRealmGrantCommands(value: unknown, pool: Pool, access: 
   return native?.pool === pool && native.access === accessRoot(access);
 }
 
+/** Notebook sharing uses the native owner command and its notebook transaction fence. */
+function validDelegableActions(actions: readonly string[]): boolean {
+  return validActions(actions) && !actions.some((action) => action.startsWith('knowledge_notebook:'));
+}
+
 /** The composition root supplies the mounted catalogue's colon-form management
  * action. There is no privileged management or caller-supplied grantor path.
  */
@@ -94,9 +99,10 @@ export function createGrantCommands(config: {
     if (
       !validResource(input.resource) ||
       !subject ||
-      !validActions(input.actions) ||
+      !validDelegableActions(input.actions) ||
       typeof input.valid !== 'string' ||
-      (operation === 'change' && (!previous || !validActions(previous.actions) || typeof previous.valid !== 'string'))
+      (operation === 'change' &&
+        (!previous || !validDelegableActions(previous.actions) || typeof previous.valid !== 'string'))
     )
       throw new GrantDeniedError();
     const actions = [...new Set(input.actions)].sort();
@@ -180,10 +186,10 @@ export function createGrantCommands(config: {
       !subject ||
       !validResource(input.resource) ||
       !actions ||
-      !validActions(actions) ||
+      !validDelegableActions(actions) ||
       typeof input.valid !== 'string' ||
       (operation === 'change' && (!previous || !oldActions || typeof previous.valid !== 'string')) ||
-      (oldActions !== undefined && !validActions(oldActions)) ||
+      (oldActions !== undefined && !validDelegableActions(oldActions)) ||
       new Set([...actions, ...(oldActions ?? [])]).size > 1000
     )
       throw new GrantDeniedError();

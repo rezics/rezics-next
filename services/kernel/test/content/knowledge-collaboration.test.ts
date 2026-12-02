@@ -1,0 +1,245 @@
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
+import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { routeOf } from '../../src/route/route.ts';
+import { installRealmMember } from './support/native-board-host.ts';
+import { nativeOperator } from './support/native-system.ts';
+import { postPublicationFixture } from './support/post-publication-fixture.ts';
+
+setDefaultTimeout(180_000);
+
+let fixture: Awaited<ReturnType<typeof postPublicationFixture>>;
+const platformAdmitted = new Set<string>();
+beforeAll(async () => {
+  fixture = await postPublicationFixture();
+});
+afterAll(async () => {
+  await fixture?.close();
+});
+
+function documentInput(title: string) {
+  return { title, body: fromPlainText(title), licence: 'MIT', language: 'en', subjectIds: [] };
+}
+
+function content(canonicalBytes: string) {
+  const document = JSON.parse(Buffer.from(canonicalBytes, 'base64').toString('utf8')) as DocumentSnapshot;
+  return documentText(document);
+}
+
+async function request(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  bearer: string | null,
+  status: number,
+  body?: unknown,
+  key = crypto.randomUUID(),
+) {
+  const response = await fixture.system.kernel.handle(
+    new Request(`https://content.test${path}`, {
+      method,
+      headers: {
+        ...(bearer === null ? {} : { authorization: `Bearer ${bearer}` }),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(method === 'GET' ? {} : { [IDEMPOTENCY_HEADER]: JSON.stringify(key) }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  );
+  const text = await response.text();
+  expect(response.status, `${method} ${path}\n${text}`).toBe(status);
+  return { body: text ? JSON.parse(text) : null, headers: response.headers };
+}
+
+async function platformGrantor() {
+  const system = fixture.system;
+  const clientId = `knowledge_collaboration_${crypto.randomUUID()}`;
+  const scopes = ['access:grant', 'gate:any', 'gate:knowledge_collaboration'];
+  await system.nativeAuth.internal.registerClient({ clientId, firstParty: true, scopes });
+  const operator = await system.auth.issue({ accountId: nativeOperator(system).actor.accountId, clientId, scopes });
+  return async (accountId: string) => {
+    if (platformAdmitted.has(accountId)) return;
+    await request('POST', '/v1/grants', operator.bearer, 201, {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: accountId },
+      actions: ['gate:knowledge_collaboration'],
+      valid: '(,)',
+    });
+    platformAdmitted.add(accountId);
+  };
+}
+
+test('notebook roles permit two accounts to compare and retry a stale save, then deny revoked reads and receipt replays', async () => {
+  const owner = fixture.author;
+  const collaborator = fixture.system.actors.other;
+  const collaboratorId = collaborator.actor.accountId;
+  const { subject } = await fixture.command('/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Shared research notes' },
+  });
+  const notebook = await fixture.command('/v1/knowledge/notebooks', {
+    subjectId: subject.id,
+    title: 'Private notebook',
+  });
+  const note = await fixture.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
+    ...documentInput('Selected public note'),
+    expectedStructureRevisionId: notebook.structureRevisionId,
+    parentPlacementId: null,
+  });
+  await fixture.selectKnowledgePublication(notebook.notebookId, note.documentId, {
+    expectedHeadRevisionId: note.revisionId,
+    expectedPublicationId: null,
+    revisionId: note.revisionId,
+  });
+  const publicPath = `/v1/knowledge/documents/${note.documentId}`;
+  const publicBefore = await request('GET', publicPath, null, 200);
+  expect(content(publicBefore.body.document.canonicalBytes)).toBe('Selected public note');
+  expect(publicBefore.body.document).not.toHaveProperty('notebookId');
+
+  const collaboration = `/v1/knowledge/notebooks/${notebook.notebookId}/collaboration`;
+  const document = `${collaboration}/documents/${note.documentId}`;
+  const collaborators = `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}/collaborators`;
+  const grant = `${collaborators}/${collaboratorId}`;
+
+  for (const bearer of [null, owner.bearer, collaborator.bearer]) {
+    expect((await request('GET', collaboration, bearer, 403)).body.code).toBe('platform_closed');
+  }
+  const admit = await platformGrantor();
+  await admit(owner.actor.accountId);
+  expect((await request('GET', collaboration, owner.bearer, 200)).body.role).toBe('owner');
+  expect((await request('GET', collaborators, owner.bearer, 200)).body).toMatchObject({ collaborators: [] });
+
+  const reader = { accountId: collaboratorId, role: 'reader' };
+  expect((await request('PUT', grant, owner.bearer, 200, { role: 'reader' })).body).toEqual(reader);
+  expect((await request('GET', collaborators, owner.bearer, 200)).body).toMatchObject({ collaborators: [reader] });
+  expect((await request('GET', collaboration, collaborator.bearer, 403)).body.code).toBe('platform_closed');
+  await admit(collaboratorId);
+  const joined = await request('GET', collaboration, collaborator.bearer, 200);
+  expect(joined.body.role).toBe('reader');
+  expect(joined.headers.get('cache-control')).toBe('private, no-store');
+  const outline = await request('GET', `${collaboration}/outline`, collaborator.bearer, 200);
+  expect(outline.body.placements).toMatchObject([{ documentId: note.documentId, title: 'Selected public note' }]);
+
+  const original = await request('GET', document, collaborator.bearer, 200);
+  expect(original.body.document.revisionId).toBe(note.revisionId);
+  expect(content(original.body.document.canonicalBytes)).toBe('Selected public note');
+  await request(
+    'GET',
+    `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}/documents/${note.documentId}`,
+    collaborator.bearer,
+    404,
+  );
+  const proposedEdit = { ...documentInput('Collaborator private draft'), expectedHeadRevisionId: note.revisionId };
+  expect((await request('PATCH', document, collaborator.bearer, 403, proposedEdit)).body.code).toBe('forbidden');
+
+  expect((await request('PUT', grant, owner.bearer, 200, { role: 'editor' })).body).toEqual({
+    accountId: collaboratorId,
+    role: 'editor',
+  });
+  expect((await request('GET', collaboration, collaborator.bearer, 200)).body.role).toBe('editor');
+  await request('GET', collaborators, collaborator.bearer, 404);
+  await request('PUT', grant, collaborator.bearer, 404, { role: 'editor' });
+  const selection = {
+    expectedHeadRevisionId: note.revisionId,
+    expectedPublicationId: original.body.document.publicationId,
+    revisionId: null,
+  };
+  await request('POST', `${publicPath}/publication:select`, collaborator.bearer, 404, selection);
+
+  const ownerSave = await request('PATCH', document, owner.bearer, 200, {
+    ...documentInput('Owner private revision'),
+    expectedHeadRevisionId: note.revisionId,
+  });
+  const conflict = await request('PATCH', document, collaborator.bearer, 412, proposedEdit);
+  expect(conflict.body.code).toBe('precondition_failed');
+  const current = await request('GET', document, collaborator.bearer, 200);
+  expect(current.body.document.revisionId).toBe(ownerSave.body.revisionId);
+
+  const comparePath = `${document}/compare?${new URLSearchParams({
+    leftRevisionId: note.revisionId,
+    rightRevisionId: current.body.document.revisionId,
+  })}`;
+  const compare = await request('GET', comparePath, collaborator.bearer, 200);
+  expect(compare.body.left.revisionId).toBe(note.revisionId);
+  expect(content(compare.body.left.canonicalBytes)).toBe('Selected public note');
+  expect(compare.body.right.revisionId).toBe(ownerSave.body.revisionId);
+  expect(content(compare.body.right.canonicalBytes)).toBe('Owner private revision');
+
+  const retry = { ...proposedEdit, expectedHeadRevisionId: current.body.document.revisionId };
+  const retryKey = crypto.randomUUID();
+  const saved = await request('PATCH', document, collaborator.bearer, 200, retry, retryKey);
+  const replay = await request('PATCH', document, collaborator.bearer, 200, retry, retryKey);
+  expect(replay.body).toEqual(saved.body);
+
+  const revoked = await request('DELETE', grant, owner.bearer, 200);
+  expect(revoked.body).toEqual({ accountId: collaboratorId, role: null });
+  expect((await request('GET', collaborators, owner.bearer, 200)).body).toMatchObject({ collaborators: [] });
+  for (const deniedPath of [collaboration, `${collaboration}/outline`, document, comparePath]) {
+    const denied = await request('GET', deniedPath, collaborator.bearer, 404);
+    expect(denied.body.code).toBe('not_found');
+  }
+  expect((await request('PATCH', document, collaborator.bearer, 404, retry, retryKey)).body.code).toBe('not_found');
+  const ownerRead = await request('GET', document, owner.bearer, 200);
+  expect(ownerRead.body.document.revisionId).toBe(saved.body.revisionId);
+  expect(content(ownerRead.body.document.canonicalBytes)).toBe('Collaborator private draft');
+  const publicAfter = await request('GET', publicPath, null, 200);
+  expect(publicAfter.body).toEqual(publicBefore.body);
+  await request('GET', `${publicPath}?revisionId=${saved.body.revisionId}`, null, 404);
+});
+
+test('Realm-backed notebook permission follows current Realm membership while the notebook grant remains installed', async () => {
+  const owner = fixture.author;
+  const peer = fixture.system.actors.other;
+  const peerId = peer.actor.accountId;
+  const realmId = fixture.realm.realmId;
+  const admit = await platformGrantor();
+  await admit(owner.actor.accountId);
+  await admit(peerId);
+
+  const { subject } = await fixture.command('/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Realm notebook authorization' },
+  });
+  const notebook = await fixture.command('/v1/knowledge/notebooks', {
+    subjectId: subject.id,
+    title: 'Realm members’ notebook',
+  });
+  const note = await fixture.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
+    ...documentInput('For current Realm members'),
+    expectedStructureRevisionId: notebook.structureRevisionId,
+    parentPlacementId: null,
+  });
+  const collaboration = `/v1/knowledge/notebooks/${notebook.notebookId}/collaboration`;
+  const document = `${collaboration}/documents/${note.documentId}`;
+  const collaborators = `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}/collaborators`;
+  const grant = `${collaborators}/realms/${realmId}`;
+  const reader = { realmId, role: 'reader' };
+  expect((await request('PUT', grant, owner.bearer, 200, { role: 'reader' })).body).toEqual(reader);
+  await request('GET', document, peer.bearer, 404);
+
+  await installRealmMember(fixture.pool, realmId, peerId);
+  expect((await request('GET', collaboration, peer.bearer, 200)).body.role).toBe('reader');
+  expect(content((await request('GET', document, peer.bearer, 200)).body.document.canonicalBytes)).toBe(
+    'For current Realm members',
+  );
+  const draft = { ...documentInput('A Realm member edited this draft'), expectedHeadRevisionId: note.revisionId };
+  await request('PATCH', document, peer.bearer, 403, draft);
+  expect((await request('PUT', grant, owner.bearer, 200, { role: 'editor' })).body.role).toBe('editor');
+  const saveKey = crypto.randomUUID();
+  const saved = await request('PATCH', document, peer.bearer, 200, draft, saveKey);
+  expect(saved.body.revisionId).not.toBe(note.revisionId);
+
+  // Keep the native grant and account inverse. Authorization must check the actual membership interval.
+  const ended = await fixture.pool.query(
+    `UPDATE community.realm_member SET valid=tstzrange(lower(valid),clock_timestamp(),'[)')
+     WHERE route=$1 AND realm_id=$2 AND account_id=$3 AND role='member' AND upper_inf(valid)`,
+    [routeOf(realmId), realmId, peerId],
+  );
+  expect(ended.rowCount).toBe(1);
+  const list = await request('GET', collaborators, owner.bearer, 200);
+  expect(list.body).toMatchObject({ collaborators: [], realms: [{ realmId, role: 'editor' }] });
+  await request('GET', document, peer.bearer, 404);
+  await request('PATCH', document, peer.bearer, 404, draft, saveKey);
+  expect((await request('DELETE', grant, owner.bearer, 200)).body).toEqual({ realmId, role: null });
+  expect((await request('GET', collaborators, owner.bearer, 200)).body.realms).toEqual([]);
+});

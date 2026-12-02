@@ -7,6 +7,7 @@ import { mediaRoutes } from './media-routes.ts';
 import { contentDeclaration } from './register.ts';
 import { hostedChapterRoutes } from './hosted-chapters-routes.ts';
 import { knowledgeRoutes } from './knowledge-routes.ts';
+import { knowledgeCollaborationRoutes } from './knowledge-collaboration-routes.ts';
 import { revisionDisclosureRoutes } from './revision-disclosure-routes.ts';
 import { NATIVE_CONTENT_ACTIONS } from './actions.ts';
 
@@ -28,7 +29,8 @@ export function mountContentHttp(
 ) {
   const chapters = hostedChapterRoutes(contentRoutes(searched, dependencies.content), dependencies.content);
   const knowledge = knowledgeRoutes(chapters, dependencies.content);
-  const content = revisionDisclosureRoutes(knowledge, dependencies.content);
+  const collaboration = knowledgeCollaborationRoutes(knowledge, dependencies.content);
+  const content = revisionDisclosureRoutes(collaboration, dependencies.content);
   noticeRoutes(content as unknown as Parameters<typeof noticeRoutes>[0], dependencies.notice);
   subjectReactionRoutes(app, dependencies.content);
   const media = mediaRoutes(content as unknown as Parameters<typeof mediaRoutes>[0], dependencies.media);
@@ -40,6 +42,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof hostedChapterRoutes> &
   ReturnType<typeof revisionDisclosureRoutes> &
   ReturnType<typeof knowledgeRoutes> &
+  ReturnType<typeof knowledgeCollaborationRoutes> &
   ReturnType<typeof noticeRoutes> &
   ReturnType<typeof subjectReactionRoutes> &
   ReturnType<typeof mediaRoutes>;
