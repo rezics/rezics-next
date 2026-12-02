@@ -641,7 +641,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         readDiscoveryBookRankDelta({
           queried,
           target,
-          registry: { entries: [] } as unknown as DiscoveryRegistry,
+          registry: { entries: [{ owner: 'semantic', kind: 'schema:Book' }] } as unknown as DiscoveryRegistry,
           capture: decode<DiscoveryConsumerCaptureInput>(capture),
           meaning: definition.meaning as PublicFilterProjectionMeaning,
           read: (statement, values) => q(statement.text, ...values),

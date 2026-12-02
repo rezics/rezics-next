@@ -2561,6 +2561,7 @@ BEGIN
     NEW.book_rank_revision := NULL;
   END IF;
   IF NEW.settled THEN
+    NEW.book_rank_previous_filter := NULL;
     NEW.book_rank_revision := search.advance_discovery_book_rank(
       NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
   END IF;
@@ -2860,6 +2861,9 @@ CREATE TABLE search.discovery_copy (
     book_withdrawal_revision bigint,
     book_withdrawal_command bigint,
     book_rank_revision bigint,
+    book_rank_filter jsonb,
+    book_rank_previous_filter jsonb,
+    CONSTRAINT discovery_copy_book_rank_filter_check CHECK ((((book_rank_filter IS NULL) OR ((kind = 'schema:Book'::text) AND (jsonb_typeof(book_rank_filter) = 'object'::text) AND (octet_length((book_rank_filter)::text) <= 6000))) AND ((book_rank_previous_filter IS NULL) OR ((kind = 'schema:Book'::text) AND (NOT settled) AND (jsonb_typeof(book_rank_previous_filter) = 'object'::text) AND (octet_length((book_rank_previous_filter)::text) <= 6000))))),
     CONSTRAINT discovery_copy_book_rank_revision_check CHECK (((book_rank_revision IS NULL) OR ((kind = 'schema:Book'::text) AND (book_rank_revision > 0)))),
     CONSTRAINT discovery_copy_book_withdrawal_check CHECK (((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 0) OR ((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 4) AND (kind = 'schema:Book'::text) AND deleted AND settled AND (book_withdrawal_epoch > 0) AND (book_withdrawal_position > 0) AND (book_withdrawal_revision > 0) AND (book_withdrawal_command > 0) AND (book_withdrawal_command <= "position")))),
     CONSTRAINT discovery_copy_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),

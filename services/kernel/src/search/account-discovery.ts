@@ -1,5 +1,6 @@
 import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from './discovery-copy-intent.ts';
+import { discoveryBookRankFilter } from './discovery-book-rank-filter.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
@@ -741,6 +742,11 @@ export function createDiscoveryProjection(options: {
           revision,
           deleted: action.op === 'delete',
           repair,
+          ...(key.kind === 'schema:Book' &&
+            action.op === 'index' &&
+            action.document.owner === 'semantic' &&
+            action.document.kind === key.kind &&
+            action.document.id === key.id && { bookRankFilter: discoveryBookRankFilter(action.document) }),
         });
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
         if (copy.retained) {

@@ -613,6 +613,29 @@ Same-index writes outside the managed publisher still need independent physical 
 [Scoped Book watermark](../../../services/kernel/db/search/migrations/20261203050000_scope_discovery_book_rank_cuts.sql) ·
 [PIT and pending controls](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
+The ordinary writer now saves bounded Book predicate operands on the durable copy intent
+before sending the same document to OpenSearch. It keeps the complete indexed keyword set
+when available and an interval enclosing every indexed unit-one word count. Overflow or a
+missing projection leaves that dimension unknown. A delete has an empty proposed body.
+The preceding settled evidence remains available during a write. Replacing an unresolved
+effect with a different plan discards the previous-state proof, including when the new plan
+reuses the version. A matching older write might have become visible before its reply was
+lost. Only settlement for the current exact position establishes the next predecessor.
+An inventory row without a proven predecessor leaves that state unknown. The writer saves
+this evidence with the existing intent update and keeps it with the winning copy at settlement.
+
+The PostgreSQL projector control observed the real prepared action before the scripted
+refresh-visible reply. A qualifying edit retained a word-count interval at 100,001 and a
+title-only Create retained an empty word-count interval. Both carried a keyword overflow
+marker in this fixture. The new Book is therefore disjoint from both positive Book query
+forms by word count alone if its possible predecessor can also be excluded. Test the
+predecessor on first publication before exempting that write from the cut. The literal-kind
+guard also checks the pinned registry and release for Book descendants before trusting its
+copy interval.
+[Writer evidence](../../../services/kernel/src/search/discovery-copy-intent.ts) ·
+[Supersession control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
+[Ordinary projector control](../../../.temp/book-rank-filter-write/projector-replay.log)
+
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
 enclosing Source statement. START and FINAL also reuse the exact completed parent preparation
 returned by the current withdrawal proof. The original home-4095 root, retained execution,

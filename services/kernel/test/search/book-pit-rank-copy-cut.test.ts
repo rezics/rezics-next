@@ -336,6 +336,47 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
       target.prefix,
     );
     assert.deepEqual(await rankLane(), { tip: '9', floor: '9' });
+    const edit = { ...book, id: newId(book.route) };
+    const prior = { keywords: [], wordCount: [] } as const;
+    const possible = { keywords: [newId(0)], wordCount: [100, 500] } as const;
+    const take = async (position: bigint, bookRankFilter: typeof prior | typeof possible, deleted = false) =>
+      retainDiscoveryCopyIntent(pool, edit, target, { position, revision: 0n, deleted, repair: false, bookRankFilter });
+    const booked = async () =>
+      (
+        await q(
+          `SELECT book_rank_previous_filter AS prior,book_rank_filter AS intended,settled FROM search.discovery_copy
+       WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book')`,
+          edit.route,
+          edit.id,
+          target.prefix,
+        )
+      ).rows[0];
+    const settleEdit = (position: bigint) =>
+      q(
+        `UPDATE search.discovery_copy SET settled=true
+       WHERE (route,source_id,prefix,generation,kind,position)=($1,$2,$3,1,'schema:Book',$4)`,
+        edit.route,
+        edit.id,
+        target.prefix,
+        String(position),
+      );
+    await take(1n, prior);
+    assert.deepEqual(await booked(), { prior: null, intended: prior, settled: false });
+    await settleEdit(1n);
+    await take(2n, possible);
+    await take(2n, possible);
+    assert.deepEqual(await booked(), { prior, intended: possible, settled: false });
+    // The earlier possible match may already be visible even if its reply was lost.
+    await take(2n, prior);
+    assert.deepEqual(await booked(), { prior: null, intended: prior, settled: false });
+    await take(3n, prior);
+    assert.equal((await settleEdit(2n)).rowCount, 0);
+    assert.deepEqual(await booked(), { prior: null, intended: prior, settled: false });
+    await settleEdit(3n);
+    await take(4n, possible, true);
+    assert.deepEqual(await booked(), { prior, intended: prior, settled: false });
+    await settleEdit(4n);
+    assert.deepEqual(await booked(), { prior: null, intended: prior, settled: true });
     const lease = await custody.acquire(stable.result.queried, context());
     if (lease.status !== 'acquired') throw new Error(JSON.stringify(lease));
     const successor = await custody.retainPit(

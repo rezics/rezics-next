@@ -53,14 +53,27 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
   };
   const original = { allocation: target.incarnation, lineage: 'fixture', lanes: ['0', '0', '0', '0'] };
   const current = { ...original, lanes: ['1', '0', '0', '0'] };
-  const run = async (marks: readonly string[], version = 11, remainingInputs = 26) => {
+  const run = async (marks: readonly string[], version = 11, remainingInputs = 26, includeSubtype = false) => {
     let keys = 0;
     let calls = 0;
     const result = await readDiscoveryBookRankDelta({
       queried,
       target,
-      registry,
-      meaning,
+      registry: includeSubtype
+        ? { ...registry, entries: [...registry.entries, { ...registry.entries[0]!, kind: 'fixture:BookVariant' }] }
+        : registry,
+      meaning: includeSubtype
+        ? {
+            ...meaning,
+            release: {
+              ...meaning.release,
+              types: {
+                ...meaning.release.types,
+                'fixture:BookVariant': { ...meaning.release.types['schema:Book']!, bases: ['schema:Book'] },
+              },
+            },
+          }
+        : meaning,
       capture,
       remainingInputs,
       reserve: (count) => {
@@ -110,6 +123,11 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
   assert.deepEqual(await run(['book_rank_disjoint'], 11, 25), {
     result: { status: 'unproven' },
     keys: 16,
+    calls: 0,
+  });
+  assert.deepEqual(await run(['book_rank_disjoint'], 11, 26, true), {
+    result: { status: 'unproven' },
+    keys: 0,
     calls: 0,
   });
 });

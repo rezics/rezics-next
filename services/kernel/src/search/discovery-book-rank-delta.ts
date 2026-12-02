@@ -56,6 +56,14 @@ export async function readDiscoveryBookRankDelta(
     queried.consumer.physicalTarget !== index
   )
     return { status: 'unproven' };
+  // The copy interval only stamps literal Book documents. The same compiled
+  // type filter may expand to descendants under another pinned release.
+  const bookKinds = input.registry.entries.filter(
+    ({ owner, kind }) =>
+      owner === 'semantic' &&
+      (kind === 'schema:Book' || input.meaning.release.types[kind]?.bases?.includes('schema:Book')),
+  );
+  if (bookKinds.length !== 1 || bookKinds[0]!.kind !== 'schema:Book') return { status: 'unproven' };
   const limit = Math.min(
     maximumChangedBooks,
     input.remainingInputs - discoveryDeltaKeys - DISCOVERY_BOOK_RANK_CUT_KEYS - 1,

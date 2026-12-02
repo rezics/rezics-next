@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { PoolClient } from 'pg';
 import { settledDiscoveryBookWithdrawalEvidence } from '../semantic/public-filter-discovery-book-withdrawals.ts';
+import { absentBookRankFilter, type BookRankFilter } from './discovery-book-rank-filter.ts';
 
 const settleBookWithdrawal = readFileSync(new URL('./discovery-settle-book-withdrawal.sql', import.meta.url), 'utf8');
 const publishBookWithdrawal = readFileSync(
@@ -42,17 +43,39 @@ export async function retainDiscoveryCopyIntent(
   client: Pick<PoolClient, 'query'>,
   { route, id, kind }: { route: number; id: string; kind: string },
   { prefix, generation }: { prefix: string; generation: number },
-  { position, revision, deleted, repair }: { position: bigint; revision: bigint; deleted: boolean; repair: boolean },
+  {
+    position,
+    revision,
+    deleted,
+    repair,
+    bookRankFilter,
+  }: {
+    position: bigint;
+    revision: bigint;
+    deleted: boolean;
+    repair: boolean;
+    bookRankFilter?: BookRankFilter;
+  },
 ): Promise<DiscoveryCopy | undefined> {
+  const absentBook = kind === 'schema:Book' ? JSON.stringify(absentBookRankFilter) : null;
+  const intended =
+    kind !== 'schema:Book' ? null : deleted ? absentBook : bookRankFilter ? JSON.stringify(bookRankFilter) : null;
   const { rows } = await client.query<DiscoveryCopy>(
     `WITH intent AS (
        INSERT INTO search.discovery_copy AS copy
-         (route,source_id,prefix,generation,kind,position,revision,deleted,settled)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false)
+         (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,$10::jsonb)
        ON CONFLICT(route,source_id,prefix,generation,kind) DO UPDATE
        SET position=EXCLUDED.position,revision=GREATEST(copy.revision,EXCLUDED.revision),
            deleted=EXCLUDED.deleted,settled=false,book_withdrawal_epoch=NULL,book_withdrawal_position=NULL,
-           book_withdrawal_revision=NULL,book_withdrawal_command=NULL
+           book_withdrawal_revision=NULL,book_withdrawal_command=NULL,
+           book_rank_filter=EXCLUDED.book_rank_filter,
+           book_rank_previous_filter=CASE
+             WHEN copy.settled THEN CASE WHEN copy.deleted THEN $11::jsonb ELSE copy.book_rank_filter END
+             WHEN copy.position=EXCLUDED.position AND copy.deleted=EXCLUDED.deleted
+               AND copy.book_rank_filter=EXCLUDED.book_rank_filter THEN copy.book_rank_previous_filter
+             ELSE NULL
+           END
        WHERE copy.position<=EXCLUDED.position
          AND (EXCLUDED.revision=0 OR copy.revision<=EXCLUDED.revision)
          AND (copy.position<>EXCLUDED.position OR NOT copy.deleted OR EXCLUDED.deleted)
@@ -64,7 +87,7 @@ export async function retainDiscoveryCopyIntent(
      SELECT false,position::text,revision::text,settled,deleted FROM search.discovery_copy
      WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,$5)
        AND NOT EXISTS (SELECT FROM intent)`,
-    [route, id, prefix, generation, kind, String(position), String(revision), deleted, repair],
+    [route, id, prefix, generation, kind, String(position), String(revision), deleted, repair, intended, absentBook],
   );
   return rows[0];
 }
