@@ -50,7 +50,7 @@ export function useMessagingWindow<T extends Page<unknown>>(
     hasMore: query.hasNextPage || olderError,
     loadingMore: query.isFetchingNextPage,
     more,
-    refresh: () => query.refetch({ cancelRefetch: false }),
+    refresh: (cancelRefetch = false) => query.refetch({ cancelRefetch }),
   };
 }
 

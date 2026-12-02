@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -80,6 +80,8 @@ function ActiveConversation({
   const historyDenied = history.first?.kind === 'denied';
   const historyClosed = history.first?.kind === 'closed';
   const [readTarget, setReadTarget] = useState<string | null>(null);
+  const [accessCheck, setAccessCheck] = useState<'pending' | 'unavailable' | null>(null);
+  const accessPending = useRef(false);
 
   useEffect(() => {
     if (historyClosed) closed();
@@ -91,7 +93,14 @@ function ActiveConversation({
   }, [closed, conversation.membershipId, historyClosed, historyDenied, outbox.retire, refresh, retireMembership]);
 
   useEffect(() => {
-    if (!readTarget || historyDenied || historyClosed || readTarget === conversation.readThroughMessageId) return;
+    if (
+      !readTarget ||
+      accessCheck ||
+      historyDenied ||
+      historyClosed ||
+      readTarget === conversation.readThroughMessageId
+    )
+      return;
     let cancelled = false;
     let next: ReturnType<typeof setTimeout>;
     const send = async () => {
@@ -116,6 +125,7 @@ function ActiveConversation({
       clearTimeout(next);
     };
   }, [
+    accessCheck,
     conversation.membershipId,
     conversation.readThroughMessageId,
     conversationId,
@@ -132,9 +142,38 @@ function ActiveConversation({
   const messages = historyReady ? distinctById(history.data.flatMap((page) => page.items)).reverse() : [];
   const maySend = conversation.canSend !== false && historyReady;
 
-  function refreshAfterSend(result: Awaited<ReturnType<typeof outbox.send>>) {
-    if (result?.kind === 'denied') retireMembership(conversation.membershipId);
-    if (result?.kind === 'ready' || result?.kind === 'denied') refresh();
+  async function refreshAfterSend(result: Awaited<ReturnType<typeof outbox.send>>) {
+    if (result?.kind === 'ready' || result?.kind === 'invalid') {
+      refresh();
+      return;
+    }
+    if (result?.kind !== 'denied') return;
+    if (conversation.kind === 'group') {
+      retireMembership(conversation.membershipId);
+      refresh();
+      return;
+    }
+    // A direct send may be refused when the peer loses access. Recheck the viewer's own history.
+    await recheckAccess();
+  }
+
+  async function recheckAccess() {
+    if (accessPending.current) return;
+    accessPending.current = true;
+    setAccessCheck('pending');
+    const result = await history.refresh(true);
+    accessPending.current = false;
+    setAccessCheck(result.isError ? 'unavailable' : null);
+    refresh(true);
+  }
+
+  if (accessCheck) {
+    return (
+      <MessagingStatus
+        state={accessCheck}
+        {...(accessCheck === 'unavailable' ? { retry: () => void recheckAccess() } : {})}
+      />
+    );
   }
 
   return (
