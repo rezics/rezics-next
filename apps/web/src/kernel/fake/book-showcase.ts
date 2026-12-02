@@ -54,7 +54,15 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const { digest, release } = bookShowcaseDefinitions;
-export type BookScenario = 'rich' | 'sparse' | 'failure' | 'limited' | 'long' | 'short';
+export type BookScenario =
+  | 'rich'
+  | 'sparse'
+  | 'failure'
+  | 'limited'
+  | 'long'
+  | 'short'
+  | 'withheld-author'
+  | 'unavailable-author';
 function createBookVisit(scenario: BookScenario) {
   const votes = new Map<string, { units: number; revision: number }>();
   const libraryEntries = new Map<string, { state: string; revision: number }>();
@@ -248,6 +256,7 @@ export function bookShowcasePage(
     continuation?: PageContinuation;
     member?: boolean;
     failEditions?: boolean;
+    withholdFirstAuthor?: boolean;
     reviewQuery?: SubjectReviewQuery;
   } = {},
 ): SubjectPageData {
@@ -290,7 +299,29 @@ export function bookShowcasePage(
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
-      reads[key] = { status: 200, body: bookPageSubjectRead(id, locale, context.id) };
+      const body = bookPageSubjectRead(id, locale, context.id);
+      if (options.withholdFirstAuthor && id === book.id) {
+        const [first, ...later] = body.subject.statements['schema:author'] ?? [];
+        if (first) {
+          body.subject.statements = {
+            ...body.subject.statements,
+            'schema:author': [
+              {
+                ...first,
+                qualifiers: [
+                  ...first.qualifiers,
+                  {
+                    property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+                    value: { type: 'value', content: { amount: '+2', unit: '1' } },
+                  },
+                ],
+              },
+              ...later,
+            ],
+          };
+        }
+      }
+      reads[key] = { status: 200, body };
       continue;
     }
     if (selected && selected !== key) {
@@ -380,6 +411,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.continuation ? { continuation: input.continuation } : {}),
       member: request.headers.has('authorization'),
       failEditions,
+      withholdFirstAuthor: visit.scenario === 'withheld-author',
       ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
     }),
   };
@@ -492,7 +524,11 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/documents\/([^/]+)$/,
     story: ({ match }) => {
-      if (match?.[1] === atlasBiographyDocumentId) return { status: 200, document: atlasBiographyDocument() };
+      if (match?.[1] === atlasBiographyDocumentId) {
+        return selected.scenario === 'unavailable-author'
+          ? { status: 503, code: 'dependency_unavailable' }
+          : { status: 200, document: atlasBiographyDocument() };
+      }
       const id = match?.[1] === bookId(90) ? book.id : match?.[1] === bookId(91) ? bookLong.id : undefined;
       return id ? { status: 200, document: bookSynopsisDocument(id) } : undefined;
     },

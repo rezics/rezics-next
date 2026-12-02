@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { bookAuthor } from '../../../kernel/fixtures/book-showcase';
+import { bookAuthor, bookCoauthor } from '../../../kernel/fixtures/book-showcase';
 import { atlasSimilarBooks } from '../../../kernel/fixtures/book-overview-atlas';
 import { m } from '../../../paraglide/messages.js';
 import { atView, BookStory, tabs } from '../../support/book-showcase-story';
@@ -64,5 +64,33 @@ export const Overview: Story = {
     await expect(destination.pathname).toContain('/relations');
     await expect(destination.searchParams.get('property')).toBe('rezics:bangumiRelatedTo');
     await expect(destination.searchParams.get('node')).toBe('out-related');
+  },
+};
+
+export const WithheldFirstAuthor: Story = {
+  render: () => <BookStory state="withheld-author" member={false} />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    const canvas = within(context.canvasElement);
+    const byline = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-creators"]')!);
+    await expect(byline.getByRole('link', { name: bookCoauthor.label })).toBeVisible();
+    await expect(byline.queryByRole('link', { name: bookAuthor.label })).toBeNull();
+    await expect(canvas.queryByRole('region', { name: m.subject_about_author() })).toBeNull();
+    await expect(canvas.getByRole('region', { name: 'Readers also enjoyed' })).toBeVisible();
+  },
+};
+
+export const UnavailableBiography: Story = {
+  render: () => <BookStory state="unavailable-author" />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    const canvas = within(context.canvasElement);
+    const region = await canvas.findByRole('region', { name: m.subject_about_author() });
+    const author = within(region);
+    await expect(author.getByRole('link', { name: bookAuthor.label })).toBeVisible();
+    await expect(await author.findByText('68 books')).toBeVisible();
+    await expect(await author.findByRole('button', { name: m.library_follow() })).toBeEnabled();
+    await expect(region.querySelector('[data-slot="book-author-biography"]')).toBeNull();
+    await expect(canvas.getByRole('region', { name: 'Readers also enjoyed' })).toBeVisible();
   },
 };
