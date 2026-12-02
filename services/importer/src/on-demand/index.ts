@@ -9,3 +9,11 @@ export {
   type PreparedCitedProposal,
   type SubmitOptions,
 } from './proposal.ts';
+export {
+  acquireWikidataPlace,
+  readWikidataPlace,
+  WIKIDATA_PLACE_LICENSE,
+  type WikidataPlaceRecord,
+  type WikidataPlaceAcquisitionOptions,
+} from './wikidata-place.ts';
+export { submitPlaceProposal } from './place-proposal.ts';

@@ -2,6 +2,8 @@ import { parseArgs } from 'node:util';
 import { acquireSource, decodeRecord, readRecordFile } from './acquire.ts';
 import { OnDemandInputError } from './input.ts';
 import { lookupEditionsByIsbn } from './lookup.ts';
+import { submitPlaceProposal } from './place-proposal.ts';
+import { acquireWikidataPlace, readWikidataPlace, type WikidataPlaceRecord } from './wikidata-place.ts';
 import {
   parsePreparedCitedProposal,
   prepareCitedProposal,
@@ -16,12 +18,16 @@ const help = `Usage: bun services/importer/src/on-demand/cli.ts COMMAND [options
   lookup  --api ORIGIN --isbn ISBN13
   prepare --subject UUID --statement PATH --cite HTTPS_URL --key KEY
   submit  --api ORIGIN --proposal PATH
+  place-acquire --item QID [--languages en,ja] [--file PATH]
+  place-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
 
 Acquire reads one UTF-8 record up to 1 MiB and returns text, citation, record ID and SHA-256.
 Lookup returns exact Edition choices. Pass the chosen REZICS Subject UUID to prepare.
 Prepare reads one native statement JSON file and adds the public URL citation.
 Submit reads the prepared JSON and uses the Account bearer in REZICS_IMPORTER_TOKEN.
 To retry an uncertain submission, submit the same prepared file to the same origin.
+Place acquire reads official Wikidata or a captured Wikibase record with the same item ID.
+Place submit sends the retained snapshot and explicit Subject for Geo review.
 Results are JSON. Use --help for this message.
 `;
 
@@ -30,6 +36,8 @@ const commands = {
   lookup: ['api', 'isbn'],
   prepare: ['subject', 'statement', 'cite', 'key'],
   submit: ['api', 'proposal'],
+  'place-acquire': ['item', 'languages', 'file'],
+  'place-submit': ['api', 'subject', 'snapshot', 'key'],
 } as const;
 
 type Command = keyof typeof commands;
@@ -74,6 +82,12 @@ export async function runOnDemandCli(argv: readonly string[], options: CliOption
       ...(options.fetch ? { fetch: options.fetch } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
     };
+    const accountToken = (): string => {
+      const token = (options.env ?? process.env).REZICS_IMPORTER_TOKEN;
+      if (!token || !/^[A-Za-z0-9._~+/=-]+$/u.test(token))
+        throw new OnDemandInputError('Set REZICS_IMPORTER_TOKEN to an Account bearer token.');
+      return token;
+    };
     switch (command) {
       case 'acquire': {
         if ((values.url === undefined) === (values.file === undefined))
@@ -103,11 +117,29 @@ export async function runOnDemandCli(argv: readonly string[], options: CliOption
       case 'submit': {
         const apiOrigin = required('api');
         const path = required('proposal');
-        const token = (options.env ?? process.env).REZICS_IMPORTER_TOKEN;
-        if (!token || !/^[A-Za-z0-9._~+/=-]+$/u.test(token))
-          throw new OnDemandInputError('Set REZICS_IMPORTER_TOKEN to an Account bearer token.');
+        const token = accountToken();
         const prepared = parsePreparedCitedProposal(await readJson(path, options.signal));
         const output = await submitCitedProposal(prepared, { apiOrigin, token: async () => token, ...requestOptions });
+        return json(output, output.kind === 'proposed-awaiting-review' ? 0 : 1);
+      }
+      case 'place-acquire': {
+        const externalId = required('item');
+        const selection = values.languages === undefined ? {} : { languages: required('languages').split(',') };
+        if (values.file === undefined)
+          return json(await acquireWikidataPlace(externalId, { ...selection, ...requestOptions }));
+        const text = decodeRecord(await readRecordFile(required('file'), options.signal));
+        return json(readWikidataPlace({ externalId, text, ...selection }));
+      }
+      case 'place-submit': {
+        const apiOrigin = required('api');
+        const subjectId = required('subject');
+        const idempotencyKey = required('key');
+        const token = accountToken();
+        const snapshot = (await readJson(required('snapshot'), options.signal)) as WikidataPlaceRecord;
+        const output = await submitPlaceProposal(
+          { subjectId, snapshot, idempotencyKey },
+          { apiOrigin, token: async () => token, ...requestOptions },
+        );
         return json(output, output.kind === 'proposed-awaiting-review' ? 0 : 1);
       }
       default:
