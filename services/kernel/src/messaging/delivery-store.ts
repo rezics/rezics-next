@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { MESSAGING_MEMBER_LIMIT, type MessagingSignal } from './contract.ts';
+import { MESSAGING_MEMBER_LIMIT, MESSAGING_RETENTION_PAGE, type MessagingSignal } from './contract.ts';
 import {
   openMessagingDeliveryCursor,
   sealMessagingDeliveryCursor,
@@ -15,24 +15,29 @@ export const MESSAGING_DELIVERY_PAGE_SIZE = 32;
 const retainedPositions = 512;
 type Client = Pick<PoolClient, 'query'>;
 
-/** Called in the native source transaction after a real state change. */
-export async function appendMessagingDelivery(
-  client: Client,
-  { conversationId, messageId, readAccountId, departedAccountIds = [] }: MessagingSignal,
-): Promise<void> {
+/** Publish recipients' durable refresh and the PostgreSQL hint in the source transaction. */
+export async function emitMessagingChange(client: Client, change: MessagingSignal): Promise<void> {
+  const conversationIds = change.kind === 'conversations' ? change.conversationIds : [change.conversationId];
+  const departedAccountIds = change.kind === 'conversations' ? (change.departedAccountIds ?? []) : [];
   if (
-    departedAccountIds.length > MESSAGING_MEMBER_LIMIT ||
-    new Set(departedAccountIds).size !== departedAccountIds.length ||
-    (readAccountId !== undefined && (messageId !== null || departedAccountIds.length > 0))
+    conversationIds.length > MESSAGING_RETENTION_PAGE ||
+    departedAccountIds.length > conversationIds.length * MESSAGING_MEMBER_LIMIT
   )
     throw new TypeError('Invalid Messaging delivery audience');
+  const messageId = change.kind === 'message' ? change.messageId : null;
   await appendDelivery.run(client, {
-    conversation_id: conversationId,
+    conversation_id: change.kind === 'conversations' ? null : change.conversationId,
+    refresh_ids: change.kind === 'conversations' ? [...change.conversationIds] : [],
     message_id: messageId,
-    read_account_id: readAccountId ?? null,
+    read_account_id: change.kind === 'read' ? change.accountId : null,
+    excluded_account_id: change.kind === 'conversations' ? (change.excludedAccountId ?? null) : null,
     departed_account_ids: [...departedAccountIds],
     retained_positions: retainedPositions,
   });
+  await client.query('SELECT pg_notify($1, payload) FROM unnest($2::text[]) AS payload', [
+    'rezics_messaging_change',
+    conversationIds.map((conversationId) => JSON.stringify({ conversationId, messageId })),
+  ]);
 }
 
 export class InvalidMessagingDeliveryCursor extends Error {}

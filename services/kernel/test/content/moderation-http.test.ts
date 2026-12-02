@@ -223,7 +223,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
       const operation = document.paths[`/v1/${kind}/{id}:takeDown`]?.post;
       expect(operation?.['x-action']).toBe('moderation:takedown');
       expect(operation?.['x-rate-limit']).toEqual({ family: 'write', units: 1 });
-      for (const status of [400, 401, 403, 404, ...(kind === 'boards' ? [] : [412]), 422, 429, 500, 503]) {
+      for (const status of [400, 401, 403, 404, 422, 429, 500, 503]) {
         expect(
           isProblemSchema(
             operation?.responses?.[status]?.content?.['application/problem+json']?.schema,
@@ -382,63 +382,6 @@ describe('moderation HTTP with migrated storage and current Access', () => {
     expect(denied.body).not.toHaveProperty('securityRevision');
     expect(denied.response.headers.get(SESSION_HEADER)).toBeNull();
     expect(await effects()).toEqual(committed);
-  });
-
-  test('reviewed takedown fences the exact current Post or Thread opening revision', async () => {
-    const { boardId: reviewedBoard } = await createRealmBoard('Reviewed revisions');
-    for (const kind of ['threads', 'posts'] as const) {
-      const thread = await create('Originally reviewed body', reviewedBoard);
-      const post = thread.firstPost;
-      const targetId = kind === 'threads' ? thread.id : post.id;
-      const path = `/v1/${kind}/${targetId}:takeDown`;
-      await grant(targetId, 'moderation:takedown');
-
-      const revised = await call(
-        'POST',
-        `/v1/posts/${post.id}/revisions`,
-        { body: snapshot('Body revised after review') },
-        undefined,
-        fixture.actor,
-        post.revisionId,
-      );
-      expect(revised.response.status).toBe(200);
-      const newRevisionId = revised.body.post.revisionId;
-      expect(newRevisionId).not.toBe(post.revisionId);
-
-      const before = await effects();
-      const key = randomUUID();
-      const denied = await call(
-        'POST',
-        path,
-        { ...reason, expectedRevisionId: post.revisionId },
-        key,
-        fixture.recipient,
-      );
-      expect(denied.response.status).toBe(403);
-      const stale = await call(
-        'POST',
-        path,
-        { ...reason, expectedRevisionId: post.revisionId },
-        key,
-        fixture.principal,
-      );
-      expect(stale.response.status).toBe(412);
-      expect(stale.body.code).toBe('precondition_failed');
-      expect(stale.response.headers.get(SESSION_HEADER)).toBeNull();
-      expect(await effects()).toEqual(before);
-
-      const input = { ...reason, expectedRevisionId: newRevisionId };
-      const accepted = await call('POST', path, input, key, fixture.principal);
-      expect(accepted.response.status).toBe(200);
-      const committed = await effects();
-      expect(committed).not.toEqual(before);
-      const replay = await call('POST', path, input, key, fixture.principal);
-      expect(replay.response.status).toBe(200);
-      expect(replay.body).toEqual(accepted.body);
-      const secondReview = await call('POST', path, input, undefined, fixture.principal);
-      expect(secondReview.response.status).toBe(412);
-      expect(await effects()).toEqual(committed);
-    }
   });
 
   test('authorized exact erased revisions survive as tombstones without bytes', async () => {

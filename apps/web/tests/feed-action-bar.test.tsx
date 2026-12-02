@@ -155,6 +155,25 @@ test('one-slot votes update immediately, settle from actual counts, and revert a
   expect(reads).toHaveLength(1);
 });
 
+test('reconciles a vote without retiring the next queued vote or replacing its focused button', async () => {
+  await paint(<FeedActionBar {...props()} />);
+  await click(button(m.reaction_upvote()));
+  const downvote = button(m.reaction_downvote())!;
+  downvote.focus();
+  await click(downvote);
+  expect(writes).toHaveLength(1);
+
+  await settle();
+  expect(writes.map(({ data }) => data.kind)).toEqual(['upvote', 'downvote']);
+  expect(score()).toBe('7');
+  expect(button(m.reaction_downvote())).toBe(downvote);
+  expect(browser.document.activeElement).toBe(downvote);
+
+  await settle(1);
+  expect(score()).toBe('9');
+  expect(button(m.reaction_downvote())?.getAttribute('aria-pressed')).toBe('true');
+});
+
 test('reaction names expose exact localized operands and the signed score', async () => {
   const count = 1234567890123;
   await paint(

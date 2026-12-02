@@ -339,6 +339,7 @@ class GameLogs {
     const recording = new Recording(minecraft, startupIssue);
     const attempt: Attempt = { recording, order: ++this.nextOrder };
     let observeCrashes: CrashObservation;
+    let completion: Promise<void> | undefined;
     this.live.set(id, attempt);
     const persist = () => {
       attempt.finishedAt ??= Date.now();
@@ -369,7 +370,7 @@ class GameLogs {
         observeCrashes = await observeMinecraftCrashes(game);
       },
       watch(child: ChildProcess, secret?: string) {
-        return new Promise<void>((resolve) => {
+        return (completion ??= new Promise<void>((resolve) => {
           recording.attach(child, secret, () => {
             // Storage failure leaves the current report readable in this Launcher session.
             void recording
@@ -378,11 +379,15 @@ class GameLogs {
               .then(persist)
               .then(resolve, resolve);
           });
-        });
+        }));
       },
       fail(error: unknown) {
-        recording.fail(error);
-        return persist();
+        // Once a child is observed, its close owns the terminal report and final output.
+        if (!completion) {
+          recording.fail(error);
+          completion = persist();
+        }
+        return completion;
       },
       stopped() {
         recording.stopped();

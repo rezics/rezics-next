@@ -1,35 +1,48 @@
--- unbound: membership audience of one locked Messaging conversation.
+-- unbound: membership audience of a bounded set of locked Messaging conversations.
 WITH input AS (
-  SELECT :conversation_id::uuid AS conversation_id,
+  SELECT :conversation_id::nullable(uuid) AS conversation_id,
+         :refresh_ids::uuid[] AS refresh_ids,
          :message_id::nullable(uuid) AS message_id,
          :read_account_id::nullable(uuid) AS read_account_id,
+         :excluded_account_id::nullable(uuid) AS excluded_account_id,
          :departed_account_ids::uuid[] AS departed_account_ids,
          :retained_positions::integer AS retained_positions
-), target AS MATERIALIZED (
+), audience AS (
   SELECT
     member.account_id,
     CASE
+      WHEN input.conversation_id IS NULL THEN 'conversations'
       WHEN input.read_account_id IS NOT NULL THEN 'read'
       WHEN input.message_id IS NOT NULL AND conversation.direct_state IS DISTINCT FROM 'pending' THEN 'message'
       ELSE 'conversations'
     END AS kind,
-    member.membership_id
+    conversation.id AS conversation_id,
+    member.membership_id,
+    input.message_id
   FROM input
-  JOIN messaging.member ON member.conversation_id = input.conversation_id
-  JOIN messaging.conversation ON conversation.id = input.conversation_id
+  JOIN messaging.conversation ON conversation.id = ANY(
+    CASE WHEN input.conversation_id IS NULL THEN input.refresh_ids ELSE ARRAY[input.conversation_id] END
+  )
+  JOIN messaging.member ON member.conversation_id = conversation.id
   WHERE (input.read_account_id IS NULL OR member.account_id = input.read_account_id)
     AND (
       input.message_id IS NULL
       OR conversation.direct_state = 'pending'
       OR member.state = 'active'
     )
-  UNION ALL
-  SELECT departed.account_id, 'conversations', NULL
+), candidates AS (
+  SELECT audience.account_id, audience.kind,
+         CASE WHEN audience.kind <> 'conversations' THEN audience.conversation_id END AS conversation_id,
+         CASE WHEN audience.kind <> 'conversations' THEN audience.membership_id END AS membership_id,
+         CASE WHEN audience.kind = 'message' THEN audience.message_id END AS message_id
+  FROM audience
+  UNION
+  SELECT departed.account_id, 'conversations', NULL, NULL, NULL
   FROM input CROSS JOIN LATERAL unnest(input.departed_account_ids) AS departed(account_id)
-  WHERE NOT EXISTS (
-    SELECT 1 FROM messaging.member
-    WHERE conversation_id = input.conversation_id AND account_id = departed.account_id
-  )
+  WHERE input.conversation_id IS NULL
+), target AS MATERIALIZED (
+  SELECT candidates.* FROM candidates CROSS JOIN input
+  WHERE candidates.account_id IS DISTINCT FROM input.excluded_account_id
 ), head AS (
   INSERT INTO messaging.delivery_head (account_id, position)
   SELECT account_id, 1 FROM target ORDER BY account_id
@@ -42,7 +55,5 @@ WITH input AS (
 )
 INSERT INTO messaging.delivery_change (account_id, position, kind, conversation_id, membership_id, message_id)
 SELECT head.account_id, head.position, target.kind,
-       CASE WHEN target.kind <> 'conversations' THEN input.conversation_id END,
-       CASE WHEN target.kind <> 'conversations' THEN target.membership_id END,
-       CASE WHEN target.kind = 'message' THEN input.message_id END
-FROM head JOIN target USING (account_id) CROSS JOIN input;
+       target.conversation_id, target.membership_id, target.message_id
+FROM head JOIN target USING (account_id);

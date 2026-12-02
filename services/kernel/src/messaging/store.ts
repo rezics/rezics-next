@@ -292,7 +292,7 @@ export class MessagingStore {
         [id, accountIds],
       );
     }
-    await this.writes!.signal({ conversationId: id, messageId: null });
+    await this.writes!.signal({ kind: 'conversations', conversationIds: [id] });
     return this.detail(id);
   }
 
@@ -325,7 +325,7 @@ export class MessagingStore {
        WHERE conversation_id = $1 AND account_id = $2`,
       [conversationId, this.viewer, through, messageId, sender?.sender_index ?? '0'],
     );
-    await this.writes!.signal({ conversationId, messageId: null, readAccountId: this.viewer });
+    await this.writes!.signal({ kind: 'read', conversationId, accountId: this.viewer });
     return readState({
       ...viewer,
       read_position: through,
@@ -357,7 +357,7 @@ export class MessagingStore {
         conversationId,
       ]);
     }
-    await this.writes!.signal({ conversationId, messageId: null });
+    await this.writes!.signal({ kind: 'conversations', conversationIds: [conversationId] });
     return this.detail(conversationId);
   }
 
@@ -389,7 +389,7 @@ export class MessagingStore {
     } else if (viewer.owner_account_id === this.viewer) {
       departedAccountIds.push(...(await settleMessagingOwner(this.db, conversationId, this.writes!.preferOwner)));
     }
-    await this.writes!.signal({ conversationId, messageId: null, departedAccountIds });
+    await this.writes!.signal({ kind: 'conversations', conversationIds: [conversationId], departedAccountIds });
     return { ok: true as const };
   }
 
@@ -404,7 +404,7 @@ export class MessagingStore {
     if (rows.some((member) => member.account_id === accountId)) return this.detail(conversationId);
     if (rows.length === MESSAGING_MEMBER_LIMIT) throw conflict();
     await this.addMember(conversationId, accountId, 'invited');
-    await this.writes!.signal({ conversationId, messageId: null });
+    await this.writes!.signal({ kind: 'conversations', conversationIds: [conversationId] });
     return this.detail(conversationId);
   }
 
@@ -415,7 +415,11 @@ export class MessagingStore {
     await this.writes!.requireAccounts([this.viewer]);
     const result = await this.deleteMember(conversationId, accountId);
     if (result.rowCount)
-      await this.writes!.signal({ conversationId, messageId: null, departedAccountIds: [accountId] });
+      await this.writes!.signal({
+        kind: 'conversations',
+        conversationIds: [conversationId],
+        departedAccountIds: [accountId],
+      });
     return this.detail(conversationId);
   }
 
@@ -434,7 +438,7 @@ export class MessagingStore {
       conversationId,
       accountId,
     ]);
-    await this.writes!.signal({ conversationId, messageId: null });
+    await this.writes!.signal({ kind: 'conversations', conversationIds: [conversationId] });
     return this.detail(conversationId);
   }
 
@@ -528,7 +532,7 @@ export class MessagingStore {
       ],
     );
     if (!written) throw notFound();
-    await this.writes!.signal({ conversationId: viewer.id, messageId: written.id });
+    await this.writes!.signal({ kind: 'message', conversationId: viewer.id, messageId: written.id });
     return projectMessage(written);
   }
 

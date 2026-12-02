@@ -34,14 +34,10 @@ export function InstalledReleaseCatalogue({
 }) {
   const paging = usePaging();
   const { cursor } = paging;
-  const load = useCallback(
-    async () => ({ cursor, result: await api.readInstalledOpenSourceRelease(instance.id, cursor) }),
-    [api, cursor, instance.id],
-  );
+  const load = useCallback(() => api.readInstalledOpenSourceRelease(instance.id, cursor), [api, cursor, instance.id]);
   const read = useRemote(load);
-  const loading = read.pending || (!read.error && read.data?.cursor !== cursor);
-  const result = loading || read.error ? undefined : read.data?.result;
-  const installed = read.data?.result.installed;
+  const result = read.pending || read.error ? undefined : read.data;
+  const installed = read.data?.installed;
   const replacements = onInstall && result?.status === 'unavailable' ? result.replacements : undefined;
   const nextCursor = replacements?.nextCursor;
   const [selected, setSelected] = useState<string>();
@@ -76,7 +72,7 @@ export function InstalledReleaseCatalogue({
           </div>
         </dl>
       )}
-      {loading && <Pending>Checking published releases…</Pending>}
+      {read.pending && <Pending>Checking published releases…</Pending>}
       <Failure error={read.error} retry={read.reload} />
       {result?.status === 'unknown' ? (
         <Failure error={installedStatus.unknown} retry={read.reload} />
