@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { SlidersHorizontal, Star } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -46,10 +46,10 @@ import {
 } from './subject-ratings';
 import { WorkRatingDistribution } from './work-rating-distribution';
 import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
+import { useBookAudience } from './book-audience';
+import { BookRatingMarks } from './book-rating-stars';
 
 export const BookReviewsContext = createContext(false);
-/** The Book Overview mounts its existing rating summary here, above the controls and range. */
-export const BookReviewOverviewRatingContext = createContext<ReactNode>(null);
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
 export const SubjectCommunityVerificationContext = createContext<VerificationConfig | undefined>(undefined);
 export const SubjectCommunityRefreshContext = createContext<(() => Promise<void>) | undefined>(undefined);
@@ -147,8 +147,8 @@ function useBookReviewRatingSources() {
   return data && ('figures' in data ? suppliedRatingSources(data) : data);
 }
 
-/** The mounted Book Overview's public aggregate, using the same admitted rating read as the work header. */
-export function BookReviewOverviewRatings({ locale, id }: { locale: string; id?: string }) {
+/** The Book Overview's public aggregate uses the same admitted reading as the work header. */
+function BookReviewOverviewRatings({ locale, reviewTotal }: { locale: string; reviewTotal?: number | undefined }) {
   const sources = useBookReviewRatingSources();
   const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
   if (!headline || !hasPublicMean(headline)) return null;
@@ -156,21 +156,25 @@ export function BookReviewOverviewRatings({ locale, id }: { locale: string; id?:
   const figure = sources?.global.kind === 'ready' ? sources.global.value : undefined;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const options = { locale: locale as never };
+  const stars = (headline.mean * 5) / PUBLIC_RATING_SCALE.max;
   return (
     <div
-      id={id}
+      id="work-ratings"
       data-slot="work-ratings"
       data-presentation="book-community"
       className="max-w-3xl space-y-4 scroll-mt-24"
     >
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <p className="flex items-baseline gap-2 tabular-nums">
-          <Star aria-hidden="true" className="size-6 self-center fill-current text-brand" />
-          <strong className="text-3xl font-semibold tracking-tight">{number.format(headline.mean)}</strong>
-          <span className="text-sm text-muted-foreground">/ {number.format(PUBLIC_RATING_SCALE.max)}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="flex items-center gap-3 tabular-nums">
+          <BookRatingMarks value={stars} className="text-xl sm:text-2xl" />
+          <strong className="text-3xl font-semibold tracking-tight">{number.format(stars)}</strong>
+          <span className="sr-only"> / {number.format(5)}</span>
         </p>
         <p className="text-sm text-muted-foreground tabular-nums">
           {m.work_rating_count({ count: number.format(headline.count) }, options)}
+          {reviewTotal === undefined
+            ? null
+            : ` · ${m.subject_review_profile_reviews({ count: number.format(reviewTotal) }, options)}`}
         </p>
       </div>
       {question && figure && (
@@ -180,6 +184,7 @@ export function BookReviewOverviewRatings({ locale, id }: { locale: string; id?:
           headline={headline}
           population={GLOBAL}
           locale={locale}
+          display="stars"
         />
       )}
     </div>
@@ -322,7 +327,7 @@ export function SubjectCommunityRegion({
   const community = useContext(SubjectCommunityContext);
   const verification = useContext(SubjectCommunityVerificationContext);
   const ratingSources = useBookReviewRatingSources();
-  const bookOverviewRating = useContext(BookReviewOverviewRatingContext);
+  const audience = useBookAudience(subject.id);
   const refreshAdvice = useContext(SubjectCommunityRefreshContext);
   const descriptor = JSON.stringify([
     id,
@@ -391,9 +396,13 @@ export function SubjectCommunityRegion({
         : undefined;
   const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
   const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
+  const knownReviewTotal =
+    !region.request?.reviewQuery && region.request?.place === PAGE_GLOBAL_CONTEXT ? audience?.reviewTotal : undefined;
   const count =
     bookReviews && !region.request?.cursor && threads.length > 0
-      ? communityWindowCount(threads.length, next)
+      ? knownReviewTotal !== undefined && knownReviewTotal >= threads.length
+        ? { relation: 'exact' as const, value: knownReviewTotal }
+        : communityWindowCount(threads.length, next)
       : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
@@ -463,7 +472,9 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
-      {bookReviews && !paged && bookOverviewRating}
+      {bookReviews && !paged && region.request?.place === PAGE_GLOBAL_CONTEXT && (
+        <BookReviewOverviewRatings locale={locale} reviewTotal={knownReviewTotal} />
+      )}
       {bookReviews && region.state === 'ready' && (
         <BookReviewSearch
           key={region.request?.reviewQuery?.q ?? ''}
@@ -597,6 +608,8 @@ export function SubjectCommunityRegion({
                     now={now}
                     details={reviewDetails}
                     actions={interactions}
+                    book={bookReviews}
+                    bookQuestion={pageQuestion}
                   />
                 ) : (
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">

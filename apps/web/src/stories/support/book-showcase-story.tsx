@@ -61,9 +61,9 @@ export function BookStory({
     <SubjectReviewProfileStory
       threadId={bookId(1000)}
       reviewer={atlasShowcaseReviewer}
-      reviewCount={61}
-      followerCount={214}
-      tags={['Illustrated fiction', 'Harbour stories']}
+      reviewCount={494}
+      followerCount={2002}
+      tags={['Illustrated fiction', 'Harbour stories', 'Rereads']}
     >
       {page}
     </SubjectReviewProfileStory>

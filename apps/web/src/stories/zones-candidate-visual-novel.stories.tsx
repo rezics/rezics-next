@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../.storybook/kernel-origin';
 import { PageStory, pageReady } from './page';
+import { followZoneHome, followZoneMenu } from './zone-navigation';
 import { visualNovelZoneIds } from '../zones/candidates/visual-novel';
 
 const meta = {
@@ -25,7 +27,7 @@ function routePath(zoneId: string, route = ''): string {
 }
 
 async function readZone(zoneId: string, route = ''): Promise<Response> {
-  return fetch(`/api/zones/${zoneId}:readPage`, {
+  return fetch(`${storyKernelOrigin}/v1/zones/${zoneId}:readPage`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ target: { route } }),
@@ -53,19 +55,19 @@ export const AdmittedPreview: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
-    await view.findByRole('heading', { name: 'Visual novels' });
+    await view.findByRole('heading', { name: 'Visual novels', level: 1 });
     await view.findByText(/Paper Moon Archive/);
 
-    await userEvent.click(await view.findByRole('link', { name: /releases/i }));
-    await view.findByRole('heading', { name: 'Releases' });
+    await followZoneMenu(canvasElement, 'Releases');
+    await view.findByRole('heading', { name: 'Releases', level: 1 });
     const releases = await readZone(visualNovelZoneIds.preview, 'releases');
     expect(releases.status).toBe(200);
     const releasePage = await releases.json();
     expect(releasePage).toHaveProperty('template', { scope: 'route', key: 'releases' });
     expect(releasePage).toHaveProperty('reads', {});
 
-    await userEvent.click(await view.findByRole('link', { name: /visual novels/i }));
-    await view.findByRole('heading', { name: 'Visual novels' });
+    await followZoneHome(canvasElement);
+    await view.findByRole('heading', { name: 'Visual novels', level: 1 });
   },
 };
 

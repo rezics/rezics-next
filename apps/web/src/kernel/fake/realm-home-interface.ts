@@ -1,3 +1,4 @@
+import { fromPlainText } from '@rezics/document';
 import type { BoardPageResponse, ReadingPageResponse } from '@rezics/client';
 import type { NativeRealmHomePage } from '../../community/realm-home-native';
 import type { MyRealmsNativePage } from '../../community/my-realms-current/contract';
@@ -20,6 +21,7 @@ export const interfaceGlobalTitle = 'The Open Reading Space';
 export const interfaceThreadTitle = 'Which translation stayed with you?';
 export const interfaceBoardId = id(11);
 export const interfaceBoardTitle = 'Reading together';
+export const interfaceReviewBoardTitle = 'Reviews and rereads';
 export const interfaceWork = searchRecording.subjects[0]!;
 export const interfaceCursors = {
   member: 'community-interface.member',
@@ -65,10 +67,10 @@ const presentation = {
   avatar,
   banner,
   rules: { state: 'none', value: null },
-  members: { state: 'unknown', count: null, version: null },
+  members: { state: 'current', count: 128, version: '1' },
 } satisfies NativeRealmHomePage['presentation'];
 
-const thread: ReadingPageResponse['thread'] = {
+const thread = {
   id: id(12),
   title: interfaceThreadTitle,
   route: 1,
@@ -114,9 +116,8 @@ const thread: ReadingPageResponse['thread'] = {
     },
     sha256: 'c4d60a7309564d7b1b338e7369bde8fd33dc9a2412b01cce4393382aca666947',
   },
-};
+} satisfies ReadingPageResponse['thread'];
 const author = { id: thread.authorId, displayName: 'Nina Laurent', handle: null, avatar: null };
-const target = { kind: 'thread', id: thread.id, boardId: interfaceBoardId } as const;
 const comments = {
   state: 'current',
   cohort: 'public',
@@ -132,22 +133,103 @@ const boardDetails = {
   createdAt,
   availability: 'available',
 } as const;
+const reviewBoardId = id(13);
+const translationBoardId = id(40);
+
+function fixtureThread(suffix: number, boardId: string, title: string, text: string, date: string, sha256: string) {
+  const body = fromPlainText(text, 'blocks');
+  const createdAt = `${date}T18:00:00.000Z`;
+  return {
+    ...thread,
+    id: id(suffix),
+    title,
+    boardId,
+    createdAt,
+    firstPost: {
+      ...thread.firstPost,
+      id: id(suffix + 1),
+      revisionId: id(suffix + 2),
+      threadId: id(suffix),
+      boardId,
+      body,
+      createdAt,
+      sha256,
+    },
+  } satisfies ReadingPageResponse['thread'];
+}
+
+function recentThreads(...threads: ReadingPageResponse['thread'][]) {
+  return {
+    state: 'current' as const,
+    complete: true,
+    threads: threads.map((thread) => ({
+      thread,
+      target: { kind: 'thread' as const, id: thread.id, boardId: thread.boardId! },
+      comments,
+    })),
+  };
+}
+
 const boards = [
   {
     ...boardDetails,
     id: interfaceBoardId,
     title: interfaceBoardTitle,
     purpose: 'discussion',
-    recent: { state: 'current', complete: true, threads: [{ thread, target, comments }] },
+    recent: recentThreads(
+      thread,
+      fixtureThread(
+        50,
+        interfaceBoardId,
+        'What are you reading this month?',
+        'I’m starting an annotated edition of The Odyssey. Tell us what is on your desk and what made you pick it up.',
+        '2026-10-29',
+        '507cf54f3ed5e6bbe55fa4eb3d908eaf372df1ce630817c498d724e60be782e4',
+      ),
+    ),
   },
   {
     ...boardDetails,
-    id: id(13),
-    title: 'Reviews and rereads',
+    id: reviewBoardId,
+    title: interfaceReviewBoardTitle,
     purpose: 'reviews',
-    recent: { state: 'current', complete: true, threads: [] },
+    recent: recentThreads(
+      fixtureThread(
+        53,
+        reviewBoardId,
+        'Reading The Little Prince again as an adult',
+        'The conversations with the fox felt different this time. Which childhood favourite surprised you when you came back to it?',
+        '2026-10-31',
+        '24c98d4497f4410e2b6d6a1ceea74db24de9c7813dc12e5019f9bb434ba0839b',
+      ),
+      fixtureThread(
+        56,
+        reviewBoardId,
+        'A short book that rewards a second reading',
+        'A place for the passages, echoes and deliberate repetitions you only noticed the second time through.',
+        '2026-10-26',
+        '3873aba60705f2d928229d13562cc4f2a0cd795cb59bfa57edb0004390137d1f',
+      ),
+    ),
+  },
+  {
+    ...boardDetails,
+    id: translationBoardId,
+    title: 'The translation desk',
+    purpose: 'discussion',
+    recent: recentThreads(
+      fixtureThread(
+        59,
+        translationBoardId,
+        'How do you compare two translations?',
+        'Do you read the same chapter side by side, or finish each edition before checking how the translators handled a particular passage?',
+        '2026-10-28',
+        'cfc07c9e2b52245c2e4bdda5f24cc8ef06ccffa253bf2328bceb684200a96648',
+      ),
+    ),
   },
 ] satisfies NativeRealmHomePage['boards']['items'];
+const fixtureThreads = boards.flatMap((board) => board.recent.threads.map(({ thread }) => thread));
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -380,13 +462,11 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `/v1/threads/${thread.id}`,
-    story: () => ({ status: 200, thread }),
-  },
-  {
-    method: 'GET',
-    path: `/v1/threads/${thread.id}/reading-page`,
-    story: () => {
+    path: /^\/v1\/threads\/([^/]+)(\/reading-page)?$/,
+    story: ({ match }) => {
+      const thread = fixtureThreads.find((item) => item.id === match?.[1]);
+      if (!thread) return;
+      if (!match?.[2]) return { status: 200, thread };
       const page = authoredReadingPage(thread, [], [author]);
       page.conversationActivity = { state: 'current', cohort: 'public', count: comments.count, lastActivityAt: null };
       return { status: 200, __responseBody: page };

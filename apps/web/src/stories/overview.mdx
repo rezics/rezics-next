@@ -19,6 +19,7 @@ The [coverage map](https://github.com/rezics/rezics-next/blob/dev/docs/developme
   </a>
   under Library → Collections.
 - **General-purpose components** live under **UI Library** in the sidebar.
+  Start at <a href="/?path=/docs/ui_overview--docs" target="_parent">UI Library Overview</a>.
   Find <a href="/?path=/story/ui_actions-button--default" target="_parent">Button</a> under Actions,
   <a href="/?path=/story/ui_media-cover--states" target="_parent">
     Cover
@@ -29,7 +30,9 @@ The [coverage map](https://github.com/rezics/rezics-next/blob/dev/docs/developme
   </a>
   under Editor → Reading.
 
-Use the sidebar search to jump directly to a page, workflow or component by name.
+Search by feature or story name. Open **Tag filters** to narrow the sidebar and search results. Try the
+`illustrative` tag with “Exact Saved Version Review” to find a labelled fixture. Reset filters before returning
+to the full catalogue. Hidden regression stories run separately from the sidebar review.
 
 ## Realms and Zones
 
@@ -81,12 +84,21 @@ The directory and named site previews use illustrative data. Each directory uses
   <a href="/?path=/docs/ui_feedback-empty-state--docs" target="_parent">Empty State</a> and
   <a href="/?path=/story/ui_feedback-tombstone--unavailable-states" target="_parent">Tombstone</a>.
 
+## Review and share a state
+
+1. Open a story in the manager. Use **Viewport size** to compare **Phone 390** and **Desktop 1280**. Set
+   **Locale** and **Theme** in the same toolbar.
+2. For a page, start from the named fixture and use the page's controls to walk the flow. For a UI component,
+   open the **Docs** entry for usage examples. Stories with an authored snippet, such as the
+   <a href="/?path=/story/pages-subjects-subject--signed-in" target="_parent">signed-in subject page</a>,
+   expose a **Code** panel. **Measure** and **Outline** inspect layout in the canvas.
+3. Copy the manager URL after setting the globals. Include the state you want reviewed and the build commit
+   below when sharing a published story. The URL preserves the story, toolbar globals and serializable Controls
+   args. Include steps for any interaction performed after opening the story.
+
+The [local CLI and MCP walkthrough](https://github.com/rezics/rezics-next/blob/dev/apps/web/.storybook/README.md#local-cli-and-mcp-review)
+shows how to find story IDs, return preview URLs and create a local review of several states.
+
 ## This build
 
 <BuildMetadata />
-
-## Change the view
-
-Use the Locale and Theme toolbars to switch language and light or dark theme. Choose a story and use the viewport
-toolbar to inspect the same story ID at `desktop1280` or `phone390`. Width, locale and theme use globals rather than
-separate behavior exports.

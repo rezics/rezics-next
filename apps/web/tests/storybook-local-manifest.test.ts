@@ -55,12 +55,19 @@ async function unusedPort() {
 test('An own-worktree Storybook dev server supplies its real local MCP and component manifest for Web and UI without a published or static fallback', async () => {
   // Use the complete default catalogues. No browser, preview build, fixture server or alternate generator.
   const uiPort = await unusedPort();
-  for (const { workspace, title, source, port } of [
-    { workspace: 'packages/ui', title: 'Media/Cover', source: '/components/cover.stories.tsx', port: uiPort },
+  for (const { workspace, title, source, overviewHeading, port } of [
+    {
+      workspace: 'packages/ui',
+      title: 'Media/Cover',
+      source: '/components/cover.stories.tsx',
+      overviewHeading: 'UI Library',
+      port: uiPort,
+    },
     {
       workspace: 'apps/web',
       title: 'Discover/Search/Search Refinement',
       source: '/stories/discover/search/search-refinement.stories.tsx',
+      overviewHeading: 'Review and share a state',
       port: await unusedPort(),
     },
   ]) {
@@ -174,7 +181,9 @@ test('An own-worktree Storybook dev server supplies its real local MCP and compo
       const components = Object.values(manifest.components);
       const component = components.find((candidate) => candidate.stories.some((story) => story.id === selected!.id));
       expect(component?.path).toEndWith(source);
-      expect(component?.reactDocgen?.definedInFile).toStartWith(`${root}/${workspace}/src/`);
+      const definedInFile = component?.reactDocgen?.definedInFile;
+      expect(definedInFile).toBeDefined();
+      expect(resolve(root, workspace, definedInFile!)).toStartWith(`${root}/${workspace}/src/`);
       expect(Object.keys(component?.reactDocgen?.props ?? {}).length).toBeGreaterThan(0);
       // Every manifest-tagged canonical story remains reachable, including nested owner stories.
       const storyIds = new Set(components.flatMap((candidate) => candidate.stories.map((story) => story.id)));
@@ -192,11 +201,9 @@ test('An own-worktree Storybook dev server supplies its real local MCP and compo
       );
       expect(listed).toContain(component!.id);
       expect(listed).toContain(selected!.id);
-      if (workspace === 'apps/web') {
-        const overview = entries.find((entry) => entry.type === 'docs' && entry.title === 'Overview');
-        expect(overview).toBeDefined();
-        expect(listed).toContain(overview!.id);
-      }
+      const overviewId = 'overview--docs';
+      expect(index.entries[overviewId]).toMatchObject({ type: 'docs', title: 'Overview' });
+      expect(listed).toContain(overviewId);
       const scope = (name: string) => {
         const schema = tools?.find((tool) => tool.name === name)?.inputSchema as {
           properties?: Record<string, unknown>;
@@ -212,6 +219,14 @@ test('An own-worktree Storybook dev server supplies its real local MCP and compo
       );
       expect(shown).toContain(component!.id);
       expect(shown).toContain(workspace === 'apps/web' ? 'query' : 'subject');
+      const overview = text(
+        await rpc(
+          'tools/call',
+          { name: 'docs-show', arguments: { id: overviewId, ...scope('docs-show') } },
+          'docs-overview.txt',
+        ),
+      );
+      expect(overview).toContain(overviewHeading);
       const story = text(
         await rpc(
           'tools/call',

@@ -1,5 +1,6 @@
 import type { BookAudience } from '../../features/pages/book-audience';
 import { book } from '../../kernel/fixtures/book-showcase';
+import { atlasReviewPopulation } from '../../kernel/fake/book-review-fixtures';
 
 const labels: BookAudience['labels'] = {
   language: 'en',
@@ -54,6 +55,7 @@ export function bookAudienceFixture({
     labels,
     reading,
     wantToRead,
+    reviewTotal: atlasReviewPopulation.length,
     ...(member
       ? {
           friends: followedReaders ? friends : [],

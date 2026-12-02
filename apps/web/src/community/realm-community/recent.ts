@@ -1,3 +1,4 @@
+import { documentExcerpt } from '../../features/pages/document-excerpt';
 import type { KernelClient } from '@rezics/client';
 
 type NativeBoardRecent = NonNullable<
@@ -7,6 +8,8 @@ type NativeBoardRecent = NonNullable<
 export type RealmBoardRecentThread = {
   id: string;
   title: string | null;
+  createdAt?: string;
+  preview?: string;
   comments: { state: 'current'; kind: 'exact' | 'lower-bound'; value: number } | { state: 'unavailable' };
 };
 
@@ -32,9 +35,14 @@ export function presentRealmBoardRecent(
   const threads: RealmBoardRecentThread[] = [];
   for (const item of value.threads) {
     if (item.target.boardId !== boardId || item.target.id !== item.thread.id) return { state: 'unavailable' };
+    const { firstPost, createdAt } = item.thread;
+    const preview =
+      firstPost?.availability === 'available' && firstPost.body ? documentExcerpt(firstPost.body, 280).text : '';
     threads.push({
       id: item.thread.id,
       title: item.thread.title,
+      ...(createdAt ? { createdAt } : {}),
+      ...(preview ? { preview } : {}),
       comments: publicComments(item.comments),
     });
   }

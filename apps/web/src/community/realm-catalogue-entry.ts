@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { parseRealmView } from './realm-community/views';
 import { realmReadingSearch } from './realm-reading-return';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,7 +10,9 @@ export function realmCataloguePageSearch(value: Record<string, unknown>) {
   const search = { ...v.parse(pageSearch, value) };
   delete search.node;
   delete search.cursor;
-  return { ...search, ...realmReadingSearch(value) };
+  delete search.view;
+  const view = parseRealmView(value.view);
+  return { ...search, ...realmReadingSearch(value), ...(view ? { view } : {}) };
 }
 
 /** A handoff has no stored Search state, cursor, facets, sort or rating population. */
