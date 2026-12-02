@@ -92,12 +92,12 @@ export function KnowledgeTransferCaller({
     canExport,
     canCopy,
   ]);
-  const active = useRef(owner);
-  active.current = owner;
+  const active = useRef<string | null>(null);
   useLayoutEffect(() => {
+    // A pending publication cannot retire the export and copy controls still on screen.
     active.current = owner;
     return () => {
-      if (active.current === owner) active.current = '';
+      if (active.current === owner) active.current = null;
     };
   }, [owner]);
   const operations = useMemo<KnowledgeTransferOperations>(() => {
