@@ -317,10 +317,12 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
         });
         if (locale === 'fr') {
           const chip = view.host.querySelector<HTMLButtonElement>('[data-home-filter-remove="kind"]');
-          const description = [...(chip?.querySelectorAll('span') ?? [])].find(
-            (node) => node.textContent === bookDescriptions?.en,
-          );
+          const descriptionId = chip?.getAttribute('aria-describedby');
+          const description = descriptionId
+            ? view.host.ownerDocument.getElementById(descriptionId)?.firstElementChild
+            : null;
           expect(description?.getAttribute('lang')).toBe('en');
+          expect(description?.textContent).toBe(bookDescriptions?.en);
           expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
         }
         const summary = view.panel().querySelector('[data-home-filter-summary]')!;

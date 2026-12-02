@@ -261,7 +261,7 @@ const firstQuestion = firstQuestionPage.ratingQuestions[0]!;
 const secondQuestion = homeQuestionStoryPage(firstQuestionPage.next!).ratingQuestions[0]!;
 
 async function loadQuestionFilters(canvas: ReturnType<typeof within>) {
-  await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
+  await userEvent.click(await canvas.findByRole('button', { name: m.search_filters() }));
   const dialog = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
   await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
   await expect(await dialog.findByRole('button', { name: m.home_questions_next() })).toBeEnabled();
@@ -465,7 +465,7 @@ export const QuestionSelectionRetired: Story = {
     const dialog = await loadQuestionFilters(canvas);
     const select = dialog.getByRole('combobox', { name: m.home_question_label() });
     await selectSharedOption(select, firstQuestion.label);
-    await expect(await dialog.findByText(m.home_questions_lost())).toBeVisible();
+    await expect(await dialog.findByRole('alert')).toHaveTextContent(m.home_questions_lost());
     await expect(select).toHaveTextContent(firstQuestion.label);
     await expect(context.canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(0);
   },
@@ -478,7 +478,7 @@ export const QuestionSelectionLost: Story = {
     const canvas = within(context.canvasElement);
     const dialog = await loadQuestionFilters(canvas);
     await selectSharedOption(dialog.getByRole('combobox', { name: m.home_question_label() }), firstQuestion.label);
-    await expect(await dialog.findByText(m.home_questions_lost())).toBeVisible();
+    await expect(await dialog.findByRole('alert')).toHaveTextContent(m.home_questions_lost());
     await expect(dialog.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(firstQuestion.label);
     await expect(canvas.getAllByRole('alert')).toHaveLength(1);
     await expect(canvas.queryByText(m.home_feed_unavailable())).toBeNull();
