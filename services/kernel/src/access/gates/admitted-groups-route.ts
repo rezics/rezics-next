@@ -70,7 +70,9 @@ export function admittedGroupsRoutes(
         const scopedAccountOperation =
           actor.kind === 'account' &&
           actor.scopes.includes(action) &&
-          (scopedKnowledgeOperation || scopedLibraryLabelOperations.has(operationId));
+          (scopedKnowledgeOperation ||
+            scopedLibraryLabelOperations.has(operationId) ||
+            operationId.startsWith('payment_method.'));
         if (standaloneOperations.has(operationId) || scopedAccountOperation) admitted.add(operationId);
       }
       set.headers['cache-control'] = 'no-store';

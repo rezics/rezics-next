@@ -34,6 +34,7 @@ export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const PAYMENT_METHODS_GATE = 'payment_methods';
 export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
 export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
 export const LAUNCHER_RELEASE_HANDOFF_GATE = 'launcher_release_handoff';
@@ -48,6 +49,7 @@ export function isGeoExposureGroup(group: string): boolean {
 /** Grant-only groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
+    group === PAYMENT_METHODS_GATE ||
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
@@ -246,7 +248,7 @@ export function createExposureCommands(config: { pool: Pool; clock: () => Date }
     if (
       context.pool !== config.pool ||
       !isExposureGroup(group) ||
-      (operation === 'open' && isGeoExposureGroup(group)) ||
+      (operation === 'open' && (isGeoExposureGroup(group) || group === PAYMENT_METHODS_GATE)) ||
       typeof key !== 'string' ||
       key.length < 1 ||
       key.length > 255 ||
