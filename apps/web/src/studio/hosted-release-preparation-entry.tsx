@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
+import type { RouterHistory } from '@tanstack/react-router';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import type { HostedOwnedBook } from './hosted-contract';
-import { HostedReleasePreparationVisit } from './hosted-release-preparation';
-import { hostedOutlineWindowNative } from './hosted-actions';
-import { hostedReleaseTransport } from './hosted-release-preparation-actions';
+import { sameHostedViewer, type HostedOutlineWindowNative, type HostedOwnedBook } from './hosted-contract';
+import { HostedReleasePreparationVisit, type ReleaseTransport } from './hosted-release-preparation';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import { HostedReleasePreparationView } from './hosted-release-preparation-view';
 import type { HostedReleaseActivationTransport } from './hosted-release-activation-contract';
@@ -16,45 +15,100 @@ type Props = {
   csrfToken: string | null;
   locale: Locale;
   stageId: string | null;
-  /** Supplied only when the owner installs its generated activation transport. */
+  history: RouterHistory;
+  native: ReleaseTransport;
+  selectionNative?: HostedOutlineWindowNative;
   activation?: HostedReleaseActivationTransport;
 };
 
-/** Synchronously hide a replaced identity before effect cleanup can abort and discard its late replies. */
+function sameAdmission(left: Props, right: Props) {
+  return (
+    left.owner.item.catalogueId === right.owner.item.catalogueId &&
+    sameHostedViewer(left.owner.viewer, right.owner.viewer) &&
+    left.source === right.source &&
+    left.accountId === right.accountId &&
+    left.csrfToken === right.csrfToken &&
+    left.locale === right.locale &&
+    left.history === right.history &&
+    left.native === right.native &&
+    left.selectionNative === right.selectionNative
+  );
+}
+
+type Mounted = {
+  admission: Props;
+  visit: HostedReleasePreparationVisit;
+  writtenStage?: string | null;
+};
+
 export function HostedReleasePreparationEntry(props: Props) {
-  const { owner, source, accountId, csrfToken, locale, stageId } = props;
-  const [mounted, setMounted] = useState<{ props: Props; visit: HostedReleasePreparationVisit } | null>(null);
-  useEffect(() => {
-    if (!source || !accountId || !csrfToken || owner.viewer.accountId !== accountId) return;
+  const { stageId, locale, source, csrfToken } = props;
+  const [route, setRoute] = useState({ stageId, admission: props });
+  const [mounted, setMounted] = useState<Mounted | null>(null);
+  const { admission } = route;
+  const sameIdentity = sameAdmission(admission, props);
+  if (!sameIdentity || stageId !== route.stageId) {
+    // The router may echo the write before or after the command settles.
+    const ownLocator = mounted?.admission === admission && mounted.writtenStage === stageId;
+    setRoute({ stageId, admission: sameIdentity && ownLocator ? admission : props });
+  }
+
+  useLayoutEffect(() => {
+    const { owner, source, accountId, csrfToken, locale, native, selectionNative, stageId, history } = admission;
+    if (!source || !accountId || !csrfToken || owner.viewer.accountId !== accountId) {
+      setMounted(null);
+      return;
+    }
+    let address = history.location.href;
+    const entryKey = history.location.state.__TSR_key;
+    const atAddress = () => history.location.href === address && history.location.state.__TSR_key === entryKey;
     const visit = new HostedReleasePreparationVisit({
       owner,
       source,
       csrfToken,
       locale,
-      native: hostedReleaseTransport,
-      selectionNative: hostedOutlineWindowNative,
+      native,
+      ...(selectionNative ? { selectionNative } : {}),
       stageId,
       locate: (next) => {
-        const url = new URL(window.location.href);
+        // A navigation can change the address before React commits the destination.
+        if (!atAddress()) {
+          visit.dispose();
+          return;
+        }
+        const url = new URL(address, window.location.origin);
+        if (url.searchParams.get('stageId') === next) return;
         if (next) url.searchParams.set('stageId', next);
         else url.searchParams.delete('stageId');
-        // Only an opaque locator goes into the existing private Studio URL, never command bodies or credentials.
+        binding.writtenStage = next;
+        address = url.pathname + url.search + url.hash;
         window.history.replaceState(window.history.state, '', url);
       },
     });
-    setMounted({ props, visit });
+    const binding: Mounted = { admission, visit };
+    const unsubscribe = history.subscribe(() => {
+      if (!atAddress()) {
+        delete binding.writtenStage;
+        visit.dispose();
+      }
+    });
+    setMounted(binding);
     if (stageId) void visit.readProgress();
-    return visit.dispose;
-  }, [owner, source, accountId, csrfToken, locale, stageId]);
-  if (
-    mounted &&
-    mounted.props.owner === owner &&
-    mounted.props.source === source &&
-    mounted.props.accountId === accountId &&
-    mounted.props.csrfToken === csrfToken &&
-    mounted.props.locale === locale &&
-    mounted.props.stageId === stageId
-  )
+    // A restored document must enter through the signed-in route and owner loader again.
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('pagehide', visit.dispose);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('pagehide', visit.dispose);
+      window.removeEventListener('pageshow', restore);
+      visit.dispose();
+    };
+  }, [admission]);
+
+  if (mounted?.admission === admission)
     return (
       <HostedReleasePreparationView
         visit={mounted.visit}

@@ -1133,21 +1133,30 @@ owns invocation evidence.
 Decision: Book Studio freezes the admitted catalogue, exact draft and known release (including proven absence) at
 explicit review, prepares the whole draft or an explicit selection in bounded interruptible steps, and seals only
 native candidate readiness.
-The existing release stays current. Pause stops before another request; an ambiguous command retains its exact body,
-step and key for replay. Remount reads native progress under current admission using only the catalogue/stage locator
-in the private Studio URL. No placements, credentials or command bodies enter storage or URLs. Session or catalogue
-replacement aborts the visit and discards late replies. Activation remains a separate outcome.
+The existing release stays current. Pause stops before another request. An ambiguous command retains its exact body,
+step and key in memory for replay. Only the stage locator is added to the private Studio URL. Placements, command
+bodies and credentials stay out of browser storage and the address.
+
+On `/studio`, the installed TanStack browser history (`@tanstack/history` 1.162.5) notifies Router subscribers when
+`window.history.replaceState` changes the address. Studio reads the updated `stageId` from route search. When the
+mounted visit writes its own locator, it keeps the reviewed Start command long enough to receive the original reply
+or retry that exact command and key. Leaving the entry, reloading, switching stages or replacing the admitted Book
+or session retires the visit and its pending command. A visit entered with a stage locator reads native progress
+under current admission. Activation remains a separate outcome.
 
 Sources read before design: Content's [Authoring and release and Prepared Book publication](../../../../services/kernel/src/content/hosted-chapters.md),
 `hosted-publication-preparation-routes.ts`, `hosted-publication-preparation-schemas.ts`, the focused native HTTP test
 `hosted-publication-preparation-http.test.ts`, architecture's [Release selection and retention](../../../../docs/architecture.md#release-selection-and-retention),
 `routes/studio.tsx`, `hosted-release-preparation-native.ts`, and `hosted-publication-point.ts`.
 
-Decision: one focused state/transport proof covers retry, remount and stale authority, with only the named interrupted
-desktop and expired narrow stories. Preparation uses the generated KernelClient catalogue and stage operations.
-Deferred acceptance: `bun run --cwd apps/web test
-tests/studio-hosted-release-preparation.test.tsx`; browser, native, ordinary acceptance and Storybook builds stay with
-the dev verifier. Source verification uses changed-file formatting and the Web workspace typecheck.
+Preparation uses the generated KernelClient catalogue and stage operations. The interrupted desktop and expired
+narrow Storybook stories exercise a controller fixture. The existing 390px `pages-studio-workbench--book` capture
+shows the signed-in workbench with its publication section collapsed.
+
+The mounted-entry regression holds Start open across the browser history notification and checks same-command
+retry, stage replacement and return after departure. After integration the dev verifier can run
+`bun run --cwd apps/web test tests/studio-hosted-release-preparation.test.tsx`. When browser and native capacity
+is available, use the ordinary signed-in `/studio` preparation entry and observe Start settle before reloading.
 
 ### Selected release preparation
 
