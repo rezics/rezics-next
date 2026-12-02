@@ -77,6 +77,16 @@ export function SoftwareSecondaryActions({ children, locale }: { children: React
   ) : null;
 }
 
+export function SoftwareDeveloperLine({ subject, children }: { subject: string; children?: ReactNode }) {
+  const demo = useSoftwareDemo(subject);
+  if (!demo && !children) return null;
+  return (
+    <p data-slot="subject-creators" className="text-sm leading-relaxed text-muted-foreground wrap-anywhere">
+      {demo?.developer ?? children}
+    </p>
+  );
+}
+
 /** Native Gallery, About, version and licensing, then independent catalogue links. */
 export function SoftwareOverview({
   reading,
@@ -170,7 +180,7 @@ export function SoftwareOverview({
           <section
             data-slot="software-current-panel"
             aria-labelledby={`${id}-current`}
-            className="grid gap-4 rounded-xl bg-card p-4 shadow-sm ring-1 ring-border"
+            className="grid gap-4 rounded-xl bg-card p-4 shadow-sm"
           >
             <header className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h2 id={`${id}-current`} className="text-lg font-semibold">
@@ -205,7 +215,7 @@ export function SoftwareOverview({
             headingClassName="text-lg"
             data-slot="software-fact-group"
           >
-            <ul className="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-sm ring-1 ring-border">
+            <ul className="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-sm">
               {demo
                 ? demo.links.map(({ label, href }) => (
                     <li key={href}>

@@ -43,7 +43,12 @@ import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
 import { GameLeadLayout } from '../catalogue/game-reader/reading/lead';
 import { GameLeadFacts } from '../catalogue/game-reader/reading/presentation';
-import { SoftwareOverview, SoftwareProjectAction, SoftwareSecondaryActions } from '../catalogue/software-overview/view';
+import {
+  SoftwareDeveloperLine,
+  SoftwareOverview,
+  SoftwareProjectAction,
+  SoftwareSecondaryActions,
+} from '../catalogue/software-overview/view';
 import type { SoftwareOverviewReading } from '../catalogue/software-overview/model';
 import { CharacterRelationshipsSlot, SubjectPurchaseSlot } from './subject-slots';
 import { StatementCorrectionLink } from '../catalogue/statement-editor-link';
@@ -512,16 +517,16 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
           >
             {title}
           </h1>
-          {creators.length > 0 && (
-            <p data-slot="subject-creators" className="text-sm leading-relaxed text-muted-foreground wrap-anywhere">
-              {creators.map((creator, index) => (
-                <span key={creator.id}>
-                  {index > 0 && ', '}
-                  {creator.node}
-                </span>
-              ))}
-            </p>
-          )}
+          <SoftwareDeveloperLine subject={subject.id}>
+            {creators.length > 0
+              ? creators.map((creator, index) => (
+                  <span key={creator.id}>
+                    {index > 0 && ', '}
+                    {creator.node}
+                  </span>
+                ))
+              : null}
+          </SoftwareDeveloperLine>
           <SoftwareSecondaryActions locale={options.locale}>{options.headerActions}</SoftwareSecondaryActions>
         </div>
         <div
