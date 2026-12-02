@@ -253,6 +253,13 @@ test('exact owner export/copy and anonymous publication export share permitted s
   const copied = copies[0]!.value;
   expect(copied.documentId).not.toBe(source.documentId);
   expect(copied.revisionId).not.toBe(source.revisionId);
+  const { rows: basis } = await fixture.system.database.pool.query(
+    `SELECT private_basis_known AS known, private_basis_document_id AS "documentId",
+            private_basis_revision_id AS "revisionId"
+       FROM content.knowledge_revision WHERE route=$1 AND document_id=$2 AND revision_id=$3`,
+    [routeOf(copied.documentId), copied.documentId, copied.revisionId],
+  );
+  expect(basis).toEqual([{ known: true, documentId: source.documentId, revisionId: source.revisionId }]);
   const copyRead = await fixture.call('GET', ownDocument(destination.notebookId, copied.documentId));
   expect(copyRead.status).toBe(200);
   expect(copyRead.value.document.publicationId).toBeNull();

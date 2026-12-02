@@ -1086,6 +1086,8 @@ BEGIN
       IF source.account_erased AND NOT source.legal_hold THEN
         IF TG_TABLE_NAME='knowledge_revision' AND TG_OP='UPDATE' THEN
           IF NEW.author_account_id IS NULL
+            AND NOT NEW.private_basis_known
+            AND NEW.private_basis_document_id IS NULL AND NEW.private_basis_revision_id IS NULL
             AND (NEW.copy_provenance IS NULL OR NEW.copy_provenance=OLD.copy_provenance AND NEW.copy_provenance->>'representation'='public')
             AND ROW(NEW.route, NEW.document_id, NEW.revision_id, NEW.title, NEW.language, NEW.canonical_bytes,
                     NEW.body_sha256, NEW.licence, NEW.subject_ids, NEW.recorded_transaction_id, NEW.created_at,
@@ -4377,6 +4379,9 @@ CREATE TABLE content.knowledge_revision (
     copy_provenance jsonb,
     block_ids text[] GENERATED ALWAYS AS (content.knowledge_block_ids(canonical_bytes)) STORED,
     media_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    private_basis_known boolean DEFAULT false NOT NULL,
+    private_basis_document_id uuid,
+    private_basis_revision_id uuid,
     CONSTRAINT knowledge_revision_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
     CONSTRAINT knowledge_revision_canonical_bytes_check CHECK ((octet_length(canonical_bytes) <= 2097152)),
     CONSTRAINT knowledge_revision_check CHECK ((route = ((get_byte(uuid_send(document_id), 10) * 256) + get_byte(uuid_send(document_id), 11)))),
@@ -4385,6 +4390,7 @@ CREATE TABLE content.knowledge_revision (
     CONSTRAINT knowledge_revision_language_check CHECK (((language IS NULL) OR ((char_length(language) >= 1) AND (char_length(language) <= 64)))),
     CONSTRAINT knowledge_revision_licence_check CHECK (((char_length(licence) >= 1) AND (char_length(licence) <= 128))),
     CONSTRAINT knowledge_revision_media_ids_check CHECK (((cardinality(media_ids) <= 32) AND (array_position(media_ids, NULL::uuid) IS NULL))),
+    CONSTRAINT knowledge_revision_private_basis_check CHECK (((num_nonnulls(private_basis_document_id, private_basis_revision_id) = 0) OR (private_basis_known AND (num_nonnulls(private_basis_document_id, private_basis_revision_id) = 2)))),
     CONSTRAINT knowledge_revision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT knowledge_revision_subject_ids_check CHECK ((cardinality(subject_ids) <= 64)),
     CONSTRAINT knowledge_revision_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 512)))
@@ -8136,6 +8142,13 @@ CREATE INDEX knowledge_placement_children ON content.knowledge_placement USING b
 --
 
 CREATE INDEX knowledge_publication_subject_page ON content.knowledge_publication USING btree (route, subject_id, published_at DESC, document_id, publication_id);
+
+
+--
+-- Name: knowledge_revision_author_locator; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_revision_author_locator ON content.knowledge_revision USING btree (author_account_id, route, document_id, revision_id) WHERE (author_account_id IS NOT NULL);
 
 
 --
