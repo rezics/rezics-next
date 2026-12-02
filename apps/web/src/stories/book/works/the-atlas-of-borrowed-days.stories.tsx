@@ -117,6 +117,9 @@ export const Home: Story = {
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
+    const reviewMenu = await within(rows[0]!).findByRole('button', { name: m.report_more() });
+    await expect(reviewMenu.closest('[data-slot="feed-action-bar"]')).toContainElement(reviewMenu);
+    await expect(within(rows[1]!).queryByRole('button', { name: m.report_more() })).toBeNull();
     const short = within(rows[4]!);
     await waitFor(() => expect(short.getByText(m.subject_summary_expand(), { exact: true })).not.toBeVisible());
     await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();

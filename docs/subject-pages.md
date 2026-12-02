@@ -55,8 +55,10 @@ A standalone content preview with its own heading and destination can use a sepa
 A parental guide preview is one example.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
-omits that section, community navigation can still expose an admitted Reviews view. Discussion and Lists keep
-their own navigation on either overview.
+omits that section, community navigation can still expose an admitted Reviews view. Subject review rows place
+reviewer identity beside the content on desktop and above it on phone. Score and date precede the title and
+excerpt. Long excerpts expand in place. The native review menu follows the reaction controls when the row admits
+it. Discussion and Lists keep their own navigation on either overview.
 
 The page projection uses already planned composition slots and preserves native reads, ids, order within a stream,
 counts, Context, historical evidence and bounded return addresses. Game and Screen link to existing secondary credit

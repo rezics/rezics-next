@@ -40,7 +40,13 @@ function sameSource(
   return left.partition === right.partition && left.epoch === right.epoch && left.position === right.position;
 }
 
-function WriteReviewVisitView({ visit }: { visit: ReturnType<typeof useWriteReviewVisit> }) {
+function WriteReviewVisitView({
+  visit,
+  prominent,
+}: {
+  visit: ReturnType<typeof useWriteReviewVisit>;
+  prominent: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [realms, setRealms] = useState<RealmReadState>({ state: 'idle' });
   const [selectedRealm, setSelectedRealm] = useState<RealmLink | null>(null);
@@ -223,8 +229,12 @@ function WriteReviewVisitView({ visit }: { visit: ReturnType<typeof useWriteRevi
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
       <Button
         type="button"
-        variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal"
+        variant={prominent ? 'default' : 'outline'}
+        className={
+          prominent
+            ? 'mx-auto h-auto min-h-11 max-w-full whitespace-normal'
+            : 'h-auto min-h-7 max-w-full whitespace-normal'
+        }
         onClick={expanded ? () => setExpanded(false) : openChooser}
         aria-expanded={expanded}
       >
@@ -413,12 +423,14 @@ export function WriteReviewAction({
   session,
   locale,
   returnTo,
+  prominent = false,
 }: {
   subjectId: string;
   subjectTitle: string;
   session: 'signed-in' | 'signed-out' | 'unavailable';
   locale: string;
   returnTo?: string;
+  prominent?: boolean;
 }) {
   const visit = useWriteReviewVisit({
     subjectId,
@@ -437,7 +449,7 @@ export function WriteReviewAction({
           label={m.thread_review_sign_in()}
         />
       ) : (
-        <WriteReviewVisitView key={visit.id} visit={visit} />
+        <WriteReviewVisitView key={visit.id} visit={visit} prominent={prominent} />
       )}
     </div>
   );

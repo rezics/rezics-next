@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { game, gameSparse, gameRelated, gameReleases, gameSummary } from '../../../kernel/fixtures/game-showcase';
-import { selectGameShowcase, type GameShowcaseState } from '../../../kernel/fake/game-showcase';
+import { gameReviewTitles, selectGameShowcase, type GameShowcaseState } from '../../../kernel/fake/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
 import type { View } from '@rezics/composition';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
@@ -67,6 +68,18 @@ type Story = StoryObj<typeof meta>;
 
 export const Main: Story = {
   name: 'Work Overview',
+  play: async ({ canvasElement }) => {
+    const heading = await within(canvasElement).findByRole('link', { name: gameReviewTitles[0]! }, { timeout: 15_000 });
+    const row = heading.closest('article')!;
+    const content = within(row);
+    await expect(row.querySelector('details[open]')).toBeNull();
+    await expect(content.getByText(m.subject_summary_expand(), { exact: true })).toBeVisible();
+    const menu = await content.findByRole('button', { name: m.report_more() });
+    const bar = menu.closest('[data-slot="feed-action-bar"]');
+    const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
+    await expect(reactions!.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(row.querySelector('[data-slot="subject-review-metadata"] time')).toBeVisible();
+  },
   parameters: {
     docs: {
       description: {

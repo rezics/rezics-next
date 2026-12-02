@@ -125,6 +125,30 @@ export function communityThread(
   };
 }
 
+export function withShowcaseReviewReport(row: ReturnType<typeof communityThread>): ReturnType<typeof communityThread> {
+  if (row.card?.state !== 'current') return row;
+  return {
+    ...row,
+    card: {
+      ...row.card,
+      actions: {
+        state: 'current',
+        retryable: false,
+        references: [
+          {
+            type: 'content.thread',
+            id: row.id,
+            sourceRevisionId: row.firstPost.revisionId,
+            state: 'current',
+            operations: [{ action: 'report:create', operationId: 'report.create', state: 'available' }],
+          },
+        ],
+      },
+      currentness: { ...row.card.currentness, actions: 'current' },
+    },
+  };
+}
+
 export function communityThreadPage(
   kind: CommunityKind,
   subject: typeof communitySubject,

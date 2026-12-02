@@ -172,7 +172,7 @@ export function SubjectCommunityInteractions({
     <SignInPrompt returnTo={replyHref} label={m.thread_watch_anonymous({}, options)} compact />
   ) : null;
   const overflow =
-    !compact && showOverflow ? (
+    (review || !compact) && showOverflow ? (
       verification ? (
         <PostActions target={target} canonicalHref={href} verification={verification} />
       ) : (
