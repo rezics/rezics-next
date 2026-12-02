@@ -87,12 +87,14 @@ export function GameReleaseRequirements({
   digest,
   locale,
   copy,
+  showHeading = true,
 }: {
   read: RequirementSubject;
   definitions: RequirementDefinitions;
   digest: string;
   locale: string;
   copy: GameRequirementsCopy;
+  showHeading?: boolean;
 }) {
   const heading = useId();
   if (gameRequirementsScope(definitions, read.subject.type) !== 'release') return null;
@@ -105,10 +107,17 @@ export function GameReleaseRequirements({
   const label = (property: string) => pickText(definitions.properties[property]?.labels ?? {}, locale);
   const o = { locale: locale as never };
   return (
-    <section aria-labelledby={heading} className="min-w-0 space-y-4" data-slot="game-release-requirements">
-      <h2 id={heading} className="text-xl font-semibold">
-        {copy.title}
-      </h2>
+    <section
+      aria-labelledby={showHeading ? heading : undefined}
+      aria-label={showHeading ? undefined : copy.title}
+      className="min-w-0 space-y-4"
+      data-slot="game-release-requirements"
+    >
+      {showHeading && (
+        <h2 id={heading} className="text-xl font-semibold">
+          {copy.title}
+        </h2>
+      )}
       {requirements.length === 0 ? <p>{copy.emptyRelease}</p> : null}
       <PlatformFilter
         key={platforms.map(({ id }) => id).join(' ')}
